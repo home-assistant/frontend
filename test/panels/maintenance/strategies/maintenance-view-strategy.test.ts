@@ -280,4 +280,60 @@ describe("MaintenanceViewStrategy.generate", () => {
       },
     ]);
   });
+
+  const createBatteryHass = () =>
+    createMockHass({
+      "sensor.car_target_charge": createMockEntityState(
+        "sensor.car_target_charge",
+        "80",
+        { device_class: "battery" }
+      ),
+      "sensor.remote_battery": createMockEntityState(
+        "sensor.remote_battery",
+        "80",
+        { device_class: "battery" }
+      ),
+    });
+
+  it("leaves hidden entities out of the view", async () => {
+    const view = await MaintenanceViewStrategy.generate(
+      { type: "maintenance", hidden: ["sensor.car_target_charge"] },
+      createBatteryHass()
+    );
+
+    const section = view.sections?.[0] as LovelaceSectionConfig;
+
+    expect(section.cards?.slice(1)).toEqual([
+      {
+        type: "tile",
+        entity: "sensor.remote_battery",
+        name: { type: "entity" },
+      },
+    ]);
+  });
+
+  it("adds visibility metadata to the tiles only in edit mode", async () => {
+    const hass = createBatteryHass();
+    const tiles = async (editMode: boolean) =>
+      (
+        (
+          await MaintenanceViewStrategy.generate(
+            { type: "maintenance" },
+            hass,
+            {
+              editMode,
+            }
+          )
+        ).sections?.[0] as LovelaceSectionConfig
+      ).cards?.slice(1);
+
+    expect((await tiles(false))?.map((card) => card.metadata)).toEqual([
+      undefined,
+      undefined,
+    ]);
+    expect((await tiles(true))?.map((card) => card.metadata)).toEqual([
+      { id: "sensor.car_target_charge", hideable: true },
+      { id: "sensor.remote_battery", hideable: true },
+    ]);
+  });
 });

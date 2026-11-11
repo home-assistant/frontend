@@ -88,6 +88,7 @@ export class MasonryView extends LitElement implements LovelaceViewElement {
       <hui-view-badges
         .badges=${this.badges}
         .lovelace=${this.lovelace}
+        .editMode=${Boolean(this.lovelace?.editMode)}
         .path=${[...this.path!, "badges"]}
         show-add-label
       ></hui-view-badges>
