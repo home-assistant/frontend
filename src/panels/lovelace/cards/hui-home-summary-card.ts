@@ -238,7 +238,10 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
       case "light": {
         // Number of lights on
         const lightEntities = filterGroupsWithListedMembers(
-          findSummaryEntities("light"),
+          excludeEntities(
+            findSummaryEntities("light"),
+            this._config.hidden_entities
+          ),
           states
         );
 
