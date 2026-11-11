@@ -78,7 +78,11 @@ export interface MaintenanceFrontendSystemData {
   hidden?: string[];
 }
 
-export type HomeSummaryPanelSystemDataKey = "maintenance";
+export interface ClimateFrontendSystemData {
+  hidden?: string[];
+}
+
+export type HomeSummaryPanelSystemDataKey = "maintenance" | "climate";
 
 export interface EnergyFrontendSystemData {
   // Stable "<view>.<card-type>" keys of energy dashboard cards the user has
@@ -100,6 +104,7 @@ declare global {
     energy: EnergyFrontendSystemData;
     security: SecurityFrontendSystemData;
     maintenance: MaintenanceFrontendSystemData;
+    climate: ClimateFrontendSystemData;
   }
 }
 
