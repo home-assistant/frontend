@@ -178,6 +178,10 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
 
   @property({ type: String }) public height?: string;
 
+  // While the data loads, the chart is read as one block and its legend as
+  // one line, so a skeleton drawn over it takes the size it will have
+  @property({ type: Boolean }) public loading = false;
+
   // Lets cards that key their data on ids have display names announced
   // instead when the chart is navigated with Chart2Music.
   @property({ attribute: false })
@@ -696,6 +700,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
             class="chart ${classMap({
               "touch-scrub": this._isTouchDevice && this._hasZoomableXAxis(),
             })}"
+            data-skeleton=${ifDefined(this.loading ? "block" : undefined)}
             role=${ifDefined(sonifiable ? "application" : undefined)}
             tabindex=${ifDefined(
               sonifiable ? "0" : this._sonificationFocusHeld ? "-1" : undefined
@@ -776,6 +781,17 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     if (!items) {
       return nothing;
     }
+
+    if (this.loading) {
+      return html`<div class="chart-legend">
+        <ul>
+          <li>
+            <span class="legend-placeholder" data-skeleton="text"></span>
+          </li>
+        </ul>
+      </div>`;
+    }
+
     const fit = this._legendFit.fit ?? items.length;
     return html`<div
       class=${classMap({
@@ -2567,6 +2583,13 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     }
     .chart-legend.multiple-items li {
       max-width: 220px;
+    }
+    .chart-legend li:has(.legend-placeholder) {
+      width: 40%;
+    }
+    .legend-placeholder {
+      width: 100%;
+      height: var(--ha-font-size-s);
     }
     .chart-legend.multiple-items li:has(.value) {
       max-width: 300px;
