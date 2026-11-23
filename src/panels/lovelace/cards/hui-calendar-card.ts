@@ -2,7 +2,7 @@ import type { Connection } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { classMap } from "lit/directives/class-map";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
 import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { transform } from "../../../common/decorators/transform";
@@ -30,6 +30,7 @@ import type {
   HomeAssistantUI,
 } from "../../../types";
 import "../../calendar/ha-full-calendar";
+import type { HAFullCalendar } from "../../calendar/ha-full-calendar";
 import { findEntities } from "../common/find-entities";
 import "../components/hui-warning";
 import type {
@@ -94,6 +95,8 @@ export class HuiCalendarCard extends LitElement implements LovelaceCard {
   private _connection?: Connection;
 
   @state() private _eventsLoaded = false;
+
+  @query("ha-full-calendar") private _fullCalendar?: HAFullCalendar;
 
   private _startDate?: Date;
 
@@ -244,6 +247,12 @@ export class HuiCalendarCard extends LitElement implements LovelaceCard {
       return;
     }
 
+    // The calendar draws its month and title by itself after this update,
+    // so the skeleton is read again once it has
+    this._fullCalendar?.updateComplete.then(() =>
+      this._skeletonLoading.refresh()
+    );
+
     // Resubscribe when entity registry changes (to update colors)
     if (changedProps.has("_entityRegistry") && this._entityRegistry) {
       this._events.unsubscribeAll().then(() => {
@@ -288,6 +297,10 @@ export class HuiCalendarCard extends LitElement implements LovelaceCard {
     this._startDate = ev.detail.start;
     this._endDate = ev.detail.end;
     this._eventsLoaded = false;
+    // The calendar has drawn a new view, and draws its title next
+    this._fullCalendar?.updateComplete.then(() =>
+      this._skeletonLoading.refresh()
+    );
     await this._events.unsubscribeAll();
     this._subscribeCalendarEvents();
   }
