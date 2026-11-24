@@ -510,21 +510,23 @@ export class HuiEnergySourcesTableCard
     const compare = data.statsCompare !== undefined;
 
     const gridCost = types.grid
-      ? calculateGridNetCost(types.grid, this._data.info, this._data.stats)
+      ? calculateGridNetCost(types.grid, data.info, data.stats)
       : undefined;
     const gridCostCompare =
-      compare && types.grid
-        ? calculateGridNetCost(
-            types.grid,
-            this._data.info,
-            this._data.statsCompare
-          )
+      data.statsCompare && types.grid
+        ? calculateGridNetCost(types.grid, data.info, data.statsCompare)
         : undefined;
     const gridHasEnergy = !!types.grid?.some(
       (source) => !!source.stat_energy_from || !!source.stat_energy_to
     );
-    // Fixed costs are added to these while their rows render
-    let hasGridCost = gridCost !== undefined || gridCostCompare !== undefined;
+
+    // Before the data, the grid has a cost if it's set up with one, like gas
+    // and water, so the skeleton has the same total rows as the table. Fixed
+    // costs are added to these while their rows render.
+    let hasGridCost =
+      gridCost !== undefined ||
+      gridCostCompare !== undefined ||
+      (placeholder && !!gridHasCosts);
     let totalGridCost = gridCost ?? 0;
     let totalGridCostCompare = gridCostCompare ?? 0;
 
