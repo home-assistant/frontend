@@ -12811,7 +12811,7 @@
             "now": "Now",
             "previous": "Previous",
             "next": "Next",
-            "compare": "Compare data",
+            "compare": "Compare to previous period",
             "compare_previous_year": "Compare to previous year",
             "combine_sources": "Combine sources",
             "download_data": "[%key:ui::panel::history::download_data%]"
