@@ -149,7 +149,7 @@ export class HuiEnergyPeriodSelector extends LitElement {
 
   @state() private _ranges: DateRangePickerRanges = {};
 
-  @state() private _compare = false;
+  @state() private _compareMode = CompareMode.NONE;
 
   @state() private _combineSources?: boolean;
 
@@ -283,13 +283,28 @@ export class HuiEnergyPeriodSelector extends LitElement {
         action: () => this._pickNow(),
       },
       {
-        path: this._compare ? mdiCheckboxOutline : mdiCheckboxBlankOutline,
+        path:
+          this._compareMode === CompareMode.PREVIOUS
+            ? mdiCheckboxOutline
+            : mdiCheckboxBlankOutline,
         disabled: !this.allowCompare,
         alwaysCollapse: true,
         label: this._i18n.localize(
           "ui.panel.lovelace.components.energy_period_selector.compare"
         ),
-        action: () => this._toggleCompare(),
+        action: () => this._toggleCompare(CompareMode.PREVIOUS),
+      },
+      {
+        path:
+          this._compareMode === CompareMode.YOY
+            ? mdiCheckboxOutline
+            : mdiCheckboxBlankOutline,
+        disabled: !this.allowCompare,
+        alwaysCollapse: true,
+        label: this._i18n.localize(
+          "ui.panel.lovelace.components.energy_period_selector.compare_previous_year"
+        ),
+        action: () => this._toggleCompare(CompareMode.YOY),
       },
       {
         path: this._combineSources
@@ -764,7 +779,7 @@ export class HuiEnergyPeriodSelector extends LitElement {
       this._removeLoadingIndicatorWithoutTransition();
     }
     this._loading = false;
-    this._compare = energyData.startCompare !== undefined;
+    this._compareMode = energyData.compareMode || CompareMode.NONE;
     this._combineSources = energyData.combineSources;
     this._hasCombinableSources = hasCombinableEnergySources(energyData.prefs);
     this._applyDefaultCombineSources();
@@ -776,13 +791,11 @@ export class HuiEnergyPeriodSelector extends LitElement {
     this._datepickerOpen = ev.detail.open;
   }
 
-  private _toggleCompare() {
+  private _toggleCompare(mode: CompareMode) {
     const energyCollection = this._energyCollection.collection;
     if (!energyCollection) return;
-    this._compare = !this._compare;
-    energyCollection.setCompare(
-      this._compare ? CompareMode.PREVIOUS : CompareMode.NONE
-    );
+    this._compareMode = this._compareMode === mode ? CompareMode.NONE : mode;
+    energyCollection.setCompare(this._compareMode);
     energyCollection.refresh();
     this._scheduleLoadingIndicator();
   }

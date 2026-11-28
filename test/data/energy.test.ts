@@ -2258,7 +2258,11 @@ describe("getEnergyDataCollection gas energy unit", () => {
     gasUnits: Record<string, string>,
     compare?: CompareMode,
     deviceStatIds: string[] = [],
-    otherSources: EnergySource[] = []
+    otherSources: EnergySource[] = [],
+    period: [Date, Date] = [
+      new Date(2026, 8, 18),
+      endOfDay(new Date(2026, 8, 21)),
+    ]
   ) => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-09-28T12:00:00Z"));
@@ -2309,10 +2313,7 @@ describe("getEnergyDataCollection gas energy unit", () => {
         ],
       },
     });
-    collection.setPeriod(
-      new Date(2026, 8, 18),
-      endOfDay(new Date(2026, 8, 21))
-    );
+    collection.setPeriod(...period);
     if (compare) {
       collection.setCompare(compare);
     }
@@ -2450,6 +2451,39 @@ describe("getEnergyDataCollection gas energy unit", () => {
     );
     assert.equal(thermRequests.length, 2);
   });
+
+  it.each([
+    [
+      "the same days a year earlier",
+      [new Date(2026, 8, 18), endOfDay(new Date(2026, 8, 21))],
+      [new Date(2025, 8, 18), endOfDay(new Date(2025, 8, 21))],
+    ],
+    [
+      "the previous period once it spans a year",
+      [new Date(2024, 0, 1), endOfDay(new Date(2025, 11, 31))],
+      [new Date(2022, 0, 1), endOfDay(new Date(2023, 11, 31))],
+    ],
+    [
+      "the previous period for a year of days across Feb 29",
+      [new Date(2023, 2, 16), endOfDay(new Date(2024, 2, 15))],
+      [new Date(2022, 2, 15), endOfDay(new Date(2023, 2, 15))],
+    ],
+  ] as [string, [Date, Date], [Date, Date]][])(
+    "compares to the previous year with %s",
+    async (_name, period, [startCompare, endCompare]) => {
+      const { data } = await loadGasData(
+        `energy_gas_yoy_${period[0].getFullYear()}`,
+        { "integration:gas": "kWh" },
+        CompareMode.YOY,
+        [],
+        [],
+        period
+      );
+      assert.equal(data?.compareMode, CompareMode.YOY);
+      assert.equal(data?.startCompare?.getTime(), startCompare.getTime());
+      assert.equal(data?.endCompare?.getTime(), endCompare.getTime());
+    }
+  );
 });
 
 describe("getEnergyDefaultPeriodStorageKey", () => {

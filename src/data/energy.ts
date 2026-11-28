@@ -999,7 +999,16 @@ const getEnergyData = async (
   let _waterStatsCompare: Statistics | Promise<Statistics> = {};
   let _gasEnergyStatsCompare: Statistics | Promise<Statistics> = {};
   if (compare) {
-    if (compare === CompareMode.PREVIOUS) {
+    let compareMode = compare;
+    if (compareMode === CompareMode.YOY) {
+      startCompare = calcDate(start, addYears, locale, config, -1);
+      endCompare = calcDate(end || new Date(), addYears, locale, config, -1);
+      // From a year on, the previous year touches the period itself.
+      if (endCompare >= addMilliseconds(start, -1)) {
+        compareMode = CompareMode.PREVIOUS;
+      }
+    }
+    if (compareMode === CompareMode.PREVIOUS) {
       if (
         (calcDateProperty(
           start,
@@ -1038,9 +1047,6 @@ const getEnergyData = async (
         );
       }
       endCompare = addMilliseconds(start, -1);
-    } else if (compare === CompareMode.YOY) {
-      startCompare = calcDate(start, addYears, locale, config, -1);
-      endCompare = calcDate(end!, addYears, locale, config, -1);
     }
     [periodStartCompare, periodEndCompare] = getStatisticsRange(
       locale,
