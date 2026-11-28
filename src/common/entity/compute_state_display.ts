@@ -4,7 +4,7 @@ import type { EntityRegistryDisplayEntry } from "../../data/entity/entity_regist
 import type { FrontendLocaleData } from "../../data/translation";
 import { TimeZone } from "../../data/translation";
 import type { HomeAssistant, ValuePart } from "../../types";
-import { formatDate } from "../datetime/format_date";
+import { formatDate, formatDateNumeric } from "../datetime/format_date";
 import { formatDateTime } from "../datetime/format_date_time";
 import { DURATION_UNITS, formatDuration } from "../datetime/format_duration";
 import { formatTime } from "../datetime/format_time";
@@ -196,7 +196,9 @@ const computeStateToPartsFromEntityAttributes = (
     return [{ type: "value", value: value }];
   }
 
-  if (DATE_TIME_DOMAINS.has(domain)) {
+  const isDateSensor = isSensorDomain && attributes.device_class === "date";
+
+  if (DATE_TIME_DOMAINS.has(domain) || isDateSensor) {
     // If trying to display an explicit state, need to parse the explicit state to `Date` then format.
     // Attributes aren't available, we have to use `state`.
 
@@ -219,10 +221,11 @@ const computeStateToPartsFromEntityAttributes = (
       if (components.length === 1) {
         if (state.includes("-")) {
           // Date only.
+          const formatter = isDateSensor ? formatDateNumeric : formatDate;
           return [
             {
               type: "value",
-              value: formatDate(
+              value: formatter(
                 new Date(`${state}T00:00`),
                 { ...locale, time_zone: TimeZone.local },
                 config
