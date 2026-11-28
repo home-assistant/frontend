@@ -1700,26 +1700,29 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
           );
         }
         hui-view-container::before {
-          content: var(--app-safe-area-top-scrim-content, none);
+          content: var(--ha-safe-area-top-scrim-content, none);
           position: fixed;
           top: 0;
           inset-inline: 0;
           height: calc(
             var(--safe-area-inset-top, 0px) +
-              var(--app-safe-area-top-scrim-extra-height, 18px)
+              min(
+                var(--safe-area-inset-top, 0px) * 1000,
+                var(--ha-safe-area-top-scrim-extra-height, 18px)
+              )
           );
           background: linear-gradient(
             to bottom,
             var(
-                --app-safe-area-top-scrim-color,
+                --ha-safe-area-top-scrim-color,
                 var(--primary-background-color)
               )
               0%,
             transparent 100%
           );
-          backdrop-filter: var(--app-safe-area-top-scrim-blur, blur(10px));
+          backdrop-filter: var(--ha-safe-area-top-scrim-blur, blur(10px));
           -webkit-backdrop-filter: var(
-            --app-safe-area-top-scrim-blur,
+            --ha-safe-area-top-scrim-blur,
             blur(10px)
           );
           mask-image: linear-gradient(to bottom, black 55%, transparent 100%);
