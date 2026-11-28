@@ -9,9 +9,17 @@ export interface WindowWithPreloads extends Window {
   recorderInfoProm?: Promise<RecorderInfo>;
 }
 
+const HYPHENATED_NON_DASHBOARD_PATHS = ["developer-tools", "media-browser"];
+
 export const getPreloadDashboardUrlPath = (
   pathname: string
 ): string | undefined => {
   const urlPath = pathname.split("/")[1];
-  return urlPath === "lovelace" || urlPath?.includes("-") ? urlPath : undefined;
+  if (urlPath === "lovelace") {
+    return urlPath;
+  }
+  return urlPath?.includes("-") &&
+    !HYPHENATED_NON_DASHBOARD_PATHS.includes(urlPath)
+    ? urlPath
+    : undefined;
 };

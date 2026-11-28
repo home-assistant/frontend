@@ -24,5 +24,11 @@ describe("getPreloadDashboardUrlPath", () => {
     expect(getPreloadDashboardUrlPath("/home")).toBeUndefined();
     expect(getPreloadDashboardUrlPath("/config/dashboard")).toBeUndefined();
     expect(getPreloadDashboardUrlPath("/lovelaces")).toBeUndefined();
+    expect(
+      getPreloadDashboardUrlPath("/media-browser/browser")
+    ).toBeUndefined();
+    expect(
+      getPreloadDashboardUrlPath("/developer-tools/state")
+    ).toBeUndefined();
   });
 });
