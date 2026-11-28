@@ -1,5 +1,5 @@
 import type { HassConfig } from "home-assistant-js-websocket";
-import { assert, beforeEach, describe, expect, it } from "vitest";
+import { assert, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   computeStateDisplay,
   computeStateDisplayFromEntityAttributes,
@@ -341,6 +341,73 @@ describe("computeStateDisplay", () => {
         );
       }
     );
+  });
+
+  describe.each([
+    {
+      domain: "sensor",
+      attributes: { device_class: "date" },
+      expected: "1/1/2024",
+    },
+    { domain: "date", attributes: {}, expected: "January 1, 2024" },
+    {
+      domain: "input_datetime",
+      attributes: { has_date: true, has_time: false },
+      expected: "January 1, 2024",
+    },
+  ])("Date-only states in $domain", ({ domain, attributes, expected }) => {
+    it.each(["2021-02-29", "2024-04-31"])(
+      "Returns an impossible calendar date unchanged: %s",
+      (state) => {
+        assert.strictEqual(
+          computeStateDisplayFromEntityAttributes(
+            localize,
+            localeData,
+            demoConfig,
+            undefined,
+            `${domain}.test`,
+            attributes,
+            state
+          ),
+          state
+        );
+      }
+    );
+
+    it("Keeps the calendar day when the browser timezone is not recognized", async () => {
+      const nativeTimeZone = globalThis.__haNativeTimeZone;
+      const resolvedOptions = Intl.DateTimeFormat.prototype.resolvedOptions;
+      const spy = vi
+        .spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions")
+        .mockImplementation(function (this: Intl.DateTimeFormat) {
+          return { ...resolvedOptions.call(this), timeZone: "+00:00" };
+        });
+      globalThis.__haNativeTimeZone = "+00:00";
+      vi.resetModules();
+      try {
+        const { computeStateDisplayFromEntityAttributes: displayDateState } =
+          await import("../../../src/common/entity/compute_state_display");
+        const { HAS_RESOLVED_IANA_TIME_ZONE } =
+          await import("../../../src/common/datetime/resolve-time-zone");
+        expect(HAS_RESOLVED_IANA_TIME_ZONE).toBe(false);
+        assert.strictEqual(
+          displayDateState(
+            localize,
+            localeData,
+            { ...demoConfig, time_zone: "Pacific/Honolulu" },
+            undefined,
+            `${domain}.test`,
+            attributes,
+            "2024-01-01"
+          ),
+          expected
+        );
+      } finally {
+        spy.mockRestore();
+        globalThis.__haNativeTimeZone = nativeTimeZone;
+        vi.resetModules();
+      }
+    });
   });
 
   describe("Localizes input_datetime with full date time", () => {

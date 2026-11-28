@@ -1,3 +1,4 @@
+import { parseISO } from "date-fns";
 import type { HassConfig, HassEntity } from "home-assistant-js-websocket";
 import { UNAVAILABLE, UNKNOWN } from "../../data/entity/entity";
 import type { EntityRegistryDisplayEntry } from "../../data/entity/entity_registry";
@@ -220,15 +221,15 @@ const computeStateToPartsFromEntityAttributes = (
       }
       if (components.length === 1) {
         if (state.includes("-")) {
-          // Date only.
+          // Parse and format date-only values in UTC to preserve the calendar day.
           const formatter = isDateSensor ? formatDateNumeric : formatDate;
           return [
             {
               type: "value",
               value: formatter(
-                new Date(`${state}T00:00`),
-                { ...locale, time_zone: TimeZone.local },
-                config
+                parseISO(`${state}T00:00:00Z`),
+                { ...locale, time_zone: TimeZone.server },
+                { ...config, time_zone: "UTC" }
               ),
             },
           ];
