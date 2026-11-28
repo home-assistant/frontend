@@ -1699,6 +1699,41 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
               var(--view-container-padding-bottom, 0px)
           );
         }
+        hui-view-container::before {
+          content: var(--app-safe-area-top-scrim-content, none);
+          position: fixed;
+          top: 0;
+          inset-inline: 0;
+          height: calc(
+            var(--safe-area-inset-top, 0px) +
+              var(--app-safe-area-top-scrim-extra-height, 18px)
+          );
+          background: linear-gradient(
+            to bottom,
+            var(
+                --app-safe-area-top-scrim-color,
+                var(--primary-background-color)
+              )
+              0%,
+            transparent 100%
+          );
+          backdrop-filter: var(--app-safe-area-top-scrim-blur, blur(10px));
+          -webkit-backdrop-filter: var(
+            --app-safe-area-top-scrim-blur,
+            blur(10px)
+          );
+          mask-image: linear-gradient(to bottom, black 55%, transparent 100%);
+          -webkit-mask-image: linear-gradient(
+            to bottom,
+            black 55%,
+            transparent 100%
+          );
+          pointer-events: none;
+          z-index: 2;
+        }
+        :host([embedded]) hui-view-container::before {
+          content: none;
+        }
         /* At least as high as the element it is embedded in, rather than the
            window, so that panel views fill it */
         :host([embedded]),
