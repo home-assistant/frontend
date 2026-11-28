@@ -8,6 +8,7 @@ import { repeat } from "lit/directives/repeat";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../common/decorators/consume";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { HASSDomCurrentTargetEvent } from "../../../../common/dom/fire_event";
 import { consumeEntityStates } from "../../../../common/decorators/consume-context-entry";
 import { computeAreaName } from "../../../../common/entity/compute_area_name";
 import { getEntityAreaId } from "../../../../common/entity/context/get_entity_context";
@@ -426,10 +427,14 @@ export class EnergySuggestions extends LitElement {
     })}`;
   }
 
-  private _showMoreInfo(ev: Event) {
-    const suggestion: EnergyMeterSuggestion = (ev.currentTarget as any)
-      .suggestion;
-    fireEvent(this, "hass-more-info", { entityId: suggestion.statisticId });
+  private _showMoreInfo(
+    ev: HASSDomCurrentTargetEvent<
+      HTMLButtonElement & { suggestion: EnergyMeterSuggestion }
+    >
+  ) {
+    fireEvent(this, "hass-more-info", {
+      entityId: ev.currentTarget.suggestion.statisticId,
+    });
   }
 
   private _dismiss(ev: Event) {
