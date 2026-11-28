@@ -15,6 +15,7 @@ import {
   getNumberFormatOptions,
   isNumericFromAttributes,
 } from "../number/format_number";
+import { isDate } from "../string/is_date";
 import { blankBeforeUnit } from "../translations/blank_before_unit";
 import type { LocalizeFunc } from "../translations/localize";
 import { computeDomain } from "./compute_domain";
@@ -220,7 +221,7 @@ const computeStateToPartsFromEntityAttributes = (
         ];
       }
       if (components.length === 1) {
-        if (state.includes("-")) {
+        if (isDate(state)) {
           // Parse and format date-only values in UTC to preserve the calendar day.
           const formatter = isDateSensor ? formatDateNumeric : formatDate;
           return [

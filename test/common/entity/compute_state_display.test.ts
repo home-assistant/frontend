@@ -356,8 +356,8 @@ describe("computeStateDisplay", () => {
       expected: "January 1, 2024",
     },
   ])("Date-only states in $domain", ({ domain, attributes, expected }) => {
-    it.each(["2021-02-29", "2024-04-31"])(
-      "Returns an impossible calendar date unchanged: %s",
+    it.each(["2021-02-29", "2024-04-31", "2024-01", "2024-001", "2024-W01-1"])(
+      "Returns an invalid date state unchanged: %s",
       (state) => {
         assert.strictEqual(
           computeStateDisplayFromEntityAttributes(
