@@ -1699,7 +1699,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
               var(--view-container-padding-bottom, 0px)
           );
         }
-        hui-view-container::before {
+        hui-view-container::after {
           content: var(--ha-safe-area-top-scrim-content, none);
           position: fixed;
           top: 0;
@@ -1732,9 +1732,9 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
             transparent 100%
           );
           pointer-events: none;
-          z-index: 2;
+          z-index: 3;
         }
-        :host([embedded]) hui-view-container::before {
+        :host([embedded]) hui-view-container::after {
           content: none;
         }
         /* At least as high as the element it is embedded in, rather than the
