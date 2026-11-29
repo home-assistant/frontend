@@ -1767,13 +1767,7 @@ export const getEnergyDataCollection = (
         revision++;
         selectionRevision++;
         if (collection.isActive()) {
-          collection.refresh().catch((err) => {
-            // eslint-disable-next-line no-console
-            console.error(
-              "Failed to refresh energy data after unit change",
-              err
-            );
-          });
+          collection.refresh().catch(() => undefined);
         }
       }
     },
