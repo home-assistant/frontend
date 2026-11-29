@@ -6,6 +6,8 @@ import {
   mdiEyeOff,
   mdiFire,
   mdiLightningBolt,
+  mdiPencil,
+  mdiThermometer,
   mdiViewDashboardEdit,
   mdiWater,
 } from "@mdi/js";
@@ -19,20 +21,31 @@ import type {
   EnergyPreferencesValidation,
   EnergyInfo,
   EnergyPreferences,
+  TemperatureOverlayType,
+  TemperatureSensorPreference,
 } from "../../../data/energy";
 import {
   getEnergyPreferenceValidation,
   getEnergyInfo,
   getEnergyPreferences,
   getReferencedStatisticIds,
+  getTemperatureSensors,
+  saveEnergyPreferences,
 } from "../../../data/energy";
 import type { StatisticsMetaData } from "../../../data/recorder";
-import { getStatisticMetadata } from "../../../data/recorder";
+import {
+  getStatisticMetadata,
+  StatisticMeanType,
+} from "../../../data/recorder";
+import { showFormDialog } from "../../../dialogs/form/show-form-dialog";
+import { showAlertDialog } from "../../../dialogs/generic/show-dialog-box";
 import "../../../layouts/hass-loading-screen";
 import "../../../layouts/hass-tabs-subpage";
 import { haStyle } from "../../../resources/styles";
 import type { HomeAssistant, Route } from "../../../types";
 import "../../../components/ha-alert";
+import "../../../components/ha-button";
+import "../../../components/ha-card";
 import "./components/ha-energy-device-settings";
 import "./components/ha-energy-device-settings-water-gas";
 import "./components/ha-energy-grid-settings";
@@ -44,11 +57,13 @@ import "./components/ha-energy-water-settings";
 import "./components/ha-energy-suggestions";
 import "../../../components/ha-dropdown";
 import "../../../components/ha-dropdown-item";
+import "../../../components/ha-icon-button";
 import "../../../components/ha-svg-icon";
 import { fileDownload } from "../../../util/file_download";
 import { showToast } from "../../../util/toast";
 import type { PageNavigation } from "../../../layouts/hass-tabs-subpage";
 import { showEnergyCustomiseDialog } from "./dialogs/show-dialog-energy-customise";
+import { energyCardStyles } from "./components/styles";
 
 const INITIAL_CONFIG: EnergyPreferences = {
   energy_sources: [],
@@ -233,9 +248,209 @@ class HaConfigEnergy extends LitElement {
             @energy-suggestions-dismissed-count=${this._dismissedSuggestionsChanged}
           ></ha-energy-suggestions>
           ${cache(this._renderTabContent())}
+          ${
+            this._currTab === "electricity" || this._currTab === "gas"
+              ? this._renderTemperatureSettings()
+              : nothing
+          }
         </div>
       </hass-tabs-subpage>
     `;
+  }
+
+  private _renderTemperatureSettings(): TemplateResult {
+    const type = this._temperatureType;
+    const sensors = getTemperatureSensors(this._preferences!, type);
+    return html`
+      <ha-card class="temperature-settings">
+        <h1 class="card-header">
+          <ha-svg-icon .path=${mdiThermometer}></ha-svg-icon>
+          ${this.hass.localize("ui.panel.config.energy.temperature_overlays.title")}
+        </h1>
+        <div class="card-content">
+          <p>
+            ${this.hass.localize(
+              `ui.panel.config.energy.temperature_overlays.description_${type}`
+            )}
+          </p>
+          ${
+            sensors.length
+              ? html`<ul>
+                  ${sensors.map((sensor) => {
+                    const entity = this.hass.states[sensor.entity_id];
+                    const defaultName = entity
+                      ? this.hass.formatEntityName(entity)
+                      : sensor.entity_id;
+                    return html`<li>
+                      <span>
+                        ${sensor.name || defaultName}
+                        ${sensor.name ? html`<small>${defaultName}</small>` : nothing}
+                      </span>
+                      <ha-icon-button
+                        .path=${mdiPencil}
+                        data-entity-id=${sensor.entity_id}
+                        .label=${this.hass.localize(
+                          "ui.panel.config.energy.temperature_overlays.edit_name",
+                          { sensor: sensor.name || defaultName }
+                        )}
+                        @click=${this._editTemperatureName}
+                      ></ha-icon-button>
+                    </li>`;
+                  })}
+                </ul>`
+              : nothing
+          }
+          <ha-button @click=${this._configureTemperatures}>
+            ${this.hass.localize("ui.common.edit")}
+          </ha-button>
+        </div>
+      </ha-card>
+    `;
+  }
+
+  private get _temperatureType(): TemperatureOverlayType {
+    return this._currTab === "gas" ? "gas" : "electricity";
+  }
+
+  private _configureTemperatures = async () => {
+    const type = this._temperatureType;
+    const result = await showFormDialog(this, {
+      title: this.hass.localize(
+        "ui.panel.config.energy.temperature_overlays.title"
+      ),
+      schema: [
+        {
+          name: "temperature_sensors",
+          selector: {
+            entity: {
+              multiple: true,
+              filter: { domain: "sensor", device_class: "temperature" },
+            },
+          },
+        },
+      ],
+      data: {
+        temperature_sensors: getTemperatureSensors(
+          this._preferences!,
+          type
+        ).map((sensor) => sensor.entity_id),
+      },
+      computeLabel: () =>
+        this.hass.localize(
+          "ui.panel.config.energy.temperature_overlays.sensors"
+        ),
+      computeHelper: () =>
+        this.hass.localize("ui.panel.config.energy.temperature_overlays.help"),
+    });
+    if (!result) {
+      return;
+    }
+
+    try {
+      const sensors: string[] = result.temperature_sensors ?? [];
+      const metadata = sensors.length
+        ? await getStatisticMetadata(this.hass.callWS, sensors)
+        : [];
+      const invalid = sensors.filter(
+        (id) =>
+          !metadata.some(
+            (stat) =>
+              stat.statistic_id === id &&
+              stat.mean_type === StatisticMeanType.ARITHMETIC &&
+              ["°C", "°F", "K"].includes(
+                stat.statistics_unit_of_measurement ?? ""
+              )
+          )
+      );
+      if (invalid.length) {
+        showAlertDialog(this, {
+          title: this.hass.localize(
+            "ui.panel.config.energy.temperature_overlays.title"
+          ),
+          text: this.hass.localize(
+            "ui.panel.config.energy.temperature_overlays.missing_statistics",
+            { sensors: invalid.join(", ") }
+          ),
+        });
+        return;
+      }
+      const current = getTemperatureSensors(this._preferences!, type);
+      await this._saveTemperatureSensors(
+        type,
+        sensors.map(
+          (entity_id) =>
+            current.find((sensor) => sensor.entity_id === entity_id) ?? {
+              entity_id,
+            }
+        )
+      );
+    } catch (err) {
+      showAlertDialog(this, {
+        title: this.hass.localize(
+          "ui.panel.config.energy.temperature_overlays.title"
+        ),
+        text: (err as Error).message,
+      });
+    }
+  };
+
+  private _editTemperatureName = async (ev: MouseEvent) => {
+    const type = this._temperatureType;
+    const entityId = (ev.currentTarget as HTMLElement).dataset.entityId;
+    const sensor = getTemperatureSensors(this._preferences!, type).find(
+      (item) => item.entity_id === entityId
+    )!;
+    const entity = this.hass.states[sensor.entity_id];
+    const defaultName = entity
+      ? this.hass.formatEntityName(entity)
+      : sensor.entity_id;
+    const result = await showFormDialog(this, {
+      title: this.hass.localize(
+        "ui.panel.config.energy.temperature_overlays.edit_name",
+        { sensor: defaultName }
+      ),
+      schema: [
+        { name: "name", selector: { text: { placeholder: defaultName } } },
+      ],
+      data: { name: sensor.name ?? "" },
+      computeLabel: () =>
+        this.hass.localize(
+          "ui.panel.config.energy.temperature_overlays.display_name"
+        ),
+      computeHelper: () =>
+        this.hass.localize(
+          "ui.panel.config.energy.temperature_overlays.display_name_help"
+        ),
+    });
+    if (!result) {
+      return;
+    }
+    const name = (result.name as string | undefined)?.trim();
+    const sensors = getTemperatureSensors(this._preferences!, type).map(
+      (item) =>
+        item.entity_id === sensor.entity_id
+          ? { entity_id: item.entity_id, ...(name ? { name } : {}) }
+          : item
+    );
+    try {
+      await this._saveTemperatureSensors(type, sensors);
+    } catch (err) {
+      showAlertDialog(this, {
+        title: this.hass.localize(
+          "ui.panel.config.energy.temperature_overlays.title"
+        ),
+        text: (err as Error).message,
+      });
+    }
+  };
+
+  private async _saveTemperatureSensors(
+    type: TemperatureOverlayType,
+    sensors: TemperatureSensorPreference[]
+  ) {
+    this._preferences = await saveEnergyPreferences(this.hass, {
+      [`temperature_sensors_${type}`]: sensors,
+    });
   }
 
   private _renderTabContent(): TemplateResult | typeof nothing {
@@ -550,6 +765,7 @@ class HaConfigEnergy extends LitElement {
   static get styles(): CSSResultGroup {
     return [
       haStyle,
+      energyCardStyles,
       css`
         .toolbar-icons {
           display: flex;
@@ -559,6 +775,15 @@ class HaConfigEnergy extends LitElement {
           padding: 0 var(--ha-content-gutter);
           max-width: var(--ha-content-width-narrow);
           margin: 0 auto;
+        }
+        .temperature-settings li {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+        }
+        .temperature-settings small {
+          display: block;
+          color: var(--secondary-text-color);
         }
 
         ha-alert {

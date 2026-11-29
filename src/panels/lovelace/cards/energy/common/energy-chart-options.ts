@@ -123,7 +123,8 @@ export function getCommonOptions(
   formatTotal?: (total: number) => string,
   detailedDailyData = false,
   yAxisFractionDigits = 1,
-  getSeriesArea?: (seriesId: string) => string | undefined
+  getSeriesArea?: (seriesId: string) => string | undefined,
+  temperatureUnit?: string | null
 ): HaECOption {
   const suggestedPeriod = getSuggestedPeriod(start, end, detailedDailyData);
   let suggestedMax = getSuggestedMax(suggestedPeriod, end, detailedDailyData);
@@ -230,7 +231,8 @@ export function getCommonOptions(
                 showCompareYear,
                 unit,
                 formatTotal,
-                getSeriesArea
+                getSeriesArea,
+                temperatureUnit ?? undefined
               )
             )
             .filter((s): s is TemplateResult => s !== nothing);
@@ -249,11 +251,32 @@ export function getCommonOptions(
           showCompareYear,
           unit,
           formatTotal,
-          getSeriesArea
+          getSeriesArea,
+          temperatureUnit ?? undefined
         );
       },
     },
   };
+  if (
+    temperatureUnit !== undefined &&
+    options.yAxis &&
+    !Array.isArray(options.yAxis)
+  ) {
+    options.yAxis = [
+      options.yAxis,
+      {
+        type: "value",
+        name: temperatureUnit ?? "",
+        nameGap: 2,
+        nameTextStyle: {
+          align: "right",
+        },
+        show: temperatureUnit !== null,
+        scale: true,
+        splitLine: { show: false },
+      },
+    ];
+  }
   return options;
 }
 
@@ -266,7 +289,8 @@ function formatTooltip(
   showCompareYear: boolean,
   unit?: string,
   formatTotal?: (total: number) => string,
-  getSeriesArea?: (seriesId: string) => string | undefined
+  getSeriesArea?: (seriesId: string) => string | undefined,
+  temperatureUnit?: string
 ): TemplateResult | typeof nothing {
   if (!params[0]?.value) {
     return nothing;
@@ -300,7 +324,14 @@ function formatTooltip(
   for (const param of params) {
     const y = param.value?.[1] as number;
     const formatOptions = y < 0.1 ? { maximumFractionDigits: 3 } : undefined;
-    if (formatNumber(y, locale, formatOptions) === "0") {
+    if (y == null || !Number.isFinite(y)) {
+      continue;
+    }
+    const isTemperature =
+      temperatureUnit !== undefined &&
+      param.componentSubType === "line" &&
+      param.seriesId?.replace(/^compare-/, "").startsWith("temperature-");
+    if (!isTemperature && formatNumber(y, locale, formatOptions) === "0") {
       continue;
     }
     // Only the positive bars (consumption) are summed into a total. Negative
@@ -324,7 +355,12 @@ function formatTooltip(
             : nothing
         }:
         <div style="direction:ltr; display: inline;">
-          ${formatNumberWithUnit(y, unit, locale, formatOptions)}
+          ${formatNumberWithUnit(
+            y,
+            isTemperature ? temperatureUnit : unit,
+            locale,
+            formatOptions
+          )}
         </div>`
     );
   }

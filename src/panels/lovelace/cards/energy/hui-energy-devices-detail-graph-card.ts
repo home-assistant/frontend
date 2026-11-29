@@ -5,7 +5,7 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import memoizeOne from "memoize-one";
-import type { BarSeriesOption } from "echarts/charts";
+import type { BarSeriesOption, LineSeriesOption } from "echarts/charts";
 import type { TopLevelFormatterParams } from "echarts/types/dist/shared";
 import { consume } from "../../../../common/decorators/consume";
 import { transform } from "../../../../common/decorators/transform";
@@ -75,7 +75,9 @@ export class HuiEnergyDevicesDetailGraphCard
     };
   }
 
-  @state() private _chartData: BarSeriesOption[] = [];
+  @state() private _chartData: (BarSeriesOption | LineSeriesOption)[] = [];
+
+  @state() private _hasTemperature = false;
 
   @state() private _yAxisFractionDigits = 1;
 
@@ -119,6 +121,7 @@ export class HuiEnergyDevicesDetailGraphCard
   @consume({ context: registriesContext, subscribe: true })
   private _registries!: HomeAssistantRegistries;
 
+  @state()
   @consume({ context: uiContext, subscribe: true })
   private _ui!: HomeAssistantUI;
 
@@ -144,10 +147,14 @@ export class HuiEnergyDevicesDetailGraphCard
   }
 
   protected willUpdate(changedProps: PropertyValues) {
+    const oldUi = changedProps.get("_ui") as HomeAssistantUI | undefined;
     if (
       changedProps.has("_config") ||
       changedProps.has("_data") ||
-      changedProps.has("_i18n")
+      changedProps.has("_i18n") ||
+      (changedProps.has("_ui") &&
+        (oldUi?.themes !== this._ui.themes ||
+          oldUi?.selectedTheme !== this._ui.selectedTheme))
     ) {
       this._processStatistics();
     }
@@ -181,7 +188,8 @@ export class HuiEnergyDevicesDetailGraphCard
               this._compareStart,
               this._compareEnd,
               this._yAxisFractionDigits,
-              this._legendData
+              this._legendData,
+              this._hasTemperature
             )}
             .expandLegend=${this._config.expand_legend}
             click-label-for-more-info
@@ -243,7 +251,8 @@ export class HuiEnergyDevicesDetailGraphCard
       compareStart: Date | undefined,
       compareEnd: Date | undefined,
       yAxisFractionDigits: number,
-      legendData: CustomLegendOption["data"]
+      legendData: CustomLegendOption["data"],
+      hasTemperature: boolean
     ): HaECOption => {
       const commonOptions = getCommonOptions(
         start,
@@ -256,7 +265,8 @@ export class HuiEnergyDevicesDetailGraphCard
         this._formatTotal,
         false,
         yAxisFractionDigits,
-        this._getSeriesArea
+        this._getSeriesArea,
+        hasTemperature ? config.unit_system.temperature : null
       );
       const tooltip = commonOptions.tooltip;
       const baseFormatter =
@@ -344,6 +354,7 @@ export class HuiEnergyDevicesDetailGraphCard
     this._legendData = legendData;
     this._yAxisFractionDigits = yAxisFractionDigits;
     this._chartData = chartData;
+    this._hasTemperature = chartData.some((series) => series.type === "line");
   }
 
   private _getStatIdFromId(id: string): string {
@@ -351,7 +362,9 @@ export class HuiEnergyDevicesDetailGraphCard
   }
 
   private _getSeriesArea = (seriesId: string): string | undefined =>
-    computeEnergyStatisticArea(this._registries, getStatIdFromId(seriesId));
+    seriesId.replace(/^compare-/, "").startsWith("temperature-")
+      ? undefined
+      : computeEnergyStatisticArea(this._registries, getStatIdFromId(seriesId));
 
   static styles = css`
     .card-header {

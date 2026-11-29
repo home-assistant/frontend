@@ -1,4 +1,4 @@
-import type { BarSeriesOption } from "echarts/charts";
+import type { BarSeriesOption, LineSeriesOption } from "echarts/charts";
 import type { CallbackDataParams } from "echarts/types/dist/shared";
 import type { HassEntities } from "home-assistant-js-websocket";
 import { getGraphColorByIndex } from "../../../../common/color/colors";
@@ -34,6 +34,7 @@ import {
 } from "./common/energy-chart-options";
 import { getEnergyColor } from "./common/color";
 import type { FrontendLocaleData } from "../../../../data/translation";
+import { temperatureOverlaySeries } from "./common/temperature-overlay";
 
 const UNIT = "kWh";
 export interface EnergyDevicesDetailGraphDataParams {
@@ -56,7 +57,7 @@ export interface EnergyDevicesDetailGraphDataParams {
 }
 
 export interface EnergyDevicesDetailGraphData {
-  chartData: BarSeriesOption[];
+  chartData: (BarSeriesOption | LineSeriesOption)[];
   yAxisFractionDigits: number;
   legendData: CustomLegendOption["data"];
   start: Date;
@@ -545,9 +546,31 @@ export function generateEnergyDevicesDetailGraphData(
     generateFillBuckets(datasets, start, end, getSuggestedPeriod(start, end))
   );
   const yAxisFractionDigits = computeYAxisFractionDigits(yMin, yMax, true);
+  const temperatures = temperatureOverlaySeries(
+    energyData,
+    states,
+    formatEntityName,
+    "electricity",
+    computedStyles
+  );
+  const temperatureIds = new Set(temperatures.map((series) => series.id));
+  for (const series of temperatures) {
+    const id = String(series.id);
+    if (id.startsWith("compare-")) {
+      continue;
+    }
+    legendData.push({
+      id,
+      name: String(series.name),
+      secondaryIds: temperatureIds.has(`compare-${id}`)
+        ? [`compare-${id}`]
+        : [],
+      noLabelClick: true,
+    });
+  }
 
   return {
-    chartData: datasets,
+    chartData: [...datasets, ...temperatures],
     yAxisFractionDigits,
     legendData,
     start,
@@ -570,7 +593,7 @@ const limitPeriodTooltipParams = (
     // The tooltip formatter hides values that round to 0 at 3 decimals
     if (
       (y ?? 0) >= 0.0005 &&
-      !/^(compare-)?untracked-/.test(param.seriesId ?? "")
+      !/^(compare-)?(?:untracked-|temperature-)/.test(param.seriesId ?? "")
     ) {
       devices.push(param);
     } else {

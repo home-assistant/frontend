@@ -351,12 +351,26 @@ export type EnergySource =
   | GasSourceTypeEnergyPreference
   | WaterSourceTypeEnergyPreference;
 
+export interface TemperatureSensorPreference {
+  entity_id: string;
+  name?: string;
+}
+
+export type TemperatureOverlayType = "electricity" | "gas";
+
 export interface EnergyPreferences {
   energy_sources: EnergySource[];
   device_consumption: DeviceConsumptionEnergyPreference[];
   device_consumption_water: DeviceConsumptionEnergyPreference[];
   device_consumption_gas: DeviceConsumptionEnergyPreference[];
+  temperature_sensors_electricity?: TemperatureSensorPreference[];
+  temperature_sensors_gas?: TemperatureSensorPreference[];
 }
+
+export const getTemperatureSensors = (
+  prefs: EnergyPreferences,
+  type: TemperatureOverlayType
+): TemperatureSensorPreference[] => prefs[`temperature_sensors_${type}`] ?? [];
 
 export const EMPTY_PREFERENCES: EnergyPreferences = {
   energy_sources: [],
@@ -404,11 +418,11 @@ export const saveEnergyPreferences = async (
   hass: HomeAssistant,
   prefs: Partial<EnergyPreferences>
 ) => {
-  const newPrefs = hass.callWS<EnergyPreferences>({
+  const newPrefs = await hass.callWS<EnergyPreferences>({
     type: "energy/save_prefs",
     ...prefs,
   });
-  clearEnergyCollectionPreferences(hass.connection, hass.panelUrl);
+  await clearEnergyCollectionPreferences(hass.connection, hass.panelUrl);
   return newPrefs;
 };
 
@@ -674,6 +688,8 @@ export interface EnergyData {
   stats: Statistics;
   statsMetadata: Record<string, StatisticsMetaData>;
   statsCompare: Statistics;
+  temperatureStats?: Statistics;
+  temperatureStatsCompare?: Statistics;
   co2SignalEntity?: string;
   fossilEnergyConsumption?: FossilEnergyConsumption;
   fossilEnergyConsumptionCompare?: FossilEnergyConsumption;
@@ -863,8 +879,20 @@ const getEnergyData = async (
   ]);
   const powerStatIds = getReferencedStatisticIdsPower(prefs);
   const waterStatIds = getReferencedStatisticIds(prefs, info, ["water"]);
+  const temperatureStatIds = [
+    ...new Set(
+      (["electricity", "gas"] as const).flatMap((type) =>
+        getTemperatureSensors(prefs, type).map((sensor) => sensor.entity_id)
+      )
+    ),
+  ];
 
-  const allStatIDs = [...energyStatIds, ...waterStatIds, ...powerStatIds];
+  const allStatIDs = [
+    ...energyStatIds,
+    ...waterStatIds,
+    ...powerStatIds,
+    ...temperatureStatIds,
+  ];
 
   const dayDifference = differenceInDays(end || new Date(), start);
 
@@ -933,6 +961,30 @@ const getEnergyData = async (
   const waterUnits: StatisticsUnitConfiguration = {
     volume: waterUnit,
   };
+  const temperatureUnit = config.unit_system.temperature;
+  const temperatureUnits: StatisticsUnitConfiguration = {};
+  if (temperatureStatIds.length) {
+    if (
+      temperatureUnit !== "°C" &&
+      temperatureUnit !== "°F" &&
+      temperatureUnit !== "K"
+    ) {
+      throw new Error(`Unsupported temperature unit: ${temperatureUnit}`);
+    }
+    temperatureUnits.temperature = temperatureUnit;
+  }
+  const _temperatureStats: Statistics | Promise<Statistics> =
+    temperatureStatIds.length
+      ? fetchStatistics(
+          callWS,
+          periodStart,
+          periodEnd,
+          temperatureStatIds,
+          period,
+          temperatureUnits,
+          ["mean"]
+        )
+      : {};
 
   const _energyStats: Statistics | Promise<Statistics> = energyStatIds.length
     ? fetchStatistics(
@@ -998,6 +1050,7 @@ const getEnergyData = async (
   let _energyStatsCompare: Statistics | Promise<Statistics> = {};
   let _waterStatsCompare: Statistics | Promise<Statistics> = {};
   let _gasEnergyStatsCompare: Statistics | Promise<Statistics> = {};
+  let _temperatureStatsCompare: Statistics | Promise<Statistics> = {};
   if (compare) {
     if (compare === CompareMode.PREVIOUS) {
       if (
@@ -1049,6 +1102,17 @@ const getEnergyData = async (
       startCompare,
       endCompare
     );
+    if (temperatureStatIds.length) {
+      _temperatureStatsCompare = fetchStatistics(
+        callWS,
+        periodStartCompare,
+        periodEndCompare,
+        temperatureStatIds,
+        period,
+        temperatureUnits,
+        ["mean"]
+      );
+    }
     if (energyStatIds.length) {
       _energyStatsCompare = fetchStatistics(
         callWS,
@@ -1119,6 +1183,8 @@ const getEnergyData = async (
     waterStatsCompare,
     fossilEnergyConsumption,
     fossilEnergyConsumptionCompare,
+    temperatureStats,
+    temperatureStatsCompare,
   ] = await Promise.all([
     _energyStats,
     _gasEnergyStats,
@@ -1130,6 +1196,8 @@ const getEnergyData = async (
     _waterStatsCompare,
     _fossilEnergyConsumption,
     _fossilEnergyConsumptionCompare,
+    _temperatureStats,
+    _temperatureStatsCompare,
   ]);
 
   // Back-fill any missing power statistics from hourly data if present
@@ -1187,6 +1255,8 @@ const getEnergyData = async (
     stats,
     statsMetadata,
     statsCompare,
+    temperatureStats,
+    temperatureStatsCompare,
     co2SignalEntity,
     fossilEnergyConsumption,
     fossilEnergyConsumptionCompare,
@@ -1218,23 +1288,26 @@ export interface EnergyCollection extends Omit<
   _active: number;
 }
 
-const clearEnergyCollectionPreferences = (
+const clearEnergyCollectionPreferences = async (
   connection: Connection,
   panelUrl: string
-) => {
-  energyCollectionKeys.forEach((key) => {
-    const energyCollection = findEnergyDataCollection(
-      connection,
-      panelUrl,
-      key
-    );
-    if (energyCollection) {
-      energyCollection.clearPrefs();
-      if (energyCollection.isActive()) {
-        energyCollection.refresh();
+): Promise<void> => {
+  await Promise.all(
+    [...energyCollectionKeys].map((key) => {
+      const energyCollection = findEnergyDataCollection(
+        connection,
+        panelUrl,
+        key
+      );
+      if (energyCollection) {
+        energyCollection.clearPrefs();
+        if (energyCollection.isActive()) {
+          return energyCollection.refresh();
+        }
       }
-    }
-  });
+      return undefined;
+    })
+  );
 };
 
 const scheduleHourlyRefresh = (collection: EnergyCollection) => {

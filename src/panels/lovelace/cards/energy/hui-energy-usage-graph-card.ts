@@ -5,7 +5,7 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import memoizeOne from "memoize-one";
-import type { BarSeriesOption } from "echarts/charts";
+import type { BarSeriesOption, LineSeriesOption } from "echarts/charts";
 import type { TopLevelFormatterParams } from "echarts/types/dist/shared";
 import { getEnergyColor } from "./common/color";
 import { sumEnergyStatistics } from "./common/sum-statistics";
@@ -64,6 +64,7 @@ import {
 import type { HaECOption } from "../../../../resources/echarts/echarts";
 import type { CustomLegendOption } from "../../../../components/chart/ha-chart-base";
 import { buildCombinedUsed } from "./energy-usage-graph-combined-used";
+import { temperatureOverlaySeries } from "./common/temperature-overlay";
 
 const colorPropertyMap = {
   to_grid: "--energy-grid-return-color",
@@ -116,7 +117,9 @@ export class HuiEnergyUsageGraphCard
     };
   }
 
-  @state() private _chartData: BarSeriesOption[] = [];
+  @state() private _chartData: (BarSeriesOption | LineSeriesOption)[] = [];
+
+  @state() private _hasTemperature = false;
 
   @state() private _yAxisFractionDigits = 1;
 
@@ -153,6 +156,7 @@ export class HuiEnergyUsageGraphCard
   @consume({ context: formattersContext, subscribe: true })
   private _formatters!: HomeAssistantFormatters;
 
+  @state()
   @consume({ context: uiContext, subscribe: true })
   private _ui!: HomeAssistantUI;
 
@@ -179,7 +183,14 @@ export class HuiEnergyUsageGraphCard
   }
 
   protected willUpdate(changedProps: PropertyValues): void {
-    if (changedProps.has("_config") && this._data) {
+    const oldUi = changedProps.get("_ui") as HomeAssistantUI | undefined;
+    if (
+      this._data &&
+      (changedProps.has("_config") ||
+        (changedProps.has("_ui") &&
+          (oldUi?.themes !== this._ui.themes ||
+            oldUi?.selectedTheme !== this._ui.selectedTheme)))
+    ) {
       this._getStatistics(this._data);
     }
   }
@@ -249,13 +260,16 @@ export class HuiEnergyUsageGraphCard
               this._compareStart,
               this._compareEnd,
               this._yAxisFractionDigits,
-              this._legendData
+              this._legendData,
+              this._hasTemperature
             )}
             chart-type="bar"
             .expandLegend=${this._config.expand_legend}
           ></ha-chart-base>
           ${
-            !this._chartData.some((dataset) => dataset.data!.length)
+            !this._chartData.some(
+              (dataset) => dataset.type === "bar" && dataset.data!.length
+            )
               ? html`<div class="no-data">
                   ${
                     isToday(this._start)
@@ -289,7 +303,8 @@ export class HuiEnergyUsageGraphCard
       compareStart: Date | undefined,
       compareEnd: Date | undefined,
       yAxisFractionDigits: number,
-      legendData?: CustomLegendOption["data"]
+      legendData?: CustomLegendOption["data"],
+      hasTemperature = false
     ): HaECOption => {
       const commonOptions = getCommonOptions(
         start,
@@ -301,7 +316,9 @@ export class HuiEnergyUsageGraphCard
         compareEnd,
         this._formatTotal,
         false,
-        yAxisFractionDigits
+        yAxisFractionDigits,
+        undefined,
+        hasTemperature ? config.unit_system.temperature : null
       );
       const tooltip = commonOptions.tooltip;
       const baseFormatter =
@@ -627,8 +644,16 @@ export class HuiEnergyUsageGraphCard
       )
     );
     this._yAxisFractionDigits = computeYAxisFractionDigits(yMin, yMax, true);
-    this._chartData = datasets;
-    this._legendData = this._getLegendData(datasets);
+    const temperatures = temperatureOverlaySeries(
+      energyData,
+      this._states,
+      this._formatters.formatEntityName,
+      "electricity",
+      computedStyles
+    );
+    this._hasTemperature = temperatures.length > 0;
+    this._chartData = [...datasets, ...temperatures];
+    this._legendData = this._getLegendData(this._chartData);
     this._total = this._processTotal(consumption);
     this._totalCost = calculateGridNetCost(
       energySourcesByType(energyData.prefs).grid ?? [],
@@ -638,7 +663,7 @@ export class HuiEnergyUsageGraphCard
   }
 
   private _getLegendData(
-    datasets: BarSeriesOption[]
+    datasets: (BarSeriesOption | LineSeriesOption)[]
   ): CustomLegendOption["data"] {
     // Each main series gets a legend item, and its matching compare
     // series (if any) is attached as a secondary id so toggling

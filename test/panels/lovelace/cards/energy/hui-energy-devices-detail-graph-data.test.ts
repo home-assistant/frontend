@@ -69,6 +69,70 @@ const baseParams = {
 } as const;
 
 describe("generateEnergyDevicesDetailGraphData", () => {
+  it("adds independent temperature lines and paired legends without affecting device bars", () => {
+    const base = generateEnergyData(1, {
+      days: 1,
+      period: "hour",
+      prefs: buildPrefs(false),
+    });
+    const start = base.start.getTime();
+    const hour = 3600_000;
+    const withoutOverlay = generateEnergyDevicesDetailGraphData({
+      ...baseParams,
+      energyData: base,
+    });
+    const energyData = {
+      ...base,
+      startCompare: new Date(start - 24 * hour),
+      prefs: {
+        ...base.prefs,
+        temperature_sensors_electricity: [
+          { entity_id: "sensor.outdoor" },
+          { entity_id: "sensor.room" },
+        ],
+      },
+      temperatureStats: {
+        "sensor.outdoor": [{ start, end: start + hour, mean: 0 }],
+        "sensor.room": [{ start, end: start + hour, mean: 21 }],
+      },
+      temperatureStatsCompare: {
+        "sensor.outdoor": [
+          { start: start - 24 * hour, end: start - 23 * hour, mean: 4 },
+        ],
+      },
+    };
+    const result = generateEnergyDevicesDetailGraphData({
+      ...baseParams,
+      energyData,
+    });
+    expect(result.chartData.filter((series) => series.type === "bar")).toEqual(
+      withoutOverlay.chartData
+    );
+    expect(
+      result.chartData
+        .filter((series) => series.type === "line")
+        .map((series) => series.id)
+    ).toEqual([
+      "temperature-sensor.outdoor",
+      "compare-temperature-sensor.outdoor",
+      "temperature-sensor.room",
+    ]);
+    expect(
+      result.legendData?.find(
+        (item) => item.id === "temperature-sensor.outdoor"
+      )
+    ).toMatchObject({
+      secondaryIds: ["compare-temperature-sensor.outdoor"],
+      noLabelClick: true,
+    });
+    expect(
+      result.legendData?.find((item) => item.id === "temperature-sensor.room")
+    ).toMatchObject({
+      secondaryIds: [],
+      noLabelClick: true,
+    });
+  });
+
   it("matches snapshot for a small hourly dataset (no compare)", () => {
     const energyData = generateEnergyData(1, {
       days: 1,
@@ -391,6 +455,28 @@ describe("limitTooltipParams", () => {
     );
   const summary = (params: CallbackDataParams[]) =>
     params.map((p) => [p.seriesName, (p.value as number[])[1]]);
+
+  it("keeps temperatures separate from folded device consumption", () => {
+    const result = limitTooltipParams(
+      [
+        ...devices(6),
+        param("temperature-sensor.outdoor", 12),
+        param("temperature-sensor.room", 21),
+        param("compare-temperature-sensor.outdoor", 8),
+      ],
+      3,
+      otherName
+    );
+    expect(summary(result)).toEqual([
+      ["sensor.device_5-5", 6],
+      ["sensor.device_4-4", 5],
+      ["sensor.device_3-3", 4],
+      ["3 others", 6],
+      ["temperature-sensor.outdoor", 12],
+      ["temperature-sensor.room", 21],
+      ["compare-temperature-sensor.outdoor", 8],
+    ]);
+  });
 
   it("sorts devices largest first without folding up to one extra row", () => {
     const result = limitTooltipParams(devices(4), 3, otherName);

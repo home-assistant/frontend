@@ -42,6 +42,7 @@ import type { EntityRegistryDisplayEntry } from "../../src/data/entity/entity_re
 import { StatisticMeanType } from "../../src/data/recorder";
 import type { StatisticsMetaData } from "../../src/data/recorder";
 import { createMockEntityState, createMockHass } from "../fixtures/hass";
+import type { HomeAssistant } from "../../src/types";
 
 const checkConsumptionResult = (
   input: {
@@ -1504,8 +1505,15 @@ describe("getEnergyDataCollection cache", () => {
     assert.notStrictEqual(otherKey, collection);
     assert.notStrictEqual(otherConnection, collection);
 
-    hass.callWS = vi.fn().mockResolvedValue(EMPTY_PREFERENCES);
-    await saveEnergyPreferences(hass, EMPTY_PREFERENCES);
+    let resolvePrefs!: (prefs: EnergyPreferences) => void;
+    const pending = new Promise<EnergyPreferences>((resolve) => {
+      resolvePrefs = resolve;
+    });
+    hass.callWS = vi.fn().mockReturnValue(pending);
+    const saving = saveEnergyPreferences(hass, EMPTY_PREFERENCES);
+    assert.strictEqual(collection.prefs, EMPTY_PREFERENCES);
+    resolvePrefs(EMPTY_PREFERENCES);
+    await saving;
     assert.isUndefined(collection.prefs);
     assert.isUndefined(otherKey.prefs);
     assert.strictEqual(otherConnection.prefs, EMPTY_PREFERENCES);
@@ -2232,6 +2240,68 @@ describe("getEnergyDataCollection statistics range", () => {
       start_time: start.toISOString(),
       end_time: end.toISOString(),
     });
+  });
+});
+
+describe("temperature overlay statistics", () => {
+  it("requests mean values in the configured unit for both periods", async () => {
+    const hass = createMockHass();
+    hass.config = {
+      ...hass.config,
+      unit_system: { ...hass.config.unit_system, temperature: "°F" },
+    };
+    const callWS = vi.fn(async (msg: Record<string, unknown>) => {
+      switch (msg.type) {
+        case "energy/info":
+          return { cost_sensors: {}, solar_forecast_domains: [] };
+        case "recorder/get_statistics_metadata":
+          return [];
+        case "recorder/statistics_during_period":
+          return {};
+      }
+      throw new Error(`unexpected ${msg.type}`);
+    });
+    const connection = {
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      connected: true,
+    } as unknown as HomeAssistant["connection"];
+    const collection = getEnergyDataCollection(connection, {
+      callWS: callWS as HomeAssistant["callWS"],
+      entities: hass.entities,
+      states: hass.states,
+      locale: hass.locale,
+      config: hass.config,
+      panelUrl: "",
+      key: "energy_temperature_test",
+      prefs: {
+        ...EMPTY_PREFERENCES,
+        temperature_sensors_electricity: [
+          { entity_id: "sensor.outdoor", name: "Outside" },
+          { entity_id: "sensor.room" },
+        ],
+        temperature_sensors_gas: [{ entity_id: "sensor.outdoor" }],
+      },
+    });
+    collection.setPeriod(
+      new Date("2024-01-02T00:00:00Z"),
+      new Date("2024-01-02T23:59:59Z")
+    );
+    collection.setCompare(CompareMode.PREVIOUS);
+    await collection.refresh();
+    const requests = callWS.mock.calls
+      .map(([msg]) => msg)
+      .filter((msg) => msg.type === "recorder/statistics_during_period");
+    assert.lengthOf(requests, 2);
+    for (const request of requests) {
+      assert.deepInclude(request, {
+        statistic_ids: ["sensor.outdoor", "sensor.room"],
+        period: "hour",
+        units: { temperature: "°F" },
+        types: ["mean"],
+      });
+    }
+    assert.notEqual(requests[0].start_time, requests[1].start_time);
   });
 });
 

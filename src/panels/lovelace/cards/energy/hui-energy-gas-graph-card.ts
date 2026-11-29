@@ -5,7 +5,7 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import memoizeOne from "memoize-one";
-import type { BarSeriesOption } from "echarts/charts";
+import type { BarSeriesOption, LineSeriesOption } from "echarts/charts";
 import { consume } from "../../../../common/decorators/consume";
 import { transform } from "../../../../common/decorators/transform";
 import {
@@ -44,6 +44,8 @@ import type { HaECOption } from "../../../../resources/echarts/echarts";
 import { generateEnergyGasGraphData } from "./energy-gas-graph-data";
 import "./common/hui-energy-graph-chip";
 import "../../../../components/ha-tooltip";
+import { temperatureOverlaySeries } from "./common/temperature-overlay";
+import type { CustomLegendOption } from "../../../../components/chart/ha-chart-base";
 
 @customElement("hui-energy-gas-graph-card")
 export class HuiEnergyGasGraphCard extends LitElement implements LovelaceCard {
@@ -64,7 +66,9 @@ export class HuiEnergyGasGraphCard extends LitElement implements LovelaceCard {
     };
   }
 
-  @state() private _chartData: BarSeriesOption[] = [];
+  @state() private _chartData: (BarSeriesOption | LineSeriesOption)[] = [];
+
+  @state() private _temperatureLegend?: CustomLegendOption["data"];
 
   @state() private _yAxisFractionDigits = 1;
 
@@ -139,6 +143,7 @@ export class HuiEnergyGasGraphCard extends LitElement implements LovelaceCard {
   @consume({ context: formattersContext, subscribe: true })
   private _formatters!: HomeAssistantFormatters;
 
+  @state()
   @consume({ context: uiContext, subscribe: true })
   private _ui!: HomeAssistantUI;
 
@@ -165,7 +170,14 @@ export class HuiEnergyGasGraphCard extends LitElement implements LovelaceCard {
   }
 
   protected willUpdate(changedProps: PropertyValues) {
-    if (changedProps.has("_config") && this._data) {
+    const oldUi = changedProps.get("_ui") as HomeAssistantUI | undefined;
+    if (
+      this._data &&
+      (changedProps.has("_config") ||
+        (changedProps.has("_ui") &&
+          (oldUi?.themes !== this._ui.themes ||
+            oldUi?.selectedTheme !== this._ui.selectedTheme)))
+    ) {
       this._getStatistics(this._data);
     }
   }
@@ -239,12 +251,13 @@ export class HuiEnergyGasGraphCard extends LitElement implements LovelaceCard {
               this._unit,
               this._compareStart,
               this._compareEnd,
-              this._displayPrecision ?? this._yAxisFractionDigits
+              this._displayPrecision ?? this._yAxisFractionDigits,
+              this._temperatureLegend
             )}
             chart-type="bar"
           ></ha-chart-base>
           ${
-            !this._chartData.length
+            !this._chartData.some((dataset) => dataset.type === "bar")
               ? html`<div class="no-data">
                   ${
                     isToday(this._start)
@@ -281,9 +294,10 @@ export class HuiEnergyGasGraphCard extends LitElement implements LovelaceCard {
       unit: string | undefined,
       compareStart: Date | undefined,
       compareEnd: Date | undefined,
-      yAxisFractionDigits: number
-    ): HaECOption =>
-      getCommonOptions(
+      yAxisFractionDigits: number,
+      temperatureLegend?: CustomLegendOption["data"]
+    ): HaECOption => {
+      const options = getCommonOptions(
         start,
         end,
         locale,
@@ -293,8 +307,19 @@ export class HuiEnergyGasGraphCard extends LitElement implements LovelaceCard {
         compareEnd,
         this._formatTotal,
         false,
-        yAxisFractionDigits
-      )
+        yAxisFractionDigits,
+        undefined,
+        temperatureLegend?.length ? config.unit_system.temperature : null
+      );
+      if (temperatureLegend?.length) {
+        options.legend = {
+          type: "custom",
+          show: true,
+          data: temperatureLegend,
+        };
+      }
+      return options;
+    }
   );
 
   private _getStatistics(energyData: EnergyData): void {
@@ -323,7 +348,24 @@ export class HuiEnergyGasGraphCard extends LitElement implements LovelaceCard {
     this._compareEnd = result.compareEnd;
     this._unit = result.unit;
     this._yAxisFractionDigits = result.yAxisFractionDigits;
-    this._chartData = result.chartData;
+    const temperatures = temperatureOverlaySeries(
+      energyData,
+      this._states,
+      this._formatters.formatEntityName,
+      "gas",
+      getComputedStyle(this)
+    );
+    const compareIds = new Set(temperatures.map((series) => series.id));
+    this._temperatureLegend = temperatures
+      .filter((series) => !String(series.id).startsWith("compare-"))
+      .map((series) => ({
+        id: String(series.id),
+        name: String(series.name),
+        secondaryIds: compareIds.has(`compare-${series.id}`)
+          ? [`compare-${series.id}`]
+          : [],
+      }));
+    this._chartData = [...result.chartData, ...temperatures];
     this._total = result.total;
   }
 
