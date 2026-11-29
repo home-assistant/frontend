@@ -2303,6 +2303,84 @@ describe("temperature overlay statistics", () => {
     }
     assert.notEqual(requests[0].start_time, requests[1].start_time);
   });
+
+  it.each([
+    ["daily", new Date(2025, 2, 1), endOfDay(new Date(2025, 2, 31)), "day"],
+    [
+      "monthly",
+      new Date(2025, 0, 1),
+      endOfDay(new Date(2025, 11, 31)),
+      "month",
+    ],
+  ])(
+    "requests %s temperature means for the same buckets as year-on-year energy",
+    async (label, start, end, period) => {
+      const hass = createMockHass();
+      const callWS = vi.fn(async (msg: Record<string, unknown>) => {
+        switch (msg.type) {
+          case "energy/info":
+            return { cost_sensors: {}, solar_forecast_domains: [] };
+          case "recorder/get_statistics_metadata":
+            return [];
+          case "recorder/statistics_during_period":
+            return {};
+        }
+        throw new Error(`unexpected ${msg.type}`);
+      });
+      const connection = {
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        connected: true,
+      } as unknown as HomeAssistant["connection"];
+      const collection = getEnergyDataCollection(connection, {
+        callWS: callWS as HomeAssistant["callWS"],
+        entities: hass.entities,
+        states: hass.states,
+        locale: hass.locale,
+        config: hass.config,
+        panelUrl: "",
+        key: `energy_temperature_yoy_${label}`,
+        prefs: {
+          ...EMPTY_PREFERENCES,
+          energy_sources: [
+            {
+              type: "solar",
+              stat_energy_from: "sensor.solar_energy",
+              config_entry_solar_forecast: null,
+            },
+          ],
+          temperature_sensors_electricity: [{ entity_id: "sensor.outdoor" }],
+        },
+      });
+      collection.setPeriod(start, end);
+      collection.setCompare(CompareMode.YOY);
+      await collection.refresh();
+
+      const requests = callWS.mock.calls
+        .map(([msg]) => msg)
+        .filter((msg) => msg.type === "recorder/statistics_during_period");
+      const temperature = requests.filter((request) =>
+        (request.types as string[]).includes("mean")
+      );
+      const energy = requests.filter((request) =>
+        (request.types as string[]).includes("change")
+      );
+      assert.lengthOf(temperature, 2);
+      assert.lengthOf(energy, 2);
+      for (let i = 0; i < 2; i++) {
+        assert.deepInclude(temperature[i], {
+          period,
+          types: ["mean"],
+          statistic_ids: ["sensor.outdoor"],
+          start_time: energy[i].start_time,
+          end_time: energy[i].end_time,
+        });
+        assert.equal(energy[i].period, period);
+      }
+      assert.notEqual(temperature[0].start_time, temperature[1].start_time);
+      assert.equal(collection.state?.startCompare?.getFullYear(), 2024);
+    }
+  );
 });
 
 describe("getEnergyDataCollection gas energy unit", () => {

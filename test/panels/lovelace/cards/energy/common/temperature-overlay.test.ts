@@ -123,6 +123,50 @@ describe("temperature overlays", () => {
     assert.deepEqual(series[0].data, []);
   });
 
+  it("aligns monthly year-on-year means with the corresponding energy periods", () => {
+    const base = generateEnergyData(1, { days: 1 });
+    const timestamp = (year: number, month: number) =>
+      new Date(year, month, 1).getTime();
+    const data = {
+      ...base,
+      start: new Date(2025, 0, 1),
+      end: new Date(2025, 11, 31, 23, 59, 59, 999),
+      startCompare: new Date(2024, 0, 1),
+      prefs: {
+        ...base.prefs,
+        temperature_sensors_electricity: [{ entity_id: "sensor.outdoor" }],
+      },
+      temperatureStats: {
+        "sensor.outdoor": [
+          { start: timestamp(2025, 0), end: timestamp(2025, 1), mean: 3 },
+          { start: timestamp(2025, 1), end: timestamp(2025, 2), mean: 5 },
+        ],
+      },
+      temperatureStatsCompare: {
+        "sensor.outdoor": [
+          { start: timestamp(2024, 0), end: timestamp(2024, 1), mean: 1 },
+          { start: timestamp(2024, 1), end: timestamp(2024, 2), mean: 2 },
+        ],
+      },
+    };
+    const series = temperatureOverlaySeries(
+      data,
+      {},
+      createMockHass().formatEntityName,
+      "electricity",
+      computedStyles
+    );
+    assert.deepEqual(series[0].data, [
+      [timestamp(2025, 0), 3, timestamp(2025, 0)],
+      [timestamp(2025, 1), 5, timestamp(2025, 1)],
+    ]);
+    assert.deepEqual(series[1].data, [
+      [timestamp(2025, 0), 1, timestamp(2024, 0)],
+      [timestamp(2025, 1), 2, timestamp(2024, 1)],
+    ]);
+    assert.equal(series[1].lineStyle?.type, "dashed");
+  });
+
   it("adjusts theme colors that lack contrast against the card background", () => {
     const base = generateEnergyData(1, { days: 1 });
     const start = base.start.getTime();
