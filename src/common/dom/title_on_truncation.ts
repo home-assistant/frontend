@@ -1,3 +1,5 @@
+import type { HASSDomCurrentTargetEvent } from "./fire_event";
+
 /**
  * Set a host element's title just-in-time on hover when the text of a
  * target element is truncated ("…"). Use as an event handler on an
@@ -8,9 +10,9 @@
  * child's shadow root (e.g. ha-badge) is detected as well.
  */
 export const titleOnTruncation =
-  (text: string, targetSelector?: string) =>
-  (ev: Event): void => {
-    const host = ev.currentTarget as HTMLElement;
+  (text: string | undefined, targetSelector?: string) =>
+  (ev: HASSDomCurrentTargetEvent<HTMLElement>): void => {
+    const host = ev.currentTarget;
     const el =
       (targetSelector
         ? host.querySelector<HTMLElement>(targetSelector)
@@ -20,5 +22,5 @@ export const titleOnTruncation =
     const truncated =
       el.scrollWidth > el.clientWidth + 1 ||
       range.getBoundingClientRect().width > el.clientWidth + 1;
-    host.title = truncated ? text : "";
+    host.title = truncated && text ? text : "";
   };

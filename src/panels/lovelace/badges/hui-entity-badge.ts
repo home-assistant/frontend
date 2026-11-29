@@ -144,7 +144,7 @@ export class HuiEntityBadge extends LitElement implements LovelaceBadge {
     const entityId = this._config.entity;
     const stateObj = entityId ? this.hass.states[entityId] : undefined;
 
-    if (!stateObj) {
+    if (!entityId || !stateObj) {
       return html`
         <ha-badge .label=${entityId} class="error">
           <ha-svg-icon slot="icon" .path=${mdiAlertCircle}></ha-svg-icon>
