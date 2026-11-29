@@ -17,7 +17,8 @@ export const ZOOM_SLIDER_HEIGHT = 24;
 const THUMB_SIZE = 20;
 const THUMB_INSET = (ZOOM_SLIDER_HEIGHT - THUMB_SIZE) / 2;
 // Leaves room to grab the range between its thumbs, however small it gets
-const RANGE_MIN_WIDTH = 2 * (THUMB_INSET + THUMB_SIZE) + ZOOM_SLIDER_HEIGHT;
+export const RANGE_MIN_WIDTH =
+  2 * (THUMB_INSET + THUMB_SIZE) + ZOOM_SLIDER_HEIGHT;
 // The smallest visible range the thumbs can be dragged to, in percent
 const MIN_RANGE = 1;
 // A press this soon after a tap's release shows the full range again
@@ -33,24 +34,31 @@ export class HaChartZoomSlider extends LitElement {
 
   @property({ type: Number }) public end = 100;
 
+  // Top to bottom, for charts that zoom a category axis drawn top down
+  @property({ type: Boolean, reflect: true }) public vertical = false;
+
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: HomeAssistantInternationalization;
 
-  private _pressX?: number;
+  private _pressPosition?: number;
 
   private _lastTapTime?: number;
 
   private _drag?: {
     pointerId: number;
     part: SliderPart;
-    x: number;
+    position: number;
     range: [number, number];
   };
 
   protected render() {
     const { start, end } = this;
     const { localize, locale } = this._i18n;
+    const [offset, size] = this.vertical
+      ? ["top", "height"]
+      : ["left", "width"];
+    const orientation = this.vertical ? "vertical" : "horizontal";
     const at = (percent: number) =>
       `calc((100% - ${RANGE_MIN_WIDTH}px) * ${percent / 100})`;
     const percent = (value: number) =>
@@ -70,7 +78,7 @@ export class HaChartZoomSlider extends LitElement {
           class="range"
           data-part="range"
           role="slider"
-          aria-orientation="horizontal"
+          aria-orientation=${orientation}
           aria-valuemin="0"
           aria-valuemax="100"
           aria-valuenow=${Math.round(start)}
@@ -78,8 +86,8 @@ export class HaChartZoomSlider extends LitElement {
           aria-label=${localize("ui.components.history_charts.zoom_range")}
           tabindex="0"
           style=${styleMap({
-            left: at(start),
-            width: `calc(${at(end - start)} + ${RANGE_MIN_WIDTH}px)`,
+            [offset]: at(start),
+            [size]: `calc(${at(end - start)} + ${RANGE_MIN_WIDTH}px)`,
           })}
           @pointerdown=${this._handlePointerDown}
           @pointermove=${this._handlePointerMove}
@@ -93,7 +101,7 @@ export class HaChartZoomSlider extends LitElement {
               class="thumb"
               data-part=${part}
               role="slider"
-              aria-orientation="horizontal"
+              aria-orientation=${orientation}
               aria-valuemin=${
                 part === "start"
                   ? 0
@@ -109,7 +117,7 @@ export class HaChartZoomSlider extends LitElement {
               aria-label=${localize(`ui.components.history_charts.zoom_${part}`)}
               tabindex="0"
               style=${styleMap({
-                left:
+                [offset]:
                   part === "start"
                     ? `calc(${at(start)} + ${THUMB_INSET}px)`
                     : `calc(${at(end)} + ${RANGE_MIN_WIDTH - THUMB_INSET - THUMB_SIZE}px)`,
@@ -129,7 +137,12 @@ export class HaChartZoomSlider extends LitElement {
 
   // Percent of the full range per pixel along the track
   private _getScale() {
-    return 100 / Math.max(this.clientWidth - RANGE_MIN_WIDTH, 1);
+    const length = this.vertical ? this.clientHeight : this.clientWidth;
+    return 100 / Math.max(length - RANGE_MIN_WIDTH, 1);
+  }
+
+  private _getPosition(ev: PointerEvent) {
+    return this.vertical ? ev.clientY : ev.clientX;
   }
 
   // Pressing the track beside the visible range centers the range there.
@@ -146,18 +159,19 @@ export class HaChartZoomSlider extends LitElement {
       ev.timeStamp - this._lastTapTime < DOUBLE_PRESS_TIME
     ) {
       this._lastTapTime = undefined;
-      this._pressX = undefined;
+      this._pressPosition = undefined;
       this._drag = undefined;
       // The press ends here, so the chart does not keep holding the slider open
       ev.stopPropagation();
       fireEvent(this, "zoom-slider-reset");
       return;
     }
-    this._pressX = ev.clientX;
+    this._pressPosition = this._getPosition(ev);
     if (ev.target !== ev.currentTarget) {
       return;
     }
-    const position = (ev.offsetX - RANGE_MIN_WIDTH / 2) * this._getScale();
+    const offset = this.vertical ? ev.offsetY : ev.offsetX;
+    const position = (offset - RANGE_MIN_WIDTH / 2) * this._getScale();
     this._move(
       "range",
       [this.start, this.end],
@@ -173,10 +187,10 @@ export class HaChartZoomSlider extends LitElement {
     }
     const tapped =
       ev.type === "pointerup" &&
-      this._pressX !== undefined &&
-      Math.abs(ev.clientX - this._pressX) <= TAP_MAX_DISTANCE;
+      this._pressPosition !== undefined &&
+      Math.abs(this._getPosition(ev) - this._pressPosition) <= TAP_MAX_DISTANCE;
     this._lastTapTime = tapped ? ev.timeStamp : undefined;
-    this._pressX = undefined;
+    this._pressPosition = undefined;
   }
 
   private _handlePointerDown(
@@ -189,7 +203,7 @@ export class HaChartZoomSlider extends LitElement {
     this._drag = {
       pointerId: ev.pointerId,
       part: ev.currentTarget.dataset.part as SliderPart,
-      x: ev.clientX,
+      position: this._getPosition(ev),
       range: [this.start, this.end],
     };
   }
@@ -203,8 +217,12 @@ export class HaChartZoomSlider extends LitElement {
       this._drag = undefined;
       return;
     }
-    const { part, x, range } = this._drag;
-    this._move(part, range, (ev.clientX - x) * this._getScale());
+    const { part, position, range } = this._drag;
+    this._move(
+      part,
+      range,
+      (this._getPosition(ev) - position) * this._getScale()
+    );
   }
 
   private _handlePointerUp(ev: PointerEvent) {
@@ -218,20 +236,19 @@ export class HaChartZoomSlider extends LitElement {
   ) {
     const part = ev.currentTarget.dataset.part as SliderPart;
     const span = this.end - this.start;
-    const decrease = ev.key === "ArrowLeft" || ev.key === "ArrowDown";
+    const decrease =
+      ev.key === "ArrowLeft" ||
+      ev.key === (this.vertical ? "ArrowUp" : "ArrowDown");
     // A ninth of a shrunk span undoes a tenth of the original one
     const step =
       part !== "range" && (part === "start") === decrease
         ? span / 9
         : span / 10;
-    const shift = {
-      ArrowLeft: -step,
-      ArrowDown: -step,
-      ArrowRight: step,
-      ArrowUp: step,
-      Home: -100,
-      End: 100,
-    }[ev.key];
+    const shift = ev.key.startsWith("Arrow")
+      ? decrease
+        ? -step
+        : step
+      : { Home: -100, End: 100 }[ev.key];
     if (shift === undefined) {
       return;
     }
@@ -317,6 +334,21 @@ export class HaChartZoomSlider extends LitElement {
       color: var(--ha-color-on-neutral-loud);
       --mdc-icon-size: ${THUMB_SIZE}px;
       cursor: ew-resize;
+    }
+    :host([vertical]) {
+      width: ${ZOOM_SLIDER_HEIGHT}px;
+      height: auto;
+    }
+    :host([vertical]) .range {
+      left: 0;
+      right: 0;
+    }
+    :host([vertical]) .thumb {
+      left: ${THUMB_INSET}px;
+      cursor: ns-resize;
+    }
+    :host([vertical]) ha-svg-icon {
+      transform: rotate(90deg);
     }
     .range:focus-visible,
     .thumb:focus-visible {

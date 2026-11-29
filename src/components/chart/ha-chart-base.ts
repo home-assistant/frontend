@@ -67,7 +67,7 @@ import type {
 import { isMac } from "../../util/is_mac";
 import "../chips/ha-assist-chip";
 import "../ha-icon-button";
-import { ZOOM_SLIDER_HEIGHT } from "./ha-chart-zoom-slider";
+import { RANGE_MIN_WIDTH, ZOOM_SLIDER_HEIGHT } from "./ha-chart-zoom-slider";
 import { formatTimeLabel } from "./axis-label";
 import type { ChartSonification } from "./chart-sonification";
 import { canSonifyChart, sonifyChart } from "./chart-sonification";
@@ -1250,9 +1250,18 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
 
   private _showZoomSlider() {
     const [start, end] = this._zoomRange;
+    const zoomAxis = this._getZoomAxis();
+    // A short chart leaves a vertical slider no room to move
+    const fits =
+      zoomAxis === "x" ||
+      (zoomAxis === "y" &&
+        (this.chart?.getHeight() ?? 0) -
+          ZOOM_RESET_OFFSET -
+          X_AXIS_LABEL_SPACE >=
+          2 * RANGE_MIN_WIDTH);
     return (
       this.zoomSlider !== "never" &&
-      this._hasZoomableXAxis() &&
+      fits &&
       (this.zoomSlider === "always" ||
         this._zoomSliderHeld ||
         start !== 0 ||
@@ -1264,11 +1273,12 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     const resetLabel = this._i18n.localize(
       "ui.components.history_charts.zoom_reset"
     );
+    const vertical = this._getZoomAxis() === "y";
     return html`
       ${
         this._isZoomed
           ? html`<ha-icon-button
-              class="slider-reset"
+              class="slider-reset ${classMap({ vertical })}"
               .path=${mdiRestart}
               .label=${resetLabel}
               @click=${this._handleZoomReset}
@@ -1277,6 +1287,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
       }
       <ha-chart-zoom-slider
         class="zoom-slider"
+        .vertical=${vertical}
         .start=${this._zoomRange[0]}
         .end=${this._zoomRange[1]}
         @zoom-slider-changed=${this._handleZoomSliderChanged}
@@ -1320,10 +1331,11 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
       return grid;
     }
     const [first, ...rest] = ensureArray(grid);
-    return [
-      { ...first, bottom: this._getGridBottom() + this._getZoomSliderSpace() },
-      ...rest,
-    ];
+    const room =
+      this._getZoomAxis() === "y"
+        ? { right: (Number(first.right) || 0) + ZOOM_SLIDER_SPACE }
+        : { bottom: this._getGridBottom() + this._getZoomSliderSpace() };
+    return [{ ...first, ...room }, ...rest];
   }
 
   private _getGridBottom() {
@@ -2330,6 +2342,18 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
       left: ${ZOOM_RESET_OFFSET}px;
       right: 0;
       bottom: ${ZOOM_SLIDER_BOTTOM}px;
+    }
+    .slider-reset.vertical {
+      left: auto;
+      right: ${ZOOM_SLIDER_BOTTOM + ZOOM_SLIDER_HEIGHT / 2 - ZOOM_RESET_SIZE / 2}px;
+      top: 0;
+      bottom: auto;
+    }
+    .zoom-slider[vertical] {
+      left: auto;
+      right: ${ZOOM_SLIDER_BOTTOM}px;
+      top: ${ZOOM_RESET_OFFSET}px;
+      bottom: ${X_AXIS_LABEL_SPACE}px;
     }
     .slider-reset,
     .zoom-slider {
