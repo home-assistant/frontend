@@ -1302,7 +1302,7 @@ const clearEnergyCollectionPreferences = async (
       if (energyCollection) {
         energyCollection.clearPrefs();
         if (energyCollection.isActive()) {
-          return energyCollection.refresh();
+          return energyCollection.refresh().catch(() => undefined);
         }
       }
       return undefined;
