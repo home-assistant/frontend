@@ -125,6 +125,8 @@ class HaConfigEnergy extends LitElement {
 
   @state() private _showDismissedSuggestions = false;
 
+  private _temperatureSaveQueue: Promise<void> = Promise.resolve();
+
   private get _currTab(): string {
     return this.route.path.split("/")[1] || "electricity";
   }
@@ -374,9 +376,7 @@ class HaConfigEnergy extends LitElement {
         });
         return;
       }
-      const current = getTemperatureSensors(this._preferences!, type);
-      await this._saveTemperatureSensors(
-        type,
+      await this._saveTemperatureSensors(type, (current) =>
         sensors.map(
           (entity_id) =>
             current.find((sensor) => sensor.entity_id === entity_id) ?? {
@@ -426,14 +426,14 @@ class HaConfigEnergy extends LitElement {
       return;
     }
     const name = (result.name as string | undefined)?.trim();
-    const sensors = getTemperatureSensors(this._preferences!, type).map(
-      (item) =>
-        item.entity_id === sensor.entity_id
-          ? { entity_id: item.entity_id, ...(name ? { name } : {}) }
-          : item
-    );
     try {
-      await this._saveTemperatureSensors(type, sensors);
+      await this._saveTemperatureSensors(type, (sensors) =>
+        sensors.map((item) =>
+          item.entity_id === sensor.entity_id
+            ? { entity_id: item.entity_id, ...(name ? { name } : {}) }
+            : item
+        )
+      );
     } catch (err) {
       showAlertDialog(this, {
         title: this.hass.localize(
@@ -446,11 +446,20 @@ class HaConfigEnergy extends LitElement {
 
   private async _saveTemperatureSensors(
     type: TemperatureOverlayType,
-    sensors: TemperatureSensorPreference[]
+    updateSensors: (
+      sensors: TemperatureSensorPreference[]
+    ) => TemperatureSensorPreference[]
   ) {
-    this._preferences = await saveEnergyPreferences(this.hass, {
-      [`temperature_sensors_${type}`]: sensors,
+    const save = this._temperatureSaveQueue.then(async () => {
+      const sensors = updateSensors(
+        getTemperatureSensors(this._preferences!, type)
+      );
+      this._preferences = await saveEnergyPreferences(this.hass, {
+        [`temperature_sensors_${type}`]: sensors,
+      });
     });
+    this._temperatureSaveQueue = save.catch(() => undefined);
+    await save;
   }
 
   private _renderTabContent(): TemplateResult | typeof nothing {
