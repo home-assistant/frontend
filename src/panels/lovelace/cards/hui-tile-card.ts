@@ -8,6 +8,7 @@ import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
 import { computeCssColor } from "../../../common/color/compute-color";
 import { hsv2rgb, rgb2hex, rgb2hsv } from "../../../common/color/convert-color";
+import { titleOnTruncation } from "../../../common/dom/title_on_truncation";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import { stateActive } from "../../../common/entity/state_active";
 import { stateColorCss } from "../../../common/entity/state_color";
@@ -304,6 +305,7 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
         class=${classMap({ active })}
         role=${ifDefined(hasFeatures ? "group" : undefined)}
         aria-labelledby=${ifDefined(hasFeatures ? "name" : undefined)}
+        @mouseover=${titleOnTruncation(name, "#name")}
       >
         <ha-tile-container
           .featurePosition=${featurePosition}
