@@ -137,6 +137,7 @@ export function getCommonOptions(
   // stay distinct when zooming in on a narrow range. Energy axes are anchored
   // at 0, so the extent is unioned with 0 to match the rendered ticks.
   let currentFractionDigits = yAxisFractionDigits;
+  let temperatureFractionDigits = 1;
 
   // Extend suggestedMax so compare bars that land past the main end
   // (e.g. Feb compared to Jan) stay visible instead of being clipped.
@@ -273,6 +274,17 @@ export function getCommonOptions(
         },
         show: temperatureUnit !== null,
         scale: true,
+        ...createYAxisPrecisionBounds({
+          onFractionDigits: (digits) => {
+            temperatureFractionDigits = digits;
+          },
+        }),
+        axisLabel: {
+          formatter: createYAxisLabelFormatter(
+            locale,
+            () => temperatureFractionDigits
+          ),
+        },
         splitLine: { show: false },
       },
     ];
@@ -313,7 +325,7 @@ function formatTooltip(
         ? `${(showCompareYear ? formatDateShort : formatDateVeryShort)(date, locale, config)}: `
         : ""
     }${formatTime(date, locale, config)}`;
-    if (params[0].componentSubType === "bar") {
+    if (params.some((param) => param.componentSubType === "bar")) {
       period += ` – ${formatTime(addHours(date, 1), locale, config)}`;
     }
   }

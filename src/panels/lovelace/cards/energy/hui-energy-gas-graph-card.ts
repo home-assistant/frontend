@@ -252,7 +252,10 @@ export class HuiEnergyGasGraphCard extends LitElement implements LovelaceCard {
               this._compareStart,
               this._compareEnd,
               this._displayPrecision ?? this._yAxisFractionDigits,
-              this._temperatureLegend
+              this._temperatureLegend,
+              this._temperatureLegend?.length
+                ? (this._data?.temperatureUnit ?? null)
+                : null
             )}
             chart-type="bar"
           ></ha-chart-base>
@@ -295,7 +298,8 @@ export class HuiEnergyGasGraphCard extends LitElement implements LovelaceCard {
       compareStart: Date | undefined,
       compareEnd: Date | undefined,
       yAxisFractionDigits: number,
-      temperatureLegend?: CustomLegendOption["data"]
+      temperatureLegend?: CustomLegendOption["data"],
+      temperatureUnit: string | null = null
     ): HaECOption => {
       const options = getCommonOptions(
         start,
@@ -309,7 +313,7 @@ export class HuiEnergyGasGraphCard extends LitElement implements LovelaceCard {
         false,
         yAxisFractionDigits,
         undefined,
-        temperatureLegend?.length ? config.unit_system.temperature : null
+        temperatureUnit
       );
       if (temperatureLegend?.length) {
         options.legend = {

@@ -114,9 +114,7 @@ export class EnergyCollectionController extends ContextController {
   }
 
   protected contextUpdated(): void {
-    if (!this._unsub) {
-      this._subscribe();
-    }
+    this._subscribe();
   }
 
   private _subscribe(): void {
@@ -138,6 +136,7 @@ export class EnergyCollectionController extends ContextController {
     }
     const key = config.collection_key;
     if (this._unsub && key === this._key) {
+      this._collection?.setConfig(this._hassConfig);
       return;
     }
     this._unsubscribe();

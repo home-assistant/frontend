@@ -190,6 +190,8 @@ export class HuiEnergyDevicesDetailGraphCard
               this._yAxisFractionDigits,
               this._legendData,
               this._hasTemperature
+                ? (this._data?.temperatureUnit ?? null)
+                : null
             )}
             .expandLegend=${this._config.expand_legend}
             click-label-for-more-info
@@ -252,7 +254,7 @@ export class HuiEnergyDevicesDetailGraphCard
       compareEnd: Date | undefined,
       yAxisFractionDigits: number,
       legendData: CustomLegendOption["data"],
-      hasTemperature: boolean
+      temperatureUnit: string | null
     ): HaECOption => {
       const commonOptions = getCommonOptions(
         start,
@@ -266,7 +268,7 @@ export class HuiEnergyDevicesDetailGraphCard
         false,
         yAxisFractionDigits,
         this._getSeriesArea,
-        hasTemperature ? config.unit_system.temperature : null
+        temperatureUnit
       );
       const tooltip = commonOptions.tooltip;
       const baseFormatter =

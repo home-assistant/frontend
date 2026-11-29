@@ -7,6 +7,11 @@ import { createMockHass } from "../../../../../fixtures/hass";
 import { createMockComputedStyle } from "../../../../../fixtures/computed-style";
 import { hex2rgb } from "../../../../../../src/common/color/convert-color";
 import { rgbContrast } from "../../../../../../src/common/color/rgb";
+import {
+  NumberFormat,
+  TimeFormat,
+  TimeZone,
+} from "../../../../../../src/data/translation";
 
 const computedStyles = createMockComputedStyle();
 
@@ -338,5 +343,104 @@ describe("temperature overlays", () => {
     assert.isArray(cleared.yAxis);
     if (!Array.isArray(cleared.yAxis)) throw new Error("Missing axes");
     assert.isFalse(cleared.yAxis[1].show);
+  });
+
+  it("shows hourly ranges in both comparison sections when temperature lines come first", () => {
+    const hass = createMockHass();
+    const locale = {
+      ...hass.locale,
+      time_format: TimeFormat.twenty_four,
+      time_zone: TimeZone.local,
+    };
+    const start = new Date("2025-01-02T00:00:00Z");
+    const previous = new Date("2024-01-02T00:00:00Z");
+    const options = getCommonOptions(
+      start,
+      new Date("2025-01-02T23:59:59Z"),
+      locale,
+      hass.config,
+      "kWh",
+      previous,
+      new Date("2024-01-02T23:59:59Z"),
+      undefined,
+      false,
+      1,
+      undefined,
+      "°C"
+    );
+    const tooltip = options.tooltip;
+    assert(tooltip && !Array.isArray(tooltip));
+    assert.isFunction(tooltip.formatter);
+    if (typeof tooltip.formatter !== "function")
+      throw new Error("Missing formatter");
+    const point = (seriesId: string, type: string, original: Date) => ({
+      seriesId,
+      seriesName: seriesId,
+      componentSubType: type,
+      value: [start.getTime() + 1800_000, 2, original.getTime()],
+      color: "red",
+    });
+    const container = document.createElement("div");
+    render(
+      tooltip.formatter([
+        point("temperature-sensor.outdoor", "line", start),
+        point("energy", "bar", start),
+        point("compare-temperature-sensor.outdoor", "line", previous),
+        point("compare-energy", "bar", previous),
+      ]),
+      container
+    );
+    assert.lengthOf(container.textContent!.match(/00:00 – 01:00/g) ?? [], 2);
+
+    render(
+      tooltip.formatter([point("temperature-sensor.outdoor", "line", start)]),
+      container
+    );
+    assert.include(container.textContent, "00:00");
+    assert.notInclude(container.textContent, "01:00");
+  });
+
+  it("formats temperature ticks with independent localized precision", () => {
+    const hass = createMockHass();
+    const locale = {
+      ...hass.locale,
+      number_format: NumberFormat.decimal_comma,
+    };
+    const start = new Date("2025-01-02T00:00:00Z");
+    const options = getCommonOptions(
+      start,
+      new Date("2025-01-02T23:59:59Z"),
+      locale,
+      hass.config,
+      "kWh",
+      undefined,
+      undefined,
+      undefined,
+      false,
+      1,
+      undefined,
+      "°C"
+    );
+    assert.isArray(options.yAxis);
+    if (!Array.isArray(options.yAxis)) throw new Error("Missing axes");
+    const energy = options.yAxis[0];
+    const temperature = options.yAxis[1];
+    if (
+      energy.type !== "value" ||
+      temperature.type !== "value" ||
+      typeof energy.min !== "function" ||
+      typeof temperature.min !== "function" ||
+      typeof energy.axisLabel?.formatter !== "function" ||
+      typeof temperature.axisLabel?.formatter !== "function"
+    ) {
+      throw new Error("Missing axis formatting");
+    }
+    energy.min({ min: 0, max: 100 });
+    temperature.min({ min: 10, max: 11 });
+    assert.equal(temperature.axisLabel.formatter(10.5, 0, undefined), "10,5");
+    assert.equal(energy.axisLabel.formatter(10, 0, undefined), "10");
+    temperature.min({ min: 10, max: 10.1 });
+    assert.equal(temperature.axisLabel.formatter(10.05, 0, undefined), "10,05");
+    assert.equal(energy.axisLabel.formatter(10, 0, undefined), "10");
   });
 });

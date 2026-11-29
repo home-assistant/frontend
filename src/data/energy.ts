@@ -690,6 +690,7 @@ export interface EnergyData {
   statsCompare: Statistics;
   temperatureStats?: Statistics;
   temperatureStatsCompare?: Statistics;
+  temperatureUnit?: string;
   co2SignalEntity?: string;
   fossilEnergyConsumption?: FossilEnergyConsumption;
   fossilEnergyConsumptionCompare?: FossilEnergyConsumption;
@@ -1257,6 +1258,7 @@ const getEnergyData = async (
     statsCompare,
     temperatureStats,
     temperatureStatsCompare,
+    temperatureUnit,
     co2SignalEntity,
     fossilEnergyConsumption,
     fossilEnergyConsumptionCompare,
@@ -1278,6 +1280,7 @@ export interface EnergyCollection extends Omit<
   combineSources?: boolean;
   prefs?: EnergyPreferences;
   clearPrefs(): void;
+  setConfig(config: HomeAssistant["config"]): void;
   setPeriod(newStart: Date, newEnd?: Date): void;
   setCompare(compare: CompareMode): void;
   setCombineSources(combine: boolean): void;
@@ -1507,9 +1510,11 @@ export const getEnergyDataCollection = (
     key
   ];
   if (existingCollection) {
+    existingCollection.setConfig(config);
     return existingCollection;
   }
 
+  let currentConfig = config;
   const midnightRollover = options.midnightRollover ?? false;
 
   energyCollectionKeys.add(collectionKey);
@@ -1554,6 +1559,7 @@ export const getEnergyDataCollection = (
     pendingRevision = requestRevision;
     const requestSelectionRevision = selectionRevision;
     const { start, end, compare } = collection;
+    const requestOptions = { ...options, config: currentConfig };
     let prefs = collection.prefs;
     let data: EnergyData;
     let prefsNotFound = false;
@@ -1577,7 +1583,7 @@ export const getEnergyDataCollection = (
       }
       data = prefsNotFound
         ? ({ prefs, start, end } as EnergyData)
-        : await getEnergyData(options, prefs, start, end, compare);
+        : await getEnergyData(requestOptions, prefs, start, end, compare);
     } catch (err) {
       if (requestRevision === revision) {
         throw err;
@@ -1751,6 +1757,25 @@ export const getEnergyDataCollection = (
       revision++;
       selectionRevision++;
       collection.prefs = undefined;
+    },
+    setConfig(newConfig) {
+      const temperatureChanged =
+        currentConfig.unit_system.temperature !==
+        newConfig.unit_system.temperature;
+      currentConfig = newConfig;
+      if (temperatureChanged) {
+        revision++;
+        selectionRevision++;
+        if (collection.isActive()) {
+          collection.refresh().catch((err) => {
+            // eslint-disable-next-line no-console
+            console.error(
+              "Failed to refresh energy data after unit change",
+              err
+            );
+          });
+        }
+      }
     },
     setPeriod(newStart: Date, newEnd?: Date) {
       if (
