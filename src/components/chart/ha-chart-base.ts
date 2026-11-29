@@ -546,6 +546,10 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     if (changedProps.has("options")) {
       chartOptions = { ...chartOptions, ...this._createOptions() };
       this._disposeSonification();
+      const [start, end] = this._zoomRange;
+      if (!this._getZoomAxis() && (start !== 0 || end !== 100)) {
+        this._setZoomRange(0, 100);
+      }
     }
     let legendChanged = false;
     if (changedProps.has("options") || changedProps.has("data")) {
@@ -1072,7 +1076,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
   private _updateDragToZoom() {
     const active =
       !this._touchInput &&
-      this._hasZoomableXAxis() &&
+      this._getZoomAxis() !== undefined &&
       this.selectMode !== "range";
     if (!this.chart || active === this._dragToZoom) {
       return;
@@ -1209,31 +1213,34 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     }
   }
 
-  private _hasZoomableXAxis() {
+  // Horizontal bar charts zoom their categories, which rescales the values
+  private _getZoomAxis(): "x" | "y" | undefined {
     const xAxis = ensureArray(this.options?.xAxis)?.[0] as
       XAXisOption | undefined;
     const yAxis = ensureArray(this.options?.yAxis)?.[0] as
       YAXisOption | undefined;
-    return Boolean(
-      xAxis &&
-      xAxis.show !== false &&
-      !this.options?.dataZoom &&
-      // vertical data zoom doesn't work well in this case and horizontal is pointless
-      !(xAxis.type === "value" && yAxis?.type === "category")
-    );
+    if (!xAxis || xAxis.show === false || this.options?.dataZoom) {
+      return undefined;
+    }
+    return xAxis.type === "value" && yAxis?.type === "category" ? "y" : "x";
+  }
+
+  private _hasZoomableXAxis() {
+    return this._getZoomAxis() === "x";
   }
 
   private _getDataZoomConfig(): DataZoomComponentOption[] | undefined {
-    if (!this._hasZoomableXAxis()) {
+    const zoomAxis = this._getZoomAxis();
+    if (!zoomAxis) {
       return undefined;
     }
     return [
       {
         id: "dataZoom",
         type: "inside",
-        orient: "horizontal",
         filterMode: this._getDataZoomFilterMode() as any,
-        xAxisIndex: 0,
+        xAxisIndex: zoomAxis === "x" ? 0 : undefined,
+        yAxisIndex: zoomAxis === "y" ? 0 : undefined,
         // Panning is left to the slider and horizontal scrolling
         moveOnMouseMove: false,
         preventDefaultMouseMove: false,
@@ -1395,6 +1402,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
         l.type === "custom" ? { show: false } : l
       );
     }
+    const verticalZoom = this._getZoomAxis() === "y";
     const options = {
       animation: !this._reducedMotion,
       animationDuration: 500,
@@ -1407,7 +1415,8 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
         feature: {
           dataZoom: {
             show: true,
-            yAxisIndex: false,
+            xAxisIndex: verticalZoom ? false : undefined,
+            yAxisIndex: verticalZoom ? undefined : false,
             filterMode: "none",
             showTitle: false,
           },
@@ -1735,6 +1744,10 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     }
 
     const replaceMerge = options.series ? ["series"] : [];
+    // A bar chart turned into a pie drops its zoom
+    if ("dataZoom" in options) {
+      replaceMerge.push("dataZoom");
+    }
     this.chart.setOption(options, { replaceMerge });
   }
 
@@ -1763,14 +1776,16 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
         return;
       }
     }
-    if (!this._hasZoomableXAxis()) {
+    const zoomAxis = this._getZoomAxis();
+    if (!zoomAxis) {
       return;
     }
+    const position =
+      zoomAxis === "y"
+        ? e.offsetY / this.chart.getHeight()
+        : e.offsetX / this.chart.getWidth();
     // Kept within the axis, as ECharts does, so the datazoom event matches it
-    const start = Math.min(
-      Math.max((e.offsetX / this.chart.getWidth()) * 100 - 15, 0),
-      70
-    );
+    const start = Math.min(Math.max(position * 100 - 15, 0), 70);
     const range = this._isZoomed ? [0, 100] : [start, start + 30];
     this.chart.dispatchAction({
       type: "dataZoom",
@@ -1798,7 +1813,11 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     ev.stopPropagation();
     // Not _isZoomed, which a Sankey roam sets without an axis to pan
     const [start, end] = this._zoomRange;
-    if (!this.chart || (start === 0 && end === 100)) {
+    if (
+      !this.chart ||
+      !this._hasZoomableXAxis() ||
+      (start === 0 && end === 100)
+    ) {
       return;
     }
     const delta = ev.shiftKey ? ev.deltaX || ev.deltaY : ev.deltaX;
@@ -1824,7 +1843,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
       return;
     }
     const [start, end] = this._zoomRange;
-    const shift = (pixels * (end - start)) / this._getXAxisPixelWidth();
+    const shift = (pixels * (end - start)) / this._getZoomAxisLength();
     const clamped = Math.max(-start, Math.min(100 - end, shift));
     if (clamped) {
       this._setZoomWindow(start + clamped, end + clamped);
@@ -2026,15 +2045,18 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     });
   }
 
-  private _getXAxisPixelWidth(): number {
+  private _getZoomAxisLength(): number {
+    const vertical = this._getZoomAxis() === "y";
     const axisModel = this.chart
       // @ts-ignore private method but no public way to get the axis extent
       ?.getModel()
-      .getComponent("xAxis", 0) as
+      .getComponent(vertical ? "yAxis" : "xAxis", 0) as
       { axis?: { getExtent(): [number, number] } } | undefined;
     const extent = axisModel?.axis?.getExtent();
-    const width = extent ? Math.abs(extent[1] - extent[0]) : 0;
-    return width || this.chart!.getWidth();
+    const length = extent ? Math.abs(extent[1] - extent[0]) : 0;
+    return (
+      length || (vertical ? this.chart!.getHeight() : this.chart!.getWidth())
+    );
   }
 
   private _setZoomRange(start: number, end: number) {
@@ -2056,7 +2078,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
       [start, end] = dataZoom?.getPercentRange() ?? [0, 100];
       const [prevStart, prevEnd] = this._zoomRange;
       const pixels =
-        ((end - start) / (prevEnd - prevStart)) * this._getXAxisPixelWidth();
+        ((end - start) / (prevEnd - prevStart)) * this._getZoomAxisLength();
       if (pixels < MIN_DRAG_ZOOM_WIDTH) {
         this.chart!.dispatchAction(
           {
