@@ -7615,7 +7615,6 @@
             },
             "remote": {
               "title": "Remote access",
-              "card_title": "Remote connection",
               "connected": "Connected",
               "not_connected": "Not connected",
               "reconnecting": "Not connected. Trying to reconnect.",
