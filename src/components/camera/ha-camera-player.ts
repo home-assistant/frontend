@@ -22,7 +22,10 @@ import type { LocalizeFunc } from "../../common/translations/localize";
 import { nextRender } from "../../common/util/render-status";
 import type { CameraCapabilities, CameraEntity } from "../../data/camera";
 import type { CameraStreamStatus } from "../../data/camera-streams";
-import { showCameraStreamInfoDialog } from "../../dialogs/camera/show-dialog-camera-stream-info";
+import {
+  showCameraStreamInfoDialog,
+  type CameraStreamInfo,
+} from "../../dialogs/camera/show-dialog-camera-stream-info";
 import "../ha-camera-stream";
 import type { HaCameraStream } from "../ha-camera-stream";
 import "../ha-icon-button";
@@ -107,6 +110,8 @@ export class HaCameraPlayer extends LitElement {
   };
 
   @state() private _capabilities?: CameraCapabilities;
+
+  private _streamInfoCallbacks = new Set<(info: CameraStreamInfo) => void>();
 
   @state() private _video?: HTMLVideoElement;
 
@@ -213,6 +218,7 @@ export class HaCameraPlayer extends LitElement {
     );
     clearTimeout(this._controlsTimeout);
     clearTimeout(this._wheelHintTimeout);
+    this._streamInfoCallbacks.clear();
     this._unbindVideo(this._video);
     this._video = undefined;
     this._pointers.clear();
@@ -251,6 +257,10 @@ export class HaCameraPlayer extends LitElement {
     if (changedProps.has("_video")) {
       this._unbindVideo(changedProps.get("_video") as HTMLVideoElement);
       this._bindVideo(this._video);
+    }
+    if (changedProps.has("_status") || changedProps.has("_capabilities")) {
+      const info = this._streamInfo();
+      this._streamInfoCallbacks.forEach((callback) => callback(info));
     }
   }
 
@@ -602,10 +612,26 @@ export class HaCameraPlayer extends LitElement {
     this._posterSize = ev.detail.size;
   }
 
-  private _showStreamInfo() {
-    showCameraStreamInfoDialog(this, {
+  private _streamInfo(): CameraStreamInfo {
+    return {
       status: this._status,
       supportedTypes: this._capabilities?.frontend_stream_types,
+    };
+  }
+
+  private _subscribeStreamInfo = (
+    callback: (info: CameraStreamInfo) => void
+  ) => {
+    this._streamInfoCallbacks.add(callback);
+    callback(this._streamInfo());
+    return () => {
+      this._streamInfoCallbacks.delete(callback);
+    };
+  };
+
+  private _showStreamInfo() {
+    showCameraStreamInfoDialog(this, {
+      subscribe: this._subscribeStreamInfo,
     });
   }
 
