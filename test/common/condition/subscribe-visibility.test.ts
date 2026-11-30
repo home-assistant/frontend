@@ -6,6 +6,7 @@ import type { HomeAssistant } from "../../../src/types";
 interface CapturedSubscription {
   push: (message: { result?: boolean }) => void;
   unsub: ReturnType<typeof vi.fn>;
+  condition: unknown;
 }
 
 let subs: CapturedSubscription[];
@@ -18,13 +19,18 @@ const tick = () =>
 const createHass = (userId = "user1"): HomeAssistant =>
   ({
     connection: {
-      subscribeMessage: vi.fn((onChange: CapturedSubscription["push"]) => {
-        const unsub = vi.fn();
+      subscribeMessage: vi.fn(
+        (
+          onChange: CapturedSubscription["push"],
+          msg: { condition: unknown }
+        ) => {
+          const unsub = vi.fn();
 
-        subs.push({ push: onChange, unsub });
+          subs.push({ push: onChange, unsub, condition: msg.condition });
 
-        return Promise.resolve(unsub);
-      }),
+          return Promise.resolve(unsub);
+        }
+      ),
     },
     states: {},
     user: { id: userId },
@@ -81,5 +87,23 @@ describe("subscribeVisibility", () => {
     await tick();
     expect(subs[0].unsub).toHaveBeenCalled();
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("sends the context entity to core for conditions without one", async () => {
+    const conditions: VisibilityCondition[] = [
+      { condition: "state", state: "on" },
+    ];
+
+    subscribeVisibility(createHass(), conditions, vi.fn(), {
+      entity_id: "light.kitchen",
+    });
+
+    await tick();
+    expect(subs).toHaveLength(1);
+    expect(subs[0].condition).toEqual({
+      condition: "state",
+      entity_id: "light.kitchen",
+      state: "on",
+    });
   });
 });

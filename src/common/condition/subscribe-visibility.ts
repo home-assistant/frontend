@@ -3,6 +3,7 @@ import type {
   ConditionContext,
   VisibilityCondition,
 } from "../../panels/lovelace/common/validate-condition";
+import { addEntityToCondition } from "../../panels/lovelace/common/validate-condition";
 import type { HomeAssistant } from "../../types";
 import type { ConditionEvaluation } from "../controllers/condition-evaluator-controller";
 import { ConditionEvaluatorController } from "../controllers/condition-evaluator-controller";
@@ -46,7 +47,14 @@ export const subscribeVisibility = (
     },
   });
 
-  const validConditions = dropInvalidConditions(conditions);
+  const sanitized = dropInvalidConditions(conditions);
+  const { entity_id: entityId } = context;
+
+  // Core-evaluated conditions never see the context, so fold its entity in
+  // first, as the dashboard mixin does.
+  const validConditions = entityId
+    ? sanitized.map((condition) => addEntityToCondition(condition, entityId))
+    : sanitized;
   const getContext = () => context;
 
   controller.hostConnected();
