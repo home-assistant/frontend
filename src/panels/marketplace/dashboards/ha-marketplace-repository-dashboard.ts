@@ -39,12 +39,22 @@ import "../../../components/ha-icon";
 import "../../../components/ha-icon-button";
 import "../../../components/ha-svg-icon";
 import { getConfigEntries } from "../../../data/config_entries";
-import type { IntegrationCategoryIcons } from "../../../data/icons";
-import { getIntegrationCategoryIcons } from "../../../data/icons";
+import type {
+  IntegrationCategoryIcons,
+  IntegrationConnectivityIcons,
+} from "../../../data/icons";
+import {
+  getIntegrationCategoryIcons,
+  getIntegrationConnectivityIcons,
+} from "../../../data/icons";
 import {
   integrationCategoryIcon,
   integrationCategoryName,
 } from "../../../data/integration_category";
+import {
+  integrationConnectivityIcon,
+  integrationConnectivityName,
+} from "../../../data/integration_connectivity";
 import {
   apiContext,
   brandsAccessTokenContext,
@@ -103,6 +113,7 @@ import { installBlockedReason } from "../tools/install-blocked-reason";
 import { typeIcon } from "../tools/type-icon";
 import {
   browseUrl,
+  CONNECTIVITY_FILTER,
   INTEGRATION_CATEGORY_FILTER,
 } from "./dashboard-repositories";
 import { isCommunityOrganization, repositoryAuthors } from "../tools/authors";
@@ -178,6 +189,8 @@ export class HaMarketplaceRepositoryDashboard extends LitElement {
 
   @state() private _integrationCategoryIcons?: IntegrationCategoryIcons;
 
+  @state() private _connectivityIcons?: IntegrationConnectivityIcons;
+
   @state()
   @consumeEntityState({ entityIdPath: ["_repository", "update_entity_id"] })
   private _updateEntity?: UpdateEntity;
@@ -199,6 +212,8 @@ export class HaMarketplaceRepositoryDashboard extends LitElement {
   private _settingPreReleases = new Set<string>();
 
   private _loadingIntegrationCategoryIcons = false;
+
+  private _loadingConnectivityIcons = false;
 
   protected async firstUpdated(
     changedProperties: PropertyValues<this>
@@ -347,6 +362,13 @@ export class HaMarketplaceRepositoryDashboard extends LitElement {
     ) {
       this._loadIntegrationCategoryIcons();
     }
+
+    if (
+      changedProps.has("_repository") &&
+      this._repository?.connectivity?.length
+    ) {
+      this._loadConnectivityIcons();
+    }
   }
 
   protected updated(changedProps: PropertyValues<this>): void {
@@ -416,6 +438,21 @@ export class HaMarketplaceRepositoryDashboard extends LitElement {
       );
     } finally {
       this._loadingIntegrationCategoryIcons = false;
+    }
+  }
+
+  // Only integrations have a connectivity, other repositories don't need them
+  private async _loadConnectivityIcons(): Promise<void> {
+    if (this._connectivityIcons || this._loadingConnectivityIcons) {
+      return;
+    }
+    this._loadingConnectivityIcons = true;
+    try {
+      this._connectivityIcons = await getIntegrationConnectivityIcons(
+        this._connection.connection
+      );
+    } finally {
+      this._loadingConnectivityIcons = false;
     }
   }
 
@@ -642,6 +679,7 @@ export class HaMarketplaceRepositoryDashboard extends LitElement {
             : nothing
         }
         ${this._renderIntegrationCategories(repository)}
+        ${this._renderConnectivity(repository)}
       </div>
       ${this._renderStatus(repository)}
     </ha-card>`;
@@ -674,6 +712,40 @@ export class HaMarketplaceRepositoryDashboard extends LitElement {
             ${
               category.icon
                 ? html`<ha-icon slot="icon" .icon=${category.icon}></ha-icon>`
+                : nothing
+            }
+          </ha-assist-chip>`
+      )}
+    </ha-chip-set>`;
+  }
+
+  // Each links to the other integrations that connect the same way
+  private _renderConnectivity(repository: RepositoryInfo) {
+    const connectivity = (repository.connectivity ?? [])
+      .map((slug) => ({
+        slug,
+        name: integrationConnectivityName(this._i18n.localize, slug),
+        icon: integrationConnectivityIcon(this._connectivityIcons, slug),
+      }))
+      // Ones this Home Assistant doesn't know are left out
+      .filter((item) => item.name);
+
+    if (!connectivity.length) {
+      return nothing;
+    }
+
+    return html`<ha-chip-set class="connectivity">
+      ${connectivity.map(
+        (item) =>
+          html`<ha-assist-chip
+            .label=${item.name}
+            .href=${browseUrl({
+              filters: { [CONNECTIVITY_FILTER]: [item.slug] },
+            })}
+          >
+            ${
+              item.icon
+                ? html`<ha-icon slot="icon" .icon=${item.icon}></ha-icon>`
                 : nothing
             }
           </ha-assist-chip>`
@@ -1165,7 +1237,8 @@ type: module</pre>`,
         .description {
           margin-block: var(--ha-space-4) 0;
         }
-        .categories {
+        .categories,
+        .connectivity {
           margin-block-start: var(--ha-space-4);
         }
         .status {

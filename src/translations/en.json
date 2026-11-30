@@ -13622,6 +13622,7 @@
           "type": "Type",
           "source": "Source",
           "integration_categories": "Categories",
+          "connectivity": "Connectivity",
           "last_updated": "Activity",
           "actions": "Actions"
         },
@@ -13637,7 +13638,8 @@
           "status": "Status",
           "type": "Type",
           "source": "Source",
-          "integration_category": "Category"
+          "integration_category": "Category",
+          "connectivity": "Connectivity"
         },
         "dialog_custom_repositories": {
           "title": "Add from a GitHub link",
