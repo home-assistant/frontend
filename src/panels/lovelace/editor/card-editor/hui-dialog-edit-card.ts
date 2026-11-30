@@ -8,6 +8,7 @@ import deepFreeze from "deep-freeze";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
+import { classMap } from "lit/directives/class-map";
 import memoizeOne from "memoize-one";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../common/dom/fire_event";
@@ -83,6 +84,8 @@ export class HuiDialogEditCard
 
   @state() private _animateWidth = false;
 
+  private _largeBeforeCodeEditor = false;
+
   @state() private _cardConfig?: LovelaceCardConfig;
 
   @state() private _sectionConfig?: LovelaceSectionConfig;
@@ -111,6 +114,7 @@ export class HuiDialogEditCard
     this._cardConfig = params.cardConfig;
 
     this.large = false;
+    this._animateWidth = false;
     if (this._cardConfig && !Object.isFrozen(this._cardConfig)) {
       this._cardConfig = deepFreeze(this._cardConfig);
     }
@@ -214,7 +218,10 @@ export class HuiDialogEditCard
         .open=${this._open}
         .accessibleLabel=${heading}
         .width=${this.large ? "full" : "large"}
-        class=${this._animateWidth ? "animate-width" : ""}
+        class=${classMap({
+          "animate-width": this._animateWidth,
+          "yaml-mode": !this._GUImode,
+        })}
         @dialog-set-fullscreen=${this._stopWidthAnimation}
         .preventScrimClose=${this.isEffectiveDirtyState}
         @keydown=${this._ignoreKeydown}
@@ -371,11 +378,21 @@ export class HuiDialogEditCard
 
   private _handleGUIModeChanged(ev: HASSDomEvent<GUIModeChangedEvent>): void {
     ev.stopPropagation();
+    // Fired again on every error while staying in the same mode
+    if (ev.detail.guiMode !== this._GUImode) {
+      if (ev.detail.guiMode) {
+        this.large = this._largeBeforeCodeEditor;
+      } else {
+        this._largeBeforeCodeEditor = this.large;
+        this.large = true;
+      }
+    }
     this._GUImode = ev.detail.guiMode;
     this._guiModeAvailable = ev.detail.guiModeAvailable;
   }
 
   private _toggleMode(): void {
+    this._animateWidth = true;
     withViewTransition(() => {
       this._cardEditorEl?.toggleMode();
     });
@@ -594,6 +611,17 @@ export class HuiDialogEditCard
         }
         ha-dialog ha-icon-button[slot="headerActionItems"] {
           color: var(--secondary-text-color);
+        }
+        @supports (min-height: min(1px, 2px)) {
+          @media (min-width: 1000px) {
+            ha-dialog.yaml-mode {
+              /* Minus the toolbar of the code editor */
+              --code-mirror-min-height: min(
+                500px,
+                var(--code-mirror-max-height, 100vh) - 28px
+              );
+            }
+          }
         }
         ha-dialog.animate-width {
           --ha-dialog-width-transition:

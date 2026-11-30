@@ -90,6 +90,8 @@ export class HuiDialogEditView extends DirtyStateProviderMixin<LovelaceViewConfi
 
   @state() private _open = false;
 
+  @state() private _animateWidth = false;
+
   get _type(): string {
     return getViewType(this._config);
   }
@@ -136,6 +138,7 @@ export class HuiDialogEditView extends DirtyStateProviderMixin<LovelaceViewConfi
     this._params = undefined;
     this._config = {};
     this._yamlMode = false;
+    this._animateWidth = false;
     this._currTab = TABS[0];
     fireEvent(this, "dialog-closed", { dialog: this.localName });
   }
@@ -210,10 +213,12 @@ export class HuiDialogEditView extends DirtyStateProviderMixin<LovelaceViewConfi
       <ha-dialog
         .open=${this._open}
         .accessibleLabel=${this._viewConfigTitle}
-        width="large"
+        .width=${this._yamlMode ? "full" : "large"}
         .preventScrimClose=${this.isDirtyState}
         @closed=${this._dialogClosed}
+        @dialog-set-fullscreen=${this._stopWidthAnimation}
         class=${classMap({
+          "animate-width": this._animateWidth,
           "yaml-mode": this._yamlMode,
         })}
       >
@@ -365,7 +370,13 @@ export class HuiDialogEditView extends DirtyStateProviderMixin<LovelaceViewConfi
     }
   }
 
+  // The code editor's fullscreen changes the height at once, so the width must not lag behind
+  private _stopWidthAnimation() {
+    this._animateWidth = false;
+  }
+
   private async _toggleMode() {
+    this._animateWidth = true;
     this._yamlMode = !this._yamlMode;
     if (this._yamlMode) {
       await this.updateComplete;
@@ -679,6 +690,22 @@ export class HuiDialogEditView extends DirtyStateProviderMixin<LovelaceViewConfi
         }
         ha-dialog.yaml-mode {
           --dialog-content-padding: 0;
+        }
+        @supports (min-height: min(1px, 2px)) {
+          @media (min-width: 1000px) {
+            ha-dialog.yaml-mode {
+              /* Minus the toolbar of the code editor */
+              --code-mirror-min-height: min(
+                500px,
+                var(--code-mirror-max-height, 100vh) - 28px
+              );
+            }
+          }
+        }
+        ha-dialog.animate-width {
+          --ha-dialog-width-transition:
+            min-width var(--ha-animation-duration-normal) ease-out,
+            max-width var(--ha-animation-duration-normal) ease-out;
         }
         h2 {
           margin: 0;
