@@ -77,7 +77,7 @@ describe("parseSupervisorAppEvent", () => {
     });
   });
 
-  it("uses only the state of an app that is not installed", () => {
+  it("uses only the state and version of an app that is not installed", () => {
     expect(
       parseSupervisorAppEvent({
         ...appStatus,
@@ -86,7 +86,11 @@ describe("parseSupervisorAppEvent", () => {
         update_available: false,
         boot: null,
       })
-    ).toEqual({ type: "app", slug: "core_ssh", update: { state: "unknown" } });
+    ).toEqual({
+      type: "app",
+      slug: "core_ssh",
+      update: { state: "unknown", version: null },
+    });
   });
 
   it("parses store reloads", () => {

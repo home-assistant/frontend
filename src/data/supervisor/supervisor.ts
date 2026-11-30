@@ -140,9 +140,8 @@ interface SupervisorJob {
   child_jobs: SupervisorJob[];
 }
 
-// Status fields of the v2 "app" event that the app info also has
-const APP_STATUS_KEYS = [
-  "version",
+// Settings in the v2 "app" status that the app info also has
+const APP_SETTINGS_KEYS = [
   "version_latest",
   "update_available",
   "boot",
@@ -168,9 +167,11 @@ export const parseSupervisorAppEvent = (
     const update: Partial<HassioAddonDetails> = {
       // The app info never reports "stopping"; the app runs until it stops
       ...(event.state !== "stopping" && { state: event.state }),
+      // The version is null while the app is not installed
+      ...(event.event === "app" && { version: event.version }),
       // The status has no settings while the app is not installed
       ...(event.version &&
-        Object.fromEntries(APP_STATUS_KEYS.map((key) => [key, event[key]]))),
+        Object.fromEntries(APP_SETTINGS_KEYS.map((key) => [key, event[key]]))),
     };
     return { type: "app", slug: event.slug, update };
   }
