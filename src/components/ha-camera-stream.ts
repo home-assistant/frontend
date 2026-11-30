@@ -282,7 +282,14 @@ export class HaCameraStream extends LitElement {
       this._loadedStreams.has(STREAM_TYPE_WEB_RTC);
     const inApp = visibleStreamType === STREAM_TYPE_HLS && this._hlsInApp;
     if (!this._connection.connected && !playsWithoutHomeAssistant) {
-      return { connecting: false, hasAudio: false, inApp, disconnected: true };
+      // Kept so the player still shows its placeholder instead of nothing
+      return {
+        connecting: false,
+        hasAudio: false,
+        inApp,
+        disconnected: true,
+        unavailable: this._unavailable,
+      };
     }
     if (this._unavailable) {
       return { connecting: false, hasAudio: false, unavailable: true };
