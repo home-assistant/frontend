@@ -8,6 +8,7 @@ import { repeat } from "lit/directives/repeat";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../common/decorators/consume";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { HASSDomCurrentTargetEvent } from "../../../../common/dom/fire_event";
 import { consumeEntityStates } from "../../../../common/decorators/consume-context-entry";
 import { computeAreaName } from "../../../../common/entity/compute_area_name";
 import { getEntityAreaId } from "../../../../common/entity/context/get_entity_context";
@@ -341,7 +342,13 @@ export class EnergySuggestions extends LitElement {
       <div class="suggestion" role="group" aria-label=${label}>
         <ha-svg-icon .path=${TAB_ICONS[suggestion.tab]}></ha-svg-icon>
         <div class="content">
-          <span class="label">${label}</span>
+          <button
+            class="link label"
+            .suggestion=${suggestion}
+            @click=${this._showMoreInfo}
+          >
+            ${label}
+          </button>
           ${
             area
               ? html`<span class="label secondary"
@@ -418,6 +425,16 @@ export class EnergySuggestions extends LitElement {
     return `${this.listPath}/${kind}/new?${createEnergyEditorQueryString({
       [stat]: suggestion.statisticId,
     })}`;
+  }
+
+  private _showMoreInfo(
+    ev: HASSDomCurrentTargetEvent<
+      HTMLButtonElement & { suggestion: EnergyMeterSuggestion }
+    >
+  ) {
+    fireEvent(this, "hass-more-info", {
+      entityId: ev.currentTarget.suggestion.statisticId,
+    });
   }
 
   private _dismiss(ev: Event) {
@@ -552,6 +569,21 @@ export class EnergySuggestions extends LitElement {
           display: flex;
           flex-direction: column;
           min-width: 0;
+        }
+        button.link {
+          align-self: flex-start;
+          max-width: 100%;
+          text-align: start;
+          text-decoration: none;
+          overflow-wrap: anywhere;
+        }
+        button.link:hover {
+          text-decoration: underline;
+        }
+        button.link:focus-visible {
+          outline: 2px solid var(--primary-color);
+          outline-offset: 2px;
+          border-radius: var(--ha-border-radius-sm);
         }
         .secondary {
           color: var(--secondary-text-color);
