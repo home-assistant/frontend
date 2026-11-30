@@ -9,6 +9,12 @@ import "./ha-svg-icon";
  */
 @customElement("ha-filter-pane-chip")
 export class HaFilterPaneChip extends LitElement {
+  // A dropdown returns focus to its trigger, which is this host
+  static override shadowRootOptions: ShadowRootInit = {
+    ...LitElement.shadowRootOptions,
+    delegatesFocus: true,
+  };
+
   @property() public label = "";
 
   /** SVG path of the leading icon. */
@@ -21,10 +27,15 @@ export class HaFilterPaneChip extends LitElement {
 
   @property({ type: Boolean }) public disabled = false;
 
+  /** Shows only the icon and moves the label to the tooltip. */
+  @property({ type: Boolean, reflect: true, attribute: "hide-label" })
+  public hideLabel = false;
+
   protected render() {
     return html`
       <ha-assist-chip
-        .label=${this.label}
+        .label=${this.hideLabel ? "" : this.label}
+        .title=${this.hideLabel ? this.label : ""}
         .active=${this.active}
         .disabled=${this.disabled}
       >
@@ -43,6 +54,11 @@ export class HaFilterPaneChip extends LitElement {
       position: relative;
       display: inline-block;
       --ha-assist-chip-container-shape: 10px;
+    }
+
+    :host([hide-label]) {
+      --ha-assist-chip-icon-label-space: 0;
+      --ha-assist-chip-trailing-space: 8px;
     }
 
     .badge {

@@ -1048,22 +1048,24 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     return [primaryId, ...(customLegendItem?.secondaryIds || [])];
   }
 
-  // Parses the options structure and adds all ids of unselected legend items to hiddenDatasets.
-  // No known need to remove items at this time.
+  // Hides the datasets of legend items selected as false and shows those selected as true.
   private _updateHiddenStatsFromOptions(options: HaECOption | undefined) {
     if (!options) return;
     const legend = ensureArray(this.options?.legend || [])[0] as
       LegendComponentOption | undefined;
-    const hiddenCount = this._hiddenDatasets.size;
+    let changed = false;
     Object.entries(legend?.selected || {}).forEach(([stat, selected]) => {
-      if (selected === false) {
-        this._getAllIdsFromLegend(options, stat).forEach((id) =>
-          this._hiddenDatasets.add(id)
-        );
-      }
+      this._getAllIdsFromLegend(options, stat).forEach((id) => {
+        if (selected === false && !this._hiddenDatasets.has(id)) {
+          this._hiddenDatasets.add(id);
+          changed = true;
+        } else if (selected === true && this._hiddenDatasets.delete(id)) {
+          changed = true;
+        }
+      });
     });
     // Flagging this rebuilds and downsamples every series, so only when needed
-    if (this._hiddenDatasets.size !== hiddenCount) {
+    if (changed) {
       this.requestUpdate("_hiddenDatasets");
     }
   }

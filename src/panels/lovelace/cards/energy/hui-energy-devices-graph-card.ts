@@ -2,7 +2,8 @@ import type { HassEntities } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
-import { mdiChartDonut, mdiChartBar } from "@mdi/js";
+import "@home-assistant/webawesome/dist/components/divider/divider";
+import { mdiChartBar, mdiChartDonut, mdiFormatListChecks } from "@mdi/js";
 import { classMap } from "lit/directives/class-map";
 import memoizeOne from "memoize-one";
 import type { BarSeriesOption, PieSeriesOption } from "echarts/charts";
@@ -48,6 +49,10 @@ import type { LovelaceCard } from "../../types";
 import type { EnergyDevicesGraphCardConfig } from "../types";
 import type { HaECOption } from "../../../../resources/echarts/echarts";
 import "../../../../components/ha-card";
+import "../../../../components/ha-dropdown";
+import type { HaDropdownSelectEvent } from "../../../../components/ha-dropdown";
+import "../../../../components/ha-dropdown-item";
+import "../../../../components/ha-filter-pane-chip";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { measureTextWidth } from "../../../../util/text";
@@ -55,6 +60,9 @@ import "../../../../components/ha-icon-button";
 import { storage } from "../../../../common/decorators/storage";
 import { getEnergyColor } from "./common/color";
 import type { CustomLegendOption } from "../../../../components/chart/ha-chart-base";
+
+const SELECT_ALL = "__select_all__";
+const SELECT_NONE = "__select_none__";
 
 @customElement("hui-energy-devices-graph-card")
 export class HuiEnergyDevicesGraphCard
@@ -169,26 +177,38 @@ export class HuiEnergyDevicesGraphCard
     }
 
     const modes = this._getAllowedModes();
+    const shownCount = this._legendData.filter(
+      (d) => !this._hiddenStats.includes(d.id!)
+    ).length;
+    const rows =
+      this._chartType === "bar" ? shownCount : this._legendData.length;
 
     return html`
       <ha-card>
         <div class="card-header">
           <span>${this._config.title ? this._config.title : nothing}</span>
-          ${
-            modes.length > 1
-              ? html`
-                  <ha-icon-button
-                    .path=${
-                      this._chartType === "pie" ? mdiChartBar : mdiChartDonut
-                    }
-                    .label=${this._i18n.localize(
-                      "ui.panel.lovelace.cards.energy.energy_devices_graph.change_chart_type"
-                    )}
-                    @click=${this._handleChartTypeChange}
-                  ></ha-icon-button>
-                `
-              : nothing
-          }
+          <div class="actions">
+            ${
+              this._chartType === "bar" && this._legendData.length
+                ? this._renderDeviceSelect(shownCount)
+                : nothing
+            }
+            ${
+              modes.length > 1
+                ? html`
+                    <ha-icon-button
+                      .path=${
+                        this._chartType === "pie" ? mdiChartBar : mdiChartDonut
+                      }
+                      .label=${this._i18n.localize(
+                        "ui.panel.lovelace.cards.energy.energy_devices_graph.change_chart_type"
+                      )}
+                      @click=${this._handleChartTypeChange}
+                    ></ha-icon-button>
+                  `
+                : nothing
+            }
+          </div>
         </div>
         <div
           class="content ${classMap({
@@ -202,7 +222,7 @@ export class HuiEnergyDevicesGraphCard
               this._chartType,
               this._legendData
             )}
-            .height=${`${Math.max(modes.includes("pie") ? 300 : 100, (this._legendData?.length || 0) * 28 + 50)}px`}
+            .height=${`${Math.max(modes.includes("pie") ? 300 : 100, rows * 28 + 50)}px`}
             .sonificationLabelFormatter=${this._sonificationLabel}
             .extraComponents=${[PieChart]}
             .expandLegend=${this._config.expand_legend}
@@ -214,6 +234,45 @@ export class HuiEnergyDevicesGraphCard
           ></ha-chart-base>
         </div>
       </ha-card>
+    `;
+  }
+
+  private _renderDeviceSelect(shownCount: number) {
+    const filtered = shownCount < this._legendData.length;
+    return html`
+      <ha-dropdown
+        placement="bottom-end"
+        @wa-select=${this._handleDeviceSelect}
+      >
+        <ha-filter-pane-chip
+          slot="trigger"
+          hide-label
+          .label=${this._i18n.localize(
+            "ui.panel.lovelace.cards.energy.energy_devices_graph.select_devices"
+          )}
+          .path=${mdiFormatListChecks}
+          .count=${filtered ? shownCount : 0}
+          .active=${filtered}
+        ></ha-filter-pane-chip>
+        <ha-dropdown-item value=${SELECT_ALL}>
+          ${this._i18n.localize("ui.components.subpage-data-table.select_all")}
+        </ha-dropdown-item>
+        <ha-dropdown-item value=${SELECT_NONE}>
+          ${this._i18n.localize("ui.components.subpage-data-table.select_none")}
+        </ha-dropdown-item>
+        <wa-divider></wa-divider>
+        ${this._legendData.map(
+          (d) => html`
+            <ha-dropdown-item
+              type="checkbox"
+              .value=${d.id!}
+              .checked=${!this._hiddenStats.includes(d.id!)}
+            >
+              ${d.name}
+            </ha-dropdown-item>
+          `
+        )}
+      </ha-dropdown>
     `;
   }
 
@@ -334,12 +393,11 @@ export class HuiEnergyDevicesGraphCard
           type: "custom",
           show: true,
           data: legendData,
-          selected: legendData
-            .filter((d) => d.id && this._hiddenStats.includes(d.id))
-            .reduce((acc, d) => {
-              acc[d.id!] = false;
-              return acc;
-            }, {}),
+          selected: Object.fromEntries(
+            legendData
+              .filter((d) => d.id)
+              .map((d) => [d.id, !this._hiddenStats.includes(d.id!)])
+          ),
         };
       }
       return options;
@@ -698,6 +756,25 @@ export class HuiEnergyDevicesGraphCard
     this._getStatistics(this._data!);
   }
 
+  private _handleDeviceSelect(ev: HaDropdownSelectEvent) {
+    ev.preventDefault(); // keep the dropdown open to pick several devices
+    const { value, checked } = ev.detail.item;
+    const ids = this._legendData.map((d) => d.id!);
+    if (value === SELECT_ALL) {
+      this._hiddenStats = this._hiddenStats.filter((id) => !ids.includes(id));
+    } else if (value === SELECT_NONE) {
+      this._hiddenStats = [
+        ...this._hiddenStats,
+        ...ids.filter((id) => !this._hiddenStats.includes(id)),
+      ];
+    } else if (checked) {
+      this._hiddenStats = this._hiddenStats.filter((id) => id !== value);
+    } else {
+      this._hiddenStats = [...this._hiddenStats, value];
+    }
+    this._getStatistics(this._data!);
+  }
+
   private _datasetHidden(ev: CustomEvent<{ id: string }>) {
     this._hiddenStats = [...this._hiddenStats, ev.detail.id];
     this._getStatistics(this._data!);
@@ -716,6 +793,11 @@ export class HuiEnergyDevicesGraphCard
       justify-content: space-between;
       align-items: center;
       padding-bottom: 0;
+    }
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: var(--ha-space-2);
     }
     .content {
       padding: 16px;
