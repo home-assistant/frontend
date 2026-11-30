@@ -774,11 +774,7 @@ export class HaCameraPlayer extends LitElement {
     const fullscreen = Boolean(
       this._player && fullscreenElement === this._player
     );
-    if (fullscreen !== this._fullscreen) {
-      this._fullscreen = fullscreen;
-      // The size changes, so the zoomed in area would be off
-      this._zoom = ZOOM_PAN_IDENTITY;
-    }
+    this._fullscreen = fullscreen;
   };
 
   private async _toggleFullscreen() {
