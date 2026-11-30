@@ -124,6 +124,12 @@ export const refreshMarketplaceRepository = (
     repository: repositoryId,
   });
 
+// Fetches the information of every installed repository from GitHub again
+export const refreshInstalledMarketplaceRepositories = (hass: CallWS) =>
+  hass.callWS<{ failed: string[] }>({
+    type: "marketplace/repositories/refresh",
+  });
+
 export const addMarketplaceRepository = (
   hass: CallWS,
   repository: string,

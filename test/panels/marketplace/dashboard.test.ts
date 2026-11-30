@@ -8,7 +8,10 @@ import {
   deleteConfigEntry,
   getConfigEntries,
 } from "../../../src/data/config_entries";
-import { uninstallMarketplaceRepository } from "../../../src/data/marketplace/repository";
+import {
+  refreshInstalledMarketplaceRepositories,
+  uninstallMarketplaceRepository,
+} from "../../../src/data/marketplace/repository";
 import "../../../src/panels/marketplace/dashboards/ha-marketplace-dashboard";
 
 const stubElement = vi.hoisted(() => (tag: string) => {
@@ -64,6 +67,7 @@ vi.mock("../../../src/data/config_entries", async (importOriginal) => ({
 }));
 vi.mock("../../../src/data/marketplace/repository", async (importOriginal) => ({
   ...(await importOriginal<object>()),
+  refreshInstalledMarketplaceRepositories: vi.fn(),
   uninstallMarketplaceRepository: vi.fn(),
 }));
 
@@ -727,4 +731,87 @@ it("uninstalls nothing when the setups could not be checked", async () => {
   );
   expect(vi.mocked(deleteConfigEntry)).not.toHaveBeenCalled();
   expect(vi.mocked(uninstallMarketplaceRepository)).not.toHaveBeenCalled();
+});
+
+const installedRepository = {
+  id: "1",
+  name: "Installed",
+  full_name: "owner/installed",
+  category: "integration",
+  status: "installed",
+  installed: true,
+};
+
+const refreshInstalled = (
+  dashboard: Awaited<ReturnType<typeof openDashboard>>
+) =>
+  dashboard
+    .shadowRoot!.querySelector(".toolbar-actions ha-dropdown")!
+    .dispatchEvent(
+      new CustomEvent("wa-select", {
+        detail: { item: { value: "refresh_installed" } },
+      })
+    );
+
+it("offers refreshing installed repositories only when one is installed", async () => {
+  let dashboard = await openDashboard([
+    { ...installedRepository, installed: false, status: "default" },
+  ]);
+  expect(
+    dashboard.shadowRoot!.querySelector(
+      'ha-dropdown-item[value="refresh_installed"]'
+    )
+  ).toBeNull();
+
+  document.body.replaceChildren();
+  dashboard = await openDashboard([installedRepository]);
+  expect(
+    dashboard.shadowRoot!.querySelector(
+      'ha-dropdown-item[value="refresh_installed"]'
+    )
+  ).not.toBeNull();
+});
+
+it("refreshes installed repositories and says when it is done", async () => {
+  vi.mocked(refreshInstalledMarketplaceRepositories).mockResolvedValue({
+    failed: [],
+  });
+  const dashboard = await openDashboard([installedRepository]);
+  const toasts: string[] = [];
+  dashboard.addEventListener("hass-notification", (ev) =>
+    toasts.push((ev as CustomEvent).detail.message)
+  );
+
+  refreshInstalled(dashboard);
+
+  await vi.waitFor(() =>
+    expect(toasts).toEqual([
+      "ui.panel.marketplace.refresh_installed.started",
+      "ui.panel.marketplace.refresh_installed.done",
+    ])
+  );
+  expect(
+    vi.mocked(refreshInstalledMarketplaceRepositories)
+  ).toHaveBeenCalledTimes(1);
+});
+
+it("names the repositories that could not be refreshed", async () => {
+  vi.mocked(refreshInstalledMarketplaceRepositories).mockResolvedValue({
+    failed: ["owner/installed"],
+  });
+  const dashboard = await openDashboard([installedRepository]);
+  const dialog = new Promise<{ title: string }>((resolve) => {
+    dashboard.addEventListener("show-dialog", (ev) =>
+      resolve(
+        ((ev as CustomEvent).detail as { dialogParams: { title: string } })
+          .dialogParams
+      )
+    );
+  });
+
+  refreshInstalled(dashboard);
+
+  expect((await dialog).title).toBe(
+    "ui.panel.marketplace.refresh_installed.failed_title"
+  );
 });
