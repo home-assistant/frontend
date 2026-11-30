@@ -35,6 +35,7 @@ import {
   formattersContext,
 } from "../data/context";
 import { UNAVAILABLE } from "../data/entity/entity";
+import "./camera/ha-camera-placeholder";
 import "./ha-hls-player";
 import type { HaHLSPlayer } from "./ha-hls-player";
 import "./ha-mjpeg-player";
@@ -115,6 +116,10 @@ export class HaCameraStream extends LitElement {
   // WebRTC is the only stream and failed, its player shows why
   @state() private _webRtcFailed = false;
 
+  // The MJPEG image failed, it is tried again with the next access token or
+  // once Home Assistant reconnects
+  @state() private _mjpegImageFailed = false;
+
   @query("ha-web-rtc-player") private _webRtcPlayer?: HaWebRtcPlayer;
 
   @query("ha-mjpeg-player") private _mjpegPlayer?: HaMjpegPlayer;
@@ -174,6 +179,15 @@ export class HaCameraStream extends LitElement {
         this._getCapabilities();
         this._getPosterUrl();
       }
+    }
+
+    if (
+      oldStateObj &&
+      oldStateObj.attributes.access_token !==
+        this.stateObj?.attributes.access_token
+    ) {
+      // A new token gives a new MJPEG address, worth another try
+      this._mjpegImageFailed = false;
     }
 
     const oldConnection = changedProps.get("_connection") as
@@ -353,6 +367,11 @@ export class HaCameraStream extends LitElement {
           @load=${this._handleMjpegLoad}
         ></ha-mjpeg-player>`;
       }
+      if (this._mjpegImageFailed) {
+        return html`<ha-camera-placeholder
+          style=${styleMap({ aspectRatio: this.aspectRatio ?? 16 / 9 })}
+        ></ha-camera-placeholder>`;
+      }
       return html`<img
         .src=${streamUrl}
         style=${styleMap({
@@ -361,6 +380,7 @@ export class HaCameraStream extends LitElement {
         })}
         alt=${`Preview of the ${this._formatters?.formatEntityName(this.stateObj) ?? ""} camera.`}
         @load=${this._handleImageLoad}
+        @error=${this._handleImageError}
       />`;
     }
 
@@ -444,11 +464,13 @@ export class HaCameraStream extends LitElement {
     this._loadedStreams = new Set();
     this._hlsInApp = false;
     this._webRtcFailed = false;
+    this._mjpegImageFailed = false;
     this._mjpegPlayer?.restart();
   }
 
   private _restartMjpeg() {
     this._setLoaded(MJPEG_STREAM, false);
+    this._mjpegImageFailed = false;
     this._mjpegPlayer?.restart();
   }
 
@@ -506,6 +528,11 @@ export class HaCameraStream extends LitElement {
   private _handleImageLoad() {
     this._setLoaded(MJPEG_STREAM, true);
     fireEvent(this, "load");
+  }
+
+  private _handleImageError() {
+    this._mjpegImageFailed = true;
+    this._setLoaded(MJPEG_STREAM, false);
   }
 
   private _handleMjpegLoad() {
@@ -577,8 +604,13 @@ export class HaCameraStream extends LitElement {
       display: block;
     }
 
-    img {
+    img,
+    ha-camera-placeholder {
       width: 100%;
+    }
+
+    ha-camera-placeholder {
+      background-color: var(--ha-color-fill-neutral-normal-resting);
     }
 
     ha-web-rtc-player {
