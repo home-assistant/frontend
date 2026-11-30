@@ -9,6 +9,7 @@ import {
 import { differenceInMinutes } from "date-fns";
 import type {
   DataZoomComponentOption,
+  GridComponentOption,
   MarkAreaComponentOption,
 } from "echarts/components";
 import type { EChartsType } from "echarts/core";
@@ -150,6 +151,9 @@ const processSeriesTooltipFormatter = (s: HaECSeriesItem): RawSeriesOption => {
 
 export type CustomLegendOption = ECOption["legend"] & {
   type: "custom";
+  // "y-axis" lists the items beside the chart, each one next to its category,
+  // in place of the y-axis labels.
+  position?: "bottom" | "y-axis";
   data?: {
     id?: string;
     secondaryIds?: string[]; // Other dataset IDs that should be controlled by this legend item.
@@ -615,6 +619,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
       !this._sonificationUnavailable &&
       canSonifyChart(this.data, this._hiddenDatasets);
     const showZoomSlider = this._showZoomSlider();
+    const axisLegend = this._hasAxisLegend();
     return html`
       <div
         class="container ${classMap({ "has-height": !!this.height })}"
@@ -626,11 +631,14 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
         })}
       >
         <div
-          class="chart-container"
+          class="chart-container ${classMap({
+            "has-axis-legend": axisLegend,
+          })}"
           style=${styleMap({
             height: this.height ? undefined : `${this._getDefaultHeight()}px`,
           })}
         >
+          ${axisLegend ? this._renderAxisLegend() : nothing}
           <div
             class="chart ${classMap({
               "touch-scrub": this._isTouchDevice && this._hasZoomableXAxis(),
@@ -656,7 +664,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
           ${showZoomSlider ? this._renderZoomSlider() : nothing}
         </div>
         <div class="sonification-output"></div>
-        ${this._renderLegend()}
+        ${axisLegend ? nothing : this._renderLegend()}
         <div class="top-controls ${classMap({ small: this.smallControls })}">
           <slot name="search"></slot>
           <div
@@ -683,14 +691,22 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     `;
   }
 
-  private _getLegendItems() {
-    if (!this.options?.legend || !this.data) {
+  private _getCustomLegend() {
+    if (!this.options?.legend) {
       return undefined;
     }
-    const legend = ensureArray(this.options.legend).find(
+    return ensureArray(this.options.legend).find(
       (l) => l.show && l.type === "custom"
     ) as CustomLegendOption | undefined;
-    if (!legend) {
+  }
+
+  private _hasAxisLegend() {
+    return this._getCustomLegend()?.position === "y-axis";
+  }
+
+  private _getLegendItems() {
+    const legend = this._getCustomLegend();
+    if (!legend || !this.data) {
       return undefined;
     }
     const datasets = ensureArray(this.data);
@@ -707,20 +723,6 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     if (!items) {
       return nothing;
     }
-    const datasets = ensureArray(this.data!);
-    // Index datasets by id and name so each legend item is an O(1) lookup
-    // instead of scanning every dataset twice. Charts can have many series.
-    const datasetById = new Map<unknown, (typeof datasets)[number]>();
-    const datasetByName = new Map<unknown, (typeof datasets)[number]>();
-    for (const dataset of datasets) {
-      if (dataset.id !== undefined && !datasetById.has(dataset.id)) {
-        datasetById.set(dataset.id, dataset);
-      }
-      if (dataset.name !== undefined && !datasetByName.has(dataset.name)) {
-        datasetByName.set(dataset.name, dataset);
-      }
-    }
-
     const fit = this._legendFit.fit ?? items.length;
     return html`<div
       class=${classMap({
@@ -729,73 +731,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
       })}
     >
       <ul ${this._legendFit.target()}>
-        ${items.map((item, index) => {
-          let itemStyle: Record<string, any> = {};
-          let value = "";
-          let noLabelClick = false;
-          const name = typeof item === "string" ? item : (item.name ?? "");
-          let id: string;
-          if (typeof item === "string") {
-            id = item;
-          } else {
-            id = item.id ?? name;
-            value = item.value ?? "";
-            itemStyle = item.itemStyle ?? {};
-            noLabelClick = item.noLabelClick ?? false;
-          }
-          const labelClickable = this.clickLabelForMoreInfo && !noLabelClick;
-          const dataset = datasetById.get(id) ?? datasetByName.get(id);
-          itemStyle = {
-            color: dataset?.color as string,
-            ...(dataset?.itemStyle as { borderColor?: string }),
-            ...itemStyle,
-          };
-          const color = itemStyle?.color as string;
-          return html`<li
-            .id=${id}
-            @pointerdown=${this._legendPointerDown}
-            @pointerup=${this._legendPointerCancel}
-            @pointerleave=${this._legendPointerCancel}
-            @pointercancel=${this._legendPointerCancel}
-            @contextmenu=${this._legendContextMenu}
-            class=${classMap({
-              hidden: this._hiddenDatasets.has(id),
-              overflow: !this.expandLegend && index >= fit,
-            })}
-          >
-            <button
-              type="button"
-              class="legend-toggle"
-              data-id=${id}
-              aria-pressed=${!this._hiddenDatasets.has(id)}
-              .title=${this._i18n.localize(
-                "ui.components.history_charts.toggle_visibility"
-              )}
-              @click=${this._toggleDataset}
-            >
-              <ha-svg-icon
-                .path=${
-                  this._hiddenDatasets.has(id)
-                    ? mdiCircleOutline
-                    : mdiCheckCircle
-                }
-                style=${styleMap({
-                  color: this._hiddenDatasets.has(id) ? undefined : color,
-                })}
-              ></ha-svg-icon>
-            </button>
-            <button
-              type="button"
-              class=${classMap({ label: true, clickable: labelClickable })}
-              data-id=${id}
-              .title=${name}
-              @click=${this._labelClick}
-            >
-              ${name}
-            </button>
-            ${value ? html`<div class="value">${value}</div>` : nothing}
-          </li>`;
-        })}
+        ${this._renderLegendItems(items, fit)}
         ${
           items.length
             ? html`<li
@@ -827,6 +763,105 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
         }
       </ul>
     </div>`;
+  }
+
+  private _renderAxisLegend() {
+    const items = this._getLegendItems() ?? [];
+    const grid = ensureArray(this._getGridOption()!)[0];
+    return html`<div class="chart-legend axis-legend">
+      <ul
+        style=${styleMap({
+          paddingTop: `${grid.top}px`,
+          paddingBottom: `${grid.bottom}px`,
+        })}
+      >
+        ${this._renderLegendItems(items, items.length)}
+      </ul>
+    </div>`;
+  }
+
+  private _renderLegendItems(
+    items: NonNullable<ReturnType<HaChartBase["_getLegendItems"]>>,
+    fit: number
+  ) {
+    const datasets = ensureArray(this.data!);
+    // Index datasets by id and name so each legend item is an O(1) lookup
+    // instead of scanning every dataset twice. Charts can have many series.
+    const datasetById = new Map<unknown, (typeof datasets)[number]>();
+    const datasetByName = new Map<unknown, (typeof datasets)[number]>();
+    for (const dataset of datasets) {
+      if (dataset.id !== undefined && !datasetById.has(dataset.id)) {
+        datasetById.set(dataset.id, dataset);
+      }
+      if (dataset.name !== undefined && !datasetByName.has(dataset.name)) {
+        datasetByName.set(dataset.name, dataset);
+      }
+    }
+    return items.map((item, index) => {
+      let itemStyle: Record<string, any> = {};
+      let value = "";
+      let noLabelClick = false;
+      const name = typeof item === "string" ? item : (item.name ?? "");
+      let id: string;
+      if (typeof item === "string") {
+        id = item;
+      } else {
+        id = item.id ?? name;
+        value = item.value ?? "";
+        itemStyle = item.itemStyle ?? {};
+        noLabelClick = item.noLabelClick ?? false;
+      }
+      const labelClickable = this.clickLabelForMoreInfo && !noLabelClick;
+      const dataset = datasetById.get(id) ?? datasetByName.get(id);
+      itemStyle = {
+        color: dataset?.color as string,
+        ...(dataset?.itemStyle as { borderColor?: string }),
+        ...itemStyle,
+      };
+      const color = itemStyle?.color as string;
+      return html`<li
+        .id=${id}
+        @pointerdown=${this._legendPointerDown}
+        @pointerup=${this._legendPointerCancel}
+        @pointerleave=${this._legendPointerCancel}
+        @pointercancel=${this._legendPointerCancel}
+        @contextmenu=${this._legendContextMenu}
+        class=${classMap({
+          hidden: this._hiddenDatasets.has(id),
+          overflow: !this.expandLegend && index >= fit,
+        })}
+      >
+        <button
+          type="button"
+          class="legend-toggle"
+          data-id=${id}
+          aria-pressed=${!this._hiddenDatasets.has(id)}
+          .title=${this._i18n.localize(
+            "ui.components.history_charts.toggle_visibility"
+          )}
+          @click=${this._toggleDataset}
+        >
+          <ha-svg-icon
+            .path=${
+              this._hiddenDatasets.has(id) ? mdiCircleOutline : mdiCheckCircle
+            }
+            style=${styleMap({
+              color: this._hiddenDatasets.has(id) ? undefined : color,
+            })}
+          ></ha-svg-icon>
+        </button>
+        <button
+          type="button"
+          class=${classMap({ label: true, clickable: labelClickable })}
+          data-id=${id}
+          .title=${name}
+          @click=${this._labelClick}
+        >
+          ${name}
+        </button>
+        ${value ? html`<div class="value">${value}</div>` : nothing}
+      </li>`;
+    });
   }
 
   // Chart2Music adds ~45 kB gzipped, so it is only fetched once someone actually
@@ -1309,14 +1344,28 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
 
   private _getGridOption() {
     const grid = this.options?.grid;
-    if (!grid || !this._zoomSliderRoom) {
+    const axisLegend = this._hasAxisLegend();
+    if (!axisLegend && (!grid || !this._zoomSliderRoom)) {
       return grid;
     }
-    const [first, ...rest] = ensureArray(grid);
-    return [
-      { ...first, bottom: this._getGridBottom() + this._getZoomSliderSpace() },
-      ...rest,
-    ];
+    const [first, ...rest] = ensureArray(grid ?? {});
+    const result: GridComponentOption = { ...first };
+    if (axisLegend) {
+      // The legend rows are laid out from these, so labels must not move them
+      result.top = this._getGridTop();
+      result.bottom = this._getGridBottom();
+      result.containLabel = false;
+      result.outerBoundsMode = "none";
+    }
+    if (this._zoomSliderRoom) {
+      result.bottom = this._getGridBottom() + this._getZoomSliderSpace();
+    }
+    return [result, ...rest];
+  }
+
+  private _getGridTop() {
+    const top = this.options?.grid && ensureArray(this.options.grid)[0].top;
+    return typeof top === "number" ? top : 0;
   }
 
   private _getGridBottom() {
@@ -1389,6 +1438,22 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
         } as XAXisOption;
       });
     }
+    let yAxis = this.options?.yAxis;
+    if (this._hasAxisLegend()) {
+      const [first, ...rest] = ensureArray(yAxis ?? {});
+      yAxis = [
+        {
+          ...first,
+          type: "category",
+          inverse: true,
+          data: this._getLegendItems()?.map((item) =>
+            typeof item === "string" ? item : (item.id ?? item.name)
+          ),
+          axisLabel: { ...first.axisLabel, show: false },
+        } as YAXisOption,
+        ...rest,
+      ];
+    }
     let legend = this.options?.legend;
     if (legend) {
       legend = ensureArray(legend).map((l) =>
@@ -1418,6 +1483,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
       grid: this._getGridOption(),
       legend,
       xAxis,
+      yAxis,
     };
 
     if (options.tooltip) {
@@ -2322,6 +2388,15 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     .has-height .chart-container {
       flex: 1;
     }
+    .chart-container.has-axis-legend {
+      display: flex;
+      /* The chart is not mirrored in RTL, so its legend stays on the left */
+      direction: ltr;
+    }
+    .has-axis-legend .chart {
+      flex: 1;
+      min-width: 0;
+    }
     .chart {
       height: 100%;
       width: 100%;
@@ -2421,6 +2496,29 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     .chart-legend li.overflow {
       position: absolute;
       visibility: hidden;
+    }
+    .chart-legend.axis-legend {
+      flex: none;
+      max-width: min(200px, 40%);
+      max-height: none;
+      padding: 0;
+      overflow: visible;
+      direction: var(--direction);
+    }
+    .chart-legend.axis-legend ul {
+      height: 100%;
+      box-sizing: border-box;
+      flex-direction: column;
+      flex-wrap: nowrap;
+      align-items: stretch;
+      gap: 0;
+    }
+    .chart-legend.axis-legend li,
+    .chart-legend.axis-legend li:has(.legend-toggle) {
+      flex: 1 1 0;
+      height: auto;
+      min-height: 0;
+      max-width: none;
     }
     .chart-legend .hidden {
       color: var(--secondary-text-color);
