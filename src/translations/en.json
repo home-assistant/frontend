@@ -2856,6 +2856,10 @@
         "still_images_only": "This camera has no video stream, so it shows a series of still images.",
         "fallback_in_use": "The video streams of this camera could not be started, so still images are shown instead.",
         "unavailable": "The camera is unavailable, so no stream can start. It connects again as soon as the camera is back.",
+        "disconnected": {
+          "home_assistant": "The connection to Home Assistant was lost, so the stream stopped. It starts again as soon as Home Assistant is reachable.",
+          "stream_failed": "WebRTC could not connect, and this camera has no other stream to fall back to. The player shows what went wrong."
+        },
         "in_use": "In use",
         "connecting": "Connecting",
         "not_supported_count": "Not supported by this camera ({count})",

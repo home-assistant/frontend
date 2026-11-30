@@ -161,12 +161,17 @@ export class HaCameraStream extends LitElement {
       CameraEntity | undefined;
     const becameAvailable =
       !entityChanged &&
+      this.stateObj !== undefined &&
       oldStateObj?.state === UNAVAILABLE &&
       !this._unavailable;
 
     if (entityChanged || backendStarted || becameAvailable) {
-      this._getCapabilities();
-      if (!this._unavailable) {
+      if (this._unavailable) {
+        // Core often doesn't know the camera then, as its integration
+        // didn't load. Its capabilities are fetched once it is back.
+        this._clearCapabilities();
+      } else {
+        this._getCapabilities();
         this._getPosterUrl();
       }
     }
@@ -287,7 +292,7 @@ export class HaCameraStream extends LitElement {
         connecting: false,
         hasAudio: false,
         inApp,
-        disconnected: true,
+        disconnected: "home_assistant",
         unavailable: this._unavailable,
       };
     }
@@ -295,7 +300,11 @@ export class HaCameraStream extends LitElement {
       return { connecting: false, hasAudio: false, unavailable: true };
     }
     if (this._webRtcFailed) {
-      return { connecting: false, hasAudio: false, disconnected: true };
+      return {
+        connecting: false,
+        hasAudio: false,
+        disconnected: "stream_failed",
+      };
     }
     return {
       ...computeCameraStreamStatus(
@@ -403,10 +412,15 @@ export class HaCameraStream extends LitElement {
     );
   }
 
-  private async _getCapabilities() {
+  /** Returns the request number, so an older request can be dropped. */
+  private _clearCapabilities() {
     this._capabilities = undefined;
     this._resetStreams();
-    const request = ++this._capabilitiesRequest;
+    return ++this._capabilitiesRequest;
+  }
+
+  private async _getCapabilities() {
+    const request = this._clearCapabilities();
     if (!supportsFeature(this.stateObj!, CameraEntityFeature.STREAM)) {
       this._capabilities = {
         frontend_stream_types: [],
