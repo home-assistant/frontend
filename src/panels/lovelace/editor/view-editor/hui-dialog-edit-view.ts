@@ -691,6 +691,13 @@ export class HuiDialogEditView extends DirtyStateProviderMixin<LovelaceViewConfi
         ha-dialog.yaml-mode {
           --dialog-content-padding: 0;
         }
+        @media (min-width: 1000px) {
+          ha-dialog.yaml-mode {
+            /* 80px - margin of the dialog
+               137px - header and footer */
+            --code-mirror-max-height: calc(100vh - 217px);
+          }
+        }
         @supports (min-height: min(1px, 2px)) {
           @media (min-width: 1000px) {
             ha-dialog.yaml-mode {
