@@ -67,6 +67,7 @@ import {
 } from "../../../../../data/context";
 import type {
   AddonCapability,
+  AddonState,
   HassioAddonDetails,
   HassioAddonSetOptionParams,
   HassioAddonSetSecurityParams,
@@ -169,10 +170,9 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
   })
   private _updateState?: HassEntity;
 
-  // Detect state events that arrive while a refresh runs
-  private _stateEvents = 0;
-
-  private _stateEventsAtParentReload = 0;
+  // Supervisor sends an event for each state change, so the state from the
+  // last event is never older than the state in a response
+  private _eventState?: AddonState;
 
   private _refreshes = 0;
 
@@ -185,13 +185,9 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
 
   constructor() {
     super();
-    // The parent reloads the app when this event reaches it
-    this.addEventListener("hass-api-called", () => {
-      this._stateEventsAtParentReload = this._stateEvents;
-    });
     new ConnectionSubscriptionController(this, {
-      subscribe: async (connection) => {
-        const unsub = await subscribeSupervisorAppEvents(
+      subscribe: (connection) =>
+        subscribeSupervisorAppEvents(
           connection,
           (appEvent) => {
             if (
@@ -201,28 +197,22 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
               this._handleAppEvent(appEvent);
             }
           },
-          () => this._refreshAddonInfo()
-        );
-        // The parent loaded the app before this page subscribed, for example
-        // before a switch to another tab and back
-        this._refreshAddonInfo();
-        return unsub;
-      },
+          () => {
+            // Events sent while the connection was down are lost
+            this._eventState = undefined;
+            this._refreshAddonInfo();
+          }
+        ),
     });
   }
 
   protected willUpdate(changedProps: PropertyValues<this>) {
     super.willUpdate(changedProps);
-    // The parent reloads the app after each action; let that data replace ours
+    // The parent reloads the app after each action
     if (changedProps.has("addon")) {
-      this._addon = undefined;
+      this._setAddon(this.addon);
       // A refresh that is still running can be older than the parent's data
       this._refreshes++;
-      // The parent's data can be older than a state event that came in while
-      // it reloaded
-      if (this._stateEvents !== this._stateEventsAtParentReload) {
-        this._refreshAddonInfo();
-      }
     }
     // Registries load asynchronously and change over time; resolve the update
     // entity reactively instead of only once on connect.
@@ -1071,17 +1061,23 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
   }
 
   private _handleAppEvent(appEvent: SupervisorAppEvent) {
-    if (appEvent.type === "state") {
-      this._stateEvents++;
-      this._addon = {
+    if (appEvent.type === "app") {
+      this._eventState = appEvent.update.state ?? this._eventState;
+      this._setAddon({
         ...this._currentAddon,
-        state: appEvent.state,
-      } as HassioAddonDetails;
+        ...appEvent.update,
+      } as HassioAddonDetails);
       return;
     }
     if (appEvent.type === "store" || appEvent.done) {
       this._refreshAddonInfo();
     }
+  }
+
+  private _setAddon(addon: HassioAddonDetails | StoreAddonDetails) {
+    this._addon = this._eventState
+      ? ({ ...addon, state: this._eventState } as HassioAddonDetails)
+      : addon;
   }
 
   private async _refreshAddonInfo(): Promise<void> {
@@ -1090,18 +1086,11 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
       return;
     }
     const refresh = ++this._refreshes;
-    const stateEvents = this._stateEvents;
     try {
       const info = await fetchHassioAddonInfo(this.api.callWS, addon.slug);
-      if (refresh !== this._refreshes) {
-        return;
+      if (refresh === this._refreshes) {
+        this._setAddon(info);
       }
-      // The response can be older than a state event that came in meanwhile
-      if (stateEvents !== this._stateEvents) {
-        this._refreshAddonInfo();
-        return;
-      }
-      this._addon = info;
     } catch (err: any) {
       // eslint-disable-next-line no-console
       console.error("Failed to fetch addon info", err);

@@ -65,9 +65,6 @@ export class HaConfigAppsInstalled extends LitElement {
 
   private _loads = 0;
 
-  // Events per app slug, to detect ones that arrive while a fetch runs
-  private _appEvents: Record<string, number> = {};
-
   constructor() {
     super();
     new ConnectionSubscriptionController(this, {
@@ -263,7 +260,6 @@ export class HaConfigAppsInstalled extends LitElement {
         slug,
         operation,
         done: false,
-        failed: false,
       });
     }
     queuedEvents.forEach((appEvent) => this._handleAppEvent(appEvent));
@@ -282,12 +278,11 @@ export class HaConfigAppsInstalled extends LitElement {
       this._loadData();
       return;
     }
-    this._appEvents[appEvent.slug] = (this._appEvents[appEvent.slug] ?? 0) + 1;
-    if (appEvent.type === "state") {
+    if (appEvent.type === "app") {
       this._addonInfo = {
         addons: addons.map((addon) =>
           addon.slug === appEvent.slug
-            ? { ...addon, state: appEvent.state }
+            ? { ...addon, ...appEvent.update }
             : addon
         ),
       };
@@ -308,11 +303,7 @@ export class HaConfigAppsInstalled extends LitElement {
     }
     const { [slug]: _done, ...operations } = this._operations;
     this._operations = operations;
-    if (operation === "uninstall" && !appEvent.failed) {
-      this._removeApp(slug);
-      return;
-    }
-    this._loadApp(slug);
+    this._loadData();
   }
 
   private async _addInstallingApp(slug: string): Promise<void> {
@@ -333,43 +324,6 @@ export class HaConfigAppsInstalled extends LitElement {
       return;
     }
     this._addonInfo = { addons: [...this._addonInfo!.addons, app] };
-  }
-
-  private async _loadApp(slug: string): Promise<void> {
-    const loads = this._loads;
-    const events = this._appEvents[slug];
-    let app: HassioAddonInfo;
-    try {
-      app = await fetchHassioAddonInfo(this.hass.callWS, slug);
-    } catch (_err: any) {
-      return;
-    }
-    // A full load that started after this fetch has newer data
-    if (loads !== this._loads) {
-      return;
-    }
-    // The response can be older than an event that came in meanwhile
-    if (events !== this._appEvents[slug]) {
-      this._loadApp(slug);
-      return;
-    }
-    // Supervisor answers with the store info when the app is not installed
-    if (!app.version) {
-      this._removeApp(slug);
-      return;
-    }
-    this._addonInfo = {
-      addons: [
-        ...this._addonInfo!.addons.filter((addon) => addon.slug !== slug),
-        app,
-      ],
-    };
-  }
-
-  private _removeApp(slug: string) {
-    this._addonInfo = {
-      addons: this._addonInfo!.addons.filter((addon) => addon.slug !== slug),
-    };
   }
 
   private async _handleCheckUpdates() {

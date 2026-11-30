@@ -2,7 +2,7 @@ import type { Connection, UnsubscribeFunc } from "home-assistant-js-websocket";
 import { getCollection } from "home-assistant-js-websocket";
 import type { Store } from "home-assistant-js-websocket/dist/store";
 import type { CallWS } from "../../types";
-import type { AddonState, HassioAddonsInfo } from "../hassio/addon";
+import type { HassioAddonDetails, HassioAddonsInfo } from "../hassio/addon";
 import type { HassioHassOSInfo, HassioHostInfo } from "../hassio/host";
 import type { NetworkInfo } from "../hassio/network";
 import type { HassioResolution } from "../hassio/resolution";
@@ -124,14 +124,13 @@ const subscribeSupervisorEvents = (
 export type SupervisorAppEvent =
   // A store reload can change the latest version of any app
   | { type: "store" }
-  | { type: "state"; slug: string; state: AddonState }
+  | { type: "app"; slug: string; update: Partial<HassioAddonDetails> }
   | {
       type: "job";
       slug: string;
       // install, uninstall, update, rebuild or restore
       operation: string;
       done: boolean;
-      failed: boolean;
     };
 
 interface SupervisorJob {
@@ -140,6 +139,18 @@ interface SupervisorJob {
   done: boolean;
   child_jobs: SupervisorJob[];
 }
+
+// Status fields of the v2 "app" event that the app info also has
+const APP_STATUS_KEYS = [
+  "version",
+  "version_latest",
+  "update_available",
+  "boot",
+  "watchdog",
+  "ingress_panel",
+  "protected",
+  "auto_update",
+] as const;
 
 // Older Supervisors name the app manager jobs addon_manager_*
 const appManagerOperation = (jobName: string | undefined) =>
@@ -151,9 +162,17 @@ const appManagerOperation = (jobName: string | undefined) =>
 export const parseSupervisorAppEvent = (
   event: SupervisorEvent
 ): SupervisorAppEvent | undefined => {
-  // Supervisor sends "addon" until Core opts in to its v2 websocket API, then "app"
+  // Supervisor sends "addon" with only the state, or with its v2 websocket API
+  // enabled "app" with the full status
   if (event.event === "addon" || event.event === "app") {
-    return { type: "state", slug: event.slug, state: event.state };
+    const update: Partial<HassioAddonDetails> = {
+      // The app info never reports "stopping"; the app runs until it stops
+      ...(event.state !== "stopping" && { state: event.state }),
+      // The status has no settings while the app is not installed
+      ...(event.version &&
+        Object.fromEntries(APP_STATUS_KEYS.map((key) => [key, event[key]]))),
+    };
+    return { type: "app", slug: event.slug, update };
   }
   if (event.event === "store_reloaded") {
     return { type: "store" };
@@ -175,7 +194,6 @@ export const parseSupervisorAppEvent = (
     slug: job.reference,
     operation,
     done: job.done === true,
-    failed: job.errors?.length > 0,
   };
 };
 

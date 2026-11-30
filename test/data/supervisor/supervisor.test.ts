@@ -13,17 +13,80 @@ const jobEvent = (data: Record<string, unknown>) => ({
   },
 });
 
+const appStatus = {
+  event: "app",
+  slug: "core_ssh",
+  state: "started",
+  operation: null,
+  name: "Terminal & SSH",
+  version: "9.14.0",
+  version_latest: "9.15.0",
+  update_available: true,
+  boot: "auto",
+  watchdog: true,
+  ingress_panel: true,
+  protected: true,
+  auto_update: false,
+};
+
 describe("parseSupervisorAppEvent", () => {
-  it("parses state events with the legacy and the v2 name", () => {
-    for (const name of ["addon", "app"]) {
-      expect(
-        parseSupervisorAppEvent({
-          event: name,
-          slug: "core_ssh",
-          state: "started",
-        })
-      ).toEqual({ type: "state", slug: "core_ssh", state: "started" });
-    }
+  it("parses legacy app state events", () => {
+    expect(
+      parseSupervisorAppEvent({
+        event: "addon",
+        slug: "core_ssh",
+        state: "started",
+      })
+    ).toEqual({ type: "app", slug: "core_ssh", update: { state: "started" } });
+  });
+
+  it("parses the status of v2 app events", () => {
+    expect(parseSupervisorAppEvent(appStatus)).toEqual({
+      type: "app",
+      slug: "core_ssh",
+      update: {
+        state: "started",
+        version: "9.14.0",
+        version_latest: "9.15.0",
+        update_available: true,
+        boot: "auto",
+        watchdog: true,
+        ingress_panel: true,
+        protected: true,
+        auto_update: false,
+      },
+    });
+  });
+
+  it("leaves out the state of a stopping app", () => {
+    expect(
+      parseSupervisorAppEvent({ ...appStatus, state: "stopping" })
+    ).toEqual({
+      type: "app",
+      slug: "core_ssh",
+      update: {
+        version: "9.14.0",
+        version_latest: "9.15.0",
+        update_available: true,
+        boot: "auto",
+        watchdog: true,
+        ingress_panel: true,
+        protected: true,
+        auto_update: false,
+      },
+    });
+  });
+
+  it("uses only the state of an app that is not installed", () => {
+    expect(
+      parseSupervisorAppEvent({
+        ...appStatus,
+        state: "unknown",
+        version: null,
+        update_available: false,
+        boot: null,
+      })
+    ).toEqual({ type: "app", slug: "core_ssh", update: { state: "unknown" } });
   });
 
   it("parses store reloads", () => {
@@ -39,17 +102,8 @@ describe("parseSupervisorAppEvent", () => {
         slug: "core_ssh",
         operation: "update",
         done: true,
-        failed: false,
       });
     }
-  });
-
-  it("marks a job with errors as failed", () => {
-    expect(
-      parseSupervisorAppEvent(
-        jobEvent({ name: "app_manager_uninstall", errors: [{}] })
-      )
-    ).toMatchObject({ operation: "uninstall", failed: true });
   });
 
   it("parses running manager jobs once they have a reference", () => {
