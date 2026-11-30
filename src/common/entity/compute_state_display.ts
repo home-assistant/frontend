@@ -5,7 +5,7 @@ import type { EntityRegistryDisplayEntry } from "../../data/entity/entity_regist
 import type { FrontendLocaleData } from "../../data/translation";
 import { TimeZone } from "../../data/translation";
 import type { HomeAssistant, ValuePart } from "../../types";
-import { formatDate, formatDateNumeric } from "../datetime/format_date";
+import { formatDate } from "../datetime/format_date";
 import { formatDateTime } from "../datetime/format_date_time";
 import { DURATION_UNITS, formatDuration } from "../datetime/format_duration";
 import { formatTime } from "../datetime/format_time";
@@ -223,11 +223,10 @@ const computeStateToPartsFromEntityAttributes = (
       if (components.length === 1) {
         if (isDate(state)) {
           // Parse and format date-only values in UTC to preserve the calendar day.
-          const formatter = isDateSensor ? formatDateNumeric : formatDate;
           return [
             {
               type: "value",
-              value: formatter(
+              value: formatDate(
                 parseISO(`${state}T00:00:00Z`),
                 { ...locale, time_zone: TimeZone.server },
                 { ...config, time_zone: "UTC" }

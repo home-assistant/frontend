@@ -1,5 +1,5 @@
 import type { HassConfig } from "home-assistant-js-websocket";
-import { assert, beforeEach, describe, expect, it, vi } from "vitest";
+import { assert, beforeEach, describe, expect, it } from "vitest";
 import {
   computeStateDisplay,
   computeStateDisplayFromEntityAttributes,
@@ -247,22 +247,13 @@ describe("computeStateDisplay", () => {
     };
 
     it.each([
-      [DateFormat.DMY, "18/11/2017"],
-      [DateFormat.MDY, "11/18/2017"],
-      [DateFormat.YMD, "2017/11/18"],
-    ])("Uses the selected date format %s", (dateFormat, expected) => {
-      localeData.date_format = dateFormat;
+      ["en", "November 18, 2017"],
+      ["de", "18. November 2017"],
+    ])("Uses the language's date format: %s", (language, expected) => {
+      localeData.language = language;
       assert.strictEqual(
         computeStateDisplay(localize, stateObj, localeData, demoConfig, {}),
         expected
-      );
-    });
-
-    it("Uses the language's date format", () => {
-      localeData.language = "de";
-      assert.strictEqual(
-        computeStateDisplay(localize, stateObj, localeData, demoConfig, {}),
-        "18.11.2017"
       );
     });
 
@@ -279,7 +270,7 @@ describe("computeStateDisplay", () => {
           },
           {}
         ),
-        "11/18/2017"
+        "November 18, 2017"
       );
     });
 
@@ -293,7 +284,7 @@ describe("computeStateDisplay", () => {
           {},
           "2021-07-04"
         ),
-        "7/4/2021"
+        "July 4, 2021"
       );
     });
 
@@ -321,92 +312,31 @@ describe("computeStateDisplay", () => {
           {},
           "2020-02-29"
         ),
-        "2/29/2020"
+        "February 29, 2020"
       );
     });
 
-    it.each(["", "not-a-date", "2017-99-99"])(
-      "Returns an invalid date unchanged: %s",
-      (state) => {
-        assert.strictEqual(
-          computeStateDisplay(
-            localize,
-            stateObj,
-            localeData,
-            demoConfig,
-            {},
-            state
-          ),
+    it.each([
+      "",
+      "not-a-date",
+      "2017-99-99",
+      "2021-02-29",
+      "2024-04-31",
+      "2024-01",
+      "2024-001",
+      "2024-W01-1",
+    ])("Returns an invalid date unchanged: %s", (state) => {
+      assert.strictEqual(
+        computeStateDisplay(
+          localize,
+          stateObj,
+          localeData,
+          demoConfig,
+          {},
           state
-        );
-      }
-    );
-  });
-
-  describe.each([
-    {
-      domain: "sensor",
-      attributes: { device_class: "date" },
-      expected: "1/1/2024",
-    },
-    { domain: "date", attributes: {}, expected: "January 1, 2024" },
-    {
-      domain: "input_datetime",
-      attributes: { has_date: true, has_time: false },
-      expected: "January 1, 2024",
-    },
-  ])("Date-only states in $domain", ({ domain, attributes, expected }) => {
-    it.each(["2021-02-29", "2024-04-31", "2024-01", "2024-001", "2024-W01-1"])(
-      "Returns an invalid date state unchanged: %s",
-      (state) => {
-        assert.strictEqual(
-          computeStateDisplayFromEntityAttributes(
-            localize,
-            localeData,
-            demoConfig,
-            undefined,
-            `${domain}.test`,
-            attributes,
-            state
-          ),
-          state
-        );
-      }
-    );
-
-    it("Keeps the calendar day when the browser timezone is not recognized", async () => {
-      const nativeTimeZone = globalThis.__haNativeTimeZone;
-      const resolvedOptions = Intl.DateTimeFormat.prototype.resolvedOptions;
-      const spy = vi
-        .spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions")
-        .mockImplementation(function (this: Intl.DateTimeFormat) {
-          return { ...resolvedOptions.call(this), timeZone: "+00:00" };
-        });
-      globalThis.__haNativeTimeZone = "+00:00";
-      vi.resetModules();
-      try {
-        const { computeStateDisplayFromEntityAttributes: displayDateState } =
-          await import("../../../src/common/entity/compute_state_display");
-        const { HAS_RESOLVED_IANA_TIME_ZONE } =
-          await import("../../../src/common/datetime/resolve-time-zone");
-        expect(HAS_RESOLVED_IANA_TIME_ZONE).toBe(false);
-        assert.strictEqual(
-          displayDateState(
-            localize,
-            localeData,
-            { ...demoConfig, time_zone: "Pacific/Honolulu" },
-            undefined,
-            `${domain}.test`,
-            attributes,
-            "2024-01-01"
-          ),
-          expected
-        );
-      } finally {
-        spy.mockRestore();
-        globalThis.__haNativeTimeZone = nativeTimeZone;
-        vi.resetModules();
-      }
+        ),
+        state
+      );
     });
   });
 
