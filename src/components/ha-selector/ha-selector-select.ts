@@ -30,12 +30,15 @@ const SEARCH_MIN_OPTIONS = 12;
 
 const SEARCH_KEYS = [{ name: "primary", weight: 1 }];
 
-const EMPTY_OPTION_ID = "___empty___";
+// Every value gets the prefix, so "" has a non-empty ID and no value can
+// collide with another value's ID.
+const PICKER_ID_PREFIX = "option:";
 
 export const toPickerId = (value: string | number) =>
-  value === "" ? EMPTY_OPTION_ID : String(value);
+  `${PICKER_ID_PREFIX}${value}`;
 
-export const fromPickerId = (id?: string) => (id === EMPTY_OPTION_ID ? "" : id);
+export const findPickerOption = (options: SelectOption[], id?: string) =>
+  options.find((option) => toPickerId(option.value) === id);
 
 @customElement("ha-selector-select")
 export class HaSelectSelector extends LitElement {
@@ -275,11 +278,11 @@ export class HaSelectSelector extends LitElement {
           .helper=${this.helper}
           .disabled=${this.disabled}
           .required=${this.required}
-          .getItems=${this._getItems(options)}
+          .getItems=${this._getSearchItems(options)}
           .value=${this._pickerValue(options)}
           .valueRenderer=${this._valueRenderer(options)}
           .searchKeys=${SEARCH_KEYS}
-          @value-changed=${this._comboBoxValueChanged}
+          @value-changed=${this._searchPickerChanged}
         ></ha-generic-picker>
       `;
     }
@@ -331,12 +334,21 @@ export class HaSelectSelector extends LitElement {
 
       return () =>
         filteredOptions.map((option) => ({
-          id: toPickerId(option.value),
+          id: option.value,
           primary: option.label,
           sorting_label: option.label,
-          disabled: option.disabled,
         }));
     }
+  );
+
+  private _getSearchItems = memoizeOne(
+    (options: SelectOption[]) => () =>
+      options.map((option) => ({
+        id: toPickerId(option.value),
+        primary: option.label,
+        sorting_label: option.label,
+        disabled: option.disabled,
+      }))
   );
 
   private _pickerValue(options: SelectOption[]): string | undefined {
@@ -351,11 +363,11 @@ export class HaSelectSelector extends LitElement {
   }
 
   private _valueRenderer = memoizeOne(
-    (options: SelectOption[]) => (value: string) =>
+    (options: SelectOption[]) => (id: string) =>
       html`<span slot="headline"
         >${
-          options.find((option) => toPickerId(option.value) === value)?.label ??
-          value
+          findPickerOption(options, id)?.label ??
+          id.slice(PICKER_ID_PREFIX.length)
         }</span
       >`
   );
@@ -434,19 +446,45 @@ export class HaSelectSelector extends LitElement {
     });
   }
 
-  private _comboBoxValueChanged(ev: CustomEvent): void {
+  private _searchPickerChanged(ev: CustomEvent): void {
     ev.stopPropagation();
 
-    if (this.disabled || ev.detail.value === "") {
+    if (this.disabled) {
       return;
     }
 
-    const newValue = fromPickerId(ev.detail.value);
+    const id: string | undefined = ev.detail.value;
+
+    if (id === undefined) {
+      if (this.value !== undefined) {
+        fireEvent(this, "value-changed", { value: undefined });
+      }
+      return;
+    }
+
+    // Look the pick up in the current options: the open list can be older.
+    const option = findPickerOption(this._getOptions(this.selector), id);
+
+    if (
+      !option ||
+      option.disabled ||
+      (this.value != null && String(option.value) === String(this.value))
+    ) {
+      return;
+    }
+
+    fireEvent(this, "value-changed", { value: option.value });
+  }
+
+  private _comboBoxValueChanged(ev: CustomEvent): void {
+    ev.stopPropagation();
+    const newValue = ev.detail.value;
+
+    if (this.disabled || newValue === "") {
+      return;
+    }
 
     if (!this.selector.select?.multiple) {
-      if (this.value != null && newValue === String(this.value)) {
-        return;
-      }
       fireEvent(this, "value-changed", {
         value: newValue,
       });
