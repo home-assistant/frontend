@@ -28,6 +28,7 @@ import {
   eventOptions,
   property,
   query,
+  queryAll,
   state,
 } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
@@ -252,6 +253,9 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
 
   @query(".chart") private _chartContainer?: HTMLDivElement;
 
+  @queryAll(".chart-legend button[data-id]")
+  private _legendButtons!: NodeListOf<HTMLElement>;
+
   @query(".sonification-output")
   private _sonificationOutput?: HTMLDivElement;
 
@@ -322,6 +326,25 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
       }
     },
   });
+
+  // The axis legend takes width from the chart without resizing the host
+  private _chartResizeController = new ResizeController(this, {
+    target: null,
+    callback: (entries) => {
+      const contentRect = entries[entries.length - 1]?.contentRect;
+      if (
+        this.chart &&
+        contentRect &&
+        (Math.round(contentRect.width) !== this.chart.getWidth() ||
+          Math.round(contentRect.height) !== this.chart.getHeight())
+      ) {
+        this._shouldResizeChart = true;
+        this._resizeChartIfNeeded();
+      }
+    },
+  });
+
+  private _focusedLegendButton?: { id: string; toggle: boolean };
 
   private _loading = false;
 
@@ -445,6 +468,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     if (!this.isConnected) {
       return;
     }
+    this._chartResizeController.observe(this._chartContainer!);
     // The only measurement taken here: neither observer has reported yet, and a
     // chart first rendered inside a hidden container has to defer its setup
     // rather than build against a guessed width.
@@ -493,6 +517,14 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
   }
 
   public willUpdate(changedProps: PropertyValues): void {
+    const focused = this.shadowRoot?.activeElement as HTMLElement | null;
+    this._focusedLegendButton =
+      focused?.dataset.id && focused.closest(".chart-legend")
+        ? {
+            id: focused.dataset.id,
+            toggle: focused.classList.contains("legend-toggle"),
+          }
+        : undefined;
     if (!this.chart) {
       return;
     }
@@ -600,6 +632,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
       this._resizeChartIfNeeded();
     }
     this._renderedLegendFit = this._legendFit.fit;
+    this._restoreLegendFocus();
     if (changedProps.has("options") || changedProps.has("data")) {
       // New values keep the widest widths, but other items are fitted afresh
       const legendItemsKey = JSON.stringify(
@@ -612,6 +645,24 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
         this._legendFit.refit();
       }
     }
+  }
+
+  // The legend reuses its buttons when items move, which would leave focus on
+  // whichever item now sits where the focused one was
+  private _restoreLegendFocus() {
+    const focused = this._focusedLegendButton;
+    const active = this.shadowRoot?.activeElement as HTMLElement | null;
+    if (!focused || active?.dataset.id === focused.id) {
+      return;
+    }
+    const className = focused.toggle ? "legend-toggle" : "label";
+    Array.from(this._legendButtons)
+      .find(
+        (button) =>
+          button.dataset.id === focused.id &&
+          button.classList.contains(className)
+      )
+      ?.focus();
   }
 
   protected render() {
