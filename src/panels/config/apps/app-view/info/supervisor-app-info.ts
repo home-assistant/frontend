@@ -67,7 +67,6 @@ import {
 } from "../../../../../data/context";
 import type {
   AddonCapability,
-  AddonState,
   HassioAddonDetails,
   HassioAddonSetOptionParams,
   HassioAddonSetSecurityParams,
@@ -170,11 +169,13 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
   })
   private _updateState?: HassEntity;
 
-  // Supervisor sends an event for each state change, so the state from the
-  // last event is never older than the state in a response
-  private _eventState?: AddonState;
+  // Supervisor sends an event each time a field of its events changes, so
+  // the fields from the last events are never older than those of a response
+  private _eventUpdate: Partial<HassioAddonDetails> = {};
 
   private _refreshes = 0;
+
+  private _subscribed = false;
 
   protected mobileSizeQuery =
     "all and (max-width: 1120px), all and (max-height: 500px)";
@@ -186,8 +187,8 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
   constructor() {
     super();
     new ConnectionSubscriptionController(this, {
-      subscribe: (connection) =>
-        subscribeSupervisorAppEvents(
+      subscribe: async (connection) => {
+        const unsub = await subscribeSupervisorAppEvents(
           connection,
           (appEvent) => {
             if (
@@ -197,12 +198,16 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
               this._handleAppEvent(appEvent);
             }
           },
-          () => {
-            // Events sent while the connection was down are lost
-            this._eventState = undefined;
-            this._refreshAddonInfo();
-          }
-        ),
+          () => this._reloadAfterMissedEvents()
+        );
+        // The parent loads the app for the first subscription. A later one
+        // follows a detach from the page, which loses events.
+        if (this._subscribed) {
+          this._reloadAfterMissedEvents();
+        }
+        this._subscribed = true;
+        return unsub;
+      },
     });
   }
 
@@ -1062,7 +1067,7 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
 
   private _handleAppEvent(appEvent: SupervisorAppEvent) {
     if (appEvent.type === "app") {
-      this._eventState = appEvent.update.state ?? this._eventState;
+      this._eventUpdate = { ...this._eventUpdate, ...appEvent.update };
       this._setAddon({
         ...this._currentAddon,
         ...appEvent.update,
@@ -1075,9 +1080,12 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
   }
 
   private _setAddon(addon: HassioAddonDetails | StoreAddonDetails) {
-    this._addon = this._eventState
-      ? ({ ...addon, state: this._eventState } as HassioAddonDetails)
-      : addon;
+    this._addon = { ...addon, ...this._eventUpdate } as HassioAddonDetails;
+  }
+
+  private _reloadAfterMissedEvents() {
+    this._eventUpdate = {};
+    this._refreshAddonInfo();
   }
 
   private async _refreshAddonInfo(): Promise<void> {

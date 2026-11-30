@@ -68,17 +68,20 @@ export class HaConfigAppsInstalled extends LitElement {
   constructor() {
     super();
     new ConnectionSubscriptionController(this, {
-      subscribe: (connection) =>
-        subscribeSupervisorAppEvents(
-          connection,
-          (appEvent) => this._handleAppEvent(appEvent),
-          () => this._loadData()
-        ),
+      subscribe: async (connection) => {
+        try {
+          return await subscribeSupervisorAppEvents(
+            connection,
+            (appEvent) => this._handleAppEvent(appEvent),
+            () => this._loadData()
+          );
+        } finally {
+          // Load after each subscription, also after a detach from the page
+          // that lost events
+          this._loadData();
+        }
+      },
     });
-  }
-
-  protected firstUpdated() {
-    this._loadData();
   }
 
   protected render(): TemplateResult {
