@@ -203,12 +203,14 @@ export class HuiDialogEditSection
         : this._currTab;
 
     // YAML mode accepts any value, and the dialog width depends on it
-    const columnSpan = Math.max(
-      Math.min(
-        this._config.column_span ?? DEFAULT_SECTION_COLUMN_SPAN,
-        this._viewConfig?.max_columns || DEFAULT_MAX_COLUMNS
-      ),
-      1
+    const configColumnSpan = this._config.column_span;
+    const columnSpan = Math.min(
+      typeof configColumnSpan === "number" &&
+        Number.isInteger(configColumnSpan) &&
+        configColumnSpan >= 1
+        ? configColumnSpan
+        : DEFAULT_SECTION_COLUMN_SPAN,
+      this._viewConfig?.max_columns || DEFAULT_MAX_COLUMNS
     );
     const singleColumn = columnSpan === 1;
     const previewColumnSpan = this._previewMode === "desktop" ? columnSpan : 1;
