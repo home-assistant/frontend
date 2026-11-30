@@ -172,13 +172,10 @@ export class HaCameraPlayer extends LitElement {
   // screens and focus moved by a script can look like keyboard focus
   private _lastInput?: string;
 
-  private _inputListener = {
-    handleEvent: (ev: KeyboardEvent | PointerEvent) => {
-      this._lastInput =
-        ev.type === "keydown" ? "keyboard" : (ev as PointerEvent).pointerType;
-    },
-    capture: true,
-    passive: true,
+  // Captured, as dialogs stop the propagation of their key presses
+  private _inputChanged = (ev: KeyboardEvent | PointerEvent) => {
+    this._lastInput =
+      ev.type === "keydown" ? "keyboard" : (ev as PointerEvent).pointerType;
   };
 
   private _wheelHintTimeout?: number;
@@ -218,8 +215,9 @@ export class HaCameraPlayer extends LitElement {
       "webkitfullscreenchange",
       this._fullscreenChanged
     );
-    document.addEventListener("keydown", this._inputListener);
-    document.addEventListener("pointerdown", this._inputListener);
+    const inputOptions = { capture: true, passive: true };
+    document.addEventListener("keydown", this._inputChanged, inputOptions);
+    document.addEventListener("pointerdown", this._inputChanged, inputOptions);
     if (this._controlsVisible) {
       this._scheduleHideControls();
     }
@@ -234,8 +232,8 @@ export class HaCameraPlayer extends LitElement {
       "webkitfullscreenchange",
       this._fullscreenChanged
     );
-    document.removeEventListener("keydown", this._inputListener);
-    document.removeEventListener("pointerdown", this._inputListener);
+    document.removeEventListener("keydown", this._inputChanged, true);
+    document.removeEventListener("pointerdown", this._inputChanged, true);
     clearTimeout(this._controlsTimeout);
     clearTimeout(this._wheelHintTimeout);
     this._streamInfoCallbacks.clear();
