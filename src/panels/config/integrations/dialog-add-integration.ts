@@ -514,8 +514,16 @@ class AddIntegrationDialog extends LitElement {
         return [...integrations]
           .filter((item) => !brand || item.domain === brand)
           .sort(byName)
-          .flatMap((item) => this._brandRows(item))
-          .filter((row) => !brand || !row.is_header);
+          .flatMap((item) =>
+            this._brandRows(item)
+              .filter((row) => !row.is_header)
+              // The brand on the second line, so its entries read as a group
+              .map((row) =>
+                brand || !this._isBrand(item)
+                  ? row
+                  : { ...row, description: item.name }
+              )
+          );
       }
       // A brand shows its integrations here, not itself, like the website
       if (category) {
@@ -1207,17 +1215,11 @@ class AddIntegrationDialog extends LitElement {
                             })}
                           >
                             ${
-                              !this._stickyBrand
-                                ? nothing
-                                : this._filter
-                                  ? html`<ha-section-title class="sticky">
-                                      ${this._stickyBrand}
-                                    </ha-section-title>`
-                                  : html`<ha-integration-list-title
-                                      class="sticky raised"
-                                    >
-                                      ${this._stickyBrand}
-                                    </ha-integration-list-title>`
+                              this._stickyBrand
+                                ? html`<ha-section-title class="sticky">
+                                    ${this._stickyBrand}
+                                  </ha-section-title>`
+                                : nothing
                             }
                             <ha-list-virtualized
                               .rows=${this._filter ? rows : this._withEndSpace(rows)}
@@ -1771,7 +1773,7 @@ class AddIntegrationDialog extends LitElement {
     );
   }
 
-  // The virtualizer positions rows, so CSS sticky can't hold the brand
+  // The virtualizer positions rows, so CSS sticky can't hold the section title
   @eventOptions({ passive: true })
   private _visibilityChanged(ev: HASSDomEvent<HaListVisibilityChangedDetail>) {
     const rows = this._getRows();
@@ -1794,11 +1796,7 @@ class AddIntegrationDialog extends LitElement {
       return html`<div style="height: var(--ha-space-2)"></div>`;
     }
     if (integration.is_header) {
-      return this._filter
-        ? html`<ha-section-title>${integration.name}</ha-section-title>`
-        : html`<ha-integration-list-title>
-            ${integration.name}
-          </ha-integration-list-title>`;
+      return html`<ha-section-title>${integration.name}</ha-section-title>`;
     }
     return html`
       <ha-integration-list-item
