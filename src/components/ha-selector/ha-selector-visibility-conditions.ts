@@ -16,6 +16,12 @@ export class HaVisibilityConditionsSelector extends LitElement {
 
   @property() public label?: string;
 
+  protected firstUpdated() {
+    // The editor's labels come from the dashboard translations, which only
+    // load with a dashboard; this selector can show anywhere.
+    this.hass.loadFragmentTranslation("lovelace");
+  }
+
   // The editor fires `value-changed` with the new list, which bubbles out
   // as this selector's own change.
   protected render() {
