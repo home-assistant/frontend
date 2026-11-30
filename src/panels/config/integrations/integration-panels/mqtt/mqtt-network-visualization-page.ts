@@ -2,8 +2,8 @@ import {
   mdiCodeBraces,
   mdiFileTree,
   mdiHubOutline,
+  mdiFilterVariant,
   mdiInformationOutline,
-  mdiListStatus,
 } from "@mdi/js";
 import type {
   CallbackDataParams,
@@ -30,6 +30,7 @@ import "../../../../../components/ha-alert";
 import "../../../../../components/ha-dropdown";
 import "../../../../../components/ha-dropdown-item";
 import type { HaDropdownSelectEvent } from "../../../../../components/ha-dropdown";
+import "../../../../../components/ha-filter-pane-chip";
 import "../../../../../components/ha-icon-button";
 import "../../../../../components/ha-spinner";
 import "../../../../../components/input/ha-input-search";
@@ -439,7 +440,9 @@ export class MQTTNetworkVisualizationPage extends MobileAwareMixin(LitElement) {
       >
         ${
           this.narrow && this._structure
-            ? html`<div slot="header">${this._renderInputSearch()}</div>`
+            ? html`<div slot="header">
+                ${this._renderSearchBar(this._structure)}
+              </div>`
             : nothing
         }
         ${this._renderContent()}
@@ -588,7 +591,7 @@ export class MQTTNetworkVisualizationPage extends MobileAwareMixin(LitElement) {
         @network-legend-changed=${this._handleLegendChange}
         @network-graph-rendered=${this._placeNodeActions}
       >
-        ${!this.narrow ? this._renderInputSearch("search") : nothing}
+        ${!this.narrow ? this._renderSearchBar(structure, "search") : nothing}
         <ha-icon-button
           slot="button"
           class="layout-toggle ${this._treeLayout ? "active" : ""}"
@@ -599,33 +602,41 @@ export class MQTTNetworkVisualizationPage extends MobileAwareMixin(LitElement) {
           )}
           @click=${this._toggleTreeLayout}
         ></ha-icon-button>
-        <ha-dropdown
-          slot="button"
-          placement="bottom-end"
-          @wa-select=${this._toggleSource}
-        >
-          <ha-icon-button
-            slot="trigger"
-            class=${this._hiddenSources.length ? "active" : ""}
-            .path=${mdiListStatus}
-            .label=${this.hass.localize(
-              "ui.panel.config.mqtt.visualization.filter_sources"
-            )}
-          ></ha-icon-button>
-          ${structure.sources.map(
-            (source) => html`
-              <ha-dropdown-item
-                type="checkbox"
-                .value=${source.id}
-                .checked=${!this._hiddenSources.includes(source.id)}
-              >
-                ${sourceName(source, this.hass.localize)}
-              </ha-dropdown-item>
-            `
-          )}
-        </ha-dropdown>
       </ha-network-graph>
     `;
+  }
+
+  private _renderSearchBar(structure: MQTTExplorerStructure, slot = "") {
+    const hiddenCount = structure.sources.filter((source) =>
+      this._hiddenSources.includes(source.id)
+    ).length;
+    return html`<div class="search-bar" slot=${slot}>
+      <ha-input-search
+        appearance="outlined"
+        .value=${this._searchFilter}
+        @input=${this._handleSearchChange}
+      ></ha-input-search>
+      <ha-dropdown @wa-select=${this._toggleSource}>
+        <ha-filter-pane-chip
+          slot="trigger"
+          .label=${this.hass.localize("ui.components.subpage-data-table.filters")}
+          .path=${mdiFilterVariant}
+          .count=${hiddenCount}
+          .active=${hiddenCount > 0}
+        ></ha-filter-pane-chip>
+        ${structure.sources.map(
+          (source) => html`
+            <ha-dropdown-item
+              type="checkbox"
+              .value=${source.id}
+              .checked=${!this._hiddenSources.includes(source.id)}
+            >
+              ${sourceName(source, this.hass.localize)}
+            </ha-dropdown-item>
+          `
+        )}
+      </ha-dropdown>
+    </div>`;
   }
 
   // Shown next to the focused node
@@ -662,15 +673,6 @@ export class MQTTNetworkVisualizationPage extends MobileAwareMixin(LitElement) {
           : nothing
       }
     </div>`;
-  }
-
-  private _renderInputSearch(slot = "") {
-    return html`<ha-input-search
-      appearance="outlined"
-      slot=${slot}
-      .value=${this._searchFilter}
-      @input=${this._handleSearchChange}
-    ></ha-input-search>`;
   }
 
   private _chartData(structure: MQTTExplorerStructure) {
@@ -1221,19 +1223,26 @@ export class MQTTNetworkVisualizationPage extends MobileAwareMixin(LitElement) {
           display: flex;
           align-items: center;
         }
+        .search-bar {
+          display: flex;
+          flex: 1;
+          align-items: center;
+          gap: var(--ha-space-2);
+          min-width: 0;
+        }
+        .search-bar[slot="search"] {
+          max-width: 360px;
+        }
         ha-input-search {
           flex: 1;
+          min-width: 0;
+        }
+        ha-filter-pane-chip {
+          --ha-assist-chip-container-color: var(--card-background-color);
         }
         /* Above the zoom reset button of the chart, which comes and goes */
         .layout-toggle {
           order: -1;
-        }
-        ha-dropdown ha-icon-button {
-          margin-inline-end: var(--ha-space-3);
-        }
-        ha-dropdown ha-icon-button.active {
-          border-color: var(--primary-color);
-          background: var(--ha-color-fill-primary-quiet-resting);
         }
         .center {
           display: flex;

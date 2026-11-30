@@ -8422,7 +8422,6 @@
           "entity_count": "{count, plural,\n  one {# entity}\n  other {# entities}\n}",
           "visualization": {
             "header": "MQTT map",
-            "filter_sources": "Filter sources",
             "toggle_tree_layout": "Tree view",
             "show_more_info": "Show more info",
             "go_to_device": "Go to device",
