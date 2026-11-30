@@ -1394,9 +1394,10 @@
         "reset_zoom": "Reset zoom",
         "zoom_hint": "Use {modifier} + scroll to zoom",
         "connecting": "Connecting",
-        "stream_info": "Streaming with {type}. Show connection details",
-        "stream_info_connecting": "Connecting to the camera. Show connection details",
-        "stream_info_upgrading": "Streaming with {type}, connecting with {upgrading} in the background. Show connection details"
+        "live": "Live",
+        "unavailable": "[%key:state::default::unavailable%]",
+        "disconnected": "Disconnected",
+        "show_details": "Show connection details"
       },
       "web-rtc-player": {
         "not_supported": "WebRTC is not supported in this browser.",
@@ -2854,6 +2855,7 @@
         "intro": "Home Assistant starts with the connection that works most reliably and switches to a faster one as soon as it is ready.",
         "still_images_only": "This camera has no video stream, so it shows a series of still images.",
         "fallback_in_use": "The video streams of this camera could not be started, so still images are shown instead.",
+        "unavailable": "The camera is unavailable, so no stream can start. It connects again as soon as the camera is back.",
         "in_use": "In use",
         "connecting": "Connecting",
         "not_supported_count": "Not supported by this camera ({count})",

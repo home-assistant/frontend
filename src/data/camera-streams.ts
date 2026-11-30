@@ -91,6 +91,10 @@ export interface CameraStreamStatus {
   hasAudio: boolean;
   /** The app plays the shown stream in its own player, over the page */
   inApp?: boolean;
+  /** The camera is unavailable, no stream is started */
+  unavailable?: boolean;
+  /** Home Assistant is disconnected, or the only stream failed */
+  disconnected?: boolean;
 }
 
 export const computeCameraStreamStatus = (

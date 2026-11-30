@@ -315,6 +315,10 @@ class MoreInfoCamera extends LitElement {
     ev: HASSDomEvent<HASSDomEvents["stream-type-changed"]>
   ) {
     this._streamType = ev.detail.type;
+    // A removed WebRTC player can't tell that its microphone stopped
+    if (ev.detail.type !== STREAM_TYPE_WEB_RTC && !this._useAppMicrophone) {
+      this._microphoneState = "off";
+    }
   }
 
   private _capabilitiesChanged(

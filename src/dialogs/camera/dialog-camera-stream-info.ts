@@ -107,6 +107,13 @@ class DialogCameraStreamInfo extends DialogMixin<CameraStreamInfoDialogParams>(
           )}
         </p>
         ${
+          status.unavailable
+            ? html`<ha-alert alert-type="warning">
+                ${this._localize("ui.dialogs.camera_stream_info.unavailable")}
+              </ha-alert>`
+            : nothing
+        }
+        ${
           mjpegInUse && !stillImagesOnly
             ? html`<ha-alert alert-type="info">
                 ${this._localize("ui.dialogs.camera_stream_info.fallback_in_use")}
