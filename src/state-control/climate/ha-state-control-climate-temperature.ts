@@ -26,6 +26,7 @@ import type { ClimateEntity, HvacMode } from "../../data/climate";
 import {
   CLIMATE_HVAC_ACTION_TO_MODE,
   ClimateEntityFeature,
+  pushTargetTemperature,
 } from "../../data/climate";
 import {
   apiContext,
@@ -146,7 +147,7 @@ export class HaStateControlClimateTemperature extends LitElement {
     const target = ev.type.replace("-changed", "") as Target;
     this._targetTemperature = {
       ...this._targetTemperature,
-      [target]: this._clampToRange(target, value),
+      ...pushTargetTemperature(this._targetTemperature, target, value),
     };
     this._selectTargetTemperature = target;
     this._debouncedCallService.cancel();
@@ -159,9 +160,13 @@ export class HaStateControlClimateTemperature extends LitElement {
       this._changingTemperature = {};
       return;
     }
-    const target = ev.type.replace("-changing", "");
-    this._changingTemperature = { [target]: value };
-    this._selectTargetTemperature = target as Target;
+    const target = ev.type.replace("-changing", "") as Target;
+    this._changingTemperature = pushTargetTemperature(
+      this._targetTemperature,
+      target,
+      value
+    );
+    this._selectTargetTemperature = target;
   }
 
   private get _displayedTemperature() {
@@ -203,20 +208,10 @@ export class HaStateControlClimateTemperature extends LitElement {
 
     this._targetTemperature = {
       ...this._targetTemperature,
-      [target]: this._clampToRange(target, temp),
+      ...pushTargetTemperature(this._targetTemperature, target, temp),
     };
     this._pendingSync.schedule();
     this._debouncedCallService(target);
-  }
-
-  private _clampToRange(target: Target, temp: number) {
-    if (target === "high" && this._targetTemperature.low != null) {
-      return clamp(temp, this._targetTemperature.low, this._max);
-    }
-    if (target === "low" && this._targetTemperature.high != null) {
-      return clamp(temp, this._min, this._targetTemperature.high);
-    }
-    return temp;
   }
 
   private _handleSelectTemp(ev) {

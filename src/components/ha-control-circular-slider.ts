@@ -126,15 +126,7 @@ export class HaControlCircularSlider extends LitElement {
   }
 
   private _boundedValue(value: number) {
-    const min =
-      this._activeSlider === "high"
-        ? Math.min(this._localLow ?? this.max)
-        : this.min;
-    const max =
-      this._activeSlider === "low"
-        ? Math.max(this._localHigh ?? this.min)
-        : this.max;
-    return Math.min(Math.max(value, min), max);
+    return Math.min(Math.max(value, this.min), this.max);
   }
 
   protected updated(changedProps: PropertyValues): void {
@@ -235,9 +227,16 @@ export class HaControlCircularSlider extends LitElement {
     switch (this._activeSlider) {
       case "high":
         this._localHigh = value;
+        // Push the low handle along instead of stopping at it
+        if (this._localLow != null && this._localLow > value) {
+          this._localLow = value;
+        }
         break;
       case "low":
         this._localLow = value;
+        if (this._localHigh != null && this._localHigh < value) {
+          this._localHigh = value;
+        }
         break;
       case "value":
         this._localValue = value;
