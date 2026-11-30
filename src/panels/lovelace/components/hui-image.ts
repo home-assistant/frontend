@@ -11,7 +11,6 @@ import type {
 } from "../../../common/dom/fire_event";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import parseAspectRatio from "../../../common/util/parse-aspect-ratio";
-import "../../../components/camera/ha-camera-placeholder";
 import "../../../components/ha-camera-stream";
 import type { HaCameraStream } from "../../../components/ha-camera-stream";
 import "../../../components/ha-spinner";
@@ -136,12 +135,6 @@ export class HuiImage extends LitElement {
 
       if (this._shouldStartCameraUpdates(oldHass)) {
         this._startIntersectionObserver();
-      } else if (
-        this._cameraBecameAvailable(oldHass) &&
-        this._imageVisible &&
-        this.cameraView !== "live"
-      ) {
-        this._updateCameraImageSrc();
       } else if (!this.hass!.connected) {
         this._stopUpdateCameraInterval();
         this._stopIntersectionObserver();
@@ -271,13 +264,6 @@ export class HuiImage extends LitElement {
     // Snapshots load only once the card is on screen; skip the spinner until then.
     const showSpinner = !this.cameraImage || this._imageVisible;
 
-    const cameraUnavailable = this._cameraUnavailable();
-    const placeholderHeight = !useRatio
-      ? this._lastImageHeight
-        ? `${this._lastImageHeight}px`
-        : "100%"
-      : undefined;
-
     return html`
       <div
         style=${styleMap({
@@ -302,66 +288,71 @@ export class HuiImage extends LitElement {
         })}"
       >
         ${
-          cameraUnavailable
-            ? nothing
-            : this.cameraImage && this.cameraView === "live"
-              ? html`
-                  <ha-camera-stream
-                    muted
-                    .stateObj=${cameraObj}
-                    .fitMode=${this.fitMode}
-                    .aspectRatio=${
-                      this._ratio ? this._ratio.w / this._ratio.h : undefined
-                    }
-                    @load=${this._onVideoLoad}
-                  ></ha-camera-stream>
+          this.cameraImage && this.cameraView === "live"
+            ? html`
+                <ha-camera-stream
+                  muted
+                  .stateObj=${cameraObj}
+                  .fitMode=${this.fitMode}
+                  .aspectRatio=${
+                    this._ratio ? this._ratio.w / this._ratio.h : undefined
+                  }
+                  @load=${this._onVideoLoad}
+                ></ha-camera-stream>
+              `
+            : imageSrc === undefined
+              ? nothing
+              : html`
+                  <img
+                    id="image"
+                    src=${this._reconnectImg ? nothing : live(imageSrc)}
+                    alt=${this.entity || ""}
+                    @error=${this._onImageError}
+                    @load=${this._onImageLoad}
+                    style=${styleMap({
+                      display:
+                        useRatio || this._loadState === LoadState.Loaded
+                          ? "block"
+                          : "none",
+                    })}
+                  />
                 `
-              : imageSrc === undefined
-                ? nothing
-                : html`
-                    <img
-                      id="image"
-                      src=${this._reconnectImg ? nothing : live(imageSrc)}
-                      alt=${this.entity || ""}
-                      @error=${this._onImageError}
-                      @load=${this._onImageLoad}
-                      style=${styleMap({
-                        display:
-                          useRatio || this._loadState === LoadState.Loaded
-                            ? "block"
-                            : "none",
-                      })}
-                    />
-                  `
         }
         ${
-          this.cameraImage &&
-          (cameraUnavailable || this._loadState === LoadState.Error)
-            ? html`<ha-camera-placeholder
-                style=${styleMap({ height: placeholderHeight })}
-              ></ha-camera-placeholder>`
-            : this._loadState === LoadState.Error
+          this._loadState === LoadState.Error
+            ? html`<div
+                id="brokenImage"
+                style=${styleMap({
+                  height: !useRatio
+                    ? this._lastImageHeight
+                      ? `${this._lastImageHeight}px`
+                      : "100%"
+                    : undefined,
+                })}
+              ></div>`
+            : this.cameraView !== "live" &&
+                (imageSrc === undefined ||
+                  this._loadState === LoadState.Loading)
               ? html`<div
-                  id="brokenImage"
-                  style=${styleMap({ height: placeholderHeight })}
-                ></div>`
-              : this.cameraView !== "live" &&
-                  (imageSrc === undefined ||
-                    this._loadState === LoadState.Loading)
-                ? html`<div
-                    class="progress-container"
-                    style=${styleMap({ height: placeholderHeight })}
-                  >
-                    ${
-                      showSpinner
-                        ? html`<ha-spinner
-                            class="render-spinner"
-                            size="small"
-                          ></ha-spinner>`
-                        : nothing
-                    }
-                  </div>`
-                : ""
+                  class="progress-container"
+                  style=${styleMap({
+                    height: !useRatio
+                      ? this._lastImageHeight
+                        ? `${this._lastImageHeight}px`
+                        : "100%"
+                      : undefined,
+                  })}
+                >
+                  ${
+                    showSpinner
+                      ? html`<ha-spinner
+                          class="render-spinner"
+                          size="small"
+                        ></ha-spinner>`
+                      : nothing
+                  }
+                </div>`
+              : ""
         }
       </div>
     `;
@@ -372,18 +363,6 @@ export class HuiImage extends LitElement {
       (!oldHass || oldHass.connected !== this.hass!.connected) &&
       this.hass!.connected &&
       this.cameraView !== "live"
-    );
-  }
-
-  private _cameraUnavailable(hass = this.hass): boolean {
-    return Boolean(
-      this.cameraImage && hass?.states[this.cameraImage]?.state === UNAVAILABLE
-    );
-  }
-
-  private _cameraBecameAvailable(oldHass?: HomeAssistant): boolean {
-    return Boolean(
-      oldHass && this._cameraUnavailable(oldHass) && !this._cameraUnavailable()
     );
   }
 
@@ -455,8 +434,7 @@ export class HuiImage extends LitElement {
   }
 
   private async _updateCameraImageSrc(): Promise<void> {
-    // Its picture can't load, a placeholder shows instead
-    if (!this.hass || !this.cameraImage || this._cameraUnavailable()) {
+    if (!this.hass || !this.cameraImage) {
       return;
     }
 
@@ -547,8 +525,7 @@ export class HuiImage extends LitElement {
     }
 
     .ratio img,
-    .ratio div,
-    .ratio ha-camera-placeholder {
+    .ratio div {
       position: absolute;
       top: 0;
       left: 0;
@@ -558,10 +535,6 @@ export class HuiImage extends LitElement {
 
     .ratio img {
       visibility: hidden;
-    }
-
-    ha-camera-placeholder {
-      background-color: var(--ha-color-fill-neutral-normal-resting);
     }
 
     #brokenImage {
