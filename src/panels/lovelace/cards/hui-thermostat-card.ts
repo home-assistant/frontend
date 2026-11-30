@@ -2,7 +2,7 @@ import { ResizeController } from "@lit-labs/observers/resize-controller";
 import { mdiDotsVertical } from "@mdi/js";
 import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
 import { applyThemesOnElement } from "../../../common/dom/apply_themes_on_element";
 import { fireEvent } from "../../../common/dom/fire_event";
@@ -26,13 +26,13 @@ import type { ThermostatCardConfig } from "./types";
 
 @customElement("hui-thermostat-card")
 export class HuiThermostatCard extends LitElement implements LovelaceCard {
+  @query(".container") private _container?: HTMLElement;
+
+  // Observe .container, not the host: in a sections view the host keeps its
+  // size when the entity appears and the warning is replaced by the control.
   private _resizeController = new ResizeController(this, {
-    callback: (entries) => {
-      const container = entries[0]?.target.shadowRoot?.querySelector(
-        ".container"
-      ) as HTMLElement | undefined;
-      return container?.clientHeight;
-    },
+    target: null,
+    callback: () => this._container?.clientHeight,
   });
 
   public static async getConfigElement(): Promise<LovelaceCardEditor> {
@@ -141,7 +141,7 @@ export class HuiThermostatCard extends LitElement implements LovelaceCard {
     return html`
       <ha-card role="group" aria-labelledby="title">
         <p class="title" id="title">${name}</p>
-        <div class="container">
+        <div class="container" ${this._resizeController.target()}>
           ${
             domain === "water_heater"
               ? html` <ha-state-control-water_heater-temperature
