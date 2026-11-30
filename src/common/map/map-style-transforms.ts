@@ -108,9 +108,9 @@ const addAtmosphere = (style: StyleSpecification): StyleSpecification => ({
   sky: { ...style.sky, "atmosphere-blend": ATMOSPHERE_BLEND },
 });
 
-// Unbuffered ocean polygons leave hairline gaps between tiles on a globe, so
-// flatten it into mercator earlier than MapLibre's default of zoom 12. Mapbox,
-// for example, does it between zoom 5 and 6.
+// MapLibre keeps the globe until it blends into mercator between zoom 11 and
+// 12, but unbuffered ocean polygons leave hairline gaps between tiles on it
+// from about zoom 6. Flatten it earlier, between zoom 5 and 6.
 const GLOBE_FLATTEN_ZOOM = 5;
 
 const flattenGlobeEarly = (style: StyleSpecification): StyleSpecification =>
