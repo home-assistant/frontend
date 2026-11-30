@@ -168,6 +168,19 @@ export class HaCameraPlayer extends LitElement {
 
   private _controlsTimeout?: number;
 
+  // A pointer type or "keyboard", as hover sticks after a tap on touch
+  // screens and focus moved by a script can look like keyboard focus
+  private _lastInput?: string;
+
+  private _inputListener = {
+    handleEvent: (ev: KeyboardEvent | PointerEvent) => {
+      this._lastInput =
+        ev.type === "keydown" ? "keyboard" : (ev as PointerEvent).pointerType;
+    },
+    capture: true,
+    passive: true,
+  };
+
   private _wheelHintTimeout?: number;
 
   private _videoRequest = 0;
@@ -205,6 +218,11 @@ export class HaCameraPlayer extends LitElement {
       "webkitfullscreenchange",
       this._fullscreenChanged
     );
+    document.addEventListener("keydown", this._inputListener);
+    document.addEventListener("pointerdown", this._inputListener);
+    if (this._controlsVisible) {
+      this._scheduleHideControls();
+    }
   }
 
   public disconnectedCallback() {
@@ -216,6 +234,8 @@ export class HaCameraPlayer extends LitElement {
       "webkitfullscreenchange",
       this._fullscreenChanged
     );
+    document.removeEventListener("keydown", this._inputListener);
+    document.removeEventListener("pointerdown", this._inputListener);
     clearTimeout(this._controlsTimeout);
     clearTimeout(this._wheelHintTimeout);
     this._streamInfoCallbacks.clear();
@@ -533,9 +553,10 @@ export class HaCameraPlayer extends LitElement {
     this._controlsTimeout = window.setTimeout(() => {
       this._controlsTimeout = undefined;
       if (
-        this._overlay?.querySelector(
-          ".control:hover, ha-camera-stream-badge:hover"
-        ) ||
+        (this._lastInput === "mouse" &&
+          this._overlay?.querySelector(
+            ".control:hover, ha-camera-stream-badge:hover"
+          )) ||
         this._hasKeyboardFocus()
       ) {
         this._scheduleHideControls();
@@ -547,6 +568,7 @@ export class HaCameraPlayer extends LitElement {
 
   private _hasKeyboardFocus(): boolean {
     return Boolean(
+      this._lastInput === "keyboard" &&
       this.shadowRoot &&
       deepActiveElement(this.shadowRoot)?.matches(":focus-visible")
     );
@@ -956,6 +978,7 @@ export class HaCameraPlayer extends LitElement {
 
   private _pointerMove(ev: PointerEvent) {
     if (ev.pointerType === "mouse" && !this._pointers.size) {
+      this._lastInput = "mouse";
       this._showControls();
     }
     const pointer = this._pointers.get(ev.pointerId);
