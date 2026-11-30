@@ -72,6 +72,7 @@ const LOAD_ELEMENTS = {
   ui_state_content: () => import("./ha-selector-ui-state-content"),
   ui_time_format: () => import("./ha-selector-ui-time-format"),
   unit_of_measurement: () => import("./ha-selector-unit-of-measurement"),
+  visibility_conditions: () => import("./ha-selector-visibility-conditions"),
 } satisfies Record<SelectorType, () => Promise<unknown>>;
 
 const LEGACY_UI_SELECTORS = new Set(["ui-action", "ui-color"]);

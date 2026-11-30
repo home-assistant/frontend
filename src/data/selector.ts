@@ -92,6 +92,7 @@ export type Selector =
   | UiStateContentSelector
   | UiTimeFormatSelector
   | UnitOfMeasurementSelector
+  | VisibilityConditionsSelector
   | BackupLocationSelector;
 
 type KeysOfUnion<T> = T extends T ? keyof T : never;
@@ -201,6 +202,11 @@ export interface ConditionSelector {
   condition: {
     optionsInSidebar?: boolean;
   } | null;
+}
+
+/** Dashboard visibility conditions, edited like a card's visibility tab. */
+export interface VisibilityConditionsSelector {
+  visibility_conditions: {} | null;
 }
 
 export interface ConversationAgentSelector {

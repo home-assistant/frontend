@@ -86,6 +86,7 @@ const SELECTOR_FALLBACK_VALUES = {
   ui_state_content: undefined,
   ui_time_format: undefined,
   unit_of_measurement: undefined,
+  visibility_conditions: undefined,
 } satisfies SelectorFallbackValues;
 
 /**

@@ -632,6 +632,10 @@ const SCHEMAS: {
       },
       language: { name: "Language", selector: { language: {} } },
       navigation: { name: "Navigation", selector: { navigation: {} } },
+      visibility_conditions: {
+        name: "Visibility conditions",
+        selector: { visibility_conditions: {} },
+      },
       numeric_threshold: {
         name: "Numeric threshold",
         selector: { numeric_threshold: {} },

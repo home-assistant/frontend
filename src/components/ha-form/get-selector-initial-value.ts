@@ -121,6 +121,7 @@ const SELECTOR_INITIAL_VALUES = {
   ui_state_content: undefined,
   ui_time_format: undefined,
   unit_of_measurement: undefined,
+  visibility_conditions: () => [],
 } satisfies SelectorInitialValues;
 
 export const getSelectorInitialValueOrUndefined = (
