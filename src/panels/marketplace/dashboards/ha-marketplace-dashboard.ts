@@ -4,11 +4,15 @@ import type { HassEntities } from "home-assistant-js-websocket";
 import {
   mdiCheckAll,
   mdiCheckCircleOutline,
+  mdiCloudDownloadOutline,
   mdiCompassOutline,
   mdiDotsVertical,
   mdiDownloadMultiple,
+  mdiHelpCircleOutline,
   mdiLinkPlus,
   mdiOpenInNew,
+  mdiRefresh,
+  mdiSourceRepositoryMultiple,
   mdiStar,
   mdiStore,
   mdiViewGridOutline,
@@ -174,6 +178,9 @@ const repositoriesOfTab = (
   tab === "installed"
     ? repositories.filter((repository) => repository.installed)
     : repositories;
+
+// Each tab has its own dashboard, so a refresh started on one is shared here
+let refreshingInstalled = false;
 
 @customElement("ha-marketplace-dashboard")
 export class HaMarketplaceDashboard extends LitElement {
@@ -533,6 +540,9 @@ export class HaMarketplaceDashboard extends LitElement {
   }
 
   private _renderToolbar() {
+    const repositoriesContainsInstalled = this.marketplace.repositories.some(
+      (repository) => repository.installed
+    );
     // Dismissing clears all of them, not only the ones the filters show
     const repositoriesContainsNew = this.marketplace.repositories.some(
       (repository) => repository.new
@@ -568,33 +578,52 @@ export class HaMarketplaceDashboard extends LitElement {
           .label=${this._i18n.localize("ui.common.menu")}
           .path=${mdiDotsVertical}
         ></ha-icon-button>
-        <ha-dropdown-item value="documentation">
-          ${this._i18n.localize("ui.panel.marketplace.menu.documentation")}
-        </ha-dropdown-item>
-        <ha-dropdown-item value="custom_repositories">
-          ${this._i18n.localize("ui.panel.marketplace.menu.custom_repositories")}
-        </ha-dropdown-item>
         ${
-          this.marketplace.repositories.some(
-            (repository) => repository.installed
-          )
-            ? html`<ha-dropdown-item value="refresh_installed">
+          repositoriesContainsInstalled
+            ? html`<ha-dropdown-item
+                value="refresh_installed"
+                .disabled=${refreshingInstalled}
+              >
+                <ha-svg-icon slot="icon" .path=${mdiRefresh}></ha-svg-icon>
                 ${this._i18n.localize(
                   "ui.panel.marketplace.menu.refresh_installed"
                 )}
               </ha-dropdown-item>`
             : nothing
         }
-        <ha-dropdown-item value="download_source">
-          ${this._i18n.localize("ui.panel.marketplace.menu.download_source")}
-        </ha-dropdown-item>
         ${
           repositoriesContainsNew
             ? html`<ha-dropdown-item value="dismiss_new">
+                <ha-svg-icon slot="icon" .path=${mdiCheckAll}></ha-svg-icon>
                 ${this._i18n.localize("ui.panel.marketplace.menu.dismiss")}
               </ha-dropdown-item>`
             : nothing
         }
+        ${
+          repositoriesContainsInstalled || repositoriesContainsNew
+            ? html`<wa-divider></wa-divider>`
+            : nothing
+        }
+        <ha-dropdown-item value="custom_repositories">
+          <ha-svg-icon
+            slot="icon"
+            .path=${mdiSourceRepositoryMultiple}
+          ></ha-svg-icon>
+          ${this._i18n.localize("ui.panel.marketplace.menu.custom_repositories")}
+        </ha-dropdown-item>
+        <ha-dropdown-item value="download_source">
+          <ha-svg-icon
+            slot="icon"
+            .path=${mdiCloudDownloadOutline}
+          ></ha-svg-icon>
+          ${this._i18n.localize("ui.panel.marketplace.menu.download_source")}
+        </ha-dropdown-item>
+        <wa-divider></wa-divider>
+        <ha-dropdown-item value="documentation">
+          <ha-svg-icon slot="icon" .path=${mdiHelpCircleOutline}></ha-svg-icon>
+          ${this._i18n.localize("ui.panel.marketplace.menu.documentation")}
+          <ha-svg-icon slot="details" .path=${mdiOpenInNew}></ha-svg-icon>
+        </ha-dropdown-item>
       </ha-dropdown>
     </div>`;
   }
@@ -999,10 +1028,15 @@ export class HaMarketplaceDashboard extends LitElement {
 
     let failed: string[] | undefined;
     let error: unknown;
+    refreshingInstalled = true;
+    this.requestUpdate();
     try {
       ({ failed } = await refreshInstalledMarketplaceRepositories(this._api));
     } catch (err: unknown) {
       error = err;
+    } finally {
+      refreshingInstalled = false;
+      this.requestUpdate();
     }
 
     // Switching tabs swaps this dashboard out while the refresh runs, the app
