@@ -108,9 +108,32 @@ const addAtmosphere = (style: StyleSpecification): StyleSpecification => ({
   sky: { ...style.sky, "atmosphere-blend": ATMOSPHERE_BLEND },
 });
 
+// Unbuffered ocean polygons leave hairline gaps between tiles on a globe, so
+// flatten it into mercator earlier than MapLibre's default of zoom 12. Mapbox,
+// for example, does it between zoom 5 and 6.
+const GLOBE_FLATTEN_ZOOM = 5;
+
+const flattenGlobeEarly = (style: StyleSpecification): StyleSpecification =>
+  style.projection?.type === "globe"
+    ? {
+        ...style,
+        projection: {
+          type: [
+            "interpolate",
+            ["linear"],
+            ["zoom"],
+            GLOBE_FLATTEN_ZOOM,
+            "vertical-perspective",
+            GLOBE_FLATTEN_ZOOM + 1,
+            "mercator",
+          ],
+        },
+      }
+    : style;
+
 /** Everything a freshly built style needs before it is handed to MapLibre */
 export const finalizeMapStyle = (
   name: string,
   style: StyleSpecification
 ): StyleSpecification =>
-  addAtmosphere(addLatinLabels(useTileJson(name, style)));
+  flattenGlobeEarly(addAtmosphere(addLatinLabels(useTileJson(name, style))));
