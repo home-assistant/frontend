@@ -997,14 +997,28 @@ export class HaMarketplaceDashboard extends LitElement {
       message: localize("ui.panel.marketplace.refresh_installed.started"),
     });
 
-    let failed: string[];
+    let failed: string[] | undefined;
+    let error: unknown;
     try {
       ({ failed } = await refreshInstalledMarketplaceRepositories(this._api));
     } catch (err: unknown) {
-      if (!handleGitHubRateLimited(this, this._api, localize, err)) {
-        showAlertDialog(this, {
+      error = err;
+    }
+
+    // Switching tabs swaps this dashboard out while the refresh runs, the app
+    // itself can still show how it went.
+    const host = this.isConnected
+      ? this
+      : (document.querySelector("home-assistant") as HTMLElement | null);
+    if (!host) {
+      return;
+    }
+
+    if (failed === undefined) {
+      if (!handleGitHubRateLimited(host, this._api, localize, error)) {
+        showAlertDialog(host, {
           title: localize("ui.panel.marketplace.dialog.error.title"),
-          text: marketplaceErrorMessage(err, localize),
+          text: marketplaceErrorMessage(error, localize),
         });
       }
       return;
@@ -1012,7 +1026,7 @@ export class HaMarketplaceDashboard extends LitElement {
 
     if (failed.length) {
       // The log has why, the dialog names which ones
-      showAlertDialog(this, {
+      showAlertDialog(host, {
         title: localize("ui.panel.marketplace.refresh_installed.failed_title"),
         text: localize("ui.panel.marketplace.refresh_installed.failed", {
           count: failed.length,
@@ -1022,7 +1036,7 @@ export class HaMarketplaceDashboard extends LitElement {
       return;
     }
 
-    showToast(this, {
+    showToast(host, {
       message: localize("ui.panel.marketplace.refresh_installed.done"),
     });
   }
