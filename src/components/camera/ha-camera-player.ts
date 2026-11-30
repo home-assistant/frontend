@@ -28,6 +28,7 @@ import type { HaCameraStream } from "../ha-camera-stream";
 import "../ha-icon-button";
 import "../ha-spinner";
 import "../ha-svg-icon";
+import "./ha-camera-placeholder";
 import "./ha-camera-stream-badge";
 import {
   fitPicture,
@@ -262,11 +263,12 @@ export class HaCameraPlayer extends LitElement {
     // controls and zoom of this one can't reach, so it shows just the stream
     const inApp = Boolean(status.inApp);
     const zoomed = !inApp && isZoomed(this._zoom);
-    // Stays while the connection changes, so the user sees what happens
+    // Stays while not live, so the user sees what happens
     const badgeVisible =
       this._controlsVisible ||
       status.connecting ||
-      status.upgrading !== undefined;
+      Boolean(status.unavailable) ||
+      Boolean(status.disconnected);
 
     return html`
       <div
@@ -319,6 +321,11 @@ export class HaCameraPlayer extends LitElement {
             @camera-capabilities-changed=${this._capabilitiesChanged}
             @camera-poster-size-changed=${this._posterSizeChanged}
           ></ha-camera-stream>
+          ${
+            status.unavailable
+              ? html`<ha-camera-placeholder></ha-camera-placeholder>`
+              : nothing
+          }
         </div>
         ${inApp ? nothing : this._renderControls(status, zoomed, badgeVisible)}
       </div>
@@ -332,7 +339,10 @@ export class HaCameraPlayer extends LitElement {
   ) {
     return html`
       ${
-        this._paused && !status.connecting
+        this._paused &&
+        !status.connecting &&
+        !status.unavailable &&
+        !status.disconnected
           ? html`<ha-icon-button
               class="control pinned play"
               .label=${this._localize("ui.components.camera-player.play")}
@@ -543,15 +553,21 @@ export class HaCameraPlayer extends LitElement {
   ) {
     const oldStatus = this._status;
     this._status = ev.detail;
-    if (ev.detail.inApp) {
+    if (ev.detail.inApp || ev.detail.unavailable) {
       this._zoom = ZOOM_PAN_IDENTITY;
+    }
+    if (
+      oldStatus.connecting !== ev.detail.connecting ||
+      oldStatus.unavailable !== ev.detail.unavailable ||
+      oldStatus.disconnected !== ev.detail.disconnected
+    ) {
+      // Shows the new state for a moment
+      this._showControls();
     }
     if (
       oldStatus.connecting !== ev.detail.connecting ||
       oldStatus.type !== ev.detail.type
     ) {
-      // Shows the new connection for a moment
-      this._showControls();
       this._updateVideo();
     }
   }
@@ -820,12 +836,17 @@ export class HaCameraPlayer extends LitElement {
     this._zoom = refitZoomPan(this._zoom, oldViewport, viewport);
   };
 
+  // The app's own player and a camera without picture can't be zoomed
+  private _canZoom(): boolean {
+    return !this._status.inApp && !this._status.unavailable;
+  }
+
   private _resetZoom() {
     this._zoom = ZOOM_PAN_IDENTITY;
   }
 
   private _wheel(ev: WheelEvent) {
-    if (!this._viewport || this._status.inApp) {
+    if (!this._viewport || !this._canZoom()) {
       return;
     }
     // A pinch on a touchpad scrolls with ctrl held
@@ -869,7 +890,7 @@ export class HaCameraPlayer extends LitElement {
   }
 
   private _doubleClick(ev: MouseEvent) {
-    if (!this._viewport || this._status.inApp) {
+    if (!this._viewport || !this._canZoom()) {
       return;
     }
     if (isZoomed(this._zoom)) {
@@ -912,7 +933,8 @@ export class HaCameraPlayer extends LitElement {
       this._showControls();
     }
     const pointer = this._pointers.get(ev.pointerId);
-    if (!pointer || !this._viewport) {
+    // Taps still toggle the controls when the picture can't be zoomed
+    if (!pointer || !this._viewport || !this._canZoom()) {
       return;
     }
     const { rect, viewport } = this._measureViewport();
@@ -1104,6 +1126,12 @@ export class HaCameraPlayer extends LitElement {
       height: 100%;
       transform-origin: 0 0;
       transition: transform var(--ha-animation-duration-fast) ease-out;
+    }
+
+    ha-camera-placeholder {
+      position: absolute;
+      inset: 0;
+      color: rgba(255, 255, 255, 0.5);
     }
 
     .viewport.gesture ha-camera-stream {
