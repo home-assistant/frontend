@@ -66,7 +66,7 @@ describe("ha-chart-base updates", () => {
     expect(dispose).not.toHaveBeenCalled();
   });
 
-  it("only flags the hidden datasets when the legend hides a new one", () => {
+  it("only flags the hidden datasets when the legend changes one", () => {
     const { element, internals } = createChart();
     const requestUpdate = vi.spyOn(element as any, "requestUpdate");
     const hiddenUpdates = () =>
@@ -84,5 +84,10 @@ describe("ha-chart-base updates", () => {
 
     internals._updateHiddenStatsFromOptions(internals.options);
     expect(hiddenUpdates()).toBe(1);
+
+    internals.options = { legend: { selected: { power: true } } };
+    internals._updateHiddenStatsFromOptions(internals.options);
+    expect(hiddenUpdates()).toBe(2);
+    expect(internals._hiddenDatasets.has("power")).toBe(false);
   });
 });
