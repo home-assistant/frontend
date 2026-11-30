@@ -6,7 +6,6 @@ import type {
   CameraStreamStatus,
   CameraStreamType,
 } from "../../data/camera-streams";
-import "../ha-spinner";
 
 /** Names of the protocols, the same in every language. */
 export const CAMERA_STREAM_TYPE_NAMES: Record<CameraStreamType, string> = {
@@ -16,8 +15,10 @@ export const CAMERA_STREAM_TYPE_NAMES: Record<CameraStreamType, string> = {
 };
 
 /**
- * Shows over a camera stream how it is connected. A faster stream that still
- * connects in the background is shown next to the current one.
+ * @element ha-camera-stream-badge
+ *
+ * @summary Shows over a camera stream whether it is live. Selecting it
+ * shows how it is connected.
  */
 @customElement("ha-camera-stream-badge")
 export class HaCameraStreamBadge extends LitElement {
@@ -32,49 +33,25 @@ export class HaCameraStreamBadge extends LitElement {
     if (!status) {
       return nothing;
     }
-    const connecting = status.connecting || !status.type;
-    const label = connecting
-      ? this._localize("ui.components.camera-player.connecting")
-      : CAMERA_STREAM_TYPE_NAMES[status.type!];
+    const connection = status.disconnected
+      ? "disconnected"
+      : status.unavailable
+        ? "unavailable"
+        : status.connecting || !status.type
+          ? "connecting"
+          : "live";
 
     return html`
-      <button
-        type="button"
-        aria-label=${this._ariaLabel(status)}
-        class=${connecting ? "connecting" : "live"}
-      >
+      <button type="button" class=${connection} aria-describedby="details">
         <span class="dot"></span>
-        <span class="label">${label}</span>
-        ${
-          status.upgrading
-            ? html`<span class="upgrading" aria-hidden="true">
-                <ha-spinner></ha-spinner>
-                ${CAMERA_STREAM_TYPE_NAMES[status.upgrading]}
-              </span>`
-            : nothing
-        }
+        <span class="label"
+          >${this._localize(`ui.components.camera-player.${connection}`)}</span
+        >
       </button>
+      <span id="details" hidden
+        >${this._localize("ui.components.camera-player.show_details")}</span
+      >
     `;
-  }
-
-  private _ariaLabel(status: CameraStreamStatus): string {
-    if (status.connecting || !status.type) {
-      return this._localize(
-        "ui.components.camera-player.stream_info_connecting"
-      );
-    }
-    if (status.upgrading) {
-      return this._localize(
-        "ui.components.camera-player.stream_info_upgrading",
-        {
-          type: CAMERA_STREAM_TYPE_NAMES[status.type],
-          upgrading: CAMERA_STREAM_TYPE_NAMES[status.upgrading],
-        }
-      );
-    }
-    return this._localize("ui.components.camera-player.stream_info", {
-      type: CAMERA_STREAM_TYPE_NAMES[status.type],
-    });
   }
 
   static styles = css`
@@ -120,16 +97,12 @@ export class HaCameraStreamBadge extends LitElement {
       animation: pulse 1.2s ease-in-out infinite;
     }
 
-    .upgrading {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--ha-space-1);
-      padding-inline-start: var(--ha-space-1);
-      border-inline-start: 1px solid rgba(255, 255, 255, 0.3);
-      opacity: 0.7;
-      --ha-spinner-indicator-color: var(--ha-color-white);
-      --ha-spinner-size: 10px;
-      --ha-spinner-divider-color: rgba(255, 255, 255, 0.3);
+    .unavailable .dot {
+      background-color: rgba(255, 255, 255, 0.5);
+    }
+
+    .disconnected .dot {
+      background-color: var(--ha-color-red-60);
     }
 
     @keyframes pulse {
