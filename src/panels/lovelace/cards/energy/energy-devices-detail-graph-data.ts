@@ -12,6 +12,7 @@ import type {
 import {
   computeConsumptionData,
   computeEnergyDeviceLabels,
+  energySourcesByType,
   getSuggestedPeriod,
   getSummedData,
 } from "../../../../data/energy";
@@ -322,12 +323,13 @@ function processUntracked(
 // entity, so the label isn't clickable, and paired with its compare series.
 const untrackedLegendItem = (
   dataset: BarSeriesOption,
-  locale: FrontendLocaleData
+  locale: FrontendLocaleData,
+  unit: string
 ): NonNullable<CustomLegendOption["data"]>[number] => ({
   id: dataset.id as string,
   secondaryIds: [`compare-${dataset.id}`],
   name: dataset.name as string,
-  value: formatSeriesTotal(dataset, locale, UNIT),
+  value: formatSeriesTotal(dataset, locale, unit),
   itemStyle: {
     color: dataset.color as string,
     borderColor: dataset.itemStyle?.borderColor as string,
@@ -367,7 +369,11 @@ export function generateEnergyDevicesDetailGraphData(
   const data = energyData.stats;
   const compareData = energyData.statsCompare;
 
-  const devices = energyData.prefs.device_consumption;
+  const isGas = config.energy_type === "gas";
+  const devices = isGas
+    ? energyData.prefs.device_consumption_gas
+    : energyData.prefs.device_consumption;
+  const unit = isGas ? energyData.gasUnit : UNIT;
 
   const ctx: ProcessContext = {
     localize,
@@ -394,7 +400,7 @@ export function generateEnergyDevicesDetailGraphData(
   });
 
   const growthValues = {};
-  energyData.prefs.device_consumption.forEach((device) => {
+  devices.forEach((device) => {
     const value =
       device.stat_consumption in data
         ? calculateStatisticSumGrowth(data[device.stat_consumption]) || 0
@@ -403,7 +409,7 @@ export function generateEnergyDevicesDetailGraphData(
     growthValues[device.stat_consumption] = value;
   });
   const growthValuesExChildren = {};
-  energyData.prefs.device_consumption.forEach((device) => {
+  devices.forEach((device) => {
     growthValuesExChildren[device.stat_consumption] = (
       childMap[device.stat_consumption] || []
     ).reduce(
@@ -412,9 +418,7 @@ export function generateEnergyDevicesDetailGraphData(
     );
   });
 
-  const sorted_devices = energyData.prefs.device_consumption.map(
-    (device) => device.stat_consumption
-  );
+  const sorted_devices = devices.map((device) => device.stat_consumption);
   sorted_devices.sort(
     (a, b) => growthValuesExChildren[b] - growthValuesExChildren[a]
   );
@@ -430,18 +434,39 @@ export function generateEnergyDevicesDetailGraphData(
 
   const { summedData, compareSummedData } = getSummedData(energyData);
 
-  const showUntracked =
-    "from_grid" in summedData ||
-    "solar" in summedData ||
-    "from_battery" in summedData ||
-    "home" in summedData;
+  // Gas devices are measured against the gas sources
+  const gasSources = energySourcesByType(energyData.prefs).gas ?? [];
+  const gasUsed = (stats: Statistics) => {
+    const used_total: Record<number, number> = {};
+    gasSources.forEach((source) =>
+      stats[source.stat_energy_from]?.forEach((point) => {
+        if (point.change != null) {
+          used_total[point.start] =
+            (used_total[point.start] ?? 0) + point.change;
+        }
+      })
+    );
+    return { used_total };
+  };
+
+  const showUntracked = isGas
+    ? gasSources.length > 0
+    : "from_grid" in summedData ||
+      "solar" in summedData ||
+      "from_battery" in summedData ||
+      "home" in summedData;
 
   const {
     consumption: consumptionData,
     compareConsumption: consumptionCompareData,
-  } = showUntracked
-    ? computeConsumptionData(summedData, compareSummedData)
-    : { consumption: undefined, compareConsumption: undefined };
+  } = !showUntracked
+    ? { consumption: undefined, compareConsumption: undefined }
+    : isGas
+      ? {
+          consumption: gasUsed(data),
+          compareConsumption: compareData && gasUsed(compareData),
+        }
+      : computeConsumptionData(summedData, compareSummedData);
 
   let compareNegativeDataset: BarSeriesOption | undefined;
   if (compareData) {
@@ -449,7 +474,7 @@ export function generateEnergyDevicesDetailGraphData(
       ctx,
       computedStyles,
       compareData,
-      energyData.prefs.device_consumption,
+      devices,
       sorted_devices,
       childMap,
       trackY,
@@ -491,7 +516,7 @@ export function generateEnergyDevicesDetailGraphData(
     ctx,
     computedStyles,
     data,
-    energyData.prefs.device_consumption,
+    devices,
     sorted_devices,
     childMap,
     trackY
@@ -504,7 +529,7 @@ export function generateEnergyDevicesDetailGraphData(
       id: d.id as string,
       secondaryIds: [`compare-${d.id}`],
       name: d.name as string,
-      value: formatSeriesTotal(d, locale, UNIT),
+      value: formatSeriesTotal(d, locale, unit),
       itemStyle: {
         color: d.color as string,
         borderColor: d.itemStyle?.borderColor as string,
@@ -523,7 +548,7 @@ export function generateEnergyDevicesDetailGraphData(
       false
     );
     datasets.push(untrackedData);
-    legendData.push(untrackedLegendItem(untrackedData, locale));
+    legendData.push(untrackedLegendItem(untrackedData, locale, unit));
 
     // Only surface the negative untracked series (and its legend item) when
     // either the main or compare period actually has negative values, so users
@@ -535,7 +560,7 @@ export function generateEnergyDevicesDetailGraphData(
       datasets.push(negativeDataset);
     }
     if (hasNegative || hasCompareNegative) {
-      legendData.push(untrackedLegendItem(negativeDataset, locale));
+      legendData.push(untrackedLegendItem(negativeDataset, locale, unit));
     }
   }
 

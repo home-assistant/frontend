@@ -177,7 +177,7 @@ export class HuiEnergyDevicesDetailGraphCard
               this._end,
               this._i18n.locale,
               this._hassConfig,
-              UNIT,
+              this._unit,
               this._compareStart,
               this._compareEnd,
               this._yAxisFractionDigits,
@@ -200,10 +200,14 @@ export class HuiEnergyDevicesDetailGraphCard
       { count }
     );
 
+  private get _unit() {
+    return (this._config?.energy_type === "gas" && this._data?.gasUnit) || UNIT;
+  }
+
   private _formatTotal = (total: number) =>
     this._i18n.localize(
       "ui.panel.lovelace.cards.energy.energy_usage_graph.total_consumed",
-      { num: formatNumber(total, this._i18n.locale), unit: UNIT }
+      { num: formatNumber(total, this._i18n.locale), unit: this._unit }
     );
 
   // ha-chart-base will track hidden per ID (so it will have two entries for ID and compare-ID)

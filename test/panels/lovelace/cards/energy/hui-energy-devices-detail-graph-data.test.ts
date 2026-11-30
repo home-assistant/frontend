@@ -374,6 +374,32 @@ describe("generateEnergyDevicesDetailGraphData", () => {
       )
     );
   });
+
+  it("shows only the gas devices, measured against the gas sources", () => {
+    // The stove meters all of the gas source, so nothing is untracked
+    const prefs = {
+      ...generateEnergyPreferences({ grid: true, gas: true }),
+      device_consumption: buildPrefs(false).device_consumption,
+      device_consumption_gas: [
+        { stat_consumption: "sensor.gas_consumption", name: "Stove" },
+      ],
+    };
+    const { legendData } = generateEnergyDevicesDetailGraphData({
+      ...baseParams,
+      config: { ...config, energy_type: "gas" },
+      energyData: generateEnergyData(1, { days: 1, prefs }),
+    });
+    assert.deepEqual(
+      legendData?.map((l) => [l.name, l.value]),
+      [
+        ["Stove", "20.75 m³"],
+        [
+          "ui.panel.lovelace.cards.energy.energy_devices_detail_graph.untracked_consumption",
+          "0 m³",
+        ],
+      ]
+    );
+  });
 });
 
 describe("limitTooltipParams", () => {

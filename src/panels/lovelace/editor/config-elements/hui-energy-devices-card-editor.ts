@@ -40,6 +40,7 @@ const cardConfigStruct = assign(
     ]),
     title: optional(string()),
     collection_key: optional(string()),
+    energy_type: optional(union([literal("electricity"), literal("gas")])),
     max_devices: optional(number()),
     modes: optional(array(union([literal("bar"), literal("pie")]))),
     hide_compound_stats: optional(boolean()),
