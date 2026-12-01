@@ -54,6 +54,29 @@ lorem | ipsum
     `,
     })
   ),
+  mdContentwithDefaults({
+    content: `
+<p align="center">
+  <img src="https://img.shields.io/badge/markdown-rendering-brightgreen" alt="Centred badge">
+</p>
+
+- [Installation](#installation)
+- [Configuration](#configuration)
+
+## Installation
+
+Install it from the Marketplace[^marketplace] and restart Home Assistant.[^restart]
+
+## Configuration
+
+Add the integration from the integrations page.
+
+[Back to the top](#installation)
+
+[^marketplace]: Settings > Marketplace.
+[^restart]: Only needed the first time.
+`,
+  }),
 ];
 
 @customElement("demo-misc-ha-markdown")
