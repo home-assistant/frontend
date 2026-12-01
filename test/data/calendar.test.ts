@@ -143,6 +143,7 @@ describe("formatAlternateDate", () => {
     year: 1447,
     month: 9,
     day: 1,
+    month_code: "M09",
     month_name: "Ramadan",
     text: "1 Ramadan 1447 AH",
   };

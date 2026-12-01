@@ -312,6 +312,8 @@ export interface AlternateDate {
   year: number;
   month: number;
   day: number;
+  /** Stable month identity, like ECMAScript Temporal `monthCode` (`M05L`) */
+  month_code: string;
   month_name: string;
   text: string;
 }
