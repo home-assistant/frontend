@@ -186,6 +186,8 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
 
   @state() private _entry?: ExtEntityRegistryEntry | null;
 
+  private _entryLoadFailed = false;
+
   @state() private _infoEditMode = false;
 
   @state() private _detailsYamlMode = false;
@@ -229,14 +231,18 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
       this._entry = undefined;
     }
     let entry: ExtEntityRegistryEntry | null | undefined;
+    let failed = false;
     try {
       entry = await getExtendedEntityRegistryEntry(this.hass.callWS, entityId);
     } catch (err: any) {
-      // Other errors, like a lost connection, don't tell whether it's registered
-      entry = err?.code === "not_found" ? null : undefined;
+      // Other errors, like a lost connection, don't tell whether it's
+      // registered, so it loads again on reconnect
+      failed = err?.code !== "not_found";
+      entry = failed ? undefined : null;
     }
     if (this._entityId === entityId) {
       this._entry = entry;
+      this._entryLoadFailed = failed;
     }
   }
 
@@ -261,6 +267,7 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
     this._entityId = undefined;
     this._parentEntityIds = [];
     this._entry = undefined;
+    this._entryLoadFailed = false;
     this._infoEditMode = false;
     this._detailsYamlMode = false;
     this._initialView = DEFAULT_VIEW;
@@ -1082,6 +1089,14 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
       this._mediaAspectRatio = undefined;
       this._mediaNaturalWidth = undefined;
       this._cameraControlsHeight = undefined;
+    }
+    if (
+      this._entryLoadFailed &&
+      changedProps.has("hass") &&
+      this.hass.connected &&
+      !(changedProps.get("hass") as HomeAssistant | undefined)?.connected
+    ) {
+      this._loadEntityRegistryEntry();
     }
   }
 
