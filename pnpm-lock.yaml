@@ -408,6 +408,12 @@ importers:
       marked:
         specifier: 18.3.0
         version: 18.3.0
+      marked-footnote:
+        specifier: 1.4.0
+        version: 1.4.0(marked@18.3.0)
+      marked-gfm-heading-id:
+        specifier: 4.1.4
+        version: 4.1.4(marked@18.3.0)
       memoize-one:
         specifier: 7.0.0
         version: 7.0.0
@@ -5386,6 +5392,9 @@ packages:
   gifwrap@0.10.1:
     resolution: {integrity: sha512-2760b1vpJHNmLzZ/ubTtNnEx5WApN/PYWJvXvgS+tL1egTTthayFYIQQNi136FLEDcN/IyEY2EcGpIITD6eYUw==}
 
+  github-slugger@2.0.0:
+    resolution: {integrity: sha512-IaOQ9puYtjrkq7Y0Ygl9KDZnrf/aiUJYUpVf89y8kyaxbRG7Y1SrX/jaumrv81vc61+kiMempujsM3Yw7w5qcw==}
+
   gl-matrix@3.4.4:
     resolution: {integrity: sha512-latSnyDNt/8zYUB6VIJ6PCh2jBjJX6gnDsoCZ7LyW7GkqrD51EWwa9qCoGixj8YqBtETQK/xY7OmpTF8xz1DdQ==}
 
@@ -6212,6 +6221,16 @@ packages:
   maplibre-gl@6.20.0:
     resolution: {integrity: sha512-7manvqXeNoN0mKRzenYDopkb3VW9j7iag45RvopkOVFZ7c+La7CBWtK8eBS5bKrI6NyxqAIxPxIG1PMcotcY1w==}
     engines: {node: '>=16.14.0', npm: '>=8.1.0'}
+
+  marked-footnote@1.4.0:
+    resolution: {integrity: sha512-fZTxAhI1TcLEs5UOjCfYfTHpyKGaWQevbxaGTEA68B51l7i87SctPFtHETYqPkEN0ka5opvy4Dy1l/yXVC+hmg==}
+    peerDependencies:
+      marked: '>=7.0.0'
+
+  marked-gfm-heading-id@4.1.4:
+    resolution: {integrity: sha512-CspnvVfHSkb/znqdPS4jUR8HtCjq3M/DnrsJCrfLBLvdrgbemmoINKpeWKQYkBiXAoBGejw0cV7xzqrPdup3WA==}
+    peerDependencies:
+      marked: '>=13 <19'
 
   marked@11.2.0:
     resolution: {integrity: sha512-HR0m3bvu0jAPYiIvLUUQtdg1g6D247//lvcekpHO1WMvbwDlwSkZAX9Lw4F4YHE1T0HaaNve0tuAWuV1UJ6vtw==}
@@ -13344,6 +13363,8 @@ snapshots:
       image-q: 4.0.0
       omggif: 1.0.10
 
+  github-slugger@2.0.0: {}
+
   gl-matrix@3.4.4: {}
 
   glob-parent@5.1.2:
@@ -14244,6 +14265,15 @@ snapshots:
       - immer
       - react
       - use-sync-external-store
+
+  marked-footnote@1.4.0(marked@18.3.0):
+    dependencies:
+      marked: 18.3.0
+
+  marked-gfm-heading-id@4.1.4(marked@18.3.0):
+    dependencies:
+      github-slugger: 2.0.0
+      marked: 18.3.0
 
   marked@11.2.0: {}
 
