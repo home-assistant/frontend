@@ -47,7 +47,13 @@ export interface ViewTransform {
   y: number;
 }
 
-export const SELECTED_NODE_ANIMATION_DURATION = 800;
+/**
+ * The transform of a view and the size of the chart it was in
+ */
+export interface SizedViewTransform extends ViewTransform {
+  width: number;
+  height: number;
+}
 
 export const SELECTED_NODE_MAX_ZOOM = 2;
 
@@ -68,28 +74,6 @@ export const TREE_MIN_SELECTED_NODE_X = 32;
 // many children on a phone
 export const TREE_CHILD_SPACING = 8;
 export const TREE_MIN_CHILD_GAP = 24;
-
-export const easeInOutCubic = (t: number) =>
-  t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
-
-/**
- * The part of the remaining way that a frame covers, so the view follows the
- * eased curve even when the target moves.
- */
-export const remainingFraction = (eased: number, previousEased: number) =>
-  previousEased >= 1 ? 1 : (eased - previousEased) / (1 - previousEased);
-
-/**
- * The roam that covers a fraction of the way of a roam, so that a point that
- * the roam moves to its origin gets that fraction of the way there.
- */
-export const partialRoam = (roam: FollowRoam, fraction: number): FollowRoam => {
-  const zoom = roam.zoom === undefined ? undefined : roam.zoom ** fraction;
-  // The zoom around the origin follows the pan and scales the distance to the
-  // origin, so the pan makes up for it
-  const pan = 1 - (1 - fraction) / (zoom ?? 1);
-  return { ...roam, dx: roam.dx * pan, dy: roam.dy * pan, zoom };
-};
 
 /**
  * The point that a roam moves to the given point
@@ -281,7 +265,7 @@ export const fitRoam = (
  * The roam to the view of a layout that was switched to: the whole tree
  * layout, or the force layout as it first showed, as its nodes keep their
  * positions. When nodes shown since, e.g. of another legend category, do not
- * fit in that, the roam fits them.
+ * fit in that, or the chart has another size, the roam fits them.
  *
  * @param bounds the bounds of the nodes in the layout
  * @param current the transform of the view now
@@ -291,12 +275,15 @@ export const layoutRoam = (
   view: GraphView,
   bounds: ViewBounds,
   current: ViewTransform,
-  initial?: ViewTransform
+  initial?: SizedViewTransform
 ): FollowRoam | undefined => {
   const margin = SELECTED_NODE_FIT_MARGIN;
   if (
     view.treeLayout ||
     !initial ||
+    // Its pixels no longer match, as ECharts scales the graph to the chart
+    initial.width !== view.width ||
+    initial.height !== view.height ||
     initial.scale * bounds.left + initial.x < margin ||
     initial.scale * bounds.top + initial.y < margin ||
     initial.scale * bounds.right + initial.x > view.width - margin ||

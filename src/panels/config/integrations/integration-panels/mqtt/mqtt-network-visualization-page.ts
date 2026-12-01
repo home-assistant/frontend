@@ -596,7 +596,6 @@ export class MQTTNetworkVisualizationPage extends MobileAwareMixin(LitElement) {
         .hoverFocus=${false}
         .nodeClickRadius=${NODE_CLICK_RADIUS}
         .treeLayout=${this._treeLayout}
-        .animateStyleChanges=${true}
         .hiddenCategories=${this._legendHiddenCategories()}
         .tooltipFormatter=${this._tooltipFormatter}
         @chart-click=${this._handleChartClick}

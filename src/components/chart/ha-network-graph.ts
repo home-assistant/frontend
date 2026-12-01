@@ -20,24 +20,13 @@ import type { HaECOption } from "../../resources/echarts/echarts";
 import "./ha-chart-base";
 import type { HaChartBase } from "./ha-chart-base";
 import { deepEqual } from "../../common/util/deep-equal";
-import type {
-  FollowRoam,
-  GraphView,
-  ViewNeighbor,
-  ViewTransform,
-} from "./network-graph-view";
+import type { FollowRoam, ViewNeighbor } from "./network-graph-view";
+import { labelReach, selectedNodeRoam } from "./network-graph-view";
 import {
-  easeInOutCubic,
-  labelReach,
-  layoutBounds,
-  layoutRoam,
-  partialRoam,
-  remainingFraction,
-  roamSource,
-  SELECTED_NODE_ANIMATION_DURATION,
-  selectedNodeRoam,
-} from "./network-graph-view";
-import { NetworkStyleFadeController } from "./network-style-fade-controller";
+  graphSeries,
+  graphView,
+  NetworkLayoutController,
+} from "./network-layout-controller";
 
 export interface NetworkNode {
   id: string;
@@ -58,12 +47,7 @@ export interface NetworkNode {
     show?: boolean;
     fontWeight?: "normal" | "bold";
     fontSize?: number;
-    distance?: number;
   };
-  /**
-   * False for a node that does not get the dark border of a clicked node
-   */
-  selectable?: boolean;
   fixed?: boolean;
   /**
    * Distance from the center, where 0 is the center and 1 is the edge
@@ -114,13 +98,6 @@ const LEGEND_SELECT_EVENTS = [
 ];
 
 const FOLLOW_ROAM = "follow-selected-node";
-
-// The nodes of another layout move for at most this many ms
-const LAYOUT_ANIMATION_TIMEOUT = 1000;
-
-// A frame that takes longer, such as the first one after new data, advances
-// the animation by at most this, so the acceleration is not skipped
-const MAX_ANIMATION_FRAME_TIME = 1000 / 30;
 
 type Displayable = ReturnType<
   ReturnType<EChartsType["getZr"]>["storage"]["getDisplayList"]
@@ -181,12 +158,6 @@ export class HaNetworkGraph extends LitElement {
    */
   @property({ attribute: false }) public treeLayout = false;
 
-  /**
-   * Fade colors and borders when the data changes. Off for graphs that update
-   * often, whose nodes and links would be fading most of the time.
-   */
-  @property({ attribute: false }) public animateStyleChanges = false;
-
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _highlightedNodes?: Set<string>;
@@ -198,10 +169,6 @@ export class HaNetworkGraph extends LitElement {
   @state() private _physicsEnabled?: boolean;
 
   @state() private _showLabels = true;
-
-  // Without the force layout until the nodes moved back to their positions in
-  // it, as the first step of the force layout stops their animation
-  @state() private _settlingLayout = false;
 
   // Not reactive: a new series option starts the layout again, so a drop only
   // reaches the option with the next render
@@ -227,33 +194,25 @@ export class HaNetworkGraph extends LitElement {
 
   private _cancelSettledHide?: () => void;
 
-  private _selectAnimationFrame?: number;
-
-  private _stopWaitingForLayout?: () => void;
-
-  // From a switch between the tree and the force layout until its nodes moved
-  private _layoutSwitching = false;
-
-  // How the force layout first showed its nodes, which the view goes back to
-  // after the tree layout
-  private _initialForceView?: ViewTransform;
-
-  private _selectAnimationLastFrame?: number;
-
-  private _selectAnimationElapsed = 0;
-
-  private _selectAnimationEased = 0;
-
   @query("ha-chart-base") private _baseChart?: HaChartBase;
+
+  private _layout = new NetworkLayoutController(this, {
+    chart: () => this._baseChart,
+    treeLayout: () => this.treeLayout,
+    reducedMotion: () => this._reducedMotion,
+    selectedNode: () => this.selectedNode,
+    selectedNodeRoam: (chart) => this._selectedNodeRoam(chart),
+    saveNodePositions: () => this._saveNodePositions(),
+    // A drag or zoom while the view moves still stops following
+    moveStarted: () => {
+      this._followSelectedNode = !!this.selectedNode;
+      this._updateFollowing();
+    },
+    moveEnded: () => this._centerOnSelectedNode(),
+  });
 
   constructor() {
     super();
-    // Adds itself to the controllers of this element
-    new NetworkStyleFadeController(this, {
-      chart: () => this._baseChart,
-      data: () => this.data,
-      enabled: () => this.animateStyleChanges && !this._reducedMotion,
-    });
     if (!GraphChart) {
       import("echarts/lib/chart/graph/install").then((module) => {
         GraphChart = module;
@@ -271,14 +230,6 @@ export class HaNetworkGraph extends LitElement {
     // Before the first render, which counts the visible nodes
     if (changedProperties.has("hiddenCategories") && this.hiddenCategories) {
       this._hiddenCategories = this.hiddenCategories;
-    }
-    if (changedProperties.get("treeLayout") !== undefined) {
-      if (this.treeLayout) {
-        // The force layout comes back from here
-        this._saveNodePositions();
-      } else if (!this._reducedMotion && this._baseChart) {
-        this._settlingLayout = true;
-      }
     }
   }
 
@@ -298,7 +249,7 @@ export class HaNetworkGraph extends LitElement {
       .data=${this._getSeries(
         this.data,
         !this.treeLayout &&
-          !this._settlingLayout &&
+          !this._layout.settling &&
           (this._physicsEnabled ?? false),
         this._reducedMotion,
         this._showLabels,
@@ -401,153 +352,9 @@ export class HaNetworkGraph extends LitElement {
       this._applyHighlighting();
       this._updateMouseoverHandler();
     }
-    // Another layout moves every node, so the view moves along. A roam while
-    // ECharts moves the nodes draws the edges at their end at once, so
-    // following the selected node waits for the nodes. A drag or zoom in the
-    // meantime still stops following.
-    if (changedProperties.get("treeLayout") !== undefined) {
-      this._layoutSwitching = true;
-      this._followSelectedNode = !!this.selectedNode;
-      this._stopSelectAnimation();
-      this._updateFollowing();
-      const finish = () => {
-        this._layoutSwitching = false;
-        this._settlingLayout = false;
-        this._centerOnSelectedNode();
-      };
-      const baseChart = this._baseChart;
-      if (!baseChart) {
-        // Nothing is drawn, so nothing moves
-        finish();
-      } else {
-        baseChart.updateComplete.then(() => {
-          this._moveViewToLayout();
-          this._afterLayoutAnimation(finish);
-        });
-      }
-    } else if (changedProperties.has("selectedNode")) {
-      this._moveToSelectedNode();
+    if (changedProperties.has("selectedNode")) {
+      this._layout.moveToSelectedNode();
     }
-  }
-
-  private _afterLayoutAnimation(callback: () => void) {
-    this._stopWaitingForLayout?.();
-    const chart = this._baseChart?.chart;
-    if (!chart || chart.isDisposed() || this._reducedMotion) {
-      callback();
-      return;
-    }
-    const done = () => {
-      this._stopWaitingForLayout?.();
-      callback();
-    };
-    const timeout = window.setTimeout(done, LAYOUT_ANIMATION_TIMEOUT);
-    chart.on("finished", done);
-    this._stopWaitingForLayout = () => {
-      clearTimeout(timeout);
-      chart.off("finished", done);
-      this._stopWaitingForLayout = undefined;
-    };
-  }
-
-  // A new center and zoom of the series moves the view in the same animation
-  // as the nodes, as ECharts animates the transform of the group they are in
-  private _moveViewToLayout() {
-    const chart = this._baseChart?.chart;
-    const series = this._getGraphSeries(chart);
-    const view = series?.coordinateSystem;
-    const roam =
-      chart &&
-      view &&
-      (this.selectedNode
-        ? this._selectedNodeRoam(chart)
-        : this._layoutRoam(chart));
-    if (!roam) {
-      return;
-    }
-    const viewRect = view.getViewRect();
-    const center = view.pointToData(
-      roamSource(roam, {
-        x: viewRect.x + viewRect.width / 2,
-        y: viewRect.y + viewRect.height / 2,
-      })
-    );
-    // The view keeps its zoom to itself, ECharts syncs it back to the option
-    const currentZoom: number = series.get("zoom") ?? 1;
-    chart.setOption({
-      series: [{ id: "network", center, zoom: currentZoom * (roam.zoom ?? 1) }],
-    });
-  }
-
-  // From layout to pixels
-  private _viewTransform(chart: EChartsType): ViewTransform {
-    const [x, y] = chart.convertToPixel({ seriesId: "network" }, [0, 0]);
-    const [x1] = chart.convertToPixel({ seriesId: "network" }, [1, 0]);
-    return { scale: x1 - x, x, y };
-  }
-
-  private _captureInitialForceView = () => {
-    const chart = this._baseChart?.chart;
-    // Not while the view moves after a switch from the tree layout
-    if (
-      this._initialForceView ||
-      this.treeLayout ||
-      this._settlingLayout ||
-      this._layoutSwitching ||
-      this._selectAnimationFrame !== undefined ||
-      !chart ||
-      chart.isDisposed() ||
-      !this._getGraphSeries(chart)?.forceLayout
-    ) {
-      return;
-    }
-    this._initialForceView = this._viewTransform(chart);
-    chart.off("finished", this._captureInitialForceView);
-  };
-
-  private _graphView(chart: EChartsType, series: any): GraphView {
-    return {
-      width: chart.getWidth(),
-      height: chart.getHeight(),
-      zoom: series.coordinateSystem.getRoamTransform()[0],
-      treeLayout: this.treeLayout,
-    };
-  }
-
-  private _layoutRoam(chart: EChartsType): FollowRoam | undefined {
-    const series = this._getGraphSeries(chart);
-    if (!series?.coordinateSystem) {
-      return undefined;
-    }
-    const positions: (number[] | undefined)[] = [];
-    series.getGraph().eachNode((node: any) => {
-      positions.push(node.getLayout());
-    });
-    const bounds = layoutBounds(positions);
-    return bounds
-      ? layoutRoam(
-          this._graphView(chart, series),
-          bounds,
-          this._viewTransform(chart),
-          this._initialForceView
-        )
-      : undefined;
-  }
-
-  private _moveToSelectedNode() {
-    this._followSelectedNode = !!this.selectedNode;
-    this._stopSelectAnimation();
-    // Without a chart yet there is no view to glide from. A layout switch
-    // moves the view to the node once its nodes moved.
-    if (
-      this.selectedNode &&
-      this._baseChart?.chart &&
-      !this._reducedMotion &&
-      !this._layoutSwitching
-    ) {
-      this._selectAnimationFrame = requestAnimationFrame(this._animateView);
-    }
-    this._updateFollowing();
   }
 
   private _nodeMatchesFilter(node: NetworkNode, lowerFilter: string): boolean {
@@ -590,8 +397,9 @@ export class HaNetworkGraph extends LitElement {
       type: "graph",
       layout: physicsEnabled ? "force" : "none",
       // Nodes of a tree keep their size, like the labels, so a zoom spreads
-      // the rows instead of growing the nodes into each other
-      nodeScaleRatio: treeLayout ? 0 : 0.6,
+      // the rows instead of growing the nodes into each other. ECharts reads
+      // 0 as 1.
+      nodeScaleRatio: treeLayout ? Number.EPSILON : 0.6,
       draggable: true,
       roam: true,
       roamTrigger: "global",
@@ -688,7 +496,6 @@ export class HaNetworkGraph extends LitElement {
             ? { ...node.itemStyle, borderWidth: 3 }
             : node.itemStyle || {},
           label: selected ? { ...node.label, fontWeight: "bold" } : node.label,
-          select: node.selectable === false ? { disabled: true } : undefined,
           fixed: node.fixed || pinnedNodes.includes(node.id),
           x: node.x,
           y: node.y,
@@ -852,7 +659,10 @@ export class HaNetworkGraph extends LitElement {
   // Fired for every drawn frame, so the page can place things next to nodes
   // while the graph moves, and stays idle when it does not
   private _handleRendered = () => {
-    fireEvent(this, "network-graph-rendered");
+    fireEvent(this, "network-graph-rendered", undefined, {
+      bubbles: false,
+      composed: false,
+    });
   };
 
   private _handleChartSetup() {
@@ -862,7 +672,9 @@ export class HaNetworkGraph extends LitElement {
     chart?.getZr().on("dragstart", this._handleDragStart);
     chart?.getZr().on("drag", this._handleDrag);
     chart?.getZr().on("dragend", this._handleDragEnd);
-    chart?.on("finished", this._captureInitialForceView);
+    if (chart) {
+      this._layout.chartSetup(chart);
+    }
     chart?.on("rendered", this._handleRendered);
     for (const event of LEGEND_SELECT_EVENTS) {
       chart?.on(event, this._handleLegendChange);
@@ -1079,55 +891,8 @@ export class HaNetworkGraph extends LitElement {
 
   private _stopFollowing = () => {
     this._followSelectedNode = false;
-    this._stopSelectAnimation();
     this._updateFollowing();
   };
-
-  // Moves the view to a newly selected node in steps, so the user can follow
-  // the change. The remaining distance is measured each frame, as the node can
-  // still move.
-  private _animateView = (now: number) => {
-    if (this._selectAnimationLastFrame !== undefined) {
-      this._selectAnimationElapsed += Math.min(
-        now - this._selectAnimationLastFrame,
-        MAX_ANIMATION_FRAME_TIME
-      );
-    }
-    this._selectAnimationLastFrame = now;
-    const progress = Math.min(
-      1,
-      this._selectAnimationElapsed / SELECTED_NODE_ANIMATION_DURATION
-    );
-    const eased = easeInOutCubic(progress);
-    const fraction =
-      progress >= 1 ? 1 : remainingFraction(eased, this._selectAnimationEased);
-    this._selectAnimationEased = eased;
-    const chart = this._followedChart;
-    const roam = chart && this._selectedNodeRoam(chart);
-    if (chart && roam) {
-      chart.dispatchAction({
-        type: "graphRoam",
-        from: FOLLOW_ROAM,
-        seriesId: "network",
-        ...partialRoam(roam, fraction),
-      });
-    }
-    if (progress < 1) {
-      this._selectAnimationFrame = requestAnimationFrame(this._animateView);
-      return;
-    }
-    this._stopSelectAnimation();
-  };
-
-  private _stopSelectAnimation() {
-    if (this._selectAnimationFrame !== undefined) {
-      cancelAnimationFrame(this._selectAnimationFrame);
-    }
-    this._selectAnimationFrame = undefined;
-    this._selectAnimationLastFrame = undefined;
-    this._selectAnimationElapsed = 0;
-    this._selectAnimationEased = 0;
-  }
 
   // A roam dispatched while ECharts renders is queued, so a flag set around
   // dispatchAction would be cleared before the event fires
@@ -1195,13 +960,7 @@ export class HaNetworkGraph extends LitElement {
 
   private _centerOnSelectedNode = () => {
     const chart = this._followedChart;
-    // While the view moves to a new node, the animation follows it, and while
-    // the layout switches, the view moves along with the nodes
-    if (
-      !chart ||
-      this._selectAnimationFrame !== undefined ||
-      this._layoutSwitching
-    ) {
+    if (!chart || this._layout.moving) {
       return;
     }
     const roam = this._selectedNodeRoam(chart);
@@ -1240,7 +999,7 @@ export class HaNetworkGraph extends LitElement {
       }
     }
     return selectedNodeRoam(
-      this._graphView(chart, series),
+      graphView(chart, series, this.treeLayout),
       { x, y },
       neighbors,
       this.treeLayout ? this._labelReach(series, node) : undefined
@@ -1266,12 +1025,6 @@ export class HaNetworkGraph extends LitElement {
 
   public disconnectedCallback(): void {
     super.disconnectedCallback();
-    this._stopSelectAnimation();
-    this._stopWaitingForLayout?.();
-    // The layout no longer settles, so physics would stay off and the view
-    // would not follow on return
-    this._settlingLayout = false;
-    this._layoutSwitching = false;
     if (this._emphasisGuardHandler) {
       this._baseChart?.chart?.off("mouseover", this._emphasisGuardHandler);
       this._baseChart?.chart?.off("mouseout", this._emphasisGuardHandler);
@@ -1307,11 +1060,7 @@ export class HaNetworkGraph extends LitElement {
   }
 
   private _getGraphSeries(chart = this._baseChart?.chart): any {
-    if (!chart || chart.isDisposed()) {
-      return undefined;
-    }
-    // @ts-ignore private method but no other way to get the graph
-    return chart.getModel().getSeriesByIndex(0);
+    return graphSeries(chart);
   }
 
   static styles = css`

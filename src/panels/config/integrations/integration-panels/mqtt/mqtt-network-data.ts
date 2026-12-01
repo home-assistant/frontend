@@ -74,8 +74,6 @@ const CHILD_DEVICE_LINK_WIDTH = 1.75;
 const ENTITY_LINK_WIDTH = 1.5;
 const TOPIC_LINK_WIDTH = 1;
 
-const TOPIC_CLICK_MARGIN = 10;
-
 const ROOT_SYMBOL_SIZE = 60;
 const ROOT_SYMBOL_SIZE_MOBILE = 40;
 const SOURCE_SYMBOL_SIZE = 40;
@@ -262,15 +260,7 @@ export function createMQTTNetworkChartData(
         symbol: "diamond",
         itemStyle: {
           color: isPublish ? publishColor : subscribeColor,
-          // An invisible border makes the small diamond easier to click, up
-          // to its label
-          borderColor: "transparent",
-          borderWidth: TOPIC_CLICK_MARGIN,
         },
-        // The border moves the label away, this keeps it where it was
-        label: { distance: 0 },
-        // A click would darken the wide border
-        selectable: false,
         polarDistance: 0.95,
       });
       links.push({
@@ -650,14 +640,12 @@ export function createMQTTNetworkChartData(
       );
     }
     const { color: fill, borderColor, borderWidth } = node.itemStyle ?? {};
-    // A node without a border gets one in its own color. A transparent
-    // border only makes a node easier to click.
+    // A node without a border gets one in its own color
     const edgeColor = borderColor ?? fill;
     node.itemStyle = {
       ...node.itemStyle,
       ...(fill && { color: fade(fill) }),
       ...(edgeColor &&
-        edgeColor !== "transparent" &&
         !icon && {
           borderColor: fade(edgeColor, FADED_BORDER_OPACITY),
           borderWidth: Math.max(borderWidth ?? 0, FADED_BORDER_WIDTH),
