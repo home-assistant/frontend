@@ -802,6 +802,8 @@ export class HaCameraPlayer extends LitElement {
       document.visibilityState === "visible" &&
       isEnteringFullscreen()
     ) {
+      // Only once, so a pause in the iPhone's own full screen controls stays
+      this._playingBeforeFullscreen = false;
       this._ensurePlaying();
     }
   }
