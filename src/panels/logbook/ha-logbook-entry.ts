@@ -1,5 +1,5 @@
 import type { ContextType } from "@lit/context";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntities } from "home-assistant-js-websocket";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -17,7 +17,9 @@ import { computeRTL } from "../../common/util/compute_rtl";
 import "../../components/ha-icon-next";
 import "../../components/ha-tooltip";
 import {
+  brandsAccessTokenContext,
   configContext,
+  connectionContext,
   formattersContext,
   internationalizationContext,
   registriesContext,
@@ -27,7 +29,7 @@ import {
 import { UNAVAILABLE } from "../../data/entity/entity";
 import type { LogbookEntry } from "../../data/logbook";
 import { haStyle } from "../../resources/styles";
-import type { HomeAssistantUI } from "../../types";
+import type { HomeAssistantConfig, HomeAssistantUI } from "../../types";
 import type {
   LogbookCause,
   LogbookCauseType,
@@ -110,7 +112,18 @@ class HaLogbookEntry extends LitElement {
 
   @state()
   @consume({ context: configContext, subscribe: true })
-  private _hassConfig!: ContextType<typeof configContext>;
+  @transform<HomeAssistantConfig, HassConfig>({
+    transformer: ({ config }) => config,
+  })
+  private _config!: HassConfig;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
+
+  @state()
+  @consume({ context: brandsAccessTokenContext, subscribe: true })
+  // @ts-ignore re-render trigger only, its value is never read
+  private _brandsAccessToken?: string;
 
   @state()
   @consume({ context: uiContext, subscribe: true })
@@ -150,7 +163,7 @@ class HaLogbookEntry extends LitElement {
     const renderedTime = formatTimeWithSeconds(
       new Date(item.when),
       this._i18n.locale,
-      this._hassConfig.config
+      this._config
     );
 
     const ctx: LogbookRenderItem = {
@@ -224,8 +237,8 @@ class HaLogbookEntry extends LitElement {
 
   private _brandValues(): LogbookBrandValues {
     return {
-      config: this._hassConfig.config,
-      hassUrl: this._hassConfig.auth.data.hassUrl,
+      config: this._config,
+      hassUrl: this._connection.hassUrl(),
       darkMode: this._darkMode,
     };
   }
