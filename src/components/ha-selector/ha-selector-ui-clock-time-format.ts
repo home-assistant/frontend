@@ -27,14 +27,11 @@ const formatExample = (locale: FrontendLocaleData, timeFormat?: TimeFormat) => {
     ? { ...locale, time_format: timeFormat }
     : locale;
 
-  return new Intl.DateTimeFormat(
-    locale.language,
-    {
-      hour: "numeric",
-      minute: "2-digit",
-      hourCycle: useAmPm(formatLocale) ? "h12" : "h23",
-    }
-  ).format(EXAMPLE_TIME);
+  return new Intl.DateTimeFormat(locale.language, {
+    hour: "numeric",
+    minute: "2-digit",
+    hourCycle: useAmPm(formatLocale) ? "h12" : "h23",
+  }).format(EXAMPLE_TIME);
 };
 
 @customElement("ha-selector-ui_clock_time_format")
