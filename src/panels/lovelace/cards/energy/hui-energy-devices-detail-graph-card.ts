@@ -212,7 +212,7 @@ export class HuiEnergyDevicesDetailGraphCard
 
   private _formatTotal = (total: number) =>
     this._i18n.localize(
-      "ui.panel.lovelace.cards.energy.energy_gas_graph.total_consumed",
+      "ui.panel.lovelace.cards.energy.energy_devices_detail_graph.total_consumed",
       { num: formatNumber(total, this._i18n.locale), unit: this._unit }
     );
 
