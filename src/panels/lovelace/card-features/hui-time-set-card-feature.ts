@@ -172,11 +172,14 @@ class HuiTimeSetCardFeature extends LitElement implements LovelaceCardFeature {
 
   @state() private _config?: TimeSetCardFeatureConfig;
 
-  @state() private _time?: TimeParts;
+  // The newest selection, shown instead of the entity's time until the entity
+  // reports a new state with no writes pending. Entity updates from earlier
+  // writes would otherwise overwrite it.
+  @state() private _selection?: { entityId: string; time: TimeParts };
 
-  // While writes are pending, the shown time is the newest selection. Entity
-  // updates from earlier writes would otherwise overwrite it.
   private _pendingWrites = 0;
+
+  private _writeFailed = false;
 
   private get _timeZone(): string | undefined {
     return this._locale && this._serverTimeZone
@@ -207,15 +210,21 @@ class HuiTimeSetCardFeature extends LitElement implements LovelaceCardFeature {
   protected willUpdate(changedProps: PropertyValues): void {
     super.willUpdate(changedProps);
 
-    if (
-      this._stateObj &&
-      this._pendingWrites === 0 &&
-      (changedProps.has("_stateObj") ||
-        changedProps.has("_locale") ||
-        changedProps.has("_serverTimeZone"))
-    ) {
-      this._time = parseTime(this._stateObj, this._timeZone);
+    if (changedProps.has("_stateObj") && this._pendingWrites === 0) {
+      this._selection = undefined;
     }
+  }
+
+  // Worked out from the current entity on each use, as the entity can change
+  // after willUpdate when the card switches to another one
+  private get _time(): TimeParts | undefined {
+    if (!this._stateObj) {
+      return undefined;
+    }
+
+    return this._selection?.entityId === this._stateObj.entity_id
+      ? this._selection.time
+      : parseTime(this._stateObj, this._timeZone);
   }
 
   private _useAmPm = memoizeOne(
@@ -291,7 +300,7 @@ class HuiTimeSetCardFeature extends LitElement implements LovelaceCardFeature {
       return;
     }
 
-    this._time = time;
+    this._selection = { entityId: stateObj.entity_id, time };
     this._pendingWrites++;
 
     const domain = computeDomain(stateObj.entity_id);
@@ -321,14 +330,16 @@ class HuiTimeSetCardFeature extends LitElement implements LovelaceCardFeature {
         await setTimeValue(this._api.callService, stateObj.entity_id, value);
       }
     } catch {
-      // The entity keeps its time, which is shown again below
+      this._writeFailed = true;
     } finally {
       this._pendingWrites--;
 
-      // Once the last write settles, show the entity's time, so a failed or
-      // out of order write can't leave a time that wasn't saved
-      if (this._pendingWrites === 0 && this._stateObj) {
-        this._time = parseTime(this._stateObj, this._timeZone);
+      // A successful selection stays until the entity reports its new state.
+      // After a failed write, show the entity's time once nothing is pending,
+      // so a time that wasn't saved doesn't stay.
+      if (this._pendingWrites === 0 && this._writeFailed) {
+        this._writeFailed = false;
+        this._selection = undefined;
       }
     }
   }
