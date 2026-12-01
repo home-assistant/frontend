@@ -100,11 +100,17 @@ describe("ha-map", () => {
   beforeEach(() => {
     resizeCallbacks.length = 0;
     vi.stubGlobal("ResizeObserver", MockResizeObserver);
+    // jsdom has no Web Animations API, which markercluster animates with
+    Element.prototype.getAnimations = () => [];
+    Element.prototype.animate = vi.fn();
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
   });
 
   afterEach(() => {
     document.body.innerHTML = "";
     vi.unstubAllGlobals();
+    Reflect.deleteProperty(Element.prototype, "getAnimations");
+    Reflect.deleteProperty(Element.prototype, "animate");
   });
 
   it("fits the map to its entities once the container is laid out", async () => {
