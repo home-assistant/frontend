@@ -870,7 +870,8 @@ describe("MapLibreMapEngine", () => {
         moveable: true,
       });
 
-      expect(plain.style.cursor).toBe("");
+      // Interactive by default, so it shows the pointer, but never move
+      expect(plain.style.cursor).not.toBe("move");
       expect(draggable.style.cursor).toBe("move");
       expect(center.style.cursor).toBe("move");
       handle.remove();
@@ -931,6 +932,24 @@ describe("MapLibreMapEngine", () => {
       expect(interactive.tabIndex).toBe(0);
       expect(interactive.style.pointerEvents).toBe("");
       expect(passive.style.pointerEvents).toBe("none");
+    });
+
+    it("shows a pointer only on markers that take a click", async () => {
+      const { engine, ready } = await createEngine();
+      await ready;
+
+      const interactive = document.createElement("div");
+      const handle = engine.addMarker(interactive, [52, 4], { size: [36, 36] });
+      const passive = document.createElement("div");
+      engine.addMarker(passive, [52, 4], {
+        size: [36, 36],
+        interactive: false,
+      });
+
+      expect(interactive.style.cursor).toBe("pointer");
+      expect(passive.style.cursor).toBe("");
+      handle.remove();
+      expect(interactive.style.cursor).toBe("");
     });
   });
 
@@ -1171,6 +1190,25 @@ describe("MapLibreMapEngine", () => {
         false
       );
       expect(fakeMarker.all).toHaveLength(1);
+    });
+
+    it("shows a pointer on a closed bubble but not around an open one's avatars", async () => {
+      vi.useFakeTimers();
+      const { engine, ready } = await createEngine();
+      await ready;
+
+      // On one spot, so the bubble opens at once when clicked
+      addMarker(engine, [52, 4]);
+      addMarker(engine, [52, 4]);
+      engine.setClustering({ radius: 40, iconBuilder });
+      const closed = iconBuilder.mock.results[0].value.element as HTMLElement;
+      expect(closed.style.cursor).toBe("pointer");
+
+      closed.click();
+      openBubble();
+      const open = iconBuilder.mock.results[iconBuilder.mock.results.length - 1]
+        .value.element as HTMLElement;
+      expect(open.style.cursor).toBe("");
     });
 
     it("keeps focus on the same avatar when an open bubble is rebuilt", async () => {
