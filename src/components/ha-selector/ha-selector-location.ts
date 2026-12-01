@@ -1,10 +1,14 @@
 import { mdiMagnify, mdiMapSearchOutline } from "@mdi/js";
+import type { HassConfig } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../common/decorators/consume";
+import { transform } from "../../common/decorators/transform";
 import type { HASSDomCurrentTargetEvent } from "../../common/dom/fire_event";
 import { fireEvent } from "../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../common/translations/localize";
+import { configContext, internationalizationContext } from "../../data/context";
 import type {
   LocationSelector,
   LocationSelectorValue,
@@ -14,7 +18,10 @@ import {
   formatOpenStreetMapPlace,
   searchPlaces,
 } from "../../data/openstreetmap";
-import type { HomeAssistant } from "../../types";
+import type {
+  HomeAssistantConfig,
+  HomeAssistantInternationalization,
+} from "../../types";
 import type { SchemaUnion } from "../ha-form/types";
 import type { HaListItemButton } from "../item/ha-list-item-button";
 import { searchResultsStatus } from "../list/search-results-status";
@@ -39,8 +46,6 @@ import {
 
 @customElement("ha-selector-location")
 export class HaLocationSelector extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public selector!: LocationSelector;
 
   @property({ type: Object }) public value?: LocationSelectorValue;
@@ -50,6 +55,17 @@ export class HaLocationSelector extends LitElement {
   @property() public helper?: string;
 
   @property({ type: Boolean, reflect: true }) public disabled = false;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig | undefined>({
+    transformer: ({ config }) => config ?? undefined,
+  })
+  private _hassConfig?: HassConfig;
 
   @state() private _working = false;
 
@@ -106,10 +122,10 @@ export class HaLocationSelector extends LitElement {
   );
 
   protected willUpdate() {
-    if (!this.value) {
+    if (!this.value && this._hassConfig) {
       this.value = {
-        latitude: this.hass.config.latitude,
-        longitude: this.hass.config.longitude,
+        latitude: this._hassConfig.latitude,
+        longitude: this._hassConfig.longitude,
         radius: this.selector.location?.radius ? DEFAULT_RADIUS : undefined,
       };
     }
@@ -121,7 +137,7 @@ export class HaLocationSelector extends LitElement {
 
       <div class="location-search" @keydown=${this._searchKeyDown}>
         <ha-input
-          label=${this.hass.localize(
+          label=${this._i18n.localize(
             "ui.components.selectors.location.address_label"
           )}
           .disabled=${this.disabled}
@@ -137,7 +153,7 @@ export class HaLocationSelector extends LitElement {
               : html`<ha-icon-button
                   slot="end"
                   .path=${mdiMapSearchOutline}
-                  .label=${this.hass.localize("ui.common.search")}
+                  .label=${this._i18n.localize("ui.common.search")}
                   .disabled=${this.disabled}
                   @click=${this._searchButtonClicked}
                 ></ha-icon-button>`
@@ -147,7 +163,7 @@ export class HaLocationSelector extends LitElement {
         ${
           this._searchError
             ? html`<ha-alert alert-type="error">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.components.selectors.location.search_error"
                 )}
               </ha-alert>`
@@ -165,7 +181,7 @@ export class HaLocationSelector extends LitElement {
           Array.isArray(this._places) && this._places.length
             ? html`
                 <ha-list-base
-                  aria-label=${this.hass.localize(
+                  aria-label=${this._i18n.localize(
                     "ui.components.selectors.location.search_results_label"
                   )}
                 >
@@ -174,13 +190,13 @@ export class HaLocationSelector extends LitElement {
               `
             : this._places?.length === 0
               ? html`<p class="search-no-results">
-                  ${this.hass.localize("ui.components.combo-box.no_match")}
+                  ${this._i18n.localize("ui.components.combo-box.no_match")}
                 </p>`
               : nothing
         }
 
         <p class="attribution">
-          ${this.hass.localize(
+          ${this._i18n.localize(
             "ui.components.selectors.location.search_disclosure",
             {
               openstreetmap: html`<a
@@ -193,7 +209,7 @@ export class HaLocationSelector extends LitElement {
                 href="https://wiki.osmfoundation.org/wiki/Privacy_Policy"
                 target="_blank"
                 rel="noopener noreferrer"
-                >${this.hass.localize(
+                >${this._i18n.localize(
                   "ui.components.selectors.location.osm_privacy_policy"
                 )}</a
               >`,
@@ -205,15 +221,18 @@ export class HaLocationSelector extends LitElement {
       <ha-locations-editor
         class="flex"
         .helper=${this.helper}
-        .locations=${this._location(this.selector, this.value)}
+        .locations=${
+          this._hassConfig
+            ? this._location(this.selector, this._hassConfig, this.value)
+            : []
+        }
         @location-updated=${this._locationChanged}
         @radius-updated=${this._radiusChanged}
         pin-on-click
       ></ha-locations-editor>
       <ha-form
-        .hass=${this.hass}
         .schema=${this._schema(
-          this.hass.localize,
+          this._i18n.localize,
           this.selector.location?.radius,
           this.selector.location?.radius_readonly
         )}
@@ -228,6 +247,7 @@ export class HaLocationSelector extends LitElement {
   private _location = memoizeOne(
     (
       selector: LocationSelector,
+      hassConfig: HassConfig,
       value?: LocationSelectorValue
     ): MarkerLocation[] => {
       const computedStyles = getComputedStyle(this);
@@ -240,11 +260,11 @@ export class HaLocationSelector extends LitElement {
           id: "location",
           latitude:
             !value || isNaN(value.latitude)
-              ? this.hass.config.latitude
+              ? hassConfig.latitude
               : value.latitude,
           longitude:
             !value || isNaN(value.longitude)
-              ? this.hass.config.longitude
+              ? hassConfig.longitude
               : value.longitude,
           radius: selector.location?.radius
             ? value?.radius || DEFAULT_RADIUS
@@ -286,7 +306,7 @@ export class HaLocationSelector extends LitElement {
     entry: SchemaUnion<ReturnType<typeof this._schema>>
   ): string => {
     if (entry.name) {
-      return this.hass.localize(
+      return this._i18n.localize(
         `ui.components.selectors.location.${entry.name}`
       );
     }
@@ -337,12 +357,17 @@ export class HaLocationSelector extends LitElement {
     this._status = undefined;
 
     try {
-      this._places = await searchPlaces(searchTerm, this.hass, true, 3);
+      this._places = await searchPlaces(
+        searchTerm,
+        this._i18n.locale.language,
+        true,
+        3
+      );
       this._status = searchResultsStatus(
         searchTerm,
         this._places,
         () => true,
-        this.hass.localize
+        this._i18n.localize
       );
     } catch (_err) {
       this._places = undefined;
@@ -398,7 +423,7 @@ export class HaLocationSelector extends LitElement {
       this._input?.focus({ preventScroll: true });
     }
     this._places = undefined;
-    this._status = this.hass.localize(
+    this._status = this._i18n.localize(
       "ui.components.selectors.location.selected_location",
       { location: place.display_name }
     );
