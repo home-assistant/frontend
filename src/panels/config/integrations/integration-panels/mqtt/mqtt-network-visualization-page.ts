@@ -310,6 +310,20 @@ export class MQTTNetworkVisualizationPage extends MobileAwareMixin(LitElement) {
       this._closeTopic();
       this._closeConfig();
     }
+    // A hidden source or a refresh can remove the focused node from the map
+    if (
+      this._focusedNode &&
+      this._structure &&
+      ((changedProperties as PropertyValues).has("_structure") ||
+        (changedProperties as PropertyValues).has("_hiddenSources")) &&
+      !this._chartData(this._structure).nodes.some(
+        (node) => node.id === this._focusedNode
+      )
+    ) {
+      this._focusedNode = undefined;
+      this._closeTopic();
+      this._closeConfig();
+    }
     // The shown configuration follows the focus
     if (
       this._showConfig &&
@@ -699,13 +713,14 @@ export class MQTTNetworkVisualizationPage extends MobileAwareMixin(LitElement) {
       hiddenCategories: string[],
       treeLayout: boolean,
       // The colors and names follow the theme and the language
-      _themes: HomeAssistant["themes"],
-      _localize: HomeAssistant["localize"]
+      themes: HomeAssistant["themes"],
+      localize: HomeAssistant["localize"]
     ) =>
       // The search fades the graph here, so the links between matches stay
       createMQTTNetworkChartData(
         structure,
-        this.hass,
+        themes.darkMode,
+        localize,
         this,
         isMobileSize,
         hiddenSources,

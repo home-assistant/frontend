@@ -19,7 +19,6 @@ import type {
   MQTTExplorerStructure,
 } from "../../../../../data/mqtt";
 import { mdiMqttLogo } from "../../../../../resources/mqtt-logo-svg";
-import type { HomeAssistant } from "../../../../../types";
 
 export const BROKER_NODE_ID = "broker";
 // The subentries share one node, the device of each subentry hangs under it
@@ -189,7 +188,8 @@ export const sourceName = (
 
 export function createMQTTNetworkChartData(
   structure: MQTTExplorerStructure,
-  hass: HomeAssistant,
+  darkMode: boolean,
+  localize: LocalizeFunc,
   element: Element,
   isMobileSize: boolean,
   hiddenSources: string[],
@@ -204,9 +204,7 @@ export function createMQTTNetworkChartData(
   const color = (name: string) => style.getPropertyValue(name).trim();
   const iconColor = color("--text-primary-color");
   // The purple of the logo has too little contrast on a dark background
-  const brokerColor = hass.themes?.darkMode
-    ? color("--purple-color")
-    : MQTT_LOGO_COLOR;
+  const brokerColor = darkMode ? color("--purple-color") : MQTT_LOGO_COLOR;
   const sourceColor = color("--orange-color");
   const deviceColor = color("--indigo-color");
   const childDeviceColor = color("--light-blue-color");
@@ -288,8 +286,8 @@ export function createMQTTNetworkChartData(
       });
     });
   };
-  const localize = (key: string) =>
-    hass.localize(`ui.panel.config.mqtt.visualization.${key}` as LocalizeKeys);
+  const localizeText = (key: string) =>
+    localize(`ui.panel.config.mqtt.visualization.${key}` as LocalizeKeys);
   const categories = [
     { symbol: "roundRect", itemStyle: { color: brokerColor } },
     { symbol: "roundRect", itemStyle: { color: sourceColor } },
@@ -307,13 +305,13 @@ export function createMQTTNetworkChartData(
     { symbol: "diamond", itemStyle: { color: subscribeColor } },
     { symbol: "diamond", itemStyle: { color: publishColor } },
   ].map((category, index) => ({
-    name: localize(CATEGORY_KEYS[index]),
+    name: localizeText(CATEGORY_KEYS[index]),
     ...category,
   }));
 
   nodes.push({
     id: BROKER_NODE_ID,
-    name: localize("broker"),
+    name: localizeText("broker"),
     category: MQTTNodeCategory.Broker,
     value: 4,
     symbolSize: isMobileSize ? ROOT_SYMBOL_SIZE_MOBILE : ROOT_SYMBOL_SIZE,
@@ -364,7 +362,7 @@ export function createMQTTNetworkChartData(
     if (source.type !== "subentry") {
       addSourceNode(
         `${SOURCE_PREFIX}${source.id}`,
-        sourceName(source, hass.localize),
+        sourceName(source, localize),
         source.type,
         source.sw_version ?? undefined
       );
@@ -373,7 +371,7 @@ export function createMQTTNetworkChartData(
   if (visibleSources.some((source) => source.type === "subentry")) {
     addSourceNode(
       SUBENTRIES_NODE_ID,
-      localize("source_subentries"),
+      localizeText("source_subentries"),
       "subentry"
     );
   }
@@ -469,7 +467,7 @@ export function createMQTTNetworkChartData(
       noDeviceNodes.add(id);
       nodes.push({
         id,
-        name: localize("no_linked_device"),
+        name: localizeText("no_linked_device"),
         category: MQTTNodeCategory.Device,
         value: 2,
         symbolSize: 24,
@@ -550,7 +548,7 @@ export function createMQTTNetworkChartData(
     nodes.push({
       id,
       name: artifact.artifact_id.split(":").slice(1).join(":"),
-      context: localize(`artifact_${artifact.type}`),
+      context: localizeText(`artifact_${artifact.type}`),
       category: artifactStyle.category,
       value: 1,
       symbolSize: 12,

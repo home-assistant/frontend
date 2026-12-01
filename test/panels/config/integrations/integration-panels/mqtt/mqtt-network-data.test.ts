@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NetworkData } from "../../../../../../src/components/chart/ha-network-graph";
 import type { MQTTExplorerStructure } from "../../../../../../src/data/mqtt";
 import { createMQTTNetworkChartData } from "../../../../../../src/panels/config/integrations/integration-panels/mqtt/mqtt-network-data";
-import type { HomeAssistant } from "../../../../../../src/types";
+import type { LocalizeFunc } from "../../../../../../src/common/translations/localize";
 
 // The localize stub returns the key, so the legend names are the keys
 const category = (key: string) => `ui.panel.config.mqtt.visualization.${key}`;
@@ -71,7 +71,7 @@ const STRUCTURE: MQTTExplorerStructure = {
   ],
 };
 
-const HASS = { localize: (key: string) => key } as unknown as HomeAssistant;
+const localize = ((key: string) => key) as LocalizeFunc;
 
 interface Scenario {
   focusedNode?: string;
@@ -86,7 +86,8 @@ const chartData = (
 ) =>
   createMQTTNetworkChartData(
     structure,
-    HASS,
+    false,
+    localize,
     {} as Element,
     false,
     [],
