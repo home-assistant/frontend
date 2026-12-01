@@ -26,7 +26,12 @@ import type {
 } from "../../../src/data/recorder";
 import { StatisticMeanType } from "../../../src/data/recorder";
 import type { MockHomeAssistant } from "../../../src/fake_data/provide_hass";
-import { driftedValue, driftScale, hashFraction } from "./drift";
+import {
+  driftedValue,
+  driftScale,
+  hashFraction,
+  sameSideOfZero,
+} from "./drift";
 
 const getFirstDate = (
   start: Date,
@@ -81,8 +86,8 @@ const generateMeanStatistics = (
       start: currentDate.getTime(),
       end: nextDate.getTime(),
       mean,
-      min: mean - spread,
-      max: mean + spread,
+      min: sameSideOfZero(value, mean - spread),
+      max: sameSideOfZero(value, mean + spread),
       last_reset: 0,
       state: mean,
       sum: null,

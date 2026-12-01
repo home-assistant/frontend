@@ -31,6 +31,15 @@ const setup = () => {
         unit_of_measurement: "kWh",
       },
     },
+    {
+      entity_id: "sensor.download_speed",
+      state: "0",
+      attributes: {
+        friendly_name: "Download speed",
+        state_class: "measurement",
+        unit_of_measurement: "kB/s",
+      },
+    },
   ]);
   mockRecorder(hass);
 
@@ -74,6 +83,21 @@ describe("demo statistics", () => {
     expect(new Set(means).size).toBeGreaterThan(1);
     means.forEach(expectAroundTwelve);
     expect(await hourlyTemperatures()).toEqual(temperatures);
+  });
+
+  it("keeps a reading at 0 from drifting below 0", async () => {
+    const statistics = await setup().callWS<Statistics>({
+      type: "recorder/statistics_during_period",
+      statistic_ids: ["sensor.download_speed"],
+      start_time: "2026-11-25T00:00:00Z",
+      end_time: "2026-11-26T00:00:00Z",
+      period: "hour",
+    });
+
+    statistics["sensor.download_speed"].forEach(({ mean, min }) => {
+      expect(mean).toBeGreaterThanOrEqual(0);
+      expect(min).toBeGreaterThanOrEqual(0);
+    });
   });
 
   it("gives the metadata of each entity with its unit", async () => {

@@ -22,6 +22,13 @@ export const hashFraction = (key: string): number => {
 export const driftScale = (value: number): number =>
   value === 0 ? 1 : Math.abs(value) * (Math.abs(value) > 80 ? 0.05 : 0.1);
 
+/**
+ * A drifted reading kept on the same side of 0 as the state, as a reading such
+ * as a power or a speed doesn't cross 0. A state of 0 stays at 0 or above.
+ */
+export const sameSideOfZero = (value: number, drifted: number): number =>
+  value < 0 ? Math.min(drifted, 0) : Math.max(drifted, 0);
+
 const wave = (key: string, time: number, period: number): number =>
   Math.sin((2 * Math.PI * time) / period + 2 * Math.PI * hashFraction(key));
 
@@ -35,8 +42,11 @@ export const driftedValue = (
   time: number,
   value: number
 ): number =>
-  value +
-  driftScale(value) *
-    (0.6 * wave(`${key}:day`, time, 24 * HOUR) +
-      0.3 * wave(`${key}:hours`, time, 5 * HOUR) +
-      0.1 * wave(`${key}:hour`, time, 1.3 * HOUR));
+  sameSideOfZero(
+    value,
+    value +
+      driftScale(value) *
+        (0.6 * wave(`${key}:day`, time, 24 * HOUR) +
+          0.3 * wave(`${key}:hours`, time, 5 * HOUR) +
+          0.1 * wave(`${key}:hour`, time, 1.3 * HOUR))
+  );
