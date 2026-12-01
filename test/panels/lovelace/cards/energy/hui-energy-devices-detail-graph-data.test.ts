@@ -376,26 +376,47 @@ describe("generateEnergyDevicesDetailGraphData", () => {
   });
 
   it("shows only the gas devices, measured against the gas sources", () => {
-    // The stove meters all of the gas source, so nothing is untracked
+    const dayMs = 24 * 60 * 60 * 1000;
+    const start = new Date("2025-09-01T00:00:00Z");
+    const day1 = start.getTime();
+    const day2 = day1 + dayMs;
+    const bucket = (ts: number, change: number) => ({
+      start: ts,
+      end: ts + dayMs,
+      change,
+    });
     const prefs = {
       ...generateEnergyPreferences({ grid: true, gas: true }),
       device_consumption: buildPrefs(false).device_consumption,
       device_consumption_gas: [
-        { stat_consumption: "sensor.gas_consumption", name: "Stove" },
+        { stat_consumption: "sensor.stove", name: "Stove" },
       ],
     };
-    const { legendData } = generateEnergyDevicesDetailGraphData({
+    const energyData = {
+      ...generateEnergyData(1, { days: 1, prefs }),
+      start,
+      end: new Date(day2 + dayMs),
+      stats: {
+        // Electricity devices must not show up in the gas graph
+        "sensor.grid_consumption": [bucket(day1, 30), bucket(day2, 30)],
+        "sensor.gas_consumption": [bucket(day1, 10), bucket(day2, 12)],
+        "sensor.stove": [bucket(day1, 4), bucket(day2, 5)],
+      },
+    };
+    const result = generateEnergyDevicesDetailGraphData({
       ...baseParams,
-      config: { ...config, energy_type: "gas" },
-      energyData: generateEnergyData(1, { days: 1, prefs }),
+      resource: "gas",
+      energyData,
     });
+    assert.equal(result.unit, energyData.gasUnit);
+    // Untracked is the gas sources minus the stove: (10 - 4) + (12 - 5)
     assert.deepEqual(
-      legendData?.map((l) => [l.name, l.value]),
+      result.legendData?.map((l) => [l.name, l.value]),
       [
-        ["Stove", "20.75 m³"],
+        ["Stove", "9 m³"],
         [
           "ui.panel.lovelace.cards.energy.energy_devices_detail_graph.untracked_consumption",
-          "0 m³",
+          "13 m³",
         ],
       ]
     );

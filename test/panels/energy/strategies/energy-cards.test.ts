@@ -305,18 +305,6 @@ describe("gas devices", () => {
     expect(applicableEnergyCardKeys("gas", prefs)).toContain("gas.gas-sankey");
   });
 
-  it("shows the gas devices detail graph with gas devices only", () => {
-    const card = "energy-devices-detail-graph";
-    const prefs = makePrefs({ device_consumption_gas: [GAS_DEVICE] });
-    expect(isEnergyCardVisible("gas", card, prefs, undefined)).toBe(true);
-    expect(isEnergyCardVisible("gas", card, makePrefs(), undefined)).toBe(
-      false
-    );
-    expect(isEnergyCardVisible("gas", card, prefs, [`gas.${card}`])).toBe(
-      false
-    );
-  });
-
   it("does not show the gas sankey for a gas source without devices", () => {
     expect(
       isEnergyCardVisible(

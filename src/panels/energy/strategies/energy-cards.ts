@@ -262,7 +262,7 @@ export const ENERGY_CARD_CATALOG: readonly EnergyCardCatalogEntry[] = [
   ),
   entry(
     "gas",
-    "energy-devices-detail-graph",
+    "gas-devices-detail-graph",
     "ui.panel.energy.cards.energy_devices_detail_graph_title",
     (p) => hasGasDevices(p)
   ),

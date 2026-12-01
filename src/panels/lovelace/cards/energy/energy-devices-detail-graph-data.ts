@@ -7,6 +7,7 @@ import { computeYAxisFractionDigits } from "../../../../components/chart/y-axis-
 import type { CustomLegendOption } from "../../../../components/chart/ha-chart-base";
 import type {
   DeviceConsumptionEnergyPreference,
+  DeviceConsumptionResource,
   EnergyData,
 } from "../../../../data/energy";
 import {
@@ -15,6 +16,7 @@ import {
   energySourcesByType,
   getSuggestedPeriod,
   getSummedData,
+  getWaterGasDevices,
 } from "../../../../data/energy";
 import type { Statistics } from "../../../../data/recorder";
 import {
@@ -22,7 +24,7 @@ import {
   isExternalStatistic,
 } from "../../../../data/recorder";
 import type { HomeAssistantFormatters } from "../../../../types";
-import type { EnergyDevicesDetailGraphCardConfig } from "../types";
+import type { EnergyCardDevicesDetailGraphConfig } from "../types";
 import {
   computeStatMidpoint,
   type EnergyDataPoint,
@@ -38,13 +40,15 @@ import type { FrontendLocaleData } from "../../../../data/translation";
 
 const UNIT = "kWh";
 export interface EnergyDevicesDetailGraphDataParams {
+  /** Which devices to show and what to measure them against. */
+  resource?: DeviceConsumptionResource;
   localize: LocalizeFunc;
   locale: FrontendLocaleData;
   states: HassEntities;
   formatEntityName: HomeAssistantFormatters["formatEntityName"];
   darkMode: boolean;
   energyData: EnergyData;
-  config: EnergyDevicesDetailGraphCardConfig;
+  config: EnergyCardDevicesDetailGraphConfig;
   computedStyles: CSSStyleDeclaration;
   now: Date;
   /**
@@ -60,6 +64,7 @@ export interface EnergyDevicesDetailGraphData {
   chartData: BarSeriesOption[];
   yAxisFractionDigits: number;
   legendData: CustomLegendOption["data"];
+  unit: string;
   start: Date;
   end: Date;
   compareStart?: Date;
@@ -74,7 +79,7 @@ const getStatIdFromId = (id: string): string =>
 interface ProcessContext {
   localize: LocalizeFunc;
   darkMode: boolean;
-  config: EnergyDevicesDetailGraphCardConfig;
+  config: EnergyCardDevicesDetailGraphConfig;
   start: Date;
   end: Date;
   compareStart?: Date;
@@ -337,6 +342,31 @@ const untrackedLegendItem = (
   noLabelClick: true,
 });
 
+// Counterpart of computeConsumptionData for gas: the devices are measured
+// against what their sources used per period.
+const computeSourceConsumption = (
+  sources: { stat_energy_from: string }[],
+  stats: Statistics,
+  compareStats?: Statistics
+) => {
+  const usedTotal = (s: Statistics) => {
+    const used_total: Record<number, number> = {};
+    sources.forEach((source) =>
+      s[source.stat_energy_from]?.forEach((point) => {
+        if (point.change != null) {
+          used_total[point.start] =
+            (used_total[point.start] ?? 0) + point.change;
+        }
+      })
+    );
+    return { used_total };
+  };
+  return {
+    consumption: usedTotal(stats),
+    compareConsumption: compareStats && usedTotal(compareStats),
+  };
+};
+
 /**
  * Transforms an `EnergyData` collection update into the ECharts bar series and
  * derived chart state for `hui-energy-devices-detail-graph-card`. Pure data
@@ -348,6 +378,7 @@ export function generateEnergyDevicesDetailGraphData(
   params: EnergyDevicesDetailGraphDataParams
 ): EnergyDevicesDetailGraphData {
   const {
+    resource = "electricity",
     localize,
     locale,
     states,
@@ -369,11 +400,11 @@ export function generateEnergyDevicesDetailGraphData(
   const data = energyData.stats;
   const compareData = energyData.statsCompare;
 
-  const isGas = config.energy_type === "gas";
-  const devices = isGas
-    ? energyData.prefs.device_consumption_gas
-    : energyData.prefs.device_consumption;
-  const unit = isGas ? energyData.gasUnit : UNIT;
+  const isElectricity = resource === "electricity";
+  const devices = isElectricity
+    ? energyData.prefs.device_consumption
+    : getWaterGasDevices(energyData.prefs, resource);
+  const unit = isElectricity ? UNIT : energyData.gasUnit;
 
   const ctx: ProcessContext = {
     localize,
@@ -434,39 +465,25 @@ export function generateEnergyDevicesDetailGraphData(
 
   const { summedData, compareSummedData } = getSummedData(energyData);
 
-  // Gas devices are measured against the gas sources
-  const gasSources = energySourcesByType(energyData.prefs).gas ?? [];
-  const gasUsed = (stats: Statistics) => {
-    const used_total: Record<number, number> = {};
-    gasSources.forEach((source) =>
-      stats[source.stat_energy_from]?.forEach((point) => {
-        if (point.change != null) {
-          used_total[point.start] =
-            (used_total[point.start] ?? 0) + point.change;
-        }
-      })
-    );
-    return { used_total };
-  };
+  const sources = isElectricity
+    ? []
+    : (energySourcesByType(energyData.prefs)[resource] ?? []);
 
-  const showUntracked = isGas
-    ? gasSources.length > 0
-    : "from_grid" in summedData ||
+  const showUntracked = isElectricity
+    ? "from_grid" in summedData ||
       "solar" in summedData ||
       "from_battery" in summedData ||
-      "home" in summedData;
+      "home" in summedData
+    : sources.length > 0;
 
   const {
     consumption: consumptionData,
     compareConsumption: consumptionCompareData,
-  } = !showUntracked
-    ? { consumption: undefined, compareConsumption: undefined }
-    : isGas
-      ? {
-          consumption: gasUsed(data),
-          compareConsumption: compareData && gasUsed(compareData),
-        }
-      : computeConsumptionData(summedData, compareSummedData);
+  } = showUntracked
+    ? isElectricity
+      ? computeConsumptionData(summedData, compareSummedData)
+      : computeSourceConsumption(sources, data, compareData)
+    : { consumption: undefined, compareConsumption: undefined };
 
   let compareNegativeDataset: BarSeriesOption | undefined;
   if (compareData) {
@@ -575,6 +592,7 @@ export function generateEnergyDevicesDetailGraphData(
     chartData: datasets,
     yAxisFractionDigits,
     legendData,
+    unit,
     start,
     end,
     compareStart,

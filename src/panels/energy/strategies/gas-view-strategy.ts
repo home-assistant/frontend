@@ -102,15 +102,12 @@ export class GasViewStrategy extends ReactiveElement {
       });
     }
 
-    if (
-      isEnergyCardVisible("gas", "energy-devices-detail-graph", prefs, hidden)
-    ) {
+    if (isEnergyCardVisible("gas", "gas-devices-detail-graph", prefs, hidden)) {
       section.cards!.push({
         title: hass.localize(
           "ui.panel.energy.cards.energy_devices_detail_graph_title"
         ),
-        type: "energy-devices-detail-graph",
-        energy_type: "gas",
+        type: "gas-devices-detail-graph",
         collection_key: collectionKey,
         grid_options: {
           columns: 36,

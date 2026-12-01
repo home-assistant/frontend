@@ -19,7 +19,10 @@ import {
   statesContext,
   uiContext,
 } from "../../../../data/context";
-import type { EnergyData } from "../../../../data/energy";
+import type {
+  DeviceConsumptionResource,
+  EnergyData,
+} from "../../../../data/energy";
 import {
   computeEnergyStatisticArea,
   validateEnergyCollectionKey,
@@ -38,7 +41,10 @@ import type {
   HomeAssistantUI,
 } from "../../../../types";
 import type { LovelaceCard } from "../../types";
-import type { EnergyDevicesDetailGraphCardConfig } from "../types";
+import type {
+  EnergyCardDevicesDetailGraphConfig,
+  GasDevicesDetailGraphCardConfig,
+} from "../types";
 import { getCommonOptions } from "./common/energy-chart-options";
 import { storage } from "../../../../common/decorators/storage";
 import type { HaECOption } from "../../../../resources/echarts/echarts";
@@ -63,19 +69,23 @@ export class HuiEnergyDevicesDetailGraphCard
     return document.createElement("hui-energy-devices-card-editor");
   }
 
-  @state() private _config?: EnergyDevicesDetailGraphCardConfig;
+  protected readonly resource: DeviceConsumptionResource = "electricity";
+
+  @state() private _config?: EnergyCardDevicesDetailGraphConfig;
 
   public static getStubConfig(
     _hass: HomeAssistant,
     _entities: string[],
     _entitiesFill: string[]
-  ): EnergyDevicesDetailGraphCardConfig {
+  ): EnergyCardDevicesDetailGraphConfig {
     return {
       type: "energy-devices-detail-graph",
     };
   }
 
   @state() private _chartData: BarSeriesOption[] = [];
+
+  @state() private _unit = UNIT;
 
   @state() private _yAxisFractionDigits = 1;
 
@@ -97,7 +107,7 @@ export class HuiEnergyDevicesDetailGraphCard
     state: true,
     subscribe: false,
   })
-  private _hiddenStats: string[] = [];
+  protected _hiddenStats: string[] = [];
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
@@ -136,7 +146,7 @@ export class HuiEnergyDevicesDetailGraphCard
     return 3;
   }
 
-  public setConfig(config: EnergyDevicesDetailGraphCardConfig): void {
+  public setConfig(config: EnergyCardDevicesDetailGraphConfig): void {
     if (config.collection_key) {
       validateEnergyCollectionKey(config.collection_key);
     }
@@ -199,10 +209,6 @@ export class HuiEnergyDevicesDetailGraphCard
       "ui.panel.lovelace.cards.energy.energy_devices_detail_graph.other_devices",
       { count }
     );
-
-  private get _unit() {
-    return (this._config?.energy_type === "gas" && this._data?.gasUnit) || UNIT;
-  }
 
   private _formatTotal = (total: number) =>
     this._i18n.localize(
@@ -324,11 +330,13 @@ export class HuiEnergyDevicesDetailGraphCard
       chartData,
       yAxisFractionDigits,
       legendData,
+      unit,
       start,
       end,
       compareStart,
       compareEnd,
     } = generateEnergyDevicesDetailGraphData({
+      resource: this.resource,
       localize: this._i18n.localize,
       locale: this._i18n.locale,
       states: this._states,
@@ -346,6 +354,7 @@ export class HuiEnergyDevicesDetailGraphCard
     this._compareStart = compareStart;
     this._compareEnd = compareEnd;
     this._legendData = legendData;
+    this._unit = unit;
     this._yAxisFractionDigits = yAxisFractionDigits;
     this._chartData = chartData;
   }
@@ -370,8 +379,29 @@ export class HuiEnergyDevicesDetailGraphCard
   `;
 }
 
+@customElement("hui-gas-devices-detail-graph-card")
+export class HuiGasDevicesDetailGraphCard extends HuiEnergyDevicesDetailGraphCard {
+  protected readonly resource = "gas";
+
+  // Separate from electricity: the untracked series share their ids
+  @state()
+  @storage({
+    key: "gas-devices-hidden-stats",
+    state: true,
+    subscribe: false,
+  })
+  protected _hiddenStats: string[] = [];
+
+  public static getStubConfig(): GasDevicesDetailGraphCardConfig {
+    return {
+      type: "gas-devices-detail-graph",
+    };
+  }
+}
+
 declare global {
   interface HTMLElementTagNameMap {
     "hui-energy-devices-detail-graph-card": HuiEnergyDevicesDetailGraphCard;
+    "hui-gas-devices-detail-graph-card": HuiGasDevicesDetailGraphCard;
   }
 }

@@ -11629,6 +11629,10 @@
               "name": "Water flow Sankey graph",
               "description": "This card shows the real-time flow of water in your home."
             },
+            "gas-devices-detail-graph": {
+              "name": "Device gas detail graph",
+              "description": "This card shows gas usage per device over time."
+            },
             "gas-sankey": {
               "name": "Gas Sankey graph",
               "description": "This card shows the distribution of gas consumption in your home on a Sankey graph."

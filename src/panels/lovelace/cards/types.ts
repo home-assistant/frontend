@@ -241,11 +241,17 @@ export interface EnergyDevicesGraphCardConfig extends EnergyCardConfig {
   expand_legend?: boolean;
 }
 
-export interface EnergyDevicesDetailGraphCardConfig extends EnergyCardConfig {
-  type: "energy-devices-detail-graph";
-  energy_type?: "electricity" | "gas";
+export interface EnergyCardDevicesDetailGraphConfig extends EnergyCardConfig {
   max_devices?: number;
   expand_legend?: boolean;
+}
+
+export interface EnergyDevicesDetailGraphCardConfig extends EnergyCardDevicesDetailGraphConfig {
+  type: "energy-devices-detail-graph";
+}
+
+export interface GasDevicesDetailGraphCardConfig extends EnergyCardDevicesDetailGraphConfig {
+  type: "gas-devices-detail-graph";
 }
 
 export interface EnergySourcesTableCardConfig extends EnergyCardConfig {
