@@ -28,9 +28,7 @@ const formatExample = (locale: FrontendLocaleData, timeFormat?: TimeFormat) => {
     : locale;
 
   return new Intl.DateTimeFormat(
-    formatLocale.time_format === TimeFormat.system
-      ? undefined
-      : locale.language,
+    locale.language,
     {
       hour: "numeric",
       minute: "2-digit",
