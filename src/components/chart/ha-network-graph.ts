@@ -18,6 +18,14 @@ import type { HaECOption } from "../../resources/echarts/echarts";
 import "./ha-chart-base";
 import type { HaChartBase } from "./ha-chart-base";
 import { deepEqual } from "../../common/util/deep-equal";
+import type { FollowRoam } from "./network-graph-view";
+import {
+  easeInOutCubic,
+  partialRoam,
+  remainingFraction,
+  SELECTED_NODE_ANIMATION_DURATION,
+} from "./network-graph-view";
+import { NetworkStyleFadeController } from "./network-style-fade-controller";
 
 export interface NetworkNode {
   id: string;
@@ -95,6 +103,10 @@ const SELECTED_NODE_FIT_MARGIN = 72;
 
 const FOLLOW_ROAM = "follow-selected-node";
 
+// A frame that takes longer, such as the first one after new data, advances
+// the animation by at most this, so the acceleration is not skipped
+const MAX_ANIMATION_FRAME_TIME = 1000 / 30;
+
 type Displayable = ReturnType<
   ReturnType<EChartsType["getZr"]>["storage"]["getDisplayList"]
 >[number];
@@ -127,6 +139,12 @@ export class HaNetworkGraph extends LitElement {
    * stay visible, and follows it until the user moves the view.
    */
   @property({ attribute: false }) public selectedNode?: string;
+
+  /**
+   * Fade colors and borders when the data changes. Off for graphs that update
+   * often, whose nodes and links would be fading most of the time.
+   */
+  @property({ attribute: false }) public animateStyleChanges = false;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
@@ -162,10 +180,24 @@ export class HaNetworkGraph extends LitElement {
 
   private _followedChart?: EChartsType;
 
+  private _selectAnimationFrame?: number;
+
+  private _selectAnimationLastFrame?: number;
+
+  private _selectAnimationElapsed = 0;
+
+  private _selectAnimationEased = 0;
+
   @query("ha-chart-base") private _baseChart?: HaChartBase;
 
   constructor() {
     super();
+    // Adds itself to the controllers of this element
+    new NetworkStyleFadeController(this, {
+      chart: () => this._baseChart,
+      data: () => this.data,
+      enabled: () => this.animateStyleChanges && !this._reducedMotion,
+    });
     if (!GraphChart) {
       import("echarts/lib/chart/graph/install").then((module) => {
         GraphChart = module;
@@ -276,9 +308,18 @@ export class HaNetworkGraph extends LitElement {
       this._updateMouseoverHandler();
     }
     if (changedProperties.has("selectedNode")) {
-      this._followSelectedNode = !!this.selectedNode;
-      this._updateFollowing();
+      this._moveToSelectedNode();
     }
+  }
+
+  private _moveToSelectedNode() {
+    this._followSelectedNode = !!this.selectedNode;
+    this._stopSelectAnimation();
+    // Without a chart yet there is no view to glide from
+    if (this.selectedNode && this._baseChart?.chart && !this._reducedMotion) {
+      this._selectAnimationFrame = requestAnimationFrame(this._animateView);
+    }
+    this._updateFollowing();
   }
 
   private _nodeMatchesFilter(node: NetworkNode, lowerFilter: string): boolean {
@@ -724,8 +765,55 @@ export class HaNetworkGraph extends LitElement {
 
   private _stopFollowing = () => {
     this._followSelectedNode = false;
+    this._stopSelectAnimation();
     this._updateFollowing();
   };
+
+  // Moves the view to a newly selected node in steps, so the user can follow
+  // the change. The remaining distance is measured each frame, as the node can
+  // still move.
+  private _animateView = (now: number) => {
+    if (this._selectAnimationLastFrame !== undefined) {
+      this._selectAnimationElapsed += Math.min(
+        now - this._selectAnimationLastFrame,
+        MAX_ANIMATION_FRAME_TIME
+      );
+    }
+    this._selectAnimationLastFrame = now;
+    const progress = Math.min(
+      1,
+      this._selectAnimationElapsed / SELECTED_NODE_ANIMATION_DURATION
+    );
+    const eased = easeInOutCubic(progress);
+    const fraction =
+      progress >= 1 ? 1 : remainingFraction(eased, this._selectAnimationEased);
+    this._selectAnimationEased = eased;
+    const chart = this._followedChart;
+    const roam = chart && this._selectedNodeRoam(chart);
+    if (chart && roam) {
+      chart.dispatchAction({
+        type: "graphRoam",
+        from: FOLLOW_ROAM,
+        seriesId: "network",
+        ...partialRoam(roam, fraction),
+      });
+    }
+    if (progress < 1) {
+      this._selectAnimationFrame = requestAnimationFrame(this._animateView);
+      return;
+    }
+    this._stopSelectAnimation();
+  };
+
+  private _stopSelectAnimation() {
+    if (this._selectAnimationFrame !== undefined) {
+      cancelAnimationFrame(this._selectAnimationFrame);
+    }
+    this._selectAnimationFrame = undefined;
+    this._selectAnimationLastFrame = undefined;
+    this._selectAnimationElapsed = 0;
+    this._selectAnimationEased = 0;
+  }
 
   // A roam dispatched while ECharts renders is queued, so a flag set around
   // dispatchAction would be cleared before the event fires
@@ -737,14 +825,29 @@ export class HaNetworkGraph extends LitElement {
 
   private _centerOnSelectedNode = () => {
     const chart = this._followedChart;
-    if (!chart) {
+    // While the view moves to a new node, the animation follows it
+    if (!chart || this._selectAnimationFrame !== undefined) {
       return;
     }
+    const roam = this._selectedNodeRoam(chart);
+    if (roam) {
+      chart.dispatchAction({
+        type: "graphRoam",
+        from: FOLLOW_ROAM,
+        seriesId: "network",
+        ...roam,
+      });
+    }
+  };
+
+  // The roam that centers the selected node, zoomed so its neighbors stay in
+  // view, or undefined when it is centered already
+  private _selectedNodeRoam(chart: EChartsType): FollowRoam | undefined {
     const series = this._getGraphSeries(chart);
     const node = series?.getGraph().getNodeById(this.selectedNode);
     const position: number[] | undefined = node?.getLayout();
     if (!position) {
-      return;
+      return undefined;
     }
     const toPixel = (point: number[]) =>
       chart.convertToPixel({ seriesId: "network" }, point);
@@ -775,23 +878,21 @@ export class HaNetworkGraph extends LitElement {
       Math.abs(centerX - x) < 0.5 &&
       Math.abs(centerY - y) < 0.5
     ) {
-      return;
+      return undefined;
     }
-    chart.dispatchAction({
-      type: "graphRoam",
-      from: FOLLOW_ROAM,
-      seriesId: "network",
+    return {
       dx: centerX - x,
       dy: centerY - y,
       // Any zoom, even 1, rescales every node and edge
       zoom: zoomChanged ? targetZoom / zoom : undefined,
       originX: centerX,
       originY: centerY,
-    });
-  };
+    };
+  }
 
   public disconnectedCallback(): void {
     super.disconnectedCallback();
+    this._stopSelectAnimation();
     if (this._emphasisGuardHandler) {
       this._baseChart?.chart?.off("mouseover", this._emphasisGuardHandler);
       this._baseChart?.chart?.off("mouseout", this._emphasisGuardHandler);
