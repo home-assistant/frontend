@@ -20,6 +20,7 @@ import type {
 } from "../data/schedule";
 import {
   blockRange,
+  findNearestScheduleBlock,
   findScheduleBlock,
   formatScheduleHour,
   formatScheduleTime,
@@ -114,8 +115,19 @@ export class HaScheduleTimeline extends LitElement {
   /** The block whose times are shown below a read-only timeline. */
   @state() private _shownBlock?: ScheduleBlockRef;
 
+  /** The block with focus, while a new week may remove its element. */
+  private _focusedBlock?: { element: Element; day: ScheduleWeekday };
+
   protected willUpdate(changedProps: PropertyValues<this>): void {
     super.willUpdate(changedProps);
+    if (changedProps.has("value")) {
+      const element = this.shadowRoot?.activeElement;
+      const day = element?.closest<HTMLElement>(".track")?.dataset.day;
+      this._focusedBlock =
+        element?.matches(".block") && day
+          ? { element, day: day as ScheduleWeekday }
+          : undefined;
+    }
     // A drag in progress refers to block indexes of its day. Only cancel it
     // when that day really changed, not when the parent passes an equal week.
     if (this._drag && changedProps.has("value")) {
@@ -129,6 +141,23 @@ export class HaScheduleTimeline extends LitElement {
       ) {
         this._drag = undefined;
       }
+    }
+  }
+
+  protected updated(changedProps: PropertyValues<this>): void {
+    super.updated(changedProps);
+    const focused = this._focusedBlock;
+    this._focusedBlock = undefined;
+    // Deleting the last block of a day removes the element with focus, so
+    // the block before it, or else the day's menu, takes it.
+    if (focused && !focused.element.isConnected && this.value) {
+      const count = this.value[focused.day].length;
+      const target = count
+        ? this.shadowRoot!.getElementById(blockId(focused.day, count - 1))
+        : this.shadowRoot!.querySelector<HTMLElement>(
+            `ha-dropdown[data-day="${focused.day}"] ha-icon-button`
+          );
+      target?.focus();
     }
   }
 
@@ -446,7 +475,11 @@ export class HaScheduleTimeline extends LitElement {
 
     if (blockEl) {
       mode = edge ? `resize-${edge}` : "move";
-      index = Number(blockEl.dataset.index);
+      // Tap areas of short blocks overlap on touch screens, so the block
+      // nearest to the pointer counts, not the one painted on top.
+      index = edge
+        ? Number(blockEl.dataset.index)
+        : findNearestScheduleBlock(blocks, minute);
       initial = blockRange(blocks[index]);
       bounds = getFreeRange(blocks, initial.start, index);
     } else {
@@ -573,10 +606,26 @@ export class HaScheduleTimeline extends LitElement {
     ev: MouseEvent & HASSDomCurrentTargetEvent<HTMLElement>
   ): void {
     if (this.readonly) {
-      this._toggleShownBlock(this._blockRef(ev.currentTarget));
+      this._toggleShownBlock(
+        ev.detail === 0
+          ? this._blockRef(ev.currentTarget)
+          : this._blockAt(ev.currentTarget, ev.clientX)
+      );
     } else if (ev.detail === 0) {
       this._select(this._blockRef(ev.currentTarget));
     }
+  }
+
+  /**
+   * The block nearest to a pointer on the track of `blockEl`, since tap
+   * areas of short blocks overlap on touch screens.
+   */
+  private _blockAt(blockEl: HTMLElement, clientX: number): ScheduleBlockRef {
+    const track = blockEl.closest<HTMLElement>(".track")!;
+    const { day } = this._blockRef(blockEl);
+    const rtl = getComputedStyle(track).direction === "rtl";
+    const minute = this._minuteAt(clientX, track.getBoundingClientRect(), rtl);
+    return { day, index: findNearestScheduleBlock(this.value![day], minute) };
   }
 
   private _toggleShownBlock(ref: ScheduleBlockRef): void {

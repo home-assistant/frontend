@@ -285,20 +285,27 @@ export const resizeRange = (
   bounds: MinuteRange
 ): MinuteRange => {
   const snapped = snapMinutes(minute);
+  // A block shorter than a step, only set up in YAML or the API, keeps its
+  // length as the minimum, so shortening it never makes it longer. A block
+  // that is drawn starts without a length and gets at least a step.
+  const minLength = Math.min(
+    SCHEDULE_SNAP_MINUTES,
+    range.end - range.start || SCHEDULE_SNAP_MINUTES
+  );
   if (edge === "start") {
-    const max = Math.max(bounds.start, range.end - SCHEDULE_SNAP_MINUTES);
+    const max = Math.max(bounds.start, range.end - minLength);
     return { start: clamp(snapped, bounds.start, max), end: range.end };
   }
-  const min = Math.min(bounds.end, range.start + SCHEDULE_SNAP_MINUTES);
+  const min = Math.min(bounds.end, range.start + minLength);
   return { start: range.start, end: clamp(snapped, min, bounds.end) };
 };
 
 /**
- * Like `minutesToTime`, but keeps the seconds, down to the microseconds the
- * backend stores, of a range that ends at a neighbor with seconds, so the
- * block does not overlap it.
+ * Like `minutesToTime`, but keeps any seconds, down to the microseconds the
+ * backend stores. A range that ends at a neighbor with seconds then does not
+ * overlap it, and such times are shown as they are.
  */
-const rangeTime = (minutes: number): string => {
+const minutesToExactTime = (minutes: number): string => {
   const microseconds = Math.round(minutes * 60_000_000);
   const seconds = Math.floor(microseconds / 1_000_000);
   const fraction = microseconds % 1_000_000;
@@ -316,8 +323,8 @@ export const rangeToBlock = (
   block?: ScheduleBlock
 ): ScheduleBlock => ({
   ...block,
-  from: rangeTime(range.start),
-  to: rangeTime(range.end),
+  from: minutesToExactTime(range.start),
+  to: minutesToExactTime(range.end),
 });
 
 /** Whether two days have the same time blocks, ignoring additional data. */
@@ -356,6 +363,27 @@ export const removeScheduleBlock = (
 });
 
 /** Find the block on a day that starts at the given time. */
+/**
+ * The index of the block nearest to a minute, or the block it is in. Tap
+ * areas of short blocks overlap, so this picks the block that was meant.
+ */
+export const findNearestScheduleBlock = (
+  blocks: ScheduleBlock[],
+  minute: number
+): number => {
+  let nearest = 0;
+  let nearestDistance = Infinity;
+  blocks.forEach((block, index) => {
+    const { start, end } = blockRange(block);
+    const distance = Math.max(start - minute, minute - end, 0);
+    if (distance < nearestDistance) {
+      nearest = index;
+      nearestDistance = distance;
+    }
+  });
+  return nearest;
+};
+
 export const findScheduleBlock = (
   week: ScheduleWeek,
   day: ScheduleWeekday,
@@ -416,15 +444,22 @@ export const copyScheduleDay = (
   return result;
 };
 
-const scheduleTimeFormat = memoizeOne(
-  (language: string) =>
+// Times with seconds only come from YAML or the API, so they keep them.
+const scheduleTimeFormats = memoizeOne((language: string) => {
+  const format = (options?: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat(language, {
       hour: "numeric",
       minute: "2-digit",
       hourCycle: "h12",
       timeZone: "UTC",
-    })
-);
+      ...options,
+    });
+  return {
+    minutes: format(),
+    seconds: format({ second: "2-digit" }),
+    fraction: format({ second: "2-digit", fractionalSecondDigits: 3 }),
+  };
+});
 
 const scheduleHourFormat = memoizeOne(
   (language: string) =>
@@ -447,9 +482,18 @@ export const formatScheduleTime = (
   locale: FrontendLocaleData
 ): string => {
   if (!useAmPm(locale)) {
-    return minutesToTime(minutes);
+    return minutesToExactTime(minutes);
   }
-  return scheduleTimeFormat(locale.language).format(minutesToDate(minutes));
+  // A date only holds milliseconds, so finer fractions are rounded.
+  const milliseconds = Math.round(minutes * 60_000);
+  const formats = scheduleTimeFormats(locale.language);
+  const format =
+    milliseconds % 1000
+      ? formats.fraction
+      : milliseconds % 60_000
+        ? formats.seconds
+        : formats.minutes;
+  return format.format(new Date(milliseconds));
 };
 
 /** Short hour label for the timeline axis, like `6 AM` or `06:00`. */

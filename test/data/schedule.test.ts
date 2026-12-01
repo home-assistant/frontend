@@ -4,6 +4,7 @@ import type { ScheduleWeek } from "../../src/data/schedule";
 import {
   applyScheduleBlock,
   copyScheduleDay,
+  findNearestScheduleBlock,
   formatScheduleTime,
   getConflictingDays,
   getFreeRange,
@@ -54,6 +55,16 @@ describe("schedule times", () => {
       formatScheduleTime(795, { ...locale, time_format: TimeFormat.am_pm }),
       "1:15 PM"
     );
+  });
+
+  it("shows seconds of times that have them", () => {
+    const locale = { ...mockLocale, time_format: TimeFormat.twenty_four };
+    const amPm = { ...locale, time_format: TimeFormat.am_pm };
+    assert.equal(formatScheduleTime(480.5, locale), "08:00:30");
+    assert.equal(formatScheduleTime(480.5, amPm), "8:00:30 AM");
+    const fraction = timeToMinutes("08:00:30.600000");
+    assert.equal(formatScheduleTime(fraction, locale), "08:00:30.600000");
+    assert.equal(formatScheduleTime(fraction, amPm), "8:00:30.600 AM");
   });
 });
 
@@ -176,6 +187,37 @@ describe("moveRange and resizeRange", () => {
       resizeRange({ start: 600, end: 660 }, "start", 700, bounds),
       { start: 645, end: 660 }
     );
+    // A drawn block starts without a length.
+    assert.deepEqual(
+      resizeRange({ start: 600, end: 600 }, "end", 601, bounds),
+      { start: 600, end: 615 }
+    );
+  });
+
+  it("does not lengthen a block shorter than 15 minutes", () => {
+    assert.deepEqual(
+      resizeRange({ start: 600, end: 605 }, "end", 590, bounds),
+      { start: 600, end: 605 }
+    );
+    assert.deepEqual(
+      resizeRange({ start: 600, end: 605 }, "start", 620, bounds),
+      { start: 600, end: 605 }
+    );
+  });
+});
+
+describe("findNearestScheduleBlock", () => {
+  const short = [
+    { from: "08:00", to: "08:15" },
+    { from: "08:15", to: "08:30" },
+    { from: "08:45", to: "09:00" },
+  ];
+
+  it("picks the block at or nearest to the minute", () => {
+    assert.equal(findNearestScheduleBlock(short, 485), 0);
+    assert.equal(findNearestScheduleBlock(short, 500), 1);
+    assert.equal(findNearestScheduleBlock(short, 512), 1);
+    assert.equal(findNearestScheduleBlock(short, 520), 2);
   });
 });
 

@@ -354,12 +354,7 @@ export class DialogHelperDetail extends DirtyStateProviderMixin<
           <ha-button
             slot="primaryAction"
             @click=${this._createItem}
-            .disabled=${
-              this._submitting ||
-              // A schedule without time blocks is never on.
-              (isSchedule &&
-                !hasScheduleBlocks((this._item ?? {}) as Partial<Schedule>))
-            }
+            .disabled=${this._submitting}
           >
             ${this._i18n.localize("ui.panel.config.helpers.dialog.create")}
           </ha-button>
@@ -580,6 +575,17 @@ export class DialogHelperDetail extends DirtyStateProviderMixin<
       return;
     }
     if (!this._domain || !this._item) {
+      return;
+    }
+    // A schedule without time blocks is never on. A pending block counts,
+    // as it was just applied.
+    if (
+      this._domain === "schedule" &&
+      !hasScheduleBlocks(this._item as Partial<Schedule>)
+    ) {
+      this._error = this._i18n.localize(
+        "ui.dialogs.helper_settings.schedule.no_blocks"
+      );
       return;
     }
     const domain = this._domain;

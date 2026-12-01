@@ -7,6 +7,7 @@ import { consume } from "../../../../common/decorators/consume";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { deepEqual } from "../../../../common/util/deep-equal";
+import "../../../../components/animation/ha-fade-in";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-button";
 import "../../../../components/ha-icon-picker";
@@ -70,6 +71,10 @@ const panelKind = (panel?: SchedulePanel) => {
   }
   return panel.type === "copy" ? "copy" : panel.source ? "edit" : "new";
 };
+
+/** Whether the panel has changes that are not applied to the week yet. */
+const hasPanelChanges = (panel: SchedulePanel) =>
+  panel.type === "block" ? !!panel.dirty : panel.targets.length > 0;
 
 const NEW_BLOCK: ScheduleBlock = { from: "08:00", to: "17:00" };
 
@@ -199,9 +204,7 @@ class HaScheduleForm extends LitElement implements HelperFormElement {
     if (!changedProps.has("_panel")) {
       return;
     }
-    this._reportDraftDirty(
-      this._panel?.type === "block" && !!this._panel.dirty
-    );
+    this._reportDraftDirty(!!this._panel && hasPanelChanges(this._panel));
     // Opening or closing the panel removes the element with focus, so the
     // one in its place takes it and keyboard users keep their place.
     if (this._focusedArea && !this._focusedArea.isConnected) {
@@ -322,7 +325,9 @@ class HaScheduleForm extends LitElement implements HelperFormElement {
       </ha-alert>`;
     }
     if (!this._readonlyWeek) {
-      return html`<ha-spinner size="small"></ha-spinner>`;
+      return html`<ha-fade-in .delay=${500}>
+        <ha-spinner size="small"></ha-spinner>
+      </ha-fade-in>`;
     }
     return html`
       <ha-schedule-timeline
@@ -475,7 +480,7 @@ class HaScheduleForm extends LitElement implements HelperFormElement {
                 .disabled=${!panel.valid}
                 @click=${this._applyBlock}
               >
-                ${localize(panel.source ? "ui.common.apply" : "ui.common.create")}
+                ${localize(panel.source ? "ui.common.apply" : "ui.common.add")}
               </ha-button>`
             : html`<ha-button
                 .disabled=${!panel.targets.length}
@@ -530,20 +535,26 @@ class HaScheduleForm extends LitElement implements HelperFormElement {
     if (!(await this._confirmDiscard())) {
       return false;
     }
-    if (this._panel?.type === "block" && this._panel.dirty) {
+    if (this._panel && hasPanelChanges(this._panel)) {
       this._panel = undefined;
     }
     return true;
   };
 
-  /** Ask before replacing a block editor that has changes not applied. */
+  /** Ask before replacing a panel that has changes not applied. */
   private async _confirmDiscard(): Promise<boolean> {
-    if (this._panel?.type !== "block" || !this._panel.dirty) {
+    const panel = this._panel;
+    if (!panel || !hasPanelChanges(panel)) {
       return true;
     }
     const localize = this._i18n.localize;
     return showConfirmationDialog(this, {
-      title: localize("ui.dialogs.helper_settings.schedule.discard_title"),
+      title:
+        panel.type === "copy"
+          ? localize("ui.dialogs.helper_settings.schedule.discard_copy_title", {
+              day: formatScheduleWeekday(panel.day, this._i18n.locale),
+            })
+          : localize("ui.dialogs.helper_settings.schedule.discard_title"),
       text: localize("ui.dialogs.helper_settings.schedule.discard_text"),
       confirmText: localize("ui.dialogs.helper_settings.schedule.discard"),
       dismissText: localize("ui.dialogs.helper_settings.schedule.keep_editing"),
@@ -581,12 +592,17 @@ class HaScheduleForm extends LitElement implements HelperFormElement {
   }
 
   /**
-   * Applies a valid time block draft, so saving the schedule keeps it. Any
-   * other draft with changes is only dropped once the user confirms.
+   * Applies a valid time block draft or a copy with selected days, so saving
+   * the schedule keeps it. Any other draft with changes is only dropped once
+   * the user confirms.
    */
   public async applyPendingChanges(): Promise<boolean> {
     if (this._panel?.type === "block" && this._panel.valid) {
       this._applyBlock();
+      return true;
+    }
+    if (this._panel?.type === "copy" && this._panel.targets.length) {
+      this._applyCopy();
       return true;
     }
     if (!(await this._confirmDiscard())) {
@@ -780,7 +796,7 @@ class HaScheduleForm extends LitElement implements HelperFormElement {
           outline: none;
         }
 
-        .form > ha-spinner {
+        .form > ha-fade-in {
           align-self: center;
         }
 
