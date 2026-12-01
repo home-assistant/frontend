@@ -22,6 +22,9 @@ import { TAG_NAME } from "./info";
  * @cssprop --hac-popover-max-width - Maximum width. Defaults to `280px`.
  * @cssprop --hac-popover-max-height - Maximum height. Defaults to `360px`.
  * @cssprop --hac-popover-box-shadow - Shadow of the popover.
+ * @cssprop --hac-popover-border - Border shorthand. Set to `none` to remove it.
+ * @cssprop --hac-popover-border-radius - Corner radius. Defaults to `24px`.
+ * @cssprop --hac-popover-padding - Padding around the content. Defaults to `16px`.
  *
  * @fires hac-popover-show - The popover is about to open. Cancelable.
  * @fires hac-popover-after-show - The popover opened.
@@ -171,10 +174,15 @@ export class HacPopover extends PopupBase {
           var(--available-height, 100vh)
         );
         overflow: auto;
-        padding: var(--ha-space-4, 16px);
-        border: 0.4px solid
-          var(--ha-color-border-neutral-quiet, rgba(0, 0, 0, 0.12));
-        border-radius: var(--ha-border-radius-3xl, 24px);
+        padding: var(--hac-popover-padding, var(--ha-space-4, 16px));
+        border: var(
+          --hac-popover-border,
+          0.4px solid var(--ha-color-border-neutral-quiet, rgba(0, 0, 0, 0.12))
+        );
+        border-radius: var(
+          --hac-popover-border-radius,
+          var(--ha-border-radius-3xl, 24px)
+        );
         background-color: var(
           --hac-popover-background-color,
           var(--ha-color-surface-default, #fff)
