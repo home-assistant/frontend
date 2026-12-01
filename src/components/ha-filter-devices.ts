@@ -31,6 +31,7 @@ import {
   hasFilterSelection,
   listFilterEventValue,
   listFilterValue,
+  sameListFilterValue,
 } from "../data/data_table_filters";
 import type { RelatedResult } from "../data/search";
 import { findRelated, RELATED_SEARCH_CONCURRENCY } from "../data/search";
@@ -69,15 +70,25 @@ export class HaFilterDevices extends LitElement {
   @state()
   private _entities?: ContextType<typeof fullEntitiesContext>;
 
+  // The latest states, which the lookup of the items without a device reads
+  private _states?: ContextType<typeof statesContext>;
+
   // Only a state being added or removed can change the items without a
-  // device, so plain state updates keep the previous set and don't rerender
+  // device, so plain state updates keep the previous set and don't rerender.
+  // Without "No device" nothing needs the set, so state updates skip it.
   @state()
   @consume({ context: statesContext, subscribe: true })
   @transform<ContextType<typeof statesContext>, Set<string>>({
     transformer: function (this: HaFilterDevices, states) {
+      this._states = states;
+      if (!states || !listFilterValue(this.value)?.none) {
+        return undefined;
+      }
       const ids = new Set(Object.keys(states));
       return deepEqual(ids, this._stateIds) ? this._stateIds : ids;
     },
+    // Ticking "No device" starts the set
+    watch: ["value"],
   })
   private _stateIds?: Set<string>;
 
@@ -155,7 +166,7 @@ export class HaFilterDevices extends LitElement {
 
     if (
       (properties.has("value") &&
-        !deepEqual(this.value, properties.get("value"))) ||
+        !sameListFilterValue(this.value, properties.get("value"))) ||
       // Items without a device are worked out from the registries and states
       (listFilterValue(this.value)?.none &&
         (properties.has("_devicesReg") ||
@@ -395,7 +406,7 @@ export class HaFilterDevices extends LitElement {
         .map((entity) => entity.entity_id);
       // Entities without a registry entry can't have a device
       const registered = new Set(entities.map((entity) => entity.entity_id));
-      for (const entityId of this._stateIds || []) {
+      for (const entityId of Object.keys(this._states ?? {})) {
         if (!registered.has(entityId)) {
           items.push(entityId);
         }
@@ -412,7 +423,7 @@ export class HaFilterDevices extends LitElement {
     );
     // Only items of this type count, so another entity being added or removed
     // doesn't search them all again
-    const itemIds = this._itemIds(this._stateIds, type);
+    const itemIds = this._itemIds(this._states, type);
     const cached = this._withoutDevice;
     if (
       cached?.type === type &&
@@ -456,8 +467,11 @@ export class HaFilterDevices extends LitElement {
 
   // The ids of the items of a type, such as the automations
   private _itemIds = memoizeOne(
-    (stateIds: Set<string> | undefined, type: keyof RelatedResult) =>
-      [...(stateIds ?? [])]
+    (
+      states: ContextType<typeof statesContext> | undefined,
+      type: keyof RelatedResult
+    ) =>
+      Object.keys(states ?? {})
         .filter((entityId) => computeDomain(entityId) === type)
         .sort()
   );

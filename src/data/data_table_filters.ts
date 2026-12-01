@@ -1,4 +1,5 @@
 import { arrayWith, arrayWithout } from "../common/array/array-with";
+import { deepEqual } from "../common/util/deep-equal";
 
 export interface DataTableFilter {
   value: DataTableFiltersValue;
@@ -195,6 +196,19 @@ export const listFilterEventValue = (
   }
   return value.none ? value : value.ids;
 };
+
+/**
+ * Whether two list filter values select the same. The page sends the value
+ * back as a plain list when "No …" isn't ticked, which is still the same.
+ */
+export const sameListFilterValue = (
+  a: DataTableFiltersValue,
+  b: DataTableFiltersValue
+): boolean =>
+  deepEqual(
+    listFilterEventValue(listFilterValue(a) ?? {}),
+    listFilterEventValue(listFilterValue(b) ?? {})
+  );
 
 /** Whether a filter value has anything selected, so it filters the list. */
 export const hasFilterSelection = (value: DataTableFiltersValue): boolean => {

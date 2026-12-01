@@ -5,6 +5,7 @@ import {
   filtersMatchUnassignedItem,
   listFilterEventValue,
   matchesListFilter,
+  sameListFilterValue,
 } from "../../src/data/data_table_filters";
 
 // Every config table filters labels and categories with these.
@@ -52,6 +53,22 @@ describe("listFilterEventValue", () => {
 
   it("sends nothing without a selection", () => {
     expect(listFilterEventValue({ ids: [], none: false })).toBeUndefined();
+  });
+});
+
+// The device and blueprint filters search again when their value changes, so
+// the page sending the value back as a plain list must not count as a change.
+describe("sameListFilterValue", () => {
+  it("treats the plain list the page sends back as the same", () => {
+    expect(sameListFilterValue({ ids: ["a"] }, ["a"])).toBe(true);
+    expect(sameListFilterValue({ ids: ["a"], none: false }, ["a"])).toBe(true);
+    expect(sameListFilterValue({ ids: [], none: false }, undefined)).toBe(true);
+  });
+
+  it("tells a different selection apart", () => {
+    expect(sameListFilterValue({ ids: ["a"] }, ["b"])).toBe(false);
+    expect(sameListFilterValue({ ids: ["a"], none: true }, ["a"])).toBe(false);
+    expect(sameListFilterValue({ none: true }, undefined)).toBe(false);
   });
 });
 

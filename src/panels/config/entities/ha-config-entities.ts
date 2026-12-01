@@ -676,8 +676,13 @@ export class HaConfigEntities extends LitElement {
           key === "ha-filter-device-classes" &&
           hasFilterSelection(filter)
         ) {
-          filteredEntities = filteredEntities.filter((entry) =>
-            matchesListFilter(filter, [this._getDeviceClass(entry)])
+          // The device class comes from the state, so an entity without
+          // one, like a disabled entity, has an unknown class rather than
+          // none, and matches neither
+          filteredEntities = filteredEntities.filter(
+            (entry) =>
+              entry.entity_id in this.hass.states &&
+              matchesListFilter(filter, [this._getDeviceClass(entry)])
           );
         } else if (
           key === "ha-filter-domains" &&
