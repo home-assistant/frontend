@@ -1,7 +1,8 @@
 import "@home-assistant/webawesome/dist/components/divider/divider";
 import { mdiPlus } from "@mdi/js";
+import type { TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, queryAll } from "lit/decorators";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import type { HASSDomCurrentTargetEvent } from "../../../common/dom/fire_event";
 import { fireEvent } from "../../../common/dom/fire_event";
@@ -13,8 +14,11 @@ import {
 import { navigate } from "../../../common/navigate";
 import { caseInsensitiveStringCompare } from "../../../common/string/compare";
 import "../../../components/ha-button";
+import "../../../components/ha-icon-next";
+import "../../../components/ha-label";
 import "../../../components/ha-svg-icon";
 import "../../../components/item/ha-list-item-button";
+import type { HaListItemButton } from "../../../components/item/ha-list-item-button";
 import "../../../components/list/ha-list-base";
 import { localizeConfigFlowTitle } from "../../../data/config_flow";
 import type { DataEntryFlowProgress } from "../../../data/data_entry_flow";
@@ -22,7 +26,8 @@ import {
   domainToName,
   fetchIntegrationManifest,
 } from "../../../data/integration";
-import type { Brand, Integration } from "../../../data/integrations";
+import type { Brand, Brands, Integration } from "../../../data/integrations";
+import { findIntegration } from "../../../data/integrations";
 import { showConfigFlowDialog } from "../../../dialogs/config-flow/show-dialog-config-flow";
 import { haStyle } from "../../../resources/styles";
 import type { HomeAssistant } from "../../../types";
@@ -33,7 +38,7 @@ import { showYamlIntegrationDialog } from "./show-add-integration-dialog";
 export const standardToDomain = { zigbee: "zha", zwave: "zwave_js" } as const;
 
 @customElement("ha-domain-integrations")
-class HaDomainIntegrations extends LitElement {
+export class HaDomainIntegrations extends LitElement {
   public hass!: HomeAssistant;
 
   @property() public domain!: string;
@@ -51,6 +56,15 @@ class HaDomainIntegrations extends LitElement {
 
   @property({ type: Boolean, reflect: true }) public boxed = false;
 
+  /** An integration with more than one discovered device gets one row. */
+  @property({ attribute: false }) public groupFlows = false;
+
+  /** Names integrations that have no translated title, like most that aren't set up. */
+  @property({ attribute: false }) public brands?: Brands;
+
+  @queryAll("ha-list-item-button.flow-group")
+  private _flowGroups!: NodeListOf<HaListItemButton & { domain: string }>;
+
   protected render() {
     // Only show manage link if not already on the integrations dashboard
     const manage =
@@ -63,36 +77,11 @@ class HaDomainIntegrations extends LitElement {
             ? html`<h3>
                   ${this.hass.localize("ui.panel.config.integrations.discovered")}
                 </h3>
-                ${this.flowsInProgress.map(
-                  (flow) =>
-                    html`<ha-list-item-button
-                      .flow=${flow}
-                      @click=${this._flowInProgressPicked}
-                    >
-                      <img
-                        alt=""
-                        slot="start"
-                        loading="lazy"
-                        src=${brandsUrl(
-                          {
-                            domain: flow.handler,
-                            type: "icon",
-                            darkOptimized: this.hass.themes?.darkMode,
-                          },
-                          this.hass.auth.data.hassUrl
-                        )}
-                        crossorigin="anonymous"
-                        referrerpolicy="no-referrer"
-                      />
-                      <span slot="headline"
-                        >${localizeConfigFlowTitle(this.hass.localize, flow)}</span
-                      >
-                      <span slot="supporting-text"
-                        >${domainToName(this.hass.localize, flow.handler)}</span
-                      >
-                      <ha-svg-icon slot="end" .path=${mdiPlus}></ha-svg-icon>
-                    </ha-list-item-button>`
-                )}
+                ${
+                  this.groupFlows
+                    ? this._renderFlowGroups(this.flowsInProgress)
+                    : this.flowsInProgress.map((flow) => this._renderFlow(flow))
+                }
                 <wa-divider></wa-divider>
                 ${
                   this.integration &&
@@ -303,6 +292,89 @@ class HaDomainIntegrations extends LitElement {
     </div>`;
   }
 
+  public async focusFlowGroup(domain: string) {
+    await this.updateComplete;
+    [...this._flowGroups].find((row) => row.domain === domain)?.focus();
+  }
+
+  private _renderFlowGroups(flows: DataEntryFlowProgress[]) {
+    const groups = new Map<string, DataEntryFlowProgress[]>();
+    flows.forEach((flow) => {
+      groups.set(flow.handler, [...(groups.get(flow.handler) || []), flow]);
+    });
+    // Grouping a single integration would only add a click
+    if (groups.size === 1) {
+      return flows.map((flow) => this._renderFlow(flow));
+    }
+    return [...groups.entries()].map(([domain, group]) =>
+      group.length === 1
+        ? this._renderFlow(group[0])
+        : html`<ha-list-item-button
+            class="flow-group"
+            .domain=${domain}
+            @click=${this._flowGroupPicked}
+          >
+            ${this._renderIcon(domain)}
+            <span slot="headline">${this._domainName(domain)}</span>
+            <span slot="supporting-text"
+              >${this.hass.localize(
+                "ui.panel.config.integrations.discovered_devices",
+                { count: group.length }
+              )}</span
+            >
+            <ha-label slot="end" dense>${group.length}</ha-label>
+            <ha-icon-next slot="end"></ha-icon-next>
+          </ha-list-item-button>`
+    );
+  }
+
+  private _renderFlow(flow: DataEntryFlowProgress) {
+    return html`<ha-list-item-button
+      .flow=${flow}
+      @click=${this._flowInProgressPicked}
+    >
+      ${this._renderIcon(flow.handler)}
+      <span slot="headline"
+        >${localizeConfigFlowTitle(this.hass.localize, flow)}</span
+      >
+      <span slot="supporting-text">${this._domainName(flow.handler)}</span>
+      <ha-svg-icon slot="end" .path=${mdiPlus}></ha-svg-icon>
+    </ha-list-item-button>`;
+  }
+
+  private _domainName(domain: string) {
+    return (
+      findIntegration(this.brands, domain)?.name ||
+      domainToName(this.hass.localize, domain)
+    );
+  }
+
+  private _renderIcon(domain: string): TemplateResult {
+    return html`<img
+      alt=""
+      slot="start"
+      loading="lazy"
+      src=${brandsUrl(
+        {
+          domain,
+          type: "icon",
+          darkOptimized: this.hass.themes?.darkMode,
+        },
+        this.hass.auth.data.hassUrl
+      )}
+      crossorigin="anonymous"
+      referrerpolicy="no-referrer"
+    />`;
+  }
+
+  private _flowGroupPicked(
+    ev: HASSDomCurrentTargetEvent<HTMLElement & { domain: string }>
+  ) {
+    fireEvent(this, "discovered-group-picked", {
+      domain: ev.currentTarget.domain,
+    });
+  }
+
   private async _integrationPicked(
     ev: HASSDomCurrentTargetEvent<HTMLElement & { domain: string }>
   ) {
@@ -408,6 +480,13 @@ class HaDomainIntegrations extends LitElement {
       ha-icon-next {
         color: var(--ha-color-text-secondary);
       }
+      ha-label {
+        border: none;
+        --ha-label-background-color: var(
+          --ha-color-fill-primary-normal-resting
+        );
+        --ha-label-text-color: var(--ha-color-on-primary-normal);
+      }
       ha-svg-icon[slot="end"] {
         color: var(--primary-color);
       }
@@ -495,5 +574,9 @@ class HaDomainIntegrations extends LitElement {
 declare global {
   interface HTMLElementTagNameMap {
     "ha-domain-integrations": HaDomainIntegrations;
+  }
+
+  interface HASSDomEvents {
+    "discovered-group-picked": { domain: string };
   }
 }
