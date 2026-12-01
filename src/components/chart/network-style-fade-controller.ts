@@ -62,9 +62,12 @@ export const styleFade = (
   let final: FadedStyle | undefined;
   if (!hasBorder(start) && hasBorder(end)) {
     start.stroke = start.fill;
+    // A border hidden by its color can have a width too
+    start.lineWidth = 0;
   } else if (hasBorder(start) && !hasBorder(end)) {
-    final = { stroke: end.stroke };
+    final = { stroke: end.stroke, lineWidth: end.lineWidth };
     end.stroke = start.stroke;
+    end.lineWidth = 0;
   }
   const changed = FADED_STYLE_PROPERTIES.filter(
     (key) =>

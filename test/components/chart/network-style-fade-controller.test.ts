@@ -59,7 +59,7 @@ describe("styleFade", () => {
     ).toEqual({
       from: { stroke: "#0000ff", lineWidth: 3 },
       to: { lineWidth: 0 },
-      final: { stroke: "#141414" },
+      final: { stroke: "#141414", lineWidth: 0 },
     });
   });
 
@@ -69,7 +69,22 @@ describe("styleFade", () => {
     ).toEqual({
       from: { stroke: "#0000ff", lineWidth: 3 },
       to: { lineWidth: 0 },
-      final: { stroke: "none" },
+      final: { stroke: "none", lineWidth: 0 },
+    });
+  });
+
+  it("fades a border hidden by its color only", () => {
+    const hidden = { ...style, stroke: "transparent", lineWidth: 10 };
+    const shown = { ...style, stroke: "#0000ff", lineWidth: 10 };
+    expect(styleFade(hidden, shown)).toEqual({
+      from: { stroke: "#ff0000", lineWidth: 0 },
+      to: { stroke: "#0000ff", lineWidth: 10 },
+      final: undefined,
+    });
+    expect(styleFade(shown, hidden)).toEqual({
+      from: { stroke: "#0000ff", lineWidth: 10 },
+      to: { lineWidth: 0 },
+      final: { stroke: "transparent", lineWidth: 10 },
     });
   });
 
