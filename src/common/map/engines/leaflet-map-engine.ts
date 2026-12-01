@@ -81,6 +81,10 @@ export class LeafletMapEngine implements MapEngine {
     // @types/leaflet.markercluster describes it
     this._MarkerClusterGroup = (await import("leaflet.markercluster"))
       .MarkerClusterGroup as unknown as typeof MarkerClusterGroup;
+    // markercluster cancels its animations through getAnimations whenever the
+    // map zooms; Chrome only has it from 84, so on older legacy browsers
+    // clusters skip their animations instead of failing
+    Element.prototype.getAnimations ??= () => [];
 
     const map = Leaflet.map(container, {
       minZoom: MAP_MIN_ZOOM,

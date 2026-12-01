@@ -100,8 +100,9 @@ describe("ha-map", () => {
   beforeEach(() => {
     resizeCallbacks.length = 0;
     vi.stubGlobal("ResizeObserver", MockResizeObserver);
-    // jsdom has no Web Animations API, which markercluster animates with
-    Element.prototype.getAnimations = () => [];
+    // jsdom has no Web Animations API, which markercluster animates with.
+    // getAnimations is left out, like on Chrome 67-83: the Leaflet engine adds
+    // its own fallback.
     Element.prototype.animate = vi.fn();
     vi.stubGlobal("matchMedia", () => ({ matches: false }));
   });
