@@ -76,7 +76,7 @@ describe("hac-popover", () => {
 
   it("stays open while focus is inside when the mouse leaves", async () => {
     const { popover, anchor, link } = await mount();
-    popover.trigger = "click hover";
+    popover.trigger = "hover";
     const mouse = (type: string) =>
       anchor.dispatchEvent(new PointerEvent(type, { pointerType: "mouse" }));
     mouse("pointerenter");
@@ -110,6 +110,34 @@ describe("hac-popover", () => {
     await popover.updateComplete;
     expect(popover.open).toBe(true);
     expect(fired).toEqual(["show", "after-show", "hide"]);
+  });
+
+  // Parents like a picker react differently to Escape than to a press outside
+  it("tells why it closed", async () => {
+    const { popover, anchor, outside } = await mount();
+    const reasons: string[] = [];
+    popover.addEventListener("hac-popover-after-hide", (ev) =>
+      reasons.push(ev.detail.reason)
+    );
+    const closeWith = async (close: () => void) => {
+      anchor.click();
+      await popover.updateComplete;
+      close();
+      await popover.updateComplete;
+    };
+
+    await closeWith(() => anchor.click());
+    await closeWith(pressEscape);
+    await closeWith(() =>
+      outside.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }))
+    );
+    await closeWith(() => popover.hide());
+    expect(reasons).toEqual([
+      "anchor-click",
+      "escape-key",
+      "click-outside",
+      "programmatic",
+    ]);
   });
 
   it("finds an anchor rendered after the popover", async () => {

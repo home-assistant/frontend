@@ -3,7 +3,7 @@ import { css, type PropertyValues } from "lit";
 import { property } from "lit/decorators.js";
 import { containsComposed, deepActiveElement } from "../../utils/element/focus";
 import { listen } from "../../utils/element/listen";
-import { PopupBase } from "../../utils/popup/popup-base";
+import { PopupBase, type PopupHideDetail } from "../../utils/popup/popup-base";
 import { TAG_NAME } from "./info";
 
 /**
@@ -28,14 +28,22 @@ import { TAG_NAME } from "./info";
  *
  * @fires hac-popover-show - The popover is about to open. Cancelable.
  * @fires hac-popover-after-show - The popover opened.
- * @fires hac-popover-hide - The popover is about to close. Cancelable.
- * @fires hac-popover-after-hide - The popover closed.
+ * @fires hac-popover-hide - The popover is about to close. Cancelable. `detail.reason` says why.
+ * @fires hac-popover-after-hide - The popover closed. `detail.reason` says why.
  */
 export class HacPopover extends PopupBase {
-  /** What opens the popover: `click`, `hover` (mouse only) or `manual`, space separated. */
-  @property() public trigger = "click";
+  /**
+   * What opens the popover. `hover` also opens it while a mouse rests on the
+   * anchor; a click still works, for touch and keyboard. `manual` leaves it to
+   * `show()`, `hide()` and `open`.
+   */
+  @property() public trigger: "click" | "hover" | "manual" = "click";
 
-  /** Preferred placement relative to the anchor. */
+  /**
+   * Preferred placement relative to the anchor: `top`, `right`, `bottom` or
+   * `left`, optionally followed by `-start` or `-end`. Flips to the other
+   * side when there is no room.
+   */
   @property({ reflect: true }) public placement: Placement = "bottom-start";
 
   protected readonly eventPrefix = TAG_NAME;
@@ -87,7 +95,7 @@ export class HacPopover extends PopupBase {
 
   protected handleEscape(): void {
     const focusInside = this._focusInside();
-    this.open = false;
+    this.close("escape-key");
     if (focusInside) {
       this.anchor?.focus();
     }
@@ -101,17 +109,17 @@ export class HacPopover extends PopupBase {
     );
   }
 
-  private _hasTrigger(trigger: string): boolean {
-    return this.trigger.split(/\s+/).includes(trigger);
+  private _opensOnClick(): boolean {
+    return this.trigger !== "manual";
   }
 
   private _handleClick = (): void => {
-    if (!this._hasTrigger("click")) {
+    if (!this._opensOnClick()) {
       return;
     }
     clearTimeout(this._timer);
     if (this.open && this._pinned) {
-      this.open = false;
+      this.close("anchor-click");
       return;
     }
     this._pinned = true;
@@ -119,7 +127,7 @@ export class HacPopover extends PopupBase {
   };
 
   private _handleEnter = (ev: PointerEvent): void => {
-    if (ev.pointerType !== "mouse" || !this._hasTrigger("hover")) {
+    if (ev.pointerType !== "mouse" || this.trigger !== "hover") {
       return;
     }
     clearTimeout(this._timer);
@@ -133,7 +141,7 @@ export class HacPopover extends PopupBase {
   private _handleLeave = (ev: PointerEvent): void => {
     if (
       ev.pointerType !== "mouse" ||
-      !this._hasTrigger("hover") ||
+      this.trigger !== "hover" ||
       this._pinned
     ) {
       return;
@@ -142,7 +150,7 @@ export class HacPopover extends PopupBase {
     this._timer = window.setTimeout(() => {
       // Keyboard users may have moved into the content; focusout closes it
       if (!this._focusInside()) {
-        this.open = false;
+        this.close("mouse-leave");
       }
     }, 150);
   };
@@ -157,7 +165,7 @@ export class HacPopover extends PopupBase {
       : false;
     const insidePopover = containsComposed(this, next);
     if (!insideAnchor && !insidePopover) {
-      this.open = false;
+      this.close("focus-out");
     }
   };
 
@@ -223,7 +231,7 @@ declare global {
   interface HTMLElementEventMap {
     "hac-popover-show": CustomEvent<null>;
     "hac-popover-after-show": CustomEvent<null>;
-    "hac-popover-hide": CustomEvent<null>;
-    "hac-popover-after-hide": CustomEvent<null>;
+    "hac-popover-hide": CustomEvent<PopupHideDetail>;
+    "hac-popover-after-hide": CustomEvent<PopupHideDetail>;
   }
 }

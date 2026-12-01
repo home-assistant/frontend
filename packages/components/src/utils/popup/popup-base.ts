@@ -30,6 +30,22 @@ const openPopups: PopupBase[] = [];
 
 const VIEWPORT_PADDING = 8;
 
+/**
+ * Why a popup closed. `programmatic` covers `hide()`, setting `open`,
+ * `disabled` and the anchor going away.
+ */
+export type PopupHideReason =
+  | "anchor-click"
+  | "click-outside"
+  | "escape-key"
+  | "focus-out"
+  | "mouse-leave"
+  | "programmatic";
+
+export interface PopupHideDetail {
+  reason: PopupHideReason;
+}
+
 const SIDES = ["top", "right", "bottom", "left"] as const;
 
 // Distance to keep from each viewport edge: the padding plus the safe area,
@@ -61,7 +77,11 @@ export abstract class PopupBase extends LitElement {
   /** Whether the popup is shown. */
   @property({ type: Boolean, reflect: true }) public open = false;
 
-  /** Preferred placement relative to the anchor. */
+  /**
+   * Preferred placement relative to the anchor: `top`, `right`, `bottom` or
+   * `left`, optionally followed by `-start` or `-end`. Flips to the other
+   * side when there is no room.
+   */
   @property({ reflect: true }) public placement: Placement = "top";
 
   /** Distance from the anchor in pixels. */
@@ -83,6 +103,8 @@ export abstract class PopupBase extends LitElement {
   // Whether the body is shown. `open` can briefly differ while a show or hide
   // event is being cancelled.
   private _shown = false;
+
+  private _hideReason?: PopupHideReason;
 
   private _detachAnchor: (() => void)[] = [];
 
@@ -150,9 +172,17 @@ export abstract class PopupBase extends LitElement {
     // Implemented by subclasses
   }
 
+  /** Closes the popup and passes the reason to the hide events. */
+  protected close(reason: PopupHideReason): void {
+    if (this.open) {
+      this._hideReason = reason;
+      this.open = false;
+    }
+  }
+
   /** Closes the popup on Escape. Subclasses may also move focus. */
   protected handleEscape(): void {
-    this.open = false;
+    this.close("escape-key");
   }
 
   protected renderBody(): TemplateResult {
@@ -198,6 +228,8 @@ export abstract class PopupBase extends LitElement {
   // Runs a show or hide when `open` and the shown state differ. A cancelled
   // event resets `open`, which then matches again and runs nothing.
   private _syncOpen(): void {
+    const reason = this._hideReason ?? "programmatic";
+    this._hideReason = undefined;
     if (this.open === this._shown) {
       return;
     }
@@ -213,12 +245,13 @@ export abstract class PopupBase extends LitElement {
       this._fire("after-show");
       return;
     }
-    if (!this._fire("hide", true)) {
+    const detail: PopupHideDetail = { reason };
+    if (!this._fire("hide", true, detail)) {
       this.open = true;
       return;
     }
     this._teardownOpen();
-    this._fire("after-hide");
+    this._fire("after-hide", false, detail);
   }
 
   private _showBody(): void {
@@ -320,15 +353,20 @@ export abstract class PopupBase extends LitElement {
     if (path.includes(this) || (this.anchor && path.includes(this.anchor))) {
       return;
     }
-    this.open = false;
+    this.close("click-outside");
   };
 
-  private _fire(type: string, cancelable = false): boolean {
+  private _fire(
+    type: string,
+    cancelable = false,
+    detail: PopupHideDetail | null = null
+  ): boolean {
     return this.dispatchEvent(
       new CustomEvent(`${this.eventPrefix}-${type}`, {
         bubbles: true,
         composed: true,
         cancelable,
+        detail,
       })
     );
   }
