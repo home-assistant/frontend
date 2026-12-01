@@ -54,15 +54,25 @@ export class HaFilterBlueprints extends LitElement {
   @consume({ context: apiContext, subscribe: true })
   private _api!: ContextType<typeof apiContext>;
 
+  // The latest states, which the lookup of the items without a blueprint reads
+  private _states?: ContextType<typeof statesContext>;
+
   // Only a state being added or removed can change the items without a
-  // blueprint, so plain state updates keep the previous set and don't rerender
+  // blueprint, so plain state updates keep the previous set and don't rerender.
+  // Without "No blueprint" nothing needs the set, so state updates skip it.
   @state()
   @consume({ context: statesContext, subscribe: true })
   @transform<ContextType<typeof statesContext>, Set<string>>({
     transformer: function (this: HaFilterBlueprints, states) {
+      this._states = states;
+      if (!states || !listFilterValue(this.value)?.none) {
+        return undefined;
+      }
       const ids = new Set(Object.keys(states));
       return deepEqual(ids, this._stateIds) ? this._stateIds : ids;
     },
+    // Ticking "No blueprint" starts the set
+    watch: ["value"],
   })
   private _stateIds?: Set<string>;
 
@@ -331,7 +341,7 @@ export class HaFilterBlueprints extends LitElement {
   ): Promise<string[]> {
     // Only items of this type count, so another entity being added or removed
     // doesn't look them all up again
-    const itemIds = this._itemIds(this._stateIds, type);
+    const itemIds = this._itemIds(this._states, type);
     const cached = this._withoutBlueprint;
     if (cached?.type === type && deepEqual(cached.itemIds, itemIds)) {
       return cached.items;
@@ -363,8 +373,11 @@ export class HaFilterBlueprints extends LitElement {
 
   // The ids of the automations or the scripts
   private _itemIds = memoizeOne(
-    (stateIds: Set<string> | undefined, type: "automation" | "script") =>
-      [...(stateIds ?? [])]
+    (
+      states: ContextType<typeof statesContext> | undefined,
+      type: "automation" | "script"
+    ) =>
+      Object.keys(states ?? {})
         .filter((entityId) => computeDomain(entityId) === type)
         .sort()
   );

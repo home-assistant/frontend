@@ -202,20 +202,6 @@ export const listFilterEventValue = (
   return value;
 };
 
-/** Whether a filter value has anything selected, so it filters the list. */
-export const hasFilterSelection = (value: DataTableFiltersValue): boolean => {
-  if (!value) {
-    return false;
-  }
-  if (Array.isArray(value)) {
-    return value.length > 0;
-  }
-  // The mode only applies to a selection, on its own it filters nothing
-  return Object.entries(value).some(([key, val]) =>
-    key === "exclude" ? false : Array.isArray(val) ? val.length > 0 : !!val
-  );
-};
-
 /**
  * Whether two list filter values filter the same items in the same mode. A
  * filter keeps its value as an object but can send it as a plain list, which
@@ -231,6 +217,20 @@ export const sameListFilterValue = (
     deepEqual(valueA?.ids ?? [], valueB?.ids ?? []) &&
     !!valueA?.none === !!valueB?.none &&
     !!valueA?.exclude === !!valueB?.exclude
+  );
+};
+
+/** Whether a filter value has anything selected, so it filters the list. */
+export const hasFilterSelection = (value: DataTableFiltersValue): boolean => {
+  if (!value) {
+    return false;
+  }
+  if (Array.isArray(value)) {
+    return value.length > 0;
+  }
+  // The mode only applies to a selection, on its own it filters nothing
+  return Object.entries(value).some(([key, val]) =>
+    key === "exclude" ? false : Array.isArray(val) ? val.length > 0 : !!val
   );
 };
 
