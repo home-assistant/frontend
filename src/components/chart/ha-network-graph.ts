@@ -39,6 +39,7 @@ export interface NetworkNode {
     show?: boolean;
     fontWeight?: "normal" | "bold";
     fontSize?: number;
+    distance?: number;
   };
   /**
    * False for a node that does not get the dark border of a clicked node
