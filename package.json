@@ -105,7 +105,7 @@
     "intl-messageformat": "12.2.1",
     "js-yaml": "5.5.0",
     "leaflet": "1.9.4",
-    "leaflet.markercluster": "1.5.3",
+    "leaflet.markercluster": "2.0.0",
     "lit": "3.3.3",
     "lit-html": "3.3.3",
     "maplibre-gl": "6.20.0",
