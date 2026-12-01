@@ -129,6 +129,13 @@ const pad = (value: number) => value.toString().padStart(2, "0");
 // Seconds are kept as they are, so a time is matched on hours and minutes
 const timeKey = (time: TimeParts) => `${time.hours}:${time.minutes}`;
 
+// The same time can be sent more than once, and each report confirms one
+const withoutOne = (keys: string[], key: string) => {
+  const index = keys.indexOf(key);
+
+  return index === -1 ? keys : keys.toSpliced(index, 1);
+};
+
 const MINUTE_OPTIONS: SelectOption[] = Array.from({ length: 60 }, (_, i) => ({
   value: i.toString(),
   label: pad(i),
@@ -238,7 +245,7 @@ class HuiTimeSetCardFeature extends LitElement implements LovelaceCardFeature {
       key !== timeKey(this._selection.time) &&
       this._unconfirmed.includes(key)
     ) {
-      this._unconfirmed = this._unconfirmed.filter((sent) => sent !== key);
+      this._unconfirmed = withoutOne(this._unconfirmed, key);
 
       return;
     }
@@ -365,7 +372,7 @@ class HuiTimeSetCardFeature extends LitElement implements LovelaceCardFeature {
         await setTimeValue(this._api.callService, stateObj.entity_id, value);
       }
     } catch {
-      this._unconfirmed = this._unconfirmed.filter((sent) => sent !== key);
+      this._unconfirmed = withoutOne(this._unconfirmed, key);
 
       // When the newest selection fails, show the entity's time again
       if (
