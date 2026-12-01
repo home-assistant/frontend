@@ -487,14 +487,18 @@ const getStatistics = (
       const state = entityState ? Number(entityState.state) : 1;
 
       // Each period's share is picked from the entity ID, so a meter's bars
-      // are the same on every load
+      // are the same on every load. The cap grows with the period's length,
+      // so a day's bar adds up to about 24 hours' worth.
       statistics[id] = hasSum(entityState)
         ? generateSumStatistics(
             start,
             end,
             period,
             state,
-            state * (state > 80 ? 0.01 : 0.05),
+            (periodStart, periodEnd) =>
+              state *
+              (state > 80 ? 0.01 : 0.05) *
+              ((periodEnd.getTime() - periodStart.getTime()) / 3600000),
             (periodStart) => hashFraction(`${id}:${periodStart.getTime()}`)
           )
         : generateMeanStatistics(
