@@ -44,7 +44,7 @@ class HuiUpdateEntityRow extends LitElement implements LovelaceRow {
     }
 
     return html`
-      <hui-generic-entity-row .hass=${this.hass} .config=${this._config}>
+      <hui-generic-entity-row .stateObj=${stateObj} .config=${this._config}>
         ${computeUpdateStateDisplay(
           stateObj,
           this.hass.localize,
