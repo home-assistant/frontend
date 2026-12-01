@@ -577,9 +577,6 @@ importers:
       '@types/sortablejs':
         specifier: 1.15.9
         version: 1.15.9
-      '@types/tar':
-        specifier: 7.0.87
-        version: 7.0.87
       '@typescript/native':
         specifier: npm:typescript@7.0.2
         version: typescript@7.0.2
@@ -3567,10 +3564,6 @@ packages:
 
   '@types/tapable@2.3.0':
     resolution: {integrity: sha512-oMnbAXeVo+KUnje3hzdORXUbfnzTfqD0H92mLl19NE5hFqH9Q4ktq+xehNSxcNeeLm1COopYwa0zeP6Iz+oIXg==}
-
-  '@types/tar@7.0.87':
-    resolution: {integrity: sha512-3IxNBV8LeY5oi2ZFpvAhOtW1+mHswkzM7BuisVrwJgPv67GBO2rkLPQlEKtzfHuLdhDDczhkCZeT+RuizMay4A==}
-    deprecated: This is a stub types definition. tar provides its own type definitions, so you do not need this installed.
 
   '@types/trusted-types@2.0.7':
     resolution: {integrity: sha512-ScaPdn1dQczgbl0QFTeTOmVHFULt394XJgOQNoyVhZ6r2vLnMLJfBPd53SB52T/3G36VI1/g2MZaX0cwDuXsfw==}
@@ -11518,10 +11511,6 @@ snapshots:
   '@types/tapable@2.3.0':
     dependencies:
       tapable: 2.3.3
-
-  '@types/tar@7.0.87':
-    dependencies:
-      tar: 8.0.2
 
   '@types/trusted-types@2.0.7': {}
 
