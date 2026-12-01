@@ -17,11 +17,17 @@ import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import { storage } from "../../common/decorators/storage";
 import { deepActiveElement } from "../../common/dom/deep-active-element";
 import { fireEvent, type HASSDomEvent } from "../../common/dom/fire_event";
+import {
+  cancelEnteringFullscreen,
+  isEnteringFullscreen,
+  startEnteringFullscreen,
+} from "../../common/dom/entering-fullscreen";
 import { ctrlOrCmdLabel } from "../../common/keyboard/ctrl-or-cmd";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import { nextRender } from "../../common/util/render-status";
 import type { CameraCapabilities, CameraEntity } from "../../data/camera";
 import type { CameraStreamStatus } from "../../data/camera-streams";
+import { isExternal } from "../../data/external";
 import {
   showCameraStreamInfoDialog,
   type CameraStreamInfo,
@@ -142,6 +148,10 @@ export class HaCameraPlayer extends LitElement {
   // full screen player
   @state() private _paused = false;
 
+  // Playing when its button entered full screen, so a pause meanwhile is the
+  // companion app's
+  private _playingBeforeFullscreen = false;
+
   @query("ha-camera-stream") private _stream?: HaCameraStream;
 
   @query(".player") private _player?: HTMLElement;
@@ -205,7 +215,7 @@ export class HaCameraPlayer extends LitElement {
 
   public connectedCallback() {
     super.connectedCallback();
-    document.addEventListener("visibilitychange", this._requestWakeLock);
+    document.addEventListener("visibilitychange", this._visibilityChanged);
     // The first update requests it, once keep-awake is set
     if (this.hasUpdated) {
       this._requestWakeLock();
@@ -225,7 +235,7 @@ export class HaCameraPlayer extends LitElement {
 
   public disconnectedCallback() {
     super.disconnectedCallback();
-    document.removeEventListener("visibilitychange", this._requestWakeLock);
+    document.removeEventListener("visibilitychange", this._visibilityChanged);
     this._releaseWakeLock();
     document.removeEventListener("fullscreenchange", this._fullscreenChanged);
     document.removeEventListener(
@@ -503,6 +513,11 @@ export class HaCameraPlayer extends LitElement {
     </div>`;
   }
 
+  private _visibilityChanged = () => {
+    this._requestWakeLock();
+    this._resumeAfterEnteringFullscreen();
+  };
+
   /**
    * Browsers release the lock when the page is hidden, so it is requested
    * again whenever the page shows.
@@ -740,6 +755,7 @@ export class HaCameraPlayer extends LitElement {
     this._paused = Boolean(
       video?.paused && (video.srcObject || video.currentSrc)
     );
+    this._resumeAfterEnteringFullscreen();
   };
 
   private _toggleMute() {
@@ -791,15 +807,26 @@ export class HaCameraPlayer extends LitElement {
       ("webkitFullscreenElement" in document
         ? (document.webkitFullscreenElement as Element | null)
         : null);
-    const fullscreen = Boolean(
+    this._fullscreen = Boolean(
       this._player && fullscreenElement === this._player
     );
-    if (fullscreen !== this._fullscreen) {
-      this._fullscreen = fullscreen;
-      // The size changes, so the zoomed in area would be off
-      this._zoom = ZOOM_PAN_IDENTITY;
-    }
+    this._resumeAfterEnteringFullscreen();
   };
+
+  // The companion apps pause the video while entering full screen
+  private _resumeAfterEnteringFullscreen() {
+    if (
+      isExternal &&
+      this._playingBeforeFullscreen &&
+      this._paused &&
+      document.visibilityState === "visible" &&
+      isEnteringFullscreen()
+    ) {
+      // Only once, so a pause in the iPhone's own full screen controls stays
+      this._playingBeforeFullscreen = false;
+      this._ensurePlaying();
+    }
+  }
 
   private async _toggleFullscreen() {
     const player = this._player;
@@ -815,6 +842,10 @@ export class HaCameraPlayer extends LitElement {
         }
         return;
       }
+      this._playingBeforeFullscreen = Boolean(
+        this._video && !this._video.paused
+      );
+      startEnteringFullscreen();
       if (player.requestFullscreen) {
         await player.requestFullscreen();
       } else if ("webkitRequestFullscreen" in player) {
@@ -828,6 +859,7 @@ export class HaCameraPlayer extends LitElement {
       }
     } catch (_err: unknown) {
       // Denied by the browser
+      cancelEnteringFullscreen();
     }
   }
 

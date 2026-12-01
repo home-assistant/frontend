@@ -8,6 +8,10 @@ import { styleMap } from "lit/directives/style-map";
 import { consume } from "../common/decorators/consume";
 import { consumeLocalize } from "../common/decorators/consume-context-entry";
 import { fireEvent } from "../common/dom/fire_event";
+import {
+  claimFullscreenEnterHide,
+  FULLSCREEN_ENTER_TIME,
+} from "../common/dom/entering-fullscreen";
 import type { LocalizeFunc } from "../common/translations/localize";
 import {
   addWebRtcCandidate,
@@ -242,16 +246,19 @@ export class HaWebRtcPlayer extends LitElement {
       return;
     }
     if (document.hidden) {
-      if (isExternal) {
+      if (isExternal && !claimFullscreenEnterHide(this)) {
         // The companion apps pause JavaScript timers while in the background,
         // so a delayed clean up would not run until the app is opened again
         this._cleanUp();
         return;
       }
-      this._hiddenCleanupTimeout = window.setTimeout(() => {
-        this._hiddenCleanupTimeout = undefined;
-        this._cleanUp();
-      }, HIDDEN_CLEANUP_DELAY);
+      this._hiddenCleanupTimeout = window.setTimeout(
+        () => {
+          this._hiddenCleanupTimeout = undefined;
+          this._cleanUp();
+        },
+        isExternal ? FULLSCREEN_ENTER_TIME : HIDDEN_CLEANUP_DELAY
+      );
     } else if (this._hiddenCleanupTimeout) {
       // stream was not cleaned up yet, just cancel the cleanup
       clearTimeout(this._hiddenCleanupTimeout);
