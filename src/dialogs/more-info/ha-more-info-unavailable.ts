@@ -266,7 +266,9 @@ export class HaMoreInfoUnavailable extends LitElement {
     const localize = this._i18n.localize;
     const key = "ui.dialogs.more_info_control.unavailable.details";
     const reason =
-      configEntry?.reason && ERROR_STATES.includes(configEntry.state)
+      this._isAdmin &&
+      configEntry?.reason &&
+      ERROR_STATES.includes(configEntry.state)
         ? renderConfigEntryError(this._i18n, configEntry)
         : undefined;
     const since = this._lastKnown?.until ?? this.stateObj?.last_changed;
