@@ -26,7 +26,6 @@ import {
   getConflictingDays,
   isScheduleBlockData,
   normalizeScheduleBlock,
-  normalizeScheduleTime,
   timeToMinutes,
 } from "../../../../data/schedule";
 import type { ValueChangedEvent } from "../../../../types";
@@ -272,12 +271,15 @@ export class HaScheduleBlockEditor extends LitElement {
     this._to = this._inputTime(ev.detail.value);
   }
 
-  /** Drop the seconds the time input adds, keeping invalid input to show. */
+  /**
+   * The user changed this time, so drop its seconds, which the input keeps
+   * but does not show. Invalid input stays, to show it.
+   */
   private _inputTime(value?: string): string {
     if (!value) {
       return "";
     }
-    return isValidTime(value) ? normalizeScheduleTime(value) : value;
+    return isValidTime(value) ? value.split(":").slice(0, 2).join(":") : value;
   }
 
   private _daysChanged(ev: ValueChangedEvent<ScheduleWeekday[]>) {
@@ -288,12 +290,13 @@ export class HaScheduleBlockEditor extends LitElement {
   private _dataChanged(ev: CustomEvent<{ value: unknown; isValid: boolean }>) {
     ev.stopPropagation();
     const { value, isValid } = ev.detail;
-    if (!isValid || (value != null && !isScheduleBlockData(value))) {
+    // An empty editor has no value, while `null` or `~` would clear the data.
+    if (!isValid || (value !== undefined && !isScheduleBlockData(value))) {
       this._dataValid = false;
       return;
     }
     this._dataValid = true;
-    this._data = value ?? undefined;
+    this._data = value;
   }
 
   private _expandedWillChange(

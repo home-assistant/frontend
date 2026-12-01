@@ -576,6 +576,13 @@ export class HaScheduleTimeline extends LitElement {
       this._select({ day: drag.day, index });
       return;
     }
+    // A block held against a neighbor or the end of the day did not change.
+    if (
+      drag.range.start === drag.initial.start &&
+      drag.range.end === drag.initial.end
+    ) {
+      return;
+    }
     const value = upsertScheduleBlock(
       this.value,
       drag.day,
@@ -637,6 +644,10 @@ export class HaScheduleTimeline extends LitElement {
   private _blockKeyDown(
     ev: KeyboardEvent & HASSDomCurrentTargetEvent<HTMLElement>
   ): void {
+    // Shortcuts like Alt+Left are left to the browser. Shift resizes.
+    if (ev.altKey || ev.ctrlKey || ev.metaKey) {
+      return;
+    }
     if (this.readonly) {
       if (ev.key === "Enter" || ev.key === " ") {
         ev.preventDefault();
