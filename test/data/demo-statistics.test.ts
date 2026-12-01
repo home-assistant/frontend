@@ -32,6 +32,15 @@ const setup = () => {
       },
     },
     {
+      entity_id: "sensor.grid_power",
+      state: "500",
+      attributes: {
+        friendly_name: "Grid power",
+        state_class: "measurement",
+        unit_of_measurement: "W",
+      },
+    },
+    {
       entity_id: "sensor.download_speed",
       state: "0",
       attributes: {
@@ -83,6 +92,34 @@ describe("demo statistics", () => {
     expect(new Set(means).size).toBeGreaterThan(1);
     means.forEach(expectAroundTwelve);
     expect(await hourlyTemperatures()).toEqual(temperatures);
+  });
+
+  it("gives power in kW when kW is asked for, as the energy dashboard does", async () => {
+    const hass = setup();
+
+    const meansIn = async (units?: { power: "kW" }) =>
+      (
+        await hass.callWS<Statistics>({
+          type: "recorder/statistics_during_period",
+          statistic_ids: ["sensor.grid_power"],
+          start_time: "2026-11-25T00:00:00Z",
+          end_time: "2026-11-26T00:00:00Z",
+          period: "hour",
+          units,
+        })
+      )["sensor.grid_power"].map(({ mean }) => mean ?? NaN);
+
+    const watts = await meansIn();
+    const kilowatts = await meansIn({ power: "kW" });
+
+    // Drifting by up to 5% around 500 W
+    watts.forEach((mean) => {
+      expect(mean).toBeGreaterThanOrEqual(475);
+      expect(mean).toBeLessThanOrEqual(525);
+    });
+    kilowatts.forEach((mean, index) =>
+      expect(mean).toBeCloseTo(watts[index] / 1000)
+    );
   });
 
   it("keeps a reading at 0 from drifting below 0", async () => {

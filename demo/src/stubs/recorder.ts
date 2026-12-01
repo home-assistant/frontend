@@ -22,6 +22,7 @@ import type {
   Statistic,
   Statistics,
   StatisticsMetaData,
+  StatisticsUnitConfiguration,
   StatisticValue,
 } from "../../../src/data/recorder";
 import { StatisticMeanType } from "../../../src/data/recorder";
@@ -60,28 +61,35 @@ const getNextDate = (
 
 // The mean of each period drifts around the entity's state, as its history
 // does, and the same on every load. Longer periods span more of the drift.
+// The values drift in the entity's unit, then are multiplied by factor to give
+// them in the unit asked for.
 const generateMeanStatistics = (
   id: string,
   start: Date,
   end: Date,
   period: "5minute" | "hour" | "day" | "month" = "hour",
-  value: number
+  value: number,
+  factor = 1
 ): StatisticValue[] => {
   const statistics: StatisticValue[] = [];
 
   const spread =
-    driftScale(value) * (period === "5minute" || period === "hour" ? 0.2 : 0.8);
+    driftScale(value) *
+    (period === "5minute" || period === "hour" ? 0.2 : 0.8) *
+    factor;
 
   let currentDate = getFirstDate(start, period);
   const now = new Date();
   while (end > currentDate && currentDate < now) {
     const nextDate = getNextDate(currentDate, period);
 
-    const mean = driftedValue(
-      id,
-      (currentDate.getTime() + nextDate.getTime()) / 2,
-      value
-    );
+    const mean =
+      driftedValue(
+        id,
+        (currentDate.getTime() + nextDate.getTime()) / 2,
+        value
+      ) * factor;
+
     statistics.push({
       start: currentDate.getTime(),
       end: nextDate.getTime(),
@@ -408,12 +416,32 @@ const hasSum = (stateObj: HassEntity | undefined): boolean =>
   stateObj?.attributes.state_class === "total" ||
   stateObj?.attributes.state_class === "total_increasing";
 
+// Like Core, statistics are given in the unit asked for, such as power in kW
+// for the energy dashboard while the demo's power sensors are in W
+const unitFactor = (
+  stateObj: HassEntity | undefined,
+  units?: StatisticsUnitConfiguration
+): number => {
+  const unit = stateObj?.attributes.unit_of_measurement;
+
+  if (unit === "W" && units?.power === "kW") {
+    return 1 / 1000;
+  }
+
+  if (unit === "kW" && units?.power === "W") {
+    return 1000;
+  }
+
+  return 1;
+};
+
 const getStatistics = (
   hass: MockHomeAssistant,
   statisticIds: string[],
   start: Date,
   end: Date,
-  period: "5minute" | "hour" | "day" | "month"
+  period: "5minute" | "hour" | "day" | "month",
+  units?: StatisticsUnitConfiguration
 ): Statistics => {
   const statistics: Record<string, StatisticValue[]> = {};
   const cache: Record<string, StatisticValue[]> = {};
@@ -469,7 +497,14 @@ const getStatistics = (
             state * (state > 80 ? 0.01 : 0.05),
             (periodStart) => hashFraction(`${id}:${periodStart.getTime()}`)
           )
-        : generateMeanStatistics(id, start, end, period, state);
+        : generateMeanStatistics(
+            id,
+            start,
+            end,
+            period,
+            state,
+            unitFactor(entityState, units)
+          );
     }
   });
 
@@ -504,6 +539,7 @@ interface StatisticDuringPeriodMessage {
     first_weekday?: keyof typeof WEEK_STARTS;
   };
   rolling_window?: { duration: HaDurationData; offset?: HaDurationData };
+  units?: StatisticsUnitConfiguration;
 }
 
 // The start and end of the period of recorder/statistic_during_period, as
@@ -620,14 +656,18 @@ export const mockRecorder = (mockHass: MockHomeAssistant) => {
 
   mockHass.mockWS(
     "recorder/statistics_during_period",
-    ({ statistic_ids, start_time, end_time, period }, hass): Statistics =>
+    (
+      { statistic_ids, start_time, end_time, period, units },
+      hass
+    ): Statistics =>
       // Calendar buckets follow the server timezone, independent of the browser.
       getStatistics(
         hass,
         statistic_ids,
         new TZDate(start_time, hass.config.time_zone),
         new TZDate(end_time ?? Date.now(), hass.config.time_zone),
-        period
+        period,
+        units
       )
   );
 
@@ -670,7 +710,14 @@ export const mockRecorder = (mockHass: MockHomeAssistant) => {
       const values = days
         .flatMap(
           (day) =>
-            getStatistics(hass, [id], day, addDays(day, 1), "hour")[id] ?? []
+            getStatistics(
+              hass,
+              [id],
+              day,
+              addDays(day, 1),
+              "hour",
+              message.units
+            )[id] ?? []
         )
         .filter(
           (value) =>
