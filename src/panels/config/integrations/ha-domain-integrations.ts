@@ -302,7 +302,6 @@ export class HaDomainIntegrations extends LitElement {
     flows.forEach((flow) => {
       groups.set(flow.handler, [...(groups.get(flow.handler) || []), flow]);
     });
-    // Grouping a single integration would only add a click
     if (groups.size === 1) {
       return flows.map((flow) => this._renderFlow(flow));
     }
