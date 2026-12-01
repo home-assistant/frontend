@@ -242,6 +242,17 @@ class HaMarkdownElement extends ReactiveElement {
   // The content is in a shadow root, so the browser can't scroll to a `#` link
   // in it, and the app would navigate to it instead
   private _handleAnchorClick = (ev: MouseEvent) => {
+    // Leave opening the link in a new tab or window to the browser
+    if (
+      ev.defaultPrevented ||
+      ev.button !== 0 ||
+      ev.metaKey ||
+      ev.ctrlKey ||
+      ev.shiftKey
+    ) {
+      return;
+    }
+
     const href = ev
       .composedPath()
       .find((node) => node instanceof HTMLAnchorElement)
@@ -262,6 +273,16 @@ class HaMarkdownElement extends ReactiveElement {
     if (target) {
       ev.preventDefault();
       target.scrollIntoView({ block: "start" });
+
+      // Move focus there too, like the browser does, so Tab carries on from
+      // the target. -1 makes a heading focusable without adding it to Tab.
+      if (target instanceof HTMLElement) {
+        if (!target.hasAttribute("tabindex") && target.tabIndex < 0) {
+          target.tabIndex = -1;
+        }
+
+        target.focus({ preventScroll: true });
+      }
     }
   };
 
