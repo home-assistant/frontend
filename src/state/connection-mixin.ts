@@ -422,7 +422,9 @@ export const connectionMixin = <T extends Constructor<HassBaseEl>>(
       // fetchAndScheduleBrandsAccessToken retries internally. If the token
       // changed, re-render so any brand <img> elements that rendered against a
       // different (or missing) token recompute their src and re-fetch.
-      const changed = await fetchAndScheduleBrandsAccessToken(this.hass!);
+      const changed = await fetchAndScheduleBrandsAccessToken(
+        this.hass!.callWS
+      );
       if (changed) {
         this._updateHass({});
       }
