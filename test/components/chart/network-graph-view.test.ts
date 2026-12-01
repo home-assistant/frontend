@@ -212,6 +212,23 @@ describe("selectedNodeRoam in a tree layout", () => {
     );
   });
 
+  it("keeps the label clear of children that do not all fit", () => {
+    const roam = selectedNodeRoam(
+      treeView,
+      { x: 100, y: 300 },
+      [
+        { x: 300, y: -700, size: 30 },
+        { x: 300, y: 300, size: 30 },
+        { x: 300, y: 1300, size: 30 },
+      ],
+      200
+    );
+    // The label, the spacing and half the child
+    expect(applyRoamX(300, roam!) - applyRoamX(100, roam!)).toBeCloseTo(
+      200 + 8 + 15
+    );
+  });
+
   it("moves the node left for its label on a narrow view", () => {
     const children = [{ x: 120, y: 300, size: 10 }];
     expect(
@@ -253,6 +270,14 @@ describe("selectedNodeRoam in a tree layout", () => {
       { x: 300, y: 310, size: 4 },
     ]);
     expect(roam?.zoom).toBeCloseTo(24 / 10);
+  });
+
+  it("gives room to children that are less than a pixel apart", () => {
+    const roam = selectedNodeRoam(treeView, { x: 100, y: 300 }, [
+      { x: 300, y: 300, size: 20 },
+      { x: 300, y: 300.4, size: 20 },
+    ]);
+    expect(roam?.zoom).toBeCloseTo(28 / 0.4);
   });
 
   it("skips children folded onto each other", () => {
@@ -297,6 +322,23 @@ describe("fitRoam", () => {
     expect(roam?.zoom).toBeCloseTo(0.5);
     expect(applyRoamX(0, roam!)).toBeCloseTo(72);
     expect(applyRoamX(976, roam!)).toBeCloseTo(800 - TREE_LABEL_ROOM);
+  });
+
+  it("shrinks the margins on a narrow view", () => {
+    const view = { ...treeView, width: 320 };
+    const roam = fitRoam(view, { left: 0, top: 0, right: 1000, bottom: 100 });
+    // Half the width is left for the tree, the rest for the margins
+    expect(roam?.zoom).toBeCloseTo(160 / 1000);
+    expect(applyRoamX(0, roam!)).toBeCloseTo((160 * 72) / (72 + 240));
+    expect(320 - applyRoamX(1000, roam!)).toBeCloseTo((160 * 240) / (72 + 240));
+  });
+
+  it("centers a force layout on a narrow view", () => {
+    const roam = fitRoam(
+      { ...forceView, width: 200 },
+      { left: 0, top: 0, right: 1000, bottom: 100 }
+    );
+    expect(applyRoamX(500, roam!)).toBeCloseTo(100);
   });
 
   it("is undefined when the bounds fit already", () => {

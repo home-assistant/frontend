@@ -11,6 +11,7 @@ import type {
 import { mdiFormatTextVariant, mdiGoogleCirclesGroup } from "@mdi/js";
 import memoizeOne from "memoize-one";
 import { consume } from "../../common/decorators/consume";
+import type { HASSDomEvent } from "../../common/dom/fire_event";
 import { fireEvent } from "../../common/dom/fire_event";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import type { LocalizeFunc } from "../../common/translations/localize";
@@ -162,6 +163,7 @@ export class HaNetworkGraph extends LitElement {
   /**
    * Distance in pixels from the center of a node within which a click next to
    * it still clicks the node, so small nodes are easier to hit. 0 is off.
+   * Such a click fires a `chart-click` with only `dataType` and `data.id`.
    */
   @property({ attribute: false }) public nodeClickRadius = 0;
 
@@ -223,9 +225,14 @@ export class HaNetworkGraph extends LitElement {
 
   private _followedChart?: EChartsType;
 
+  private _cancelSettledHide?: () => void;
+
   private _selectAnimationFrame?: number;
 
   private _stopWaitingForLayout?: () => void;
+
+  // From a switch between the tree and the force layout until its nodes moved
+  private _layoutSwitching = false;
 
   // How the force layout first showed its nodes, which the view goes back to
   // after the tree layout
@@ -269,7 +276,7 @@ export class HaNetworkGraph extends LitElement {
       if (this.treeLayout) {
         // The force layout comes back from here
         this._saveNodePositions();
-      } else if (!this._reducedMotion) {
+      } else if (!this._reducedMotion && this._baseChart) {
         this._settlingLayout = true;
       }
     }
@@ -311,6 +318,7 @@ export class HaNetworkGraph extends LitElement {
       height="100%"
       .extraComponents=${[GraphChart]}
       @chart-setup=${this._handleChartSetup}
+      @chart-click=${this._handleBaseChartClick}
     >
       <slot name="search" slot="search"></slot>
       <slot name="button" slot="button"></slot>
@@ -395,19 +403,28 @@ export class HaNetworkGraph extends LitElement {
     }
     // Another layout moves every node, so the view moves along. A roam while
     // ECharts moves the nodes draws the edges at their end at once, so
-    // following the selected node waits for the nodes.
+    // following the selected node waits for the nodes. A drag or zoom in the
+    // meantime still stops following.
     if (changedProperties.get("treeLayout") !== undefined) {
-      this._followSelectedNode = false;
+      this._layoutSwitching = true;
+      this._followSelectedNode = !!this.selectedNode;
       this._stopSelectAnimation();
       this._updateFollowing();
-      this._baseChart?.updateComplete.then(() => {
-        this._moveViewToLayout();
-        this._afterLayoutAnimation(() => {
-          this._settlingLayout = false;
-          this._followSelectedNode = !!this.selectedNode;
-          this._updateFollowing();
+      const finish = () => {
+        this._layoutSwitching = false;
+        this._settlingLayout = false;
+        this._centerOnSelectedNode();
+      };
+      const baseChart = this._baseChart;
+      if (!baseChart) {
+        // Nothing is drawn, so nothing moves
+        finish();
+      } else {
+        baseChart.updateComplete.then(() => {
+          this._moveViewToLayout();
+          this._afterLayoutAnimation(finish);
         });
-      });
+      }
     } else if (changedProperties.has("selectedNode")) {
       this._moveToSelectedNode();
     }
@@ -476,7 +493,7 @@ export class HaNetworkGraph extends LitElement {
       this._initialForceView ||
       this.treeLayout ||
       this._settlingLayout ||
-      this._stopWaitingForLayout ||
+      this._layoutSwitching ||
       this._selectAnimationFrame !== undefined ||
       !chart ||
       chart.isDisposed() ||
@@ -520,8 +537,14 @@ export class HaNetworkGraph extends LitElement {
   private _moveToSelectedNode() {
     this._followSelectedNode = !!this.selectedNode;
     this._stopSelectAnimation();
-    // Without a chart yet there is no view to glide from
-    if (this.selectedNode && this._baseChart?.chart && !this._reducedMotion) {
+    // Without a chart yet there is no view to glide from. A layout switch
+    // moves the view to the node once its nodes moved.
+    if (
+      this.selectedNode &&
+      this._baseChart?.chart &&
+      !this._reducedMotion &&
+      !this._layoutSwitching
+    ) {
       this._selectAnimationFrame = requestAnimationFrame(this._animateView);
     }
     this._updateFollowing();
@@ -835,7 +858,6 @@ export class HaNetworkGraph extends LitElement {
   private _handleChartSetup() {
     const chart = this._baseChart?.chart;
     chart?.getZr().on("click", this._handleEmptyClick);
-    chart?.on("click", this._handleEdgeClick);
     chart?.on("mousedown", this._handleNodeMouseDown);
     chart?.getZr().on("dragstart", this._handleDragStart);
     chart?.getZr().on("drag", this._handleDrag);
@@ -854,6 +876,8 @@ export class HaNetworkGraph extends LitElement {
     // last render
     this.requestUpdate();
     this._updateFollowing();
+    // The base chart drew the first frame before the listener was added
+    this._handleRendered();
   }
 
   private _handleLegendChange = (params: unknown) => {
@@ -891,19 +915,26 @@ export class HaNetworkGraph extends LitElement {
     }
   };
 
-  private _handleEdgeClick = (params: {
-    dataType?: string;
-    event?: { offsetX: number; offsetY: number };
-  }) => {
-    if (params.dataType === "edge" && params.event) {
-      this._clickNearestNode(params.event.offsetX, params.event.offsetY);
+  // The base chart forwards a click on a link, which is replaced by the node
+  // click, so the page gets one click
+  private _handleBaseChartClick = (
+    ev: HASSDomEvent<HASSDomEvents["chart-click"]>
+  ) => {
+    const { dataType, event } = ev.detail;
+    if (
+      dataType === "edge" &&
+      event &&
+      this._clickNearestNode(event.offsetX, event.offsetY)
+    ) {
+      ev.stopPropagation();
     }
   };
 
-  private _clickNearestNode(offsetX: number, offsetY: number) {
+  // Returns whether a node was clicked
+  private _clickNearestNode(offsetX: number, offsetY: number): boolean {
     const chart = this._baseChart?.chart;
     if (!this.nodeClickRadius || !chart || chart.isDisposed()) {
-      return;
+      return false;
     }
     const series = this._getGraphSeries(chart);
     let nearest: { id: string; distance: number } | undefined;
@@ -921,12 +952,14 @@ export class HaNetworkGraph extends LitElement {
         nearest = { id: node.id, distance };
       }
     });
-    if (nearest) {
-      fireEvent(this, "chart-click", {
-        dataType: "node",
-        data: { id: nearest.id },
-      } as unknown as HASSDomEvents["chart-click"]);
+    if (!nearest) {
+      return false;
     }
+    fireEvent(this, "chart-click", {
+      dataType: "node",
+      data: { id: nearest.id },
+    } as unknown as HASSDomEvents["chart-click"]);
+    return true;
   }
 
   private _handleNodeMouseDown = (params: {
@@ -1113,10 +1146,21 @@ export class HaNetworkGraph extends LitElement {
     if (!chart || chart.isDisposed()) {
       return undefined;
     }
-    const position: number[] | undefined = this._getGraphSeries(chart)
-      ?.getGraph()
-      .getNodeById(id)
-      ?.getLayout();
+    const series = this._getGraphSeries(chart);
+    const node = series?.getGraph().getNodeById(id);
+    if (!node) {
+      return undefined;
+    }
+    // The layout already holds where a moving node ends up, the drawn symbol
+    // where it is now
+    const transform: number[] | null | undefined = series
+      .getData()
+      .getItemGraphicEl(node.dataIndex)
+      ?.getComputedTransform();
+    if (transform) {
+      return { x: transform[4], y: transform[5] };
+    }
+    const position: number[] | undefined = node.getLayout();
     if (!position) {
       return undefined;
     }
@@ -1130,19 +1174,34 @@ export class HaNetworkGraph extends LitElement {
       return;
     }
     chart.dispatchAction({ type: "hideTip" });
+    this._cancelSettledHide?.();
     // A resize waits for running animations and shows the tooltip again, so
-    // it is hidden once more when the chart has settled
+    // it is hidden once more when the chart has settled. Without a resize it
+    // would hide the next tooltip, so moving the pointer cancels it.
+    const zr = chart.getZr();
     const hideWhenSettled = () => {
-      chart.off("finished", hideWhenSettled);
+      this._cancelSettledHide?.();
       chart.dispatchAction({ type: "hideTip" });
     };
+    const cancel = () => {
+      chart.off("finished", hideWhenSettled);
+      zr.off("mousemove", cancel);
+      this._cancelSettledHide = undefined;
+    };
     chart.on("finished", hideWhenSettled);
+    zr.on("mousemove", cancel);
+    this._cancelSettledHide = cancel;
   }
 
   private _centerOnSelectedNode = () => {
     const chart = this._followedChart;
-    // While the view moves to a new node, the animation follows it
-    if (!chart || this._selectAnimationFrame !== undefined) {
+    // While the view moves to a new node, the animation follows it, and while
+    // the layout switches, the view moves along with the nodes
+    if (
+      !chart ||
+      this._selectAnimationFrame !== undefined ||
+      this._layoutSwitching
+    ) {
       return;
     }
     const roam = this._selectedNodeRoam(chart);
@@ -1209,8 +1268,10 @@ export class HaNetworkGraph extends LitElement {
     super.disconnectedCallback();
     this._stopSelectAnimation();
     this._stopWaitingForLayout?.();
-    // The layout no longer settles, so physics would stay off on return
+    // The layout no longer settles, so physics would stay off and the view
+    // would not follow on return
     this._settlingLayout = false;
+    this._layoutSwitching = false;
     if (this._emphasisGuardHandler) {
       this._baseChart?.chart?.off("mouseover", this._emphasisGuardHandler);
       this._baseChart?.chart?.off("mouseout", this._emphasisGuardHandler);

@@ -208,15 +208,12 @@ export const selectedNodeRoam = (
     );
   }
   let targetZoom = Math.min(SELECTED_NODE_MAX_ZOOM, fitZoom);
+  // Many children rather go out of view than over the label or too close to
+  // read. Their nodes keep their size, so only the gaps grow with the zoom.
   if (labelRoom) {
     const childDistance = Math.min(...children.map((child) => child.x - x));
-    targetZoom = Math.max(
-      targetZoom,
-      Math.min((zoom * labelRoom) / childDistance, fitZoom)
-    );
+    targetZoom = Math.max(targetZoom, (zoom * labelRoom) / childDistance);
   }
-  // Many children rather go out of view than too close to read. Their nodes
-  // keep their size, so only the gaps between them grow with the zoom.
   const sortedChildren = [...children].sort((a, b) => a.y - b.y);
   for (let i = 1; i < sortedChildren.length; i++) {
     const child = sortedChildren[i];
@@ -226,8 +223,8 @@ export const selectedNodeRoam = (
       TREE_MIN_CHILD_GAP,
       (child.size + previous.size) / 2 + TREE_CHILD_SPACING
     );
-    // Hidden nodes fold onto their parent
-    if (gap >= 0.5) {
+    // Hidden nodes fold onto their parent, at the same position
+    if (gap > 0) {
       targetZoom = Math.max(targetZoom, (zoom * needed) / gap);
     }
   }
@@ -265,7 +262,11 @@ export const fitRoam = (
     fitHeight / (bounds.bottom - bounds.top),
     SELECTED_NODE_MAX_ZOOM / view.zoom
   );
-  const centerX = (SELECTED_NODE_FIT_MARGIN + width - rightRoom) / 2;
+  // A narrow view shrinks the margins along with the fitted width
+  const leftMargin =
+    ((width - fitWidth) * SELECTED_NODE_FIT_MARGIN) /
+    (SELECTED_NODE_FIT_MARGIN + rightRoom);
+  const centerX = leftMargin + fitWidth / 2;
   const centerY = height / 2;
   return viewRoam(
     centerX - (bounds.left + bounds.right) / 2,
