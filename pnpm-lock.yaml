@@ -331,8 +331,8 @@ importers:
         specifier: 3.2.5
         version: 3.2.5
       cally:
-        specifier: 0.10.0
-        version: 0.10.0
+        specifier: 0.10.1
+        version: 0.10.1
       color-name:
         specifier: 2.1.1
         version: 2.1.1
@@ -4434,8 +4434,8 @@ packages:
     resolution: {integrity: sha512-+ys997U96po4Kx/ABpBCqhA9EuxJaQWDQg7295H4hBphv3IZg0boBKuwYpt4YXp6MZ5AmZQnU/tyMTlRpaSejg==}
     engines: {node: '>= 0.4'}
 
-  cally@0.10.0:
-    resolution: {integrity: sha512-awpa0UByh5O0bETxTpMX1MpTHiijKVxbPj/+Kgfmpsfh1/onEeYx6ag1swtbKzYFpCci2Zo65H1fU/M2Uwu/eA==}
+  cally@0.10.1:
+    resolution: {integrity: sha512-zBz8ygOnVpkkuaGq0RKa4/j8ZAkrePonivLhuXmm7Qu9bbK2+MXJCGeZX7rlUDWPnd+5GDyoudwjE5uQz/meaA==}
 
   camel-case@4.1.2:
     resolution: {integrity: sha512-gxGWBrTT1JuMx6R+o5PTXMmUnhnVzLQ9SNutD4YqKtI6ap897t3tKECYla6gCWEkplXnlNybEkZg9GEGxKFCgw==}
@@ -12289,7 +12289,7 @@ snapshots:
       call-bind-apply-helpers: 1.0.2
       get-intrinsic: 1.3.1
 
-  cally@0.10.0:
+  cally@0.10.1:
     dependencies:
       atomico: 1.79.2
 
