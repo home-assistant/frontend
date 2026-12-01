@@ -7,9 +7,9 @@ import {
   mdiScriptText,
   mdiStateMachine,
 } from "@mdi/js";
+import type { HassConfig } from "home-assistant-js-websocket";
 import { html } from "lit";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
-import { computeRTL } from "../../common/util/compute_rtl";
 import "../../components/entity/state-badge";
 import "../../components/ha-domain-icon";
 import "../../components/ha-state-icon";
@@ -18,7 +18,6 @@ import "../../components/user/ha-user-badge";
 import { mdiHomeAssistant } from "../../resources/home-assistant-logo-svg";
 import type { LogbookEntry } from "../../data/logbook";
 import type { User } from "../../data/user";
-import type { HomeAssistant } from "../../types";
 import { brandsUrl } from "../../util/brands-url";
 import type { LogbookCause, LogbookGlyph } from "./logbook-entry-model";
 
@@ -89,8 +88,14 @@ export const renderLogbookCauseIcon = (cause: LogbookCause) => {
   ></ha-svg-icon>`;
 };
 
+export interface LogbookBrandValues {
+  config: HassConfig;
+  hassUrl: string;
+  darkMode?: boolean;
+}
+
 const brandImage = (
-  hass: HomeAssistant,
+  { config, hassUrl, darkMode }: LogbookBrandValues,
   entry: LogbookEntry,
   domain?: string
 ): string | undefined => {
@@ -98,25 +103,17 @@ const brandImage = (
     !domain ||
     entry.icon ||
     entry.state ||
-    !isComponentLoaded(hass.config, domain)
+    !isComponentLoaded(config, domain)
   ) {
     return undefined;
   }
-  return brandsUrl(
-    {
-      domain,
-      type: "icon",
-      darkOptimized: hass.themes?.darkMode,
-    },
-    hass.auth.data.hassUrl
-  );
+  return brandsUrl({ domain, type: "icon", darkOptimized: darkMode }, hassUrl);
 };
 
-export const transitionArrow = (hass: HomeAssistant) =>
-  computeRTL(hass.language, hass.translationMetadata.translations) ? "←" : "→";
+export const transitionArrow = (isRTL: boolean) => (isRTL ? "←" : "→");
 
 export const renderLogbookGlyph = (
-  hass: HomeAssistant,
+  brand: LogbookBrandValues,
   entry: LogbookEntry,
   glyph: LogbookGlyph
 ) => {
@@ -133,7 +130,7 @@ export const renderLogbookGlyph = (
   }
   return html`<state-badge
     .overrideIcon=${glyph.icon}
-    .overrideImage=${brandImage(hass, entry, glyph.domain)}
+    .overrideImage=${brandImage(brand, entry, glyph.domain)}
     .stateColor=${false}
   ></state-badge>`;
 };

@@ -4,7 +4,7 @@ import type { TimestampStateDomain } from "../common/const";
 import { computeDomain } from "../common/entity/compute_domain";
 import { computeStateDomain } from "../common/entity/compute_state_domain";
 import type { LocalizeFunc } from "../common/translations/localize";
-import type { HomeAssistant } from "../types";
+import type { HomeAssistant, HomeAssistantFormatters } from "../types";
 import { UNAVAILABLE, UNKNOWN } from "./entity/entity";
 import { isNumericEntity } from "./history";
 
@@ -316,24 +316,34 @@ const STATE_ACTION_MESSAGES: Record<
 
 const RESTORABLE_BUTTON_DOMAINS = new Set(["button", "input_button"]);
 
+export interface LogbookStateMessageValues {
+  localize: LocalizeFunc;
+  formatEntityState: HomeAssistantFormatters["formatEntityState"];
+  formatEntityAttributeValue: HomeAssistantFormatters["formatEntityAttributeValue"];
+}
+
 export const localizeStateMessage = (
-  hass: HomeAssistant,
+  values: LogbookStateMessageValues,
   state: string,
   stateObj: HassEntity,
   domain: string,
   entry?: LogbookEntry
 ): string => {
   if (state === UNKNOWN || state === UNAVAILABLE) {
-    return hass.formatEntityState(stateObj, state);
+    return values.formatEntityState(stateObj, state);
   }
   // Events show the triggered event type, falling back to a generic label when
   // the type is unknown (the timestamp state is meaningless on its own).
   if (domain === "event") {
     const eventType = entry?.attributes?.event_type;
     if (eventType != null) {
-      return hass.formatEntityAttributeValue(stateObj, "event_type", eventType);
+      return values.formatEntityAttributeValue(
+        stateObj,
+        "event_type",
+        eventType
+      );
     }
-    return hass.localize(`${LOGBOOK_LOCALIZE_PATH}.detected_event_no_type`);
+    return values.localize(`${LOGBOOK_LOCALIZE_PATH}.detected_event_no_type`);
   }
   const actionKey: LogbookActionMessage | undefined =
     STATE_ACTION_MESSAGES[domain as keyof typeof STATE_ACTION_MESSAGES];
@@ -346,11 +356,11 @@ export const localizeStateMessage = (
     actionKey &&
     (!RESTORABLE_BUTTON_DOMAINS.has(domain) || matchesEntryTime)
   ) {
-    return hass.localize(`${LOGBOOK_LOCALIZE_PATH}.${actionKey}`);
+    return values.localize(`${LOGBOOK_LOCALIZE_PATH}.${actionKey}`);
   }
   // Every other domain reuses the backend state translation, so the logbook
   // speaks the same vocabulary as the rest of the UI.
-  return hass.formatEntityState(stateObj, state);
+  return values.formatEntityState(stateObj, state);
 };
 
 export const filterLogbookCompatibleEntities = (entity) => {

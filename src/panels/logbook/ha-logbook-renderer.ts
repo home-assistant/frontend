@@ -1,18 +1,23 @@
+import type { ContextType } from "@lit/context";
 import type { VisibilityChangedEvent } from "@lit-labs/virtualizer";
+import type { HassConfig } from "home-assistant-js-websocket";
 import memoizeOne from "memoize-one";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, eventOptions, property, state } from "lit/decorators";
 import { formatDate } from "../../common/datetime/format_date";
 import { capitalizeFirstLetter } from "../../common/string/capitalize-first-letter";
+import { consume } from "../../common/decorators/consume";
 import { restoreScroll } from "../../common/decorators/restore-scroll";
+import { transform } from "../../common/decorators/transform";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
 import { fireEvent } from "../../common/dom/fire_event";
+import { configContext, internationalizationContext } from "../../data/context";
 import type { LogbookEntry } from "../../data/logbook";
 import type { TraceContexts } from "../../data/trace";
 import { haStyle, haStyleScrollbar } from "../../resources/styles";
 import { loadVirtualizer } from "../../resources/virtualizer";
-import type { HomeAssistant } from "../../types";
+import type { HomeAssistantConfig } from "../../types";
 import "./ha-logbook-entry";
 import type { LogbookEntrySelectedDetail } from "./ha-logbook-entry";
 import type { LogbookNameDetail } from "./logbook-entry-model";
@@ -27,8 +32,6 @@ declare global {
 
 @customElement("ha-logbook-renderer")
 class HaLogbookRenderer extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public userIdToName: Record<string, string> =
     {};
 
@@ -62,24 +65,29 @@ class HaLogbookRenderer extends LitElement {
 
   @state() private _firstVisibleIndex = 0;
 
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig>({
+    transformer: ({ config }) => config,
+  })
+  private _config!: HassConfig;
+
   protected willUpdate(changedProps: PropertyValues<this>) {
     if (
       (!this.hasUpdated && this.virtualize) ||
       (changedProps.has("virtualize") && this.virtualize)
     ) {
-      this.hass.loadBackendTranslation("services");
-      this.hass.loadBackendTranslation("title");
+      this._i18n.loadBackendTranslation("services");
+      this._i18n.loadBackendTranslation("title");
       loadVirtualizer();
     }
   }
 
   protected shouldUpdate(changedProps: PropertyValues<this>) {
-    const oldHass = changedProps.get("hass") as HomeAssistant | undefined;
-    const languageChanged =
-      oldHass === undefined ||
-      oldHass.locale !== this.hass.locale ||
-      oldHass.localize !== this.hass.localize;
-
     return (
       changedProps.has("entries") ||
       changedProps.has("traceContexts") ||
@@ -87,7 +95,8 @@ class HaLogbookRenderer extends LitElement {
       changedProps.has("userIdToName") ||
       changedProps.has("systemUserIds") ||
       changedProps.has("_firstVisibleIndex" as never) ||
-      languageChanged
+      changedProps.has("_i18n" as never) ||
+      changedProps.has("_config" as never)
     );
   }
 
@@ -95,7 +104,7 @@ class HaLogbookRenderer extends LitElement {
     if (!this.entries?.length) {
       return html`
         <div class="container no-entries">
-          ${this.hass.localize("ui.components.logbook.entries_not_found")}
+          ${this._i18n.localize("ui.components.logbook.entries_not_found")}
         </div>
       `;
     }
@@ -128,7 +137,9 @@ class HaLogbookRenderer extends LitElement {
                 .renderItem=${
                   this._getRenderRow(
                     this.userIdToName,
-                    this.systemUserIds
+                    this.systemUserIds,
+                    this._i18n,
+                    this._config
                   ) as any
                 }
               >
@@ -142,7 +153,12 @@ class HaLogbookRenderer extends LitElement {
   // Memoized on every input the rows render from, so the virtualizer sees a
   // new renderItem and refreshes already-rendered rows when one changes.
   private _getRenderRow = memoizeOne(
-    (_userIdToName: Record<string, string>, _systemUserIds: Set<string>) =>
+    (
+      _userIdToName: Record<string, string>,
+      _systemUserIds: Set<string>,
+      _i18n: ContextType<typeof internationalizationContext>,
+      _config: HassConfig
+    ) =>
       (item: LogbookEntry, index: number) =>
         this._renderItem(item, index)
   );
@@ -165,7 +181,6 @@ class HaLogbookRenderer extends LitElement {
             : nothing
         }
         <ha-logbook-entry
-          .hass=${this.hass}
           .item=${item}
           .userIdToName=${this.userIdToName}
           .systemUserIds=${this.systemUserIds}
@@ -203,9 +218,9 @@ class HaLogbookRenderer extends LitElement {
     const d = new Date(date);
     d.setHours(0, 0, 0, 0);
     const diffDays = Math.round((today.getTime() - d.getTime()) / 86400000);
-    const fullDate = formatDate(date, this.hass.locale, this.hass.config);
+    const fullDate = formatDate(date, this._i18n.locale, this._config);
     if (diffDays === 0 || diffDays === 1) {
-      const rtf = new Intl.RelativeTimeFormat(this.hass.locale.language, {
+      const rtf = new Intl.RelativeTimeFormat(this._i18n.locale.language, {
         numeric: "auto",
       });
       const rel = rtf.format(diffDays === 0 ? 0 : -1, "day");

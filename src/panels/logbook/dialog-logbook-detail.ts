@@ -7,6 +7,7 @@ import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
 import { formatDateTimeWithSeconds } from "../../common/datetime/format_date_time";
 import { fireEvent } from "../../common/dom/fire_event";
+import { computeRTL } from "../../common/util/compute_rtl";
 import "../../components/ha-adaptive-dialog";
 import "../../components/ha-alert";
 import "../../components/ha-icon";
@@ -26,7 +27,7 @@ import type { HomeAssistant } from "../../types";
 import "./ha-logbook-chain";
 import type { LogbookChain } from "./logbook-chain-resolver";
 import { resolveLogbookChain } from "./logbook-chain-resolver";
-import type { LogbookItem } from "./logbook-entry-model";
+import type { LogbookItem, LogbookItemValues } from "./logbook-entry-model";
 import { computeLogbookItem } from "./logbook-entry-model";
 import { renderLogbookGlyph, transitionArrow } from "./logbook-entry-templates";
 import type { LogbookDetailDialogParams } from "./show-dialog-logbook-detail";
@@ -137,7 +138,7 @@ class DialogLogbookDetail
     }
 
     const { entry } = this._params;
-    const item = computeLogbookItem(this.hass, entry);
+    const item = computeLogbookItem(this._itemValues(), entry);
 
     return html`
       <ha-adaptive-dialog
@@ -151,6 +152,29 @@ class DialogLogbookDetail
         </div>
       </ha-adaptive-dialog>
     `;
+  }
+
+  private _isRTL() {
+    return computeRTL(
+      this.hass.language,
+      this.hass.translationMetadata.translations
+    );
+  }
+
+  private _itemValues(): LogbookItemValues {
+    return {
+      states: this.hass.states,
+      registries: {
+        entities: this.hass.entities,
+        devices: this.hass.devices,
+        areas: this.hass.areas,
+        floors: this.hass.floors,
+      },
+      isRTL: this._isRTL(),
+      localize: this.hass.localize,
+      formatEntityState: this.hass.formatEntityState,
+      formatEntityAttributeValue: this.hass.formatEntityAttributeValue,
+    };
   }
 
   private _renderFacts(item: LogbookItem, entry: LogbookEntry) {
@@ -176,7 +200,7 @@ class DialogLogbookDetail
                       ? html`<span class="old-state"
                             >${transition.oldState}</span
                           ><span class="arrow"
-                            >${transitionArrow(this.hass)}</span
+                            >${transitionArrow(this._isRTL())}</span
                           >`
                       : nothing
                   }<span class="new-state">${transition.newState}</span>
@@ -242,7 +266,15 @@ class DialogLogbookDetail
   // icon either, so fall back to the chain's own integration glyph.
   private _renderSubjectIcon(item: LogbookItem, entry: LogbookEntry) {
     if (item.glyph.type !== "brand") {
-      return renderLogbookGlyph(this.hass, entry, item.glyph);
+      return renderLogbookGlyph(
+        {
+          config: this.hass.config,
+          hassUrl: this.hass.auth.data.hassUrl,
+          darkMode: this.hass.themes?.darkMode,
+        },
+        entry,
+        item.glyph
+      );
     }
     return item.glyph.icon
       ? html`<ha-icon .icon=${item.glyph.icon}></ha-icon>`
