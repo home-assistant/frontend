@@ -15,7 +15,6 @@ import { navigate } from "../../../common/navigate";
 import { caseInsensitiveStringCompare } from "../../../common/string/compare";
 import "../../../components/ha-button";
 import "../../../components/ha-icon-next";
-import "../../../components/ha-label";
 import "../../../components/ha-svg-icon";
 import "../../../components/item/ha-list-item-button";
 import type { HaListItemButton } from "../../../components/item/ha-list-item-button";
@@ -321,7 +320,6 @@ export class HaDomainIntegrations extends LitElement {
                 { count: group.length }
               )}</span
             >
-            <ha-label slot="end" dense>${group.length}</ha-label>
             <ha-icon-next slot="end"></ha-icon-next>
           </ha-list-item-button>`
     );
@@ -478,13 +476,6 @@ export class HaDomainIntegrations extends LitElement {
       }
       ha-icon-next {
         color: var(--ha-color-text-secondary);
-      }
-      ha-label {
-        border: none;
-        --ha-label-background-color: var(
-          --ha-color-fill-primary-normal-resting
-        );
-        --ha-label-text-color: var(--ha-color-on-primary-normal);
       }
       ha-svg-icon[slot="end"] {
         color: var(--primary-color);
