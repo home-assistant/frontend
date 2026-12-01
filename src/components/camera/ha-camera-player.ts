@@ -976,7 +976,10 @@ export class HaCameraPlayer extends LitElement {
 
   private _pointerMove(ev: PointerEvent) {
     if (ev.pointerType === "mouse" && !this._pointers.size) {
-      this._lastInput = "mouse";
+      // A click changes it, so the control focused with the keyboard stays
+      if (!this._hasKeyboardFocus()) {
+        this._lastInput = "mouse";
+      }
       this._showControls();
     }
     const pointer = this._pointers.get(ev.pointerId);
