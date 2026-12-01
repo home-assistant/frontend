@@ -48,6 +48,9 @@
     "dev": "rslib build --watch",
     "prepublishOnly": "pnpm run build"
   },
+  "dependencies": {
+    "@floating-ui/dom": "^1.8.0"
+  },
   "peerDependencies": {
     "lit": "^3.3.0"
   },

@@ -1,0 +1,221 @@
+import type { Placement } from "@floating-ui/dom";
+import { css, type PropertyValues } from "lit";
+import { property } from "lit/decorators.js";
+import { containsComposed, deepActiveElement } from "../../utils/element/focus";
+import { listen } from "../../utils/element/listen";
+import { PopupBase } from "../../utils/popup/popup-base";
+import { TAG_NAME } from "./info";
+
+/**
+ * @element hac-popover
+ *
+ * @summary
+ * Panel opened from an anchor for content people read or interact with, like
+ * help text with links. Place it right after its anchor, so Tab moves from the
+ * anchor into the content and Escape returns focus to the anchor.
+ *
+ * @slot - The popover's content.
+ *
+ * @csspart body - The popover's container.
+ *
+ * @cssprop --hac-popover-background-color - Background of the popover.
+ * @cssprop --hac-popover-max-width - Maximum width. Defaults to `280px`.
+ * @cssprop --hac-popover-max-height - Maximum height. Defaults to `360px`.
+ * @cssprop --hac-popover-box-shadow - Shadow of the popover.
+ *
+ * @fires hac-popover-show - The popover is about to open. Cancelable.
+ * @fires hac-popover-after-show - The popover opened.
+ * @fires hac-popover-hide - The popover is about to close. Cancelable.
+ * @fires hac-popover-after-hide - The popover closed.
+ */
+export class HacPopover extends PopupBase {
+  /** What opens the popover: `click`, `hover` (mouse only) or `manual`, space separated. */
+  @property() public trigger = "click";
+
+  /** Preferred placement relative to the anchor. */
+  @property({ reflect: true }) public placement: Placement = "bottom-start";
+
+  protected readonly eventPrefix = TAG_NAME;
+
+  private _pinned = false;
+
+  private _timer?: number;
+
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
+    clearTimeout(this._timer);
+  }
+
+  protected willUpdate(changedProps: PropertyValues<this>): void {
+    super.willUpdate(changedProps);
+    if (changedProps.has("open")) {
+      this.anchor?.setAttribute("aria-expanded", String(this.open));
+      if (!this.open) {
+        this._pinned = false;
+      }
+    }
+  }
+
+  protected anchorChanged(
+    anchor: HTMLElement | null,
+    oldAnchor: HTMLElement | null
+  ): void {
+    if (oldAnchor && oldAnchor !== anchor) {
+      oldAnchor.removeAttribute("aria-expanded");
+      oldAnchor.removeAttribute("aria-controls");
+    }
+    if (anchor) {
+      anchor.setAttribute("aria-expanded", String(this.open));
+      anchor.setAttribute("aria-controls", this.id);
+    }
+  }
+
+  protected attachAnchor(anchor: HTMLElement): (() => void)[] {
+    return [
+      listen(anchor, "click", this._handleClick),
+      listen(anchor, "pointerenter", this._handleEnter),
+      listen(anchor, "pointerleave", this._handleLeave),
+      listen(anchor, "focusout", this._handleFocusOut),
+      listen(this, "pointerenter", this._handleEnter),
+      listen(this, "pointerleave", this._handleLeave),
+      listen(this, "focusout", this._handleFocusOut),
+    ];
+  }
+
+  protected handleEscape(): void {
+    const focusInside = this._focusInside();
+    this.open = false;
+    if (focusInside) {
+      this.anchor?.focus();
+    }
+  }
+
+  private _focusInside(): boolean {
+    const active = deepActiveElement();
+    return (
+      containsComposed(this, active) ||
+      (this.anchor ? containsComposed(this.anchor, active) : false)
+    );
+  }
+
+  private _hasTrigger(trigger: string): boolean {
+    return this.trigger.split(/\s+/).includes(trigger);
+  }
+
+  private _handleClick = (): void => {
+    if (!this._hasTrigger("click")) {
+      return;
+    }
+    clearTimeout(this._timer);
+    if (this.open && this._pinned) {
+      this.open = false;
+      return;
+    }
+    this._pinned = true;
+    this.open = true;
+  };
+
+  private _handleEnter = (ev: PointerEvent): void => {
+    if (ev.pointerType !== "mouse" || !this._hasTrigger("hover")) {
+      return;
+    }
+    clearTimeout(this._timer);
+    if (!this.open) {
+      this._timer = window.setTimeout(() => {
+        this.open = true;
+      }, 150);
+    }
+  };
+
+  private _handleLeave = (ev: PointerEvent): void => {
+    if (
+      ev.pointerType !== "mouse" ||
+      !this._hasTrigger("hover") ||
+      this._pinned
+    ) {
+      return;
+    }
+    clearTimeout(this._timer);
+    this._timer = window.setTimeout(() => {
+      // Keyboard users may have moved into the content; focusout closes it
+      if (!this._focusInside()) {
+        this.open = false;
+      }
+    }, 150);
+  };
+
+  private _handleFocusOut = (ev: FocusEvent): void => {
+    const next = ev.relatedTarget as Node | null;
+    if (!this.open || !next) {
+      return;
+    }
+    const insideAnchor = this.anchor
+      ? containsComposed(this.anchor, next)
+      : false;
+    const insidePopover = containsComposed(this, next);
+    if (!insideAnchor && !insidePopover) {
+      this.open = false;
+    }
+  };
+
+  static styles = [
+    PopupBase.styles,
+    css`
+      .body {
+        max-width: min(
+          var(--hac-popover-max-width, 280px),
+          var(--available-width, 100vw)
+        );
+        max-height: min(
+          var(--hac-popover-max-height, 360px),
+          var(--available-height, 100vh)
+        );
+        overflow: auto;
+        padding: var(--ha-space-4, 16px);
+        border: 0.4px solid
+          var(--ha-color-border-neutral-quiet, rgba(0, 0, 0, 0.12));
+        border-radius: var(--ha-border-radius-3xl, 24px);
+        background-color: var(
+          --hac-popover-background-color,
+          var(--ha-color-surface-default, #fff)
+        );
+        color: var(--primary-text-color, var(--ha-color-text-primary, #141414));
+        box-shadow: var(
+          --hac-popover-box-shadow,
+          0 8px 28px rgba(0, 0, 0, 0.18)
+        );
+        font-family: var(--ha-font-family-body, inherit);
+        font-size: var(--ha-font-size-m, 14px);
+        line-height: 1.45;
+        overflow-wrap: anywhere;
+        animation: hac-popover-in 160ms ease;
+      }
+
+      @keyframes hac-popover-in {
+        from {
+          opacity: 0;
+          transform: translateY(4px);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .body {
+          animation: none;
+        }
+      }
+    `,
+  ];
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "hac-popover": HacPopover;
+  }
+
+  interface HTMLElementEventMap {
+    "hac-popover-show": CustomEvent<null>;
+    "hac-popover-after-show": CustomEvent<null>;
+    "hac-popover-hide": CustomEvent<null>;
+    "hac-popover-after-hide": CustomEvent<null>;
+  }
+}

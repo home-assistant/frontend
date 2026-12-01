@@ -1,0 +1,128 @@
+import { afterEach, describe, expect, it } from "vitest";
+import "../src/components/popover/global";
+import type { HacPopover } from "../src/components/popover/hac-popover";
+
+const mount = async () => {
+  document.body.innerHTML = `
+    <button id="anchor">More info</button>
+    <hac-popover for="anchor"><a id="link" href="#">Learn more</a></hac-popover>
+    <button id="outside">Next</button>
+  `;
+  const popover = document.querySelector("hac-popover") as HacPopover;
+  await popover.updateComplete;
+  const get = (id: string) => document.getElementById(id) as HTMLElement;
+  return {
+    popover,
+    anchor: get("anchor"),
+    link: get("link"),
+    outside: get("outside"),
+  };
+};
+
+const pressEscape = () =>
+  window.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
+  );
+
+afterEach(() => {
+  document.body.innerHTML = "";
+});
+
+// Keyboard and screen reader users rely on the anchor's state and on focus
+// coming back to the anchor; nothing else shows them the popover closed.
+describe("hac-popover", () => {
+  it("links the anchor and toggles on click", async () => {
+    const { popover, anchor } = await mount();
+    expect(anchor.getAttribute("aria-controls")).toBe(popover.id);
+    expect(anchor.getAttribute("aria-expanded")).toBe("false");
+
+    anchor.click();
+    await popover.updateComplete;
+    expect(popover.open).toBe(true);
+    expect(anchor.getAttribute("aria-expanded")).toBe("true");
+
+    anchor.click();
+    await popover.updateComplete;
+    expect(popover.open).toBe(false);
+    expect(anchor.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("returns focus to the anchor on Escape from inside", async () => {
+    const { popover, anchor, link } = await mount();
+    anchor.click();
+    await popover.updateComplete;
+    link.focus();
+
+    pressEscape();
+    await popover.updateComplete;
+    expect(popover.open).toBe(false);
+    expect(document.activeElement).toBe(anchor);
+  });
+
+  it("closes when focus leaves the anchor and the content", async () => {
+    const { popover, anchor, link, outside } = await mount();
+    anchor.focus();
+    anchor.click();
+    await popover.updateComplete;
+
+    link.focus();
+    await popover.updateComplete;
+    expect(popover.open).toBe(true);
+
+    outside.focus();
+    await popover.updateComplete;
+    expect(popover.open).toBe(false);
+  });
+
+  it("stays open while focus is inside when the mouse leaves", async () => {
+    const { popover, anchor, link } = await mount();
+    popover.trigger = "click hover";
+    const mouse = (type: string) =>
+      anchor.dispatchEvent(new PointerEvent(type, { pointerType: "mouse" }));
+    mouse("pointerenter");
+    await new Promise((resolve) => {
+      setTimeout(resolve, 200);
+    });
+    expect(popover.open).toBe(true);
+
+    link.focus();
+    mouse("pointerleave");
+    await new Promise((resolve) => {
+      setTimeout(resolve, 200);
+    });
+    expect(popover.open).toBe(true);
+  });
+
+  it("runs each transition once when one is cancelled", async () => {
+    const { popover, anchor } = await mount();
+    const fired: string[] = [];
+    for (const type of ["show", "after-show", "hide", "after-hide"]) {
+      popover.addEventListener(`hac-popover-${type}`, () => fired.push(type));
+    }
+    popover.addEventListener("hac-popover-hide", (ev) => ev.preventDefault(), {
+      once: true,
+    });
+
+    anchor.click();
+    await popover.updateComplete;
+    popover.hide();
+    await popover.updateComplete;
+    await popover.updateComplete;
+    expect(popover.open).toBe(true);
+    expect(fired).toEqual(["show", "after-show", "hide"]);
+  });
+
+  it("finds an anchor rendered after the popover", async () => {
+    document.body.innerHTML = `<hac-popover for="late">Text</hac-popover>`;
+    const popover = document.querySelector("hac-popover") as HacPopover;
+    await popover.updateComplete;
+    const anchor = document.createElement("button");
+    anchor.id = "late";
+    popover.before(anchor);
+
+    popover.show();
+    await popover.updateComplete;
+    expect(popover.open).toBe(true);
+    expect(anchor.getAttribute("aria-expanded")).toBe("true");
+  });
+});

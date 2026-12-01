@@ -41,6 +41,9 @@ const publicApiOnly = () => ({
       declaration.members = declaration.members?.filter(
         (member) => !member.privacy || member.privacy === "public"
       );
+      // Events dispatched with a computed name, like the popup base's, have no
+      // name here; the element documents them with @fires instead
+      declaration.events = declaration.events?.filter((event) => event.name);
     });
   },
 });
@@ -72,7 +75,8 @@ const distPaths = () => {
 };
 
 export default {
-  globs: ["src/components/**/hac-*.ts"],
+  // Base classes are analyzed too, so elements list the members they inherit
+  globs: ["src/components/**/hac-*.ts", "src/utils/popup/*.ts"],
   outdir: "dist",
   litelement: true,
   plugins: [
