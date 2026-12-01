@@ -11,6 +11,7 @@ import type {
 import { mdiFormatTextVariant, mdiGoogleCirclesGroup } from "@mdi/js";
 import memoizeOne from "memoize-one";
 import { consume } from "../../common/decorators/consume";
+import type { HASSDomEvent } from "../../common/dom/fire_event";
 import { fireEvent } from "../../common/dom/fire_event";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import type { LocalizeFunc } from "../../common/translations/localize";
@@ -142,6 +143,7 @@ export class HaNetworkGraph extends LitElement {
   /**
    * Distance in pixels from the center of a node within which a click next to
    * it still clicks the node, so small nodes are easier to hit. 0 is off.
+   * Such a click fires a `chart-click` with only `dataType` and `data.id`.
    */
   @property({ attribute: false }) public nodeClickRadius = 0;
 
@@ -243,6 +245,7 @@ export class HaNetworkGraph extends LitElement {
       height="100%"
       .extraComponents=${[GraphChart]}
       @chart-setup=${this._handleChartSetup}
+      @chart-click=${this._handleBaseChartClick}
     >
       <slot name="search" slot="search"></slot>
       <slot name="button" slot="button"></slot>
@@ -629,7 +632,6 @@ export class HaNetworkGraph extends LitElement {
   private _handleChartSetup() {
     const chart = this._baseChart?.chart;
     chart?.getZr().on("click", this._handleEmptyClick);
-    chart?.on("click", this._handleEdgeClick);
     chart?.on("mousedown", this._handleNodeMouseDown);
     chart?.getZr().on("dragstart", this._handleDragStart);
     chart?.getZr().on("drag", this._handleDrag);
@@ -681,19 +683,26 @@ export class HaNetworkGraph extends LitElement {
     }
   };
 
-  private _handleEdgeClick = (params: {
-    dataType?: string;
-    event?: { offsetX: number; offsetY: number };
-  }) => {
-    if (params.dataType === "edge" && params.event) {
-      this._clickNearestNode(params.event.offsetX, params.event.offsetY);
+  // The base chart forwards a click on a link, which is replaced by the node
+  // click, so the page gets one click
+  private _handleBaseChartClick = (
+    ev: HASSDomEvent<HASSDomEvents["chart-click"]>
+  ) => {
+    const { dataType, event } = ev.detail;
+    if (
+      dataType === "edge" &&
+      event &&
+      this._clickNearestNode(event.offsetX, event.offsetY)
+    ) {
+      ev.stopPropagation();
     }
   };
 
-  private _clickNearestNode(offsetX: number, offsetY: number) {
+  // Returns whether a node was clicked
+  private _clickNearestNode(offsetX: number, offsetY: number): boolean {
     const chart = this._baseChart?.chart;
     if (!this.nodeClickRadius || !chart || chart.isDisposed()) {
-      return;
+      return false;
     }
     const series = this._getGraphSeries(chart);
     let nearest: { id: string; distance: number } | undefined;
@@ -711,12 +720,14 @@ export class HaNetworkGraph extends LitElement {
         nearest = { id: node.id, distance };
       }
     });
-    if (nearest) {
-      fireEvent(this, "chart-click", {
-        dataType: "node",
-        data: { id: nearest.id },
-      } as unknown as HASSDomEvents["chart-click"]);
+    if (!nearest) {
+      return false;
     }
+    fireEvent(this, "chart-click", {
+      dataType: "node",
+      data: { id: nearest.id },
+    } as unknown as HASSDomEvents["chart-click"]);
+    return true;
   }
 
   private _handleNodeMouseDown = (params: {
