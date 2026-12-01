@@ -111,6 +111,11 @@ export class HaControlCircularSlider extends LitElement {
 
   @state() public _lastSlider?: ActiveSlider;
 
+  // Position of the other handle before the active one started pushing it
+  private _lowBeforePush?: number;
+
+  private _highBeforePush?: number;
+
   private _valueToPercentage(value: number) {
     return (
       (clamp(value, this.min, this.max) - this.min) / (this.max - this.min)
@@ -144,6 +149,8 @@ export class HaControlCircularSlider extends LitElement {
       });
     }
     if (!this._activeSlider) {
+      this._lowBeforePush = undefined;
+      this._highBeforePush = undefined;
       if (changedProps.has("value")) {
         this._localValue = this.value;
       }
@@ -227,15 +234,18 @@ export class HaControlCircularSlider extends LitElement {
     switch (this._activeSlider) {
       case "high":
         this._localHigh = value;
-        // Push the low handle along instead of stopping at it
-        if (this._localLow != null && this._localLow > value) {
-          this._localLow = value;
+        // Push the low handle along instead of stopping at it, and let it
+        // return to where it was if the drag comes back
+        if (this._localLow != null) {
+          this._lowBeforePush ??= this._localLow;
+          this._localLow = Math.min(this._lowBeforePush, value);
         }
         break;
       case "low":
         this._localLow = value;
-        if (this._localHigh != null && this._localHigh < value) {
-          this._localHigh = value;
+        if (this._localHigh != null) {
+          this._highBeforePush ??= this._localHigh;
+          this._localHigh = Math.max(this._highBeforePush, value);
         }
         break;
       case "value":

@@ -147,7 +147,12 @@ export class HaStateControlClimateTemperature extends LitElement {
     const target = ev.type.replace("-changed", "") as Target;
     this._targetTemperature = {
       ...this._targetTemperature,
-      ...pushTargetTemperature(this._targetTemperature, target, value),
+      ...pushTargetTemperature(
+        this._targetTemperature,
+        target,
+        // The slider rounds to the step after bounding, which can overshoot
+        clamp(value, this._min, this._max)
+      ),
     };
     this._selectTargetTemperature = target;
     this._debouncedCallService.cancel();
@@ -164,7 +169,7 @@ export class HaStateControlClimateTemperature extends LitElement {
     this._changingTemperature = pushTargetTemperature(
       this._targetTemperature,
       target,
-      value
+      clamp(value, this._min, this._max)
     );
     this._selectTargetTemperature = target;
   }
