@@ -35,6 +35,7 @@ import "../ha-alert";
 import "../ha-icon-button";
 import "../item/ha-list-item-button";
 import "../list/ha-list-base";
+import "../animation/ha-fade-in";
 import "../ha-spinner";
 import "../ha-svg-icon";
 import "../input/ha-input";
@@ -218,18 +219,24 @@ export class HaLocationSelector extends LitElement {
         </p>
       </div>
 
-      <ha-locations-editor
-        class="flex"
-        .helper=${this.helper}
-        .locations=${
-          this._hassConfig
-            ? this._location(this.selector, this._hassConfig, this.value)
-            : []
-        }
-        @location-updated=${this._locationChanged}
-        @radius-updated=${this._radiusChanged}
-        pin-on-click
-      ></ha-locations-editor>
+      ${
+        this._hassConfig
+          ? html`<ha-locations-editor
+              class="flex"
+              .helper=${this.helper}
+              .locations=${this._location(
+                this.selector,
+                this._hassConfig,
+                this.value
+              )}
+              @location-updated=${this._locationChanged}
+              @radius-updated=${this._radiusChanged}
+              pin-on-click
+            ></ha-locations-editor>`
+          : html`<ha-fade-in .delay=${500}
+              ><ha-spinner></ha-spinner
+            ></ha-fade-in>`
+      }
       <ha-form
         .schema=${this._schema(
           this._i18n.localize,
