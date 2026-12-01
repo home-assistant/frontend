@@ -190,6 +190,9 @@ export class DialogHelperDetail extends DirtyStateProviderMixin<
 
   @state() private _area?: string;
 
+  /** Whether the schedule form holds a valid time block that creating applies. */
+  @state() private _schedulePendingBlock = false;
+
   @state() private _open = false;
 
   @state() private _shown = false;
@@ -324,7 +327,12 @@ export class DialogHelperDetail extends DirtyStateProviderMixin<
           <div class="helper-form">
             ${
               isSchedule
-                ? html`<ha-schedule-form .item=${this._item} new autofocus>
+                ? html`<ha-schedule-form
+                    .item=${this._item}
+                    new
+                    autofocus
+                    @schedule-pending-block-changed=${this._schedulePendingBlockChanged}
+                  >
                     ${areaPicker}
                   </ha-schedule-form>`
                 : dynamicElement(`ha-${this._domain}-form`, {
@@ -354,7 +362,14 @@ export class DialogHelperDetail extends DirtyStateProviderMixin<
           <ha-button
             slot="primaryAction"
             @click=${this._createItem}
-            .disabled=${this._submitting}
+            .disabled=${
+              this._submitting ||
+              // A schedule without time blocks is never on. A valid time
+              // block in the editor is applied when creating, so it counts.
+              (isSchedule &&
+                !this._schedulePendingBlock &&
+                !hasScheduleBlocks((this._item ?? {}) as Partial<Schedule>))
+            }
           >
             ${this._i18n.localize("ui.panel.config.helpers.dialog.create")}
           </ha-button>
@@ -577,17 +592,6 @@ export class DialogHelperDetail extends DirtyStateProviderMixin<
     if (!this._domain || !this._item) {
       return;
     }
-    // A schedule without time blocks is never on. A pending block counts,
-    // as it was just applied.
-    if (
-      this._domain === "schedule" &&
-      !hasScheduleBlocks(this._item as Partial<Schedule>)
-    ) {
-      this._error = this._i18n.localize(
-        "ui.dialogs.helper_settings.schedule.no_blocks"
-      );
-      return;
-    }
     const domain = this._domain;
     const params = this._params;
     const area = this._area;
@@ -673,6 +677,12 @@ export class DialogHelperDetail extends DirtyStateProviderMixin<
       ),
     });
     return entityId;
+  }
+
+  private _schedulePendingBlockChanged(
+    ev: HASSDomEvent<HASSDomEvents["schedule-pending-block-changed"]>
+  ): void {
+    this._schedulePendingBlock = ev.detail.pending;
   }
 
   private _areaChanged(ev: ValueChangedEvent<string | undefined>): void {

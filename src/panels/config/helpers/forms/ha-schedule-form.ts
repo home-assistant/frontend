@@ -145,6 +145,9 @@ class HaScheduleForm extends LitElement implements HelperFormElement {
 
   @query(".new-block") private _newBlockButton?: HaButton;
 
+  /** Whether the panel holds a valid time block that saving applies. */
+  private _pendingBlock = false;
+
   /** The panel or button with focus, while an update may remove it. */
   private _focusedArea?: HTMLElement;
 
@@ -155,6 +158,7 @@ class HaScheduleForm extends LitElement implements HelperFormElement {
   public disconnectedCallback(): void {
     super.disconnectedCallback();
     this._reportDraftDirty(false);
+    this._reportPendingBlock(false);
   }
 
   protected willUpdate(changedProps: PropertyValues<this>): void {
@@ -205,6 +209,9 @@ class HaScheduleForm extends LitElement implements HelperFormElement {
       return;
     }
     this._reportDraftDirty(!!this._panel && hasPanelChanges(this._panel));
+    this._reportPendingBlock(
+      this._panel?.type === "block" && !!this._panel.valid
+    );
     // Opening or closing the panel removes the element with focus, so the
     // one in its place takes it and keyboard users keep their place.
     if (this._focusedArea && !this._focusedArea.isConnected) {
@@ -224,6 +231,14 @@ class HaScheduleForm extends LitElement implements HelperFormElement {
         behavior: "smooth",
       });
     }
+  }
+
+  private _reportPendingBlock(pending: boolean) {
+    if (pending === this._pendingBlock) {
+      return;
+    }
+    this._pendingBlock = pending;
+    fireEvent(this, "schedule-pending-block-changed", { pending });
   }
 
   private _reportDraftDirty(dirty: boolean) {
@@ -830,5 +845,9 @@ class HaScheduleForm extends LitElement implements HelperFormElement {
 declare global {
   interface HTMLElementTagNameMap {
     "ha-schedule-form": HaScheduleForm;
+  }
+
+  interface HASSDomEvents {
+    "schedule-pending-block-changed": { pending: boolean };
   }
 }
