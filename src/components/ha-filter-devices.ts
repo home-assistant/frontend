@@ -518,10 +518,21 @@ export class HaFilterDevices extends LitElement {
       itemIds,
       RELATED_SEARCH_CONCURRENCY,
       (itemId) =>
-        findRelated(this._api, type, itemId, this.includeDisabledEntities),
+        findRelated(
+          this._api,
+          type,
+          itemId,
+          this.includeDisabledEntities
+        ).catch(() => undefined),
       signal
     );
-    return itemIds.filter((_itemId, index) => !results[index].device?.length);
+    // The search can fail for one item, like one whose configuration Home
+    // Assistant can't read. Its devices are unknown then, so leave it out
+    // instead of failing the lookup for all items.
+    return itemIds.filter((_itemId, index) => {
+      const result = results[index];
+      return result !== undefined && !result.device?.length;
+    });
   }
 
   private _handleClearFilterKeydown(ev: KeyboardEvent) {
