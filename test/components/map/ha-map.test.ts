@@ -100,11 +100,18 @@ describe("ha-map", () => {
   beforeEach(() => {
     resizeCallbacks.length = 0;
     vi.stubGlobal("ResizeObserver", MockResizeObserver);
+    // jsdom has no Web Animations API, which markercluster animates with.
+    // getAnimations is left out, like on Chrome 67-83: the Leaflet engine adds
+    // its own fallback.
+    Element.prototype.animate = vi.fn();
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
   });
 
   afterEach(() => {
     document.body.innerHTML = "";
     vi.unstubAllGlobals();
+    Reflect.deleteProperty(Element.prototype, "getAnimations");
+    Reflect.deleteProperty(Element.prototype, "animate");
   });
 
   it("fits the map to its entities once the container is laid out", async () => {
@@ -381,6 +388,10 @@ describe("ha-map", () => {
       map.setZoom(12, { animate: false });
       const shownAgain = await settledBubble(el, zoomedIn);
       expect(shownAgain.querySelectorAll("ha-entity-marker")).toHaveLength(2);
+
+      // Without a native getAnimations, clusters must not start animations
+      // that a later zoom couldn't cancel
+      expect(Element.prototype.animate).not.toHaveBeenCalled();
     });
   });
 });

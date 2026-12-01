@@ -394,8 +394,8 @@ importers:
         specifier: 1.9.4
         version: 1.9.4
       leaflet.markercluster:
-        specifier: 1.5.3
-        version: 1.5.3(leaflet@1.9.4)
+        specifier: 2.0.0
+        version: 2.0.0(leaflet@1.9.4)
       lit:
         specifier: 3.3.3
         version: 3.3.3
@@ -6011,10 +6011,10 @@ packages:
     resolution: {integrity: sha512-DpMa59o5uGUWWjruMp71e6knmwKU3jRBBn1kjuLWN9EeIOxNeSAwvHf03WIl8g/ZMR2oSQC9ej3yeLBwdDc/pg==}
     engines: {node: '>=10.13.0'}
 
-  leaflet.markercluster@1.5.3:
-    resolution: {integrity: sha512-vPTw/Bndq7eQHjLBVlWpnGeLa3t+3zGiuM7fJwCkiMFq+nmRuG3RI3f7f4N4TDX7T4NpbAXpR2+NTRSEGfCSeA==}
+  leaflet.markercluster@2.0.0:
+    resolution: {integrity: sha512-wHc5qUVEkJI0LcR8PnVBYJDkgu2LZgV/+7eaNgU4KNvfXastsVQigz2eSAfoLJAQ6fJt3rrMb5nwQfimHfJ/zg==}
     peerDependencies:
-      leaflet: ^1.3.1
+      leaflet: ^1.9.0 || ^2.0.0-beta.1
 
   leaflet@1.9.4:
     resolution: {integrity: sha512-nxS1ynzJOmOlHp+iL3FyWqK89GtNL8U8rvlMOsQdTTssxZwCXh8N2NB3GDQOL+YR3XnWyZAxwQixURb+FA74PA==}
@@ -13988,7 +13988,7 @@ snapshots:
 
   lead@4.0.0: {}
 
-  leaflet.markercluster@1.5.3(leaflet@1.9.4):
+  leaflet.markercluster@2.0.0(leaflet@1.9.4):
     dependencies:
       leaflet: 1.9.4
 
