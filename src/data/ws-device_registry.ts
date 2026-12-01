@@ -1,9 +1,7 @@
 import type { Connection } from "home-assistant-js-websocket";
-import { getCollection } from "home-assistant-js-websocket";
+import { createCollection } from "home-assistant-js-websocket";
 import type { Store } from "home-assistant-js-websocket/dist/store";
 import { debounce } from "../common/util/debounce";
-import { deepEqual } from "../common/util/deep-equal";
-import { preserveUnchangedItems } from "../common/util/preserve-unchanged-record";
 import type {
   ChildDeviceRegistryEntry,
   DeviceRegistryEntry,
@@ -86,16 +84,6 @@ export const fetchDeviceRegistry = (conn: Connection) =>
     })
     .then(resolveChildDevices);
 
-const fetchDeviceRegistryKeepingUnchanged = (conn: Connection) =>
-  fetchDeviceRegistry(conn).then((devices) =>
-    preserveUnchangedItems(
-      getDeviceRegistryCollection(conn).state,
-      devices,
-      (device) => device.id,
-      deepEqual
-    )
-  );
-
 const subscribeDeviceRegistryUpdates = (
   conn: Connection,
   store: Store<DeviceRegistryEntry[]>
@@ -103,7 +91,7 @@ const subscribeDeviceRegistryUpdates = (
   conn.subscribeEvents(
     debounce(
       () =>
-        fetchDeviceRegistryKeepingUnchanged(conn).then((devices) =>
+        fetchDeviceRegistry(conn).then((devices) =>
           store.setState(devices, true)
         ),
       500,
@@ -112,15 +100,14 @@ const subscribeDeviceRegistryUpdates = (
     "device_registry_updated"
   );
 
-const getDeviceRegistryCollection = (conn: Connection) =>
-  getCollection<DeviceRegistryEntry[]>(
-    conn,
-    "_dr",
-    fetchDeviceRegistryKeepingUnchanged,
-    subscribeDeviceRegistryUpdates
-  );
-
 export const subscribeDeviceRegistry = (
   conn: Connection,
   onChange: (devices: DeviceRegistryEntry[]) => void
-) => getDeviceRegistryCollection(conn).subscribe(onChange);
+) =>
+  createCollection<DeviceRegistryEntry[]>(
+    "_dr",
+    fetchDeviceRegistry,
+    subscribeDeviceRegistryUpdates,
+    conn,
+    onChange
+  );
