@@ -46,8 +46,6 @@ import { showAlertDialog } from "../generic/show-dialog-box";
  */
 @customElement("ha-more-info-unavailable")
 export class HaMoreInfoUnavailable extends LitElement {
-  @property({ attribute: false }) public entityId!: string;
-
   /** `undefined` while the entry loads, `null` when the entity isn't registered. */
   @property({ attribute: false }) public entry?: ExtEntityRegistryEntry | null;
 
@@ -161,11 +159,7 @@ export class HaMoreInfoUnavailable extends LitElement {
   }
 
   private _renderContent() {
-    // The dialog keeps the previous entity's entry while the next one loads
-    if (
-      this.entry === undefined ||
-      (this.entry && this.entry.entity_id !== this.entityId)
-    ) {
+    if (this.entry === undefined) {
       return nothing;
     }
 
@@ -293,8 +287,9 @@ export class HaMoreInfoUnavailable extends LitElement {
       ERROR_STATES.includes(configEntry.state)
         ? renderConfigEntryError(this._i18n, configEntry)
         : undefined;
-    const since = this._lastKnown?.until ?? this.stateObj?.last_changed;
-    if (!reason && !since) {
+    // Only the history tells since when, the restored state's last_changed is the last restart
+    const lastKnown = this.stateObj ? this._lastKnown : undefined;
+    if (!reason && !lastKnown) {
       return nothing;
     }
     return html`
@@ -309,29 +304,25 @@ export class HaMoreInfoUnavailable extends LitElement {
               : nothing
           }
           ${
-            since
+            lastKnown
               ? html`<div>
-                  <dt>${localize(`${key}.unavailable_since`)}</dt>
-                  <dd>
-                    <ha-relative-time
-                      .datetime=${since}
-                      capitalize
-                    ></ha-relative-time>
-                  </dd>
-                </div>`
-              : nothing
-          }
-          ${
-            this._lastKnown && this.stateObj
-              ? html`<div>
-                  <dt>${localize(`${key}.last_known_state`)}</dt>
-                  <dd>
-                    ${this._formatters.formatEntityState(
-                      this.stateObj,
-                      this._lastKnown.state
-                    )}
-                  </dd>
-                </div>`
+                    <dt>${localize(`${key}.unavailable_since`)}</dt>
+                    <dd>
+                      <ha-relative-time
+                        .datetime=${lastKnown.until}
+                        capitalize
+                      ></ha-relative-time>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>${localize(`${key}.last_known_state`)}</dt>
+                    <dd>
+                      ${this._formatters.formatEntityState(
+                        this.stateObj!,
+                        lastKnown.state
+                      )}
+                    </dd>
+                  </div>`
               : nothing
           }
         </dl>

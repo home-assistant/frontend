@@ -36,7 +36,6 @@ export class MoreInfoInfo extends LitElement {
 
     if (!stateObj || computeShowUnavailableInfo(stateObj)) {
       return html`<ha-more-info-unavailable
-        .entityId=${entityId}
         .entry=${this.entry}
         .stateObj=${stateObj}
       ></ha-more-info-unavailable>`;

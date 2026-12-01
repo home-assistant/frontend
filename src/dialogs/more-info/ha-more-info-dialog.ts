@@ -221,16 +221,22 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
   }
 
   private async _loadEntityRegistryEntry() {
-    if (!this._entityId) {
+    const entityId = this._entityId;
+    if (!entityId) {
       return;
     }
+    if (this._entry?.entity_id !== entityId) {
+      this._entry = undefined;
+    }
+    let entry: ExtEntityRegistryEntry | null | undefined;
     try {
-      this._entry = await getExtendedEntityRegistryEntry(
-        this.hass.callWS,
-        this._entityId
-      );
-    } catch (_e) {
-      this._entry = null;
+      entry = await getExtendedEntityRegistryEntry(this.hass.callWS, entityId);
+    } catch (err: any) {
+      // Other errors, like a lost connection, don't tell whether it's registered
+      entry = err?.code === "not_found" ? null : undefined;
+    }
+    if (this._entityId === entityId) {
+      this._entry = entry;
     }
   }
 
