@@ -381,6 +381,13 @@ describe("renderMarkdown", () => {
       ]);
     });
 
+    // A link to #a&b has to find it, so the id can't keep the entity
+    it("decodes an ampersand in an id once", async () => {
+      expect(await ids('<span id="a&amp;b">x</span>')).toEqual([
+        "user-content-a&b",
+      ]);
+    });
+
     it("drops an id with a space", async () => {
       expect(await ids('<span id="a b">x</span>')).toEqual([]);
     });

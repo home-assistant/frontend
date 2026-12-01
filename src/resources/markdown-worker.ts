@@ -66,6 +66,11 @@ const markedFor = (labels: FootnoteLabels) => {
   return instance;
 };
 
+// Decode an attribute value like the browser would. friendlyAttrValue leaves
+// `&amp;` as it is.
+const decodeAttribute = (value: string) =>
+  friendlyAttrValue(value).replace(/&amp;/g, "&");
+
 // Write a decoded value back so the browser reads what was checked: escape `&`
 // too, or the browser would decode it a second time
 const attribute = (name: string, decoded: string) =>
@@ -233,7 +238,7 @@ const renderMarkdown = async (
         // Ids keep the user-content- prefix, which a raw id or <a name> gets
         // too, so links written for GitHub work and can't clash with the page
         if (name === "id" || (tag === "a" && name === "name")) {
-          const id = friendlyAttrValue(value).trim();
+          const id = decodeAttribute(value).trim();
 
           return id && !/\s/.test(id) ? attribute("id", userContentId(id)) : "";
         }
@@ -247,7 +252,7 @@ const renderMarkdown = async (
           tag === "a" &&
           (name === "aria-describedby" || name === "aria-label")
         ) {
-          return attribute(name, friendlyAttrValue(value));
+          return attribute(name, decodeAttribute(value));
         }
 
         if (
