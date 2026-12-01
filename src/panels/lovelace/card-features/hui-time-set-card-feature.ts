@@ -20,13 +20,13 @@ import { setDateTimeValue } from "../../../data/datetime";
 import { UNAVAILABLE, UNKNOWN } from "../../../data/entity/entity";
 import { setInputDateTimeValue } from "../../../data/input_datetime";
 import { setTimeValue } from "../../../data/time";
-import type { FrontendLocaleData } from "../../../data/translation";
+import type { FrontendLocaleData, TimeFormat } from "../../../data/translation";
 import type {
   HomeAssistant,
   HomeAssistantApi,
   HomeAssistantInternationalization,
 } from "../../../types";
-import type { LovelaceCardFeature } from "../types";
+import type { LovelaceCardFeature, LovelaceCardFeatureEditor } from "../types";
 import { cardFeatureStyles } from "./common/card-feature-styles";
 import type {
   LovelaceCardFeatureContext,
@@ -148,6 +148,12 @@ class HuiTimeSetCardFeature extends LitElement implements LovelaceCardFeature {
     };
   }
 
+  public static async getConfigElement(): Promise<LovelaceCardFeatureEditor> {
+    await import("../editor/config-elements/hui-time-set-card-feature-editor");
+
+    return document.createElement("hui-time-set-card-feature-editor");
+  }
+
   public setConfig(config: TimeSetCardFeatureConfig): void {
     if (!config) {
       throw new Error("Invalid configuration");
@@ -163,6 +169,11 @@ class HuiTimeSetCardFeature extends LitElement implements LovelaceCardFeature {
       this._time = parseTime(this._stateObj);
     }
   }
+
+  private _useAmPm = memoizeOne(
+    (locale: FrontendLocaleData, timeFormat?: TimeFormat) =>
+      useAmPm(timeFormat ? { ...locale, time_format: timeFormat } : locale)
+  );
 
   private _periodOptions = memoizeOne((language: string): SelectOption[] => {
     const formatter = new Intl.DateTimeFormat(language, {
@@ -184,7 +195,10 @@ class HuiTimeSetCardFeature extends LitElement implements LovelaceCardFeature {
   private _hourSelected(ev: HaDropdownSelectEvent): void {
     const hour = Number(ev.detail.item.value);
 
-    if (!this._locale || !useAmPm(this._locale)) {
+    if (
+      !this._locale ||
+      !this._useAmPm(this._locale, this._config?.time_format)
+    ) {
       this._setTime({ hours: hour });
 
       return;
@@ -274,7 +288,7 @@ class HuiTimeSetCardFeature extends LitElement implements LovelaceCardFeature {
     }
 
     const disabled = [UNAVAILABLE, UNKNOWN].includes(this._stateObj.state);
-    const useAMPM = useAmPm(this._locale);
+    const useAMPM = this._useAmPm(this._locale, this._config.time_format);
     const time = this._time;
 
     const hour = time

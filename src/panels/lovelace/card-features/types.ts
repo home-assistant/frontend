@@ -1,6 +1,7 @@
 import type { AlarmMode } from "../../../data/alarm_control_panel";
 import type { HvacMode } from "../../../data/climate";
 import type { FanSpeedStyle } from "../../../data/fan";
+import type { TimeFormat } from "../../../data/translation";
 import type { OperationMode } from "../../../data/water_heater";
 import type { ForecastPrecipitationType } from "../../../data/weather";
 
@@ -215,6 +216,7 @@ export interface TargetTemperatureCardFeatureConfig {
 
 export interface TimeSetCardFeatureConfig {
   type: "time-set";
+  time_format?: TimeFormat;
 }
 
 export interface ToggleCardFeatureConfig {

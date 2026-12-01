@@ -183,6 +183,7 @@ const EDITABLES_FEATURE_TYPES = new Set<UiFeatureTypes>([
   "select-options",
   "target-humidity",
   "target-temperature",
+  "time-set",
   "timer-actions",
   "timer-presets",
   "trend-graph",
