@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AlternateDate } from "../../src/data/calendar";
 import {
   alternateDateRange,
@@ -91,6 +91,37 @@ describe("calendarDateKey", () => {
     expect(
       calendarDateKey(new Date("2026-03-09T04:00:00Z"), "America/New_York")
     ).toBe("2026-03-09");
+  });
+});
+
+describe("calendarDateKey without en-CA locale data", () => {
+  // The Intl polyfill can lack en-CA and fall back to another locale's format
+  const fallBackTo = (locale: string) => {
+    const realDateTimeFormat = Intl.DateTimeFormat;
+    return vi.spyOn(Intl, "DateTimeFormat").mockImplementation(function (
+      _locales,
+      options
+    ) {
+      return new realDateTimeFormat(locale, options);
+    } as typeof Intl.DateTimeFormat);
+  };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("keeps the YYYY-MM-DD order", () => {
+    fallBackTo("en-US");
+    expect(
+      calendarDateKey(new Date("2026-02-18T12:00:00Z"), "Europe/Paris")
+    ).toBe("2026-02-18");
+  });
+
+  it("keeps Latin digits", () => {
+    fallBackTo("ar-EG");
+    expect(
+      calendarDateKey(new Date("2026-02-18T12:00:00Z"), "Asia/Dubai")
+    ).toBe("2026-02-18");
   });
 });
 

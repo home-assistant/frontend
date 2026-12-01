@@ -354,10 +354,15 @@ export const calendarDateKey = (date: Date, timeZone: string): string => {
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
+      numberingSystem: "latn",
     });
     dateKeyFormatters.set(timeZone, formatter);
   }
-  return formatter.format(date);
+  // Built from parts: the Intl polyfill may lack en-CA and use another order
+  const parts = Object.fromEntries(
+    formatter.formatToParts(date).map(({ type, value }) => [type, value])
+  );
+  return `${parts.year}-${parts.month}-${parts.day}`;
 };
 
 /** Return the inclusive day range of a view's start and exclusive end. */
