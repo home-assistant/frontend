@@ -129,14 +129,11 @@ const pad = (value: number) => value.toString().padStart(2, "0");
 // Seconds are kept as they are, so a time is matched on hours and minutes
 const timeKey = (time: TimeParts) => `${time.hours}:${time.minutes}`;
 
-// The same time can be sent more than once, and each report confirms one
-const withoutOne = (keys: string[], key: string) => {
-  const index = keys.indexOf(key);
-
-  return index === -1
-    ? keys
-    : [...keys.slice(0, index), ...keys.slice(index + 1)];
-};
+// Each write has its own id, as the same time can be sent more than once
+interface Write {
+  id: number;
+  key: string;
+}
 
 const MINUTE_OPTIONS: SelectOption[] = Array.from({ length: 60 }, (_, i) => ({
   value: i.toString(),
@@ -184,12 +181,19 @@ class HuiTimeSetCardFeature extends LitElement implements LovelaceCardFeature {
 
   @state() private _config?: TimeSetCardFeatureConfig;
 
-  // The newest selection, shown instead of the entity's time until the entity
-  // reports it, so reports from earlier writes don't overwrite it
-  @state() private _selection?: { entityId: string; time: TimeParts };
+  // The newest selection and the write that sent it, shown instead of the
+  // entity's time until every write is confirmed, so reports from earlier
+  // writes don't overwrite it
+  @state() private _selection?: {
+    entityId: string;
+    time: TimeParts;
+    writeId: number;
+  };
 
-  // Times written to the entity that it hasn't reported back yet
-  private _unconfirmed: string[] = [];
+  // Writes the entity hasn't reported back yet, oldest first
+  private _unconfirmed: Write[] = [];
+
+  private _nextWriteId = 0;
 
   // The entity and time last reported, to skip updates that don't change it
   private _reported?: string;
@@ -241,20 +245,19 @@ class HuiTimeSetCardFeature extends LitElement implements LovelaceCardFeature {
       return;
     }
 
-    // An earlier write being confirmed: keep the newest selection
-    if (
-      key &&
-      key !== timeKey(this._selection.time) &&
-      this._unconfirmed.includes(key)
-    ) {
-      this._unconfirmed = withoutOne(this._unconfirmed, key);
+    // Home Assistant applies writes in order, so a report confirms the oldest
+    // unconfirmed write with that time, and any written before it
+    const index = key
+      ? this._unconfirmed.findIndex((write) => write.key === key)
+      : -1;
 
-      return;
+    this._unconfirmed = index === -1 ? [] : this._unconfirmed.slice(index + 1);
+
+    // Once every write is confirmed, or the time changed elsewhere, show the
+    // entity's time
+    if (this._unconfirmed.length === 0) {
+      this._selection = undefined;
     }
-
-    // The newest selection is confirmed, or the time changed elsewhere
-    this._selection = undefined;
-    this._unconfirmed = [];
   }
 
   // Worked out from the current entity on each use, as the entity can change
@@ -342,10 +345,13 @@ class HuiTimeSetCardFeature extends LitElement implements LovelaceCardFeature {
       return;
     }
 
-    const key = timeKey(time);
+    const writeId = this._nextWriteId++;
 
-    this._selection = { entityId: stateObj.entity_id, time };
-    this._unconfirmed = [...this._unconfirmed, key];
+    this._selection = { entityId: stateObj.entity_id, time, writeId };
+    this._unconfirmed = [
+      ...this._unconfirmed,
+      { id: writeId, key: timeKey(time) },
+    ];
 
     const domain = computeDomain(stateObj.entity_id);
     const value = `${pad(time.hours)}:${pad(time.minutes)}:${pad(time.seconds)}`;
@@ -374,13 +380,13 @@ class HuiTimeSetCardFeature extends LitElement implements LovelaceCardFeature {
         await setTimeValue(this._api.callService, stateObj.entity_id, value);
       }
     } catch {
-      this._unconfirmed = withoutOne(this._unconfirmed, key);
+      this._unconfirmed = this._unconfirmed.filter(
+        (write) => write.id !== writeId
+      );
 
-      // When the newest selection fails, show the entity's time again
-      if (
-        this._selection?.entityId === stateObj.entity_id &&
-        timeKey(this._selection.time) === key
-      ) {
+      // When the write behind the shown selection fails, show the entity's
+      // time again
+      if (this._selection?.writeId === writeId) {
         this._selection = undefined;
       }
     }
