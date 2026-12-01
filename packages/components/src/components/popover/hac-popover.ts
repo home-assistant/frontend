@@ -177,7 +177,7 @@ export class HacPopover extends PopupBase {
         padding: var(--hac-popover-padding, var(--ha-space-4, 16px));
         border: var(
           --hac-popover-border,
-          0.4px solid var(--ha-color-border-neutral-quiet, rgba(0, 0, 0, 0.12))
+          1px solid var(--ha-color-border-neutral-quiet, rgba(0, 0, 0, 0.12))
         );
         border-radius: var(
           --hac-popover-border-radius,
