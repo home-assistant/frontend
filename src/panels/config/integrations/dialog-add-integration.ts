@@ -28,6 +28,7 @@ import {
 } from "../../../common/integrations/protocolIntegrationPicked";
 import { navigate } from "../../../common/navigate";
 import { caseInsensitiveStringCompare } from "../../../common/string/compare";
+import { nextRender } from "../../../common/util/render-status";
 import type {
   LocalizeFunc,
   LocalizeKeys,
@@ -1109,12 +1110,10 @@ class AddIntegrationDialog extends LitElement {
   ) {
     this._discoveredDomain = ev.detail.domain;
     // The picked row is gone, and the back button renders after this element
-    await this.updateComplete;
-    requestAnimationFrame(() => {
-      if (this._discoveredDomain) {
-        this._backButton?.focus();
-      }
-    });
+    await nextRender();
+    if (this._discoveredDomain) {
+      this._backButton?.focus();
+    }
   }
 
   private _handleSelectBrandEvent(ev: CustomEvent) {
@@ -2139,12 +2138,10 @@ class AddIntegrationDialog extends LitElement {
   }
 
   private async _focusFlowGroupAfterBack(domain: string) {
-    await this.updateComplete;
-    requestAnimationFrame(() => {
-      if (this._open && !this._discoveredDomain) {
-        this._domainIntegrations?.focusFlowGroup(domain);
-      }
-    });
+    await nextRender();
+    if (this._open && !this._discoveredDomain) {
+      this._domainIntegrations?.focusFlowGroup(domain);
+    }
   }
 
   static styles = [
