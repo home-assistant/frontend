@@ -2,7 +2,10 @@ import { TZDate } from "@date-fns/tz";
 import type {
   CalendarOptions,
   DateClickInfo,
+  DayCellInfo,
+  DayHeaderInfo,
   EventClickInfo,
+  ListDayHeaderInnerInfo,
 } from "fullcalendar";
 import { Calendar, joinClassNames } from "fullcalendar";
 import allLocales from "fullcalendar/locales-all";
@@ -34,10 +37,16 @@ import "../../components/ha-button-toggle-group";
 import "../../components/ha-icon-button-next";
 import "../../components/ha-icon-button-prev";
 import type {
+  AlternateDateFormat,
+  AlternateDates,
   Calendar as CalendarData,
   CalendarEvent,
 } from "../../data/calendar";
-import { CalendarEntityFeature } from "../../data/calendar";
+import {
+  CalendarEntityFeature,
+  calendarDateKey,
+  formatAlternateDate,
+} from "../../data/calendar";
 import { internationalizationContext } from "../../data/context";
 import { TimeZone } from "../../data/translation";
 import {
@@ -186,6 +195,17 @@ export class HAFullCalendar extends LitElement {
   @property({ attribute: false }) public eventDisplay = "auto";
 
   @property({ attribute: false }) public error?: string = undefined;
+
+  /** Alternate calendar dates by day, shown under the day labels. */
+  @property({ attribute: false }) public alternateDates?: AlternateDates;
+
+  @property({ attribute: false }) public alternateCalendarNames: Record<
+    string,
+    string
+  > = {};
+
+  @property({ attribute: false })
+  public alternateDateFormat: AlternateDateFormat = "d/m";
 
   private calendar?: Calendar;
 
@@ -375,6 +395,17 @@ export class HAFullCalendar extends LitElement {
       return;
     }
 
+    if (
+      changedProps.has("alternateDates") ||
+      changedProps.has("alternateCalendarNames") ||
+      changedProps.has("alternateDateFormat")
+    ) {
+      // New hook functions make FullCalendar render the day labels again
+      Object.entries(this._alternateDateHooks()).forEach(([name, value]) =>
+        this.calendar!.setOption(name as keyof CalendarOptions, value)
+      );
+    }
+
     if (changedProps.has("events")) {
       this.calendar.removeAllEventSources();
       this.calendar.addEventSource(this.events);
@@ -442,6 +473,7 @@ export class HAFullCalendar extends LitElement {
       eventDisplay: this.eventDisplay,
       eventTimeFormat: this._formatEventTime,
       ...this._eventOrderOptions(initialView),
+      ...this._alternateDateHooks(),
       ...this.options,
     };
 
@@ -512,6 +544,10 @@ export class HAFullCalendar extends LitElement {
       calendarId: info.event.extendedProps.calendar,
       entry: info.event.extendedProps.eventData,
       color: info.event.color,
+      alternateDates: info.event.start
+        ? this._alternateDatesOf(info.event.start)
+        : undefined,
+      alternateCalendarNames: this.alternateCalendarNames,
       updated: () => {
         this._fireViewChanged();
       },
@@ -644,6 +680,99 @@ export class HAFullCalendar extends LitElement {
       this.hass.locale.time_zone,
       this.hass.config.time_zone
     );
+  }
+
+  private _alternateDatesOf(date: Date) {
+    return (
+      this.alternateDates?.[calendarDateKey(date, this._calendarTimeZone())] ??
+      []
+    );
+  }
+
+  /** Labels of the alternate dates of a day, or undefined when it has none. */
+  private _alternateDateLabels(date: Date, full: boolean) {
+    const dates = this._alternateDatesOf(date);
+    if (!dates.length) {
+      return undefined;
+    }
+    const container = document.createElement("span");
+    container.className = "ha-fc-alternate-dates";
+    for (const alternate of dates) {
+      const label = document.createElement("span");
+      label.className = "ha-fc-alternate-date";
+      label.textContent = full
+        ? alternate.text
+        : formatAlternateDate(
+            alternate,
+            this.alternateDateFormat,
+            this._i18n.language
+          );
+      const name = this.alternateCalendarNames[alternate.calendar_id];
+      if (name) {
+        label.title = name;
+      }
+      container.append(label);
+    }
+    return container;
+  }
+
+  // Month cells label the day number; week and day views label the column
+  // headers, as their cells have no day number
+  private _alternateDateHooks(): Pick<
+    CalendarOptions,
+    | "dayCellTopInnerClass"
+    | "dayCellTopContent"
+    | "dayHeaderContent"
+    | "listDayHeaderContent"
+  > {
+    const labelsInCell = (info: DayCellInfo) =>
+      info.view.type === "dayGridMonth" && !info.inPopover
+        ? this._alternateDateLabels(info.date, false)
+        : undefined;
+    return {
+      dayCellTopInnerClass: (info: DayCellInfo) =>
+        joinClassNames(
+          "ha-fc-day-number",
+          this._alternateDatesOf(info.date).length &&
+            info.view.type === "dayGridMonth" &&
+            !info.inPopover
+            ? "ha-fc-day-number-stacked"
+            : info.isToday && "ha-fc-day-number-today"
+        ),
+      dayCellTopContent: (info: DayCellInfo) => {
+        const labels = labelsInCell(info);
+        if (!labels) {
+          return true;
+        }
+        // The today highlight moves from the wrapper to the number, so the
+        // labels stay outside the circle
+        const dayNumber = document.createElement("span");
+        dayNumber.className = joinClassNames(
+          "ha-fc-day-number-text",
+          info.isToday && "ha-fc-day-number-today"
+        );
+        dayNumber.textContent = info.text;
+        return { domNodes: [dayNumber, labels] };
+      },
+      dayHeaderContent: (info: DayHeaderInfo) => {
+        const labels =
+          info.view.type !== "dayGridMonth" && !info.inPopover
+            ? this._alternateDateLabels(info.date, false)
+            : undefined;
+        return labels
+          ? { domNodes: [document.createTextNode(info.text), labels] }
+          : true;
+      },
+      listDayHeaderContent: (info: ListDayHeaderInnerInfo) => {
+        const labels =
+          info.level === 0
+            ? this._alternateDateLabels(info.date, true)
+            : undefined;
+        return labels
+          ? { domNodes: [document.createTextNode(info.text), labels] }
+          : true;
+      },
+    };
   }
 
   private _formatDateInCalendarTimeZone(date: Date): string {
@@ -813,6 +942,35 @@ export class HAFullCalendar extends LitElement {
           font-size: var(--ha-font-size-s);
           line-height: var(--ha-line-height-normal);
           cursor: pointer;
+        }
+
+        .ha-fc-day-number-stacked {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+        }
+
+        .ha-fc-day-number-stacked .ha-fc-day-number-today {
+          padding: 0 var(--ha-space-1);
+        }
+
+        .ha-fc-alternate-dates {
+          display: block;
+          color: var(--secondary-text-color);
+          font-size: var(--ha-font-size-xs);
+          font-weight: var(--ha-font-weight-normal);
+          line-height: var(--ha-line-height-condensed);
+          text-align: center;
+          white-space: nowrap;
+        }
+
+        .ha-fc-alternate-date {
+          display: block;
+        }
+
+        .ha-fc-list-day-text .ha-fc-alternate-dates {
+          font-size: var(--ha-font-size-s);
+          text-align: start;
         }
 
         .ha-fc-day-number-today {
