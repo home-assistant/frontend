@@ -340,6 +340,11 @@
       "text": {
         "empty_value": "(empty value)"
       },
+      "time": {
+        "hour": "Hour",
+        "minute": "Minute",
+        "period": "AM or PM"
+      },
       "timer": {
         "actions": {
           "start": "Start",
@@ -12585,6 +12590,9 @@
                   "decrement": "Decrement",
                   "reset": "Reset"
                 }
+              },
+              "time-set": {
+                "label": "Set time"
               },
               "timer-actions": {
                 "label": "Timer actions",

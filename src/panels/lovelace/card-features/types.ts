@@ -213,6 +213,10 @@ export interface TargetTemperatureCardFeatureConfig {
   style?: "buttons" | "slider";
 }
 
+export interface TimeSetCardFeatureConfig {
+  type: "time-set";
+}
+
 export interface ToggleCardFeatureConfig {
   type: "toggle";
 }
@@ -408,6 +412,7 @@ export type LovelaceCardFeatureConfig =
   | TrendGraphCardFeatureConfig
   | TargetHumidityCardFeatureConfig
   | TargetTemperatureCardFeatureConfig
+  | TimeSetCardFeatureConfig
   | TimerActionsCardFeatureConfig
   | TimerPresetsCardFeatureConfig
   | TimerProgressCardFeatureConfig
