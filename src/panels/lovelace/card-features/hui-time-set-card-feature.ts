@@ -1,3 +1,4 @@
+import { TZDate } from "@date-fns/tz";
 import type { HassEntity } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
@@ -9,13 +10,18 @@ import {
   consumeLocalize,
 } from "../../../common/decorators/consume-context-entry";
 import { transform } from "../../../common/decorators/transform";
+import { resolveTimeZone } from "../../../common/datetime/resolve-time-zone";
 import { useAmPm } from "../../../common/datetime/use_am_pm";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-control-select-menu";
 import type { SelectOption } from "../../../components/ha-control-select-menu";
 import type { HaDropdownSelectEvent } from "../../../components/ha-dropdown";
-import { apiContext, internationalizationContext } from "../../../data/context";
+import {
+  apiContext,
+  configContext,
+  internationalizationContext,
+} from "../../../data/context";
 import { setDateTimeValue } from "../../../data/datetime";
 import { UNAVAILABLE, UNKNOWN } from "../../../data/entity/entity";
 import { setInputDateTimeValue } from "../../../data/input_datetime";
@@ -24,6 +30,7 @@ import type { FrontendLocaleData, TimeFormat } from "../../../data/translation";
 import type {
   HomeAssistant,
   HomeAssistantApi,
+  HomeAssistantConfig,
   HomeAssistantInternationalization,
 } from "../../../types";
 import type { LovelaceCardFeature, LovelaceCardFeatureEditor } from "../types";
@@ -66,13 +73,31 @@ export const supportsTimeSetCardFeature = (
   return supportsTimeSetCardFeatureFromState(stateObj);
 };
 
-const parseTime = (stateObj: HassEntity): TimeParts | undefined => {
+// A datetime is shown in the time zone picked in the user's profile, like the
+// tile's state, so the time is read and changed in that time zone too.
+const toZonedDate = (value: string, timeZone?: string): Date => {
+  const date = new Date(value);
+
+  if (!timeZone) {
+    return date;
+  }
+
+  const zoned = new TZDate(date, timeZone);
+
+  // TZDate is invalid where Intl lacks "longOffset" (Chrome < 95, Safari < 15.4)
+  return isNaN(zoned.getHours()) ? date : zoned;
+};
+
+const parseTime = (
+  stateObj: HassEntity,
+  timeZone?: string
+): TimeParts | undefined => {
   if (stateObj.state === UNKNOWN || stateObj.state === UNAVAILABLE) {
     return undefined;
   }
 
   if (computeDomain(stateObj.entity_id) === "datetime") {
-    const dateObj = new Date(stateObj.state);
+    const dateObj = toZonedDate(stateObj.state, timeZone);
 
     if (isNaN(dateObj.getTime())) {
       return undefined;
@@ -135,12 +160,29 @@ class HuiTimeSetCardFeature extends LitElement implements LovelaceCardFeature {
   })
   private _locale?: FrontendLocaleData;
 
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, string>({
+    transformer: ({ config }) => config.time_zone,
+  })
+  private _serverTimeZone?: string;
+
   @consume({ context: apiContext, subscribe: true })
   private _api!: HomeAssistantApi;
 
   @state() private _config?: TimeSetCardFeatureConfig;
 
   @state() private _time?: TimeParts;
+
+  // While writes are pending, the shown time is the newest selection. Entity
+  // updates from earlier writes would otherwise overwrite it.
+  private _pendingWrites = 0;
+
+  private get _timeZone(): string | undefined {
+    return this._locale && this._serverTimeZone
+      ? resolveTimeZone(this._locale.time_zone, this._serverTimeZone)
+      : undefined;
+  }
 
   static getStubConfig(): TimeSetCardFeatureConfig {
     return {
@@ -165,8 +207,14 @@ class HuiTimeSetCardFeature extends LitElement implements LovelaceCardFeature {
   protected willUpdate(changedProps: PropertyValues): void {
     super.willUpdate(changedProps);
 
-    if (changedProps.has("_stateObj") && this._stateObj) {
-      this._time = parseTime(this._stateObj);
+    if (
+      this._stateObj &&
+      this._pendingWrites === 0 &&
+      (changedProps.has("_stateObj") ||
+        changedProps.has("_locale") ||
+        changedProps.has("_serverTimeZone"))
+    ) {
+      this._time = parseTime(this._stateObj, this._timeZone);
     }
   }
 
@@ -244,20 +292,21 @@ class HuiTimeSetCardFeature extends LitElement implements LovelaceCardFeature {
     }
 
     this._time = time;
+    this._pendingWrites++;
 
     const domain = computeDomain(stateObj.entity_id);
     const value = `${pad(time.hours)}:${pad(time.minutes)}:${pad(time.seconds)}`;
 
     try {
       if (domain === "datetime") {
-        const dateObj = new Date(stateObj.state);
+        const dateObj = toZonedDate(stateObj.state, this._timeZone);
 
         dateObj.setHours(time.hours, time.minutes, time.seconds);
 
         await setDateTimeValue(
           this._api.callService,
           stateObj.entity_id,
-          dateObj
+          new Date(dateObj.getTime())
         );
       } else if (domain === "input_datetime") {
         await setInputDateTimeValue(
@@ -272,7 +321,15 @@ class HuiTimeSetCardFeature extends LitElement implements LovelaceCardFeature {
         await setTimeValue(this._api.callService, stateObj.entity_id, value);
       }
     } catch {
-      this._time = oldTime;
+      // The entity keeps its time, which is shown again below
+    } finally {
+      this._pendingWrites--;
+
+      // Once the last write settles, show the entity's time, so a failed or
+      // out of order write can't leave a time that wasn't saved
+      if (this._pendingWrites === 0 && this._stateObj) {
+        this._time = parseTime(this._stateObj, this._timeZone);
+      }
     }
   }
 
@@ -337,6 +394,8 @@ class HuiTimeSetCardFeature extends LitElement implements LovelaceCardFeature {
         display: flex;
         align-items: center;
         gap: var(--ha-space-1);
+        /* Times read hour first in every language, like ha-base-time-input */
+        direction: ltr;
       }
       ha-control-select-menu {
         flex: 1;
