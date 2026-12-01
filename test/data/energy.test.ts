@@ -12,6 +12,7 @@ import {
   TimeZone,
 } from "../../src/data/translation";
 import {
+  calculateGridNetCost,
   computeConsumptionSingle,
   computeEnergyLabel,
   computeEnergyDeviceLabels,
@@ -32,6 +33,7 @@ import {
 import type {
   EnergyData,
   EnergyPreferences,
+  GridSourceTypeEnergyPreference,
   EnergySource,
   EnergySumData,
 } from "../../src/data/energy";
@@ -2837,6 +2839,111 @@ describe("computeEnergyDeviceLabels", () => {
       );
     });
   });
+
+  describe("devices that share a name", () => {
+    const LIGHT_STATES = {
+      "sensor.hall_light_energy": createMockEntityState(
+        "sensor.hall_light_energy",
+        "1",
+        { friendly_name: "Ceiling light Energy" }
+      ),
+      "sensor.stairs_light_energy": createMockEntityState(
+        "sensor.stairs_light_energy",
+        "1",
+        { friendly_name: "Ceiling light Energy" }
+      ),
+      "sensor.hall_light_total": createMockEntityState(
+        "sensor.hall_light_total",
+        "1",
+        { friendly_name: "Ceiling light Total energy" }
+      ),
+    };
+
+    const lightHass = createMockHass(LIGHT_STATES, {
+      entities: {
+        "sensor.hall_light_energy": {
+          entity_id: "sensor.hall_light_energy",
+          labels: [],
+          name: "Energy",
+          device_id: "hall",
+        },
+        "sensor.stairs_light_energy": {
+          entity_id: "sensor.stairs_light_energy",
+          labels: [],
+          name: "Energy",
+          device_id: "stairs",
+        },
+        "sensor.hall_light_total": {
+          entity_id: "sensor.hall_light_total",
+          labels: [],
+          name: "Total energy",
+          device_id: "hall",
+        },
+      } as unknown as Record<string, EntityRegistryDisplayEntry>,
+      devices: {
+        hall: { id: "hall", name: "Ceiling light", name_by_user: null },
+        stairs: { id: "stairs", name: "Ceiling light", name_by_user: null },
+      } as unknown as Record<string, DeviceRegistryEntry>,
+    });
+
+    it("leaves devices that only share a name alone", () => {
+      assert.deepEqual(
+        computeEnergyDeviceLabels(
+          lightHass.states,
+          lightHass.formatEntityName,
+          [
+            { stat_consumption: "sensor.hall_light_energy" },
+            { stat_consumption: "sensor.stairs_light_energy" },
+          ]
+        ),
+        {
+          "sensor.hall_light_energy": "Ceiling light",
+          "sensor.stairs_light_energy": "Ceiling light",
+        }
+      );
+    });
+
+    it("adds the entity names when one of them has several meters", () => {
+      assert.deepEqual(
+        computeEnergyDeviceLabels(
+          lightHass.states,
+          lightHass.formatEntityName,
+          [
+            { stat_consumption: "sensor.hall_light_energy" },
+            { stat_consumption: "sensor.stairs_light_energy" },
+            { stat_consumption: "sensor.hall_light_total" },
+          ]
+        ),
+        {
+          "sensor.hall_light_energy": "Ceiling light Energy",
+          "sensor.stairs_light_energy": "Ceiling light Energy",
+          "sensor.hall_light_total": "Ceiling light Total energy",
+        }
+      );
+    });
+
+    it("adds the entity names when a custom name takes the same label", () => {
+      assert.deepEqual(
+        computeEnergyDeviceLabels(
+          lightHass.states,
+          lightHass.formatEntityName,
+          [
+            { stat_consumption: "sensor.hall_light_energy" },
+            { stat_consumption: "sensor.stairs_light_energy" },
+            {
+              stat_consumption: "sensor.hall_light_total",
+              name: "Ceiling light",
+            },
+          ]
+        ),
+        {
+          "sensor.hall_light_energy": "Ceiling light Energy",
+          "sensor.stairs_light_energy": "Ceiling light Energy",
+          "sensor.hall_light_total": "Ceiling light",
+        }
+      );
+    });
+  });
 });
 
 describe("computeConsumptionData with a home meter", () => {
@@ -2866,5 +2973,76 @@ describe("computeConsumptionData with a home meter", () => {
 
   it("never changes the measured grid value", () => {
     assert.equal(consumption.used_grid[1], baseline.used_grid[1]);
+  });
+});
+
+describe("calculateGridNetCost", () => {
+  const grid = (
+    overrides: Partial<GridSourceTypeEnergyPreference>
+  ): GridSourceTypeEnergyPreference => ({
+    type: "grid",
+    stat_energy_from: "sensor.import",
+    stat_energy_to: "sensor.export",
+    stat_cost: null,
+    entity_energy_price: null,
+    number_energy_price: null,
+    stat_compensation: null,
+    entity_energy_price_export: null,
+    number_energy_price_export: null,
+    ...overrides,
+  });
+  const series = (...changes: (number | null)[]) =>
+    changes.map((change, i) => ({ start: i, end: i + 1, change }));
+  const info = {
+    cost_sensors: {
+      "sensor.import": "sensor.import_cost",
+      "sensor.export": "sensor.export_compensation",
+    },
+    solar_forecast_domains: [],
+  };
+
+  it("subtracts export compensation from import cost", () => {
+    assert.equal(
+      calculateGridNetCost([grid({})], info, {
+        "sensor.import": series(2, 3),
+        "sensor.import_cost": series(1, 1.5),
+        "sensor.export": series(4),
+        "sensor.export_compensation": series(0.5),
+      }),
+      2
+    );
+  });
+
+  it("prefers configured cost statistics over generated cost sensors", () => {
+    assert.equal(
+      calculateGridNetCost(
+        [grid({ stat_cost: "sensor.my_cost", stat_energy_to: null })],
+        info,
+        {
+          "sensor.import": series(2),
+          "sensor.import_cost": series(9),
+          "sensor.my_cost": series(1.25),
+        }
+      ),
+      1.25
+    );
+  });
+
+  it("returns undefined without cost statistics or period data", () => {
+    assert.isUndefined(
+      calculateGridNetCost(
+        [grid({})],
+        { ...info, cost_sensors: {} },
+        {
+          "sensor.import": series(2),
+        }
+      )
+    );
+    assert.isUndefined(
+      calculateGridNetCost([grid({})], info, {
+        "sensor.import": series(null),
+        "sensor.import_cost": series(null),
+      })
+    );
   });
 });

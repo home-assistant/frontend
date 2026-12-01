@@ -42,6 +42,7 @@ import type {
   StatisticValue,
 } from "./recorder";
 import {
+  calculateStatisticSumGrowth,
   fetchStatistics,
   getDisplayUnit,
   getStatisticLabel,
@@ -442,6 +443,38 @@ export interface EnergySourceByType {
 export const energySourcesByType = (prefs: EnergyPreferences) =>
   groupBy(prefs.energy_sources, (item) => item.type) as EnergySourceByType;
 
+/** Import cost minus export compensation, or undefined without cost data. */
+export const calculateGridNetCost = (
+  sources: GridSourceTypeEnergyPreference[],
+  info: EnergyInfo,
+  stats: Statistics
+): number | undefined => {
+  let total: number | undefined;
+  const add = (
+    energyStatId: string | null,
+    costStatId: string | null,
+    sign: 1 | -1
+  ) => {
+    if (!energyStatId) {
+      return;
+    }
+    const statId = costStatId || info.cost_sensors[energyStatId];
+    if (!statId) {
+      return;
+    }
+    const cost = calculateStatisticSumGrowth(stats[statId]);
+    if (calculateStatisticSumGrowth(stats[energyStatId]) === null && !cost) {
+      return;
+    }
+    total = (total ?? 0) + sign * (cost ?? 0);
+  };
+  for (const source of sources) {
+    add(source.stat_energy_from, source.stat_cost, 1);
+    add(source.stat_energy_to, source.stat_compensation, -1);
+  }
+  return total;
+};
+
 const ENERGY_DEVICE_NAME = [
   { type: "parent_device" },
   { type: "device" },
@@ -534,7 +567,9 @@ export const computeEnergyStatisticArea = (
  * device in the same list, which happens when one device has several meters of
  * the same type. Those are named with the entity name as well, so they stay
  * apart in the charts. Lists hold one type of device, so an energy meter and a
- * water meter of one device never collide.
+ * water meter of one device never collide. Separate devices that only share
+ * a name keep their label when their entity names match too, since adding
+ * those would not tell them apart, unless a custom name takes the same label.
  */
 export const computeAmbiguousEnergyDevices = (
   states: HomeAssistant["states"],
@@ -573,8 +608,14 @@ export const computeAmbiguousEnergyDevices = (
   const ambiguous = new Set<string>();
   for (const statisticIds of statisticIdsByLabel.values()) {
     if (statisticIds.size > 1) {
-      for (const statisticId of statisticIds) {
-        if (!named.has(statisticId)) {
+      const unnamed = [...statisticIds].filter((id) => !named.has(id));
+      const entityLabels = new Set(
+        unnamed.map((statisticId) =>
+          formatEntityName(states[statisticId], ENERGY_DEVICE_ENTITY_NAME)
+        )
+      );
+      if (unnamed.length < statisticIds.size || entityLabels.size > 1) {
+        for (const statisticId of unnamed) {
           ambiguous.add(statisticId);
         }
       }

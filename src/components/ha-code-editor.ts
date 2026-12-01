@@ -1939,6 +1939,10 @@ export class HaCodeEditor extends ReactiveElement {
           padding-top: var(--code-editor-toolbar-height);
         }
 
+        :host(.fullscreen) {
+          --code-mirror-min-height: 100%;
+        }
+
         :host(.fullscreen) .cm-editor {
           height: 100% !important;
           max-height: 100% !important;
