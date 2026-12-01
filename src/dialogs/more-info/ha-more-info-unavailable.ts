@@ -8,11 +8,16 @@ import type { HassEntity } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { classMap } from "lit/directives/class-map";
 import "@home-assistant/components/card";
 import { consume } from "../../common/decorators/consume";
 import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import { navigate } from "../../common/navigate";
+import {
+  adaptiveDialogModeContext,
+  type DialogSheetMode,
+} from "../../components/ha-adaptive-dialog";
 import "../../components/ha-alert";
 import "../../components/ha-button";
 import "../../components/ha-empty-state";
@@ -73,6 +78,10 @@ export class HaMoreInfoUnavailable extends LitElement {
 
   /** `null` when the history has no state from before. */
   @state() private _lastKnown?: { state: string; until: Date } | null;
+
+  @state()
+  @consume({ context: adaptiveDialogModeContext, subscribe: true })
+  private _dialogMode?: DialogSheetMode;
 
   @state() private _enabling = false;
 
@@ -139,6 +148,19 @@ export class HaMoreInfoUnavailable extends LitElement {
   }
 
   protected render() {
+    return html`
+      <div
+        class=${classMap({
+          container: true,
+          "bottom-sheet": this._dialogMode === "bottom-sheet",
+        })}
+      >
+        ${this._renderContent()}
+      </div>
+    `;
+  }
+
+  private _renderContent() {
     // The dialog keeps the previous entity's entry while the next one loads
     if (
       this.entry === undefined ||
@@ -329,12 +351,10 @@ export class HaMoreInfoUnavailable extends LitElement {
 
   private _openIntegration() {
     navigate(`/config/integrations/integration/${this.entry!.platform}`);
-    fireEvent(this, "close-dialog");
   }
 
   private _openDevice() {
     navigate(`/config/devices/device/${this.entry!.device_id}`);
-    fireEvent(this, "close-dialog");
   }
 
   private async _enableEntry() {
@@ -373,7 +393,17 @@ export class HaMoreInfoUnavailable extends LitElement {
     :host {
       display: flex;
       flex: 1;
+    }
+
+    .container {
+      display: flex;
+      flex: 1;
       min-height: 400px;
+    }
+
+    /* The bottom sheet has a fixed height, which is lower on a phone in landscape */
+    .container.bottom-sheet {
+      min-height: 0;
     }
 
     ha-empty-state {
