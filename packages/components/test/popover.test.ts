@@ -33,7 +33,6 @@ afterEach(() => {
 describe("hac-popover", () => {
   it("links the anchor and toggles on click", async () => {
     const { popover, anchor } = await mount();
-    expect(anchor.getAttribute("aria-controls")).toBe(popover.id);
     expect(anchor.getAttribute("aria-expanded")).toBe("false");
 
     anchor.click();
@@ -152,5 +151,28 @@ describe("hac-popover", () => {
     await popover.updateComplete;
     expect(popover.open).toBe(true);
     expect(anchor.getAttribute("aria-expanded")).toBe("true");
+  });
+
+  // Button components put the state on their inner button; on the host it
+  // would be announced a second time
+  it("hands aria-expanded to a button component as a property", async () => {
+    document.body.innerHTML = `<hac-popover for="anchor">Text</hac-popover>`;
+    const popover = document.querySelector("hac-popover") as HacPopover;
+    // Stands in for a component that overrides the ariaExpanded property
+    const anchor = document.createElement("span");
+    anchor.id = "anchor";
+    let expanded: string | null = null;
+    Object.defineProperty(anchor, "ariaExpanded", {
+      get: () => expanded,
+      set: (value: string | null) => {
+        expanded = value;
+      },
+    });
+    popover.before(anchor);
+
+    popover.show();
+    await popover.updateComplete;
+    expect(expanded).toBe("true");
+    expect(anchor.hasAttribute("aria-expanded")).toBe(false);
   });
 });

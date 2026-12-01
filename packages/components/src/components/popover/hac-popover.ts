@@ -2,17 +2,32 @@ import type { Placement } from "@floating-ui/dom";
 import { css, type PropertyValues } from "lit";
 import { property } from "lit/decorators.js";
 import { containsComposed, deepActiveElement } from "../../utils/element/focus";
+import { setAriaExpanded } from "../../utils/element/aria";
 import { listen } from "../../utils/element/listen";
 import { PopupBase, type PopupHideDetail } from "../../utils/popup/popup-base";
 import { TAG_NAME } from "./info";
 
 /**
+ * Works like a disclosure: the anchor gets `aria-expanded`, and focus stays on
+ * the anchor when the popover opens.
+ *
+ * - Set `for` to the id of a `<button>`, or of a button component that
+ *   passes the `ariaExpanded` property on to its inner button.
+ * - Place the popover right after its anchor, so Tab and screen readers move
+ *   from the anchor into the content.
+ * - Give an icon-only anchor a name, like `aria-label="About logging in"`.
+ * - Keep it to a few links or buttons. Tab moves on past the last one and
+ *   closes the popover, so use a dialog for forms and other tasks.
+ * - Not a tooltip: it doesn't open on focus and isn't announced as a
+ *   description, so don't use it to label an icon.
+ * - With `trigger="manual"` the parent opens it, like a picker. The parent
+ *   then adds the roles and keys, like `role="combobox"` and arrow keys.
+ *
  * @element hac-popover
  *
  * @summary
- * Panel opened from an anchor for content people read or interact with, like
- * help text with links. Place it right after its anchor, so Tab moves from the
- * anchor into the content and Escape returns focus to the anchor.
+ * Panel opened from a button for content people read or interact with, like
+ * help text with links.
  *
  * @slot - The popover's content.
  *
@@ -60,7 +75,9 @@ export class HacPopover extends PopupBase {
   protected willUpdate(changedProps: PropertyValues<this>): void {
     super.willUpdate(changedProps);
     if (changedProps.has("open")) {
-      this.anchor?.setAttribute("aria-expanded", String(this.open));
+      if (this.anchor) {
+        setAriaExpanded(this.anchor, this.open);
+      }
       if (!this.open) {
         this._pinned = false;
       }
@@ -72,12 +89,10 @@ export class HacPopover extends PopupBase {
     oldAnchor: HTMLElement | null
   ): void {
     if (oldAnchor && oldAnchor !== anchor) {
-      oldAnchor.removeAttribute("aria-expanded");
-      oldAnchor.removeAttribute("aria-controls");
+      setAriaExpanded(oldAnchor, null);
     }
     if (anchor) {
-      anchor.setAttribute("aria-expanded", String(this.open));
-      anchor.setAttribute("aria-controls", this.id);
+      setAriaExpanded(anchor, this.open);
     }
   }
 

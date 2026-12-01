@@ -19,7 +19,6 @@ import {
 } from "lit";
 import { property, query } from "lit/decorators.js";
 import { listen } from "../element/listen";
-import { uniqueId } from "../element/unique-id";
 
 const supportsPopover =
   typeof HTMLElement !== "undefined" &&
@@ -122,9 +121,6 @@ export abstract class PopupBase extends LitElement {
 
   public connectedCallback(): void {
     super.connectedCallback();
-    if (!this.id) {
-      this.id = uniqueId(this.localName);
-    }
     if (this.hasUpdated) {
       this._resolveAnchor();
     }
