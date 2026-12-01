@@ -126,6 +126,9 @@ const parseTime = (
 
 const pad = (value: number) => value.toString().padStart(2, "0");
 
+// Seconds are kept as they are, so a time is matched on hours and minutes
+const timeKey = (time: TimeParts) => `${time.hours}:${time.minutes}`;
+
 const MINUTE_OPTIONS: SelectOption[] = Array.from({ length: 60 }, (_, i) => ({
   value: i.toString(),
   label: pad(i),
@@ -173,13 +176,14 @@ class HuiTimeSetCardFeature extends LitElement implements LovelaceCardFeature {
   @state() private _config?: TimeSetCardFeatureConfig;
 
   // The newest selection, shown instead of the entity's time until the entity
-  // reports a new state with no writes pending. Entity updates from earlier
-  // writes would otherwise overwrite it.
+  // reports it, so reports from earlier writes don't overwrite it
   @state() private _selection?: { entityId: string; time: TimeParts };
 
-  private _pendingWrites = 0;
+  // Times written to the entity that it hasn't reported back yet
+  private _unconfirmed: string[] = [];
 
-  private _writeFailed = false;
+  // The entity and time last reported, to skip updates that don't change it
+  private _reported?: string;
 
   private get _timeZone(): string | undefined {
     return this._locale && this._serverTimeZone
@@ -210,9 +214,38 @@ class HuiTimeSetCardFeature extends LitElement implements LovelaceCardFeature {
   protected willUpdate(changedProps: PropertyValues): void {
     super.willUpdate(changedProps);
 
-    if (changedProps.has("_stateObj") && this._pendingWrites === 0) {
-      this._selection = undefined;
+    if (!changedProps.has("_stateObj") || !this._stateObj) {
+      return;
     }
+
+    const current = parseTime(this._stateObj, this._timeZone);
+    const key = current ? timeKey(current) : undefined;
+    const reported = `${this._stateObj.entity_id} ${key}`;
+
+    if (reported === this._reported) {
+      return;
+    }
+
+    this._reported = reported;
+
+    if (!this._selection) {
+      return;
+    }
+
+    // An earlier write being confirmed: keep the newest selection
+    if (
+      key &&
+      key !== timeKey(this._selection.time) &&
+      this._unconfirmed.includes(key)
+    ) {
+      this._unconfirmed = this._unconfirmed.filter((sent) => sent !== key);
+
+      return;
+    }
+
+    // The newest selection is confirmed, or the time changed elsewhere
+    this._selection = undefined;
+    this._unconfirmed = [];
   }
 
   // Worked out from the current entity on each use, as the entity can change
@@ -300,8 +333,10 @@ class HuiTimeSetCardFeature extends LitElement implements LovelaceCardFeature {
       return;
     }
 
+    const key = timeKey(time);
+
     this._selection = { entityId: stateObj.entity_id, time };
-    this._pendingWrites++;
+    this._unconfirmed = [...this._unconfirmed, key];
 
     const domain = computeDomain(stateObj.entity_id);
     const value = `${pad(time.hours)}:${pad(time.minutes)}:${pad(time.seconds)}`;
@@ -330,15 +365,13 @@ class HuiTimeSetCardFeature extends LitElement implements LovelaceCardFeature {
         await setTimeValue(this._api.callService, stateObj.entity_id, value);
       }
     } catch {
-      this._writeFailed = true;
-    } finally {
-      this._pendingWrites--;
+      this._unconfirmed = this._unconfirmed.filter((sent) => sent !== key);
 
-      // A successful selection stays until the entity reports its new state.
-      // After a failed write, show the entity's time once nothing is pending,
-      // so a time that wasn't saved doesn't stay.
-      if (this._pendingWrites === 0 && this._writeFailed) {
-        this._writeFailed = false;
+      // When the newest selection fails, show the entity's time again
+      if (
+        this._selection?.entityId === stateObj.entity_id &&
+        timeKey(this._selection.time) === key
+      ) {
         this._selection = undefined;
       }
     }
