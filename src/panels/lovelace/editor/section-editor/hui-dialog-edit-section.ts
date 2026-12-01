@@ -264,8 +264,11 @@ export class HuiDialogEditSection
       <ha-dialog
         .open=${this._open}
         .accessibleLabel=${heading}
-        width="large"
-        class=${this._animateWidth ? "animate-width" : ""}
+        .width=${this._yamlMode ? "full" : "large"}
+        class=${classMap({
+          "animate-width": this._animateWidth,
+          "yaml-mode": this._yamlMode,
+        })}
         style=${styleMap({ "--preview-column-span": previewColumnSpan })}
         @dialog-set-fullscreen=${this._stopWidthAnimation}
         .preventScrimClose=${this.isDirtyState}
@@ -529,6 +532,7 @@ export class HuiDialogEditSection
 
   private async _toggleMode(): Promise<void> {
     if (this._yamlMode && this._yamlError) return;
+    this._animateWidth = true;
     await withViewTransition(() => {
       this._yamlMode = !this._yamlMode;
     });
@@ -750,6 +754,17 @@ export class HuiDialogEditSection
           );
         }
 
+        @supports (min-height: min(1px, 2px)) {
+          @media (min-width: 1000px) {
+            ha-dialog.yaml-mode {
+              /* Minus the toolbar of the code editor */
+              --code-mirror-min-height: min(
+                500px,
+                var(--code-mirror-max-height, 100vh) - 28px
+              );
+            }
+          }
+        }
         ha-dialog.animate-width {
           --ha-dialog-width-transition:
             min-width var(--ha-animation-duration-normal) ease-out,
@@ -836,10 +851,11 @@ export class HuiDialogEditSection
         @media (min-width: 1000px) {
           ha-dialog {
             --editor-column-width: 520px;
-            /* Plus the paddings of the preview and the dialog */
+            /* Plus the paddings of the preview */
+            --preview-column-total-width: calc(var(--preview-width) + 28px);
             --ha-dialog-width-lg: calc(
-              var(--editor-column-width) + var(--preview-width) + 28px + 2 *
-                var(--dialog-content-padding)
+              var(--editor-column-width) + var(--preview-column-total-width) +
+                2 * var(--dialog-content-padding)
             );
           }
           .content {
@@ -853,6 +869,13 @@ export class HuiDialogEditSection
           }
           .content > .element-preview {
             flex: 1 1 0;
+          }
+          ha-dialog.yaml-mode .content > .element-editor {
+            flex: 1 0 var(--editor-column-width);
+          }
+          ha-dialog.yaml-mode .content > .element-preview {
+            box-sizing: border-box;
+            flex: 0 1 var(--preview-column-total-width);
           }
           .content > .element-editor,
           .content > .element-preview {

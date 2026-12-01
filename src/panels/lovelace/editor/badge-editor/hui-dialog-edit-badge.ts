@@ -8,6 +8,7 @@ import deepFreeze from "deep-freeze";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
+import { classMap } from "lit/directives/class-map";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { ctrlOrCmdLabel } from "../../../../common/keyboard/ctrl-or-cmd";
@@ -75,6 +76,8 @@ export class HuiDialogEditBadge
 
   @state() private _animateWidth = false;
 
+  private _largeBeforeCodeEditor = false;
+
   @state() private _badgeConfig?: LovelaceBadgeConfig;
 
   @state() private _saving = false;
@@ -99,6 +102,7 @@ export class HuiDialogEditBadge
     this._badgeConfig = params.badgeConfig;
 
     this.large = false;
+    this._animateWidth = false;
     if (this._badgeConfig && !Object.isFrozen(this._badgeConfig)) {
       this._badgeConfig = deepFreeze(this._badgeConfig);
     }
@@ -202,7 +206,10 @@ export class HuiDialogEditBadge
         .open=${this._open}
         .accessibleLabel=${heading}
         .width=${this.large ? "full" : "large"}
-        class=${this._animateWidth ? "animate-width" : ""}
+        class=${classMap({
+          "animate-width": this._animateWidth,
+          "yaml-mode": !this._GUImode,
+        })}
         @dialog-set-fullscreen=${this._stopWidthAnimation}
         .preventScrimClose=${this.isEffectiveDirtyState}
         @keydown=${this._ignoreKeydown}
@@ -345,11 +352,21 @@ export class HuiDialogEditBadge
 
   private _handleGUIModeChanged(ev: HASSDomEvent<GUIModeChangedEvent>): void {
     ev.stopPropagation();
+    // Fired again on every error while staying in the same mode
+    if (ev.detail.guiMode !== this._GUImode) {
+      if (ev.detail.guiMode) {
+        this.large = this._largeBeforeCodeEditor;
+      } else {
+        this._largeBeforeCodeEditor = this.large;
+        this.large = true;
+      }
+    }
     this._GUImode = ev.detail.guiMode;
     this._guiModeAvailable = ev.detail.guiModeAvailable;
   }
 
   private _toggleMode(): void {
+    this._animateWidth = true;
     withViewTransition(() => {
       this._badgeEditorEl?.toggleMode();
     });
@@ -512,6 +529,17 @@ export class HuiDialogEditBadge
         }
         ha-dialog ha-icon-button[slot="headerActionItems"] {
           color: var(--secondary-text-color);
+        }
+        @supports (min-height: min(1px, 2px)) {
+          @media (min-width: 1000px) {
+            ha-dialog.yaml-mode {
+              /* Minus the toolbar of the code editor */
+              --code-mirror-min-height: min(
+                500px,
+                var(--code-mirror-max-height, 100vh) - 28px
+              );
+            }
+          }
         }
         ha-dialog.animate-width {
           --ha-dialog-width-transition:
