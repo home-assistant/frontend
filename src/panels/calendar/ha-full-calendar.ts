@@ -37,6 +37,7 @@ import "../../components/ha-button-toggle-group";
 import "../../components/ha-icon-button-next";
 import "../../components/ha-icon-button-prev";
 import type {
+  AlternateDate,
   AlternateDateFormat,
   AlternateDates,
   Calendar as CalendarData,
@@ -198,6 +199,11 @@ export class HAFullCalendar extends LitElement {
 
   /** Alternate calendar dates by day, shown under the day labels. */
   @property({ attribute: false }) public alternateDates?: AlternateDates;
+
+  /** Loads the dates of a day outside `alternateDates`, for event details. */
+  @property({ attribute: false }) public alternateDatesForDay?: (
+    day: string
+  ) => Promise<AlternateDate[]>;
 
   @property({ attribute: false }) public alternateCalendarNames: Record<
     string,
@@ -532,7 +538,7 @@ export class HAFullCalendar extends LitElement {
     });
   }
 
-  private _handleEventClick(info: EventClickInfo): void {
+  private async _handleEventClick(info: EventClickInfo): Promise<void> {
     const entityStateObj = this.hass.states[info.event.extendedProps.calendar];
     const canEdit =
       entityStateObj &&
@@ -540,13 +546,20 @@ export class HAFullCalendar extends LitElement {
     const canDelete =
       entityStateObj &&
       supportsFeature(entityStateObj, CalendarEntityFeature.DELETE_EVENT);
+    // An event can start before the loaded days, like one spanning into view
+    const startKey = info.event.start
+      ? calendarDateKey(info.event.start, this._calendarTimeZone())
+      : undefined;
+    const alternateDates =
+      startKey === undefined
+        ? undefined
+        : (this.alternateDates?.[startKey] ??
+          (await this.alternateDatesForDay?.(startKey)));
     showCalendarEventDetailDialog(this, {
       calendarId: info.event.extendedProps.calendar,
       entry: info.event.extendedProps.eventData,
       color: info.event.color,
-      alternateDates: info.event.start
-        ? this._alternateDatesOf(info.event.start)
-        : undefined,
+      alternateDates,
       alternateCalendarNames: this.alternateCalendarNames,
       updated: () => {
         this._fireViewChanged();

@@ -1,7 +1,11 @@
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 import type { HomeAssistant } from "../types";
-import type { AlternateCalendar, AlternateDates } from "./calendar";
+import type {
+  AlternateCalendar,
+  AlternateDate,
+  AlternateDates,
+} from "./calendar";
 import {
   alternateDateRange,
   fetchAlternateDates,
@@ -96,6 +100,25 @@ export class AlternateDatesController implements ReactiveController {
     this._range = alternateDateRange(start, end, timeZone);
     this._load(false);
   }
+
+  /**
+   * Dates of one day, also outside the loaded range, such as the start of an
+   * event that began before the visible days. Never rejects.
+   */
+  public datesForDay = async (day: string): Promise<AlternateDate[]> => {
+    if (day in this.dates) {
+      return this.dates[day];
+    }
+    const ids = this.enabledIds;
+    if (!this._hass || !ids.length) {
+      return [];
+    }
+    try {
+      return (await fetchAlternateDates(this._hass, day, day, ids))[day] ?? [];
+    } catch (_err) {
+      return [];
+    }
+  };
 
   /** Load the dates again, e.g. from the panel's refresh button. */
   public refresh(): void {

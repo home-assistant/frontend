@@ -263,6 +263,7 @@ class PanelCalendar extends SubscribeMixin(LitElement) {
           .hass=${this.hass}
           .error=${this._computeError(this._events.errorCalendars)}
           .alternateDates=${this._alternateDates.dates}
+          .alternateDatesForDay=${this._alternateDates.datesForDay}
           .alternateCalendarNames=${this._alternateCalendarNames(
             this._alternateDates.calendars
           )}

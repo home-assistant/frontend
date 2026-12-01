@@ -220,6 +220,57 @@ describe("AlternateDatesController", () => {
     expect(calls).toHaveLength(2);
   });
 
+  describe("datesForDay", () => {
+    it("answers from the loaded range without a request", async () => {
+      await subscribe([HIJRI]);
+      controller.setRange(FEB_START, FEB_END, TIME_ZONE);
+      calls[0].resolve(DATES);
+      await flush();
+
+      expect(await controller.datesForDay("2026-02-18")).toEqual(
+        DATES["2026-02-18"]
+      );
+      expect(calls).toHaveLength(1);
+    });
+
+    it("fetches a day outside the loaded range", async () => {
+      await subscribe([HEBREW, HIJRI]);
+      controller.setDeselected(["hebrew"]);
+      controller.setRange(MAR_START, MAR_END, TIME_ZONE);
+      calls[0].resolve({});
+      await flush();
+
+      const result = controller.datesForDay("2026-02-18");
+      calls[1].resolve(DATES);
+
+      expect(await result).toEqual(DATES["2026-02-18"]);
+      expect(calls[1].message).toEqual({
+        type: "calendar/alternate_dates",
+        start: "2026-02-18",
+        end: "2026-02-18",
+        calendar_ids: ["hijri"],
+      });
+      expect(controller.dates).toEqual({});
+    });
+
+    it("returns nothing without enabled calendars", async () => {
+      await subscribe([HIJRI]);
+      controller.setDeselected(["hijri"]);
+
+      expect(await controller.datesForDay("2026-02-18")).toEqual([]);
+      expect(calls).toEqual([]);
+    });
+
+    it("returns nothing when the request fails", async () => {
+      await subscribe([HIJRI]);
+
+      const result = controller.datesForDay("2026-02-18");
+      calls[0].reject({ code: "unknown_error" });
+
+      expect(await result).toEqual([]);
+    });
+  });
+
   it("subscription error leaves alternate calendars empty", async () => {
     subscribeError = { code: "unknown_command" };
 
