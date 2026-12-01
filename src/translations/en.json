@@ -8125,6 +8125,7 @@
           "description": "Manage integrations with services or devices",
           "integration": "integration",
           "discovered": "Discovered",
+          "discovered_devices": "{count} {count, plural,\n one {device}\n other {devices}\n}",
           "manage_discovered": "Manage discovered devices",
           "manage_discovered_description": "Ignore or configure previously discovered devices",
           "disabled": "Disabled",
