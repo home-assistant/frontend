@@ -396,15 +396,22 @@ describe("renderMarkdown", () => {
       expect(element?.getAttribute("align")).toBe("center");
     });
 
-    it("keeps align on img", async () => {
-      expect(
-        parse(
-          await render('<img src="https://example.com/a.png" align="right">')
-        )
-          .querySelector("img")
-          ?.getAttribute("align")
-      ).toBe("right");
-    });
+    // SVG content has its own allowlist for img
+    it.each([false, true])(
+      "keeps align on img with allowSvg %s",
+      async (allowSvg) => {
+        expect(
+          parse(
+            await render(
+              '<img src="https://example.com/a.png" align="right">',
+              allowSvg
+            )
+          )
+            .querySelector("img")
+            ?.getAttribute("align")
+        ).toBe("right");
+      }
+    );
   });
 
   describe("data URLs", () => {

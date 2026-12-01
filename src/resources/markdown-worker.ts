@@ -175,7 +175,7 @@ const renderMarkdown = async (
         ...whiteListNormal,
         svg: ["xmlns", "height", "width"],
         path: ["transform", "stroke", "d"],
-        img: ["src"],
+        img: ["src", "align"],
       };
     }
     whiteList = whiteListSvg;

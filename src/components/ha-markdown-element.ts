@@ -9,7 +9,10 @@ import { fireEvent } from "../common/dom/fire_event";
 import { rewriteHtmlUrls } from "../common/dom/rewrite-html-urls";
 import { internationalizationContext } from "../data/context";
 import type { FootnoteLabels } from "../resources/markdown-worker";
-import { userContentId } from "../resources/markdown-user-content";
+import {
+  USER_CONTENT_PREFIX,
+  userContentId,
+} from "../resources/markdown-user-content";
 import { renderMarkdown } from "../resources/render-markdown";
 import type { HomeAssistantInternationalization } from "../types";
 import { CacheManager } from "../util/cache-manager";
@@ -253,10 +256,16 @@ class HaMarkdownElement extends ReactiveElement {
       return;
     }
 
-    const href = ev
+    const anchor = ev
       .composedPath()
-      .find((node) => node instanceof HTMLAnchorElement)
-      ?.getAttribute("href");
+      .find((node) => node instanceof HTMLAnchorElement);
+
+    // Or one the author set to open somewhere else
+    if (anchor?.target && anchor.target !== "_self") {
+      return;
+    }
+
+    const href = anchor?.getAttribute("href");
 
     if (!href?.startsWith("#") || href.length === 1) {
       return;
@@ -297,10 +306,15 @@ class HaMarkdownElement extends ReactiveElement {
       // Not encoded, look for it as written
     }
 
-    for (const id of new Set([fragment, decoded, decoded.toLowerCase()])) {
-      const target = this.querySelector(
-        `[id="${CSS.escape(userContentId(id))}"]`
-      );
+    const ids = [fragment, decoded, decoded.toLowerCase()].flatMap((id) => [
+      userContentId(id),
+      // Heading ids always get the prefix, so `## user-content-setup` has
+      // `user-content-user-content-setup`
+      `${USER_CONTENT_PREFIX}${id}`,
+    ]);
+
+    for (const id of new Set(ids)) {
+      const target = this.querySelector(`[id="${CSS.escape(id)}"]`);
 
       if (target) {
         return target;
