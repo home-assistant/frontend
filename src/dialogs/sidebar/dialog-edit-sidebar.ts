@@ -158,7 +158,7 @@ class DialogEditSidebar extends DirtyStateProviderMixin<SidebarState>()(
     ].map<DisplayItem>((panel) => ({
       value: panel.url_path,
       label:
-        (getPanelTitle(this.hass, panel) || panel.url_path) +
+        (getPanelTitle(this.hass.localize, panel) || panel.url_path) +
         `${defaultPanel === panel.url_path ? ` (${this.hass.localize("ui.sidebar.default")})` : ""}`,
       icon: getPanelIcon(panel),
       iconPath: getPanelIconPath(panel),

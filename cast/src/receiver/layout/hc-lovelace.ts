@@ -73,7 +73,8 @@ class HcLovelace extends LitElement {
 
       if (index !== undefined) {
         const title = getPanelTitleFromUrlPath(
-          this.hass,
+          this.hass.localize,
+          this.hass.panels,
           this.urlPath || "lovelace"
         );
 
