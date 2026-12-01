@@ -966,8 +966,10 @@ export class HAFullCalendar extends LitElement {
 
         .ha-fc-alternate-date {
           display: block;
-          /* Provider text can be in another script than the interface */
-          unicode-bidi: isolate;
+          text-transform: none;
+          /* Provider text can be in another script than the interface, so
+             its own first letter sets its direction */
+          unicode-bidi: plaintext;
         }
 
         .ha-fc-list-day-text .ha-fc-alternate-dates {
