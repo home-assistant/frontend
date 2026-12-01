@@ -1,3 +1,4 @@
+import type { Connection, UnsubscribeFunc } from "home-assistant-js-websocket";
 import {
   computeCssColor,
   isValidColorString,
@@ -297,4 +298,86 @@ export const normalizeSubscriptionEventData = (
     calendar: calendar.entity_id,
     eventData: normalizedEventData,
   };
+};
+
+/** A calendar system, such as Hijri, whose dates are shown next to each day. */
+export interface AlternateCalendar {
+  calendar_id: string;
+  name: string;
+}
+
+/** The date of a day in an alternate calendar system. */
+export interface AlternateDate {
+  calendar_id: string;
+  year: number;
+  month: number;
+  day: number;
+  month_name: string;
+  text: string;
+}
+
+/** Alternate dates by day, keyed `YYYY-MM-DD`. */
+export type AlternateDates = Record<string, AlternateDate[]>;
+
+export type AlternateDateFormat = "d/m" | "d_month";
+
+export const subscribeAlternateCalendars = (
+  conn: Connection,
+  callback: (calendars: AlternateCalendar[]) => void
+): Promise<UnsubscribeFunc> =>
+  conn.subscribeMessage<{ calendars: AlternateCalendar[] }>(
+    (message) => callback(message.calendars),
+    { type: "calendar/alternate_calendars/subscribe" }
+  );
+
+export const fetchAlternateDates = (
+  hass: HomeAssistant,
+  start: string,
+  end: string,
+  calendarIds: string[]
+): Promise<AlternateDates> =>
+  hass.callWS<AlternateDates>({
+    type: "calendar/alternate_dates",
+    start,
+    end,
+    calendar_ids: calendarIds,
+  });
+
+const dateKeyFormatters = new Map<string, Intl.DateTimeFormat>();
+
+/** Return the `YYYY-MM-DD` day of an instant in a time zone. */
+export const calendarDateKey = (date: Date, timeZone: string): string => {
+  let formatter = dateKeyFormatters.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+    dateKeyFormatters.set(timeZone, formatter);
+  }
+  return formatter.format(date);
+};
+
+/** Return the inclusive day range of a view's start and exclusive end. */
+export const alternateDateRange = (
+  start: Date,
+  endExclusive: Date,
+  timeZone: string
+): { start: string; end: string } => ({
+  start: calendarDateKey(start, timeZone),
+  end: calendarDateKey(new Date(endExclusive.getTime() - 1), timeZone),
+});
+
+export const formatAlternateDate = (
+  date: AlternateDate,
+  format: AlternateDateFormat,
+  locale: string
+): string => {
+  const number = new Intl.NumberFormat(locale, { useGrouping: false });
+  const day = number.format(date.day);
+  return format === "d_month"
+    ? `(${day} ${date.month_name})`
+    : `(${day}/${number.format(date.month)})`;
 };
