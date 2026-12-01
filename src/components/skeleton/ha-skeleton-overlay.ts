@@ -263,14 +263,16 @@ export class HaSkeletonOverlay extends LitElement {
     const label = this._i18n?.localize("ui.common.loading") || "Loading";
 
     return html`
-      <slot
-        class=${classMap({
-          // Before the first reading, or under a skeleton of your own
-          hidden:
-            loading && (this._customSkeleton || this._pieces === undefined),
-        })}
-        @slotchange=${this._contentChanged}
-      ></slot>
+      <div style="display: contents" ?inert=${loading}>
+        <slot
+          class=${classMap({
+            // Before the first reading, or under a skeleton of your own
+            hidden:
+              loading && (this._customSkeleton || this._pieces === undefined),
+          })}
+          @slotchange=${this._contentChanged}
+        ></slot>
+      </div>
       ${
         loading
           ? html`
