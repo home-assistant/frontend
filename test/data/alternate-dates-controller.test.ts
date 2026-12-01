@@ -194,6 +194,32 @@ describe("AlternateDatesController", () => {
     expect(calls).toHaveLength(2);
   });
 
+  it("ignores provider pushes after the host disconnects", async () => {
+    await subscribe([HIJRI]);
+    controller.setRange(FEB_START, FEB_END, TIME_ZONE);
+    calls[0].resolve(DATES);
+    await flush();
+
+    controller.hostDisconnected();
+    pushCalendars([HIJRI]);
+    controller.refresh();
+
+    expect(calls).toHaveLength(1);
+  });
+
+  it("only the new subscription loads after reconnecting", async () => {
+    await subscribe([HIJRI]);
+    controller.setRange(FEB_START, FEB_END, TIME_ZONE);
+    const stalePush = pushCalendars;
+    controller.hostDisconnected();
+
+    controller.hostConnected();
+    await subscribe([HIJRI]);
+    stalePush([HIJRI]);
+
+    expect(calls).toHaveLength(2);
+  });
+
   it("subscription error leaves alternate calendars empty", async () => {
     subscribeError = { code: "unknown_command" };
 

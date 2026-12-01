@@ -31,16 +31,23 @@ export class AlternateDatesController implements ReactiveController {
 
   private _request = 0;
 
+  private _disconnected = false;
+
+  /** Bumped on disconnect, so callbacks of an older subscription do nothing. */
+  private _generation = 0;
+
   constructor(host: ReactiveControllerHost) {
     this._host = host;
     host.addController(this);
   }
 
   hostConnected(): void {
-    // Dates load once the host sets a range.
+    this._disconnected = false;
   }
 
   hostDisconnected(): void {
+    this._disconnected = true;
+    this._generation++;
     this._request++;
     this._loadedKey = undefined;
   }
@@ -58,16 +65,22 @@ export class AlternateDatesController implements ReactiveController {
    */
   public async subscribe(hass: HomeAssistant): Promise<UnsubscribeFunc> {
     this._hass = hass;
+    const generation = this._generation;
     try {
       return await subscribeAlternateCalendars(hass.connection, (calendars) => {
+        if (generation !== this._generation) {
+          return;
+        }
         this.calendars = calendars;
         this._host.requestUpdate();
         // A push also follows a provider reload, e.g. a changed day offset.
         this._load(true);
       });
     } catch (_err) {
-      this.calendars = [];
-      this._host.requestUpdate();
+      if (generation === this._generation) {
+        this.calendars = [];
+        this._host.requestUpdate();
+      }
       return () => undefined;
     }
   }
@@ -90,6 +103,9 @@ export class AlternateDatesController implements ReactiveController {
   }
 
   private async _load(force: boolean): Promise<void> {
+    if (this._disconnected) {
+      return;
+    }
     const ids = this.enabledIds;
     if (!this._hass || !this._range || !ids.length) {
       this._request++;
