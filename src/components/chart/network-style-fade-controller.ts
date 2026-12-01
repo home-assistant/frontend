@@ -34,6 +34,12 @@ type Displayable = ReturnType<
 const isColor = (value: unknown): value is string =>
   typeof value === "string" && value !== "none" && value !== "transparent";
 
+// ECharts gives a node without a border a stroke color too, with no width
+const hasBorder = (style: FadedStyle) =>
+  isColor(style.stroke) &&
+  typeof style.lineWidth === "number" &&
+  style.lineWidth > 0;
+
 export const fadedStyle = (style: Record<string, unknown>): FadedStyle => ({
   opacity: style.opacity ?? 1,
   fill: style.fill,
@@ -54,9 +60,9 @@ export const styleFade = (
   // A border that appears grows out of the fill, one that disappears keeps its
   // color while it thins out
   let final: FadedStyle | undefined;
-  if (!isColor(start.stroke) && isColor(end.stroke)) {
+  if (!hasBorder(start) && hasBorder(end)) {
     start.stroke = start.fill;
-  } else if (isColor(start.stroke) && !isColor(end.stroke)) {
+  } else if (hasBorder(start) && !hasBorder(end)) {
     final = { stroke: end.stroke };
     end.stroke = start.stroke;
   }

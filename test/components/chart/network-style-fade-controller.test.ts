@@ -45,6 +45,24 @@ describe("styleFade", () => {
     });
   });
 
+  it("takes a stroke without width as no border", () => {
+    const noBorder = { ...style, stroke: "#141414" };
+    expect(
+      styleFade(noBorder, { ...style, stroke: "#0000ff", lineWidth: 3 })
+    ).toEqual({
+      from: { stroke: "#ff0000", lineWidth: 0 },
+      to: { stroke: "#0000ff", lineWidth: 3 },
+      final: undefined,
+    });
+    expect(
+      styleFade({ ...style, stroke: "#0000ff", lineWidth: 3 }, noBorder)
+    ).toEqual({
+      from: { stroke: "#0000ff", lineWidth: 3 },
+      to: { lineWidth: 0 },
+      final: { stroke: "#141414" },
+    });
+  });
+
   it("keeps the color of a border that thins out", () => {
     expect(
       styleFade({ ...style, stroke: "#0000ff", lineWidth: 3 }, style)
