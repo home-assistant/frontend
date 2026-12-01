@@ -1,0 +1,122 @@
+import type { UnsubscribeFunc } from "home-assistant-js-websocket";
+import type { ReactiveController, ReactiveControllerHost } from "lit";
+import type { HomeAssistant } from "../types";
+import type { AlternateCalendar, AlternateDates } from "./calendar";
+import {
+  alternateDateRange,
+  fetchAlternateDates,
+  subscribeAlternateCalendars,
+} from "./calendar";
+
+/**
+ * Reactive controller that follows the alternate calendars registered in core
+ * and loads their dates for the visible range of the calendar panel.
+ */
+export class AlternateDatesController implements ReactiveController {
+  /** Alternate calendars registered in core. */
+  public calendars: AlternateCalendar[] = [];
+
+  /** Dates of the enabled calendars for the current range. */
+  public dates: AlternateDates = {};
+
+  private _host: ReactiveControllerHost;
+
+  private _hass?: HomeAssistant;
+
+  private _enabled?: string[];
+
+  private _range?: { start: string; end: string };
+
+  private _loadedKey?: string;
+
+  private _request = 0;
+
+  constructor(host: ReactiveControllerHost) {
+    this._host = host;
+    host.addController(this);
+  }
+
+  hostConnected(): void {
+    // Dates load once the host sets a range.
+  }
+
+  hostDisconnected(): void {
+    this._request++;
+    this._loadedKey = undefined;
+  }
+
+  /** Calendars whose dates are shown: all of them until the user chooses. */
+  public get enabledIds(): string[] {
+    return this.calendars
+      .map((calendar) => calendar.calendar_id)
+      .filter((id) => !this._enabled || this._enabled.includes(id));
+  }
+
+  /**
+   * Follow the registered calendars. Never rejects: without core support the
+   * list stays empty.
+   */
+  public async subscribe(hass: HomeAssistant): Promise<UnsubscribeFunc> {
+    this._hass = hass;
+    try {
+      return await subscribeAlternateCalendars(hass.connection, (calendars) => {
+        this.calendars = calendars;
+        this._host.requestUpdate();
+        // A push also follows a provider reload, e.g. a changed day offset.
+        this._load(true);
+      });
+    } catch (_err) {
+      this.calendars = [];
+      this._host.requestUpdate();
+      return () => undefined;
+    }
+  }
+
+  /** Set the enabled calendar ids; `undefined` enables all of them. */
+  public setEnabled(ids: string[] | undefined): void {
+    this._enabled = ids;
+    this._load(false);
+  }
+
+  /** Set the visible range: its start and exclusive end. */
+  public setRange(start: Date, end: Date, timeZone: string): void {
+    this._range = alternateDateRange(start, end, timeZone);
+    this._load(false);
+  }
+
+  /** Load the dates again, e.g. from the panel's refresh button. */
+  public refresh(): void {
+    this._load(true);
+  }
+
+  private async _load(force: boolean): Promise<void> {
+    const ids = this.enabledIds;
+    if (!this._hass || !this._range || !ids.length) {
+      this._request++;
+      this._loadedKey = undefined;
+      if (Object.keys(this.dates).length) {
+        this.dates = {};
+        this._host.requestUpdate();
+      }
+      return;
+    }
+    const { start, end } = this._range;
+    const key = `${start}/${end}/${ids.join(",")}`;
+    if (!force && key === this._loadedKey) {
+      return;
+    }
+    this._loadedKey = key;
+    const request = ++this._request;
+    let dates: AlternateDates;
+    try {
+      dates = await fetchAlternateDates(this._hass, start, end, ids);
+    } catch (_err) {
+      dates = {};
+    }
+    if (request !== this._request) {
+      return;
+    }
+    this.dates = dates;
+    this._host.requestUpdate();
+  }
+}
