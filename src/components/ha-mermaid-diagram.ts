@@ -1,0 +1,260 @@
+import type { PropertyValues } from "lit";
+import { css, html, LitElement, nothing } from "lit";
+import { customElement, state } from "lit/decorators";
+import { unsafeHTML } from "lit/directives/unsafe-html.js";
+import { rgb2hex } from "../common/color/convert-color";
+import { parseRgbVariable } from "../common/color/rgb";
+import { consume } from "../common/decorators/consume";
+import { transform } from "../common/decorators/transform";
+import { fireEvent } from "../common/dom/fire_event";
+import type { LocalizeFunc } from "../common/translations/localize";
+import { internationalizationContext, uiContext } from "../data/context";
+import type {
+  HomeAssistantInternationalization,
+  HomeAssistantUI,
+} from "../types";
+import "./ha-alert";
+
+type Rgb = [number, number, number];
+
+// How much of the primary colour tints the boxes, so their text stays readable
+const PRIMARY_TINT = 0.15;
+
+const MAX_CACHED_DIAGRAMS = 50;
+
+// The drawn SVG for each theme and source, so a card that renders its markdown
+// again, like on every template update, doesn't redraw and flicker
+const svgCache = new Map<string, string>();
+
+let mermaidQueue: Promise<unknown> = Promise.resolve();
+let diagramCount = 0;
+
+// mermaid.initialize() sets global options, so diagrams are drawn one at a
+// time, or two with different theme colours would pick up each other's
+const drawDiagram = (
+  source: string,
+  themeVariables: Record<string, string | boolean>
+): Promise<string> => {
+  const result = mermaidQueue.then(async () => {
+    const { default: mermaid } = await import("mermaid");
+
+    mermaid.initialize({
+      startOnLoad: false,
+      // Sanitises the SVG, encodes HTML in labels and turns off click handlers.
+      // Templates can put entity names and states in the source.
+      securityLevel: "strict",
+      // Show our own error instead of Mermaid's error picture
+      suppressErrorRendering: true,
+      // Mermaid 12 lays diagrams out with ELK by default, which adds 1.5 MB
+      // to every flowchart. A diagram can still ask for it in its config.
+      layout: "dagre",
+      theme: "base",
+      themeVariables,
+    });
+
+    diagramCount++;
+
+    const { svg } = await mermaid.render(`ha-mermaid-${diagramCount}`, source);
+
+    return svg;
+  });
+
+  // A diagram that fails must not stop the ones after it
+  mermaidQueue = result.catch(() => undefined);
+
+  return result;
+};
+
+const tint = (background: number, primary: number) =>
+  Math.round(background + (primary - background) * PRIMARY_TINT);
+
+interface ThemeState {
+  theme?: string;
+  darkMode?: boolean;
+}
+
+@customElement("ha-mermaid-diagram")
+export class HaMermaidDiagram extends LitElement {
+  // The markdown is rendered again as a whole when it changes, so the source
+  // of one element never changes
+  @state() private _source?: string;
+
+  @state() private _svg?: string;
+
+  @state() private _error?: string;
+
+  // A theme or dark mode switch draws the diagram again in the new colours
+  @state({
+    hasChanged: (value?: ThemeState, oldValue?: ThemeState) =>
+      value?.theme !== oldValue?.theme ||
+      value?.darkMode !== oldValue?.darkMode,
+  })
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, ThemeState>({
+    transformer: ({ themes }) => ({
+      theme: themes?.theme,
+      darkMode: themes?.darkMode,
+    }),
+  })
+  private _theme?: ThemeState;
+
+  // Without translations, like on the auth pages, the error has no title
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  @transform<HomeAssistantInternationalization, LocalizeFunc>({
+    transformer: ({ localize }) => localize,
+  })
+  private _localize?: LocalizeFunc;
+
+  public connectedCallback() {
+    super.connectedCallback();
+    this._source ??= this.textContent ?? "";
+  }
+
+  protected updated(changedProperties: PropertyValues) {
+    super.updated(changedProperties);
+
+    if (changedProperties.has("_source") || changedProperties.has("_theme")) {
+      this._draw();
+    }
+
+    if (changedProperties.has("_svg") || changedProperties.has("_error")) {
+      fireEvent(this, "content-resize");
+    }
+  }
+
+  private async _draw() {
+    const source = this._source;
+
+    if (!source?.trim()) {
+      return;
+    }
+
+    const themeVariables = this._themeVariables();
+    const key = `${JSON.stringify(themeVariables)}\n${source}`;
+    const cached = svgCache.get(key);
+
+    if (cached) {
+      this._svg = cached;
+      this._error = undefined;
+
+      return;
+    }
+
+    try {
+      const svg = await drawDiagram(source, themeVariables);
+
+      svgCache.set(key, svg);
+
+      // A Map keeps insertion order, so the first key is the oldest
+      const oldest = svgCache.keys().next().value;
+
+      if (svgCache.size > MAX_CACHED_DIAGRAMS && oldest !== undefined) {
+        svgCache.delete(oldest);
+      }
+
+      this._svg = svg;
+      this._error = undefined;
+    } catch (err) {
+      this._svg = undefined;
+      this._error = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  // Mermaid works out its other colours from these, but not the edge label
+  // background. It can't read var() or rgba(), so use the --rgb-* variables.
+  // They come from this element, so a card or view theme applies too.
+  private _themeVariables() {
+    const style = getComputedStyle(this);
+
+    const rgbVariable = (name: string, fallback: Rgb): Rgb =>
+      parseRgbVariable(style.getPropertyValue(name)) ?? fallback;
+
+    const background = rgbVariable(
+      "--rgb-card-background-color",
+      [255, 255, 255]
+    );
+
+    const primary = rgbVariable("--rgb-primary-color", [0, 154, 199]);
+
+    const text = rgbVariable("--rgb-primary-text-color", [33, 33, 33]);
+
+    const secondaryText = rgbVariable(
+      "--rgb-secondary-text-color",
+      [114, 114, 114]
+    );
+
+    const boxes: Rgb = [
+      tint(background[0], primary[0]),
+      tint(background[1], primary[1]),
+      tint(background[2], primary[2]),
+    ];
+
+    return {
+      darkMode: Boolean(this._theme?.darkMode),
+      background: rgb2hex(background),
+      edgeLabelBackground: rgb2hex(background),
+      mainBkg: rgb2hex(boxes),
+      primaryColor: rgb2hex(boxes),
+      primaryBorderColor: rgb2hex(primary),
+      primaryTextColor: rgb2hex(text),
+      textColor: rgb2hex(text),
+      lineColor: rgb2hex(secondaryText),
+      fontFamily: style.fontFamily,
+    };
+  }
+
+  protected render() {
+    if (this._error) {
+      return html`
+        <ha-alert
+          alert-type="warning"
+          .title=${
+            this._localize?.("ui.components.markdown.diagram_error") ?? ""
+          }
+        >
+          <span class="error">${this._error}</span>
+        </ha-alert>
+        <pre><code>${this._source}</code></pre>
+      `;
+    }
+
+    return this._svg ? unsafeHTML(this._svg) : nothing;
+  }
+
+  static styles = css`
+    :host {
+      display: block;
+      overflow-x: auto;
+    }
+    svg {
+      display: block;
+      margin: 0 auto;
+    }
+    /* Mermaid points at the error with a ^ under the line, which only lines
+       up in a monospace font */
+    .error {
+      white-space: pre-wrap;
+      font-family: var(--ha-font-family-code);
+      font-size: var(--ha-font-size-s);
+    }
+    pre {
+      background-color: var(--markdown-code-background-color, none);
+      border-radius: var(--ha-border-radius-sm);
+      color: var(--markdown-code-text-color, inherit);
+      padding: var(--ha-space-4);
+      overflow: auto;
+      line-height: var(--ha-line-height-condensed);
+      font-family: var(--ha-font-family-code);
+    }
+    code {
+      font-size: var(--ha-font-size-s);
+    }
+  `;
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "ha-mermaid-diagram": HaMermaidDiagram;
+  }
+}

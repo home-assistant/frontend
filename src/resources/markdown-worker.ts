@@ -46,6 +46,19 @@ const markedFor = (labels: FootnoteLabels) => {
             // https://www.w3.org/TR/css-overflow-3/#overflow-control
             return `<div>${defaultRenderer.table.apply(this, args)}</div>`;
           },
+          // xss drops the language class, so mark diagrams with their own tag.
+          // false leaves every other code block to the default renderer.
+          code({ text, lang }) {
+            // The first word of the info string, like GitHub
+            if (lang?.match(/^\S*/)?.[0].toLowerCase() !== "mermaid") {
+              return false;
+            }
+
+            return `<ha-mermaid-diagram>${text
+              .replace(/&/g, "&amp;")
+              .replace(/</g, "&lt;")
+              .replace(/>/g, "&gt;")}</ha-mermaid-diagram>`;
+          },
         },
       },
       gfmHeadingId({ prefix: USER_CONTENT_PREFIX }),
@@ -169,6 +182,7 @@ const renderMarkdown = async (
         "error-correction-level",
         "center-image",
       ],
+      "ha-mermaid-diagram": [],
     };
   }
 
