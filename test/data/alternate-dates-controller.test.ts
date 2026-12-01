@@ -87,7 +87,7 @@ describe("AlternateDatesController", () => {
 
   it("fetches the visible range for enabled ids", async () => {
     await subscribe([HEBREW, HIJRI]);
-    controller.setEnabled(["hijri"]);
+    controller.setDeselected(["hebrew"]);
 
     controller.setRange(FEB_START, FEB_END, TIME_ZONE);
     calls[0].resolve(DATES);
@@ -112,9 +112,19 @@ describe("AlternateDatesController", () => {
     expect(calls[0].message.calendar_ids).toEqual(["hebrew", "hijri"]);
   });
 
+  it("shows a calendar registered after the user's choice", async () => {
+    await subscribe([HEBREW]);
+    controller.setDeselected(["hebrew"]);
+    controller.setRange(FEB_START, FEB_END, TIME_ZONE);
+
+    pushCalendars([HEBREW, HIJRI]);
+
+    expect(calls.map((call) => call.message.calendar_ids)).toEqual([["hijri"]]);
+  });
+
   it("skips fetching without enabled ids", async () => {
     await subscribe([HIJRI]);
-    controller.setEnabled([]);
+    controller.setDeselected(["hijri"]);
 
     controller.setRange(FEB_START, FEB_END, TIME_ZONE);
 

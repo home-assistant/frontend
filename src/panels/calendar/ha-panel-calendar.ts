@@ -9,12 +9,10 @@ import memoizeOne from "memoize-one";
 import { arrayWith, arrayWithout } from "../../common/array/array-with";
 import { resolveTimeZone } from "../../common/datetime/resolve-time-zone";
 import { storage } from "../../common/decorators/storage";
-import type {
-  HASSDomCurrentTargetEvent,
-  HASSDomEvent,
-} from "../../common/dom/fire_event";
+import type { HASSDomEvent } from "../../common/dom/fire_event";
 import "../../components/ha-button";
 import "../../components/ha-dropdown";
+import type { HaDropdownSelectEvent } from "../../components/ha-dropdown";
 import "../../components/ha-dropdown-item";
 import type { HaDropdownItem } from "../../components/ha-dropdown-item";
 import "../../components/ha-icon-button";
@@ -63,13 +61,12 @@ class PanelCalendar extends SubscribeMixin(LitElement) {
   })
   private _deSelectedCalendars: string[] = [];
 
-  /** Shown alternate calendars; undefined until the user chooses, showing all. */
   @state()
   @storage({
-    key: "alternateCalendarIds",
+    key: "deSelectedAlternateCalendars",
     state: true,
   })
-  private _alternateCalendarIds?: string[];
+  private _deSelectedAlternateCalendars: string[] = [];
 
   @state()
   @storage({
@@ -114,7 +111,7 @@ class PanelCalendar extends SubscribeMixin(LitElement) {
   };
 
   public hassSubscribe(): (UnsubscribeFunc | Promise<UnsubscribeFunc>)[] {
-    this._alternateDates.setEnabled(this._alternateCalendarIds);
+    this._alternateDates.setDeselected(this._deSelectedAlternateCalendars);
     return [
       this._alternateDates.subscribe(this.hass),
       subscribeEntityRegistry(this.hass.connection!, (entities) => {
@@ -282,7 +279,10 @@ class PanelCalendar extends SubscribeMixin(LitElement) {
       return nothing;
     }
     const enabled = this._alternateDates.enabledIds;
-    return html`<ha-dropdown slot="actionItems">
+    return html`<ha-dropdown
+      slot="actionItems"
+      @wa-select=${this._alternateCalendarMenuSelected}
+    >
       <ha-icon-button
         slot="trigger"
         .path=${mdiCalendarSync}
@@ -294,7 +294,6 @@ class PanelCalendar extends SubscribeMixin(LitElement) {
             type="checkbox"
             .value=${calendar.calendar_id}
             .checked=${enabled.includes(calendar.calendar_id)}
-            @click=${this._toggleAlternateCalendar}
           >
             ${calendar.name}
           </ha-dropdown-item>`
@@ -305,7 +304,6 @@ class PanelCalendar extends SubscribeMixin(LitElement) {
           html`<ha-dropdown-item
             .value=${format}
             .selected=${this._alternateDateFormat === format}
-            @click=${this._selectAlternateDateFormat}
           >
             ${this.hass.localize(
               format === "d/m"
@@ -324,22 +322,21 @@ class PanelCalendar extends SubscribeMixin(LitElement) {
       )
   );
 
-  private _toggleAlternateCalendar(
-    ev: HASSDomCurrentTargetEvent<HaDropdownItem>
-  ): void {
-    ev.stopPropagation();
-    const id = ev.currentTarget.value as string;
-    const enabled = this._alternateDates.enabledIds;
-    this._alternateCalendarIds = enabled.includes(id)
-      ? arrayWithout(enabled, id)
-      : arrayWith(enabled, id);
-    this._alternateDates.setEnabled(this._alternateCalendarIds);
-  }
-
-  private _selectAlternateDateFormat(
-    ev: HASSDomCurrentTargetEvent<HaDropdownItem>
-  ): void {
-    this._alternateDateFormat = ev.currentTarget.value as AlternateDateFormat;
+  // wa-select covers mouse and keyboard; click handlers miss Enter and Space
+  private _alternateCalendarMenuSelected(ev: HaDropdownSelectEvent): void {
+    const { item } = ev.detail;
+    if (item.type !== "checkbox") {
+      this._alternateDateFormat = item.value as AlternateDateFormat;
+      return;
+    }
+    // Keep the menu open to toggle several calendars
+    ev.preventDefault();
+    const id = item.value;
+    this._deSelectedAlternateCalendars =
+      this._alternateDates.enabledIds.includes(id)
+        ? arrayWith(this._deSelectedAlternateCalendars, id)
+        : arrayWithout(this._deSelectedAlternateCalendars, id);
+    this._alternateDates.setDeselected(this._deSelectedAlternateCalendars);
   }
 
   private get _selectedCalendars(): Calendar[] {

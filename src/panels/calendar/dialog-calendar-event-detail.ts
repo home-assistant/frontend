@@ -112,6 +112,7 @@ class DialogCalendarEventDetail extends LitElement {
                     ${this._params.alternateDates.map(
                       (date) =>
                         html`<div
+                          dir="auto"
                           title=${
                             this._params!.alternateCalendarNames?.[
                               date.calendar_id

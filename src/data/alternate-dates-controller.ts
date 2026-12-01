@@ -23,7 +23,7 @@ export class AlternateDatesController implements ReactiveController {
 
   private _hass?: HomeAssistant;
 
-  private _enabled?: string[];
+  private _deselected: string[] = [];
 
   private _range?: { start: string; end: string };
 
@@ -45,11 +45,11 @@ export class AlternateDatesController implements ReactiveController {
     this._loadedKey = undefined;
   }
 
-  /** Calendars whose dates are shown: all of them until the user chooses. */
+  /** Calendars whose dates are shown: all but the ones the user turned off. */
   public get enabledIds(): string[] {
     return this.calendars
       .map((calendar) => calendar.calendar_id)
-      .filter((id) => !this._enabled || this._enabled.includes(id));
+      .filter((id) => !this._deselected.includes(id));
   }
 
   /**
@@ -72,9 +72,9 @@ export class AlternateDatesController implements ReactiveController {
     }
   }
 
-  /** Set the enabled calendar ids; `undefined` enables all of them. */
-  public setEnabled(ids: string[] | undefined): void {
-    this._enabled = ids;
+  /** Set the calendar ids the user turned off. */
+  public setDeselected(ids: string[]): void {
+    this._deselected = ids;
     this._load(false);
   }
 
