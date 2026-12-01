@@ -519,7 +519,9 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
   public willUpdate(changedProps: PropertyValues): void {
     const focused = this.shadowRoot?.activeElement as HTMLElement | null;
     this._focusedLegendButton =
-      focused?.dataset.id && focused.closest(".chart-legend")
+      focused?.dataset.id &&
+      focused.closest(".chart-legend") &&
+      focused.matches(":focus-visible")
         ? {
             id: focused.dataset.id,
             toggle: focused.classList.contains("legend-toggle"),
@@ -821,6 +823,8 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     const grid = ensureArray(this._getGridOption()!)[0];
     return html`<div class="chart-legend axis-legend">
       <ul
+        @pointerover=${this._axisLegendPointerOver}
+        @pointerleave=${this._axisLegendPointerLeave}
         style=${styleMap({
           paddingTop: `${grid.top}px`,
           paddingBottom: `${grid.bottom}px`,
@@ -2134,6 +2138,24 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
       this._hideTooltip();
     }
   };
+
+  private _axisLegendPointerOver(ev: PointerEvent) {
+    if (ev.pointerType !== "mouse" || !this.chart) {
+      return;
+    }
+    const id = (ev.target as HTMLElement).closest("li")?.id;
+    if (!id || this._hiddenDatasets.has(id)) {
+      this._hideTooltip();
+      return;
+    }
+    this.chart.dispatchAction({ type: "showTip", seriesIndex: 0, name: id });
+  }
+
+  private _axisLegendPointerLeave(ev: PointerEvent) {
+    if (ev.pointerType === "mouse") {
+      this._hideTooltip();
+    }
+  }
 
   private _hideTooltip() {
     this.chart?.dispatchAction({ type: "hideTip" });
