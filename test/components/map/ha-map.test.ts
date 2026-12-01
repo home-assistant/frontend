@@ -388,6 +388,10 @@ describe("ha-map", () => {
       map.setZoom(12, { animate: false });
       const shownAgain = await settledBubble(el, zoomedIn);
       expect(shownAgain.querySelectorAll("ha-entity-marker")).toHaveLength(2);
+
+      // Without a native getAnimations, clusters must not start animations
+      // that a later zoom couldn't cancel
+      expect(Element.prototype.animate).not.toHaveBeenCalled();
     });
   });
 });

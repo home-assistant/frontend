@@ -47,6 +47,10 @@ interface ClusterGroupOptions extends MarkerClusterGroupOptions {
   clusterLabel?(cluster: MarkerCluster): string;
 }
 
+// Stands in for getAnimations on browsers without it (Chrome before 84),
+// which markercluster calls whenever the map zooms
+const noAnimations = (): Animation[] => [];
+
 /** The Leaflet engine: raster viewing fallback without WebGL2, no editing */
 export class LeafletMapEngine implements MapEngine {
   /** For the ha-map jsdom tests only */
@@ -63,6 +67,8 @@ export class LeafletMapEngine implements MapEngine {
   private _cluster?: MarkerClusterGroup;
 
   private _clusterOptions: MapClusterOptions | null = null;
+
+  private _animateClusters = true;
 
   private _scaleControl?: Control.Scale;
 
@@ -81,10 +87,12 @@ export class LeafletMapEngine implements MapEngine {
     // @types/leaflet.markercluster describes it
     this._MarkerClusterGroup = (await import("leaflet.markercluster"))
       .MarkerClusterGroup as unknown as typeof MarkerClusterGroup;
-    // markercluster cancels its animations through getAnimations whenever the
-    // map zooms; Chrome only has it from 84, so on older legacy browsers
-    // clusters skip their animations instead of failing
-    Element.prototype.getAnimations ??= () => [];
+    // Without a native getAnimations, markercluster can't cancel the
+    // animations a zoom interrupts, so clusters don't animate there
+    this._animateClusters =
+      "getAnimations" in Element.prototype &&
+      Element.prototype.getAnimations !== noAnimations;
+    Element.prototype.getAnimations ??= noAnimations;
 
     const map = Leaflet.map(container, {
       minZoom: MAP_MIN_ZOOM,
@@ -372,6 +380,7 @@ export class LeafletMapEngine implements MapEngine {
     const clusterOptions: ClusterGroupOptions = {
       showCoverageOnHover: false,
       removeOutsideVisibleBounds: false,
+      animate: this._animateClusters,
       maxClusterRadius: options.radius,
       // The members' names, as the MapLibre engine labels its clusters
       clusterLabel: (cluster) =>
