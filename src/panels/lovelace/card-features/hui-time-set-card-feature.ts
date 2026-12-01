@@ -133,7 +133,9 @@ const timeKey = (time: TimeParts) => `${time.hours}:${time.minutes}`;
 const withoutOne = (keys: string[], key: string) => {
   const index = keys.indexOf(key);
 
-  return index === -1 ? keys : keys.toSpliced(index, 1);
+  return index === -1
+    ? keys
+    : [...keys.slice(0, index), ...keys.slice(index + 1)];
 };
 
 const MINUTE_OPTIONS: SelectOption[] = Array.from({ length: 60 }, (_, i) => ({
