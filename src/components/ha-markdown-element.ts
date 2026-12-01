@@ -1,11 +1,17 @@
 import type { PropertyValues } from "lit";
 import { ReactiveElement, render, html } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import hash from "object-hash";
+import { consume } from "../common/decorators/consume";
+import { transform } from "../common/decorators/transform";
 import { fireEvent } from "../common/dom/fire_event";
 import { rewriteHtmlUrls } from "../common/dom/rewrite-html-urls";
+import { internationalizationContext } from "../data/context";
+import type { FootnoteLabels } from "../resources/markdown-worker";
+import { userContentId } from "../resources/markdown-user-content";
 import { renderMarkdown } from "../resources/render-markdown";
+import type { HomeAssistantInternationalization } from "../types";
 import { CacheManager } from "../util/cache-manager";
 
 const h = (template: ReturnType<typeof unsafeHTML>) => html`${template}`;
@@ -43,8 +49,35 @@ class HaMarkdownElement extends ReactiveElement {
   // For content whose relative addresses belong elsewhere, like a README
   @property({ attribute: false }) public rewriteUrl?: (url: string) => string;
 
+  // Without translations, like on the auth pages, the worker uses English
+  @state({
+    hasChanged: (value?: FootnoteLabels, oldValue?: FootnoteLabels) =>
+      value?.heading !== oldValue?.heading ||
+      value?.backReference !== oldValue?.backReference,
+  })
+  @consume({ context: internationalizationContext, subscribe: true })
+  @transform<HomeAssistantInternationalization, FootnoteLabels>({
+    transformer: ({ localize }) => {
+      const heading = localize("ui.components.markdown.footnotes");
+
+      const backReference = localize(
+        "ui.components.markdown.footnote_back_reference",
+        { reference: "{0}" }
+      );
+
+      return heading && backReference ? { heading, backReference } : undefined;
+    },
+  })
+  private _footnoteLabels?: FootnoteLabels;
+
+  public connectedCallback() {
+    super.connectedCallback();
+    this.addEventListener("click", this._handleAnchorClick);
+  }
+
   public disconnectedCallback() {
     super.disconnectedCallback();
+    this.removeEventListener("click", this._handleAnchorClick);
     if (this.cache) {
       const key = this._computeCacheKey();
       markdownCache.set(key, this.innerHTML);
@@ -87,6 +120,7 @@ class HaMarkdownElement extends ReactiveElement {
       allowDataUrl: this.allowDataUrl,
       breaks: this.breaks,
       rewriteUrl: Boolean(this.rewriteUrl),
+      footnoteLabels: this._footnoteLabels,
     });
   }
 
@@ -101,6 +135,7 @@ class HaMarkdownElement extends ReactiveElement {
         allowSvg: this.allowSvg,
         allowDataUrl: this.allowDataUrl,
         allowRelativeUrls: Boolean(this.rewriteUrl),
+        footnoteLabels: this._footnoteLabels,
       }
     );
 
@@ -203,6 +238,56 @@ class HaMarkdownElement extends ReactiveElement {
   }
 
   private _resize = () => fireEvent(this, "content-resize");
+
+  // The content is in a shadow root, so the browser can't scroll to a `#` link
+  // in it, and the app would navigate to it instead
+  private _handleAnchorClick = (ev: MouseEvent) => {
+    const href = ev
+      .composedPath()
+      .find((node) => node instanceof HTMLAnchorElement)
+      ?.getAttribute("href");
+
+    if (!href?.startsWith("#") || href.length === 1) {
+      return;
+    }
+
+    const fragment = href.slice(1);
+
+    // Browsers take #top as the top of the page, READMEs use it for the top
+    const target =
+      this._findAnchorTarget(fragment) ??
+      (fragment.toLowerCase() === "top" ? this : undefined);
+
+    // An anchor that isn't in the content does what it did before
+    if (target) {
+      ev.preventDefault();
+      target.scrollIntoView({ block: "start" });
+    }
+  };
+
+  // Links like `#Setup` and `#%C3%BCber` still find `user-content-setup` and
+  // `user-content-über`, like on GitHub
+  private _findAnchorTarget(fragment: string) {
+    let decoded = fragment;
+
+    try {
+      decoded = decodeURIComponent(fragment);
+    } catch {
+      // Not encoded, look for it as written
+    }
+
+    for (const id of new Set([fragment, decoded, decoded.toLowerCase()])) {
+      const target = this.querySelector(
+        `[id="${CSS.escape(userContentId(id))}"]`
+      );
+
+      if (target) {
+        return target;
+      }
+    }
+
+    return undefined;
+  }
 }
 
 declare global {
