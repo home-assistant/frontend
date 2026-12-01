@@ -54,3 +54,19 @@ describe("ha-control-circular-slider range push", () => {
     expect(await drag(slider, "low", [22])).toEqual({ low: 22, high: 26 });
   });
 });
+
+describe("ha-control-circular-slider stepping", () => {
+  it("keeps a stepped value within min and max", async () => {
+    const slider = await createSlider(20, 24);
+    slider.max = 35;
+    slider.step = 2;
+    const stepped = (value: number) =>
+      (slider as unknown as Record<"_steppedValue", (v: number) => number>)[
+        "_steppedValue"
+      ](value);
+    // 35 rounds to 36 with a step of 2, past the maximum
+    expect(stepped(35)).toBe(35);
+    expect(stepped(33.2)).toBe(34);
+    document.body.innerHTML = "";
+  });
+});

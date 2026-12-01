@@ -127,7 +127,8 @@ export class HaControlCircularSlider extends LitElement {
   }
 
   private _steppedValue(value: number) {
-    return Math.round(value / this.step) * this.step;
+    // Rounding to the step can overshoot min/max when they aren't multiples of it
+    return clamp(Math.round(value / this.step) * this.step, this.min, this.max);
   }
 
   private _boundedValue(value: number) {
