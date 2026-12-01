@@ -1812,6 +1812,19 @@ export class HaMap extends ReactiveElement {
     #map.clickable {
       cursor: pointer;
     }
+    /* Bubble avatars open their entity; the expanded bubble around them
+       takes no click of its own */
+    .maplibregl-marker ha-entity-marker {
+      cursor: pointer;
+    }
+    /* A drag that starts on a marker pans the map like anywhere else */
+    .maplibregl-canvas-container.maplibregl-interactive:active
+      .maplibregl-marker,
+    .maplibregl-canvas-container.maplibregl-interactive:active
+      .maplibregl-marker
+      ha-entity-marker {
+      cursor: grabbing !important;
+    }
     .maplibregl-marker {
       transition:
         opacity var(--ha-animation-duration-fast),
