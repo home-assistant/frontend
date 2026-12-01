@@ -55,7 +55,7 @@ import { haStyle } from "../../../../../resources/styles";
 import type { HomeAssistant, Route } from "../../../../../types";
 import { brandsUrl } from "../../../../../util/brands-url";
 import { fileDownload } from "../../../../../util/file_download";
-import { renderConfigEntryError } from "../../ha-config-integration-page";
+import { renderConfigEntryError } from "../../render-config-entry-error";
 import {
   attentionCount,
   devicesWithEntities,

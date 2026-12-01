@@ -84,6 +84,7 @@ import { showConfirmationDialog } from "../generic/show-dialog-box";
 import {
   computeShowHistoryComponent,
   computeShowLogBookComponent,
+  computeShowUnavailableInfo,
   DOMAINS_WITH_MORE_INFO,
   EDITABLE_DOMAINS_WITH_ID,
   EDITABLE_DOMAINS_WITH_UNIQUE_ID,
@@ -288,7 +289,8 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
 
   private _shouldShowHistory(domain: string): boolean {
     return (
-      DOMAINS_WITH_MORE_INFO.includes(domain) &&
+      (DOMAINS_WITH_MORE_INFO.includes(domain) ||
+        computeShowUnavailableInfo(this.hass.states[this._entityId!])) &&
       (computeShowHistoryComponent(this.hass, this._entityId!) ||
         computeShowLogBookComponent(this.hass, this._entityId!))
     );
