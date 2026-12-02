@@ -78,9 +78,14 @@ export class HacPopover extends PopupBase {
       if (this.anchor) {
         setAriaExpanded(this.anchor, this.open);
       }
-      if (!this.open) {
-        this._pinned = false;
-      }
+    }
+  }
+
+  protected updated(changedProps: PropertyValues<this>): void {
+    super.updated(changedProps);
+    // A cancelled hide has set `open` back by now, so it stays pinned
+    if (changedProps.has("open") && !this.open) {
+      this._pinned = false;
     }
   }
 
@@ -108,10 +113,12 @@ export class HacPopover extends PopupBase {
     ];
   }
 
-  protected handleEscape(): void {
+  protected async handleEscape(): Promise<void> {
     const focusInside = this._focusInside();
     this.close("escape-key");
-    if (focusInside) {
+    await this.updateComplete;
+    // A listener may have cancelled the hide
+    if (focusInside && !this.open) {
       this.anchor?.focus();
     }
   }
@@ -226,6 +233,14 @@ export class HacPopover extends PopupBase {
         from {
           opacity: 0;
           transform: translateY(4px);
+        }
+      }
+
+      /* min() needs Chrome 79; without it the whole max-width is dropped */
+      @supports not (max-width: min(1px, 2px)) {
+        .body {
+          max-width: var(--hac-popover-max-width, 280px);
+          max-height: var(--available-height, 100vh);
         }
       }
 

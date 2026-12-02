@@ -109,6 +109,8 @@ export abstract class PopupBase extends LitElement {
 
   private _detachDocument: (() => void)[] = [];
 
+  private _detachRoot: (() => void)[] = [];
+
   private _stopAutoUpdate?: () => void;
 
   public show(): void {
@@ -121,6 +123,15 @@ export abstract class PopupBase extends LitElement {
 
   public connectedCallback(): void {
     super.connectedCallback();
+    // A parent may render a new anchor with the same id. Capture listeners on
+    // the root run before the anchor's own, so they can bind the new one in
+    // time for the event.
+    const root = this.getRootNode();
+    this._detachRoot = [
+      listen(root, "click", this._refreshAnchor, true),
+      listen(root, "pointerover", this._refreshAnchor, true),
+      listen(root, "focusin", this._refreshAnchor, true),
+    ];
     if (this.hasUpdated) {
       this._resolveAnchor();
     }
@@ -128,6 +139,8 @@ export abstract class PopupBase extends LitElement {
 
   public disconnectedCallback(): void {
     super.disconnectedCallback();
+    this._detachRoot.forEach((detach) => detach());
+    this._detachRoot = [];
     this._setAnchor(null);
     this._teardownOpen();
   }
@@ -135,7 +148,7 @@ export abstract class PopupBase extends LitElement {
   protected updated(changedProps: PropertyValues<this>): void {
     super.updated(changedProps);
     // Also retry while the anchor is missing, as it may render after the popup
-    if (changedProps.has("for") || (this.for && !this.anchor)) {
+    if (changedProps.has("for") || (this.for && !this.anchor?.isConnected)) {
       this._resolveAnchor();
     }
     if (changedProps.has("disabled") && this.disabled && this.open) {
@@ -232,7 +245,7 @@ export abstract class PopupBase extends LitElement {
       return;
     }
     if (this.open) {
-      if (!this.anchor) {
+      if (!this.anchor?.isConnected) {
         this._resolveAnchor();
       }
       if (this.disabled || !this.anchor) {
@@ -338,6 +351,12 @@ export abstract class PopupBase extends LitElement {
     body.style.top = `${y}px`;
     body.dataset.placement = placement;
   }
+
+  private _refreshAnchor = (): void => {
+    if (this.for && !this.anchor?.isConnected) {
+      this._resolveAnchor();
+    }
+  };
 
   private _handleKeyDown = (ev: KeyboardEvent): void => {
     if (

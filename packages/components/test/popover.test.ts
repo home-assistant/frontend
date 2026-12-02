@@ -111,6 +111,40 @@ describe("hac-popover", () => {
     expect(fired).toEqual(["show", "after-show", "hide"]);
   });
 
+  // A picker cancels some hides; the popover must then behave as if still open
+  it("keeps focus and pinning when a hide is cancelled", async () => {
+    const { popover, anchor, link } = await mount();
+    popover.addEventListener("hac-popover-hide", (ev) => ev.preventDefault(), {
+      once: true,
+    });
+    anchor.click();
+    await popover.updateComplete;
+    link.focus();
+
+    pressEscape();
+    await popover.updateComplete;
+    await popover.updateComplete;
+    expect(popover.open).toBe(true);
+    expect(document.activeElement).toBe(link);
+
+    anchor.click();
+    await popover.updateComplete;
+    expect(popover.open).toBe(false);
+  });
+
+  // Lit re-renders can swap the anchor for a new element with the same id
+  it("follows an anchor that was replaced", async () => {
+    const { popover, anchor } = await mount();
+    const replacement = document.createElement("button");
+    anchor.replaceWith(replacement);
+    replacement.id = "anchor";
+
+    replacement.click();
+    await popover.updateComplete;
+    expect(popover.open).toBe(true);
+    expect(replacement.getAttribute("aria-expanded")).toBe("true");
+  });
+
   // Parents like a picker react differently to Escape than to a press outside
   it("tells why it closed", async () => {
     const { popover, anchor, outside } = await mount();
