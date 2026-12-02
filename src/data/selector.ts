@@ -520,7 +520,7 @@ interface SelectBoxOptionImage {
 
 export interface SelectOption {
   value: string;
-  label: string;
+  label?: string;
   description?: string;
   image?: string | SelectBoxOptionImage;
   disabled?: boolean;
