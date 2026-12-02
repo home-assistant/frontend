@@ -331,8 +331,8 @@ importers:
         specifier: 3.2.5
         version: 3.2.5
       cally:
-        specifier: 0.10.0
-        version: 0.10.0
+        specifier: 0.10.1
+        version: 0.10.1
       color-name:
         specifier: 2.1.1
         version: 2.1.1
@@ -394,8 +394,8 @@ importers:
         specifier: 1.9.4
         version: 1.9.4
       leaflet.markercluster:
-        specifier: 1.5.3
-        version: 1.5.3(leaflet@1.9.4)
+        specifier: 2.0.0
+        version: 2.0.0(leaflet@1.9.4)
       lit:
         specifier: 3.3.3
         version: 3.3.3
@@ -577,9 +577,6 @@ importers:
       '@types/sortablejs':
         specifier: 1.15.9
         version: 1.15.9
-      '@types/tar':
-        specifier: 7.0.87
-        version: 7.0.87
       '@typescript/native':
         specifier: npm:typescript@7.0.2
         version: typescript@7.0.2
@@ -704,8 +701,8 @@ importers:
         specifier: 22.1.0
         version: 22.1.0
       tar:
-        specifier: 7.5.24
-        version: 7.5.24
+        specifier: 8.0.2
+        version: 8.0.2
       terser-webpack-plugin:
         specifier: 5.6.1
         version: 5.6.1(clean-css@5.3.3)(csso@5.0.5)(html-minifier-terser@7.2.0)(lightningcss@1.33.0)(postcss@8.5.33)
@@ -3572,10 +3569,6 @@ packages:
   '@types/tapable@2.3.0':
     resolution: {integrity: sha512-oMnbAXeVo+KUnje3hzdORXUbfnzTfqD0H92mLl19NE5hFqH9Q4ktq+xehNSxcNeeLm1COopYwa0zeP6Iz+oIXg==}
 
-  '@types/tar@7.0.87':
-    resolution: {integrity: sha512-3IxNBV8LeY5oi2ZFpvAhOtW1+mHswkzM7BuisVrwJgPv67GBO2rkLPQlEKtzfHuLdhDDczhkCZeT+RuizMay4A==}
-    deprecated: This is a stub types definition. tar provides its own type definitions, so you do not need this installed.
-
   '@types/trusted-types@2.0.7':
     resolution: {integrity: sha512-ScaPdn1dQczgbl0QFTeTOmVHFULt394XJgOQNoyVhZ6r2vLnMLJfBPd53SB52T/3G36VI1/g2MZaX0cwDuXsfw==}
 
@@ -4445,8 +4438,8 @@ packages:
     resolution: {integrity: sha512-+ys997U96po4Kx/ABpBCqhA9EuxJaQWDQg7295H4hBphv3IZg0boBKuwYpt4YXp6MZ5AmZQnU/tyMTlRpaSejg==}
     engines: {node: '>= 0.4'}
 
-  cally@0.10.0:
-    resolution: {integrity: sha512-awpa0UByh5O0bETxTpMX1MpTHiijKVxbPj/+Kgfmpsfh1/onEeYx6ag1swtbKzYFpCci2Zo65H1fU/M2Uwu/eA==}
+  cally@0.10.1:
+    resolution: {integrity: sha512-zBz8ygOnVpkkuaGq0RKa4/j8ZAkrePonivLhuXmm7Qu9bbK2+MXJCGeZX7rlUDWPnd+5GDyoudwjE5uQz/meaA==}
 
   camel-case@4.1.2:
     resolution: {integrity: sha512-gxGWBrTT1JuMx6R+o5PTXMmUnhnVzLQ9SNutD4YqKtI6ap897t3tKECYla6gCWEkplXnlNybEkZg9GEGxKFCgw==}
@@ -6022,10 +6015,10 @@ packages:
     resolution: {integrity: sha512-DpMa59o5uGUWWjruMp71e6knmwKU3jRBBn1kjuLWN9EeIOxNeSAwvHf03WIl8g/ZMR2oSQC9ej3yeLBwdDc/pg==}
     engines: {node: '>=10.13.0'}
 
-  leaflet.markercluster@1.5.3:
-    resolution: {integrity: sha512-vPTw/Bndq7eQHjLBVlWpnGeLa3t+3zGiuM7fJwCkiMFq+nmRuG3RI3f7f4N4TDX7T4NpbAXpR2+NTRSEGfCSeA==}
+  leaflet.markercluster@2.0.0:
+    resolution: {integrity: sha512-wHc5qUVEkJI0LcR8PnVBYJDkgu2LZgV/+7eaNgU4KNvfXastsVQigz2eSAfoLJAQ6fJt3rrMb5nwQfimHfJ/zg==}
     peerDependencies:
-      leaflet: ^1.3.1
+      leaflet: ^1.9.0 || ^2.0.0-beta.1
 
   leaflet@1.9.4:
     resolution: {integrity: sha512-nxS1ynzJOmOlHp+iL3FyWqK89GtNL8U8rvlMOsQdTTssxZwCXh8N2NB3GDQOL+YR3XnWyZAxwQixURb+FA74PA==}
@@ -7426,6 +7419,10 @@ packages:
   tar@7.5.24:
     resolution: {integrity: sha512-to/OxuCk5DeVONcjjODT7aeoRq5NIPPlfPc0tNML+wLlnf6u5BcJz97Uukv3pT3jzorkFhUevylkAiBr+ZmV2w==}
     engines: {node: '>=18'}
+
+  tar@8.0.2:
+    resolution: {integrity: sha512-1keL/dBVXwzliTinVjILeV/qZ2K3NNVFpg4JM1h3REOUJFamSLZmzVbCJXS6mF91//NwSaCbQ0gqmNwzE+ExCA==}
+    engines: {node: '>=22'}
 
   teex@1.0.1:
     resolution: {integrity: sha512-eYE6iEI62Ni1H8oIa7KlDU6uQBtqr4Eajni3wX7rpfXD8ysFx8z0+dri+KWEPWpBsxXfxu58x/0jvTVT1ekOSg==}
@@ -11519,10 +11516,6 @@ snapshots:
     dependencies:
       tapable: 2.3.3
 
-  '@types/tar@7.0.87':
-    dependencies:
-      tar: 7.5.24
-
   '@types/trusted-types@2.0.7': {}
 
   '@types/ws@8.18.1':
@@ -12300,7 +12293,7 @@ snapshots:
       call-bind-apply-helpers: 1.0.2
       get-intrinsic: 1.3.1
 
-  cally@0.10.0:
+  cally@0.10.1:
     dependencies:
       atomico: 1.79.2
 
@@ -13999,7 +13992,7 @@ snapshots:
 
   lead@4.0.0: {}
 
-  leaflet.markercluster@1.5.3(leaflet@1.9.4):
+  leaflet.markercluster@2.0.0(leaflet@1.9.4):
     dependencies:
       leaflet: 1.9.4
 
@@ -15637,6 +15630,8 @@ snapshots:
       minipass: 7.1.3
       minizlib: 3.1.0
       yallist: 5.0.0
+
+  tar@8.0.2: {}
 
   teex@1.0.1:
     dependencies:

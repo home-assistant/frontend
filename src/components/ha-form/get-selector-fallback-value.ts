@@ -83,6 +83,7 @@ const SELECTOR_FALLBACK_VALUES = {
   ui_action: undefined,
   ui_clock_date_format: undefined,
   ui_color: undefined,
+  ui_condition: undefined,
   ui_state_content: undefined,
   ui_time_format: undefined,
   unit_of_measurement: undefined,

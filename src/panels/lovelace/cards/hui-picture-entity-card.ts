@@ -141,8 +141,8 @@ class HuiPictureEntityCard extends LitElement implements LovelaceCard {
     if (this._config.show_name && this._config.show_state) {
       footer = html`
         <div class="footer both">
-          <div>${name}</div>
-          <div>${entityState}</div>
+          <div class="name">${name}</div>
+          <div class="state">${entityState}</div>
         </div>
       `;
     } else if (this._config.show_name) {
@@ -271,6 +271,17 @@ class HuiPictureEntityCard extends LitElement implements LovelaceCard {
     .both {
       display: flex;
       justify-content: space-between;
+      gap: var(--ha-space-2);
+    }
+
+    .both .name {
+      min-width: 0;
+      overflow-x: clip;
+      text-overflow: ellipsis;
+    }
+
+    .both .state {
+      flex-shrink: 0;
     }
 
     .single {

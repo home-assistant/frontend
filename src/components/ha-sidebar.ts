@@ -474,7 +474,7 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
   }
 
   private _renderPanel(panel: PanelInfo, isSelected: boolean) {
-    const title = getPanelTitle(this.hass, panel);
+    const title = getPanelTitle(this.hass.localize, panel);
     const urlPath = panel.url_path;
     const icon = getPanelIcon(panel);
     const iconPath = getPanelIconPath(panel);

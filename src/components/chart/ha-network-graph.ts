@@ -11,6 +11,8 @@ import type {
 import { mdiFormatTextVariant, mdiGoogleCirclesGroup } from "@mdi/js";
 import memoizeOne from "memoize-one";
 import { consume } from "../../common/decorators/consume";
+import type { HASSDomEvent } from "../../common/dom/fire_event";
+import { fireEvent } from "../../common/dom/fire_event";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import { reducedMotionContext } from "../../data/context";
@@ -128,6 +130,25 @@ export class HaNetworkGraph extends LitElement {
    */
   @property({ attribute: false }) public selectedNode?: string;
 
+  /**
+   * Highlight the neighbors of a node on hover and fade the rest.
+   */
+  @property({ attribute: false }) public hoverFocus = true;
+
+  /**
+   * Distance in pixels from the center of a node within which a click next to
+   * it still clicks the node, so small nodes are easier to hit. 0 is off.
+   * Such a click fires a `chart-click` with only `dataType` and `data.id`.
+   */
+  @property({ attribute: false }) public nodeClickRadius = 0;
+
+  /**
+   * Names of the legend categories that are switched off. Keep it up to date
+   * with `network-legend-changed`, or leave it out to let the legend keep its
+   * own selection.
+   */
+  @property({ attribute: false }) public hiddenCategories?: string[];
+
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _highlightedNodes?: Set<string>;
@@ -162,6 +183,8 @@ export class HaNetworkGraph extends LitElement {
 
   private _followedChart?: EChartsType;
 
+  private _cancelSettledHide?: () => void;
+
   @query("ha-chart-base") private _baseChart?: HaChartBase;
 
   constructor() {
@@ -179,6 +202,10 @@ export class HaNetworkGraph extends LitElement {
     if (this._physicsEnabled === undefined && this.data?.nodes?.length > 1) {
       this._physicsEnabled =
         this.data.nodes.length <= PHYSICS_DISABLE_THRESHOLD;
+    }
+    // Before the first render, which counts the visible nodes
+    if (changedProperties.has("hiddenCategories") && this.hiddenCategories) {
+      this._hiddenCategories = this.hiddenCategories;
     }
   }
 
@@ -203,14 +230,19 @@ export class HaNetworkGraph extends LitElement {
         isMobile,
         hasHighlightedNodes,
         this.selectedNode,
+        this.hoverFocus,
         this._nodePositions,
         this._pinnedNodes,
         this._fewVisibleNodes()
       )}
-      .options=${this._createOptions(this.data?.categories)}
+      .options=${this._createOptions(
+        this.data?.categories,
+        this.hiddenCategories
+      )}
       height="100%"
       .extraComponents=${[GraphChart]}
       @chart-setup=${this._handleChartSetup}
+      @chart-click=${this._handleBaseChartClick}
     >
       <slot name="search" slot="search"></slot>
       <slot name="button" slot="button"></slot>
@@ -234,7 +266,10 @@ export class HaNetworkGraph extends LitElement {
   }
 
   private _createOptions = memoizeOne(
-    (categories?: NetworkData["categories"]): HaECOption => ({
+    (
+      categories?: NetworkData["categories"],
+      hiddenCategories?: string[]
+    ): HaECOption => ({
       tooltip: {
         trigger: "item",
         confine: true,
@@ -246,6 +281,15 @@ export class HaNetworkGraph extends LitElement {
           ...category,
           icon: category.symbol,
         })),
+        // Every category, as a category left out keeps its last selection
+        ...(hiddenCategories && {
+          selected: Object.fromEntries(
+            (categories ?? []).map((category) => [
+              category.name,
+              !hiddenCategories.includes(category.name),
+            ])
+          ),
+        }),
         bottom: 8,
       },
       dataZoom: {
@@ -311,6 +355,7 @@ export class HaNetworkGraph extends LitElement {
       isMobile: boolean,
       hasHighlightedNodes?: boolean,
       selectedNode?: string,
+      hoverFocus = true,
       nodePositions: Record<string, { x: number; y: number }> = {},
       pinnedNodes: string[] = [],
       fewVisibleNodes = true
@@ -345,7 +390,11 @@ export class HaNetworkGraph extends LitElement {
         },
       },
       emphasis: {
-        focus: hasHighlightedNodes ? "self" : isMobile ? "none" : "adjacency",
+        focus: hasHighlightedNodes
+          ? "self"
+          : isMobile || !hoverFocus
+            ? "none"
+            : "adjacency",
       },
       force: {
         repulsion: [400, 600],
@@ -570,12 +619,23 @@ export class HaNetworkGraph extends LitElement {
     }
   }
 
+  // Fired for every drawn frame, so the page can place things next to nodes
+  // while the graph moves, and stays idle when it does not
+  private _handleRendered = () => {
+    fireEvent(this, "network-graph-rendered", undefined, {
+      bubbles: false,
+      composed: false,
+    });
+  };
+
   private _handleChartSetup() {
     const chart = this._baseChart?.chart;
+    chart?.getZr().on("click", this._handleEmptyClick);
     chart?.on("mousedown", this._handleNodeMouseDown);
     chart?.getZr().on("dragstart", this._handleDragStart);
     chart?.getZr().on("drag", this._handleDrag);
     chart?.getZr().on("dragend", this._handleDragEnd);
+    chart?.on("rendered", this._handleRendered);
     for (const event of LEGEND_SELECT_EVENTS) {
       chart?.on(event, this._handleLegendChange);
     }
@@ -588,24 +648,87 @@ export class HaNetworkGraph extends LitElement {
     // last render
     this.requestUpdate();
     this._updateFollowing();
+    // The base chart drew the first frame before the listener was added
+    this._handleRendered();
   }
 
   private _handleLegendChange = (params: unknown) => {
+    const { selected } = params as { selected: Record<string, boolean> };
     const fewVisibleNodes = this._fewVisibleNodes();
-    this._setHiddenCategories(
-      (params as { selected: Record<string, boolean> }).selected
-    );
+    this._setHiddenCategories(selected);
     if (this._fewVisibleNodes() !== fewVisibleNodes) {
       // The new series option lays out again from where the nodes are now
       this._saveNodePositions();
       this.requestUpdate();
     }
+    fireEvent(this, "network-legend-changed", {
+      hidden: this._hiddenCategories,
+    });
   };
 
   private _setHiddenCategories(selected: Record<string, boolean>) {
     this._hiddenCategories = Object.keys(selected).filter(
       (name) => !selected[name]
     );
+  }
+
+  // A click next to a small node hits nothing, or a link that runs to its
+  // center, so it clicks the nearest node within nodeClickRadius instead
+  private _handleEmptyClick = (ev: {
+    target?: unknown;
+    offsetX: number;
+    offsetY: number;
+  }) => {
+    if (!ev.target) {
+      this._clickNearestNode(ev.offsetX, ev.offsetY);
+    }
+  };
+
+  // The base chart forwards a click on a link, which is replaced by the node
+  // click, so the page gets one click
+  private _handleBaseChartClick = (
+    ev: HASSDomEvent<HASSDomEvents["chart-click"]>
+  ) => {
+    const { dataType, event } = ev.detail;
+    if (
+      dataType === "edge" &&
+      event &&
+      this._clickNearestNode(event.offsetX, event.offsetY)
+    ) {
+      ev.stopPropagation();
+    }
+  };
+
+  // Returns whether a node was clicked
+  private _clickNearestNode(offsetX: number, offsetY: number): boolean {
+    const chart = this._baseChart?.chart;
+    if (!this.nodeClickRadius || !chart || chart.isDisposed()) {
+      return false;
+    }
+    const series = this._getGraphSeries(chart);
+    let nearest: { id: string; distance: number } | undefined;
+    series?.getGraph().eachNode((node: any) => {
+      const layout: number[] | undefined = node.getLayout();
+      if (!layout) {
+        return;
+      }
+      const [x, y] = chart.convertToPixel({ seriesId: "network" }, layout);
+      const distance = Math.hypot(x - offsetX, y - offsetY);
+      if (
+        distance <= this.nodeClickRadius &&
+        (!nearest || distance < nearest.distance)
+      ) {
+        nearest = { id: node.id, distance };
+      }
+    });
+    if (!nearest) {
+      return false;
+    }
+    fireEvent(this, "chart-click", {
+      dataType: "node",
+      data: { id: nearest.id },
+    } as unknown as HASSDomEvents["chart-click"]);
+    return true;
   }
 
   private _handleNodeMouseDown = (params: {
@@ -735,6 +858,62 @@ export class HaNetworkGraph extends LitElement {
     }
   };
 
+  /**
+   * The position of a node in pixels within the graph, or undefined when the
+   * node is not drawn.
+   */
+  public getNodePosition(id: string): { x: number; y: number } | undefined {
+    const chart = this._baseChart?.chart;
+    if (!chart || chart.isDisposed()) {
+      return undefined;
+    }
+    const series = this._getGraphSeries(chart);
+    const node = series?.getGraph().getNodeById(id);
+    if (!node) {
+      return undefined;
+    }
+    // The layout already holds where a moving node ends up, the drawn symbol
+    // where it is now
+    const transform: number[] | null | undefined = series
+      .getData()
+      .getItemGraphicEl(node.dataIndex)
+      ?.getComputedTransform();
+    if (transform) {
+      return { x: transform[4], y: transform[5] };
+    }
+    const position: number[] | undefined = node.getLayout();
+    if (!position) {
+      return undefined;
+    }
+    const [x, y] = chart.convertToPixel({ seriesId: "network" }, position);
+    return { x, y };
+  }
+
+  public hideTooltip(): void {
+    const chart = this._baseChart?.chart;
+    if (!chart || chart.isDisposed()) {
+      return;
+    }
+    chart.dispatchAction({ type: "hideTip" });
+    this._cancelSettledHide?.();
+    // A resize waits for running animations and shows the tooltip again, so
+    // it is hidden once more when the chart has settled. Without a resize it
+    // would hide the next tooltip, so moving the pointer cancels it.
+    const zr = chart.getZr();
+    const hideWhenSettled = () => {
+      this._cancelSettledHide?.();
+      chart.dispatchAction({ type: "hideTip" });
+    };
+    const cancel = () => {
+      chart.off("finished", hideWhenSettled);
+      zr.off("mousemove", cancel);
+      this._cancelSettledHide = undefined;
+    };
+    chart.on("finished", hideWhenSettled);
+    zr.on("mousemove", cancel);
+    this._cancelSettledHide = cancel;
+  }
+
   private _centerOnSelectedNode = () => {
     const chart = this._followedChart;
     if (!chart) {
@@ -861,5 +1040,8 @@ declare global {
   }
   interface HASSDomEvents {
     "node-selected": { id: string };
+    // The names of the legend categories that are switched off
+    "network-legend-changed": { hidden: string[] };
+    "network-graph-rendered": undefined;
   }
 }

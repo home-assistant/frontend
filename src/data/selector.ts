@@ -89,6 +89,7 @@ export type Selector =
   | UiActionSelector
   | UiClockDateFormatSelector
   | UiColorSelector
+  | UiConditionSelector
   | UiStateContentSelector
   | UiTimeFormatSelector
   | UnitOfMeasurementSelector
@@ -201,6 +202,11 @@ export interface ConditionSelector {
   condition: {
     optionsInSidebar?: boolean;
   } | null;
+}
+
+/** Dashboard conditions, edited like a card's visibility tab. */
+export interface UiConditionSelector {
+  ui_condition: {} | null;
 }
 
 export interface ConversationAgentSelector {
