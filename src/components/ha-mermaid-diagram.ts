@@ -30,17 +30,25 @@ let mermaidQueue: Promise<unknown> = Promise.resolve();
 let diagramCount = 0;
 
 // mermaid.initialize() sets global options, so diagrams are drawn one at a
-// time, or two with different theme colours would pick up each other's
+// time, or two with different theme colours would pick up each other's.
+// Resolves to undefined when the diagram isn't wanted any more by its turn.
 const drawDiagram = (
   source: string,
-  themeVariables: Record<string, string | boolean>
-): Promise<string> => {
+  themeVariables: Record<string, string | boolean>,
+  isWanted: () => boolean
+): Promise<string | undefined> => {
   const result = mermaidQueue.then(async () => {
     const key = `${JSON.stringify(themeVariables)}\n${source}`;
     const cached = svgCache.get(key);
 
     if (cached) {
       return cached;
+    }
+
+    // Like a template that changed again, or a card taken off the page, while
+    // Mermaid loaded or drew the diagrams before it
+    if (!isWanted()) {
+      return undefined;
     }
 
     const { default: mermaid } = await import("mermaid");
@@ -61,7 +69,26 @@ const drawDiagram = (
 
     diagramCount++;
 
-    const { svg } = await mermaid.render(`ha-mermaid-${diagramCount}`, source);
+    // Mermaid draws in the page to measure text, at the end of the body
+    // without a container, where the drawing could show below the app or
+    // make the page taller for a moment
+    const container = document.createElement("div");
+
+    container.style.cssText =
+      "position: fixed; top: 0; left: 0; width: 100%; visibility: hidden; pointer-events: none;";
+    document.body.append(container);
+
+    let svg: string;
+
+    try {
+      ({ svg } = await mermaid.render(
+        `ha-mermaid-${diagramCount}`,
+        source,
+        container
+      ));
+    } finally {
+      container.remove();
+    }
 
     // Fill the cache before the next queued diagram starts, so one waiting
     // with the same key uses this
@@ -167,11 +194,15 @@ export class HaMermaidDiagram extends LitElement {
     }
 
     try {
-      const svg = await drawDiagram(source, themeVariables);
+      const svg = await drawDiagram(
+        source,
+        themeVariables,
+        () => this.isConnected && this._drawKey === key
+      );
 
       // Only show the latest draw: the theme may have changed since this one
-      // started
-      if (this._drawKey !== key) {
+      // started. A skipped one draws again when the element is back.
+      if (svg === undefined || this._drawKey !== key) {
         return;
       }
 
