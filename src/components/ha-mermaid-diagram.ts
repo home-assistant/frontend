@@ -1,9 +1,9 @@
+import { formatHex, parse } from "culori";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
-import { rgb2hex } from "../common/color/convert-color";
-import { parseRgbVariable } from "../common/color/rgb";
+import { hex2rgb, rgb2hex } from "../common/color/convert-color";
 import { consume } from "../common/decorators/consume";
 import { transform } from "../common/decorators/transform";
 import { fireEvent } from "../common/dom/fire_event";
@@ -119,9 +119,19 @@ export class HaMermaidDiagram extends LitElement {
   })
   private _localize?: LocalizeFunc;
 
+  // What the latest draw is for, so an older one that finishes later doesn't
+  // replace it
+  private _drawKey?: string;
+
   public connectedCallback() {
     super.connectedCallback();
     this._source ??= this.textContent ?? "";
+
+    // A card hidden by a visibility condition is taken off the page, and the
+    // theme may have changed meanwhile. The cache makes this free otherwise.
+    if (this.hasUpdated) {
+      this._draw();
+    }
   }
 
   protected updated(changedProperties: PropertyValues) {
@@ -147,6 +157,8 @@ export class HaMermaidDiagram extends LitElement {
     const key = `${JSON.stringify(themeVariables)}\n${source}`;
     const cached = svgCache.get(key);
 
+    this._drawKey = key;
+
     if (cached) {
       this._svg = cached;
       this._error = undefined;
@@ -159,18 +171,14 @@ export class HaMermaidDiagram extends LitElement {
 
       // Only show the latest draw: the theme may have changed since this one
       // started
-      if (
-        key !== `${JSON.stringify(this._themeVariables())}\n${this._source}`
-      ) {
+      if (this._drawKey !== key) {
         return;
       }
 
       this._svg = svg;
       this._error = undefined;
     } catch (err) {
-      if (
-        key !== `${JSON.stringify(this._themeVariables())}\n${this._source}`
-      ) {
+      if (this._drawKey !== key) {
         return;
       }
 
@@ -180,27 +188,40 @@ export class HaMermaidDiagram extends LitElement {
   }
 
   // Mermaid works out its other colours from these, but not the edge label
-  // background. It can't read var() or rgba(), so use the --rgb-* variables.
-  // They come from this element, so a card or view theme applies too.
+  // background. It can't read var(), and a theme can set a colour as hex,
+  // rgb() or var(), so read the colours the browser works out. They come from
+  // this element, so a card or view theme applies too.
   private _themeVariables() {
     const style = getComputedStyle(this);
 
-    const rgbVariable = (name: string, fallback: Rgb): Rgb =>
-      parseRgbVariable(style.getPropertyValue(name)) ?? fallback;
+    const probe = document.createElement("span");
 
-    const background = rgbVariable(
-      "--rgb-card-background-color",
-      [255, 255, 255]
-    );
+    probe.hidden = true;
+    this.renderRoot.appendChild(probe);
 
-    const primary = rgbVariable("--rgb-primary-color", [0, 154, 199]);
+    // Transparent when the variable isn't set, or the element is off the page
+    const themeColour = (name: string, fallback: Rgb): Rgb => {
+      probe.style.color = `var(${name}, transparent)`;
 
-    const text = rgbVariable("--rgb-primary-text-color", [33, 33, 33]);
+      const colour = parse(getComputedStyle(probe).color);
 
-    const secondaryText = rgbVariable(
-      "--rgb-secondary-text-color",
+      return colour && (colour.alpha ?? 1) > 0
+        ? hex2rgb(formatHex(colour))
+        : fallback;
+    };
+
+    const background = themeColour("--card-background-color", [255, 255, 255]);
+
+    const primary = themeColour("--primary-color", [0, 154, 199]);
+
+    const text = themeColour("--primary-text-color", [33, 33, 33]);
+
+    const secondaryText = themeColour(
+      "--secondary-text-color",
       [114, 114, 114]
     );
+
+    probe.remove();
 
     const boxes: Rgb = [
       tint(background[0], primary[0]),
