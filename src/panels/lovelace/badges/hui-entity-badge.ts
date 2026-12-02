@@ -21,7 +21,11 @@ import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-badge";
 import "../../../components/ha-state-icon";
 import "../../../components/ha-svg-icon";
-import { connectionContext, formattersContext } from "../../../data/context";
+import {
+  brandsAccessTokenContext,
+  connectionContext,
+  formattersContext,
+} from "../../../data/context";
 import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
 import type {
   HomeAssistant,
@@ -127,6 +131,11 @@ export class HuiEntityBadge extends LitElement implements LovelaceBadge {
     transformer: ({ hassUrl }) => hassUrl,
   })
   private _hassUrl!: HomeAssistantConnection["hassUrl"];
+
+  @state()
+  @consume({ context: brandsAccessTokenContext, subscribe: true })
+  // @ts-ignore re-render trigger only, its value is never read
+  private _brandsAccessToken?: string;
 
   public setConfig(config: EntityBadgeConfig): void {
     this._config = {
