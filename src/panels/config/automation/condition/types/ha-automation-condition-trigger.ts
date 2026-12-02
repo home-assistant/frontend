@@ -280,7 +280,6 @@ export class HaTriggerCondition extends LitElement {
         gap: var(--ha-space-2);
       }
       ha-trigger-icon {
-        --mdc-icon-size: 20px;
         color: var(--ha-color-on-neutral-quiet);
       }
       .missing-trigger-badge {
