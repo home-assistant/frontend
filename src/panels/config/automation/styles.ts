@@ -77,7 +77,6 @@ export const rowStyles = css`
 
   .trigger-leading ha-trigger-icon,
   .trigger-leading ha-svg-icon {
-    --mdc-icon-size: 20px;
     flex-shrink: 0;
   }
 
