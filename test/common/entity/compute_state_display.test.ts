@@ -239,6 +239,107 @@ describe("computeStateDisplay", () => {
     });
   });
 
+  describe("Localizes date sensor state", () => {
+    const stateObj: any = {
+      entity_id: "sensor.test",
+      state: "2017-11-18",
+      attributes: { device_class: "date" },
+    };
+
+    it.each([
+      ["en", "November 18, 2017"],
+      ["de", "18. November 2017"],
+    ])("Uses the language's date format: %s", (language, expected) => {
+      localeData.language = language;
+      assert.strictEqual(
+        computeStateDisplay(localize, stateObj, localeData, demoConfig, {}),
+        expected
+      );
+    });
+
+    it("Does not shift the calendar date to the server timezone", () => {
+      localeData.time_zone = TimeZone.server;
+      assert.strictEqual(
+        computeStateDisplay(
+          localize,
+          stateObj,
+          localeData,
+          {
+            ...demoConfig,
+            time_zone: "Pacific/Honolulu",
+          },
+          {}
+        ),
+        "November 18, 2017"
+      );
+    });
+
+    it("Formats an explicitly supplied state", () => {
+      assert.strictEqual(
+        computeStateDisplay(
+          localize,
+          stateObj,
+          localeData,
+          demoConfig,
+          {},
+          "2021-07-04"
+        ),
+        "July 4, 2021"
+      );
+    });
+
+    it.each(["unknown", "unavailable"])("Localizes %s", (state) => {
+      assert.strictEqual(
+        computeStateDisplay(
+          localize,
+          stateObj,
+          localeData,
+          demoConfig,
+          {},
+          state
+        ),
+        `state.default.${state}`
+      );
+    });
+
+    it("Formats a leap day", () => {
+      assert.strictEqual(
+        computeStateDisplay(
+          localize,
+          stateObj,
+          localeData,
+          demoConfig,
+          {},
+          "2020-02-29"
+        ),
+        "February 29, 2020"
+      );
+    });
+
+    it.each([
+      "",
+      "not-a-date",
+      "2017-99-99",
+      "2021-02-29",
+      "2024-04-31",
+      "2024-01",
+      "2024-001",
+      "2024-W01-1",
+    ])("Returns an invalid date unchanged: %s", (state) => {
+      assert.strictEqual(
+        computeStateDisplay(
+          localize,
+          stateObj,
+          localeData,
+          demoConfig,
+          {},
+          state
+        ),
+        state
+      );
+    });
+  });
+
   describe("Localizes input_datetime with full date time", () => {
     const stateObj: any = {
       entity_id: "input_datetime.test",
@@ -269,9 +370,9 @@ describe("computeStateDisplay", () => {
     });
   });
 
-  it("Localizes input_datetime with date", () => {
+  it.each(["date", "input_datetime"])("Localizes %s with date", (domain) => {
     const stateObj: any = {
-      entity_id: "input_datetime.test",
+      entity_id: `${domain}.test`,
       state: "2017-11-18",
       attributes: {
         has_date: true,
