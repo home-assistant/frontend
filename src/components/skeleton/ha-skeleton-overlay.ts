@@ -159,9 +159,6 @@ export class HaSkeletonOverlay extends LitElement {
      own colour meanwhile */
   private _keptColor = new Map<HTMLElement, string>();
 
-  /* Whether the content was inert before loading made it so */
-  private _hiddenInert = new Map<HTMLElement, boolean>();
-
   private _wasLoading = false;
 
   /* What to fade in once loading has ended */
@@ -189,7 +186,6 @@ export class HaSkeletonOverlay extends LitElement {
     super.connectedCallback();
     this._resizeObserver.observe(this);
     this._intersectionObserver.observe(this);
-    this._syncInert();
     this._scheduleMeasure();
   }
 
@@ -203,10 +199,9 @@ export class HaSkeletonOverlay extends LitElement {
       this._measureFrame = undefined;
     }
 
-    // Never leave the content hidden or unusable while it's away
+    // Never leave the content hidden while it's away
     this._cancelFades();
     this._showParts();
-    this._restoreInert();
   }
 
   /** Read the skeleton again, after the content changed but not its size */
@@ -248,8 +243,6 @@ export class HaSkeletonOverlay extends LitElement {
       this._scheduleMeasure();
     }
 
-    this._syncInert();
-
     if (this._arriving) {
       this._fadeIn(this._arriving);
       this._arriving = undefined;
@@ -262,8 +255,10 @@ export class HaSkeletonOverlay extends LitElement {
     // have loaded
     const label = this._i18n?.localize("ui.common.loading") || "Loading";
 
+    // The content can't be focused, used or read out while it loads, frames
+    // around the hidden parts included, such as a card that takes clicks
     return html`
-      <div style="display: contents" ?inert=${loading}>
+      <div class="content" ?inert=${loading}>
         <slot
           class=${classMap({
             // Before the first reading, or under a skeleton of your own
@@ -336,7 +331,6 @@ export class HaSkeletonOverlay extends LitElement {
       .forEach((element) => this._resizeObserver.observe(element));
 
     this._pruneSources();
-    this._syncInert();
     this._scheduleMeasure();
   }
 
@@ -483,38 +477,6 @@ export class HaSkeletonOverlay extends LitElement {
     this._heldTransition.clear();
   }
 
-  /* The whole content can't be focused, used or read out while it loads,
-     including frames around the hidden parts, such as a card that takes
-     clicks. Content that has left, or finished, gets its own state back. */
-  private _syncInert() {
-    const loading = this.isConnected && this._isLoading;
-
-    const content = new Set(
-      loading ? (this._contentSlot?.assignedElements() ?? []) : []
-    );
-
-    this._hiddenInert.forEach((inert, element) => {
-      if (!content.has(element)) {
-        element.inert = inert;
-        this._hiddenInert.delete(element);
-      }
-    });
-
-    content.forEach((element) => {
-      if (element instanceof HTMLElement && !this._hiddenInert.has(element)) {
-        this._hiddenInert.set(element, element.inert);
-        element.inert = true;
-      }
-    });
-  }
-
-  private _restoreInert() {
-    this._hiddenInert.forEach((inert, element) => {
-      element.inert = inert;
-    });
-    this._hiddenInert.clear();
-  }
-
   /* Show the content again before the next paint, and note what to fade in */
   private _endLoading() {
     // Under a skeleton of its own, or before the first reading, the whole
@@ -575,6 +537,9 @@ export class HaSkeletonOverlay extends LitElement {
     :host {
       display: block;
       position: relative;
+    }
+    .content {
+      display: contents;
     }
     slot.hidden::slotted(*) {
       opacity: 0;
