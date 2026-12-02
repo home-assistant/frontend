@@ -165,7 +165,7 @@ export abstract class PopupBase extends LitElement {
     _anchor: HTMLElement | null,
     _oldAnchor: HTMLElement | null
   ): void {
-    // Implemented by subclasses
+    // Does nothing by default
   }
 
   /** Closes the popup and passes the reason to the hide events. */
