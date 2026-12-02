@@ -7,15 +7,11 @@ import {
 // The PluralRules polyfill only has English data, so replacing a working
 // native Intl.PluralRules drops plural forms like "few" and "many"
 describe("Intl polyfill checks", () => {
-  it.each(["en", "de", "ru", "pl", "ar"])(
-    "keeps the native implementations for %s",
-    (locale) => {
+  it("works", () => {
+    for (const locale of ["en", "de", "ru", "pl", "ar"]) {
       expect(shouldPolyfillPluralRules(locale)).toBe(false);
       expect(shouldPolyfillNumberFormat(locale)).toBe(false);
     }
-  );
-
-  it("polyfills locales the engine does not support", () => {
     expect(shouldPolyfillPluralRules("xx")).toBe(true);
     expect(shouldPolyfillNumberFormat("xx")).toBe(true);
   });

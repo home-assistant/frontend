@@ -1,10 +1,7 @@
-// Checks for the Intl.PluralRules and Intl.NumberFormat polyfills.
-// Since @formatjs/intl-pluralrules 7.1 and @formatjs/intl-numberformat 10.1,
-// their should-polyfill also requires formatting numeric strings such as
-// "1.0" with trailingZeroDisplay: "stripToMinimum". Current browsers lack that,
-// so they all got the polyfills. The PluralRules polyfill only has
-// English data, so languages with more plural forms lost "few" and "many".
-// Home Assistant only passes numbers, so these checks leave that feature out.
+// FormatJS 7.1 / 10.1 also probe for formatting numeric strings with
+// trailingZeroDisplay: "stripToMinimum", which current browsers fail.
+// That swapped in the English-only PluralRules polyfill everywhere; we only
+// pass numbers, so leave that probe out.
 
 const supportsLocale = (
   supportedLocalesOf: (locales: string[]) => string[],
@@ -46,20 +43,17 @@ export const shouldPolyfillNumberFormat = (locale: string): boolean => {
     };
     return !(
       typeof Intl.NumberFormat === "function" &&
-      // ES2020: units and scientific notation
       new Intl.NumberFormat("en", {
         style: "unit",
         unit: "bit",
         unitDisplay: "long",
         notation: "scientific",
       }).format(10000) === "1E4 bits" &&
-      // ES2023: rounding priority
       new Intl.NumberFormat("en", roundingPriority).format(100000000) ===
         "100.00M" &&
       typeof prototype.formatRange === "function" &&
       typeof prototype.formatRangeToParts === "function" &&
       typeof prototype.formatToParts === "function" &&
-      // Old Node.js builds without full ICU only know English
       Intl.NumberFormat.supportedLocalesOf(["es"]).length === 1 &&
       supportsLocale(Intl.NumberFormat.supportedLocalesOf, locale)
     );
