@@ -4,12 +4,28 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
 import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
-import type { LocalizeFunc } from "../../../common/translations/localize";
+import type {
+  LocalizeFunc,
+  LocalizeKeys,
+} from "../../../common/translations/localize";
 import "../../../components/ha-card";
 import "../../../components/ha-svg-icon";
 import { configContext } from "../../../data/context";
 import type { LovelaceCard, LovelaceGridOptions } from "../types";
 import type { ErrorCardConfig } from "./types";
+
+/**
+ * Configuration error with a translation key. `setConfig` runs before the
+ * element has `hass`, so the error card translates it when it renders.
+ */
+export class LovelaceConfigError extends Error {
+  public readonly translationKey: LocalizeKeys;
+
+  constructor(message: string, translationKey: LocalizeKeys) {
+    super(message);
+    this.translationKey = translationKey;
+  }
+}
 
 const ERROR_ICONS = {
   warning: mdiAlertOutline,
@@ -62,6 +78,10 @@ export class HuiErrorCard extends LitElement implements LovelaceCard {
       this._hassConfig.user?.is_admin ||
       this.preview;
     const showMessage = this.preview;
+    const message =
+      (this._config?.message_translation_key &&
+        this._localize?.(this._config.message_translation_key)) ||
+      this._config?.message;
 
     return html`
       <ha-card class="${this.severity} ${showTitle ? "" : "no-title"}">
@@ -78,8 +98,8 @@ export class HuiErrorCard extends LitElement implements LovelaceCard {
           }
         </div>
         ${
-          showMessage && this._config?.message
-            ? html`<div class="message">${this._config.message}</div>`
+          showMessage && message
+            ? html`<div class="message">${message}</div>`
             : nothing
         }
       </ha-card>
