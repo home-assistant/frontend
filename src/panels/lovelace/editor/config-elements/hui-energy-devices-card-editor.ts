@@ -1,5 +1,5 @@
 import { html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import {
   array,
   assert,
@@ -13,11 +13,11 @@ import {
   union,
 } from "superstruct";
 import memoizeOne from "memoize-one";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
 import type { HaFormSchema } from "../../../../components/ha-form/types";
-import type { HomeAssistant } from "../../../../types";
 import type {
   EnergyCardConfig,
   EnergyDevicesDetailGraphCardConfig,
@@ -61,7 +61,8 @@ export class HuiEnergyDevicesCardEditor
   extends LitElement
   implements LovelaceCardEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
 
   @state() private _config?: EnergyDevicesCardConfig;
 
@@ -118,16 +119,15 @@ export class HuiEnergyDevicesCardEditor
   });
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
-    const schema = this._schema(this.hass.localize);
+    const schema = this._schema(this._localize);
 
     const data = collectionKeyToFormData(this._config);
 
     return html` <ha-form
-      .hass=${this.hass}
       .data=${data}
       .schema=${schema}
       .computeLabel=${this._computeLabelCallback}
@@ -145,7 +145,7 @@ export class HuiEnergyDevicesCardEditor
   private _computeHelperCallback = (schema) => {
     switch (schema.name) {
       case "collection_key":
-        return this.hass!.localize(
+        return this._localize(
           `ui.panel.lovelace.editor.card.generic.collection_key_description`
         );
       default:
@@ -158,11 +158,11 @@ export class HuiEnergyDevicesCardEditor
       case "modes":
       case "max_devices":
       case "hide_compound_stats":
-        return this.hass!.localize(
+        return this._localize(
           `ui.panel.lovelace.editor.card.energy-devices-graph.${schema.name}`
         );
       default:
-        return this.hass!.localize(
+        return this._localize(
           `ui.panel.lovelace.editor.card.generic.${schema.name}`
         );
     }
