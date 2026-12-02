@@ -36,7 +36,6 @@ export const scenesFilterQueryParamConfig = {
   ],
   boolean: [
     { key: "no_area", trueValue: "1" },
-    { key: "no_device", trueValue: "1" },
     { key: "no_label", trueValue: "1" },
     { key: "no_category", trueValue: "1" },
     { key: "no_assistants", trueValue: "1" },
@@ -52,7 +51,6 @@ export const scenesFilterQueryParams = (
 ): ScenesFilterQueryParams => ({
   ...floorAreasFilterParams(filters["ha-filter-floor-areas"]?.value),
   device: listFilterIds(filters["ha-filter-devices"]?.value),
-  no_device: listFilterNone(filters["ha-filter-devices"]?.value),
   entity: listFilterIds(filters["ha-filter-entities"]?.value),
   label: listFilterIds(filters["ha-filter-labels"]?.value),
   no_label: listFilterNone(filters["ha-filter-labels"]?.value),
@@ -129,7 +127,7 @@ export const scenesLinkFromUrl = (
       "ha-filter-devices": filter(
         listFilterFromParams(
           values("device"),
-          params.no_device,
+          false,
           exclude.includes("device")
         )
       ),

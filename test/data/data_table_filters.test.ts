@@ -237,15 +237,15 @@ describe("sameListFilterValue", () => {
 // does: a filter that sees no change doesn't look up its items again, so a
 // table that drops them stops applying the filter.
 describe("sameFilterValue", () => {
-  it("keeps the items of only No device, however it's written", () => {
+  it("keeps the items of only No blueprint, however it's written", () => {
     expect(
       sameFilterValue(
-        "ha-filter-devices",
+        "ha-filter-blueprints",
         { none: true },
         { ids: [], none: true }
       )
     ).toBe(true);
-    expect(sameFilterValue("ha-filter-blueprints", ["a"], { ids: ["a"] })).toBe(
+    expect(sameFilterValue("ha-filter-devices", ["a"], { ids: ["a"] })).toBe(
       true
     );
   });
