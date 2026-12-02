@@ -189,10 +189,8 @@ export class HuiGenericEntityRow extends LitElement {
 
   protected willUpdate(changedProps: PropertyValues<this>): void {
     super.willUpdate(changedProps);
-    if (!this._statesController) {
-      if (this.stateObj || !this.config?.entity) {
-        return;
-      }
+    const needsFallback = !this.stateObj && Boolean(this.config?.entity);
+    if (needsFallback && !this._statesController) {
       this._statesController = new ContextSubscriptionController(
         this,
         statesContext,
@@ -201,7 +199,13 @@ export class HuiGenericEntityRow extends LitElement {
           this._fallbackStateObj = this._pickFallbackStateObj();
         }
       );
-    } else if (changedProps.has("config")) {
+    } else if (!needsFallback && this._statesController) {
+      this._statesController.hostDisconnected();
+      this.removeController(this._statesController);
+      this._statesController = undefined;
+      this._states = undefined;
+      this._fallbackStateObj = undefined;
+    } else if (needsFallback && changedProps.has("config")) {
       this._fallbackStateObj = this._pickFallbackStateObj();
     }
   }

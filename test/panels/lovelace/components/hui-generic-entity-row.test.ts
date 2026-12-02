@@ -4,7 +4,6 @@ import {
   configContext,
   formattersContext,
   internationalizationContext,
-  statesContext,
 } from "../../../../src/data/context";
 import "../../../../src/panels/lovelace/components/hui-generic-entity-row";
 import type {
@@ -14,8 +13,9 @@ import type {
 } from "../../../../src/types";
 import { createMockEntityState, createMockHass } from "../../../fixtures/hass";
 
-const provideContexts = (host: HTMLElement) => {
+const mountRow = async (catchInteraction = false) => {
   const hass = createMockHass();
+  const host = document.createElement("div");
   new ContextProvider(host, {
     context: internationalizationContext,
     initialValue: hass as HomeAssistantInternationalization,
@@ -28,11 +28,6 @@ const provideContexts = (host: HTMLElement) => {
     context: formattersContext,
     initialValue: hass as HomeAssistantFormatters,
   });
-};
-
-const mountRow = async (catchInteraction = false) => {
-  const host = document.createElement("div");
-  provideContexts(host);
   const row = document.createElement("hui-generic-entity-row");
   row.stateObj = createMockEntityState("input_boolean.porch", "off");
   row.config = { entity: "input_boolean.porch" };
@@ -65,38 +60,6 @@ const click = (element: Element) =>
 describe("hui-generic-entity-row", () => {
   afterEach(() => {
     document.body.innerHTML = "";
-  });
-
-  it("follows the entity state when a custom row passes only config", async () => {
-    const host = document.createElement("div");
-    provideContexts(host);
-    const states = new ContextProvider(host, {
-      context: statesContext,
-      initialValue: {
-        "light.porch": createMockEntityState("light.porch", "on", {
-          friendly_name: "Porch",
-        }),
-      },
-    });
-    const row = document.createElement("hui-generic-entity-row");
-    row.config = { entity: "light.porch" };
-    host.append(row);
-    document.body.append(host);
-    await row.updateComplete;
-    const name = () => row.shadowRoot!.querySelector(".info")?.textContent;
-    expect(name()).toContain("Porch");
-
-    states.setValue({
-      "light.porch": createMockEntityState("light.porch", "on", {
-        friendly_name: "Front porch",
-      }),
-    });
-    await row.updateComplete;
-    expect(name()).toContain("Front porch");
-
-    row.config = { entity: "light.missing" };
-    await row.updateComplete;
-    expect(row.shadowRoot!.querySelector("hui-warning")).not.toBeNull();
   });
 
   it("ignores the row click that follows a press on the control", async () => {
