@@ -111,7 +111,6 @@ export class HuiSuggestionPicker extends LitElement {
       <div class=${classMap({ sidebar: true, hidden: !showTree })}>
         <hui-suggestion-entity-tree
           class="tree"
-          .hass=${this.hass}
           .selectedEntityId=${this._entityId}
           @entity-picked=${this._handleEntityPicked}
         ></hui-suggestion-entity-tree>
