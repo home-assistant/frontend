@@ -197,9 +197,11 @@ export abstract class PopupBase extends LitElement {
   }
 
   private _resolveAnchor(): void {
-    const root = this.getRootNode() as Document | ShadowRoot;
+    // A popup outside the document has an element as its root, which can't
+    // look up ids
+    const root = this.getRootNode();
     const anchor =
-      this.for && "getElementById" in root
+      this.for && (root instanceof Document || root instanceof ShadowRoot)
         ? root.getElementById(this.for)
         : null;
     if (anchor !== this.anchor) {
@@ -233,7 +235,12 @@ export abstract class PopupBase extends LitElement {
       if (!this.anchor) {
         this._resolveAnchor();
       }
-      if (this.disabled || !this.anchor || !this._fire("show", true)) {
+      if (this.disabled || !this.anchor) {
+        this.open = false;
+        return;
+      }
+      const canceled = this._fire("show", true);
+      if (canceled) {
         this.open = false;
         return;
       }
@@ -242,7 +249,8 @@ export abstract class PopupBase extends LitElement {
       return;
     }
     const detail: PopupHideDetail = { reason };
-    if (!this._fire("hide", true, detail)) {
+    const canceled = this._fire("hide", true, detail);
+    if (canceled) {
       this.open = true;
       return;
     }
@@ -352,12 +360,13 @@ export abstract class PopupBase extends LitElement {
     this.close("click-outside");
   };
 
+  // Returns whether a listener canceled the event
   private _fire(
     type: string,
     cancelable = false,
     detail: PopupHideDetail | null = null
   ): boolean {
-    return this.dispatchEvent(
+    return !this.dispatchEvent(
       new CustomEvent(`${this.eventPrefix}-${type}`, {
         bubbles: true,
         composed: true,
