@@ -18,6 +18,7 @@ import type {
   FavoritesDomain,
 } from "../../data/entity/entity_registry";
 import {
+  getExtendedEntityRegistryEntries,
   hasCustomFavoriteOptionValues,
   isFavoritesDomain,
   updateEntityRegistryEntry,
@@ -130,11 +131,16 @@ const copyFavoriteOptionsToEntities = async (
   });
 
   if (selected?.entity) {
+    // The update replaces the whole options domain, so keep the targets' other options.
+    const entries = await getExtendedEntityRegistryEntries(
+      hass,
+      selected.entity
+    );
     const result = await Promise.allSettled(
       selected.entity.map((entityId: string) =>
         updateEntityRegistryEntry(hass.callWS, entityId, {
           options_domain: domain,
-          options,
+          options: { ...entries[entityId]?.options?.[domain], ...options },
         })
       )
     );

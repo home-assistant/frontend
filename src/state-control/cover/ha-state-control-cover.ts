@@ -34,6 +34,7 @@ import {
   isOpening,
 } from "../../data/cover";
 import { UNAVAILABLE } from "../../data/entity/entity";
+import type { CoverEntityOptions } from "../../data/entity/entity_registry";
 import type { HomeAssistantFormatters, HomeAssistantUI } from "../../types";
 import { coverDrawingStyles } from "./cover-drawing-styles";
 import { coverShape } from "./shapes";
@@ -107,7 +108,8 @@ export class HaStateControlCover extends LitElement {
   @property({ attribute: false }) public request?: CoverRequest;
 
   /** Side that horizontal covers open to. Defaults to the reading direction. */
-  @property({ attribute: false }) public openingDirection?: "left" | "right";
+  @property({ attribute: false })
+  public openingDirection?: CoverEntityOptions["opening_direction"];
 
   @state()
   @consume({ context: formattersContext, subscribe: true })

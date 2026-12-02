@@ -70,6 +70,7 @@ import { updateDeviceRegistryEntry } from "../../../data/device/device_registry"
 import type {
   AlarmControlPanelEntityOptions,
   CalendarEntityOptions,
+  CoverEntityOptions,
   DeviceTrackerEntityOptions,
   EntityRegistryEntry,
   EntityRegistryEntryUpdateParams,
@@ -185,7 +186,7 @@ export interface EntitySettingsState {
   windSpeedUnit: string | null | undefined;
   switchAsDomain: string;
   switchAsInvert: boolean;
-  gateOpeningDirection: "left" | "right";
+  gateOpeningDirection: NonNullable<CoverEntityOptions["opening_direction"]>;
 }
 
 interface DeviceClassOption {
@@ -394,7 +395,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
     }
 
     if (domain === "cover") {
-      this._gateOpeningDirection = this._storedGateOpeningDirection;
+      this._gateOpeningDirection = this._effectiveGateOpeningDirection;
     }
 
     if (domain === "device_tracker") {
@@ -1429,7 +1430,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
     }
     if (
       domain === "cover" &&
-      this._gateOpeningDirection !== this._storedGateOpeningDirection
+      this._gateOpeningDirection !== this._effectiveGateOpeningDirection
     ) {
       params.options_domain = domain;
       params.options = {
@@ -1748,7 +1749,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
   }
 
   // Unset follows the drawing's default, which opens in the reading direction.
-  private get _storedGateOpeningDirection(): EntitySettingsState["gateOpeningDirection"] {
+  private get _effectiveGateOpeningDirection(): EntitySettingsState["gateOpeningDirection"] {
     return (
       this.entry.options?.cover?.opening_direction ??
       (computeRTL(
