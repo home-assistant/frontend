@@ -19,6 +19,7 @@ import {
   OTBRDeleteEphemeralKey,
 } from "../../../../../data/otbr";
 import { DialogMixin } from "../../../../../dialogs/dialog-mixin";
+import { showToast } from "../../../../../util/toast";
 import type { DialogThreadEphemeralKeyParams } from "./show-dialog-thread-ephemeral-key";
 
 const ERROR_TEXTS: Record<string, LocalizeKeys> = {
@@ -160,7 +161,21 @@ class DialogThreadEphemeralKey extends DialogMixin<DialogThreadEphemeralKeyParam
   private _revoke(extendedAddress: string, ephemeralKey: string): void {
     OTBRDeleteEphemeralKey(this._api, extendedAddress, ephemeralKey).catch(
       () => {
-        // The key may already be expired or the router unreachable
+        // The dialog is usually gone by now, so let the app say the code is
+        // still valid
+        const toastHost = document.querySelector("home-assistant");
+        if (toastHost instanceof HTMLElement) {
+          showToast(toastHost, {
+            message: this._i18n.localize(
+              "ui.panel.config.thread.share_credentials_revoke_failed"
+            ),
+            duration: 10000,
+            action: {
+              text: this._i18n.localize("ui.common.retry"),
+              action: () => this._revoke(extendedAddress, ephemeralKey),
+            },
+          });
+        }
       }
     );
   }
