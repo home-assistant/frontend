@@ -1,7 +1,8 @@
 import { html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { getAllCombinations } from "../../../../../common/array/combinations";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-form/ha-form";
@@ -95,11 +96,11 @@ interface ScreenConditionData {
 
 @customElement("ha-card-condition-screen")
 export class HaCardConditionScreen extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public condition!: ScreenCondition;
 
   @property({ type: Boolean }) public disabled = false;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   public static get defaultConfig(): ScreenCondition {
     return { condition: "screen", media_query: "" };
@@ -160,9 +161,8 @@ export class HaCardConditionScreen extends LitElement {
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
-        .schema=${this._schema(this.hass.localize)}
+        .schema=${this._schema(this._localize)}
         .disabled=${this.disabled}
         @value-changed=${this._valueChanged}
         .computeLabel=${this._computeLabelCallback}
@@ -189,7 +189,7 @@ export class HaCardConditionScreen extends LitElement {
   ): string => {
     switch (schema.name) {
       case "breakpoints":
-        return this.hass.localize(
+        return this._localize(
           `ui.panel.lovelace.editor.condition-editor.condition.screen.${schema.name}`
         );
       default:
