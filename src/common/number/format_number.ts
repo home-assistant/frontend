@@ -51,7 +51,15 @@ const getNumberFormatter = (
   let formatter = numberFormatCache.get(key);
   if (!formatter) {
     formatter = new Intl.NumberFormat(locale, options);
-    numberFormatCache.set(key, formatter);
+    // The Intl polyfill falls back to its default locale while the data for
+    // the requested one is still loading, e.g. right after a language change.
+    // Don't cache that formatter, so the locale is used once its data arrives.
+    if (
+      locale === undefined ||
+      Intl.NumberFormat.supportedLocalesOf(locale).length > 0
+    ) {
+      numberFormatCache.set(key, formatter);
+    }
   }
   return formatter;
 };
