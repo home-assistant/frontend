@@ -1,7 +1,7 @@
 import type { LogbookEntry } from "../../data/logbook";
 import { getLogbookDataFromServer } from "../../data/logbook";
 import type { HomeAssistant } from "../../types";
-import type { LogbookCause, LogbookCauseValues } from "./logbook-entry-model";
+import type { LogbookCause } from "./logbook-entry-model";
 import {
   computeContextCause,
   computeLogbookCause,
@@ -110,16 +110,8 @@ export const resolveLogbookChain = async (
 ): Promise<LogbookChain> => {
   const userIdToName = options.userIdToName ?? {};
   const { systemUserIds } = options;
-  const causeValues: LogbookCauseValues = {
-    states: hass.states,
-    registries: {
-      entities: hass.entities,
-      devices: hass.devices,
-      areas: hass.areas,
-      floors: hass.floors,
-    },
-    localize: hass.localize,
-  };
+  const { entities, devices, areas, floors } = hass;
+  const registries = { entities, devices, areas, floors };
 
   let rows: LogbookEntry[] = [];
   if (entry.context_id) {
@@ -147,7 +139,9 @@ export const resolveLogbookChain = async (
   let syntheticRun: LogbookCause | undefined;
   if (runRow) {
     const runCause = computeLogbookCause(
-      causeValues,
+      hass.states,
+      registries,
+      hass.localize,
       runRow,
       userIdToName,
       systemUserIds
@@ -165,7 +159,12 @@ export const resolveLogbookChain = async (
     }
   } else {
     const userCause = computeUserCause(entry, userIdToName, systemUserIds);
-    const contextCause = computeContextCause(causeValues, entry);
+    const contextCause = computeContextCause(
+      hass.states,
+      registries,
+      hass.localize,
+      entry
+    );
     if (isRunCause(contextCause)) {
       syntheticRun = contextCause;
       if (userCause) {

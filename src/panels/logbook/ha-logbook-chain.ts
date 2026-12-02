@@ -17,9 +17,9 @@ import type { LogbookEntry } from "../../data/logbook";
 import { createHistoricState, localizeTriggerSource } from "../../data/logbook";
 import type { TraceContexts } from "../../data/trace";
 import { haStyle } from "../../resources/styles";
-import type { HomeAssistant } from "../../types";
+import type { HomeAssistant, HomeAssistantRegistries } from "../../types";
 import type { LogbookChain } from "./logbook-chain-resolver";
-import type { LogbookCause, LogbookItemValues } from "./logbook-entry-model";
+import type { LogbookCause, LogbookGlyph } from "./logbook-entry-model";
 import {
   computeLogbookItem,
   computeRunTraceLink,
@@ -29,7 +29,6 @@ import {
   isSameLogbookEntry,
   nodeColor,
 } from "./logbook-entry-model";
-import type { LogbookBrandValues } from "./logbook-entry-templates";
 import {
   renderLogbookCauseIcon,
   renderLogbookGlyph,
@@ -171,7 +170,11 @@ class HaLogbookChain extends LitElement {
       : undefined;
     const secondary = isState
       ? origin.entityId
-        ? entityDisplay(this._itemValues(), origin.entityId).secondary
+        ? entityDisplay(
+            this.hass.states[origin.entityId],
+            this._registries(),
+            this._isRTL()
+          ).secondary
         : undefined
       : this._actionUsedText(originRow);
     const isAvatar = origin.type === "user" && !origin.systemUser;
@@ -244,31 +247,40 @@ class HaLogbookChain extends LitElement {
     return renderLogbookCauseIcon(origin);
   }
 
-  private _itemValues(): LogbookItemValues {
-    return {
-      states: this.hass.states,
-      registries: {
-        entities: this.hass.entities,
-        devices: this.hass.devices,
-        areas: this.hass.areas,
-        floors: this.hass.floors,
-      },
-      isRTL: computeRTL(
-        this.hass.language,
-        this.hass.translationMetadata.translations
-      ),
-      localize: this.hass.localize,
-      formatEntityState: this.hass.formatEntityState,
-      formatEntityAttributeValue: this.hass.formatEntityAttributeValue,
-    };
+  private _registries(): HomeAssistantRegistries {
+    const { entities, devices, areas, floors } = this.hass;
+    return { entities, devices, areas, floors };
   }
 
-  private _brandValues(): LogbookBrandValues {
-    return {
-      config: this.hass.config,
-      hassUrl: this.hass.auth.data.hassUrl,
-      darkMode: this.hass.themes?.darkMode,
-    };
+  private _isRTL() {
+    return computeRTL(
+      this.hass.language,
+      this.hass.translationMetadata.translations
+    );
+  }
+
+  private _computeItem(row: LogbookEntry) {
+    return computeLogbookItem(
+      this.hass.states,
+      this._registries(),
+      this.hass.localize,
+      {
+        formatEntityState: this.hass.formatEntityState,
+        formatEntityAttributeValue: this.hass.formatEntityAttributeValue,
+      },
+      row,
+      { isRTL: this._isRTL() }
+    );
+  }
+
+  private _renderGlyph(row: LogbookEntry, glyph: LogbookGlyph) {
+    return renderLogbookGlyph(
+      this.hass.config,
+      this.hass.auth.data.hassUrl,
+      this.hass.themes?.darkMode,
+      row,
+      glyph
+    );
   }
 
   private _formatTimeWithMs(when: number) {
@@ -280,14 +292,14 @@ class HaLogbookChain extends LitElement {
   }
 
   private _renderRunNode(row: LogbookEntry) {
-    const item = computeLogbookItem(this._itemValues(), row);
+    const item = this._computeItem(row);
     const time = this._formatTimeWithMs(item.when);
     const traceLink = computeRunTraceLink(this.traceContexts, row);
     return this._renderRow(
       row.entity_id,
       html`
         <span class="chain-node run">
-          ${renderLogbookGlyph(this._brandValues(), row, item.glyph)}
+          ${this._renderGlyph(row, item.glyph)}
         </span>
         <span class="chain-content">
           <span class="name">${item.name}</span>
@@ -306,7 +318,7 @@ class HaLogbookChain extends LitElement {
   }
 
   private _renderEffectNode(row: LogbookEntry) {
-    const item = computeLogbookItem(this._itemValues(), row);
+    const item = this._computeItem(row);
     const stateObj = row.entity_id
       ? this.hass.states[row.entity_id]
       : undefined;
@@ -322,7 +334,7 @@ class HaLogbookChain extends LitElement {
           class="chain-node"
           style=${color ? styleMap({ "--node-color": color }) : nothing}
         >
-          ${renderLogbookGlyph(this._brandValues(), row, item.glyph)}
+          ${this._renderGlyph(row, item.glyph)}
         </span>
         <span class="chain-content">
           <span class="name">${item.name}</span>

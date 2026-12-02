@@ -120,11 +120,9 @@ class HaPanelToolsActionHistory extends LitElement {
         // not, so the rows are not rebuilt on every state change.
         const cause =
           computeContextCause(
-            {
-              states: this.hass.states,
-              registries: { entities, devices, areas, floors },
-              localize,
-            },
+            this.hass.states,
+            { entities, devices, areas, floors },
+            localize,
             call
           ) ?? user;
         const data = call.service_data;

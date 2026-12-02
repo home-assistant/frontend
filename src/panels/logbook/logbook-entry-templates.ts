@@ -88,14 +88,10 @@ export const renderLogbookCauseIcon = (cause: LogbookCause) => {
   ></ha-svg-icon>`;
 };
 
-export interface LogbookBrandValues {
-  config: HassConfig;
-  hassUrl: string;
-  darkMode?: boolean;
-}
-
 const brandImage = (
-  { config, hassUrl, darkMode }: LogbookBrandValues,
+  config: HassConfig,
+  hassUrl: string,
+  darkMode: boolean | undefined,
   entry: LogbookEntry,
   domain?: string
 ): string | undefined => {
@@ -113,7 +109,9 @@ const brandImage = (
 export const transitionArrow = (isRTL: boolean) => (isRTL ? "←" : "→");
 
 export const renderLogbookGlyph = (
-  brand: LogbookBrandValues,
+  config: HassConfig,
+  hassUrl: string,
+  darkMode: boolean | undefined,
   entry: LogbookEntry,
   glyph: LogbookGlyph
 ) => {
@@ -130,7 +128,7 @@ export const renderLogbookGlyph = (
   }
   return html`<state-badge
     .overrideIcon=${glyph.icon}
-    .overrideImage=${brandImage(brand, entry, glyph.domain)}
+    .overrideImage=${brandImage(config, hassUrl, darkMode, entry, glyph.domain)}
     .stateColor=${false}
   ></state-badge>`;
 };

@@ -8,10 +8,7 @@ import type {
   LocalizeKeys,
 } from "../../common/translations/localize";
 import { domainToName } from "../../data/integration";
-import type {
-  LogbookEntry,
-  LogbookStateMessageValues,
-} from "../../data/logbook";
+import type { LogbookEntry, LogbookStateFormatters } from "../../data/logbook";
 import {
   createHistoricState,
   logbookUserCauseKey,
@@ -60,45 +57,28 @@ export const isRunRow = (item: LogbookEntry): boolean =>
 // device ▸ device ▸ entity), `area` (area ▸ parent device ▸ device ▸ entity).
 export type LogbookNameDetail = "none" | "entity" | "device" | "area";
 
-export interface LogbookEntityValues {
-  states: HassEntities;
-  registries: HomeAssistantRegistries;
-}
-
-export interface LogbookDisplayValues extends LogbookEntityValues {
-  isRTL: boolean;
-}
-
-export interface LogbookCauseValues extends LogbookEntityValues {
-  localize: LocalizeFunc;
-}
-
-export interface LogbookItemValues
-  extends LogbookDisplayValues, LogbookCauseValues, LogbookStateMessageValues {}
-
 export interface EntityDisplay {
   primary?: string;
   secondary?: string;
 }
 
 const entityPrimaryName = (
-  { states, registries }: LogbookEntityValues,
-  entityId: string
+  stateObj: HassEntity | undefined,
+  registries: HomeAssistantRegistries
 ): string | undefined => {
-  const stateObj = states[entityId] as HassEntity | undefined;
   if (!stateObj) {
     return undefined;
   }
   const { entity, device } = computeEntityNameParts(stateObj, registries);
-  return entity || device || entityId;
+  return entity || device || stateObj.entity_id;
 };
 
 export const entityDisplay = (
-  { states, registries, isRTL }: LogbookDisplayValues,
-  entityId: string,
+  stateObj: HassEntity | undefined,
+  registries: HomeAssistantRegistries,
+  isRTL: boolean,
   nameDetail?: LogbookNameDetail
 ): EntityDisplay => {
-  const stateObj = states[entityId] as HassEntity | undefined;
   if (!stateObj) {
     return {};
   }
@@ -110,7 +90,7 @@ export const entityDisplay = (
     area: areaName,
   } = computeEntityNameParts(stateObj, registries);
 
-  const primary = entityName || deviceName || entityId;
+  const primary = entityName || deviceName || stateObj.entity_id;
 
   // Show the device only when the entity has its own name; otherwise the
   // device name is the subject and repeating it would duplicate it.
@@ -230,7 +210,9 @@ export const computeUserCause = (
 };
 
 export const computeContextCause = (
-  values: LogbookCauseValues,
+  states: HassEntities,
+  registries: HomeAssistantRegistries,
+  localize: LocalizeFunc,
   item: LogbookEntry
 ): LogbookCause | undefined => {
   if (
@@ -239,7 +221,7 @@ export const computeContextCause = (
   ) {
     const name =
       (item.context_entity_id
-        ? entityPrimaryName(values, item.context_entity_id)
+        ? entityPrimaryName(states[item.context_entity_id], registries)
         : undefined) ?? item.context_name;
     if (name) {
       return {
@@ -257,13 +239,13 @@ export const computeContextCause = (
     return {
       type: "integration",
       brandDomain: item.context_domain,
-      name: domainToName(values.localize, item.context_domain),
+      name: domainToName(localize, item.context_domain),
     };
   }
 
   if (item.context_state && item.context_entity_id) {
     const name =
-      entityPrimaryName(values, item.context_entity_id) ??
+      entityPrimaryName(states[item.context_entity_id], registries) ??
       item.context_entity_id_name;
     if (name) {
       return { type: "state", name, entityId: item.context_entity_id };
@@ -279,8 +261,8 @@ export const computeContextCause = (
     const { platform, entityId } = parseTriggerSource(item.source);
     if (platform === "state" || platform === "numeric_state") {
       const name = entityId
-        ? (entityPrimaryName(values, entityId) ?? entityId)
-        : values.localize(
+        ? (entityPrimaryName(states[entityId], registries) ?? entityId)
+        : localize(
             `ui.components.logbook.trigger_type.${platform}` as LocalizeKeys
           ) || platform;
       return { type: "state", name, entityId };
@@ -295,7 +277,7 @@ export const computeContextCause = (
       return {
         type: "homeassistant",
         name:
-          values.localize(`ui.components.logbook.${key}` as LocalizeKeys) ||
+          localize(`ui.components.logbook.${key}` as LocalizeKeys) ||
           item.source,
       };
     }
@@ -303,7 +285,7 @@ export const computeContextCause = (
       return {
         type: "integration",
         name:
-          values.localize(
+          localize(
             `ui.components.logbook.trigger_type.${platform}` as LocalizeKeys
           ) || platform,
       };
@@ -324,13 +306,15 @@ export const computeContextCause = (
 };
 
 export const computeLogbookCause = (
-  values: LogbookCauseValues,
+  states: HassEntities,
+  registries: HomeAssistantRegistries,
+  localize: LocalizeFunc,
   item: LogbookEntry,
   userIdToName: Record<string, string>,
   systemUserIds?: Set<string>
 ): LogbookCause | undefined =>
   computeUserCause(item, userIdToName, systemUserIds) ??
-  computeContextCause(values, item);
+  computeContextCause(states, registries, localize, item);
 
 export const computeCausePhrase = (
   localize: LocalizeFunc,
@@ -371,12 +355,14 @@ export const isRunCause = (cause?: LogbookCause): boolean =>
 
 // A row shows the run over the user who started it; the dialog shows both.
 export const computeRowCause = (
-  values: LogbookCauseValues,
+  states: HassEntities,
+  registries: HomeAssistantRegistries,
+  localize: LocalizeFunc,
   item: LogbookEntry,
   userIdToName: Record<string, string>,
   systemUserIds?: Set<string>
 ): LogbookCause | undefined => {
-  const contextCause = computeContextCause(values, item);
+  const contextCause = computeContextCause(states, registries, localize, item);
   if (isRunCause(contextCause)) {
     return contextCause;
   }
@@ -435,7 +421,8 @@ export interface LogbookValue {
 }
 
 const computeLogbookValue = (
-  values: LogbookStateMessageValues,
+  localize: LocalizeFunc,
+  formatters: LogbookStateFormatters,
   item: LogbookEntry,
   domain: string | undefined,
   stateObj: HassEntity | undefined
@@ -443,7 +430,14 @@ const computeLogbookValue = (
   if (item.entity_id && item.state) {
     return {
       text: stateObj
-        ? localizeStateMessage(values, item.state, stateObj, domain!, item)
+        ? localizeStateMessage(
+            localize,
+            formatters,
+            item.state,
+            stateObj,
+            domain!,
+            item
+          )
         : item.state,
       type: "state",
     };
@@ -458,7 +452,7 @@ const computeLogbookValue = (
     isRunMessage(domain, item.message);
   if (isAutomationRun) {
     return {
-      text: values.localize(
+      text: localize(
         domain === "script"
           ? "ui.components.logbook.script_ran"
           : "ui.components.logbook.automation_triggered"
@@ -492,12 +486,16 @@ export interface LogbookItem {
 
 export interface BuildLogbookItemOptions {
   nameDetail?: LogbookNameDetail;
+  isRTL?: boolean;
   userIdToName?: Record<string, string>;
   systemUserIds?: Set<string>;
 }
 
 export const computeLogbookItem = (
-  values: LogbookItemValues,
+  states: HassEntities,
+  registries: HomeAssistantRegistries,
+  localize: LocalizeFunc,
+  formatters: LogbookStateFormatters,
   entry: LogbookEntry,
   opts: BuildLogbookItemOptions = {}
 ): LogbookItem => {
@@ -505,15 +503,18 @@ export const computeLogbookItem = (
   const domain = entry.entity_id
     ? computeDomain(entry.entity_id)
     : entry.domain;
-  const currentStateObj = entry.entity_id
-    ? values.states[entry.entity_id]
-    : undefined;
+  const currentStateObj = entry.entity_id ? states[entry.entity_id] : undefined;
   const historicStateObj = currentStateObj
     ? createHistoricState(currentStateObj, entry.state)
     : undefined;
 
   const display = entry.entity_id
-    ? entityDisplay(values, entry.entity_id, opts.nameDetail)
+    ? entityDisplay(
+        currentStateObj,
+        registries,
+        opts.isRTL ?? false,
+        opts.nameDetail
+      )
     : undefined;
 
   return {
@@ -522,9 +523,17 @@ export const computeLogbookItem = (
     entityId: entry.entity_id,
     name: display?.primary ?? entry.name,
     context: display?.secondary,
-    value: computeLogbookValue(values, entry, domain, historicStateObj),
+    value: computeLogbookValue(
+      localize,
+      formatters,
+      entry,
+      domain,
+      historicStateObj
+    ),
     cause: computeRowCause(
-      values,
+      states,
+      registries,
+      localize,
       entry,
       opts.userIdToName ?? {},
       opts.systemUserIds

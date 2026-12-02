@@ -316,34 +316,34 @@ const STATE_ACTION_MESSAGES: Record<
 
 const RESTORABLE_BUTTON_DOMAINS = new Set(["button", "input_button"]);
 
-export interface LogbookStateMessageValues {
-  localize: LocalizeFunc;
-  formatEntityState: HomeAssistantFormatters["formatEntityState"];
-  formatEntityAttributeValue: HomeAssistantFormatters["formatEntityAttributeValue"];
-}
+export type LogbookStateFormatters = Pick<
+  HomeAssistantFormatters,
+  "formatEntityState" | "formatEntityAttributeValue"
+>;
 
 export const localizeStateMessage = (
-  values: LogbookStateMessageValues,
+  localize: LocalizeFunc,
+  formatters: LogbookStateFormatters,
   state: string,
   stateObj: HassEntity,
   domain: string,
   entry?: LogbookEntry
 ): string => {
   if (state === UNKNOWN || state === UNAVAILABLE) {
-    return values.formatEntityState(stateObj, state);
+    return formatters.formatEntityState(stateObj, state);
   }
   // Events show the triggered event type, falling back to a generic label when
   // the type is unknown (the timestamp state is meaningless on its own).
   if (domain === "event") {
     const eventType = entry?.attributes?.event_type;
     if (eventType != null) {
-      return values.formatEntityAttributeValue(
+      return formatters.formatEntityAttributeValue(
         stateObj,
         "event_type",
         eventType
       );
     }
-    return values.localize(`${LOGBOOK_LOCALIZE_PATH}.detected_event_no_type`);
+    return localize(`${LOGBOOK_LOCALIZE_PATH}.detected_event_no_type`);
   }
   const actionKey: LogbookActionMessage | undefined =
     STATE_ACTION_MESSAGES[domain as keyof typeof STATE_ACTION_MESSAGES];
@@ -356,11 +356,11 @@ export const localizeStateMessage = (
     actionKey &&
     (!RESTORABLE_BUTTON_DOMAINS.has(domain) || matchesEntryTime)
   ) {
-    return values.localize(`${LOGBOOK_LOCALIZE_PATH}.${actionKey}`);
+    return localize(`${LOGBOOK_LOCALIZE_PATH}.${actionKey}`);
   }
   // Every other domain reuses the backend state translation, so the logbook
   // speaks the same vocabulary as the rest of the UI.
-  return values.formatEntityState(stateObj, state);
+  return formatters.formatEntityState(stateObj, state);
 };
 
 export const filterLogbookCompatibleEntities = (entity) => {

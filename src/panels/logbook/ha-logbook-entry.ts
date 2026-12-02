@@ -34,7 +34,6 @@ import type {
   LogbookCause,
   LogbookCauseType,
   LogbookItem,
-  LogbookItemValues,
   LogbookNameDetail,
   LogbookValue,
 } from "./logbook-entry-model";
@@ -43,7 +42,6 @@ import {
   computeLogbookItem,
   nodeColor,
 } from "./logbook-entry-model";
-import type { LogbookBrandValues } from "./logbook-entry-templates";
 import {
   renderLogbookCauseIcon,
   renderLogbookGlyph,
@@ -149,11 +147,19 @@ class HaLogbookEntry extends LitElement {
       this._i18n.language,
       this._i18n.translationMetadata.translations
     );
-    const item = computeLogbookItem(this._itemValues(isRTL), entry, {
-      nameDetail: this.nameDetail,
-      userIdToName: this.userIdToName,
-      systemUserIds: this.systemUserIds,
-    });
+    const item = computeLogbookItem(
+      this._states ?? {},
+      this._registries,
+      this._i18n.localize,
+      this._formatters,
+      entry,
+      {
+        nameDetail: this.nameDetail,
+        isRTL,
+        userIdToName: this.userIdToName,
+        systemUserIds: this.systemUserIds,
+      }
+    );
 
     const hideName = this.nameDetail === "none";
     const layout: EntryLayout =
@@ -222,25 +228,6 @@ class HaLogbookEntry extends LitElement {
         </div>
       </div>
     `;
-  }
-
-  private _itemValues(isRTL: boolean): LogbookItemValues {
-    return {
-      states: this._states ?? {},
-      registries: this._registries,
-      isRTL,
-      localize: this._i18n.localize,
-      formatEntityState: this._formatters.formatEntityState,
-      formatEntityAttributeValue: this._formatters.formatEntityAttributeValue,
-    };
-  }
-
-  private _brandValues(): LogbookBrandValues {
-    return {
-      config: this._config,
-      hassUrl: this._connection.hassUrl(),
-      darkMode: this._darkMode,
-    };
   }
 
   private _rowClicked() {
@@ -452,7 +439,13 @@ class HaLogbookEntry extends LitElement {
     const unavailable =
       item.glyph.type === "state" && item.glyph.stateObj.state === UNAVAILABLE;
     return html`<div class="node-glyph" style=${style}>
-      ${renderLogbookGlyph(this._brandValues(), this.item, item.glyph)}
+      ${renderLogbookGlyph(
+        this._config,
+        this._connection.hassUrl(),
+        this._darkMode,
+        this.item,
+        item.glyph
+      )}
       ${unavailable ? html`<span class="node-badge"></span>` : nothing}
     </div>`;
   }

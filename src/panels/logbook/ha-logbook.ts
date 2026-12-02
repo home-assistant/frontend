@@ -191,21 +191,20 @@ export class HaLogbook extends LitElement {
         return entries;
       }
       const causes = new Set(causeFilter);
-      const causeValues = {
-        states: this.hass.states,
-        registries: {
-          entities: this.hass.entities,
-          devices: this.hass.devices,
-          areas: this.hass.areas,
-          floors: this.hass.floors,
-        },
-        localize: this.hass.localize,
-      };
+      const { states, entities, devices, areas, floors, localize } = this.hass;
+      const registries = { entities, devices, areas, floors };
       return entries.filter((entry) =>
         causes.has(
           computeLogbookCauseKey(
             entry,
-            computeRowCause(causeValues, entry, userIdToName, systemUserIds),
+            computeRowCause(
+              states,
+              registries,
+              localize,
+              entry,
+              userIdToName,
+              systemUserIds
+            ),
             personUserIds
           )
         )

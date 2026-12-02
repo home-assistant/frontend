@@ -27,7 +27,7 @@ import type { HomeAssistant } from "../../types";
 import "./ha-logbook-chain";
 import type { LogbookChain } from "./logbook-chain-resolver";
 import { resolveLogbookChain } from "./logbook-chain-resolver";
-import type { LogbookItem, LogbookItemValues } from "./logbook-entry-model";
+import type { LogbookItem } from "./logbook-entry-model";
 import { computeLogbookItem } from "./logbook-entry-model";
 import { renderLogbookGlyph, transitionArrow } from "./logbook-entry-templates";
 import type { LogbookDetailDialogParams } from "./show-dialog-logbook-detail";
@@ -138,7 +138,18 @@ class DialogLogbookDetail
     }
 
     const { entry } = this._params;
-    const item = computeLogbookItem(this._itemValues(), entry);
+    const { entities, devices, areas, floors } = this.hass;
+    const item = computeLogbookItem(
+      this.hass.states,
+      { entities, devices, areas, floors },
+      this.hass.localize,
+      {
+        formatEntityState: this.hass.formatEntityState,
+        formatEntityAttributeValue: this.hass.formatEntityAttributeValue,
+      },
+      entry,
+      { isRTL: this._isRTL() }
+    );
 
     return html`
       <ha-adaptive-dialog
@@ -159,22 +170,6 @@ class DialogLogbookDetail
       this.hass.language,
       this.hass.translationMetadata.translations
     );
-  }
-
-  private _itemValues(): LogbookItemValues {
-    return {
-      states: this.hass.states,
-      registries: {
-        entities: this.hass.entities,
-        devices: this.hass.devices,
-        areas: this.hass.areas,
-        floors: this.hass.floors,
-      },
-      isRTL: this._isRTL(),
-      localize: this.hass.localize,
-      formatEntityState: this.hass.formatEntityState,
-      formatEntityAttributeValue: this.hass.formatEntityAttributeValue,
-    };
   }
 
   private _renderFacts(item: LogbookItem, entry: LogbookEntry) {
@@ -267,11 +262,9 @@ class DialogLogbookDetail
   private _renderSubjectIcon(item: LogbookItem, entry: LogbookEntry) {
     if (item.glyph.type !== "brand") {
       return renderLogbookGlyph(
-        {
-          config: this.hass.config,
-          hassUrl: this.hass.auth.data.hassUrl,
-          darkMode: this.hass.themes?.darkMode,
-        },
+        this.hass.config,
+        this.hass.auth.data.hassUrl,
+        this.hass.themes?.darkMode,
         entry,
         item.glyph
       );

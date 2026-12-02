@@ -5,14 +5,13 @@ import {
   localizeTriggerSource,
   parseTriggerSource,
 } from "../../src/data/logbook";
-import type { LogbookStateMessageValues } from "../../src/data/logbook";
+import type { LogbookStateFormatters } from "../../src/data/logbook";
 
 const fakeLocalize = ((key: string) => `<${key}>`) as any;
 
-const fakeValues = {
-  localize: fakeLocalize,
+const fakeFormatters = {
   formatEntityState: (_stateObj, state: string) => `<state:${state}>`,
-} as unknown as LogbookStateMessageValues;
+} as unknown as LogbookStateFormatters;
 
 const fakeStateObj = {
   entity_id: "button.restart",
@@ -25,7 +24,13 @@ describe("localizeStateMessage", () => {
     "preserves the %s lifecycle state for timestamp entities",
     (state) => {
       expect(
-        localizeStateMessage(fakeValues, state, fakeStateObj, "button")
+        localizeStateMessage(
+          fakeLocalize,
+          fakeFormatters,
+          state,
+          fakeStateObj,
+          "button"
+        )
       ).toBe(`<state:${state}>`);
     }
   );
@@ -33,7 +38,8 @@ describe("localizeStateMessage", () => {
   it("uses the action label for a timestamp state", () => {
     expect(
       localizeStateMessage(
-        fakeValues,
+        fakeLocalize,
+        fakeFormatters,
         "2026-09-15T11:05:05+00:00",
         fakeStateObj,
         "button",
@@ -48,19 +54,27 @@ describe("localizeStateMessage", () => {
   it("does not treat a restored timestamp with inherited context as a new action", () => {
     const restoredState = "2026-09-15T10:55:25+00:00";
     expect(
-      localizeStateMessage(fakeValues, restoredState, fakeStateObj, "button", {
-        name: "Restart",
-        when: Date.parse("2026-09-15T11:05:05+00:00") / 1000,
-        context_domain: "homeassistant",
-        context_service: "reload_config_entry",
-      })
+      localizeStateMessage(
+        fakeLocalize,
+        fakeFormatters,
+        restoredState,
+        fakeStateObj,
+        "button",
+        {
+          name: "Restart",
+          when: Date.parse("2026-09-15T11:05:05+00:00") / 1000,
+          context_domain: "homeassistant",
+          context_service: "reload_config_entry",
+        }
+      )
     ).toBe(`<state:${restoredState}>`);
   });
 
   it("keeps the action label for a producer timestamp", () => {
     expect(
       localizeStateMessage(
-        fakeValues,
+        fakeLocalize,
+        fakeFormatters,
         "2026-09-15T10:55:25+00:00",
         fakeStateObj,
         "image",

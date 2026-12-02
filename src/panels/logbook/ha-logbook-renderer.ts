@@ -87,19 +87,6 @@ class HaLogbookRenderer extends LitElement {
     }
   }
 
-  protected shouldUpdate(changedProps: PropertyValues<this>) {
-    return (
-      changedProps.has("entries") ||
-      changedProps.has("traceContexts") ||
-      changedProps.has("noDetail") ||
-      changedProps.has("userIdToName") ||
-      changedProps.has("systemUserIds") ||
-      changedProps.has("_firstVisibleIndex" as never) ||
-      changedProps.has("_i18n" as never) ||
-      changedProps.has("_config" as never)
-    );
-  }
-
   protected render() {
     if (!this.entries?.length) {
       return html`
