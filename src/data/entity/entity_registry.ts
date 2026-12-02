@@ -130,10 +130,12 @@ export const hasCustomFavoriteOptionValues = (
   values?: FavoriteOptionValue | null
 ): boolean => values != null;
 
+export type GateOpeningDirection = "left" | "right";
+
 export interface CoverEntityOptions {
   favorite_positions?: number[];
   favorite_tilt_positions?: number[];
-  opening_direction?: "left" | "right";
+  opening_direction?: GateOpeningDirection;
 }
 
 export interface NumberEntityOptions {

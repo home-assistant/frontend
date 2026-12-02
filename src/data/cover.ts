@@ -5,8 +5,8 @@ import type {
 import { supportsFeature } from "../common/entity/supports-feature";
 import { UNAVAILABLE, UNKNOWN } from "./entity/entity";
 import type {
-  CoverEntityOptions,
   ExtEntityRegistryEntry,
+  GateOpeningDirection,
 } from "./entity/entity_registry";
 import { CoverEntityFeature } from "./feature/cover_entity_feature";
 
@@ -49,8 +49,7 @@ export const coverSupportsAnyPosition = (stateObj: CoverEntity) =>
 /** Side a sliding gate opens to: the one picked in its settings, or right. */
 export const gateOpeningDirection = (
   entry: ExtEntityRegistryEntry | null | undefined
-): NonNullable<CoverEntityOptions["opening_direction"]> =>
-  entry?.options?.cover?.opening_direction ?? "right";
+): GateOpeningDirection => entry?.options?.cover?.opening_direction ?? "right";
 
 export const coverSupportsSetValue = (
   stateObj: CoverEntity,

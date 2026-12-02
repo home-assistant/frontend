@@ -70,11 +70,11 @@ import { updateDeviceRegistryEntry } from "../../../data/device/device_registry"
 import type {
   AlarmControlPanelEntityOptions,
   CalendarEntityOptions,
-  CoverEntityOptions,
   DeviceTrackerEntityOptions,
   EntityRegistryEntry,
   EntityRegistryEntryUpdateParams,
   ExtEntityRegistryEntry,
+  GateOpeningDirection,
   LockEntityOptions,
   SensorEntityOptions,
 } from "../../../data/entity/entity_registry";
@@ -186,7 +186,7 @@ export interface EntitySettingsState {
   windSpeedUnit: string | null | undefined;
   switchAsDomain: string;
   switchAsInvert: boolean;
-  gateOpeningDirection: NonNullable<CoverEntityOptions["opening_direction"]>;
+  gateOpeningDirection: GateOpeningDirection;
 }
 
 interface DeviceClassOption {
@@ -288,7 +288,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
 
   @state()
   private _gateOpeningDirection: EntitySettingsState["gateOpeningDirection"] =
-    "left";
+    "right";
 
   @state() private _areaId?: string | null;
 
