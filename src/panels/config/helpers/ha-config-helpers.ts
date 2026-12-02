@@ -134,7 +134,7 @@ import {
   getLabelsTableColumn,
 } from "../common/data-table-columns";
 import { configSections } from "../config-sections";
-import { renderConfigEntryError } from "../integrations/ha-config-integration-page";
+import { renderConfigEntryError } from "../integrations/render-config-entry-error";
 import "../integrations/ha-integration-overflow-menu";
 import { showLabelDetailDialog } from "../labels/show-dialog-label-detail";
 import {

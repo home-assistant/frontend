@@ -10,9 +10,9 @@ const DESCRIPTOR: EntityModesCardFeatureEditorDescriptor<ClimateFanModesCardFeat
     modeField: "fan_modes",
     defaultStyle: "dropdown",
     getAvailableModesOrdered: (s) => s?.attributes.fan_modes ?? [],
-    getModeLabel: (hass, stateObj, mode) =>
+    getModeLabel: (formatters, stateObj, mode) =>
       stateObj
-        ? hass.formatEntityAttributeValue(stateObj, "fan_mode", mode)
+        ? formatters.formatEntityAttributeValue(stateObj, "fan_mode", mode)
         : mode,
   };
 

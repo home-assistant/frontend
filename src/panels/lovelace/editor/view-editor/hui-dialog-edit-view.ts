@@ -191,7 +191,6 @@ export class HuiDialogEditView extends DirtyStateProviderMixin<LovelaceViewConfi
         case "tab-visibility":
           content = html`
             <hui-view-visibility-editor
-              .hass=${this.hass}
               .config=${this._config}
               @view-visibility-changed=${this._viewVisibilityChanged}
             ></hui-view-visibility-editor>

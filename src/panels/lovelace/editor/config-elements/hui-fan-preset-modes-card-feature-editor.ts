@@ -10,9 +10,9 @@ const DESCRIPTOR: EntityModesCardFeatureEditorDescriptor<FanPresetModesCardFeatu
     modeField: "preset_modes",
     defaultStyle: "dropdown",
     getAvailableModesOrdered: (s) => s?.attributes.preset_modes ?? [],
-    getModeLabel: (hass, stateObj, mode) =>
+    getModeLabel: (formatters, stateObj, mode) =>
       stateObj
-        ? hass.formatEntityAttributeValue(stateObj, "preset_mode", mode)
+        ? formatters.formatEntityAttributeValue(stateObj, "preset_mode", mode)
         : mode,
   };
 

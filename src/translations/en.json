@@ -2087,8 +2087,33 @@
         "remote": {
           "activity": "Current activity"
         },
-        "restored": {
-          "no_longer_provided": "This entity is no longer being provided by the {integration} integration. If the entity is no longer in use, delete it in settings."
+        "unavailable": {
+          "not_found_title": "Entity not found",
+          "not_found": "Home Assistant doesn't know this entity. It might have been deleted, or its entity ID might have changed.",
+          "not_provided_title": "Entity isn't available",
+          "not_provided": "The {integration} integration isn't providing this entity right now. If you just enabled it, it shows up once the integration has reloaded.",
+          "disabled_title": "Entity is disabled",
+          "disabled_by": {
+            "user": "Home Assistant doesn't track or control this entity while it's disabled. Enable it to use it again.",
+            "integration": "The {integration} integration disables this entity by default. Enable it to use it.",
+            "config_entry": "The {integration} integration entry of this entity is disabled. Enable the entry to use this entity again.",
+            "device": "The device of this entity is disabled. Enable the device to use this entity again."
+          },
+          "integration_state": {
+            "setup_retry": "The {integration} integration can't connect right now and keeps trying.",
+            "setup_error": "The {integration} integration couldn't be set up.",
+            "setup_in_progress": "The {integration} integration is still starting.",
+            "not_loaded": "The {integration} integration isn't loaded.",
+            "no_longer_provided": "The {integration} integration isn't providing this entity. If you just enabled it, it shows up once the integration has reloaded. If you don't use it anymore, you can delete it in the settings."
+          },
+          "details": {
+            "reason": "Reason",
+            "unavailable_since": "Unavailable since",
+            "last_known_state": "Last known state"
+          },
+          "enable_entity": "Enable entity",
+          "open_device": "Open device",
+          "open_integration": "Open integration"
         },
         "vacuum": {
           "status": "Status",
@@ -13365,6 +13390,7 @@
           "address_label": "Search address",
           "search_results": "Search results",
           "selected_location": "Selected {location}",
+          "location_detected": "Detected your location by IP address",
           "button_detect": "Detect",
           "finish": "Next"
         },

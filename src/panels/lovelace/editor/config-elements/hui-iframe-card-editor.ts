@@ -1,10 +1,12 @@
 import { html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import memoizeOne from "memoize-one";
 import { assert, assign, boolean, object, optional, string } from "superstruct";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
 import type { SchemaUnion } from "../../../../components/ha-form/types";
-import type { HomeAssistant } from "../../../../types";
 import type { IframeCardConfig } from "../../cards/types";
 import type { LovelaceCardEditor } from "../../types";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
@@ -38,7 +40,8 @@ export class HuiIframeCardEditor
   extends LitElement
   implements LovelaceCardEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
 
   @state() private _config?: IframeCardConfig;
 
@@ -48,17 +51,16 @@ export class HuiIframeCardEditor
   }
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${this._config}
         .schema=${SCHEMA}
-        .computeLabel=${this._computeLabelCallback}
-        .computeHelper=${this._computeHelperCallback}
+        .computeLabel=${this._computeLabelCallback(this._localize)}
+        .computeHelper=${this._computeHelperCallback(this._localize)}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -68,29 +70,33 @@ export class HuiIframeCardEditor
     fireEvent(this, "config-changed", { config: ev.detail.value });
   }
 
-  private _computeLabelCallback = (schema: SchemaUnion<typeof SCHEMA>) => {
-    switch (schema.name) {
-      case "hide_background":
-        return this.hass!.localize(
-          "ui.panel.lovelace.editor.card.iframe.hide_background"
-        );
-      default:
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.generic.${schema.name}`
-        );
+  private _computeLabelCallback = memoizeOne(
+    (localize: LocalizeFunc) => (schema: SchemaUnion<typeof SCHEMA>) => {
+      switch (schema.name) {
+        case "hide_background":
+          return localize(
+            "ui.panel.lovelace.editor.card.iframe.hide_background"
+          );
+        default:
+          return localize(
+            `ui.panel.lovelace.editor.card.generic.${schema.name}`
+          );
+      }
     }
-  };
+  );
 
-  private _computeHelperCallback = (schema: SchemaUnion<typeof SCHEMA>) => {
-    switch (schema.name) {
-      case "hide_background":
-        return this.hass!.localize(
-          "ui.panel.lovelace.editor.card.iframe.hide_background_helper"
-        );
-      default:
-        return "";
+  private _computeHelperCallback = memoizeOne(
+    (localize: LocalizeFunc) => (schema: SchemaUnion<typeof SCHEMA>) => {
+      switch (schema.name) {
+        case "hide_background":
+          return localize(
+            "ui.panel.lovelace.editor.card.iframe.hide_background_helper"
+          );
+        default:
+          return "";
+      }
     }
-  };
+  );
 }
 
 declare global {

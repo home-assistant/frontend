@@ -2,10 +2,14 @@ import type { HassEntity } from "home-assistant-js-websocket";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import type { SchemaUnion } from "../../../../components/ha-form/types";
 import "../../../../components/ha-form/ha-form";
-import type { HomeAssistant } from "../../../../types";
 import {
   supportsVacuumCommand,
   VACUUM_DEFAULT_COMMANDS,
@@ -27,9 +31,15 @@ export class HuiVacuumCommandsCardFeatureEditor
   extends LitElement
   implements LovelaceCardFeatureEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property({ attribute: false }) public context?: LovelaceCardFeatureContext;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
+  private _stateObj?: HassEntity;
+
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
 
   @state() private _config?: VacuumCommandsCardFeatureConfig;
 
@@ -37,35 +47,31 @@ export class HuiVacuumCommandsCardFeatureEditor
     this._config = config;
   }
 
-  private _schema = memoizeOne((stateObj: HassEntity | undefined) =>
-    customizableListSchema({
-      field: "commands",
-      options: VACUUM_COMMANDS.filter(
-        (command) => stateObj && supportsVacuumCommand(stateObj, command)
-      ).map((command) => ({
-        value: command,
-        label: this.hass!.localize(
-          `ui.panel.lovelace.editor.features.types.vacuum-commands.commands_list.${command}`
-        ),
-      })),
-    })
+  private _schema = memoizeOne(
+    (localize: LocalizeFunc, stateObj: HassEntity | undefined) =>
+      customizableListSchema({
+        field: "commands",
+        options: VACUUM_COMMANDS.filter(
+          (command) => stateObj && supportsVacuumCommand(stateObj, command)
+        ).map((command) => ({
+          value: command,
+          label: localize(
+            `ui.panel.lovelace.editor.features.types.vacuum-commands.commands_list.${command}`
+          ),
+        })),
+      })
   );
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
-    const stateObj = this.context?.entity_id
-      ? this.hass.states[this.context.entity_id]
-      : undefined;
-
     const data = customizableListData(this._config, "commands");
-    const schema = this._schema(stateObj);
+    const schema = this._schema(this._localize, this._stateObj);
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
         .schema=${schema}
         .computeLabel=${this._computeLabelCallback}
@@ -75,9 +81,7 @@ export class HuiVacuumCommandsCardFeatureEditor
   }
 
   private _valueChanged(ev: CustomEvent): void {
-    const stateObj = this.context?.entity_id
-      ? this.hass!.states[this.context.entity_id]
-      : undefined;
+    const stateObj = this._stateObj;
     const defaults = VACUUM_DEFAULT_COMMANDS.filter(
       (command) => stateObj && supportsVacuumCommand(stateObj, command)
     );
@@ -93,7 +97,7 @@ export class HuiVacuumCommandsCardFeatureEditor
   private _computeLabelCallback = (
     schema: SchemaUnion<ReturnType<typeof this._schema>>
   ) =>
-    this.hass!.localize(
+    this._localize(
       `ui.panel.lovelace.editor.features.types.vacuum-commands.${schema.name}`
     );
 }
