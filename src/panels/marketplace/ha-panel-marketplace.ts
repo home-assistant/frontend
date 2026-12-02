@@ -301,8 +301,13 @@ class HaPanelMarketplace extends SubscribeMixin(LitElement) {
   private _loadBackendTranslations() {
     // The panel translates the errors of the backend itself
     this.hass.loadBackendTranslation("exceptions", "marketplace");
-    // The categories of custom integrations, the names come with Home Assistant
+    // The categories and connectivity of custom integrations, the names come
+    // with Home Assistant
     this.hass.loadBackendTranslation("integration_category", "homeassistant");
+    this.hass.loadBackendTranslation(
+      "integration_connectivity",
+      "homeassistant"
+    );
   }
 
   private _subscribeMarketplace(): void {

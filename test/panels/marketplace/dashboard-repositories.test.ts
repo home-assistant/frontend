@@ -154,6 +154,41 @@ describe("filterRepositories", () => {
     );
   });
 
+  it.each([
+    [{ connectivity: ["zigbee"] }, ["Bulb", "Hub"]],
+    [{ connectivity: ["cloud", "zigbee"] }, ["Bulb", "Hub", "Weather"]],
+    [{ connectivity: ["matter"] }, []],
+    [{ connectivity: [] }, ["Bulb", "Hub", "Plain", "Weather"]],
+  ])("keeps the connectivity that matches %j", (activeFilters, expected) => {
+    expect(
+      names(
+        filterRepositories(
+          [
+            repository("Plain"),
+            repository("Bulb", { connectivity: ["zigbee"] }),
+            repository("Hub", { connectivity: ["cloud", "zigbee"] }),
+            repository("Weather", { connectivity: ["cloud"] }),
+          ],
+          localize,
+          activeFilters
+        )
+      )
+    ).toEqual(expected);
+  });
+
+  it("adds the names of the connectivity, without unknown ones", () => {
+    const connectivityNames = {
+      "component.homeassistant.integration_connectivity.cloud.name": "Cloud",
+      "component.homeassistant.integration_connectivity.zigbee.name": "Zigbee",
+    };
+    const [row] = filterRepositories(
+      [repository("Hub", { connectivity: ["zigbee", "unknown", "cloud"] })],
+      ((key: string) => connectivityNames[key] ?? "") as unknown as LocalizeFunc
+    );
+
+    expect(row.translated_connectivity).toBe("Zigbee, Cloud");
+  });
+
   it("puts installed first, then new, then the most starred, then by name", () => {
     const sorted = filterRepositories(
       [
@@ -242,6 +277,7 @@ describe("browseUrl", () => {
           type: ["theme"],
           source: ["custom"],
           integration_category: ["energy.solar_batteries"],
+          connectivity: ["zigbee"],
         },
       }),
       "http://localhost"
@@ -257,6 +293,7 @@ describe("browseUrl", () => {
         type: ["theme"],
         source: ["custom"],
         integration_category: ["energy.solar_batteries"],
+        connectivity: ["zigbee"],
       },
     });
   });
@@ -285,6 +322,13 @@ describe("browseLinkFromUrl", () => {
     });
   });
 
+  it("reads a link that only filters on a connectivity", () => {
+    expect(browseLinkFromUrl("?connectivity=zigbee")).toEqual({
+      search: "",
+      filters: { connectivity: ["zigbee"] },
+    });
+  });
+
   it("keeps what was picked for a link that says nothing about browsing", () => {
     expect(
       browseLinkFromUrl("?owner=hacs&repository=integration")
@@ -305,6 +349,18 @@ describe("filtersOfTab", () => {
     // Without the ones the tab lists, as before the repositories load
     expect(filtersOfTab(filters, "installed").integration_category).toEqual(
       filters.integration_category
+    );
+  });
+
+  it("leaves out a connectivity nothing on the tab has", () => {
+    const filters = { connectivity: ["cloud", "zigbee"] };
+
+    expect(
+      filtersOfTab(filters, "installed", undefined, ["zigbee"]).connectivity
+    ).toEqual(["zigbee"]);
+    // Without the ones the tab lists, as before the repositories load
+    expect(filtersOfTab(filters, "installed").connectivity).toEqual(
+      filters.connectivity
     );
   });
 
