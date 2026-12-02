@@ -34,6 +34,7 @@ export const scriptsFilterQueryParamConfig = {
   ],
   boolean: [
     { key: "no_area", trueValue: "1" },
+    { key: "no_device", trueValue: "1" },
     { key: "no_label", trueValue: "1" },
     { key: "no_category", trueValue: "1" },
     { key: "no_assistants", trueValue: "1" },
@@ -50,6 +51,7 @@ export const scriptsFilterQueryParams = (
 ): ScriptsFilterQueryParams => ({
   ...floorAreasFilterParams(filters["ha-filter-floor-areas"]?.value),
   device: listFilterIds(filters["ha-filter-devices"]?.value),
+  no_device: listFilterNone(filters["ha-filter-devices"]?.value),
   entity: listFilterIds(filters["ha-filter-entities"]?.value),
   label: listFilterIds(filters["ha-filter-labels"]?.value),
   no_label: listFilterNone(filters["ha-filter-labels"]?.value),
@@ -116,7 +118,9 @@ export const scriptsLinkFromUrl = (
       "ha-filter-floor-areas": filter(
         floorAreasFilterFromParams(floors, areas, params.no_area)
       ),
-      "ha-filter-devices": filter(values("device")),
+      "ha-filter-devices": filter(
+        listFilterFromParams(values("device"), params.no_device)
+      ),
       "ha-filter-entities": filter(values("entity")),
       "ha-filter-labels": filter(
         listFilterFromParams(values("label"), params.no_label)

@@ -40,6 +40,14 @@ export type ItemType =
   | "automation_blueprint"
   | "script_blueprint";
 
+/** The item types search/related_devices finds the devices of */
+export type RelatedDevicesItemType = "automation" | "scene" | "script";
+
+export const isRelatedDevicesItemType = (
+  type: string | undefined
+): type is RelatedDevicesItemType =>
+  type === "automation" || type === "scene" || type === "script";
+
 export const findRelated = (
   hass: Pick<HomeAssistant, "callWS">,
   itemType: ItemType,
@@ -50,5 +58,21 @@ export const findRelated = (
     type: "search/related",
     item_type: itemType,
     item_id: itemId,
+    ...(includeDisabledEntities ? { include_disabled_entities: true } : {}),
+  });
+
+/**
+ * The devices of every automation, scene or script, by entity id, in one call.
+ * They're the devices search/related finds for each item, so an item without a
+ * device has an empty list.
+ */
+export const findRelatedDevices = (
+  hass: Pick<HomeAssistant, "callWS">,
+  itemType: RelatedDevicesItemType,
+  includeDisabledEntities = false
+): Promise<Record<string, string[]>> =>
+  hass.callWS<Record<string, string[]>>({
+    type: "search/related_devices",
+    item_type: itemType,
     ...(includeDisabledEntities ? { include_disabled_entities: true } : {}),
   });

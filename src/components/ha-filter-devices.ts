@@ -31,7 +31,11 @@ import {
   sameListFilterValue,
 } from "../data/data_table_filters";
 import type { RelatedResult } from "../data/search";
-import { findRelated } from "../data/search";
+import {
+  findRelated,
+  findRelatedDevices,
+  isRelatedDevicesItemType,
+} from "../data/search";
 import "./ha-expansion-panel";
 import "./input/ha-input-search";
 import type { HaInputSearch } from "./input/ha-input-search";
@@ -64,7 +68,7 @@ export class HaFilterDevices extends LitElement {
   // The latest states, which the lookup of the entities without a device reads
   private _states?: ContextType<typeof statesContext>;
 
-  // Only a state being added or removed can change the entities without a
+  // Only a state being added or removed can change the items without a
   // device, so plain state updates keep the previous set and don't rerender.
   // Without "No device" nothing needs the set, so state updates skip it.
   @state()
@@ -122,8 +126,7 @@ export class HaFilterDevices extends LitElement {
     if (
       (properties.has("value") &&
         !sameListFilterValue(this.value, properties.get("value"))) ||
-      // Entities without a device are worked out from the registries and
-      // states
+      // The registries and states tell which items have no device
       (this._listValue?.none &&
         (properties.has("_devicesReg") ||
           properties.has("_entities") ||
@@ -145,10 +148,10 @@ export class HaFilterDevices extends LitElement {
   // The id of the No device option, which can't be a device id
   private static readonly _noneId = "__none__";
 
-  // Only entities and helpers have "No device", which the registries tell.
-  // For automations, scripts and scenes it would take a search for each item.
+  // The registries tell which entities and helpers have no device, and one
+  // search tells it for all automations, scripts or scenes
   private get _hasNone(): boolean {
-    return this.type === "entity";
+    return this.type === "entity" || isRelatedDevicesItemType(this.type);
   }
 
   // The value, without "No device" where the filter doesn't have it, like in
@@ -325,28 +328,29 @@ export class HaFilterDevices extends LitElement {
 
     const type = this.type;
 
-    // A device whose search fails finds nothing, so the others still filter
-    const results = type
-      ? await Promise.all(
-          (value.ids ?? []).map((deviceId) =>
-            findRelated(
-              this._api,
-              "device",
-              deviceId,
-              this.includeDisabledEntities
-            ).catch(() => undefined)
+    // A search that fails finds nothing, so the others still filter
+    const [results, withoutDevice] = await Promise.all([
+      type
+        ? Promise.all(
+            (value.ids ?? []).map((deviceId) =>
+              findRelated(
+                this._api,
+                "device",
+                deviceId,
+                this.includeDisabledEntities
+              ).catch(() => undefined)
+            )
           )
-        )
-      : [];
+        : [],
+      value.none ? this._itemsWithoutDevice() : [],
+    ]);
 
     // The value changed while this lookup ran
     if (requestId !== this._relatedRequestId) {
       return;
     }
 
-    const items = new Set<string>(
-      value.none ? this._entitiesWithoutDevice() : []
-    );
+    const items = new Set<string>(withoutDevice);
     for (const result of results) {
       result?.[type!]?.forEach((item) => items.add(item));
     }
@@ -355,6 +359,19 @@ export class HaFilterDevices extends LitElement {
       value: listFilterEventValue(value),
       items: type ? items : undefined,
     });
+  }
+
+  private async _itemsWithoutDevice(): Promise<string[]> {
+    const type = this.type;
+    if (!isRelatedDevicesItemType(type)) {
+      return this._entitiesWithoutDevice();
+    }
+    const devices = await findRelatedDevices(
+      this._api,
+      type,
+      this.includeDisabledEntities
+    ).catch(() => ({}) as Record<string, string[]>);
+    return Object.keys(devices).filter((itemId) => !devices[itemId].length);
   }
 
   private _entitiesWithoutDevice(): string[] {
