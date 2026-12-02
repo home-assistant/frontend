@@ -2,6 +2,8 @@ import {
   autoUpdate,
   computePosition,
   flip,
+  hide,
+  limitShift,
   offset,
   type Placement,
   shift,
@@ -347,13 +349,14 @@ export abstract class PopupBase extends LitElement {
       return;
     }
     const padding = edgePadding(body);
-    const { x, y, placement } = await computePosition(anchor, body, {
+    const position = await computePosition(anchor, body, {
       strategy: "fixed",
       placement: this.placement,
       middleware: [
         offset({ mainAxis: this.distance, crossAxis: this.skidding }),
         flip({ padding }),
-        shift({ padding }),
+        // Keeps it at the anchor, not at the edge of the screen
+        shift({ padding, limiter: limitShift() }),
         size({
           padding,
           apply: ({ availableWidth, availableHeight }) => {
@@ -367,10 +370,17 @@ export abstract class PopupBase extends LitElement {
             );
           },
         }),
+        // The top layer isn't clipped by scrolling containers, so hide it
+        // while its anchor is scrolled out of view
+        hide(),
       ],
     });
+    const { x, y, placement, middlewareData } = position;
     body.style.left = `${x}px`;
     body.style.top = `${y}px`;
+    body.style.visibility = middlewareData.hide?.referenceHidden
+      ? "hidden"
+      : "";
     body.dataset.placement = placement;
   }
 
