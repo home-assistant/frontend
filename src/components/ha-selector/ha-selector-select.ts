@@ -93,6 +93,12 @@ export class HaSelectSelector extends LitElement {
         if (localizedLabel) {
           option.label = localizedLabel;
         }
+        const localizedDescription = this.localizeValue!(
+          `${translationKey}.options_description.${option.value}`
+        );
+        if (localizedDescription) {
+          option.description = localizedDescription;
+        }
       });
     }
 
@@ -321,8 +327,8 @@ export class HaSelectSelector extends LitElement {
     (selector: SelectSelector) =>
       selector.select?.options?.map((option) =>
         typeof option === "object"
-          ? (option as SelectOption)
-          : ({ value: String(option), label: option } as SelectOption)
+          ? { ...option, label: option.label ?? option.value }
+          : { value: String(option), label: option }
       ) || []
   );
 
