@@ -1430,7 +1430,6 @@ export class EntityRegistrySettingsEditor extends LitElement {
     }
     if (
       domain === "cover" &&
-      this._effectiveDeviceClass === "gate" &&
       this._gateOpeningDirection !== gateOpeningDirection(this.entry)
     ) {
       params.options_domain = domain;
@@ -1680,6 +1679,10 @@ export class EntityRegistrySettingsEditor extends LitElement {
   private _deviceClassChanged(ev: HaSelectSelectEvent): void {
     const value = ev.detail.value;
     this._deviceClass = value === DEFAULT_DEVICE_CLASS ? null : value;
+    if (this._effectiveDeviceClass !== "gate") {
+      // Drop a side picked while the select was shown.
+      this._gateOpeningDirection = gateOpeningDirection(this.entry);
+    }
   }
 
   private _unitChanged(ev: HaSelectSelectEvent): void {
