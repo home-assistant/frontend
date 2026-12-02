@@ -1,11 +1,23 @@
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../../common/decorators/consume";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../../common/decorators/consume-context-entry";
+import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { FormatEntityAttributeValueFunc } from "../../../../common/translations/entity-state";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
 import type { SchemaUnion } from "../../../../components/ha-form/types";
+import { formattersContext } from "../../../../data/context";
 import type { MediaPlayerEntity } from "../../../../data/media-player";
-import type { HomeAssistant, ValueChangedEvent } from "../../../../types";
+import type {
+  HomeAssistantFormatters,
+  ValueChangedEvent,
+} from "../../../../types";
 import type {
   LovelaceCardFeatureContext,
   MediaPlayerSourceCardFeatureConfig,
@@ -22,9 +34,20 @@ export class HuiMediaPlayerSourceCardFeatureEditor
   extends LitElement
   implements LovelaceCardFeatureEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property({ attribute: false }) public context?: LovelaceCardFeatureContext;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
+  private _stateObj?: MediaPlayerEntity;
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  @transform<HomeAssistantFormatters, FormatEntityAttributeValueFunc>({
+    transformer: (formatters) => formatters?.formatEntityAttributeValue,
+  })
+  private _formatEntityAttributeValue!: FormatEntityAttributeValueFunc;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _config?: MediaPlayerSourceCardFeatureConfig;
 
@@ -32,37 +55,34 @@ export class HuiMediaPlayerSourceCardFeatureEditor
     this._config = config;
   }
 
-  private _schema = memoizeOne((stateObj: MediaPlayerEntity | undefined) =>
-    customizableListSchema({
-      field: "sources",
-      options:
-        stateObj?.attributes.source_list?.map((source) => ({
-          value: source,
-          label: this.hass!.formatEntityAttributeValue(
-            stateObj,
-            "source",
-            source
-          ),
-        })) ?? [],
-    })
+  private _schema = memoizeOne(
+    (
+      formatEntityAttributeValue: FormatEntityAttributeValueFunc,
+      stateObj: MediaPlayerEntity | undefined
+    ) =>
+      customizableListSchema({
+        field: "sources",
+        options:
+          stateObj?.attributes.source_list?.map((source) => ({
+            value: source,
+            label: formatEntityAttributeValue(stateObj, "source", source),
+          })) ?? [],
+      })
   );
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
-    const stateObj = this.context?.entity_id
-      ? (this.hass.states[this.context.entity_id] as
-          MediaPlayerEntity | undefined)
-      : undefined;
-
     const data = customizableListData(this._config, "sources");
-    const schema = this._schema(stateObj);
+    const schema = this._schema(
+      this._formatEntityAttributeValue,
+      this._stateObj
+    );
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
         .schema=${schema}
         .computeLabel=${this._computeLabelCallback}
@@ -74,11 +94,7 @@ export class HuiMediaPlayerSourceCardFeatureEditor
   private _valueChanged(
     ev: ValueChangedEvent<MediaPlayerSourceCardFeatureConfig>
   ): void {
-    const stateObj = this.context?.entity_id
-      ? (this.hass!.states[this.context.entity_id] as
-          MediaPlayerEntity | undefined)
-      : undefined;
-    const defaults = stateObj?.attributes.source_list ?? [];
+    const defaults = this._stateObj?.attributes.source_list ?? [];
     const config =
       processCustomizableListValue<MediaPlayerSourceCardFeatureConfig>(
         ev.detail.value,
@@ -91,7 +107,7 @@ export class HuiMediaPlayerSourceCardFeatureEditor
   private _computeLabelCallback = (
     schema: SchemaUnion<ReturnType<typeof this._schema>>
   ) =>
-    this.hass!.localize(
+    this._localize(
       `ui.panel.lovelace.editor.features.types.media-player-source.${schema.name}`
     );
 }
