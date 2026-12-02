@@ -3837,6 +3837,8 @@
             "temperature_entity_description": "Sensor that represents the area temperature.",
             "humidity_entity": "Humidity sensor",
             "humidity_entity_description": "Sensor that represents the area humidity.",
+            "occupancy_entity": "Occupancy sensor",
+            "occupancy_entity_description": "Motion or occupancy sensor that shows whether the area is in use.",
             "related_entities_section": "Related sensors"
           },
           "delete": {
