@@ -2,7 +2,6 @@ import { mdiAngleAcute, mdiArrowUpDown } from "@mdi/js";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
-import { classMap } from "lit/directives/class-map";
 import { consume } from "../../../common/decorators/consume";
 import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
@@ -188,7 +187,6 @@ class MoreInfoCover extends LitElement {
     const bothModes =
       coverHasPositionControls(stateObj) && coverHasTiltControls(stateObj);
     const dragText = this._dragText();
-    const gate = stateObj.attributes.device_class === "gate";
 
     return html`
       <ha-more-info-state-header
@@ -204,11 +202,14 @@ class MoreInfoCover extends LitElement {
       >
         <div class="main-control">
           <ha-state-control-cover
-            class=${classMap({ loading: gate && this.entry === undefined })}
             .stateObj=${stateObj}
             .mode=${this._mode}
             .request=${this._requests.request}
-            .openingDirection=${gate ? gateOpeningDirection(this.entry) : undefined}
+            .openingDirection=${
+              stateObj.attributes.device_class === "gate"
+                ? gateOpeningDirection(this.entry)
+                : undefined
+            }
           ></ha-state-control-cover>
           ${
             bothModes
@@ -265,10 +266,6 @@ class MoreInfoCover extends LitElement {
         }
         ha-more-info-cover-buttons {
           max-width: 360px;
-        }
-        /* Keeps the space while the gate's opening direction loads. */
-        ha-state-control-cover.loading {
-          visibility: hidden;
         }
       `,
     ];
