@@ -275,7 +275,8 @@ class HuiPictureEntityCard extends LitElement implements LovelaceCard {
     }
 
     .both .name {
-      overflow: hidden;
+      min-width: 0;
+      overflow-x: clip;
       text-overflow: ellipsis;
     }
 
