@@ -68,7 +68,6 @@ export const rowStyles = css`
   .trigger-leading {
     display: inline-flex;
     align-items: center;
-    gap: var(--ha-space-2);
   }
 
   .trigger-leading {
@@ -86,6 +85,7 @@ export const rowStyles = css`
     align-items: center;
     width: 22px;
     height: 22px;
+    margin-inline-end: var(--ha-space-2);
     border: 2px dotted var(--ha-color-border-neutral-normal);
     border-radius: var(--ha-border-radius-circle);
     box-sizing: border-box;
