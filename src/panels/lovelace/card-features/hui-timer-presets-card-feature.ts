@@ -171,6 +171,7 @@ class HuiTimerPresetsCardFeature
     if (changedProps.has("context") || changedProps.has("_connection")) {
       this._unsubscribeEntityRegistry();
       this._subscribeEntityEntry();
+      this.requestUpdate();
     }
   }
 
