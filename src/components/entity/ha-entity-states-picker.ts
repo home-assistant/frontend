@@ -20,7 +20,10 @@ import type { HomeAssistantFormatters } from "../../types";
 import type { PickerComboBoxItem } from "../ha-picker-combo-box";
 import "../ha-selector/ha-selector-select";
 import { ANY_STATE_VALUE } from "./const";
-import { computeEntityStateItems } from "./ha-entity-state-picker";
+import {
+  computeDefaultStateLabel,
+  computeEntityStateItems,
+} from "./ha-entity-state-picker";
 
 @customElement("ha-entity-states-picker")
 export class HaEntityStatesPicker extends LitElement {
@@ -72,9 +75,7 @@ export class HaEntityStatesPicker extends LitElement {
       attribute: string | undefined,
       hideStates: string[] | undefined,
       extraOptions: PickerComboBoxItem[] | undefined,
-      customValue: boolean,
-      // Not read, only there to refresh the options when the entity changes
-      _stateObjs: Record<string, HassEntity> | undefined
+      customValue: boolean
     ): SelectSelector => {
       const items = computeEntityStateItems(
         states,
@@ -125,17 +126,26 @@ export class HaEntityStatesPicker extends LitElement {
       this.attribute,
       this.hideStates,
       this.extraOptions,
-      Boolean(this.allowCustomValue),
-      this._stateObjs
+      Boolean(this.allowCustomValue)
     );
+
+    const label =
+      this.label ??
+      computeDefaultStateLabel(
+        this._i18n,
+        this._formatters,
+        this._stateObjs,
+        this.entityId,
+        this.attribute
+      );
 
     return html`
       <ha-selector-select
         .selector=${selector}
         .value=${this.value}
-        .label=${this.label}
+        .label=${label}
         .helper=${this.helper}
-        .disabled=${this.disabled}
+        .disabled=${this.disabled || !this.entityId}
         .required=${this.required}
       ></ha-selector-select>
     `;
