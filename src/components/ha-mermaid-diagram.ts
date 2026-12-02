@@ -1,12 +1,13 @@
 import { formatHex, parse } from "culori";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, state } from "lit/decorators";
+import { customElement, queryAll, state } from "lit/decorators";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { hex2rgb, rgb2hex } from "../common/color/convert-color";
 import { consume } from "../common/decorators/consume";
 import { transform } from "../common/decorators/transform";
 import { fireEvent } from "../common/dom/fire_event";
+import { navigate } from "../common/navigate";
 import type { LocalizeFunc } from "../common/translations/localize";
 import { internationalizationContext, uiContext } from "../data/context";
 import type {
@@ -154,15 +155,23 @@ export class HaMermaidDiagram extends LitElement {
   // replace it
   private _drawKey?: string;
 
+  @queryAll("svg a") private _links?: NodeListOf<SVGAElement>;
+
   public connectedCallback() {
     super.connectedCallback();
     this._source ??= this.textContent ?? "";
+    this.addEventListener("click", this._handleLinkClick);
 
     // A card hidden by a visibility condition is taken off the page, and the
     // theme may have changed meanwhile. The cache makes this free otherwise.
     if (this.hasUpdated) {
       this._draw();
     }
+  }
+
+  public disconnectedCallback() {
+    super.disconnectedCallback();
+    this.removeEventListener("click", this._handleLinkClick);
   }
 
   protected updated(changedProperties: PropertyValues) {
@@ -172,10 +181,89 @@ export class HaMermaidDiagram extends LitElement {
       this._draw();
     }
 
+    if (changedProperties.has("_svg")) {
+      this._applyLinkPolicy();
+    }
+
     if (changedProperties.has("_svg") || changedProperties.has("_error")) {
       fireEvent(this, "content-resize");
     }
   }
+
+  // Mermaid links a node with an SVG <a>, which neither ha-markdown-element
+  // nor the app's link handling sees, so give these links the same rules: an
+  // address in a README points into its repository, and other sites open in a
+  // new tab. Done on the drawn SVG, so the cache keeps Mermaid's addresses.
+  private _applyLinkPolicy() {
+    const rewriteUrl = this.closest("ha-markdown-element")?.rewriteUrl;
+
+    for (const anchor of this._links ?? []) {
+      // Either href or xlink:href, which Mermaid sets
+      const href = anchor.href.baseVal;
+
+      if (!href) {
+        continue;
+      }
+
+      anchor.removeAttribute("xlink:href");
+      anchor.setAttribute("href", rewriteUrl ? rewriteUrl(href) : href);
+
+      let url: URL;
+
+      try {
+        url = new URL(anchor.href.baseVal, document.baseURI);
+      } catch {
+        continue;
+      }
+
+      if (url.host !== document.location.host) {
+        anchor.setAttribute("target", "_blank");
+        anchor.setAttribute("rel", "noreferrer noopener");
+      }
+    }
+  }
+
+  // Open the app's own pages in the app, like other links. The app only
+  // handles HTML links, and these are SVG.
+  private _handleLinkClick = (ev: MouseEvent) => {
+    // Leave opening the link in a new tab or window to the browser
+    if (
+      ev.defaultPrevented ||
+      ev.button !== 0 ||
+      ev.metaKey ||
+      ev.ctrlKey ||
+      ev.shiftKey
+    ) {
+      return;
+    }
+
+    const anchor = ev
+      .composedPath()
+      .find((node) => node instanceof SVGAElement);
+
+    // Links to other sites have a target by now, and some set their own
+    if (
+      !anchor ||
+      (anchor.target.baseVal && anchor.target.baseVal !== "_self")
+    ) {
+      return;
+    }
+
+    let url: URL;
+
+    try {
+      url = new URL(anchor.href.baseVal, document.baseURI);
+    } catch {
+      return;
+    }
+
+    if (url.origin !== window.location.origin) {
+      return;
+    }
+
+    ev.preventDefault();
+    navigate(url.pathname + url.search + url.hash);
+  };
 
   private async _draw() {
     const source = this._source;
