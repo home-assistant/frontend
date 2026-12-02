@@ -1817,11 +1817,12 @@ export class HaMap extends ReactiveElement {
     .maplibregl-marker ha-entity-marker {
       cursor: pointer;
     }
-    /* A drag that starts on a marker pans the map like anywhere else */
+    /* A drag that starts on a marker pans the map like anywhere else;
+       markers that drag themselves keep their own cursor */
     .maplibregl-canvas-container.maplibregl-interactive:active
-      .maplibregl-marker,
+      .maplibregl-marker:not(.maplibregl-marker-draggable),
     .maplibregl-canvas-container.maplibregl-interactive:active
-      .maplibregl-marker
+      .maplibregl-marker:not(.maplibregl-marker-draggable)
       ha-entity-marker {
       cursor: grabbing !important;
     }
