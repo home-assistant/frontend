@@ -118,14 +118,8 @@
       "@formatjs/intl-locale/polyfill-force": [
         "./node_modules/@formatjs/intl-locale/polyfill-force.js"
       ],
-      "@formatjs/intl-numberformat/should-polyfill": [
-        "./node_modules/@formatjs/intl-numberformat/should-polyfill.js"
-      ],
       "@formatjs/intl-numberformat/polyfill-force": [
         "./node_modules/@formatjs/intl-numberformat/polyfill-force.js"
-      ],
-      "@formatjs/intl-pluralrules/should-polyfill": [
-        "./node_modules/@formatjs/intl-pluralrules/should-polyfill.js"
       ],
       "@formatjs/intl-pluralrules/polyfill-force": [
         "./node_modules/@formatjs/intl-pluralrules/polyfill-force.js"
