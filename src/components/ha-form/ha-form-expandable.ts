@@ -36,6 +36,8 @@ export class HaFormExpandable extends LitElement implements HaFormElement {
     key: string
   ) => string;
 
+  @property({ attribute: false }) public context?: Record<string, any>;
+
   @query("ha-form", true) private _form?: HaForm;
 
   public reportValidity(): boolean {
@@ -109,6 +111,7 @@ export class HaFormExpandable extends LitElement implements HaFormElement {
             .computeLabel=${this._computeLabel}
             .computeHelper=${this._computeHelper}
             .localizeValue=${this.localizeValue}
+            .context=${this.context}
           ></ha-form>
         </div>
       </ha-expansion-panel>
