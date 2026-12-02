@@ -200,6 +200,7 @@ class HaEntityMarker extends LitElement {
     }
     .entity-picture {
       background-size: cover;
+      background-position: center;
       height: 100%;
       width: 100%;
     }

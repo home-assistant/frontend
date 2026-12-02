@@ -26,6 +26,7 @@ import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import memoizeOne from "memoize-one";
 import { navigate } from "../../../common/navigate";
+import { formatListWithAnds } from "../../../common/string/format-list";
 import { copyToClipboard } from "../../../common/util/copy-clipboard";
 import "../../../components/ha-dropdown";
 import type { HaDropdownSelectEvent } from "../../../components/ha-dropdown";
@@ -74,11 +75,9 @@ import {
   showPromptDialog,
 } from "../../lovelace/custom-card-helpers";
 import "./ha-config-entry-device-row";
-import {
-  renderConfigEntryError,
-  type ConfigEntryData,
-} from "./ha-config-integration-page";
+import type { ConfigEntryData } from "./ha-config-integration-page";
 import "./ha-config-sub-entry-row";
+import { renderConfigEntryError } from "./render-config-entry-error";
 import { offerMarketplaceUninstall } from "./offer-marketplace-uninstall";
 
 @customElement("ha-config-entry-row")
@@ -94,6 +93,9 @@ export class HaConfigEntryRow extends LitElement {
   @property({ attribute: false }) public entities!: EntityRegistryEntry[];
 
   @property({ attribute: false }) public data!: ConfigEntryData;
+
+  /** The loaded integrations that lose this integration with this entry. */
+  @property({ attribute: false }) public dependents?: IntegrationManifest[];
 
   @state() private _expanded = true;
 
@@ -187,6 +189,9 @@ export class HaConfigEntryRow extends LitElement {
             ? html`<ha-icon-button
                 class="expand-button ${classMap({ expanded: this._expanded })}"
                 .path=${mdiChevronDown}
+                .label=${this.hass.localize(
+                  this._expanded ? "ui.common.collapse" : "ui.common.expand"
+                )}
                 slot="start"
                 @click=${this._toggleExpand}
               ></ha-icon-button>`
@@ -478,14 +483,13 @@ export class HaConfigEntryRow extends LitElement {
                             expanded: this._devicesExpanded,
                           })}"
                         >
-                          <ha-icon-button
-                            class="expand-button ${classMap({
+                          <ha-svg-icon
+                            class="expand-icon ${classMap({
                               expanded: this._devicesExpanded,
                             })}"
                             .path=${mdiChevronDown}
                             slot="start"
-                          >
-                          </ha-icon-button>
+                          ></ha-svg-icon>
                           <span slot="headline"
                             >${this.hass.localize(
                               "ui.panel.config.integrations.config_entry.devices_without_subentry"
@@ -810,14 +814,33 @@ export class HaConfigEntryRow extends LitElement {
     const applicationCredentialsId =
       await this._applicationCredentialForRemove(entryId);
 
+    const text = this.hass.localize(
+      "ui.panel.config.integrations.config_entry.delete_confirm_text"
+    );
     const confirmed = await showConfirmationDialog(this, {
       title: this.hass.localize(
         "ui.panel.config.integrations.config_entry.delete_confirm_title",
         { title: this.data.entry.title }
       ),
-      text: this.hass.localize(
-        "ui.panel.config.integrations.config_entry.delete_confirm_text"
-      ),
+      text: this.dependents?.length
+        ? html`${text}<br /><br />${this.hass.localize(
+              "ui.panel.config.integrations.config_entry.delete_confirm_dependents",
+              {
+                count: this.dependents.length,
+                integrations: formatListWithAnds(
+                  this.hass.locale,
+                  this.dependents.map((manifest) =>
+                    domainToName(this.hass.localize, manifest.domain, manifest)
+                  )
+                ),
+                name: domainToName(
+                  this.hass.localize,
+                  this.data.entry.domain,
+                  this.manifest
+                ),
+              }
+            )}`
+        : text,
       confirmText: this.hass!.localize("ui.common.delete"),
       dismissText: this.hass!.localize("ui.common.cancel"),
       destructive: true,
@@ -890,6 +913,12 @@ export class HaConfigEntryRow extends LitElement {
         transition: transform 150ms cubic-bezier(0.4, 0, 0.2, 1);
       }
       .expand-button.expanded {
+        transform: rotate(180deg);
+      }
+      .expand-icon {
+        transition: transform 150ms cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      .expand-icon.expanded {
         transform: rotate(180deg);
       }
       .config-entry-wrapper {

@@ -1,3 +1,4 @@
+import type { ContextType } from "@lit/context";
 import type { PropertyValues } from "lit";
 import { LitElement, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -7,6 +8,7 @@ import {
   arrayWith,
   arrayWithout,
 } from "../../../../../common/array/array-with";
+import { consume } from "../../../../../common/decorators/consume";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import { stringCompare } from "../../../../../common/string/compare";
 import "../../../../../components/item/ha-list-item-option";
@@ -14,9 +16,12 @@ import type { HaListItemOption } from "../../../../../components/item/ha-list-it
 import "../../../../../components/list/ha-list-selectable";
 import type { HaListSelectable } from "../../../../../components/list/ha-list-selectable";
 import "../../../../../components/user/ha-user-badge";
+import {
+  apiContext,
+  internationalizationContext,
+} from "../../../../../data/context";
 import type { User } from "../../../../../data/user";
 import { fetchUsers } from "../../../../../data/user";
-import type { HomeAssistant } from "../../../../../types";
 import type { UserCondition } from "../../../common/validate-condition";
 
 const userConditionStruct = object({
@@ -26,7 +31,12 @@ const userConditionStruct = object({
 
 @customElement("ha-card-condition-user")
 export class HaCardConditionUser extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @property({ attribute: false }) public condition!: UserCondition;
 
@@ -42,10 +52,8 @@ export class HaCardConditionUser extends LitElement {
     return assert(condition, userConditionStruct);
   }
 
-  private _sortedUsers = memoizeOne((users: User[]) =>
-    users.sort((a, b) =>
-      stringCompare(a.name, b.name, this.hass.locale.language)
-    )
+  private _sortedUsers = memoizeOne((users: User[], language: string) =>
+    users.sort((a, b) => stringCompare(a.name, b.name, language))
   );
 
   protected async firstUpdated(changedProps: PropertyValues<this>) {
@@ -54,7 +62,7 @@ export class HaCardConditionUser extends LitElement {
   }
 
   private async _fetchUsers() {
-    const users = await fetchUsers(this.hass.callWS);
+    const users = await fetchUsers(this._api.callWS);
     this._users = users.filter((user) => !user.system_generated);
   }
 
@@ -64,19 +72,20 @@ export class HaCardConditionUser extends LitElement {
     return html`
       <ha-list-selectable
         multi
-        aria-label=${this.hass.localize(
+        aria-label=${this._i18n.localize(
           "ui.panel.lovelace.editor.condition-editor.condition.user.label"
         )}
         @ha-list-item-selected=${this._handleUserToggled}
         @ha-list-item-deselected=${this._handleUserToggled}
       >
-        ${this._sortedUsers(this._users).map(
+        ${this._sortedUsers(this._users, this._i18n.locale.language).map(
           (user) => html`
             <ha-list-item-option
               appearance="checkbox"
               selection-position="end"
               .value=${user.id}
               .selected=${selectedUsers.includes(user.id)}
+              .disabled=${this.disabled}
             >
               <ha-user-badge slot="start" .user=${user}></ha-user-badge>
               <span slot="headline">${user.name}</span>

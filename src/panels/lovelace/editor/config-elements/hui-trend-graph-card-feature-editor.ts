@@ -1,12 +1,13 @@
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
 import type {
   HaFormSchema,
   SchemaUnion,
 } from "../../../../components/ha-form/types";
-import type { HomeAssistant } from "../../../../types";
 import { DEFAULT_HOURS_TO_SHOW } from "../../card-features/hui-trend-graph-card-feature";
 import type {
   LovelaceCardFeatureContext,
@@ -31,9 +32,11 @@ export class HuiTrendGraphCardFeatureEditor
   extends LitElement
   implements LovelaceCardFeatureEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property({ attribute: false }) public context?: LovelaceCardFeatureContext;
+
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
 
   @state() private _config?: TrendGraphCardFeatureConfig;
 
@@ -42,7 +45,7 @@ export class HuiTrendGraphCardFeatureEditor
   }
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
@@ -58,7 +61,6 @@ export class HuiTrendGraphCardFeatureEditor
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
         .schema=${SCHEMA}
         .computeLabel=${this._computeLabelCallback}
@@ -74,11 +76,11 @@ export class HuiTrendGraphCardFeatureEditor
   private _computeLabelCallback = (schema: SchemaUnion<typeof SCHEMA>) => {
     switch (schema.name) {
       case "hours_to_show":
-        return this.hass!.localize(
+        return this._localize(
           `ui.panel.lovelace.editor.card.generic.${schema.name}`
         );
       case "detail":
-        return this.hass!.localize(
+        return this._localize(
           "ui.panel.lovelace.editor.features.types.trend-graph.detail"
         );
       default:

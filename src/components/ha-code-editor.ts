@@ -327,7 +327,7 @@ export class HaCodeEditor extends ReactiveElement {
       transactions.push({
         effects: [
           this._loadedCodeMirror!.readonlyCompartment!.reconfigure(
-            this._loadedCodeMirror!.EditorView!.editable.of(!this.readOnly)
+            this._readOnlyExtensions()
           ),
           this._loadedCodeMirror!.yamlLintCompartment!.reconfigure(
             this.lint && !this.readOnly
@@ -452,9 +452,7 @@ export class HaCodeEditor extends ReactiveElement {
       this._loadedCodeMirror.haSyntaxHighlighting,
       this._loadedCodeMirror.yamlScalarHighlighter,
       this._loadedCodeMirror.yamlScalarHighlightStyle,
-      this._loadedCodeMirror.readonlyCompartment.of(
-        this._loadedCodeMirror.EditorView.editable.of(!this.readOnly)
-      ),
+      this._loadedCodeMirror.readonlyCompartment.of(this._readOnlyExtensions()),
       this._loadedCodeMirror.linewrapCompartment.of(
         this.linewrap ? this._loadedCodeMirror.EditorView.lineWrapping : []
       ),
@@ -521,6 +519,20 @@ export class HaCodeEditor extends ReactiveElement {
       this._focusPending = false;
       this.codemirror.focus();
     }
+  }
+
+  private _readOnlyExtensions(): Extension {
+    const cm = this._loadedCodeMirror!;
+    if (!this.readOnly) {
+      return cm.EditorView.editable.of(true);
+    }
+    return [
+      cm.EditorView.editable.of(false),
+      // Keeps commands like Tab from changing the content once it has focus
+      cm.EditorState.readOnly.of(true),
+      // Focusable, so the content can be scrolled with the keyboard
+      cm.EditorView.contentAttributes.of({ tabindex: "0" }),
+    ];
   }
 
   private _fullscreenLabel(): string {
@@ -1937,6 +1949,10 @@ export class HaCodeEditor extends ReactiveElement {
 
         :host(.hasToolbar) .cm-editor {
           padding-top: var(--code-editor-toolbar-height);
+        }
+
+        :host(.fullscreen) {
+          --code-mirror-min-height: 100%;
         }
 
         :host(.fullscreen) .cm-editor {

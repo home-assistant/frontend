@@ -286,7 +286,7 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
     };
 
     const imageUrl = this._config.show_entity_picture
-      ? getTileImageUrl(this.hass, stateObj)
+      ? getTileImageUrl(this.hass.hassUrl, stateObj)
       : undefined;
 
     const featurePosition = this._featurePosition(this._config);

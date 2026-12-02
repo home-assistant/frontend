@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { deepEqual } from "../../../src/common/util/deep-equal";
-import { preserveUnchangedRecord } from "../../../src/common/util/preserve-unchanged-record";
+import {
+  preserveUnchangedItems,
+  preserveUnchangedRecord,
+} from "../../../src/common/util/preserve-unchanged-record";
 
 interface Item {
   id: string;
@@ -98,3 +101,29 @@ describe.each([false, true])(
     });
   }
 );
+
+describe("preserveUnchangedItems", () => {
+  it("swaps equal items for the previous objects by key", () => {
+    const previous: Item[] = [
+      { id: "a", name: "A", labels: ["x"] },
+      { id: "b", name: "B" },
+    ];
+    const next: Item[] = [
+      { id: "c", name: "C" },
+      { id: "b", name: "B2" },
+      { id: "a", name: "A", labels: ["x"] },
+    ];
+    const [c, b] = next;
+    const result = preserveUnchangedItems(
+      previous,
+      next,
+      (item) => item.id,
+      deepEqual
+    );
+    expect(result).toBe(next);
+    expect(result).toEqual([c, b, previous[0]]);
+    expect(result[0]).toBe(c);
+    expect(result[1]).toBe(b);
+    expect(result[2]).toBe(previous[0]);
+  });
+});

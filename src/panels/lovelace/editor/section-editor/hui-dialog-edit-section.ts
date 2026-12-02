@@ -96,8 +96,6 @@ export class HuiDialogEditSection
 
   @property({ attribute: false }) public lovelace?: Lovelace;
 
-  @property({ type: Boolean, reflect: true }) public large = false;
-
   @state() private _params?: EditSectionDialogParams;
 
   @state() private _config?: LovelaceSectionRawConfig;
@@ -113,6 +111,8 @@ export class HuiDialogEditSection
   @state() private _strategyError = false;
 
   @state() private _yamlError = false;
+
+  @state() private _animateWidth = false;
 
   @storage({
     key: "dashboardSectionPreviewMode",
@@ -177,7 +177,7 @@ export class HuiDialogEditSection
 
   private _dialogClosed(): void {
     this._params = undefined;
-    this.large = false;
+    this._animateWidth = false;
     this._yamlMode = false;
     this._config = undefined;
     this._currTab = TABS[0];
@@ -202,8 +202,14 @@ export class HuiDialogEditSection
         ? "tab-appearance"
         : this._currTab;
 
+    // YAML mode accepts any value, and the dialog width depends on it
+    const configColumnSpan = this._config.column_span;
     const columnSpan = Math.min(
-      this._config.column_span ?? DEFAULT_SECTION_COLUMN_SPAN,
+      typeof configColumnSpan === "number" &&
+        Number.isInteger(configColumnSpan) &&
+        configColumnSpan >= 1
+        ? configColumnSpan
+        : DEFAULT_SECTION_COLUMN_SPAN,
       this._viewConfig?.max_columns || DEFAULT_MAX_COLUMNS
     );
     const singleColumn = columnSpan === 1;
@@ -257,7 +263,14 @@ export class HuiDialogEditSection
     return html`
       <ha-dialog
         .open=${this._open}
-        .width=${this.large ? "full" : "large"}
+        .accessibleLabel=${heading}
+        .width=${this._yamlMode ? "full" : "large"}
+        class=${classMap({
+          "animate-width": this._animateWidth,
+          "yaml-mode": this._yamlMode,
+        })}
+        style=${styleMap({ "--preview-column-span": previewColumnSpan })}
+        @dialog-set-fullscreen=${this._stopWidthAnimation}
         .preventScrimClose=${this.isDirtyState}
         @keydown=${this._ignoreKeydown}
         @closed=${this._dialogClosed}
@@ -268,12 +281,7 @@ export class HuiDialogEditSection
           .label=${this.hass.localize("ui.common.close")}
           .path=${mdiClose}
         ></ha-icon-button>
-        <span
-          slot="headerTitle"
-          class="title-enlargeable"
-          @click=${this._enlarge}
-          >${heading}</span
-        >
+        <span slot="headerTitle">${heading}</span>
         ${
           this._params.newSection
             ? nothing
@@ -453,6 +461,7 @@ export class HuiDialogEditSection
     ev: ValueChangedEvent<LovelaceSectionRawConfig>
   ): void {
     ev.stopPropagation();
+    this._animateWidth = true;
     this._config = ev.detail.value;
     this._updateDirtyState(this._config!);
   }
@@ -493,15 +502,15 @@ export class HuiDialogEditSection
   }
 
   private _previewModeClicked(ev: Event) {
+    this._animateWidth = true;
     this._storedPreviewMode = (
       ev.currentTarget as HTMLElement & { mode: PreviewMode }
     ).mode;
   }
 
-  private _enlarge() {
-    withViewTransition(() => {
-      this.large = !this.large;
-    });
+  // The code editor's fullscreen changes the height at once, so the width must not lag behind
+  private _stopWidthAnimation() {
+    this._animateWidth = false;
   }
 
   private _handleTabChanged(ev: CustomEvent): void {
@@ -523,6 +532,7 @@ export class HuiDialogEditSection
 
   private async _toggleMode(): Promise<void> {
     if (this._yamlMode && this._yamlError) return;
+    this._animateWidth = true;
     await withViewTransition(() => {
       this._yamlMode = !this._yamlMode;
     });
@@ -736,6 +746,29 @@ export class HuiDialogEditSection
 
         ha-dialog {
           --dialog-content-padding: var(--ha-space-2);
+          --preview-column-width: 390px;
+          --preview-width: calc(
+            var(--preview-column-span) * var(--preview-column-width) +
+              (var(--preview-column-span) - 1) *
+              var(--ha-view-sections-column-gap, 32px)
+          );
+        }
+
+        @supports (min-height: min(1px, 2px)) {
+          @media (min-width: 1000px) {
+            ha-dialog.yaml-mode {
+              /* Minus the toolbar of the code editor */
+              --code-mirror-min-height: min(
+                500px,
+                var(--code-mirror-max-height, 100vh) - 28px
+              );
+            }
+          }
+        }
+        ha-dialog.animate-width {
+          --ha-dialog-width-transition:
+            min-width var(--ha-animation-duration-normal) ease-out,
+            max-width var(--ha-animation-duration-normal) ease-out;
         }
 
         .content {
@@ -751,29 +784,18 @@ export class HuiDialogEditSection
           }
         }
 
-        @media all and (min-width: 451px) and (min-height: 501px) {
-          :host([large]) .content {
-            max-width: none;
-          }
-        }
-
         .content .preview-frame {
           padding: 4px;
           overflow-x: auto;
         }
         .content .section-preview {
-          --preview-column-width: 390px;
           display: block;
           margin: 0 auto;
           max-width: var(--preview-column-width);
         }
         .content .section-preview.wide {
           max-width: none;
-          width: calc(
-            var(--column-span) * var(--preview-column-width) +
-              (var(--column-span) - 1) *
-              var(--ha-view-sections-column-gap, 32px)
-          );
+          width: var(--preview-width);
         }
         .preview-header {
           display: flex;
@@ -827,19 +849,36 @@ export class HuiDialogEditSection
         }
 
         @media (min-width: 1000px) {
+          ha-dialog {
+            --editor-column-width: 520px;
+            /* Plus the paddings of the preview */
+            --preview-column-total-width: calc(var(--preview-width) + 28px);
+            --ha-dialog-width-lg: calc(
+              var(--editor-column-width) + var(--preview-column-total-width) +
+                2 * var(--dialog-content-padding)
+            );
+          }
           .content {
             flex-direction: row;
             max-height: var(--code-mirror-max-height);
           }
           .content > .element-editor {
+            box-sizing: border-box;
+            flex: 0 1 var(--editor-column-width);
             padding-inline-end: var(--ha-space-4);
-            max-width: 500px;
+          }
+          .content > .element-preview {
+            flex: 1 1 0;
+          }
+          ha-dialog.yaml-mode .content > .element-editor {
+            flex: 1 0 var(--editor-column-width);
+          }
+          ha-dialog.yaml-mode .content > .element-preview {
+            box-sizing: border-box;
+            flex: 0 1 var(--preview-column-total-width);
           }
           .content > .element-editor,
           .content > .element-preview {
-            flex-basis: 0;
-            flex-grow: 1;
-            flex-shrink: 1;
             min-width: 0;
             height: auto;
           }
@@ -887,9 +926,6 @@ export class HuiDialogEditSection
           margin-right: auto;
           margin-inline-end: auto;
           margin-inline-start: initial;
-        }
-        .title-enlargeable {
-          display: block;
         }
       `,
     ];

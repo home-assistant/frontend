@@ -1,5 +1,5 @@
 import { html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import {
   assert,
   assign,
@@ -12,14 +12,19 @@ import {
   union,
 } from "superstruct";
 import memoizeOne from "memoize-one";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
 import type { HaFormSchema } from "../../../../components/ha-form/types";
-import type { HomeAssistant } from "../../../../types";
 import type { SankeyCardConfig } from "../../cards/types";
 import type { LovelaceCardEditor } from "../../types";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
+import {
+  collectionKeyFromFormData,
+  collectionKeyToFormData,
+  energyCollectionKeySchema,
+} from "./energy-collection-key-schema";
 
 const cardConfigStruct = assign(
   baseLovelaceCardConfig,
@@ -52,7 +57,8 @@ export class HuiEnergySankeyCardEditor
   extends LitElement
   implements LovelaceCardEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
 
   @state() private _config?: SankeyCardConfig;
 
@@ -114,11 +120,7 @@ export class HuiEnergySankeyCardEditor
             required: false,
             selector: { number: { min: 1, mode: "box" } },
           },
-          {
-            type: "string",
-            name: "collection_key",
-            required: false,
-          },
+          energyCollectionKeySchema,
         ],
       },
     ];
@@ -126,18 +128,15 @@ export class HuiEnergySankeyCardEditor
   });
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
-    const schema = this._schema(this.hass.localize, this._config.type);
+    const schema = this._schema(this._localize, this._config.type);
 
-    const data = {
-      ...this._config,
-    };
+    const data = collectionKeyToFormData(this._config);
 
     return html` <ha-form
-      .hass=${this.hass}
       .data=${data}
       .schema=${schema}
       .computeLabel=${this._computeLabelCallback}
@@ -147,17 +146,19 @@ export class HuiEnergySankeyCardEditor
   }
 
   private _valueChanged(ev: CustomEvent): void {
-    fireEvent(this, "config-changed", { config: ev.detail.value });
+    fireEvent(this, "config-changed", {
+      config: collectionKeyFromFormData(ev.detail.value),
+    });
   }
 
   private _computeHelperCallback = (schema) => {
     switch (schema.name) {
       case "collection_key":
-        return this.hass!.localize(
+        return this._localize(
           `ui.panel.lovelace.editor.card.generic.collection_key_description`
         );
       case "max_devices":
-        return this.hass!.localize(
+        return this._localize(
           `ui.panel.lovelace.editor.card.energy-sankey.max_devices_description`
         );
       default:
@@ -172,11 +173,11 @@ export class HuiEnergySankeyCardEditor
       case "group_by_area":
       case "max_devices":
       case "show_values":
-        return this.hass!.localize(
+        return this._localize(
           `ui.panel.lovelace.editor.card.energy-sankey.${schema.name}`
         );
       default:
-        return this.hass!.localize(
+        return this._localize(
           `ui.panel.lovelace.editor.card.generic.${schema.name}`
         );
     }

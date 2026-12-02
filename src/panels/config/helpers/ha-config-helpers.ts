@@ -85,6 +85,7 @@ import type {
   DataTableFiltersValue,
   DataTableFiltersValues,
 } from "../../../data/data_table_filters";
+import { filtersMatchUnassignedItem } from "../../../data/data_table_filters";
 import {
   fetchDiagnosticHandlers,
   getConfigEntryDiagnosticsDownloadUrl,
@@ -133,7 +134,7 @@ import {
   getLabelsTableColumn,
 } from "../common/data-table-columns";
 import { configSections } from "../config-sections";
-import { renderConfigEntryError } from "../integrations/ha-config-integration-page";
+import { renderConfigEntryError } from "../integrations/render-config-entry-error";
 import "../integrations/ha-integration-overflow-menu";
 import { showLabelDetailDialog } from "../labels/show-dialog-label-detail";
 import {
@@ -540,7 +541,8 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
       entityReg: EntityRegistryEntry[],
       categoryReg?: CategoryRegistryEntry[],
       labelReg?: LabelRegistryEntry[],
-      filteredStateItems?: string[] | null
+      filteredStateItems?: string[] | null,
+      includeUnassigned = true
     ): HelperItem[] => {
       if (filteredStateItems === null) {
         return [];
@@ -613,11 +615,15 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
       }));
 
       return [...states, ...entries, ...disabledItems]
-        .filter((item) =>
-          filteredStateItems
-            ? filteredStateItems?.includes(item.entity_id)
-            : true
-        )
+        .filter((item) => {
+          if (!filteredStateItems) {
+            return true;
+          }
+          // A config entry that has no entity yet has nothing assigned
+          return item.entity_id
+            ? filteredStateItems.includes(item.entity_id)
+            : includeUnassigned;
+        })
         .map((item) => {
           const entityRegEntry =
             entityRegistryByEntityId(entityReg)[item.entity_id];
@@ -688,7 +694,8 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
       this._entityReg,
       this._categories,
       this._labels,
-      this._filteredHelperEntityIds
+      this._filteredHelperEntityIds,
+      filtersMatchUnassignedItem(this._filters)
     );
     return html`
       <hass-tabs-subpage-data-table
@@ -1163,7 +1170,7 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
     const promises: Promise<UpdateEntityRegistryEntryResult>[] = [];
     this._selected.forEach((entityId) => {
       promises.push(
-        updateEntityRegistryEntry(this.hass, entityId, {
+        updateEntityRegistryEntry(this.hass.callWS, entityId, {
           categories: { helpers: category },
         })
       );
@@ -1201,7 +1208,7 @@ ${rejected
     this._selected.forEach((entityId) => {
       const labels = this._labelsForEntity(entityId);
       promises.push(
-        updateEntityRegistryEntry(this.hass, entityId, {
+        updateEntityRegistryEntry(this.hass.callWS, entityId, {
           labels:
             action === "add"
               ? labels.concat(label)
@@ -1644,12 +1651,10 @@ ${rejected
           .slot=${slot}
           .value=${`label_${label.label_id}`}
           .action=${selected ? "remove" : "add"}
+          type="checkbox"
+          .checked=${selected}
+          .indeterminate=${partial}
         >
-          <ha-checkbox
-            slot="icon"
-            .checked=${selected}
-            .indeterminate=${partial}
-          ></ha-checkbox>
           <ha-label .color=${label.color} .description=${label.description}>
             ${
               label.icon
