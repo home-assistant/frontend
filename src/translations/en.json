@@ -549,6 +549,10 @@
       "subpage_tabs": "Pages"
     },
     "components": {
+      "markdown": {
+        "footnotes": "Footnotes",
+        "footnote_back_reference": "Back to reference {reference}"
+      },
       "safe_area_tool": {
         "title": "Safe area",
         "presets": {
