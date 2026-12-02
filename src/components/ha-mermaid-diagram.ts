@@ -36,6 +36,13 @@ const drawDiagram = (
   themeVariables: Record<string, string | boolean>
 ): Promise<string> => {
   const result = mermaidQueue.then(async () => {
+    const key = `${JSON.stringify(themeVariables)}\n${source}`;
+    const cached = svgCache.get(key);
+
+    if (cached) {
+      return cached;
+    }
+
     const { default: mermaid } = await import("mermaid");
 
     mermaid.initialize({
@@ -84,17 +91,10 @@ export class HaMermaidDiagram extends LitElement {
   @state() private _error?: string;
 
   // A theme or dark mode switch draws the diagram again in the new colours
-  @state({
-    hasChanged: (value?: ThemeState, oldValue?: ThemeState) =>
-      value?.theme !== oldValue?.theme ||
-      value?.darkMode !== oldValue?.darkMode,
-  })
+  @state()
   @consume({ context: uiContext, subscribe: true })
   @transform<HomeAssistantUI, ThemeState>({
-    transformer: ({ themes }) => ({
-      theme: themes?.theme,
-      darkMode: themes?.darkMode,
-    }),
+    transformer: ({ themes }) => themes,
   })
   private _theme?: ThemeState;
 
@@ -153,9 +153,23 @@ export class HaMermaidDiagram extends LitElement {
         svgCache.delete(oldest);
       }
 
+      if (
+        key !==
+        `${JSON.stringify(this._themeVariables())}\n${this._source}`
+      ) {
+        return;
+      }
+
       this._svg = svg;
       this._error = undefined;
     } catch (err) {
+      if (
+        key !==
+        `${JSON.stringify(this._themeVariables())}\n${this._source}`
+      ) {
+        return;
+      }
+
       this._svg = undefined;
       this._error = err instanceof Error ? err.message : String(err);
     }

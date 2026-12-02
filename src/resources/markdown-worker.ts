@@ -54,10 +54,10 @@ const markedFor = (labels: FootnoteLabels) => {
               return false;
             }
 
-            return `<ha-mermaid-diagram>${text
+            return `<div><ha-mermaid-diagram>${text
               .replace(/&/g, "&amp;")
               .replace(/</g, "&lt;")
-              .replace(/>/g, "&gt;")}</ha-mermaid-diagram>`;
+              .replace(/>/g, "&gt;")}</ha-mermaid-diagram></div>`;
           },
         },
       },
