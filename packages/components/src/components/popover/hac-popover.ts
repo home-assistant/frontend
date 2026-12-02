@@ -124,7 +124,10 @@ export class HacPopover extends PopupBase {
   }
 
   private _focusInside(): boolean {
-    const active = deepActiveElement();
+    const root = this.getRootNode();
+    const active = deepActiveElement(
+      root instanceof ShadowRoot ? root : document
+    );
     return (
       containsComposed(this, active) ||
       (this.anchor ? containsComposed(this.anchor, active) : false)

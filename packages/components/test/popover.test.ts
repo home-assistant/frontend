@@ -176,6 +176,48 @@ describe("hac-popover", () => {
     expect(popover.open).toBe(false);
   });
 
+  // A custom card may put the popover in a closed shadow root, which hides it
+  // from the document's view of events and focus
+  it("works inside a closed shadow root", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = host.attachShadow({ mode: "closed" });
+    root.innerHTML = `
+      <button id="anchor">More info</button>
+      <hac-popover for="anchor"><a id="link" href="#">Learn more</a></hac-popover>
+    `;
+    const popover = root.querySelector("hac-popover") as HacPopover;
+    const anchor = root.getElementById("anchor") as HTMLElement;
+    const link = root.getElementById("link") as HTMLElement;
+    const press = (target: Element) =>
+      target.dispatchEvent(
+        new PointerEvent("pointerdown", { bubbles: true, composed: true })
+      );
+    const settle = () =>
+      new Promise((resolve) => {
+        setTimeout(resolve);
+      });
+    await popover.updateComplete;
+    anchor.click();
+    await popover.updateComplete;
+
+    press(link);
+    await settle();
+    expect(popover.open).toBe(true);
+
+    link.focus();
+    pressEscape();
+    await popover.updateComplete;
+    expect(popover.open).toBe(false);
+    expect(root.activeElement).toBe(anchor);
+
+    anchor.click();
+    await popover.updateComplete;
+    press(document.body);
+    await settle();
+    expect(popover.open).toBe(false);
+  });
+
   // Parents like a picker react differently to Escape than to a press outside
   it("tells why it closed", async () => {
     const { popover, anchor, outside } = await mount();

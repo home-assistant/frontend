@@ -20,9 +20,14 @@ export const containsComposed = (
   return false;
 };
 
-/** The focused element, looking into open shadow roots. */
-export const deepActiveElement = (): Element | null => {
-  let active = document.activeElement;
+/**
+ * The focused element, looking into open shadow roots. Pass the root an
+ * element lives in to also find focus inside a closed shadow root.
+ */
+export const deepActiveElement = (
+  root: Document | ShadowRoot = document
+): Element | null => {
+  let active = root.activeElement;
   while (active?.shadowRoot?.activeElement) {
     active = active.shadowRoot.activeElement;
   }

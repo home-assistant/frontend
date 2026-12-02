@@ -18,6 +18,7 @@ import {
   type TemplateResult,
 } from "lit";
 import { property, query } from "lit/decorators.js";
+import { containsComposed } from "../element/focus";
 import { listen } from "../element/listen";
 
 const supportsPopover =
@@ -112,6 +113,8 @@ export abstract class PopupBase extends LitElement {
 
   private _hideReason?: PopupHideReason;
 
+  private _insidePress?: Event;
+
   private _detachAnchor: (() => void)[] = [];
 
   private _detachDocument: (() => void)[] = [];
@@ -138,6 +141,7 @@ export abstract class PopupBase extends LitElement {
       listen(root, "click", this._refreshAnchor, true),
       listen(root, "pointerover", this._refreshAnchor, true),
       listen(root, "focusin", this._refreshAnchor, true),
+      listen(this, "pointerdown", this._markInsidePress, true),
     ];
     if (this.hasUpdated) {
       this._resolveAnchor();
@@ -233,7 +237,12 @@ export abstract class PopupBase extends LitElement {
     const oldAnchor = this.anchor;
     this._detachAnchor.forEach((detach) => detach());
     this.anchor = anchor;
-    this._detachAnchor = anchor ? this.attachAnchor(anchor) : [];
+    this._detachAnchor = anchor
+      ? [
+          ...this.attachAnchor(anchor),
+          listen(anchor, "pointerdown", this._markInsidePress, true),
+        ]
+      : [];
     this.anchorChanged(anchor, oldAnchor);
     if (!anchor && this.open) {
       this.open = false;
@@ -384,9 +393,24 @@ export abstract class PopupBase extends LitElement {
     this.handleEscape();
   };
 
+  private _markInsidePress = (ev: PointerEvent): void => {
+    this._insidePress = ev;
+  };
+
   private _handlePointerDown = (ev: PointerEvent): void => {
     const path = ev.composedPath();
     if (path.includes(this) || (this.anchor && path.includes(this.anchor))) {
+      return;
+    }
+    // In a closed shadow root the path stops at its host. The popup's and
+    // anchor's own listeners see the press later, so decide after them.
+    const target = ev.target as Node | null;
+    if (target && containsComposed(target, this)) {
+      setTimeout(() => {
+        if (this._insidePress !== ev) {
+          this.close("click-outside");
+        }
+      });
       return;
     }
     this.close("click-outside");
