@@ -5,6 +5,7 @@ import type {
 import type { EntityRegistryDisplayEntry } from "../../data/entity/entity_registry";
 import type { FrontendLocaleData } from "../../data/translation";
 import { NumberFormat } from "../../data/translation";
+import { getLocaleDataVersion } from "../../resources/polyfills/locale-data-polyfill";
 import { blankBeforeUnit } from "../translations/blank_before_unit";
 
 /**
@@ -42,11 +43,20 @@ export const numberFormatToLocale = (
 // (locale, options) combinations is small and bounded in practice, so cache the
 // instances instead of rebuilding them on every call.
 const numberFormatCache = new Map<string, Intl.NumberFormat>();
+let numberFormatCacheVersion = getLocaleDataVersion();
 
 const getNumberFormatter = (
   locale: string | string[] | undefined,
   options: Intl.NumberFormatOptions
 ): Intl.NumberFormat => {
+  // The Intl polyfill falls back to another locale while the data for the
+  // requested one is still loading, e.g. right after a language change.
+  // Start over when locale data is added, so the cache doesn't keep those.
+  const version = getLocaleDataVersion();
+  if (version !== numberFormatCacheVersion) {
+    numberFormatCache.clear();
+    numberFormatCacheVersion = version;
+  }
   const key = JSON.stringify([locale, options]);
   let formatter = numberFormatCache.get(key);
   if (!formatter) {
