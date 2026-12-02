@@ -187,6 +187,7 @@ overrides:
   clean-css: 5.3.3
   '@lit/reactive-element': 2.1.2
   tslib: 2.9.1
+  mermaid>elkjs: '-'
 
 patchedDependencies:
   echarts@6.1.0: 4c014bd1952b4d1f21311ed2212dc87192e70b6e782597ecc7a485270247bbb5
@@ -5223,9 +5224,6 @@ packages:
 
   element-internals-polyfill@3.0.2:
     resolution: {integrity: sha512-uB0/Qube3lkwh8SmkTnGIyUgJ9YdqVSzIoHMRCEQjAbD4Y5UzsVbch1tIxjTgUe5k3gy1U0ZMKMJ90A81lqwig==}
-
-  elkjs@0.12.2:
-    resolution: {integrity: sha512-YC42gyUwsOeKWB/EVTr1abEnNhDEoz+qeLshCBufNW0qrJPcxk+/s1lih4Sbke4BOgjficJGvJ2D9jL/QTC/ew==}
 
   emoji-regex@10.6.0:
     resolution: {integrity: sha512-toUI84YS5YmxW219erniWD0CIVOo46xGKColeNQRgOzDorgBi1v4D71/OFzgD9GO2UGKIv1C3Sp8DAn0+j5w7A==}
@@ -13508,8 +13506,6 @@ snapshots:
 
   element-internals-polyfill@3.0.2: {}
 
-  elkjs@0.12.2: {}
-
   emoji-regex@10.6.0: {}
 
   emoji-regex@8.0.0: {}
@@ -15070,7 +15066,6 @@ snapshots:
       dagre-d3-es: 7.0.14
       dayjs: 1.11.23
       dompurify: 3.5.0
-      elkjs: 0.12.2
       es-toolkit: 1.50.0
       katex: 0.18.10
       khroma: 2.1.0
