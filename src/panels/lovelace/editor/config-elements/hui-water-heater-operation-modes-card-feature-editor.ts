@@ -14,8 +14,8 @@ const DESCRIPTOR: EntityModesCardFeatureEditorDescriptor<WaterHeaterOperationMod
       (s?.attributes.operation_list ?? [])
         .concat()
         .sort(compareWaterHeaterOperationMode),
-    getModeLabel: (hass, stateObj, mode) =>
-      stateObj ? hass.formatEntityState(stateObj, mode) : mode,
+    getModeLabel: (formatters, stateObj, mode) =>
+      stateObj ? formatters.formatEntityState(stateObj, mode) : mode,
   };
 
 @customElement("hui-water-heater-operation-modes-card-feature-editor")
