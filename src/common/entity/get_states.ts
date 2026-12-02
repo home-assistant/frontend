@@ -1,5 +1,7 @@
 import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
+import { compareClimateHvacModes } from "../../data/climate";
 import { UNAVAILABLE, UNKNOWN } from "../../data/entity/entity";
+import { compareWaterHeaterOperationMode } from "../../data/water_heater";
 import { stringCompare } from "../string/compare";
 import { computeDomain } from "./compute_domain";
 import { computeStateDomain } from "./compute_state_domain";
@@ -355,6 +357,21 @@ const DOMAIN_VALUE_ATTRIBUTES: Record<
   ])
 );
 
+// Options shown in a fixed order, whatever order the entity lists them in.
+// Keyed like DOMAIN_OPTIONS_ATTRIBUTES (`_` = main state).
+const DOMAIN_OPTIONS_ORDER: Record<
+  string,
+  Record<string, (option1: any, option2: any) => number>
+> = {
+  climate: {
+    _: compareClimateHvacModes,
+  },
+  water_heater: {
+    _: compareWaterHeaterOperationMode,
+    operation_mode: compareWaterHeaterOperationMode,
+  },
+};
+
 // value attribute (or main state) → its options-list attribute
 export const getOptionsAttribute = (
   domain: string,
@@ -387,7 +404,9 @@ export const getStates = (
     const enumSensor =
       domain !== "sensor" || stateObj.attributes.device_class === "enum";
     if (enumSensor && Array.isArray(options)) {
-      result.push(...options);
+      const compare = DOMAIN_OPTIONS_ORDER[domain]?.[attribute ?? "_"];
+      const orderedOptions = compare ? [...options].sort(compare) : options;
+      result.push(...orderedOptions);
     }
   }
 
