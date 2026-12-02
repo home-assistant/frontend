@@ -250,7 +250,11 @@ export class HaCardConditionsEditor extends LitElement {
         @keydown=${this._handleDragKeydown}
       >
         <ha-svg-icon .path=${mdiDragHorizontalVariant}></ha-svg-icon>
-        <ha-tooltip trigger="focus" association="description" for="move-condition-${idx}">
+        <ha-tooltip
+          trigger="focus"
+          association="description"
+          for="move-condition-${idx}"
+        >
           ${renderMoveShortcutHint(
             this.hass.localize("ui.common.move_up"),
             this.hass.localize("ui.common.move_down")
