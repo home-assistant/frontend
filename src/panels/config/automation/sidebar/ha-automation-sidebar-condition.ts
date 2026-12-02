@@ -9,7 +9,7 @@ import {
   mdiPlayCircleOutline,
   mdiPlaylistEdit,
   mdiPlusCircleMultipleOutline,
-  mdiRenameBox,
+  mdiRename,
   mdiStopCircleOutline,
   mdiSwapHorizontal,
 } from "@mdi/js";
@@ -119,6 +119,8 @@ export default class HaAutomationSidebarCondition extends LitElement {
         )
       : "";
 
+    const alias = this.config.config.alias;
+
     return html`<ha-automation-sidebar-card
       .hass=${this.hass}
       .isWide=${this.isWide}
@@ -127,9 +129,9 @@ export default class HaAutomationSidebarCondition extends LitElement {
       .narrow=${this.narrow}
       @wa-select=${this._handleDropdownSelect}
     >
-      <span slot="title">${title}</span>
+      <span slot="title">${alias || title}</span>
       <span slot="subtitle"
-        >${subtitle}${
+        >${subtitle}${alias ? `: ${title}` : ""}${
           rowDisabled
             ? ` (${this.hass.localize("ui.panel.config.automation.editor.actions.disabled")})`
             : ""
@@ -166,7 +168,7 @@ export default class HaAutomationSidebarCondition extends LitElement {
         value="rename"
         .disabled=${this.disabled}
       >
-        <ha-svg-icon slot="icon" .path=${mdiRenameBox}></ha-svg-icon>
+        <ha-svg-icon slot="icon" .path=${mdiRename}></ha-svg-icon>
         <div class="overflow-label">
           ${this.hass.localize(
             "ui.panel.config.automation.editor.triggers.rename"

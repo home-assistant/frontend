@@ -7,7 +7,7 @@ import {
   mdiDotsVertical,
   mdiPlaylistEdit,
   mdiPlusCircleMultipleOutline,
-  mdiRenameBox,
+  mdiRename,
 } from "@mdi/js";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
@@ -302,7 +302,7 @@ export default class HaAutomationOptionRow extends LitElement {
                 ></ha-icon-button>
 
                 <ha-dropdown-item value="rename" .disabled=${this.disabled}>
-                  <ha-svg-icon slot="icon" .path=${mdiRenameBox}></ha-svg-icon>
+                  <ha-svg-icon slot="icon" .path=${mdiRename}></ha-svg-icon>
                   ${this._renderOverflowLabel(
                     this.hass.localize(
                       "ui.panel.config.automation.editor.triggers.rename"
