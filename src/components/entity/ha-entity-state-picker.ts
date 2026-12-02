@@ -18,6 +18,67 @@ import "../ha-generic-picker";
 import type { PickerComboBoxItem } from "../ha-picker-combo-box";
 import type { PickerValueRenderer } from "../ha-picker-field";
 
+export const computeEntityStateItems = (
+  states: HassEntities | null | undefined,
+  formatters: HomeAssistantFormatters,
+  language: string,
+  entityId: string | string[] | undefined,
+  attribute: string | undefined,
+  hideStates: string[] | undefined,
+  extraOptions: PickerComboBoxItem[] | undefined
+): PickerComboBoxItem[] => {
+  const entityIds = entityId ? ensureArray(entityId) : [];
+
+  const entitiesOptions = entityIds.map<PickerComboBoxItem[]>(
+    (entityIdItem) => {
+      const stateObj =
+        states?.[entityIdItem] ||
+        ({ entity_id: entityIdItem, attributes: {} } as HassEntity);
+
+      const options = getStates(
+        states ?? {},
+        language,
+        stateObj,
+        attribute
+      ).filter((s) => !hideStates?.includes(s));
+
+      return options
+        .map((s) => {
+          const primary = attribute
+            ? formatters.formatEntityAttributeValue(stateObj, attribute, s)
+            : formatters.formatEntityState(stateObj, s);
+          return {
+            id: s,
+            primary,
+            sorting_label: primary,
+          };
+        })
+        .filter((option) => option.id && option.primary);
+    }
+  );
+
+  const options: PickerComboBoxItem[] = [];
+  const optionsSet = new Set<string>();
+  for (const entityOptions of entitiesOptions) {
+    for (const option of entityOptions) {
+      if (!optionsSet.has(option.id)) {
+        optionsSet.add(option.id);
+        options.push(option);
+      }
+    }
+  }
+
+  if (extraOptions) {
+    // Filter out any extraOptions with empty primary or id fields
+    const validExtraOptions = extraOptions.filter(
+      (option) => option.id && option.primary
+    );
+    options.unshift(...validExtraOptions);
+  }
+
+  return options;
+};
+
 @customElement("ha-entity-state-picker")
 export class HaEntityStatePicker extends LitElement {
   @property({ attribute: false }) public entityId?: string | string[];
@@ -60,68 +121,7 @@ export class HaEntityStatePicker extends LitElement {
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: ContextType<typeof internationalizationContext>;
 
-  private _getItems = memoizeOne(
-    (
-      states: HassEntities | null | undefined,
-      formatters: HomeAssistantFormatters,
-      language: string,
-      entityId: string | string[] | undefined,
-      attribute: string | undefined,
-      hideStates: string[] | undefined,
-      extraOptions: PickerComboBoxItem[] | undefined
-    ): PickerComboBoxItem[] => {
-      const entityIds = entityId ? ensureArray(entityId) : [];
-
-      const entitiesOptions = entityIds.map<PickerComboBoxItem[]>(
-        (entityIdItem) => {
-          const stateObj =
-            states?.[entityIdItem] ||
-            ({ entity_id: entityIdItem, attributes: {} } as HassEntity);
-
-          const options = getStates(
-            states ?? {},
-            language,
-            stateObj,
-            attribute
-          ).filter((s) => !hideStates?.includes(s));
-
-          return options
-            .map((s) => {
-              const primary = attribute
-                ? formatters.formatEntityAttributeValue(stateObj, attribute, s)
-                : formatters.formatEntityState(stateObj, s);
-              return {
-                id: s,
-                primary,
-                sorting_label: primary,
-              };
-            })
-            .filter((option) => option.id && option.primary);
-        }
-      );
-
-      const options: PickerComboBoxItem[] = [];
-      const optionsSet = new Set<string>();
-      for (const entityOptions of entitiesOptions) {
-        for (const option of entityOptions) {
-          if (!optionsSet.has(option.id)) {
-            optionsSet.add(option.id);
-            options.push(option);
-          }
-        }
-      }
-
-      if (extraOptions) {
-        // Filter out any extraOptions with empty primary or id fields
-        const validExtraOptions = extraOptions.filter(
-          (option) => option.id && option.primary
-        );
-        options.unshift(...validExtraOptions);
-      }
-
-      return options;
-    }
-  );
+  private _getItems = memoizeOne(computeEntityStateItems);
 
   private _getFilteredItems = (
     _searchString?: string,

@@ -576,6 +576,7 @@ export interface StateSelector {
     attribute?: string;
     hide_states?: string[];
     multiple?: boolean;
+    reorder?: boolean;
   } | null;
 }
 
