@@ -951,6 +951,35 @@ describe("MapLibreMapEngine", () => {
       handle.remove();
       expect(interactive.style.cursor).toBe("");
     });
+
+    it("shows a pointer on a circle center that takes a click", async () => {
+      const { engine, ready } = await createEngine();
+      await ready;
+      const addCenter = (options: {
+        onClick?: () => void;
+        moveable?: boolean;
+      }) => {
+        const center = document.createElement("div");
+        const handle = engine.editing.addEditableCircle([52, 4], {
+          radius: 100,
+          color: "red",
+          centerElement: center,
+          ...options,
+        });
+        return { center, handle };
+      };
+
+      const clickable = addCenter({ onClick: () => undefined });
+      const plain = addCenter({});
+      const moveable = addCenter({ onClick: () => undefined, moveable: true });
+
+      expect(clickable.center.style.cursor).toBe("pointer");
+      expect(plain.center.style.cursor).toBe("");
+      // Dragging is what a press on it does first
+      expect(moveable.center.style.cursor).toBe("move");
+      clickable.handle.remove();
+      expect(clickable.center.style.cursor).toBe("");
+    });
   });
 
   describe("clustering", () => {

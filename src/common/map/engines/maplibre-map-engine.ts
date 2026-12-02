@@ -1049,6 +1049,8 @@ export class MapLibreMapEngine implements MapEngine {
     setMarkerAccessibility(centerEl, options.title, !!options.onClick);
     if (options.moveable) {
       centerEl.style.cursor = "move";
+    } else if (options.onClick) {
+      centerEl.style.cursor = "pointer";
     }
     this._placedElements.add(centerEl);
     const centerMarker = new maplibre.Marker({
