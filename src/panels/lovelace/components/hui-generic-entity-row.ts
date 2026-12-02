@@ -1,4 +1,8 @@
-import type { HassConfig, HassEntity } from "home-assistant-js-websocket";
+import type {
+  HassConfig,
+  HassEntities,
+  HassEntity,
+} from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import {
@@ -11,7 +15,10 @@ import {
 import { classMap } from "lit/directives/class-map";
 import { ifDefined } from "lit/directives/if-defined";
 import { DOMAINS_INPUT_ROW } from "../../../common/const";
-import { consume } from "../../../common/decorators/consume";
+import {
+  consume,
+  ContextSubscriptionController,
+} from "../../../common/decorators/consume";
 import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
@@ -21,10 +28,13 @@ import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/entity/state-badge";
 import "../../../components/ha-relative-time";
 import "../../../components/ha-tooltip";
-import { configContext, formattersContext } from "../../../data/context";
+import {
+  configContext,
+  formattersContext,
+  statesContext,
+} from "../../../data/context";
 import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
 import type {
-  HomeAssistant,
   HomeAssistantConfig,
   HomeAssistantFormatters,
 } from "../../../types";
@@ -36,9 +46,6 @@ import "../../../state-display/state-display";
 
 @customElement("hui-generic-entity-row")
 export class HuiGenericEntityRow extends LitElement {
-  // Fallback for custom rows that pass `hass` instead of `stateObj`
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property({ attribute: false }) public stateObj?: HassEntity;
 
   @property({ attribute: false }) public config?: EntitiesCardEntityConfig;
@@ -70,6 +77,13 @@ export class HuiGenericEntityRow extends LitElement {
   @consume({ context: formattersContext, subscribe: true })
   private _formatters?: HomeAssistantFormatters;
 
+  // Custom rows may pass only `config`; built-in rows pass `stateObj`.
+  @state() private _fallbackStateObj?: HassEntity;
+
+  private _states?: HassEntities | null;
+
+  private _statesController?: ContextSubscriptionController<HassEntities>;
+
   @query(".row > slot") private _controlSlot?: HTMLSlotElement;
 
   private _pressedControl = false;
@@ -83,9 +97,7 @@ export class HuiGenericEntityRow extends LitElement {
     ) {
       return nothing;
     }
-    const stateObj =
-      this.stateObj ??
-      (this.config.entity ? this.hass?.states[this.config.entity] : undefined);
+    const stateObj = this.stateObj ?? this._fallbackStateObj;
 
     if (!stateObj) {
       return html`
@@ -173,6 +185,30 @@ export class HuiGenericEntityRow extends LitElement {
         }
       </div>
     `;
+  }
+
+  protected willUpdate(changedProps: PropertyValues<this>): void {
+    super.willUpdate(changedProps);
+    if (!this._statesController) {
+      if (this.stateObj || !this.config?.entity) {
+        return;
+      }
+      this._statesController = new ContextSubscriptionController(
+        this,
+        statesContext,
+        (states) => {
+          this._states = states;
+          this._fallbackStateObj = this._pickFallbackStateObj();
+        }
+      );
+    } else if (changedProps.has("config")) {
+      this._fallbackStateObj = this._pickFallbackStateObj();
+    }
+  }
+
+  private _pickFallbackStateObj(): HassEntity | undefined {
+    const entityId = this.config?.entity;
+    return entityId ? this._states?.[entityId] : undefined;
   }
 
   protected updated(changedProps: PropertyValues<this>): void {
