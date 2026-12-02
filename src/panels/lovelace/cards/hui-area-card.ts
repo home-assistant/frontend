@@ -9,6 +9,7 @@ import {
   type TemplateResult,
 } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { classMap } from "lit/directives/class-map";
 import { ifDefined } from "lit/directives/if-defined";
 import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
@@ -16,6 +17,7 @@ import { computeCssColor } from "../../../common/color/compute-color";
 import { BINARY_STATE_ON, STRINGS_SEPARATOR_DOT } from "../../../common/const";
 import { computeAreaName } from "../../../common/entity/compute_area_name";
 import { generateEntityFilter } from "../../../common/entity/entity_filter";
+import { stateColorCss } from "../../../common/entity/state_color";
 import {
   formatNumberWithUnit,
   isNumericState,
@@ -659,9 +661,16 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
 
     const ignoreAspectRatio = this.layout === "grid" || this.layout === "panel";
 
+    const occupancyStateObj = area.occupancy_entity_id
+      ? (this.hass.states[area.occupancy_entity_id] as HassEntity | undefined)
+      : undefined;
+    const occupied = occupancyStateObj?.state === BINARY_STATE_ON;
+
     const color = this._config.color
       ? computeCssColor(this._config.color)
-      : undefined;
+      : occupied
+        ? stateColorCss(occupancyStateObj)
+        : undefined;
 
     const style = {
       "--tile-color": color,
@@ -675,6 +684,7 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
 
     return html`
       <ha-card
+        class=${classMap({ occupied })}
         style=${styleMap(style)}
         role=${ifDefined(hasFeatures ? "group" : undefined)}
         aria-labelledby=${ifDefined(hasFeatures ? "name" : undefined)}
@@ -808,6 +818,9 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
         display: flex;
         flex-direction: column;
         justify-content: space-between;
+      }
+      ha-card.occupied {
+        border-color: var(--tile-color);
       }
       .header {
         flex: 1;
