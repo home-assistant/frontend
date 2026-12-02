@@ -59,6 +59,9 @@ const cropOptions: CropOptions = {
 const SENSOR_DOMAINS = ["sensor"];
 const TEMPERATURE_DEVICE_CLASSES = [SENSOR_DEVICE_CLASS_TEMPERATURE];
 const HUMIDITY_DEVICE_CLASSES = [SENSOR_DEVICE_CLASS_HUMIDITY];
+const BINARY_SENSOR_DOMAINS = ["binary_sensor"];
+// Core accepts only these device classes for an area's occupancy entity.
+const OCCUPANCY_DEVICE_CLASSES = ["motion", "occupancy"];
 
 interface AreaFormState {
   name: string;
@@ -69,6 +72,7 @@ interface AreaFormState {
   floor: string | null;
   temperatureEntity: string | null;
   humidityEntity: string | null;
+  occupancyEntity: string | null;
 }
 
 @customElement("dialog-area-registry-detail")
@@ -93,6 +97,8 @@ class DialogAreaDetail
   @state() private _temperatureEntity!: string | null;
 
   @state() private _humidityEntity!: string | null;
+
+  @state() private _occupancyEntity!: string | null;
 
   @state() private _error?: string;
 
@@ -126,6 +132,7 @@ class DialogAreaDetail
       this._floor = this._params.entry.floor_id;
       this._temperatureEntity = this._params.entry.temperature_entity_id;
       this._humidityEntity = this._params.entry.humidity_entity_id;
+      this._occupancyEntity = this._params.entry.occupancy_entity_id;
     } else {
       this._name = this._params.suggestedName || "";
       this._aliases = [];
@@ -135,6 +142,7 @@ class DialogAreaDetail
       this._floor = null;
       this._temperatureEntity = null;
       this._humidityEntity = null;
+      this._occupancyEntity = null;
     }
     this._iconFollowsName = !this._params.entry;
     this._open = true;
@@ -152,6 +160,7 @@ class DialogAreaDetail
       floor: this._floor,
       temperatureEntity: this._temperatureEntity,
       humidityEntity: this._humidityEntity,
+      occupancyEntity: this._occupancyEntity,
     };
   }
 
@@ -314,6 +323,20 @@ class DialogAreaDetail
             .includeDeviceClasses=${HUMIDITY_DEVICE_CLASSES}
             .entityFilter=${this._areaEntityFilter}
             @value-changed=${this._sensorChanged}
+          ></ha-entity-picker>
+
+          <ha-entity-picker
+            .label=${this.hass.localize(
+              "ui.panel.config.areas.editor.occupancy_entity"
+            )}
+            .helper=${this.hass.localize(
+              "ui.panel.config.areas.editor.occupancy_entity_description"
+            )}
+            .value=${this._occupancyEntity}
+            .includeDomains=${BINARY_SENSOR_DOMAINS}
+            .includeDeviceClasses=${OCCUPANCY_DEVICE_CLASSES}
+            .entityFilter=${this._areaEntityFilter}
+            @value-changed=${this._occupancyEntityChanged}
           ></ha-entity-picker>
         </div>
       </ha-expansion-panel>
@@ -536,6 +559,11 @@ class DialogAreaDetail
     this._updateDirtyState(this._currentState());
   }
 
+  private _occupancyEntityChanged(ev: ValueChangedEvent<string>): void {
+    this._occupancyEntity = ev.detail.value || null;
+    this._updateDirtyState(this._currentState());
+  }
+
   private async _updateEntry() {
     const create = !this._params!.entry;
     this._submitting = true;
@@ -549,6 +577,7 @@ class DialogAreaDetail
         aliases: this._aliases,
         temperature_entity_id: this._temperatureEntity,
         humidity_entity_id: this._humidityEntity,
+        occupancy_entity_id: this._occupancyEntity,
       };
       if (create) {
         await this._params!.createEntry!(values);

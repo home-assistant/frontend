@@ -81,6 +81,7 @@ const area = (id: string, overrides: Record<string, unknown> = {}) =>
     picture: null,
     temperature_entity_id: null,
     humidity_entity_id: null,
+    occupancy_entity_id: null,
     created_at: 0,
     modified_at: 0,
     ...overrides,
