@@ -273,7 +273,9 @@ export const connectionMixin = <T extends Constructor<HassBaseEl>>(
         }
       });
 
-      subscribeEntities(conn, (states) => this._updateHass({ states }));
+      subscribeEntities(conn, (states) => this._updateHass({ states }), {
+        batchUpdates: true,
+      });
       // A refetch returns new objects for every entry. Putting the unchanged
       // previous ones back into the store's list keeps one copy, shared with
       // `hass`.

@@ -177,7 +177,7 @@ window.hassConnection.then(({ conn }) => {
   const noop = () => {
     // do nothing
   };
-  subscribeEntities(conn, noop);
+  subscribeEntities(conn, noop, { batchUpdates: true });
   subscribeEntityRegistryDisplay(conn, noop);
   subscribeDeviceRegistry(conn, noop);
   subscribeAreaRegistry(conn, noop);
