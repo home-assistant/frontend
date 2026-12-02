@@ -27,7 +27,7 @@ import {
 
 @customElement("ha-entity-states-picker")
 export class HaEntityStatesPicker extends LitElement {
-  @property({ attribute: false }) public entityId?: string;
+  @property({ attribute: false }) public entityId?: string | string[];
 
   @property() public attribute?: string;
 
@@ -71,11 +71,12 @@ export class HaEntityStatesPicker extends LitElement {
       states: HassEntities | null | undefined,
       formatters: HomeAssistantFormatters,
       language: string,
-      entityId: string | undefined,
+      entityId: string | string[] | undefined,
       attribute: string | undefined,
       hideStates: string[] | undefined,
       extraOptions: PickerComboBoxItem[] | undefined,
-      customValue: boolean
+      customValue: boolean,
+      lockedValue: string[] | undefined
     ): SelectSelector => {
       const items = computeEntityStateItems(
         states,
@@ -86,15 +87,17 @@ export class HaEntityStatesPicker extends LitElement {
         hideStates,
         extraOptions
       );
-      const options = items.map((item) => ({
-        value: item.id,
-        label: item.primary,
-      }));
+      const options = items
+        .filter((item) => !lockedValue || lockedValue.includes(item.id))
+        .map((item) => ({
+          value: item.id,
+          label: item.primary,
+        }));
       return {
         select: {
           multiple: true,
           reorder: true,
-          custom_value: customValue,
+          custom_value: customValue && !lockedValue,
           options,
         },
       };
@@ -118,6 +121,10 @@ export class HaEntityStatesPicker extends LitElement {
   }
 
   private _renderChips() {
+    const value = this.value ?? [];
+    const anyStateSelected = value.includes(ANY_STATE_VALUE);
+    const noEntity = !ensureArray(this.entityId)?.length;
+
     const selector = this._chipsSelector(
       this._states,
       this._formatters,
@@ -126,7 +133,8 @@ export class HaEntityStatesPicker extends LitElement {
       this.attribute,
       this.hideStates,
       this.extraOptions,
-      Boolean(this.allowCustomValue)
+      Boolean(this.allowCustomValue),
+      anyStateSelected ? value : undefined
     );
 
     const label =
@@ -145,7 +153,7 @@ export class HaEntityStatesPicker extends LitElement {
         .value=${this.value}
         .label=${label}
         .helper=${this.helper}
-        .disabled=${this.disabled || !this.entityId}
+        .disabled=${this.disabled || noEntity}
         .required=${this.required}
       ></ha-selector-select>
     `;
