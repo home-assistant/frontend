@@ -1,9 +1,14 @@
+import type { ContextType } from "@lit/context";
 import { mdiDragHorizontalVariant } from "@mdi/js";
+import type { HassEntities } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { repeat } from "lit/directives/repeat";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-area-controls-picker";
 import "../../../../components/ha-form/ha-form";
 import type {
@@ -13,6 +18,11 @@ import type {
 import "../../../../components/chips/ha-input-chip";
 import "../../../../components/ha-sortable";
 import "../../../../components/ha-svg-icon";
+import {
+  formattersContext,
+  registriesContext,
+  statesContext,
+} from "../../../../data/context";
 import type { HomeAssistant } from "../../../../types";
 import {
   getAreaControlEntities,
@@ -37,11 +47,22 @@ export class HuiAreaControlsCardFeatureEditor
   extends LitElement
   implements LovelaceCardFeatureEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property({ attribute: false }) public context?: AreaCardFeatureContext;
 
   @state() private _config?: AreaControlsCardFeatureConfig;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states?: HassEntities;
+
+  @state()
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries!: ContextType<typeof registriesContext>;
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: ContextType<typeof formattersContext>;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   public setConfig(config: AreaControlsCardFeatureConfig): void {
     this._config = config;
@@ -73,7 +94,7 @@ export class HuiAreaControlsCardFeatureEditor
       );
       const controlEntities = getAreaControlEntities(
         areaEntities,
-        this.hass!.states,
+        this._states!,
         entities,
         devices,
         areas,
@@ -87,23 +108,23 @@ export class HuiAreaControlsCardFeatureEditor
   );
 
   protected render() {
-    if (!this.hass || !this._config || !this.context?.area_id) {
+    if (!this._states || !this._config || !this.context?.area_id) {
       return nothing;
     }
 
     const supportedControls = this._supportedControls(
       this.context.area_id,
       this.context.exclude_entities,
-      this.hass.entities,
-      this.hass.devices,
-      this.hass.areas,
-      this.hass.floors
+      this._registries.entities,
+      this._registries.devices,
+      this._registries.areas,
+      this._registries.floors
     );
 
     if (supportedControls.length === 0) {
       return html`
         <ha-alert alert-type="warning">
-          ${this.hass.localize(
+          ${this._localize(
             "ui.panel.lovelace.editor.features.types.area-controls.no_compatible_controls"
           )}
         </ha-alert>
@@ -122,7 +143,6 @@ export class HuiAreaControlsCardFeatureEditor
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
         .schema=${this._schema}
         .computeLabel=${this._computeLabelCallback}
@@ -172,7 +192,7 @@ export class HuiAreaControlsCardFeatureEditor
                 .excludeEntities=${this.context.exclude_entities}
                 .excludeValues=${excludeValues}
                 .value=${""}
-                .addButtonLabel=${this.hass.localize(
+                .addButtonLabel=${this._localize(
                   "ui.panel.lovelace.editor.features.types.area-controls.controls"
                 )}
                 @value-changed=${this._controlChanged}
@@ -184,13 +204,9 @@ export class HuiAreaControlsCardFeatureEditor
   }
 
   private _getItemLabel(item: AreaControl): string {
-    if (!this.hass) {
-      return typeof item === "string" ? item : JSON.stringify(item);
-    }
-
     if (typeof item === "string") {
       if (AREA_CONTROL_DOMAINS.includes(item as AreaControlDomain)) {
-        return this.hass.localize(
+        return this._localize(
           `ui.panel.lovelace.editor.features.types.area-controls.controls_options.${item}`
         );
       }
@@ -199,9 +215,9 @@ export class HuiAreaControlsCardFeatureEditor
     }
 
     if ("entity_id" in item) {
-      const entityState = this.hass.states[item.entity_id];
+      const entityState = this._states?.[item.entity_id];
       if (entityState) {
-        return this.hass.formatEntityName(entityState);
+        return this._formatters.formatEntityName(entityState);
       }
       return item.entity_id;
     }
@@ -253,10 +269,10 @@ export class HuiAreaControlsCardFeatureEditor
       config.controls = this._supportedControls(
         this.context!.area_id!,
         this.context!.exclude_entities,
-        this.hass!.entities,
-        this.hass!.devices,
-        this.hass!.areas,
-        this.hass!.floors
+        this._registries.entities,
+        this._registries.devices,
+        this._registries.areas,
+        this._registries.floors
       ).slice(0, MAX_DEFAULT_AREA_CONTROLS); // Limit to max default controls
     }
 
@@ -272,7 +288,7 @@ export class HuiAreaControlsCardFeatureEditor
   ) => {
     switch (schema.name) {
       case "customize_controls":
-        return this.hass!.localize(
+        return this._localize(
           `ui.panel.lovelace.editor.features.types.area-controls.${schema.name}`
         );
       default:
