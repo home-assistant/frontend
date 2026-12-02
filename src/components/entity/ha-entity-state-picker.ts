@@ -79,6 +79,26 @@ export const computeEntityStateItems = (
   return options;
 };
 
+// When an attribute is configured, default to the attribute's friendly
+// name (e.g. "Source") instead of the generic "State". Requires a concrete
+// entity to resolve the translated name; otherwise fall back to "State".
+export const computeDefaultStateLabel = (
+  i18n: ContextType<typeof internationalizationContext>,
+  formatters: HomeAssistantFormatters,
+  stateObjs: Record<string, HassEntity> | undefined,
+  entityId: string | string[] | undefined,
+  attribute: string | undefined
+): string => {
+  if (attribute && entityId) {
+    const firstEntityId = ensureArray(entityId)[0];
+    const stateObj = firstEntityId ? stateObjs?.[firstEntityId] : undefined;
+    if (stateObj) {
+      return formatters.formatEntityAttributeName(stateObj, attribute);
+    }
+  }
+  return i18n.localize("ui.components.entity.entity-state-picker.state");
+};
+
 @customElement("ha-entity-state-picker")
 export class HaEntityStatePicker extends LitElement {
   @property({ attribute: false }) public entityId?: string | string[];
@@ -143,25 +163,6 @@ export class HaEntityStatePicker extends LitElement {
     return html`<span slot="headline">${item?.primary ?? value}</span>`;
   };
 
-  private _computeDefaultLabel(): string {
-    // When an attribute is configured, default to the attribute's friendly
-    // name (e.g. "Source") instead of the generic "State". Requires a concrete
-    // entity to resolve the translated name; otherwise fall back to "State".
-    if (this.attribute && this.entityId) {
-      const entityId = ensureArray(this.entityId)[0];
-      const stateObj = entityId ? this._stateObjs?.[entityId] : undefined;
-      if (stateObj) {
-        return this._formatters.formatEntityAttributeName(
-          stateObj,
-          this.attribute
-        );
-      }
-    }
-    return this._i18n.localize(
-      "ui.components.entity.entity-state-picker.state"
-    );
-  }
-
   protected render() {
     const noEntity = !ensureArray(this.entityId)?.length;
 
@@ -171,7 +172,16 @@ export class HaEntityStatePicker extends LitElement {
         .disabled=${this.disabled || noEntity}
         .autofocus=${this.autofocus}
         .required=${this.required}
-        .label=${this.label ?? this._computeDefaultLabel()}
+        .label=${
+          this.label ??
+          computeDefaultStateLabel(
+            this._i18n,
+            this._formatters,
+            this._stateObjs,
+            this.entityId,
+            this.attribute
+          )
+        }
         .helper=${this.helper}
         .value=${this.value}
         .getItems=${this._getFilteredItems}
