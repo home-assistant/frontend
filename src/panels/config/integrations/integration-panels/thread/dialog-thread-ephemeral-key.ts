@@ -45,7 +45,12 @@ class DialogThreadEphemeralKey extends DialogMixin<DialogThreadEphemeralKeyParam
 
   @state() private _secondsRemaining?: number;
 
+  // The router the shown key belongs to
   private _extendedAddress?: string;
+
+  // Changes on every close, so a request made while the dialog was open
+  // before is recognized when it completes
+  private _opening = 0;
 
   private _interval?: number;
 
@@ -58,13 +63,15 @@ class DialogThreadEphemeralKey extends DialogMixin<DialogThreadEphemeralKeyParam
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    this._opening++;
     this._stopCountdown();
     // Revoke the code so it cannot be used after the dialog is gone
     if (this._key && this._secondsRemaining !== 0) {
-      this._revoke(this._key.ephemeral_key);
+      this._revoke(this._extendedAddress!, this._key.ephemeral_key);
     }
     // The dialog manager may reuse this element, so leave no state behind
     this._key = undefined;
+    this._extendedAddress = undefined;
     this._error = undefined;
     this._secondsRemaining = undefined;
   }
@@ -122,39 +129,40 @@ class DialogThreadEphemeralKey extends DialogMixin<DialogThreadEphemeralKeyParam
   }
 
   private async _createKey(): Promise<void> {
-    // Remember which router the key belongs to; the dialog manager can swap
-    // params without creating a new dialog
-    this._extendedAddress = this.params!.extendedAddress;
+    const opening = this._opening;
+    // The dialog manager can swap params without creating a new dialog, so
+    // keep the router this request is for
+    const extendedAddress = this.params!.extendedAddress;
+    let key: OTBREphemeralKey;
     try {
-      const key = await OTBRCreateEphemeralKey(
-        this._api,
-        this._extendedAddress
-      );
-      if (!this.isConnected) {
-        // Closed while the code was being created, don't leave it active
-        this._revoke(key.ephemeral_key);
-        return;
-      }
-      this._key = key;
-      this._startCountdown();
+      key = await OTBRCreateEphemeralKey(this._api, extendedAddress);
     } catch (err: any) {
-      this._error = ERROR_TEXTS[err.code]
-        ? this._i18n.localize(ERROR_TEXTS[err.code])
-        : err.message ||
-          this._i18n.localize(
-            "ui.panel.config.thread.share_credentials_failed"
-          );
+      if (opening === this._opening) {
+        this._error = ERROR_TEXTS[err.code]
+          ? this._i18n.localize(ERROR_TEXTS[err.code])
+          : err.message ||
+            this._i18n.localize(
+              "ui.panel.config.thread.share_credentials_failed"
+            );
+      }
+      return;
     }
+    if (opening !== this._opening) {
+      // Closed while the code was being created, don't leave it active
+      this._revoke(extendedAddress, key.ephemeral_key);
+      return;
+    }
+    this._key = key;
+    this._extendedAddress = extendedAddress;
+    this._startCountdown();
   }
 
-  private _revoke(ephemeralKey: string): void {
-    OTBRDeleteEphemeralKey(
-      this._api,
-      this._extendedAddress!,
-      ephemeralKey
-    ).catch(() => {
-      // The key may already be expired or the router unreachable
-    });
+  private _revoke(extendedAddress: string, ephemeralKey: string): void {
+    OTBRDeleteEphemeralKey(this._api, extendedAddress, ephemeralKey).catch(
+      () => {
+        // The key may already be expired or the router unreachable
+      }
+    );
   }
 
   private _formatRemaining(seconds: number): string {
