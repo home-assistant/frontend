@@ -7,16 +7,10 @@ import type { HaChartBase } from "./ha-chart-base";
 import type {
   FollowRoam,
   GraphView,
-  NodeSizeStart,
   SizedViewTransform,
   ViewTransform,
 } from "./network-graph-view";
-import {
-  layoutBounds,
-  layoutRoam,
-  nodeSizeAlong,
-  roamSource,
-} from "./network-graph-view";
+import { layoutBounds, layoutRoam, roamSource } from "./network-graph-view";
 
 // The nodes of another layout move for at most this many ms
 export const LAYOUT_ANIMATION_TIMEOUT = 1000;
@@ -45,54 +39,6 @@ const viewTransform = (chart: EChartsType): ViewTransform => {
   const [x, y] = chart.convertToPixel({ seriesId: "network" }, [0, 0]);
   const [x1] = chart.convertToPixel({ seriesId: "network" }, [1, 0]);
   return { scale: x1 - x, x, y };
-};
-
-// The nodes and the group that ECharts moves them in with the view
-const nodeGroups = (chart: EChartsType) => {
-  const series = graphSeries(chart);
-  if (!series?.coordinateSystem) {
-    return undefined;
-  }
-  const data = series.getData();
-  const node = data.getItemGraphicEl(0);
-  const viewGroup = node?.parent?.parent;
-  return viewGroup ? { series, data, node, viewGroup } : undefined;
-};
-
-// How large the nodes are drawn now
-const drawnNodeSize = (chart: EChartsType): NodeSizeStart | undefined => {
-  const groups = nodeGroups(chart);
-  return groups
-    ? {
-        viewScale: groups.viewGroup.scaleX,
-        size: groups.node.scaleX * groups.viewGroup.scaleX,
-      }
-    : undefined;
-};
-
-// ECharts animates the scale of the view, but sets the nodes to their scale at
-// its end at once, so they would jump in size and grow back. Called on each
-// frame, before it is drawn.
-const scaleNodesToView = (chart: EChartsType, start: NodeSizeStart) => {
-  const groups = nodeGroups(chart);
-  if (!groups) {
-    return;
-  }
-  const { series, data, viewGroup } = groups;
-  const viewScale: number = viewGroup.scaleX;
-  // As ECharts sizes the nodes at the end
-  const ratio = series.get("nodeScaleRatio") || 1;
-  const endSize =
-    (series.coordinateSystem.getRoamTransform()[0] - 1) * ratio + 1;
-  const size = nodeSizeAlong(
-    start,
-    viewScale,
-    viewTransform(chart).scale,
-    endSize
-  );
-  data.eachItemGraphicEl((el: any) => {
-    el?.setSymbolScale(size / viewScale);
-  });
 };
 
 export interface NetworkLayoutControllerConfig {
@@ -226,8 +172,6 @@ export class NetworkLayoutController implements ReactiveController {
       done();
       return;
     }
-    // Before the chart draws the change, which the nodes grow or shrink from
-    const drawnSize = baseChart.chart && drawnNodeSize(baseChart.chart);
     baseChart.updateComplete.then(() => {
       if (move !== this._move) {
         return;
@@ -236,7 +180,7 @@ export class NetworkLayoutController implements ReactiveController {
       const moved = chart && this._setRoam(chart, this._layoutSwitch);
       // The nodes of another layout move also when the view stays
       if (moved || this._layoutSwitch) {
-        this._afterAnimation(chart, done, drawnSize);
+        this._afterAnimation(chart, done);
       } else {
         done();
       }
@@ -292,8 +236,7 @@ export class NetworkLayoutController implements ReactiveController {
 
   private _afterAnimation(
     chart: EChartsType | undefined,
-    callback: () => void,
-    drawnSize?: NodeSizeStart
+    callback: () => void
   ) {
     // Also without animation while the force layout moves the nodes, as
     // ECharts then shows each step at once
@@ -308,17 +251,9 @@ export class NetworkLayoutController implements ReactiveController {
     // Not every change of the layout ends in a finished event
     const timeout = window.setTimeout(done, LAYOUT_ANIMATION_TIMEOUT);
     chart.on("finished", done);
-    const scaleNodes = () => {
-      if (drawnSize) {
-        scaleNodesToView(chart, drawnSize);
-      }
-    };
-    const animation = chart.getZr().animation;
-    animation.on("frame", scaleNodes);
     this._stopWaiting = () => {
       clearTimeout(timeout);
       chart.off("finished", done);
-      animation.off("frame", scaleNodes);
       this._stopWaiting = undefined;
     };
   }

@@ -11,23 +11,19 @@ import {
 const createChart = (animated: boolean) => {
   const handlers = new Map<string, Set<() => void>>();
   const series = { isAnimationEnabled: () => animated };
-  const on = (event: string, handler: () => void) => {
-    if (!handlers.has(event)) {
-      handlers.set(event, new Set());
-    }
-    handlers.get(event)!.add(handler);
-  };
-  const off = (event: string, handler: () => void) => {
-    handlers.get(event)?.delete(handler);
-  };
   return {
     handlers,
     isDisposed: () => false,
     getModel: () => ({ getSeriesByIndex: () => series }),
-    // The animation frames share the handlers, with the frame event
-    getZr: () => ({ animation: { on, off } }),
-    on,
-    off,
+    on: (event: string, handler: () => void) => {
+      if (!handlers.has(event)) {
+        handlers.set(event, new Set());
+      }
+      handlers.get(event)!.add(handler);
+    },
+    off: (event: string, handler: () => void) => {
+      handlers.get(event)?.delete(handler);
+    },
     trigger: (event: string) => {
       for (const handler of [...(handlers.get(event) ?? [])]) {
         handler();
@@ -103,16 +99,12 @@ describe("NetworkLayoutController", () => {
     await vi.waitFor(() =>
       expect(chart.handlers.get("finished")?.size).toBe(1)
     );
-    // The nodes keep their size on each frame of the move
-    expect(chart.handlers.get("frame")?.size).toBe(1);
-    chart.trigger("frame");
     chart.trigger("finished");
     expect(controller.settling).toBe(false);
     expect(controller.moving).toBe(false);
     expect(host.requestUpdate).toHaveBeenCalledOnce();
     expect(config.moveEnded).toHaveBeenCalledOnce();
     expect(chart.handlers.get("finished")?.size).toBe(0);
-    expect(chart.handlers.get("frame")?.size).toBe(0);
   });
 
   it("stops waiting for the nodes after a timeout", async () => {
@@ -175,7 +167,6 @@ describe("NetworkLayoutController", () => {
     expect(controller.settling).toBe(false);
     expect(controller.moving).toBe(false);
     expect(chart.handlers.get("finished")?.size).toBe(0);
-    expect(chart.handlers.get("frame")?.size).toBe(0);
     vi.advanceTimersByTime(LAYOUT_ANIMATION_TIMEOUT);
     expect(config.moveEnded).not.toHaveBeenCalled();
   });
