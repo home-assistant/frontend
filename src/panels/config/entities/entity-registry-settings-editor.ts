@@ -22,6 +22,7 @@ import type {
   LocalizeFunc,
   LocalizeKeys,
 } from "../../../common/translations/localize";
+import { computeRTL } from "../../../common/util/compute_rtl";
 import { copyToClipboard } from "../../../common/util/copy-clipboard";
 import "../../../components/entity/ha-entity-picker";
 import "../../../components/ha-alert";
@@ -184,6 +185,7 @@ export interface EntitySettingsState {
   windSpeedUnit: string | null | undefined;
   switchAsDomain: string;
   switchAsInvert: boolean;
+  gateOpeningDirection: "left" | "right";
 }
 
 interface DeviceClassOption {
@@ -282,6 +284,10 @@ export class EntityRegistrySettingsEditor extends LitElement {
 
   @state() private _switchAsInvert: EntitySettingsState["switchAsInvert"] =
     false;
+
+  @state()
+  private _gateOpeningDirection: EntitySettingsState["gateOpeningDirection"] =
+    "left";
 
   @state() private _areaId?: string | null;
 
@@ -387,6 +393,10 @@ export class EntityRegistrySettingsEditor extends LitElement {
       this._calendarColor = this.entry.options?.calendar?.color;
     }
 
+    if (domain === "cover") {
+      this._gateOpeningDirection = this._storedGateOpeningDirection;
+    }
+
     if (domain === "device_tracker") {
       this._associatedZone =
         this.entry.options?.device_tracker?.associated_zone ?? "zone.home";
@@ -471,6 +481,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
         windSpeedUnit: this._wind_speed_unit,
         switchAsDomain: this._switchAsDomain,
         switchAsInvert: this._switchAsInvert,
+        gateOpeningDirection: this._gateOpeningDirection,
       },
       "entity-registry"
     );
@@ -768,6 +779,27 @@ export class EntityRegistrySettingsEditor extends LitElement {
             : nothing
       }
       ${this._renderDeviceClassSelect(domain)}
+      ${
+        domain === "cover" && this._effectiveDeviceClass === "gate"
+          ? html`
+              <ha-select
+                .label=${this.hass.localize(
+                  "ui.dialogs.entity_registry.editor.opening_direction.label"
+                )}
+                .value=${this._gateOpeningDirection}
+                .disabled=${this.disabled}
+                @selected=${this._gateOpeningDirectionChanged}
+                .options=${(["left", "right"] as const).map((direction) => ({
+                  value: direction,
+                  label: this.hass.localize(
+                    `ui.dialogs.entity_registry.editor.opening_direction.${direction}`
+                  ),
+                }))}
+              >
+              </ha-select>
+            `
+          : nothing
+      }
       ${
         domain === "number" &&
         this._effectiveDeviceClass &&
@@ -1396,6 +1428,16 @@ export class EntityRegistrySettingsEditor extends LitElement {
       }
     }
     if (
+      domain === "cover" &&
+      this._gateOpeningDirection !== this._storedGateOpeningDirection
+    ) {
+      params.options_domain = domain;
+      params.options = {
+        ...this.entry.options?.cover,
+        opening_direction: this._gateOpeningDirection,
+      };
+    }
+    if (
       domain === "device_tracker" &&
       this._associatedZone !== undefined &&
       (this.entry.options?.device_tracker?.associated_zone ?? "zone.home") !==
@@ -1703,6 +1745,25 @@ export class EntityRegistrySettingsEditor extends LitElement {
 
   private _switchAsInvertChanged(ev): void {
     this._switchAsInvert = ev.target.checked;
+  }
+
+  // Unset follows the drawing's default, which opens in the reading direction.
+  private get _storedGateOpeningDirection(): EntitySettingsState["gateOpeningDirection"] {
+    return (
+      this.entry.options?.cover?.opening_direction ??
+      (computeRTL(
+        this.hass.language,
+        this.hass.translationMetadata.translations
+      )
+        ? "right"
+        : "left")
+    );
+  }
+
+  private _gateOpeningDirectionChanged(
+    ev: HaSelectSelectEvent<EntitySettingsState["gateOpeningDirection"]>
+  ): void {
+    this._gateOpeningDirection = ev.detail.value;
   }
 
   private _useDeviceAreaChanged(ev): void {

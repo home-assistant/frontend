@@ -106,6 +106,9 @@ export class HaStateControlCover extends LitElement {
 
   @property({ attribute: false }) public request?: CoverRequest;
 
+  /** Side that horizontal covers open to. Defaults to the reading direction. */
+  @property({ attribute: false }) public openingDirection?: "left" | "right";
+
   @state()
   @consume({ context: formattersContext, subscribe: true })
   private _formatters!: HomeAssistantFormatters;
@@ -193,6 +196,11 @@ export class HaStateControlCover extends LitElement {
 
   private get _isRtl(): boolean {
     return mainWindow.document.dir === "rtl";
+  }
+
+  private _mirrored(shape: CoverShape): boolean {
+    const direction = this.openingDirection ?? (this._isRtl ? "right" : "left");
+    return isHorizontal(shape) && direction === "right";
   }
 
   private get _canSetValue(): boolean {
@@ -362,7 +370,7 @@ export class HaStateControlCover extends LitElement {
     }
     let x = ((ev.clientX - rect.left) / rect.width) * VIEWBOX_SIZE;
     const y = ((ev.clientY - rect.top) / rect.height) * VIEWBOX_SIZE;
-    if (isHorizontal(shape) && this._isRtl) {
+    if (this._mirrored(shape)) {
       x = VIEWBOX_SIZE - x;
     }
     return shape.valueAt(x, y);
@@ -697,7 +705,7 @@ export class HaStateControlCover extends LitElement {
       tiltOpenness: this._drawnTiltOpenness(),
       wave: this._wave,
     });
-    const flip = isHorizontal(shape) && this._isRtl;
+    const flip = this._mirrored(shape);
     const movingHintAngle = this._movingHintAngle(shape);
     const value = Math.round(this._drag?.value ?? this._handleGoal(mode));
     const slider = interactive && this._canSetValue;

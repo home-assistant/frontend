@@ -204,6 +204,11 @@ class MoreInfoCover extends LitElement {
             .stateObj=${stateObj}
             .mode=${this._mode}
             .request=${this._requests.request}
+            .openingDirection=${
+              stateObj.attributes.device_class === "gate"
+                ? this.entry?.options?.cover?.opening_direction
+                : undefined
+            }
           ></ha-state-control-cover>
           ${
             bothModes

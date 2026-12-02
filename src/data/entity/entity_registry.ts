@@ -133,6 +133,7 @@ export const hasCustomFavoriteOptionValues = (
 export interface CoverEntityOptions {
   favorite_positions?: number[];
   favorite_tilt_positions?: number[];
+  opening_direction?: "left" | "right";
 }
 
 export interface NumberEntityOptions {
