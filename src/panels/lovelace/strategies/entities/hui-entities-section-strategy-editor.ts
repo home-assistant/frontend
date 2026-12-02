@@ -101,7 +101,7 @@ export class HuiEntitiesSectionStrategyEditor
       <ha-form
         .data=${this._config}
         .schema=${TITLE_SCHEMA}
-        .computeLabel=${this._computeLabel}
+        .computeLabel=${this._computeLabel(this._localize)}
         @value-changed=${this._valueChanged}
       ></ha-form>
       <ha-entity-type-picker
@@ -118,19 +118,22 @@ export class HuiEntitiesSectionStrategyEditor
           this._config.entity_types,
           Boolean(this._config.include_config_and_diagnostic)
         )}
-        .computeLabel=${this._computeLabel}
+        .computeLabel=${this._computeLabel(this._localize)}
         .computeHelper=${this._computeHelper}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
   }
 
-  private _computeLabel = (
-    schema:
-      | SchemaUnion<typeof TITLE_SCHEMA>
-      | SchemaUnion<ReturnType<typeof this._schema>>
-  ) =>
-    this._localize(`ui.panel.lovelace.editor.strategy.entities.${schema.name}`);
+  private _computeLabel = memoizeOne(
+    (localize: LocalizeFunc) =>
+      (
+        schema:
+          | SchemaUnion<typeof TITLE_SCHEMA>
+          | SchemaUnion<ReturnType<typeof this._schema>>
+      ) =>
+        localize(`ui.panel.lovelace.editor.strategy.entities.${schema.name}`)
+  );
 
   private _computeHelper = (
     schema: SchemaUnion<ReturnType<typeof this._schema>>

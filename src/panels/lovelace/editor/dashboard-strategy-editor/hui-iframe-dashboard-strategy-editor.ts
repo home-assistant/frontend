@@ -1,4 +1,5 @@
 import { html, LitElement, nothing } from "lit";
+import memoizeOne from "memoize-one";
 import { customElement, state } from "lit/decorators";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
@@ -45,7 +46,7 @@ export class HuiIframeDashboarStrategyEditor
       <ha-form
         .data=${this._config}
         .schema=${SCHEMA}
-        .computeLabel=${this._computeLabelCallback}
+        .computeLabel=${this._computeLabelCallback(this._localize)}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -56,16 +57,12 @@ export class HuiIframeDashboarStrategyEditor
     fireEvent(this, "config-changed", { config: data });
   }
 
-  private _computeLabelCallback = (schema: SchemaUnion<typeof SCHEMA>) => {
-    switch (schema.name) {
-      case "url":
-        return this._localize(
-          `ui.panel.lovelace.editor.strategy.iframe.${schema.name}`
-        );
-      default:
-        return "";
-    }
-  };
+  private _computeLabelCallback = memoizeOne(
+    (localize: LocalizeFunc) => (schema: SchemaUnion<typeof SCHEMA>) =>
+      schema.name === "url"
+        ? localize(`ui.panel.lovelace.editor.strategy.iframe.${schema.name}`)
+        : ""
+  );
 }
 
 declare global {
