@@ -7,6 +7,7 @@ import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
 import { consume } from "../common/decorators/consume";
 import { fireEvent, type HASSDomEvent } from "../common/dom/fire_event";
+import { loadImage } from "../common/dom/load-image";
 import { supportsFeature } from "../common/entity/supports-feature";
 import {
   CameraEntityFeature,
@@ -33,6 +34,8 @@ import {
   connectionContext,
   formattersContext,
 } from "../data/context";
+import { UNAVAILABLE } from "../data/entity/entity";
+import "./camera/ha-camera-placeholder";
 import "./ha-hls-player";
 import type { HaHLSPlayer } from "./ha-hls-player";
 import "./ha-mjpeg-player";
@@ -85,6 +88,14 @@ export class HaCameraStream extends LitElement {
   @property({ type: Boolean, attribute: "mjpeg-video" })
   public mjpegVideo = false;
 
+  /**
+   * Loads the poster first to tell its size with
+   * `camera-poster-size-changed`, so a player can make room for it before
+   * the stream loads.
+   */
+  @property({ type: Boolean, attribute: "measure-poster" })
+  public measurePoster = false;
+
   // Video background image before its loaded
   @state() private _posterUrl?: string;
 
@@ -101,6 +112,13 @@ export class HaCameraStream extends LitElement {
 
   // The app plays the HLS stream in its own player, over the page
   @state() private _hlsInApp = false;
+
+  // WebRTC is the only stream and failed, its player shows why
+  @state() private _webRtcFailed = false;
+
+  // The MJPEG image failed, it is tried again with the next access token or
+  // once Home Assistant reconnects
+  @state() private _mjpegImageFailed = false;
 
   @query("ha-web-rtc-player") private _webRtcPlayer?: HaWebRtcPlayer;
 
@@ -144,9 +162,32 @@ export class HaCameraStream extends LitElement {
       this._config.config.state === STATE_RUNNING &&
       oldConfig.config?.state !== STATE_RUNNING;
 
-    if (entityChanged || backendStarted) {
-      this._getCapabilities();
-      this._getPosterUrl();
+    const oldStateObj = changedProps.get("stateObj") as
+      CameraEntity | undefined;
+    const becameAvailable =
+      !entityChanged &&
+      this.stateObj !== undefined &&
+      oldStateObj?.state === UNAVAILABLE &&
+      !this._unavailable;
+
+    if (entityChanged || backendStarted || becameAvailable) {
+      if (this._unavailable) {
+        // Core often doesn't know the camera then, as its integration
+        // didn't load. Its capabilities are fetched once it is back.
+        this._clearCapabilities();
+      } else {
+        this._getCapabilities();
+        this._getPosterUrl();
+      }
+    }
+
+    if (
+      oldStateObj &&
+      oldStateObj.attributes.access_token !==
+        this.stateObj?.attributes.access_token
+    ) {
+      // A new token gives a new MJPEG address, worth another try
+      this._mjpegImageFailed = false;
     }
 
     const oldConnection = changedProps.get("_connection") as
@@ -161,6 +202,10 @@ export class HaCameraStream extends LitElement {
     }
   }
 
+  private get _unavailable(): boolean {
+    return this.stateObj?.state === UNAVAILABLE;
+  }
+
   /** The microphone track sent to the camera, only on WebRTC streams. */
   public get microphoneTrack(): MediaStreamTrack | undefined {
     return this._webRtcPlayer?.microphoneTrack;
@@ -169,6 +214,21 @@ export class HaCameraStream extends LitElement {
   /** The video of the shown stream. */
   public get videoElement(): HTMLVideoElement | undefined {
     return this._visiblePlayer?.videoElement;
+  }
+
+  /**
+   * The size of the shown stream's picture, before it is fit into the
+   * player. Undefined until it is known.
+   */
+  public get pictureSize(): { width: number; height: number } | undefined {
+    const player = this._visiblePlayer;
+    if (player && player === this._mjpegPlayer) {
+      return this._mjpegPlayer.pictureSize;
+    }
+    const video = player?.videoElement;
+    return video?.videoWidth
+      ? { width: video.videoWidth, height: video.videoHeight }
+      : undefined;
   }
 
   /** Opens the video of the shown stream picture in picture. */
@@ -214,27 +274,61 @@ export class HaCameraStream extends LitElement {
       this._visibleStreamType = visibleStreamType;
       fireEvent(this, "stream-type-changed", { type: visibleStreamType });
     }
-    const status: CameraStreamStatus = {
-      ...computeCameraStreamStatus(
-        streams,
-        // Nothing plays while Home Assistant is disconnected
-        this._connection.connected ? this._loadedStreams : new Set(),
-        this._hlsStreams,
-        this._webRtcStreams
-      ),
-      inApp: visibleStreamType === STREAM_TYPE_HLS && this._hlsInApp,
-    };
+    const status = this._computeStatus(streams, visibleStreamType);
     if (
       !this._status ||
       status.type !== this._status.type ||
       status.connecting !== this._status.connecting ||
       status.upgrading !== this._status.upgrading ||
       status.hasAudio !== this._status.hasAudio ||
-      status.inApp !== this._status.inApp
+      status.inApp !== this._status.inApp ||
+      status.unavailable !== this._status.unavailable ||
+      status.disconnected !== this._status.disconnected
     ) {
       this._status = status;
       fireEvent(this, "camera-stream-status-changed", status);
     }
+  }
+
+  private _computeStatus(
+    streams: CameraStream[],
+    visibleStreamType?: CameraStreamType
+  ): CameraStreamStatus {
+    // A playing WebRTC stream can come straight from the camera or an
+    // external go2rtc, it then keeps playing without Home Assistant
+    const playsWithoutHomeAssistant =
+      visibleStreamType === STREAM_TYPE_WEB_RTC &&
+      this._loadedStreams.has(STREAM_TYPE_WEB_RTC);
+    const inApp = visibleStreamType === STREAM_TYPE_HLS && this._hlsInApp;
+    if (!this._connection.connected && !playsWithoutHomeAssistant) {
+      // Kept so the player still shows its placeholder instead of nothing
+      return {
+        connecting: false,
+        hasAudio: false,
+        inApp,
+        disconnected: "home_assistant",
+        unavailable: this._unavailable,
+      };
+    }
+    if (this._unavailable) {
+      return { connecting: false, hasAudio: false, unavailable: true };
+    }
+    if (this._webRtcFailed) {
+      return {
+        connecting: false,
+        hasAudio: false,
+        disconnected: "stream_failed",
+      };
+    }
+    return {
+      ...computeCameraStreamStatus(
+        streams,
+        this._loadedStreams,
+        this._hlsStreams,
+        this._webRtcStreams
+      ),
+      inApp,
+    };
   }
 
   protected render() {
@@ -273,6 +367,11 @@ export class HaCameraStream extends LitElement {
           @load=${this._handleMjpegLoad}
         ></ha-mjpeg-player>`;
       }
+      if (this._mjpegImageFailed) {
+        return html`<ha-camera-placeholder
+          style=${styleMap({ aspectRatio: this.aspectRatio ?? 16 / 9 })}
+        ></ha-camera-placeholder>`;
+      }
       return html`<img
         .src=${streamUrl}
         style=${styleMap({
@@ -281,6 +380,7 @@ export class HaCameraStream extends LitElement {
         })}
         alt=${`Preview of the ${this._formatters?.formatEntityName(this.stateObj) ?? ""} camera.`}
         @load=${this._handleImageLoad}
+        @error=${this._handleImageError}
       />`;
     }
 
@@ -322,6 +422,9 @@ export class HaCameraStream extends LitElement {
   }
 
   private _currentStreams() {
+    if (this._unavailable) {
+      return [];
+    }
     return this._streams(
       this._capabilities?.frontend_stream_types,
       this._hlsStreams,
@@ -329,10 +432,15 @@ export class HaCameraStream extends LitElement {
     );
   }
 
-  private async _getCapabilities() {
+  /** Returns the request number, so an older request can be dropped. */
+  private _clearCapabilities() {
     this._capabilities = undefined;
     this._resetStreams();
-    const request = ++this._capabilitiesRequest;
+    return ++this._capabilitiesRequest;
+  }
+
+  private async _getCapabilities() {
+    const request = this._clearCapabilities();
     if (!supportsFeature(this.stateObj!, CameraEntityFeature.STREAM)) {
       this._capabilities = {
         frontend_stream_types: [],
@@ -355,11 +463,14 @@ export class HaCameraStream extends LitElement {
     this._webRtcStreams = undefined;
     this._loadedStreams = new Set();
     this._hlsInApp = false;
+    this._webRtcFailed = false;
+    this._mjpegImageFailed = false;
     this._mjpegPlayer?.restart();
   }
 
   private _restartMjpeg() {
     this._setLoaded(MJPEG_STREAM, false);
+    this._mjpegImageFailed = false;
     this._mjpegPlayer?.restart();
   }
 
@@ -377,22 +488,51 @@ export class HaCameraStream extends LitElement {
   }
 
   private async _getPosterUrl(): Promise<void> {
+    const entityId = this.stateObj!.entity_id;
+    let posterUrl: string | undefined;
     try {
-      this._posterUrl = await fetchThumbnailUrlWithCache(
+      posterUrl = await fetchThumbnailUrlWithCache(
         this._thumbnailApi(this._api, this._connection),
-        this.stateObj!.entity_id,
+        entityId,
         this.clientWidth,
         this.clientHeight
       );
     } catch (_err: any) {
       // poster url is optional
-      this._posterUrl = undefined;
     }
+    if (!this.measurePoster) {
+      if (this.stateObj?.entity_id === entityId) {
+        this._posterUrl = posterUrl;
+      }
+      return;
+    }
+    // Loaded here first for its size, the poster then uses the same image
+    // instead of asking the camera again
+    const poster = posterUrl ? await loadImage(posterUrl) : undefined;
+    if (this.stateObj?.entity_id !== entityId) {
+      return;
+    }
+    this._posterUrl = posterUrl;
+    fireEvent(
+      this,
+      "camera-poster-size-changed",
+      {
+        size: poster?.naturalWidth
+          ? { width: poster.naturalWidth, height: poster.naturalHeight }
+          : undefined,
+      },
+      { bubbles: false, composed: false }
+    );
   }
 
   private _handleImageLoad() {
     this._setLoaded(MJPEG_STREAM, true);
     fireEvent(this, "load");
+  }
+
+  private _handleImageError() {
+    this._mjpegImageFailed = true;
+    this._setLoaded(MJPEG_STREAM, false);
   }
 
   private _handleMjpegLoad() {
@@ -410,6 +550,7 @@ export class HaCameraStream extends LitElement {
   }
 
   private _handleWebRtcLoad() {
+    this._webRtcFailed = false;
     this._setLoaded(STREAM_TYPE_WEB_RTC, true);
   }
 
@@ -429,6 +570,7 @@ export class HaCameraStream extends LitElement {
     ) {
       // Without another stream type, keep the player to show why it failed.
       // Only a browser without WebRTC falls back to MJPEG.
+      this._webRtcFailed = true;
       this._setLoaded(STREAM_TYPE_WEB_RTC, false);
       return;
     }
@@ -462,8 +604,13 @@ export class HaCameraStream extends LitElement {
       display: block;
     }
 
-    img {
+    img,
+    ha-camera-placeholder {
       width: 100%;
+    }
+
+    ha-camera-placeholder {
+      background-color: var(--ha-color-fill-neutral-normal-resting);
     }
 
     ha-web-rtc-player {
@@ -491,6 +638,7 @@ declare global {
     "stream-type-changed": { type?: CameraStreamType };
     "camera-capabilities-changed": { capabilities?: CameraCapabilities };
     "camera-stream-status-changed": CameraStreamStatus;
+    "camera-poster-size-changed": { size?: { width: number; height: number } };
     streams: {
       hasAudio: boolean;
       hasVideo: boolean;

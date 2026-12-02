@@ -1,8 +1,10 @@
 import type { HassEntity } from "home-assistant-js-websocket";
+import memoizeOne from "memoize-one";
 import type { HomeAssistant } from "../../types";
 import { ensureArray } from "../array/ensure-array";
 import { computeDomain } from "./compute_domain";
 import { getEntityContext } from "./context/get_entity_context";
+import { getEntityIds } from "./get_entity_ids";
 
 type EntityCategory = "none" | "config" | "diagnostic";
 
@@ -178,4 +180,67 @@ export const findFilteredEntities = (
     )
   );
   return findEntities(Object.keys(sources.states), filterFuncs);
+};
+
+export type EntityFinder = (
+  states: HomeAssistant["states"],
+  entities: HomeAssistant["entities"],
+  devices: HomeAssistant["devices"],
+  areas: HomeAssistant["areas"],
+  floors: HomeAssistant["floors"]
+) => string[];
+
+/**
+ * Finds the same entities as `findFilteredEntities`, for repeated calls.
+ * Of a state, the filters only read its device class, so everything else is
+ * matched again only when the entity ids or the registries change.
+ */
+export const createEntityFinder = (filters: EntityFilter[]): EntityFinder => {
+  const registryFilters = filters.map(
+    ({ device_class: _deviceClass, ...filter }) => filter
+  );
+  const deviceClasses = filters.map((filter) =>
+    filter.device_class ? new Set(ensureArray(filter.device_class)) : undefined
+  );
+  let candidatesKey: unknown[] = [];
+  let candidates: string[][] = [];
+
+  return memoizeOne<EntityFinder>(
+    (states, entities, devices, areas, floors) => {
+      const entityIds = getEntityIds(states);
+      const key = [entityIds, entities, devices, areas, floors];
+      if (key.some((value, i) => value !== candidatesKey[i])) {
+        candidatesKey = key;
+        candidates = registryFilters.map((filter) =>
+          entityIds.filter(
+            generateEntityFilter(
+              states,
+              entities,
+              devices,
+              areas,
+              floors,
+              filter
+            )
+          )
+        );
+      }
+
+      const seen = new Set<string>();
+      const results: string[] = [];
+      candidates.forEach((candidateIds, i) => {
+        const classes = deviceClasses[i];
+        for (const entityId of candidateIds) {
+          if (
+            !seen.has(entityId) &&
+            (!classes ||
+              classes.has(states[entityId].attributes.device_class || "none"))
+          ) {
+            seen.add(entityId);
+            results.push(entityId);
+          }
+        }
+      });
+      return results;
+    }
+  );
 };

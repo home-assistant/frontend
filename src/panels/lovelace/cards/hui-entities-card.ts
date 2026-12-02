@@ -1,6 +1,6 @@
 import type { PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, query, queryAll, state } from "lit/decorators";
+import { customElement, queryAll, state } from "lit/decorators";
 import { DOMAINS_TOGGLE } from "../../../common/const";
 import { applyThemesOnElement } from "../../../common/dom/apply_themes_on_element";
 import { computeDomain } from "../../../common/entity/compute_domain";
@@ -81,8 +81,6 @@ class HuiEntitiesCard extends LitElement implements LovelaceCard {
 
   @queryAll("#states > div > *") private _rowElements!: NodeListOf<HTMLElement>;
 
-  @query("hui-entities-toggle") private _entitiesToggle?: HTMLElement;
-
   private _hass?: HomeAssistant;
 
   private _configEntities?: LovelaceRowConfig[];
@@ -118,9 +116,6 @@ class HuiEntitiesCard extends LitElement implements LovelaceCard {
     }
     if (this._footerElement) {
       this._footerElement.hass = hass;
-    }
-    if (this._entitiesToggle) {
-      (this._entitiesToggle as any).hass = hass;
     }
   }
 
@@ -242,7 +237,6 @@ class HuiEntitiesCard extends LitElement implements LovelaceCard {
                       ? nothing
                       : html`
                           <hui-entities-toggle
-                            .hass=${this._hass}
                             .entities=${(
                               this._configEntities!.filter(
                                 (conf) => "entity" in conf

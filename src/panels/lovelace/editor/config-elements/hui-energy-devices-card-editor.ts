@@ -22,6 +22,7 @@ import type {
   EnergyCardConfig,
   EnergyDevicesDetailGraphCardConfig,
   EnergyDevicesGraphCardConfig,
+  GasDevicesDetailGraphCardConfig,
 } from "../../cards/types";
 import type { LovelaceCardEditor } from "../../types";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
@@ -37,6 +38,7 @@ const cardConfigStruct = assign(
     type: union([
       literal("energy-devices-graph"),
       literal("energy-devices-detail-graph"),
+      literal("gas-devices-detail-graph"),
     ]),
     title: optional(string()),
     collection_key: optional(string()),
@@ -52,7 +54,8 @@ const chartModeOpts = ["bar", "pie"] as const;
 type EnergyDevicesCardConfig =
   | EnergyCardConfig
   | EnergyDevicesGraphCardConfig
-  | EnergyDevicesDetailGraphCardConfig;
+  | EnergyDevicesDetailGraphCardConfig
+  | GasDevicesDetailGraphCardConfig;
 @customElement("hui-energy-devices-card-editor")
 export class HuiEnergyDevicesCardEditor
   extends LitElement

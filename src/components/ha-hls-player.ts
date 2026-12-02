@@ -1,4 +1,5 @@
 import type { ContextType } from "@lit/context";
+import { ResizeController } from "@lit-labs/observers/resize-controller";
 import type HlsType from "hls.js";
 import type { PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
@@ -8,6 +9,10 @@ import { consume } from "../common/decorators/consume";
 import { isComponentLoaded } from "../common/config/is_component_loaded";
 import { consumeLocalize } from "../common/decorators/consume-context-entry";
 import { fireEvent } from "../common/dom/fire_event";
+import {
+  claimFullscreenEnterHide,
+  FULLSCREEN_ENTER_TIME,
+} from "../common/dom/entering-fullscreen";
 import type { LocalizeFunc } from "../common/translations/localize";
 import { nextRender } from "../common/util/render-status";
 import { fetchStreamUrl } from "../data/camera";
@@ -78,6 +83,14 @@ export class HaHLSPlayer extends LitElement {
 
   private _exoPlayer = false;
 
+  // The app's player only follows the video when told, also when the video
+  // changes size without the window, like in a dialog that grows
+  private _exoPlayerResize = new ResizeController(this, {
+    target: null,
+    skipInitial: true,
+    callback: () => this._resizeExoPlayer(),
+  });
+
   private static streamCount = 0;
 
   private _hiddenCleanupTimeout?: number;
@@ -92,16 +105,19 @@ export class HaHLSPlayer extends LitElement {
       return;
     }
     if (document.hidden) {
-      if (isExternal) {
+      if (isExternal && !claimFullscreenEnterHide(this)) {
         // The companion apps pause JavaScript timers while in the background,
         // so a delayed clean up would not run until the app is opened again
         this._cleanUp();
         return;
       }
-      this._hiddenCleanupTimeout = window.setTimeout(() => {
-        this._hiddenCleanupTimeout = undefined;
-        this._cleanUp();
-      }, HIDDEN_CLEANUP_DELAY);
+      this._hiddenCleanupTimeout = window.setTimeout(
+        () => {
+          this._hiddenCleanupTimeout = undefined;
+          this._cleanUp();
+        },
+        isExternal ? FULLSCREEN_ENTER_TIME : HIDDEN_CLEANUP_DELAY
+      );
     } else if (this._hiddenCleanupTimeout) {
       // stream was not cleaned up yet, just cancel the cleanup
       clearTimeout(this._hiddenCleanupTimeout);
@@ -316,6 +332,7 @@ export class HaHLSPlayer extends LitElement {
     this._exoPlayer = true;
     fireEvent(this, "exoplayer-changed", { active: true });
     window.addEventListener("resize", this._resizeExoPlayer);
+    this._exoPlayerResize.observe(this._videoEl);
     this.updateComplete.then(() => nextRender()).then(this._resizeExoPlayer);
     this._videoEl.style.visibility = "hidden";
     await this._config.auth.external!.fireMessage({
@@ -448,6 +465,7 @@ export class HaHLSPlayer extends LitElement {
     }
     if (this._exoPlayer) {
       window.removeEventListener("resize", this._resizeExoPlayer);
+      this._exoPlayerResize.unobserve(this._videoEl);
       this._config.auth.external!.fireMessage({ type: "exoplayer/stop" });
       this._exoPlayer = false;
       fireEvent(this, "exoplayer-changed", { active: false });
@@ -500,8 +518,12 @@ export class HaHLSPlayer extends LitElement {
       max-height: var(--video-max-height, calc(100vh - 97px));
     }
 
+    /* Scrolls in a player that is only as high as its picture */
     .fatal {
       display: block;
+      box-sizing: border-box;
+      max-height: 100%;
+      overflow: auto;
       padding: 100px 16px;
     }
 

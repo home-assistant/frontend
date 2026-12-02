@@ -363,7 +363,8 @@ export class HaConfigLovelaceDashboards extends LitElement {
         }
         const item: DataTableItem = {
           icon: getPanelIcon(panelInfo),
-          title: getPanelTitle(this.hass, panelInfo) || panelInfo.url_path,
+          title:
+            getPanelTitle(this.hass.localize, panelInfo) || panelInfo.url_path,
           show_in_sidebar: panelInfo.show_in_sidebar || false,
           mode: "storage",
           url_path: panelInfo.url_path,
@@ -547,7 +548,7 @@ export class HaConfigLovelaceDashboards extends LitElement {
     const defaultPanel = this.hass.systemData?.default_panel || DEFAULT_PANEL;
     showPanelDetailDialog(this, {
       urlPath: panelInfo.url_path,
-      title: getPanelTitle(this.hass, panelInfo) || panelInfo.url_path,
+      title: getPanelTitle(this.hass.localize, panelInfo) || panelInfo.url_path,
       icon: getPanelIcon(panelInfo),
       requireAdmin: panelInfo.require_admin || false,
       showInSidebar: panelInfo.show_in_sidebar || false,

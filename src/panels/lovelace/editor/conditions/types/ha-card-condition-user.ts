@@ -77,6 +77,7 @@ export class HaCardConditionUser extends LitElement {
               selection-position="end"
               .value=${user.id}
               .selected=${selectedUsers.includes(user.id)}
+              .disabled=${this.disabled}
             >
               <ha-user-badge slot="start" .user=${user}></ha-user-badge>
               <span slot="headline">${user.name}</span>

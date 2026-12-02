@@ -672,10 +672,10 @@ export class HaNetworkGraph extends LitElement {
     chart?.getZr().on("dragstart", this._handleDragStart);
     chart?.getZr().on("drag", this._handleDrag);
     chart?.getZr().on("dragend", this._handleDragEnd);
+    chart?.on("rendered", this._handleRendered);
     if (chart) {
       this._layout.chartSetup(chart);
     }
-    chart?.on("rendered", this._handleRendered);
     for (const event of LEGEND_SELECT_EVENTS) {
       chart?.on(event, this._handleLegendChange);
     }

@@ -11,7 +11,6 @@ import {
 import { loadTokens, saveTokens } from "../common/auth/token_storage";
 import { hassUrl } from "../data/auth";
 import { isExternal } from "../data/external";
-import { subscribeFrontendUserData } from "../data/frontend";
 import { fetchConfig } from "../data/lovelace/config/types";
 import { fetchResources } from "../data/lovelace/resource";
 import { MAIN_WINDOW_NAME } from "../data/main_window";
@@ -75,11 +74,39 @@ const clearUrlParams = () => {
   }
 };
 
+const SERVER_CHECK_TIMEOUT = 10_000;
+
+const checkServer = async () => {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), SERVER_CHECK_TIMEOUT);
+  try {
+    const response = await fetch(`${hassUrl}/manifest.json`, {
+      mode: "no-cors",
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    if (response.status >= 500) {
+      throw new Error(`Home Assistant responded with ${response.status}`);
+    }
+  } finally {
+    clearTimeout(timeout);
+  }
+};
+
+// The login page is never cached, so check the server is up before getAuth redirects to it.
+const loadTokensOrCheckServer = async () => {
+  const tokens = loadTokens();
+  if (!tokens || tokens.hassUrl !== hassUrl) {
+    await checkServer();
+  }
+  return tokens;
+};
+
 const authOptions = {
   hassUrl,
   limitHassInstance: true,
   saveTokens,
-  loadTokens: () => Promise.resolve(loadTokens()),
+  loadTokens: loadTokensOrCheckServer,
 };
 
 const getAuthDroppingStaleCallback = async () => {
@@ -160,7 +187,6 @@ window.hassConnection.then(({ conn }) => {
   subscribePanels(conn, noop);
   subscribeThemes(conn, noop);
   subscribeUser(conn, noop);
-  subscribeFrontendUserData(conn, "core", noop);
   subscribeRepairsIssueRegistry(conn, noop);
 
   const preloadWindow = window as WindowWithPreloads;
