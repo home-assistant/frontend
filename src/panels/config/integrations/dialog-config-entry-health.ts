@@ -46,7 +46,7 @@ import type { LoggedError } from "../../../data/system_log";
 import { fetchSystemLog } from "../../../data/system_log";
 import { DialogMixin } from "../../../dialogs/dialog-mixin";
 import { haStyleDialog } from "../../../resources/styles";
-import { renderConfigEntryError } from "./ha-config-integration-page";
+import { renderConfigEntryError } from "./render-config-entry-error";
 import type { ConfigEntryHealthDialogParams } from "./show-dialog-config-entry-health";
 
 const STATUS_ICONS: Record<HealthStatus, string> = {

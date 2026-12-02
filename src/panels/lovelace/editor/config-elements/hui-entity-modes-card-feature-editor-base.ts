@@ -2,6 +2,11 @@ import type { HassEntity } from "home-assistant-js-websocket";
 import { html, LitElement, nothing } from "lit";
 import { property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../../common/decorators/consume";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
@@ -9,7 +14,8 @@ import type {
   HaFormSchema,
   SchemaUnion,
 } from "../../../../components/ha-form/types";
-import type { HomeAssistant } from "../../../../types";
+import { formattersContext } from "../../../../data/context";
+import type { HomeAssistantFormatters } from "../../../../types";
 import type {
   LovelaceCardFeatureConfig,
   LovelaceCardFeatureContext,
@@ -34,7 +40,7 @@ export interface EntityModesCardFeatureEditorDescriptor<
   /** Modes shown in the multiselect and used when enabling customize without a prior selection. */
   getAvailableModesOrdered: (stateObj: HassEntity | undefined) => string[];
   getModeLabel: (
-    hass: HomeAssistant,
+    formatters: HomeAssistantFormatters,
     stateObj: HassEntity | undefined,
     mode: string
   ) => string;
@@ -60,9 +66,17 @@ export abstract class HuiEntityModesCardFeatureEditorBase<
 {
   protected abstract readonly descriptor: EntityModesCardFeatureEditorDescriptor<TConfig>;
 
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property({ attribute: false }) public context?: LovelaceCardFeatureContext;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
+  private _stateObj?: HassEntity;
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: HomeAssistantFormatters;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _config?: TConfig;
 
@@ -74,7 +88,11 @@ export abstract class HuiEntityModesCardFeatureEditorBase<
   }
 
   private _schema = memoizeOne(
-    (localize: LocalizeFunc, stateObj: HassEntity | undefined) => {
+    (
+      localize: LocalizeFunc,
+      formatters: HomeAssistantFormatters,
+      stateObj: HassEntity | undefined
+    ) => {
       const d = this.descriptor;
       const styleListId = d.styleListI18nFeatureId ?? d.i18nFeatureId;
       return [
@@ -108,7 +126,7 @@ export abstract class HuiEntityModesCardFeatureEditorBase<
               multiple: true,
               options: d.getAvailableModesOrdered(stateObj).map((mode) => ({
                 value: mode,
-                label: d.getModeLabel(this.hass!, stateObj, mode),
+                label: d.getModeLabel(formatters, stateObj, mode),
               })),
             },
           },
@@ -118,13 +136,9 @@ export abstract class HuiEntityModesCardFeatureEditorBase<
   );
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
-
-    const stateObj = this.context?.entity_id
-      ? this.hass.states[this.context.entity_id]
-      : undefined;
 
     const { modeField, defaultStyle } = this.descriptor;
 
@@ -134,11 +148,14 @@ export abstract class HuiEntityModesCardFeatureEditorBase<
       customize_modes: this._config[modeField as keyof TConfig] !== undefined,
     };
 
-    const schema = this._schema(this.hass.localize, stateObj);
+    const schema = this._schema(
+      this._localize,
+      this._formatters,
+      this._stateObj
+    );
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
         .schema=${schema}
         .computeLabel=${this._computeLabelCallback}
@@ -152,17 +169,13 @@ export abstract class HuiEntityModesCardFeatureEditorBase<
     const customize_modes = value.customize_modes;
     let cfg = stripCustomizeModes(value);
 
-    const stateObj = this.context?.entity_id
-      ? this.hass!.states[this.context.entity_id]
-      : undefined;
-
     const { modeField, getAvailableModesOrdered } = this.descriptor;
     const modeKey = modeField as keyof TConfig;
 
     if (customize_modes && !cfg[modeKey]) {
       cfg = {
         ...cfg,
-        [modeField]: getAvailableModesOrdered(stateObj),
+        [modeField]: getAvailableModesOrdered(this._stateObj),
       } as TConfig;
     }
     if (!customize_modes && cfg[modeKey] !== undefined) {
@@ -182,7 +195,7 @@ export abstract class HuiEntityModesCardFeatureEditorBase<
       schema.name === "customize_modes" ||
       schema.name === modeField
     ) {
-      return this.hass!.localize(
+      return this._localize(
         `ui.panel.lovelace.editor.features.types.${id}.${schema.name}`
       );
     }

@@ -80,7 +80,6 @@ export class HuiUnusedEntities extends LitElement {
             : ""
         }
         <hui-entity-picker-table
-          .hass=${this.hass}
           .narrow=${this.narrow}
           .entities=${this._unusedEntities}
           @selected-changed=${this._handleSelectedChanged}

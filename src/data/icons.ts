@@ -75,6 +75,7 @@ import type {
 import { mdiHomeAssistant } from "../resources/home-assistant-logo-svg";
 import { callWS } from "../util/websocket";
 import { getConditionDomain, getConditionObjectId } from "./condition";
+import { computeGroupMemberEntries } from "./group";
 import { getTriggerDomain, getTriggerObjectId } from "./trigger";
 
 /** Icon to use when no icon specified for service. */
@@ -244,7 +245,20 @@ type ConditionIcons = Record<
 >;
 
 export type IconCategory =
-  "entity" | "entity_component" | "services" | "triggers" | "conditions";
+  | "entity"
+  | "entity_component"
+  | "services"
+  | "triggers"
+  | "conditions"
+  | "integration_category"
+  | "integration_connectivity";
+
+export type IntegrationCategoryIcons = Record<
+  string,
+  { default: string; subcategory?: Record<string, { default: string }> }
+>;
+
+export type IntegrationConnectivityIcons = Record<string, { default: string }>;
 
 interface CategoryType {
   entity: PlatformIcons;
@@ -252,6 +266,8 @@ interface CategoryType {
   services: ServiceIcons;
   triggers: TriggerIcons;
   conditions: ConditionIcons;
+  integration_category: IntegrationCategoryIcons;
+  integration_connectivity: IntegrationConnectivityIcons;
 }
 
 export const getHassIcons = async <T extends IconCategory>(
@@ -320,7 +336,13 @@ export const getComponentIcons = async (
 };
 
 export const getCategoryIcons = async <
-  T extends Exclude<IconCategory, "entity" | "entity_component">,
+  T extends Exclude<
+    IconCategory,
+    | "entity"
+    | "entity_component"
+    | "integration_category"
+    | "integration_connectivity"
+  >,
 >(
   connection: Connection,
   hassConfig: HomeAssistant["config"],
@@ -576,6 +598,38 @@ export const attributeIcon = async (
       );
     }
   }
+  // A group has no icons for the values of its members, for example the
+  // effects of a light group, so use the icon of a member for that value.
+  if (!icon && value !== undefined) {
+    for (const member of computeGroupMemberEntries(state, entities)) {
+      let memberIcons: PlatformIcons | undefined;
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        memberIcons = await getPlatformIcons(
+          hassConfig,
+          hassConnection,
+          member.platform
+        );
+      } catch {
+        // The icons of a member are optional, so try the other fallbacks
+        continue;
+      }
+      const memberTranslations =
+        memberIcons?.[domain]?.[member.translation_key]?.state_attributes?.[
+          attribute
+        ];
+      // The default icon of a member is not an icon for this value
+      icon =
+        memberTranslations &&
+        getIconFromTranslations(value, {
+          ...memberTranslations,
+          default: undefined,
+        });
+      if (icon) {
+        break;
+      }
+    }
+  }
   if (!icon) {
     const entityComponentIcons = await getComponentIcons(
       hassConnection,
@@ -706,4 +760,46 @@ export const domainIcon = async (
   }
 
   return undefined;
+};
+
+let integrationCategoryIcons:
+  ReturnType<typeof getHassIcons<"integration_category">> | undefined;
+
+export const getIntegrationCategoryIcons = async (
+  connection: Connection
+): Promise<IntegrationCategoryIcons | undefined> => {
+  // Cache the request itself, so callers while it loads share it
+  integrationCategoryIcons ??= getHassIcons(
+    connection,
+    "integration_category",
+    "homeassistant"
+  );
+  try {
+    const result = await integrationCategoryIcons;
+    return result.resources.homeassistant;
+  } catch (_err) {
+    integrationCategoryIcons = undefined;
+    return undefined;
+  }
+};
+
+let integrationConnectivityIcons:
+  ReturnType<typeof getHassIcons<"integration_connectivity">> | undefined;
+
+export const getIntegrationConnectivityIcons = async (
+  connection: Connection
+): Promise<IntegrationConnectivityIcons | undefined> => {
+  // Cache the request itself, so callers while it loads share it
+  integrationConnectivityIcons ??= getHassIcons(
+    connection,
+    "integration_connectivity",
+    "homeassistant"
+  );
+  try {
+    const result = await integrationConnectivityIcons;
+    return result.resources.homeassistant;
+  } catch (_err) {
+    integrationConnectivityIcons = undefined;
+    return undefined;
+  }
 };

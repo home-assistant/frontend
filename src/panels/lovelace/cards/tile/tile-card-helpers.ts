@@ -47,7 +47,7 @@ export const getTileIconActionConfig = (
 });
 
 export const getTileImageUrl = (
-  connection: Pick<HomeAssistantConnection, "hassUrl">,
+  hassUrl: HomeAssistantConnection["hassUrl"],
   stateObj: HassEntity,
   size = 80
 ): string | undefined => {
@@ -59,7 +59,7 @@ export const getTileImageUrl = (
     return undefined;
   }
 
-  const imageUrl = connection.hassUrl(entityPicture);
+  const imageUrl = hassUrl(entityPicture);
 
   return computeDomain(stateObj.entity_id) === "camera"
     ? cameraUrlWithWidthHeight(imageUrl, size, size)

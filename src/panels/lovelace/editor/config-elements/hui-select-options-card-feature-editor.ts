@@ -2,14 +2,22 @@ import type { HassEntity } from "home-assistant-js-websocket";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../../common/decorators/consume";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../../common/decorators/consume-context-entry";
+import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { FormatEntityStateFunc } from "../../../../common/translations/entity-state";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
 import type {
   HaFormSchema,
   SchemaUnion,
 } from "../../../../components/ha-form/types";
-import type { HomeAssistant } from "../../../../types";
+import { formattersContext } from "../../../../data/context";
+import type { HomeAssistantFormatters } from "../../../../types";
 import type {
   LovelaceCardFeatureContext,
   SelectOptionsCardFeatureConfig,
@@ -25,9 +33,20 @@ export class HuiSelectOptionsCardFeatureEditor
   extends LitElement
   implements LovelaceCardFeatureEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property({ attribute: false }) public context?: LovelaceCardFeatureContext;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
+  private _stateObj?: HassEntity;
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  @transform<HomeAssistantFormatters, FormatEntityStateFunc>({
+    transformer: (formatters) => formatters?.formatEntityState,
+  })
+  private _formatEntityState!: FormatEntityStateFunc;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _config?: SelectOptionsCardFeatureConfig;
 
@@ -37,6 +56,7 @@ export class HuiSelectOptionsCardFeatureEditor
 
   private _schema = memoizeOne(
     (
+      localize: LocalizeFunc,
       formatEntityState: FormatEntityStateFunc,
       stateObj: HassEntity | undefined
     ) =>
@@ -49,7 +69,7 @@ export class HuiSelectOptionsCardFeatureEditor
               mode: "list",
               options: ["dropdown", "buttons"].map((value) => ({
                 value,
-                label: this.hass!.localize(
+                label: localize(
                   `ui.panel.lovelace.editor.features.types.select-options.style_list.${value}`
                 ),
               })),
@@ -81,13 +101,9 @@ export class HuiSelectOptionsCardFeatureEditor
   );
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
-
-    const stateObj = this.context?.entity_id
-      ? this.hass.states[this.context?.entity_id]
-      : undefined;
 
     const data: SelectOptionsCardFeatureData = {
       style: "dropdown",
@@ -95,11 +111,14 @@ export class HuiSelectOptionsCardFeatureEditor
       customize_options: this._config.options !== undefined,
     };
 
-    const schema = this._schema(this.hass.formatEntityState, stateObj);
+    const schema = this._schema(
+      this._localize,
+      this._formatEntityState,
+      this._stateObj
+    );
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
         .schema=${schema}
         .computeLabel=${this._computeLabelCallback}
@@ -112,12 +131,8 @@ export class HuiSelectOptionsCardFeatureEditor
     const { customize_options, ...config } = ev.detail
       .value as SelectOptionsCardFeatureData;
 
-    const stateObj = this.context?.entity_id
-      ? this.hass!.states[this.context?.entity_id]
-      : undefined;
-
     if (customize_options && !config.options) {
-      config.options = stateObj?.attributes.options || [];
+      config.options = this._stateObj?.attributes.options || [];
     }
     if (!customize_options && config.options) {
       delete config.options;
@@ -133,7 +148,7 @@ export class HuiSelectOptionsCardFeatureEditor
       case "options":
       case "customize_options":
       case "style":
-        return this.hass!.localize(
+        return this._localize(
           `ui.panel.lovelace.editor.features.types.select-options.${schema.name}`
         );
       default:

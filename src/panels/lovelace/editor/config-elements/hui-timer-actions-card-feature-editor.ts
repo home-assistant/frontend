@@ -1,11 +1,11 @@
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import type { SchemaUnion } from "../../../../components/ha-form/types";
 import "../../../../components/ha-form/ha-form";
-import type { HomeAssistant } from "../../../../types";
 import type {
   TimerActionsCardFeatureConfig,
   LovelaceCardFeatureContext,
@@ -26,9 +26,11 @@ export class HuiTimerActionsCardFeatureEditor
   extends LitElement
   implements LovelaceCardFeatureEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property({ attribute: false }) public context?: LovelaceCardFeatureContext;
+
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
 
   @state() private _config?: TimerActionsCardFeatureConfig;
 
@@ -49,16 +51,15 @@ export class HuiTimerActionsCardFeatureEditor
   );
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
     const data = customizableListData(this._config, "actions");
-    const schema = this._schema(this.hass.localize);
+    const schema = this._schema(this._localize);
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
         .schema=${schema}
         .computeLabel=${this._computeLabelCallback}
@@ -79,7 +80,7 @@ export class HuiTimerActionsCardFeatureEditor
   private _computeLabelCallback = (
     schema: SchemaUnion<ReturnType<typeof this._schema>>
   ) =>
-    this.hass!.localize(
+    this._localize(
       `ui.panel.lovelace.editor.features.types.timer-actions.${schema.name}`
     );
 }

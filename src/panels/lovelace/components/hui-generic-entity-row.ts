@@ -1,26 +1,52 @@
+import type {
+  HassConfig,
+  HassEntities,
+  HassEntity,
+} from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import {
+  customElement,
+  eventOptions,
+  property,
+  query,
+  state,
+} from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { ifDefined } from "lit/directives/if-defined";
 import { DOMAINS_INPUT_ROW } from "../../../common/const";
+import {
+  consume,
+  ContextSubscriptionController,
+} from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
+import { fireEvent } from "../../../common/dom/fire_event";
 import { stopPropagation } from "../../../common/dom/stop_propagation";
 import { computeDomain } from "../../../common/entity/compute_domain";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/entity/state-badge";
 import "../../../components/ha-relative-time";
 import "../../../components/ha-tooltip";
+import {
+  configContext,
+  formattersContext,
+  statesContext,
+} from "../../../data/context";
 import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
-import type { HomeAssistant } from "../../../types";
+import type {
+  HomeAssistantConfig,
+  HomeAssistantFormatters,
+} from "../../../types";
 import type { EntitiesCardEntityConfig } from "../cards/types";
 import { actionHandler } from "../common/directives/action-handler-directive";
-import { handleAction } from "../common/handle-action";
 import { hasAction, hasAnyAction } from "../common/has-action";
 import { createEntityNotFoundWarning } from "./hui-warning";
 import "../../../state-display/state-display";
 
 @customElement("hui-generic-entity-row")
 export class HuiGenericEntityRow extends LitElement {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  @property({ attribute: false }) public stateObj?: HassEntity;
 
   @property({ attribute: false }) public config?: EntitiesCardEntityConfig;
 
@@ -36,18 +62,47 @@ export class HuiGenericEntityRow extends LitElement {
   @property({ attribute: "catch-interaction", type: Boolean })
   public catchInteraction?;
 
+  @state()
+  @consumeLocalize()
+  private _localize?: LocalizeFunc;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig>({
+    transformer: ({ config }) => config,
+  })
+  private _hassConfig?: HassConfig;
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters?: HomeAssistantFormatters;
+
+  // Custom rows may pass only `config`; built-in rows pass `stateObj`.
+  @state() private _fallbackStateObj?: HassEntity;
+
+  private _states?: HassEntities | null;
+
+  private _statesController?: ContextSubscriptionController<HassEntities>;
+
+  @query(".row > slot") private _controlSlot?: HTMLSlotElement;
+
+  private _pressedControl = false;
+
   protected render() {
-    if (!this.hass || !this.config) {
+    if (
+      !this.config ||
+      !this._localize ||
+      !this._hassConfig ||
+      !this._formatters
+    ) {
       return nothing;
     }
-    const stateObj = this.config.entity
-      ? this.hass.states[this.config.entity]
-      : undefined;
+    const stateObj = this.stateObj ?? this._fallbackStateObj;
 
     if (!stateObj) {
       return html`
         <hui-warning>
-          ${createEntityNotFoundWarning(this.hass.localize, this.hass.config)}
+          ${createEntityNotFoundWarning(this._localize, this._hassConfig)}
         </hui-warning>
       `;
     }
@@ -59,11 +114,13 @@ export class HuiGenericEntityRow extends LitElement {
     const pointer = hasAnyAction(this.config);
 
     const hasSecondary = this.secondaryText || this.config.secondary_info;
-    const name = this.hass.formatEntityName(stateObj, this.config.name);
+    const name = this._formatters.formatEntityName(stateObj, this.config.name);
 
     return html`
       <div
         class="row ${classMap({ pointer })}"
+        @pointerdown=${this._handlePointerDown}
+        @click=${this._handleClick}
         @action=${this._handleAction}
         .actionHandler=${actionHandler({
           hasHold: hasAction(this.config!.hold_action),
@@ -130,6 +187,34 @@ export class HuiGenericEntityRow extends LitElement {
     `;
   }
 
+  protected willUpdate(changedProps: PropertyValues<this>): void {
+    super.willUpdate(changedProps);
+    const needsFallback = !this.stateObj && Boolean(this.config?.entity);
+    if (needsFallback && !this._statesController) {
+      this._statesController = new ContextSubscriptionController(
+        this,
+        statesContext,
+        (states) => {
+          this._states = states;
+          this._fallbackStateObj = this._pickFallbackStateObj();
+        }
+      );
+    } else if (!needsFallback && this._statesController) {
+      this._statesController.hostDisconnected();
+      this.removeController(this._statesController);
+      this._statesController = undefined;
+      this._states = undefined;
+      this._fallbackStateObj = undefined;
+    } else if (needsFallback && changedProps.has("config")) {
+      this._fallbackStateObj = this._pickFallbackStateObj();
+    }
+  }
+
+  private _pickFallbackStateObj(): HassEntity | undefined {
+    const entityId = this.config?.entity;
+    return entityId ? this._states?.[entityId] : undefined;
+  }
+
   protected updated(changedProps: PropertyValues<this>): void {
     super.updated(changedProps);
     this.toggleAttribute(
@@ -138,8 +223,27 @@ export class HuiGenericEntityRow extends LitElement {
     );
   }
 
+  private _handlePointerDown(ev: PointerEvent) {
+    this._pressedControl = this._isControlEvent(ev);
+  }
+
+  @eventOptions({ capture: true })
+  private _handleClick(ev: MouseEvent) {
+    if (this._pressedControl && ev.detail > 0 && !this._isControlEvent(ev)) {
+      ev.stopImmediatePropagation();
+    }
+    this._pressedControl = false;
+  }
+
+  private _isControlEvent(ev: Event) {
+    return !!this._controlSlot && ev.composedPath().includes(this._controlSlot);
+  }
+
   private _handleAction(ev: ActionHandlerEvent) {
-    handleAction(this, this.hass!, this.config!, ev.detail.action!);
+    fireEvent(this, "hass-action", {
+      config: this.config!,
+      action: ev.detail.action!,
+    });
   }
 
   static styles = css`

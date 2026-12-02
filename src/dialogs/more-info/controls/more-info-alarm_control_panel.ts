@@ -31,11 +31,9 @@ class MoreInfoAlarmControlPanel extends LitElement {
   private async _disarm() {
     setProtectedAlarmControlPanelMode(
       this,
-      {
-        callService: this._api.callService,
-        callWS: this._api.callWS,
-        localize: this._localize,
-      },
+      this._api.callService,
+      this._api.callWS,
+      this._localize,
       this.stateObj!,
       "disarmed"
     );

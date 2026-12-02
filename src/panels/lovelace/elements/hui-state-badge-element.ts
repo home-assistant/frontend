@@ -1,17 +1,27 @@
-import type { HassEntity } from "home-assistant-js-websocket";
-import type { PropertyValues } from "lit";
+import type { HassConfig, HassEntity } from "home-assistant-js-websocket";
 import { LitElement, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import { ifDefined } from "lit/directives/if-defined";
+import { consume } from "../../../common/decorators/consume";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
+import { fireEvent } from "../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/entity/ha-state-label-badge";
+import { configContext, formattersContext } from "../../../data/context";
 import { UNAVAILABLE, UNKNOWN } from "../../../data/entity/entity";
 import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
-import type { HomeAssistant } from "../../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantConfig,
+  HomeAssistantFormatters,
+} from "../../../types";
 import { actionHandler } from "../common/directives/action-handler-directive";
 import { findEntities } from "../common/find-entities";
-import { handleAction } from "../common/handle-action";
 import { hasAction } from "../common/has-action";
-import { hasConfigOrEntityChanged } from "../common/has-changed";
 import { createEntityNotFoundWarning } from "../components/hui-warning";
 import "../components/hui-warning-element";
 import type { LovelacePictureElementEditor } from "../types";
@@ -52,13 +62,36 @@ export class HuiStateBadgeElement
     return { type: "state-badge", entity: foundEntities[0] || "" };
   }
 
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   // Pointer gestures are delegated to the picture-elements card's routing;
   // this element keeps keyboard activation (see LovelaceElement).
   public delegatedActions = false;
 
   @state() private _config?: StateBadgeElementConfig;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["_config", "entity"] })
+  private _stateObj?: HassEntity;
+
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig>({
+    transformer: ({ config }) => config,
+  })
+  private _hassConfig!: HassConfig;
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  @transform<
+    HomeAssistantFormatters,
+    HomeAssistantFormatters["formatEntityName"]
+  >({
+    transformer: ({ formatEntityName }) => formatEntityName,
+  })
+  private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 
   public constructor() {
     super();
@@ -70,7 +103,7 @@ export class HuiStateBadgeElement
   }
 
   public getHitInfo(): LovelaceElementHitInfo | null {
-    if (!this._config || !this.hass?.states[this._config.entity!]) {
+    if (!this._config || !this._stateObj) {
       return null;
     }
     const options = {
@@ -96,21 +129,17 @@ export class HuiStateBadgeElement
     };
   }
 
-  protected shouldUpdate(changedProps: PropertyValues<this>): boolean {
-    return hasConfigOrEntityChanged(this, changedProps);
-  }
-
   protected render() {
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return nothing;
     }
 
-    const stateObj = this.hass.states[this._config.entity!];
+    const stateObj = this._stateObj;
 
     if (!stateObj) {
       return html`
         <hui-warning-element
-          .label=${createEntityNotFoundWarning(this.hass.localize, this.hass.config)}
+          .label=${createEntityNotFoundWarning(this._localize, this._hassConfig)}
         ></hui-warning-element>
       `;
     }
@@ -120,14 +149,14 @@ export class HuiStateBadgeElement
         .state=${stateObj}
         .name=${
           this._config.name === undefined
-            ? this.hass.formatEntityName(stateObj)
+            ? this._formatEntityName(stateObj)
             : this._config.name === null
               ? ""
               : this._config.name
         }
         .title=${
           this._config.title === undefined
-            ? this.hass.formatEntityName(stateObj)
+            ? this._formatEntityName(stateObj)
             : this._config.title === null
               ? ""
               : this._config.title
@@ -146,7 +175,10 @@ export class HuiStateBadgeElement
   }
 
   private _handleAction(ev: ActionHandlerEvent) {
-    handleAction(this, this.hass!, this._config!, ev.detail.action!);
+    fireEvent(this, "hass-action", {
+      config: this._config!,
+      action: ev.detail.action,
+    });
   }
 }
 

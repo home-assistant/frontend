@@ -288,6 +288,139 @@ describe("renderMarkdown", () => {
     });
   });
 
+  describe("footnotes", () => {
+    const content = ["Text with a note[^note].", "", "[^note]: The note."].join(
+      "\n"
+    );
+
+    // Twice, because the second render breaks if the first one leaves the
+    // footnotes extension's state behind
+    it.each([1, 2])("renders footnotes at the end (render %s)", async () => {
+      const fragment = parse(await render(content));
+      const ref = fragment.querySelector("sup > a");
+      expect(ref?.getAttribute("id")).toBe("user-content-fn-ref-note");
+      expect(ref?.getAttribute("href")).toBe("#user-content-fn-note");
+      expect(ref?.getAttribute("aria-describedby")).toBe(
+        "user-content-fn-label"
+      );
+
+      const section = fragment.lastElementChild;
+      expect(section?.matches("section[data-footnotes]")).toBe(true);
+      expect(section?.querySelector("li")?.getAttribute("id")).toBe(
+        "user-content-fn-note"
+      );
+      const backReference = section?.querySelector("li a");
+      expect(backReference?.getAttribute("href")).toBe(
+        "#user-content-fn-ref-note"
+      );
+      expect(backReference?.getAttribute("aria-label")).toBe(
+        "Back to reference note"
+      );
+    });
+
+    it("uses the labels it's given", async () => {
+      const fragment = parse(
+        (
+          await renderMarkdown(
+            content,
+            {},
+            {
+              footnoteLabels: {
+                heading: "Fußnoten",
+                backReference: "Zurück zu {0}",
+              },
+            }
+          )
+        ).join("")
+      );
+
+      expect(fragment.querySelector("section h2")?.textContent).toBe(
+        "Fußnoten"
+      );
+      expect(
+        fragment.querySelector("section li a")?.getAttribute("aria-label")
+      ).toBe("Zurück zu note");
+    });
+
+    it("leaves a reference without a footnote as text", async () => {
+      const html = await render("Text[^missing].");
+
+      expect(parse(html).querySelector("section, sup")).toBeNull();
+      expect(html).toContain("[^missing]");
+    });
+  });
+
+  describe("ids", () => {
+    const ids = async (content: string) =>
+      Array.from(parse(await render(content)).querySelectorAll("[id]")).map(
+        (element) => element.id
+      );
+
+    it("gives headings ids like GitHub", async () => {
+      expect(await ids("# Setup\n\n## Setup\n\n## Über uns")).toEqual([
+        "user-content-setup",
+        "user-content-setup-1",
+        "user-content-über-uns",
+      ]);
+    });
+
+    it("starts the heading ids again on every render", async () => {
+      await render("# Setup");
+      expect(await ids("# Setup")).toEqual(["user-content-setup"]);
+    });
+
+    it("adds the prefix to an id or a link name in the content", async () => {
+      expect(
+        await ids(
+          '<a name="top"></a><span id="location">x</span><span id="user-content-kept">x</span>'
+        )
+      ).toEqual([
+        "user-content-top",
+        "user-content-location",
+        "user-content-kept",
+      ]);
+    });
+
+    // A link to #a&b has to find it, so the id can't keep the entity
+    it("decodes an ampersand in an id once", async () => {
+      expect(await ids('<span id="a&amp;b">x</span>')).toEqual([
+        "user-content-a&b",
+      ]);
+    });
+
+    it("drops an id with a space", async () => {
+      expect(await ids('<span id="a b">x</span>')).toEqual([]);
+    });
+  });
+
+  describe("align", () => {
+    it.each(["p", "div", "h1", "h6"])("keeps align on %s", async (tag) => {
+      const element = parse(
+        await render(`<${tag} align="center" onclick="alert(1)">x</${tag}>`)
+      ).querySelector(tag);
+
+      expect(element?.getAttributeNames()).toEqual(["align"]);
+      expect(element?.getAttribute("align")).toBe("center");
+    });
+
+    // SVG content has its own allowlist for img
+    it.each([false, true])(
+      "keeps align on img with allowSvg %s",
+      async (allowSvg) => {
+        expect(
+          parse(
+            await render(
+              '<img src="https://example.com/a.png" align="right">',
+              allowSvg
+            )
+          )
+            .querySelector("img")
+            ?.getAttribute("align")
+        ).toBe("right");
+      }
+    );
+  });
+
   describe("data URLs", () => {
     const renderLink = async (
       content: string,
