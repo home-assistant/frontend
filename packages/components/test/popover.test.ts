@@ -163,11 +163,14 @@ describe("hac-popover", () => {
     const replacement = document.createElement("button");
     replacement.id = "anchor";
     anchor.replaceWith(replacement);
+    // Browsers report the removal through ResizeObserver, which jsdom lacks
+    window.dispatchEvent(new Event("resize"));
     await popover.updateComplete;
     expect(popover.open).toBe(true);
     expect(replacement.getAttribute("aria-expanded")).toBe("true");
 
     replacement.remove();
+    window.dispatchEvent(new Event("resize"));
     await popover.updateComplete;
     await popover.updateComplete;
     expect(popover.open).toBe(false);

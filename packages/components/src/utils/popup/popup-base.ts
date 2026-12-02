@@ -120,8 +120,6 @@ export abstract class PopupBase extends LitElement {
 
   private _stopAutoUpdate?: () => void;
 
-  private _anchorObserver?: MutationObserver;
-
   public show(): void {
     this.open = true;
   }
@@ -290,12 +288,6 @@ export abstract class PopupBase extends LitElement {
       body.showPopover();
     }
     openPopups.push(this);
-    // Rebind or close when the anchor is replaced or removed while open
-    this._anchorObserver = new MutationObserver(this._refreshAnchor);
-    this._anchorObserver.observe(this.getRootNode(), {
-      childList: true,
-      subtree: true,
-    });
     this._detachDocument = [
       // Capture phase on window, so Escape closes the popup before a dialog
       // around it sees the key
@@ -321,8 +313,6 @@ export abstract class PopupBase extends LitElement {
     this._shown = false;
     this._detachDocument.forEach((detach) => detach());
     this._detachDocument = [];
-    this._anchorObserver?.disconnect();
-    this._anchorObserver = undefined;
     this._stopAutoUpdate?.();
     this._stopAutoUpdate = undefined;
     const index = openPopups.indexOf(this);
@@ -336,6 +326,12 @@ export abstract class PopupBase extends LitElement {
   }
 
   private async _reposition(): Promise<void> {
+    // autoUpdate's ResizeObserver also fires when the anchor leaves the DOM,
+    // so rebind to a replacement here, or close when there is none
+    if (this.anchor && !this.anchor.isConnected) {
+      this._refreshAnchor();
+      return;
+    }
     const anchor = this.anchor;
     const body = this.body;
     if (!anchor || !body || !this._shown) {
