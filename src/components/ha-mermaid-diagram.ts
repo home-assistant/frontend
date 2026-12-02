@@ -110,8 +110,12 @@ const drawDiagram = (
   return result;
 };
 
-const tint = (background: number, primary: number) =>
-  Math.round(background + (primary - background) * PRIMARY_TINT);
+// Mix an amount of one colour into another
+const mix = (from: Rgb, to: Rgb, amount: number): Rgb => [
+  Math.round(from[0] + (to[0] - from[0]) * amount),
+  Math.round(from[1] + (to[1] - from[1]) * amount),
+  Math.round(from[2] + (to[2] - from[2]) * amount),
+];
 
 interface ThemeState {
   theme?: string;
@@ -231,17 +235,26 @@ export class HaMermaidDiagram extends LitElement {
     this.renderRoot.appendChild(probe);
 
     // Transparent when the variable isn't set, or the element is off the page
-    const themeColour = (name: string, fallback: Rgb): Rgb => {
+    const readColour = (name: string) => {
       probe.style.color = `var(${name}, transparent)`;
 
       const colour = parse(getComputedStyle(probe).color);
 
       return colour && (colour.alpha ?? 1) > 0
-        ? hex2rgb(formatHex(colour))
-        : fallback;
+        ? { rgb: hex2rgb(formatHex(colour)), alpha: colour.alpha ?? 1 }
+        : undefined;
     };
 
-    const background = themeColour("--card-background-color", [255, 255, 255]);
+    const themeColour = (name: string, fallback: Rgb): Rgb =>
+      readColour(name)?.rgb ?? fallback;
+
+    // Cards can be see-through, like in glass themes, so the diagram sits on
+    // the card mixed with the page behind it
+    const page = themeColour("--primary-background-color", [250, 250, 250]);
+
+    const card = readColour("--card-background-color");
+
+    const background = card ? mix(page, card.rgb, card.alpha) : page;
 
     const primary = themeColour("--primary-color", [0, 154, 199]);
 
@@ -254,11 +267,7 @@ export class HaMermaidDiagram extends LitElement {
 
     probe.remove();
 
-    const boxes: Rgb = [
-      tint(background[0], primary[0]),
-      tint(background[1], primary[1]),
-      tint(background[2], primary[2]),
-    ];
+    const boxes = mix(background, primary, PRIMARY_TINT);
 
     return {
       darkMode: Boolean(this._theme?.darkMode),
