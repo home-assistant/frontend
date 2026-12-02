@@ -321,8 +321,9 @@ class HuiWeatherForecastCard extends LitElement implements LovelaceCard {
     const hourly = forecastData?.type === "hourly";
     const dayNight = forecastData?.type === "twice_daily";
     const compactForecast = this._sizeController.value?.height === "short";
-    const showInlineDayLabel = compactForecast && (hourly || dayNight);
-    const showDayHeader = !compactForecast && (hourly || dayNight);
+    // Hourly forecasts skip day names, because 0:00 already marks a new day.
+    const showInlineDayLabel = compactForecast && dayNight;
+    const showDayHeader = !compactForecast && dayNight;
     const todayKey = this._dayKeyFromDate(new Date());
 
     const weatherStateIcon = getWeatherStateIcon(stateObj.state, this);
@@ -531,8 +532,6 @@ class HuiWeatherForecastCard extends LitElement implements LovelaceCard {
                                     item,
                                     index,
                                     forecast,
-                                    dayNight,
-                                    hourly,
                                     todayKey
                                   )
                                 : nothing
@@ -600,14 +599,8 @@ class HuiWeatherForecastCard extends LitElement implements LovelaceCard {
     item: ForecastAttribute,
     index: number,
     forecast: ForecastAttribute[],
-    dayNight: boolean,
-    hourly: boolean,
     todayKey: string
   ) {
-    if (!dayNight && !hourly) {
-      return nothing;
-    }
-
     const previousItem = forecast[index - 1];
     const itemDayKey = this._dayKeyForForecast(item);
     const dayChanged =
@@ -827,15 +820,14 @@ class HuiWeatherForecastCard extends LitElement implements LovelaceCard {
         }
 
         .temp-attribute .temp {
-          position: relative;
-          margin-right: 24px;
           direction: ltr;
         }
 
         .temp-attribute .temp span {
-          position: absolute;
+          position: relative;
           font-size: var(--ha-font-size-2xl);
           top: 1px;
+          vertical-align: top;
         }
 
         .state,
@@ -1030,12 +1022,6 @@ class HuiWeatherForecastCard extends LitElement implements LovelaceCard {
         [class*="narrow"] .state,
         [class*="narrow"] .temp-attribute .temp {
           font-size: var(--ha-font-size-xl);
-        }
-
-        [class*="narrow"] .temp-attribute .temp {
-          margin-right: 16px;
-          margin-inline-end: 16px;
-          margin-inline-start: initial;
         }
 
         [class*="narrow"] .temp span {

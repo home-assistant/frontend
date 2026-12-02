@@ -89,6 +89,7 @@ export type Selector =
   | UiActionSelector
   | UiClockDateFormatSelector
   | UiColorSelector
+  | UiConditionSelector
   | UiStateContentSelector
   | UiTimeFormatSelector
   | UnitOfMeasurementSelector
@@ -185,6 +186,11 @@ export interface ColorRGBSelector {
 export interface ColorTempSelector {
   color_temp: {
     unit?: "kelvin" | "mired";
+    /**
+     * Slider bounds. For `unit: "kelvin"` these apply only when no entity in
+     * the selector context `filter_entity` reports `min_color_temp_kelvin`
+     * and `max_color_temp_kelvin`.
+     */
     min?: number;
     max?: number;
     min_mireds?: number;
@@ -196,6 +202,11 @@ export interface ConditionSelector {
   condition: {
     optionsInSidebar?: boolean;
   } | null;
+}
+
+/** Dashboard conditions, edited like a card's visibility tab. */
+export interface UiConditionSelector {
+  ui_condition: {} | null;
 }
 
 export interface ConversationAgentSelector {
@@ -302,6 +313,7 @@ export interface EntitySelectorFilter {
   device_class?: string | readonly string[];
   supported_features?: number | [number];
   unit_of_measurement?: string | readonly string[];
+  capabilities?: Record<string, readonly (string | readonly string[])[]>;
 }
 
 interface EntitySelectorEntityFilter extends EntitySelectorFilter {
@@ -1107,6 +1119,26 @@ export const filterSelectorDevices = (
   return true;
 };
 
+const matchesCapabilities = (
+  entity: HassEntity,
+  capabilities: NonNullable<EntitySelectorFilter["capabilities"]>
+): boolean => {
+  for (const [capability, alternatives] of Object.entries(capabilities)) {
+    const value = entity.attributes[capability];
+    if (value == null) {
+      return false;
+    }
+    const entityValues: unknown[] = Array.isArray(value) ? value : [value];
+    const matches = alternatives.some((required) =>
+      ensureArray(required).every((item) => entityValues.includes(item))
+    );
+    if (!matches) {
+      return false;
+    }
+  }
+  return true;
+};
+
 export const filterSelectorEntities = (
   filterEntity: EntitySelectorEntityFilter,
   entity: HassEntity,
@@ -1120,6 +1152,7 @@ export const filterSelectorEntities = (
     device_class: filterDeviceClass,
     supported_features: filterSupportedFeature,
     unit_of_measurement: filterUnitOfMeasurement,
+    capabilities: filterCapabilities,
     integration: filterIntegration,
     device: filterDevice,
   } = filterEntity;
@@ -1166,6 +1199,10 @@ export const filterSelectorEntities = (
     ) {
       return false;
     }
+  }
+
+  if (filterCapabilities && !matchesCapabilities(entity, filterCapabilities)) {
+    return false;
   }
 
   if (filterDevice) {
@@ -1274,6 +1311,7 @@ export const computeCreateDomains = (
     !entityFilter.integration &&
     !entityFilter.device_class &&
     !entityFilter.supported_features &&
+    !entityFilter.capabilities &&
     !entityFilter.device &&
     entityFilter.domain
       ? ensureArray(entityFilter.domain).filter((domain) =>

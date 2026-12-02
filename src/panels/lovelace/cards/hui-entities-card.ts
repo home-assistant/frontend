@@ -1,6 +1,6 @@
 import type { PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, query, queryAll, state } from "lit/decorators";
+import { customElement, queryAll, state } from "lit/decorators";
 import { DOMAINS_TOGGLE } from "../../../common/const";
 import { applyThemesOnElement } from "../../../common/dom/apply_themes_on_element";
 import { computeDomain } from "../../../common/entity/compute_domain";
@@ -81,8 +81,6 @@ class HuiEntitiesCard extends LitElement implements LovelaceCard {
 
   @queryAll("#states > div > *") private _rowElements!: NodeListOf<HTMLElement>;
 
-  @query("hui-entities-toggle") private _entitiesToggle?: HTMLElement;
-
   private _hass?: HomeAssistant;
 
   private _configEntities?: LovelaceRowConfig[];
@@ -118,9 +116,6 @@ class HuiEntitiesCard extends LitElement implements LovelaceCard {
     }
     if (this._footerElement) {
       this._footerElement.hass = hass;
-    }
-    if (this._entitiesToggle) {
-      (this._entitiesToggle as any).hass = hass;
     }
   }
 
@@ -212,6 +207,10 @@ class HuiEntitiesCard extends LitElement implements LovelaceCard {
       return nothing;
     }
 
+    const headerIcon = this._config.icon
+      ? html`<ha-icon class="icon" .icon=${this._config.icon}></ha-icon>`
+      : nothing;
+
     return html`
       <ha-card>
         ${
@@ -225,26 +224,19 @@ class HuiEntitiesCard extends LitElement implements LovelaceCard {
           !this._config.title && !this._showHeaderToggle && !this._config.icon
             ? ""
             : html`
-                <h1 class="card-header">
-                  <div class="name">
-                    ${
-                      this._config.icon
-                        ? html`
-                            <ha-icon
-                              class="icon"
-                              .icon=${this._config.icon}
-                            ></ha-icon>
-                          `
-                        : ""
-                    }
-                    ${this._config.title}
-                  </div>
+                <div class="card-header">
+                  ${
+                    this._config.title
+                      ? html`<h1 class="name">
+                          ${headerIcon} ${this._config.title}
+                        </h1>`
+                      : html`<div class="name">${headerIcon}</div>`
+                  }
                   ${
                     !this._showHeaderToggle
                       ? nothing
                       : html`
                           <hui-entities-toggle
-                            .hass=${this._hass}
                             .entities=${(
                               this._configEntities!.filter(
                                 (conf) => "entity" in conf
@@ -253,7 +245,7 @@ class HuiEntitiesCard extends LitElement implements LovelaceCard {
                           ></hui-entities-toggle>
                         `
                   }
-                </h1>
+                </div>
               `
         }
         <div id="states" class="card-content ha-scrollbar">
@@ -288,6 +280,8 @@ class HuiEntitiesCard extends LitElement implements LovelaceCard {
       }
 
       .card-header .name {
+        margin: 0;
+        font: inherit;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;

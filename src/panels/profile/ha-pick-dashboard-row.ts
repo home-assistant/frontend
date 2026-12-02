@@ -74,7 +74,7 @@ class HaPickDashboardRow extends LitElement {
                           slot="icon"
                           .icon=${getPanelIcon(panelInfo)}
                         ></ha-icon>
-                        ${getPanelTitle(this.hass, panelInfo)}
+                        ${getPanelTitle(this.hass.localize, panelInfo)}
                       </ha-dropdown-item>
                     `;
                   })}
@@ -143,7 +143,7 @@ class HaPickDashboardRow extends LitElement {
     }
     const panelInfo = this.hass.panels[value] as PanelInfo | undefined;
     if (panelInfo) {
-      return getPanelTitle(this.hass, panelInfo);
+      return getPanelTitle(this.hass.localize, panelInfo);
     }
     const dashboard = this._dashboards?.find((dash) => dash.url_path === value);
     if (dashboard) {

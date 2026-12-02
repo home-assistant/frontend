@@ -244,7 +244,7 @@ export class ConditionEvaluatorController implements ReactiveController {
             return;
           }
           if (message.error !== undefined) {
-            this._serverResults[subtree.id] = false;
+            this._serverResults[subtree.id] = undefined;
             this._subtreeErrors[subtree.id] =
               typeof message.error === "string"
                 ? message.error
@@ -265,7 +265,7 @@ export class ConditionEvaluatorController implements ReactiveController {
         if (generation !== this._generation) {
           return;
         }
-        this._serverResults[subtree.id] = false;
+        this._serverResults[subtree.id] = undefined;
         this._subtreeErrors[subtree.id] =
           getWsErrorMessage(err) ?? hass.localize("ui.common.unknown_error");
         this._recompute();
@@ -299,18 +299,19 @@ export class ConditionEvaluatorController implements ReactiveController {
       }
     };
 
+    // A failed subtree stays unknown, so it only hides the card when the
+    // result depends on it (a true `or` sibling still wins).
+    const value = this._split.evaluate(clientEvaluator, this._serverResults);
     const error = firstDefined(this._subtreeErrors);
-    // Don't treat a server error as `false` that a client `not` would invert.
-    if (error !== undefined) {
+    if (value === undefined && error !== undefined) {
       this._setResult("hidden", error);
       return;
     }
 
-    const value = this._split.evaluate(clientEvaluator, this._serverResults);
     const result: ConditionEvaluation =
       value === undefined ? "unknown" : value ? "visible" : "hidden";
 
-    this._setResult(result, firstDefined(this._subtreeTemplateErrors));
+    this._setResult(result, error ?? firstDefined(this._subtreeTemplateErrors));
   }
 
   private _setResult(

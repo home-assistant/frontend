@@ -78,6 +78,8 @@ export interface IntegrationManifest {
   )[];
   homekit?: { models?: string[] };
   integration_type?: IntegrationType;
+  // Categories like `energy` or subcategories like `energy.ev_charging`
+  categories?: string[];
   loggers?: string[];
   quality_scale?:
     | "bronze"
@@ -196,8 +198,8 @@ export const fetchIntegrationManifest = (
     .callWS<IntegrationManifest>({ type: "manifest/get", integration })
     .then(sanitizeManifest);
 
-export const fetchIntegrationSetups = (hass: HomeAssistant) =>
-  hass.callWS<IntegrationSetup[]>({ type: "integration/setup_info" });
+export const fetchIntegrationSetups = (callWS: HomeAssistant["callWS"]) =>
+  callWS<IntegrationSetup[]>({ type: "integration/setup_info" });
 
 export const fetchIntegrationLogInfo = (conn) =>
   conn.sendMessagePromise({

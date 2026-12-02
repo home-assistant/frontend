@@ -220,6 +220,14 @@ export interface EnergyGasGraphCardConfig extends EnergyCardConfig {
   combine_sources?: boolean;
 }
 
+export interface GasSankeyCardConfig extends EnergyCardSankeyConfig {
+  type: "gas-sankey";
+}
+
+export interface GasFlowSankeyCardConfig extends EnergyCardSankeyConfig {
+  type: "gas-flow-sankey";
+}
+
 export interface EnergyWaterGraphCardConfig extends EnergyCardConfig {
   type: "energy-water-graph";
   combine_sources?: boolean;
@@ -233,10 +241,17 @@ export interface EnergyDevicesGraphCardConfig extends EnergyCardConfig {
   expand_legend?: boolean;
 }
 
-export interface EnergyDevicesDetailGraphCardConfig extends EnergyCardConfig {
-  type: "energy-devices-detail-graph";
+export interface EnergyCardDevicesDetailGraphConfig extends EnergyCardConfig {
   max_devices?: number;
   expand_legend?: boolean;
+}
+
+export interface EnergyDevicesDetailGraphCardConfig extends EnergyCardDevicesDetailGraphConfig {
+  type: "energy-devices-detail-graph";
+}
+
+export interface GasDevicesDetailGraphCardConfig extends EnergyCardDevicesDetailGraphConfig {
+  type: "gas-devices-detail-graph";
 }
 
 export interface EnergySourcesTableCardConfig extends EnergyCardConfig {
@@ -293,7 +308,9 @@ export type SankeyCardConfig =
   | EnergySankeyCardConfig
   | PowerSankeyCardConfig
   | WaterSankeyCardConfig
-  | WaterFlowSankeyCardConfig;
+  | WaterFlowSankeyCardConfig
+  | GasSankeyCardConfig
+  | GasFlowSankeyCardConfig;
 
 export interface EntityFilterCardConfig extends LovelaceCardConfig {
   type: "entity-filter";
@@ -682,6 +699,13 @@ export interface TodoListCardConfig extends LovelaceCardConfig {
   };
 }
 
+export interface TimerListCardConfig extends LovelaceCardConfig {
+  title?: string;
+  theme?: string;
+  entity?: string;
+  hide_create?: boolean;
+}
+
 export interface StackCardConfig extends LovelaceCardConfig {
   cards: LovelaceCardConfig[];
   title?: string;
@@ -798,6 +822,7 @@ export interface DistributionCardConfig extends LovelaceCardConfig {
   type: "distribution";
   title?: string;
   entities: (string | DistributionEntityConfig)[];
+  expand_legend?: boolean;
 }
 
 export interface DiscoveredDevicesCardConfig extends LovelaceCardConfig {

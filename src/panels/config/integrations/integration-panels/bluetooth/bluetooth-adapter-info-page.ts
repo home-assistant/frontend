@@ -16,12 +16,14 @@ import "../../../../../components/item/ha-list-item-base";
 import "../../../../../components/item/ha-list-item-button";
 import "../../../../../components/list/ha-list-base";
 import type {
+  BluetoothAdapterDevice,
   BluetoothAllocationsData,
   BluetoothScannerState,
   BluetoothScannersDetails,
   HaScannerType,
 } from "../../../../../data/bluetooth";
 import {
+  getBluetoothAdapters,
   isScannerStateMismatch,
   subscribeBluetoothConnectionAllocations,
   subscribeBluetoothScannerState,
@@ -33,6 +35,7 @@ import {
   getConfigEntries,
 } from "../../../../../data/config_entries";
 import type { DeviceRegistryEntry } from "../../../../../data/device/device_registry";
+import { domainToName } from "../../../../../data/integration";
 import { showOptionsFlowDialog } from "../../../../../dialogs/config-flow/show-dialog-options-flow";
 import { showAlertDialog } from "../../../../../dialogs/generic/show-dialog-box";
 import "../../../../../layouts/hass-subpage";
@@ -50,6 +53,10 @@ export class BluetoothAdapterInfoPage extends LitElement {
   @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
 
   @state() private _configEntries: ConfigEntry[] = [];
+
+  // Config entries of the integrations that provide remote scanners
+  // (for example ESPHome Bluetooth proxies), keyed by entry ID.
+  @state() private _sourceConfigEntries: Record<string, ConfigEntry> = {};
 
   @state() private _connectionAllocationData: BluetoothAllocationsData[] = [];
 
@@ -74,9 +81,45 @@ export class BluetoothAdapterInfoPage extends LitElement {
   }
 
   private async _loadConfigEntries(): Promise<void> {
-    this._configEntries = await getConfigEntries(this.hass, {
-      domain: "bluetooth",
-    });
+    const configEntries = await getConfigEntries(this.hass);
+    const bluetoothEntries: ConfigEntry[] = [];
+    const sourceEntries: Record<string, ConfigEntry> = {};
+    for (const configEntry of configEntries) {
+      if (configEntry.domain === "bluetooth") {
+        bluetoothEntries.push(configEntry);
+      } else {
+        sourceEntries[configEntry.entry_id] = configEntry;
+      }
+    }
+    this._configEntries = bluetoothEntries;
+    this._sourceConfigEntries = sourceEntries;
+  }
+
+  /**
+   * Remote scanners (such as ESPHome Bluetooth proxies) are configured by the
+   * integration that provides them. The Bluetooth integration creates its own
+   * device for a remote scanner, linked through `via_device_id` to the device
+   * of the integration that provides it, so look there for that
+   * integration's config entry.
+   */
+  private _getSourceConfigEntry(
+    device: DeviceRegistryEntry
+  ): ConfigEntry | undefined {
+    const sourceDevice = device.via_device_id
+      ? this.hass.devices[device.via_device_id]
+      : undefined;
+    if (!sourceDevice) {
+      return undefined;
+    }
+    if (
+      sourceDevice.primary_config_entry &&
+      sourceDevice.primary_config_entry in this._sourceConfigEntries
+    ) {
+      return this._sourceConfigEntries[sourceDevice.primary_config_entry];
+    }
+    return sourceDevice.config_entries
+      .map((id) => this._sourceConfigEntries[id])
+      .find((e) => e !== undefined);
   }
 
   private async _subscribeBluetoothConnectionAllocations(): Promise<void> {
@@ -135,52 +178,11 @@ export class BluetoothAdapterInfoPage extends LitElement {
     }
   }
 
-  private _getBluetoothDevices = memoizeOne(
-    (devices: HomeAssistant["devices"], configEntries: ConfigEntry[]) => {
-      const entryMap = new Map(configEntries.map((e) => [e.entry_id, e]));
-
-      const enabledDevices: {
-        device: DeviceRegistryEntry;
-        entry: ConfigEntry;
-      }[] = [];
-      const disabledDevices: {
-        device: DeviceRegistryEntry;
-        entry: ConfigEntry;
-      }[] = [];
-      const matchedEntryIds = new Set<string>();
-
-      for (const device of Object.values(devices)) {
-        const btConnection = device.connections.find(
-          (c) => c[0] === "bluetooth"
-        );
-        if (!btConnection) {
-          continue;
-        }
-        const entry = device.config_entries
-          .map((id) => entryMap.get(id))
-          .find((e) => e !== undefined);
-        if (!entry) {
-          continue;
-        }
-        matchedEntryIds.add(entry.entry_id);
-        if (entry.disabled_by !== null) {
-          disabledDevices.push({ device, entry });
-        } else {
-          enabledDevices.push({ device, entry });
-        }
-      }
-
-      const disabledEntriesWithoutDevice = configEntries.filter(
-        (e) => e.disabled_by !== null && !matchedEntryIds.has(e.entry_id)
-      );
-
-      return { enabledDevices, disabledDevices, disabledEntriesWithoutDevice };
-    }
-  );
+  private _getBluetoothAdapters = memoizeOne(getBluetoothAdapters);
 
   protected render(): TemplateResult {
     const { enabledDevices, disabledDevices, disabledEntriesWithoutDevice } =
-      this._getBluetoothDevices(this.hass.devices, this._configEntries);
+      this._getBluetoothAdapters(this.hass.devices, this._configEntries);
 
     return html`
       <hass-subpage
@@ -260,9 +262,7 @@ export class BluetoothAdapterInfoPage extends LitElement {
     `;
   }
 
-  private _renderAdaptersList(
-    devices: { device: DeviceRegistryEntry; entry: ConfigEntry }[]
-  ) {
+  private _renderAdaptersList(devices: BluetoothAdapterDevice[]) {
     if (devices.length === 0) {
       return html`<ha-list-item-base>
         <div slot="headline">
@@ -289,6 +289,10 @@ export class BluetoothAdapterInfoPage extends LitElement {
       const scannerType: HaScannerType =
         scannerDetails?.scanner_type ?? "unknown";
       const isRemoteScanner = scannerType === "remote";
+      // Remote scanners are configured through the integration providing them.
+      const optionsEntry = isRemoteScanner
+        ? this._getSourceConfigEntry(device)
+        : entry;
       const hasMismatch = scannerState && isScannerStateMismatch(scannerState);
 
       const allocations = scannerDetails
@@ -323,16 +327,30 @@ export class BluetoothAdapterInfoPage extends LitElement {
           <div slot="headline">${deviceName}</div>
           <div slot="supporting-text">${supportingParts.join(" · ")}</div>
           ${
-            !isRemoteScanner
+            optionsEntry &&
+            (!isRemoteScanner ||
+              (optionsEntry.supports_options && !optionsEntry.disabled_by))
               ? html`<ha-icon-button
                   slot="end"
                   .path=${mdiCogOutline}
-                  .entry=${entry}
+                  .entry=${optionsEntry}
                   @click=${this._openOptionFlow}
                   @keydown=${stopKeydownEnterSpacePropagation}
-                  .label=${this.hass.localize(
-                    "ui.panel.config.bluetooth.option_flow"
-                  )}
+                  .label=${
+                    isRemoteScanner
+                      ? this.hass.localize(
+                          "ui.panel.config.bluetooth.source_option_flow",
+                          {
+                            integration: domainToName(
+                              this.hass.localize,
+                              optionsEntry.domain
+                            ),
+                          }
+                        )
+                      : this.hass.localize(
+                          "ui.panel.config.bluetooth.option_flow"
+                        )
+                  }
                 ></ha-icon-button>`
               : nothing
           }

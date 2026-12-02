@@ -1,3 +1,7 @@
+packages:
+  - "."
+  - "packages/*"
+
 savePrefix: ""
 autoInstallPeers: false
 
@@ -14,11 +18,14 @@ trustPolicyExclude:
   - semver@6.3.1
   # Pre-release published without provenance, used by workbox-build
   - "@trickfilm400/rollup-plugin-off-main-thread@3.0.0-pre1"
+  # Published without the trusted-publisher record; provenance still from vvo/tzdb release.yml
+  - "@vvo/tzdb@6.208.0"
 
 # Dependency build scripts are denied unless listed here with true
 allowBuilds:
   "@tsparticles/engine": false
   core-js: false
+  rs-module-lexer: false
   unrs-resolver: false
 
 overrides:
@@ -29,7 +36,6 @@ overrides:
   tslib: 2.9.1
 
 patchedDependencies:
-  "@material/mwc-list@0.27.0": patches/@material__mwc-list@0.27.0.patch
   echarts@6.1.0: patches/echarts@6.1.0.patch
   sortablejs@1.15.7: patches/sortablejs@1.15.7.patch
   tinykeys@4.0.1: patches/tinykeys@4.0.1.patch
