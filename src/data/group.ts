@@ -77,6 +77,10 @@ export const filterGroupsWithListedMembers = (
 ): string[] => {
   const listed = new Set(entityIds);
   const hasListedDescendant = (groupId: string): boolean => {
+    const groupObj = states[groupId];
+    if (!groupObj || !computeGroupMemberIds(groupObj)) {
+      return false;
+    }
     const seen = new Set([groupId]);
     const queue = [groupId];
     while (queue.length) {

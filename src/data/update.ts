@@ -5,9 +5,11 @@ import type {
   HassEvent,
 } from "home-assistant-js-websocket";
 import { html } from "lit";
+import memoizeOne from "memoize-one";
 import { BINARY_STATE_OFF, BINARY_STATE_ON } from "../common/const";
 import { computeDomain } from "../common/entity/compute_domain";
 import { computeStateDomain } from "../common/entity/compute_state_domain";
+import { getEntityIds } from "../common/entity/get_entity_ids";
 import { supportsFeature } from "../common/entity/supports-feature";
 import { formatNumber } from "../common/number/format_number";
 import { caseInsensitiveStringCompare } from "../common/string/compare";
@@ -230,6 +232,15 @@ export const filterUpdateEntities = (
       language
     );
   });
+
+const findUpdateEntityIds = memoizeOne((entityIds: string[]) =>
+  entityIds.filter((entityId) => computeDomain(entityId) === "update")
+);
+
+export const countInstallableUpdates = (states: HassEntities): number =>
+  findUpdateEntityIds(getEntityIds(states)).filter((entityId) =>
+    updateCanInstall(states[entityId] as UpdateEntity)
+  ).length;
 
 export const filterUpdateEntitiesParameterized = (
   entities: HassEntities,

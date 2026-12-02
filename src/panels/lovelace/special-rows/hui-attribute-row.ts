@@ -55,7 +55,7 @@ class HuiAttributeRow extends LitElement implements LovelaceRow {
     }
 
     return html`
-      <hui-generic-entity-row .hass=${this.hass} .config=${this._config}>
+      <hui-generic-entity-row .stateObj=${stateObj} .config=${this._config}>
         ${this._config.prefix}
         ${
           this._config.time_format && checkValidDate(date)

@@ -849,6 +849,9 @@ export class MapLibreMapEngine implements MapEngine {
     if (!interactive) {
       // Leaflet lets input through non-interactive markers; MapLibre does not
       element.style.pointerEvents = "none";
+    } else {
+      // Leaflet points at what takes a click; MapLibre leaves the map's grab
+      element.style.cursor = "pointer";
     }
     setMarkerAccessibility(element, options.title, focusable);
     element.style.zIndex = options.raised ? "1" : "";
@@ -1046,6 +1049,8 @@ export class MapLibreMapEngine implements MapEngine {
     setMarkerAccessibility(centerEl, options.title, !!options.onClick);
     if (options.moveable) {
       centerEl.style.cursor = "move";
+    } else if (options.onClick) {
+      centerEl.style.cursor = "pointer";
     }
     this._placedElements.add(centerEl);
     const centerMarker = new maplibre.Marker({
@@ -1650,6 +1655,7 @@ export class MapLibreMapEngine implements MapEngine {
         this._hideEmerging(members);
       };
       setMarkerAccessibility(icon.element, this._groupTitle(group), true);
+      icon.element.style.cursor = "pointer";
       icon.element.addEventListener("click", (ev) => {
         ev.stopPropagation();
         zoomToMembers();

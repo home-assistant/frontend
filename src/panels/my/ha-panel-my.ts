@@ -52,6 +52,7 @@ const marketplaceTableParams = {
   status: "string?",
   source: "string?",
   integration_category: "string?",
+  connectivity: "string?",
   sort: "string?",
   direction: "string?",
   group: "string?",

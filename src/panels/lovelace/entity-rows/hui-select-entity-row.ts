@@ -70,7 +70,7 @@ class HuiSelectEntityRow extends LitElement implements LovelaceRow {
 
     return html`
       <hui-generic-entity-row
-        .hass=${this.hass}
+        .stateObj=${stateObj}
         .config=${this._config}
         hide-name
       >

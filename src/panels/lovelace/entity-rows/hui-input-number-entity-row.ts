@@ -74,7 +74,7 @@ class HuiInputNumberEntityRow extends LitElement implements LovelaceRow {
     const name = this.hass.formatEntityName(stateObj, this._config.name);
 
     return html`
-      <hui-generic-entity-row .hass=${this.hass} .config=${this._config}>
+      <hui-generic-entity-row .stateObj=${stateObj} .config=${this._config}>
         ${
           stateObj.attributes.mode === "slider"
             ? html`

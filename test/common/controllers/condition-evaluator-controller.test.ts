@@ -173,7 +173,7 @@ describe("ConditionEvaluatorController", () => {
       cond({
         condition: "not",
         conditions: [
-          { condition: "user", users: ["other"] },
+          { condition: "user", users: ["user1"] },
           { condition: "template", value_template: "{{ broken" },
         ],
       }),
@@ -182,6 +182,27 @@ describe("ConditionEvaluatorController", () => {
     subs[0].push({ error: { code: "invalid_format", message: "bad" } });
     expect(controller.result).toBe("hidden");
     expect(controller.error).toBe("bad");
+  });
+
+  it("shows when an or matches despite a subscription error in another branch", async () => {
+    const { controller } = await setup([
+      cond({
+        condition: "or",
+        conditions: [
+          { condition: "user", users: ["user1"] },
+          {
+            condition: "or",
+            conditions: [
+              { condition: "state", entity: "person.a", state: "home" },
+              { condition: "state", entity: "sensor.missing", state: "on" },
+            ],
+          },
+        ],
+      }),
+    ]);
+    expect(subs).toHaveLength(1);
+    subs[0].push({ error: "In 'or': unknown entity sensor.missing" });
+    expect(controller.result).toBe("visible");
   });
 
   it("surfaces template errors without overriding the result", async () => {

@@ -18,6 +18,8 @@ trustPolicyExclude:
   - semver@6.3.1
   # Pre-release published without provenance, used by workbox-build
   - "@trickfilm400/rollup-plugin-off-main-thread@3.0.0-pre1"
+  # Published without the trusted-publisher record; provenance still from vvo/tzdb release.yml
+  - "@vvo/tzdb@6.208.0"
 
 # Dependency build scripts are denied unless listed here with true
 allowBuilds:
