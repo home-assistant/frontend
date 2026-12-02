@@ -55,6 +55,32 @@ export interface SizedViewTransform extends ViewTransform {
   height: number;
 }
 
+/** How large the nodes are drawn at a scale of the view */
+export interface NodeSizeStart {
+  viewScale: number;
+  /** Times their symbol size */
+  size: number;
+}
+
+/**
+ * The size of the nodes while the view scale moves to its end: from where
+ * they started to their size at the end, as far as the view is along its way
+ */
+export const nodeSizeAlong = (
+  start: NodeSizeStart,
+  viewScale: number,
+  endScale: number,
+  endSize: number
+): number => {
+  const range = endScale - start.viewScale;
+  // A view that does not zoom gives no way to follow
+  const progress =
+    Math.abs(range) < 1e-9
+      ? 1
+      : Math.min(Math.max((viewScale - start.viewScale) / range, 0), 1);
+  return start.size + (endSize - start.size) * progress;
+};
+
 export const SELECTED_NODE_MAX_ZOOM = 2;
 
 // Keeps neighbors clear of the search field, buttons and legend

@@ -8,6 +8,7 @@ import {
   labelReach,
   layoutBounds,
   layoutRoam,
+  nodeSizeAlong,
   roamSource,
   selectedNodeRoam,
   TREE_LABEL_ROOM,
@@ -33,6 +34,29 @@ describe("roamSource", () => {
     const [x, y] = roamSource(roam, { x: 400, y: 250 });
     expect(applyRoamX(x, roam)).toBeCloseTo(400);
     expect(applyRoamY(y, roam)).toBeCloseTo(250);
+  });
+});
+
+describe("nodeSizeAlong", () => {
+  const start = { viewScale: 1, size: 1 };
+
+  it("goes from the start size to the end size along with the view", () => {
+    expect(nodeSizeAlong(start, 1, 3, 2)).toBe(1);
+    expect(nodeSizeAlong(start, 2, 3, 2)).toBe(1.5);
+    expect(nodeSizeAlong(start, 3, 3, 2)).toBe(2);
+  });
+
+  it("follows a view that zooms out", () => {
+    expect(nodeSizeAlong({ viewScale: 2, size: 1 }, 1.5, 1, 1.4)).toBe(1.2);
+  });
+
+  it("stays between the start and the end when the view overshoots", () => {
+    expect(nodeSizeAlong(start, 4, 3, 2)).toBe(2);
+    expect(nodeSizeAlong(start, 0.5, 3, 2)).toBe(1);
+  });
+
+  it("is the end size when the view does not zoom", () => {
+    expect(nodeSizeAlong(start, 1, 1, 1.3)).toBe(1.3);
   });
 });
 
