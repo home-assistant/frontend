@@ -1395,9 +1395,10 @@
         "reset_zoom": "Reset zoom",
         "zoom_hint": "Use {modifier} + scroll to zoom",
         "connecting": "Connecting",
-        "stream_info": "Streaming with {type}. Show connection details",
-        "stream_info_connecting": "Connecting to the camera. Show connection details",
-        "stream_info_upgrading": "Streaming with {type}, connecting with {upgrading} in the background. Show connection details"
+        "live": "Live",
+        "unavailable": "[%key:state::default::unavailable%]",
+        "disconnected": "Disconnected",
+        "show_details": "Show connection details"
       },
       "web-rtc-player": {
         "not_supported": "WebRTC is not supported in this browser.",
@@ -2017,6 +2018,7 @@
         "logbook": "Activity",
         "device_info": "[%key:ui::panel::config::devices::device_info_heading%]",
         "service_info": "[%key:ui::panel::config::devices::service_info_heading%]",
+        "directions": "[%key:ui::panel::lovelace::cards::map::overview::directions%]",
         "last_changed": "Last changed",
         "last_updated": "Last updated",
         "show_more": "Show more",
@@ -2425,7 +2427,7 @@
       },
       "recreate_entity_ids": {
         "confirm_rename_title": "Are you sure you want to recreate your entity IDs?",
-        "confirm_rename_warning": "This will not change any configuration (like automations, scripts, scenes, dashboards) that is currently using these entities! You will have to manually edit them yourself to use the new entity IDs!",
+        "confirm_rename_warning": "This will not update any configuration (like automations, scripts, scenes, dashboards) that is currently using these entities! You will have to manually edit them yourself to use the new entity IDs!",
         "will_rename": "{count} {count, plural,\n  one {entity ID}\n  other {entity IDs}\n} will be renamed",
         "new": "New",
         "old": "Old",
@@ -2862,6 +2864,11 @@
         "intro": "Home Assistant starts with the connection that works most reliably and switches to a faster one as soon as it is ready.",
         "still_images_only": "This camera has no video stream, so it shows a series of still images.",
         "fallback_in_use": "The video streams of this camera could not be started, so still images are shown instead.",
+        "unavailable": "The camera is unavailable, so no stream can start. It connects again as soon as the camera is back.",
+        "disconnected": {
+          "home_assistant": "The connection to Home Assistant was lost, so the stream stopped. It starts again as soon as Home Assistant is reachable.",
+          "stream_failed": "WebRTC could not connect, and this camera has no other stream to fall back to. The player shows what went wrong."
+        },
         "in_use": "In use",
         "connecting": "Connecting",
         "not_supported_count": "Not supported by this camera ({count})",
@@ -4806,6 +4813,8 @@
             "add": "Add",
             "dismiss": "Dismiss",
             "dismiss_failed": "Couldn't dismiss this meter",
+            "dismiss_all": "Dismiss all",
+            "dismiss_all_failed": "Couldn't dismiss these meters",
             "show_dismissed": "Show dismissed meters ({count})",
             "hide_dismissed": "Hide dismissed meters",
             "dismissed": "Dismissed",
@@ -5146,6 +5155,35 @@
               "gas_sensor_needed": "To track this device, you need a gas sensor.",
               "flow_rate_no_volume": "[%key:ui::panel::config::energy::gas::dialog::flow_rate_no_volume%]",
               "flow_rate_energy_sources": "[%key:ui::panel::config::energy::gas::dialog::flow_rate_energy_sources%]"
+            }
+          },
+          "fixed_costs": {
+            "title": "Fixed costs",
+            "sub": "Track costs that don't depend on how much you use, like a standing charge. Each one is added at the start of its period.",
+            "add_fixed_cost": "Add fixed cost",
+            "delete_fixed_cost": "Delete fixed cost",
+            "delete_confirm_title": "Delete fixed cost?",
+            "delete_confirm_text": "{name} will be permanently deleted.",
+            "amount_per_period": {
+              "day": "{amount} per day",
+              "month": "{amount} per month",
+              "year": "{amount} per year"
+            },
+            "dialog": {
+              "header": "Configure fixed cost",
+              "name": "[%key:ui::common::name%]",
+              "amount_type": "Amount",
+              "amount_number": "Use a fixed amount",
+              "amount_entity": "Use an entity with the current amount",
+              "amount_number_label": "Fixed amount",
+              "amount_number_helper": "Use a negative amount for a rebate or credit.",
+              "amount_entity_label": "Entity with the current amount",
+              "amount_entity_helper": "The state of this entity is the amount for each period. Its unit must be `{currency}` or `{currency}/{period}`.",
+              "period": "Period",
+              "period_day": "Every day",
+              "period_month": "Every month",
+              "period_year": "Every year",
+              "period_helper": "The amount is added at the start of each period, for example at midnight for a daily cost or on the first of the month for a monthly cost."
             }
           },
           "integral": {
@@ -5802,6 +5840,7 @@
             "expose_new_entities_info": "Should new entities be exposed? Exposes supported devices that are not classified as security devices."
           },
           "satellite_wizard": {
+            "title": "Voice satellite setup",
             "skip": "Skip",
             "not_available": "Your voice assistant is not available.",
             "update": {
@@ -7137,6 +7176,9 @@
             "community_forums": "View blueprints on the community forums",
             "url": "Blueprint address",
             "raw_blueprint": "Blueprint content",
+            "raw_blueprint_description": "Check the code before you import it.",
+            "view_raw_blueprint": "View",
+            "view_raw_blueprint_label": "View blueprint content",
             "importing": "Loading blueprint…",
             "import_btn": "Preview",
             "saving": "Importing blueprint…",
@@ -7366,7 +7408,6 @@
           "description_features": "Access your system away from home. Control your home with Google Home and Alexa.",
           "login": {
             "title": "Home Assistant Link login",
-            "landing_title": "[%key:ui::panel::config::cloud::account::onboarding::ha_cloud_title%]",
             "hero_title": "Tools for your home, support for the Open Home",
             "hero_lead": "The easy, secure, and private way to get more out of Home Assistant, and the simplest way to fund its development.",
             "trial_note": "Try free for a month. No payment information required up front.",
@@ -7618,7 +7659,6 @@
             },
             "remote": {
               "title": "Remote access",
-              "card_title": "Remote connection",
               "connected": "Connected",
               "not_connected": "Not connected",
               "reconnecting": "Not connected. Trying to reconnect.",
@@ -8129,6 +8169,7 @@
           "description": "Manage integrations with services or devices",
           "integration": "integration",
           "discovered": "Discovered",
+          "discovered_devices": "{count} {count, plural,\n one {device}\n other {devices}\n}",
           "manage_discovered": "Manage discovered devices",
           "manage_discovered_description": "Ignore or configure previously discovered devices",
           "disabled": "Disabled",
@@ -8268,6 +8309,7 @@
             "delete": "Delete",
             "delete_confirm_title": "Delete {title}?",
             "delete_confirm_text": "Its devices and entities will be permanently deleted.",
+            "delete_confirm_dependents": "{integrations} {count, plural,\n  one {depends on {name} and may stop working.}\n  other {depend on {name} and may stop working.}\n}",
             "enable_debug_logging": "Enable debug logging",
             "reconfigure": "Reconfigure",
             "reload": "Reload",
@@ -10693,7 +10735,8 @@
               "over_reported_consumption": "Over-reported consumption",
               "untracked": "untracked",
               "other": "Other",
-              "other_devices": "{count, plural, one {# other device} other {# other devices}}"
+              "other_devices": "{count, plural, one {# other device} other {# other devices}}",
+              "total_consumed": "[%key:ui::panel::lovelace::cards::energy::energy_gas_graph::total_consumed%]"
             },
             "carbon_consumed_gauge": {
               "card_indicates_energy_used": "This card indicates how much of the electricity consumed by your home was generated using non-fossil fuels like solar, wind, and nuclear. The higher, the better!",
@@ -11630,6 +11673,10 @@
             "water-flow-sankey": {
               "name": "Water flow Sankey graph",
               "description": "This card shows the real-time flow of water in your home."
+            },
+            "gas-devices-detail-graph": {
+              "name": "Device gas detail graph",
+              "description": "This card shows gas usage per device over time."
             },
             "gas-sankey": {
               "name": "Gas Sankey graph",
@@ -13623,6 +13670,7 @@
           "type": "Type",
           "source": "Source",
           "integration_categories": "Categories",
+          "connectivity": "Connectivity",
           "last_updated": "Activity",
           "actions": "Actions"
         },
@@ -13638,7 +13686,8 @@
           "status": "Status",
           "type": "Type",
           "source": "Source",
-          "integration_category": "Category"
+          "integration_category": "Category",
+          "connectivity": "Connectivity"
         },
         "dialog_custom_repositories": {
           "title": "Add from a GitHub link",

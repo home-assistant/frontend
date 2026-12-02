@@ -387,7 +387,7 @@ class HuiPictureGlanceCard extends LitElement implements LovelaceCard {
     }
     ha-icon-button {
       --ha-icon-button-size: 40px;
-      --disabled-text-color: currentColor;
+      --ha-color-on-disabled-quiet: currentColor;
       color: var(--ha-picture-icon-button-color, #a9a9a9);
     }
     ha-icon-button.state-on {

@@ -212,6 +212,10 @@ export const energyCards: Card[] = [
     showElement: false,
   },
   {
+    type: "gas-devices-detail-graph",
+    showElement: false,
+  },
+  {
     type: "gas-sankey",
     showElement: false,
   },

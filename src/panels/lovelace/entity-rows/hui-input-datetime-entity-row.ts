@@ -50,7 +50,7 @@ class HuiInputDatetimeEntityRow extends LitElement implements LovelaceRow {
 
     return html`
       <hui-generic-entity-row
-        .hass=${this.hass}
+        .stateObj=${stateObj}
         .config=${this._config}
         .hideName=${
           stateObj.attributes.has_date && stateObj.attributes.has_time

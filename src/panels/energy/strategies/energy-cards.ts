@@ -260,6 +260,12 @@ export const ENERGY_CARD_CATALOG: readonly EnergyCardCatalogEntry[] = [
     "ui.panel.energy.cards.energy_sources_table_title",
     (p) => hasGasSource(p)
   ),
+  entry(
+    "gas",
+    "gas-devices-detail-graph",
+    "ui.panel.energy.cards.energy_devices_detail_graph_title",
+    (p) => hasGasDevices(p)
+  ),
   entry("gas", "gas-sankey", "ui.panel.energy.cards.gas_sankey_title", (p) =>
     hasGasDevices(p)
   ),

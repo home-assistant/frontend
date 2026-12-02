@@ -250,12 +250,15 @@ export type IconCategory =
   | "services"
   | "triggers"
   | "conditions"
-  | "integration_category";
+  | "integration_category"
+  | "integration_connectivity";
 
 export type IntegrationCategoryIcons = Record<
   string,
   { default: string; subcategory?: Record<string, { default: string }> }
 >;
+
+export type IntegrationConnectivityIcons = Record<string, { default: string }>;
 
 interface CategoryType {
   entity: PlatformIcons;
@@ -264,6 +267,7 @@ interface CategoryType {
   triggers: TriggerIcons;
   conditions: ConditionIcons;
   integration_category: IntegrationCategoryIcons;
+  integration_connectivity: IntegrationConnectivityIcons;
 }
 
 export const getHassIcons = async <T extends IconCategory>(
@@ -334,7 +338,10 @@ export const getComponentIcons = async (
 export const getCategoryIcons = async <
   T extends Exclude<
     IconCategory,
-    "entity" | "entity_component" | "integration_category"
+    | "entity"
+    | "entity_component"
+    | "integration_category"
+    | "integration_connectivity"
   >,
 >(
   connection: Connection,
@@ -772,6 +779,27 @@ export const getIntegrationCategoryIcons = async (
     return result.resources.homeassistant;
   } catch (_err) {
     integrationCategoryIcons = undefined;
+    return undefined;
+  }
+};
+
+let integrationConnectivityIcons:
+  ReturnType<typeof getHassIcons<"integration_connectivity">> | undefined;
+
+export const getIntegrationConnectivityIcons = async (
+  connection: Connection
+): Promise<IntegrationConnectivityIcons | undefined> => {
+  // Cache the request itself, so callers while it loads share it
+  integrationConnectivityIcons ??= getHassIcons(
+    connection,
+    "integration_connectivity",
+    "homeassistant"
+  );
+  try {
+    const result = await integrationConnectivityIcons;
+    return result.resources.homeassistant;
+  } catch (_err) {
+    integrationConnectivityIcons = undefined;
     return undefined;
   }
 };

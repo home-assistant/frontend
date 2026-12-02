@@ -77,7 +77,8 @@ export type TranslationCategory =
   | "services"
   | "triggers"
   | "conditions"
-  | "integration_category";
+  | "integration_category"
+  | "integration_connectivity";
 
 export const subscribeTranslationPreferences = (
   hass: HomeAssistant,

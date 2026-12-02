@@ -93,13 +93,13 @@ export class CloudRemotePref extends LitElement {
                   <ha-card
                     outlined
                     header=${this.hass.localize(
-                      "ui.panel.config.cloud.account.remote.card_title"
+                      "ui.panel.config.cloud.account.remote.title"
                     )}
                   >
                     <div class="header-actions">
                       <ha-switch
                         .accessibleLabel=${this.hass.localize(
-                          "ui.panel.config.cloud.account.remote.card_title"
+                          "ui.panel.config.cloud.account.remote.title"
                         )}
                         .checked=${remote_enabled}
                         @change=${this._toggleChanged}

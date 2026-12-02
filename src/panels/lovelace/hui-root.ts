@@ -472,7 +472,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
       typeof this._curView === "number" ? views[this._curView] : undefined;
 
     const dashboardTitle = this.panel
-      ? getPanelTitle(this.hass, this.panel)
+      ? getPanelTitle(this.hass.localize, this.panel)
       : undefined;
 
     const background = curViewConfig?.background || this.config.background;
@@ -1118,7 +1118,9 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
 
       showDashboardStrategyEditorDialog(this, {
         config: this.lovelace!.rawConfig,
-        title: this.panel ? getPanelTitle(this.hass, this.panel) : undefined,
+        title: this.panel
+          ? getPanelTitle(this.hass.localize, this.panel)
+          : undefined,
         saveConfig: this.lovelace!.saveConfig,
         takeControl: () => {
           showSaveDialog(this, {
