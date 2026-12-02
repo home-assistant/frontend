@@ -22,7 +22,6 @@ import type {
   LocalizeFunc,
   LocalizeKeys,
 } from "../../../common/translations/localize";
-import { computeRTL } from "../../../common/util/compute_rtl";
 import { copyToClipboard } from "../../../common/util/copy-clipboard";
 import "../../../components/entity/ha-entity-picker";
 import "../../../components/ha-alert";
@@ -54,6 +53,7 @@ import {
   STREAM_TYPE_HLS,
   updateCameraPrefs,
 } from "../../../data/camera";
+import { gateOpeningDirection } from "../../../data/cover";
 import type { ConfigEntry } from "../../../data/config_entries";
 import { deleteConfigEntry } from "../../../data/config_entries";
 import {
@@ -395,7 +395,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
     }
 
     if (domain === "cover") {
-      this._gateOpeningDirection = this._effectiveGateOpeningDirection;
+      this._gateOpeningDirection = gateOpeningDirection(this.entry);
     }
 
     if (domain === "device_tracker") {
@@ -1430,7 +1430,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
     }
     if (
       domain === "cover" &&
-      this._gateOpeningDirection !== this._effectiveGateOpeningDirection
+      this._gateOpeningDirection !== gateOpeningDirection(this.entry)
     ) {
       params.options_domain = domain;
       params.options = {
@@ -1746,19 +1746,6 @@ export class EntityRegistrySettingsEditor extends LitElement {
 
   private _switchAsInvertChanged(ev): void {
     this._switchAsInvert = ev.target.checked;
-  }
-
-  // Unset follows the drawing's default, which opens in the reading direction.
-  private get _effectiveGateOpeningDirection(): EntitySettingsState["gateOpeningDirection"] {
-    return (
-      this.entry.options?.cover?.opening_direction ??
-      (computeRTL(
-        this.hass.language,
-        this.hass.translationMetadata.translations
-      )
-        ? "right"
-        : "left")
-    );
   }
 
   private _gateOpeningDirectionChanged(

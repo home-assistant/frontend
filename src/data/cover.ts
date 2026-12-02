@@ -4,6 +4,10 @@ import type {
 } from "home-assistant-js-websocket";
 import { supportsFeature } from "../common/entity/supports-feature";
 import { UNAVAILABLE, UNKNOWN } from "./entity/entity";
+import type {
+  CoverEntityOptions,
+  ExtEntityRegistryEntry,
+} from "./entity/entity_registry";
 import { CoverEntityFeature } from "./feature/cover_entity_feature";
 
 export { CoverEntityFeature };
@@ -41,6 +45,12 @@ export const coverSupportsTiltPosition = (stateObj: CoverEntity) =>
 
 export const coverSupportsAnyPosition = (stateObj: CoverEntity) =>
   coverSupportsPosition(stateObj) || coverSupportsTiltPosition(stateObj);
+
+/** Side a sliding gate opens to: the one picked in its settings, or right. */
+export const gateOpeningDirection = (
+  entry: ExtEntityRegistryEntry | null | undefined
+): NonNullable<CoverEntityOptions["opening_direction"]> =>
+  entry?.options?.cover?.opening_direction ?? "right";
 
 export const coverSupportsSetValue = (
   stateObj: CoverEntity,
