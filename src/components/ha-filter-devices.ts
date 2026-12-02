@@ -5,7 +5,6 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { createRef, ref } from "lit/directives/ref";
 import memoizeOne from "memoize-one";
-import { computeDomain } from "../common/entity/compute_domain";
 import { consume } from "../common/decorators/consume";
 import { transform } from "../common/decorators/transform";
 import {
@@ -17,10 +16,8 @@ import { computeDeviceNameDisplay } from "../common/entity/compute_device_name";
 import { stringCompare } from "../common/string/compare";
 import type { LocalizeFunc } from "../common/translations/localize";
 import { deepEqual } from "../common/util/deep-equal";
-import { mapWithConcurrency } from "../common/util/map-with-concurrency";
 import {
   apiContext,
-  connectionContext,
   devicesContext,
   fullEntitiesContext,
   internationalizationContext,
@@ -34,7 +31,7 @@ import {
   sameListFilterValue,
 } from "../data/data_table_filters";
 import type { RelatedResult } from "../data/search";
-import { findRelated, RELATED_SEARCH_CONCURRENCY } from "../data/search";
+import { findRelated } from "../data/search";
 import "./ha-expansion-panel";
 import "./input/ha-input-search";
 import type { HaInputSearch } from "./input/ha-input-search";
@@ -45,12 +42,6 @@ import type { HaListVirtualizedItem } from "./list/ha-list-virtualized";
 
 interface HaFilterDevicesItem extends HaListVirtualizedItem {
   name: string;
-}
-
-interface DeviceLinks {
-  deviceIds: string[];
-  /** The device of each entity that has one, by entity id */
-  entityDevices: Record<string, string>;
 }
 
 @customElement("ha-filter-devices")
@@ -70,10 +61,10 @@ export class HaFilterDevices extends LitElement {
   @state()
   private _entities?: ContextType<typeof fullEntitiesContext>;
 
-  // The latest states, which the lookup of the items without a device reads
+  // The latest states, which the lookup of the entities without a device reads
   private _states?: ContextType<typeof statesContext>;
 
-  // Only a state being added or removed can change the items without a
+  // Only a state being added or removed can change the entities without a
   // device, so plain state updates keep the previous set and don't rerender.
   // Without "No device" nothing needs the set, so state updates skip it.
   @state()
@@ -81,7 +72,7 @@ export class HaFilterDevices extends LitElement {
   @transform<ContextType<typeof statesContext>, Set<string>>({
     transformer: function (this: HaFilterDevices, states) {
       this._states = states;
-      if (!states || !listFilterValue(this.value)?.none) {
+      if (!states || !this._listValue?.none) {
         return undefined;
       }
       const ids = new Set(Object.keys(states));
@@ -91,15 +82,6 @@ export class HaFilterDevices extends LitElement {
     watch: ["value"],
   })
   private _stateIds?: Set<string>;
-
-  // Home Assistant may have restarted with edited items while the connection
-  // was down, which nothing else here tells
-  @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<ContextType<typeof connectionContext>, boolean>({
-    transformer: ({ connected }) => connected,
-  })
-  private _connected?: boolean;
 
   // A plain list of device ids is still accepted from stored filters
   @property({ attribute: false }) public value?: ListFilterValue | string[];
@@ -124,55 +106,28 @@ export class HaFilterDevices extends LitElement {
 
   private _relatedRequestId = 0;
 
-  // The last lookup of the automations, scripts or scenes without a device,
-  // reused while nothing it depends on changed, such as when only the
-  // selection changes
-  private _withoutDevice?: {
-    type: keyof RelatedResult;
-    includeDisabledEntities: boolean;
-    itemIds: string[];
-    links: DeviceLinks;
-    items: Promise<string[]>;
-    controller: AbortController;
-  };
-
   public connectedCallback() {
     super.connectedCallback();
     // The config pages are cached, so an item may have been edited while this
     // filter was not on screen
-    this._dropWithoutDevice();
-    if (this.hasUpdated && hasFilterSelection(this.value)) {
+    if (this.hasUpdated && hasFilterSelection(this._listValue)) {
       this._findRelated();
     }
-  }
-
-  public disconnectedCallback() {
-    super.disconnectedCallback();
-    // Stop a lookup that's still running, as connectedCallback starts a new
-    // one. The newer request id makes the lookup drop its result.
-    this._relatedRequestId++;
-    this._dropWithoutDevice();
   }
 
   // Untyped, as it also checks private state
   public willUpdate(properties: PropertyValues) {
     super.willUpdate(properties);
 
-    const reconnected =
-      properties.get("_connected") === false && !!this._connected;
-    if (reconnected) {
-      this._dropWithoutDevice();
-    }
-
     if (
       (properties.has("value") &&
         !sameListFilterValue(this.value, properties.get("value"))) ||
-      // Items without a device are worked out from the registries and states
-      (listFilterValue(this.value)?.none &&
+      // Entities without a device are worked out from the registries and
+      // states
+      (this._listValue?.none &&
         (properties.has("_devicesReg") ||
           properties.has("_entities") ||
-          properties.has("_stateIds") ||
-          reconnected))
+          properties.has("_stateIds")))
     ) {
       this._findRelated();
     }
@@ -190,8 +145,21 @@ export class HaFilterDevices extends LitElement {
   // The id of the No device option, which can't be a device id
   private static readonly _noneId = "__none__";
 
-  protected render() {
+  // Only entities and helpers have "No device", which the registries tell.
+  // For automations, scripts and scenes it would take a search for each item.
+  private get _hasNone(): boolean {
+    return this.type === "entity";
+  }
+
+  // The value, without "No device" where the filter doesn't have it, like in
+  // a filter stored before
+  private get _listValue(): ListFilterValue | undefined {
     const value = listFilterValue(this.value);
+    return this._hasNone || !value?.none ? value : { ids: value.ids };
+  }
+
+  protected render() {
+    const value = this._listValue;
     const count = (value?.ids?.length || 0) + (value?.none ? 1 : 0);
     return html`
       <ha-expansion-panel
@@ -232,7 +200,8 @@ export class HaFilterDevices extends LitElement {
                   this._devicesReg,
                   this._filter || "",
                   this._i18n.localize,
-                  this._i18n.locale.language
+                  this._i18n.locale.language,
+                  this._hasNone
                 )}
                 .rowRenderer=${this._renderItem}
                 @ha-list-item-selected=${this._handleAdded}
@@ -258,7 +227,7 @@ export class HaFilterDevices extends LitElement {
         </ha-list-item-option>`;
 
   private _isSelected(id: string): boolean {
-    const value = listFilterValue(this.value);
+    const value = this._listValue;
     return id === HaFilterDevices._noneId
       ? (value?.none ?? false)
       : (value?.ids?.includes(id) ?? false);
@@ -277,12 +246,13 @@ export class HaFilterDevices extends LitElement {
       this._devicesReg,
       this._filter || "",
       this._i18n.localize,
-      this._i18n.locale.language
+      this._i18n.locale.language,
+      this._hasNone
     )[index]?.id;
     if (!id) {
       return;
     }
-    const value = listFilterValue(this.value) ?? {};
+    const value = this._listValue ?? {};
     if (id === HaFilterDevices._noneId) {
       this.value = { ...value, none: selected };
       return;
@@ -312,16 +282,21 @@ export class HaFilterDevices extends LitElement {
       devices: ContextType<typeof devicesContext>,
       filter: string,
       localize: LocalizeFunc,
-      language: string | undefined
+      language: string | undefined,
+      hasNone: boolean
     ): HaFilterDevicesItem[] => {
       const values = Object.values(devices);
-      const noDevice: HaFilterDevicesItem = {
-        id: HaFilterDevices._noneId,
-        interactive: true,
-        name: localize("ui.components.subpage-data-table.no_device"),
-      };
+      const noDevice: HaFilterDevicesItem[] = hasNone
+        ? [
+            {
+              id: HaFilterDevices._noneId,
+              interactive: true,
+              name: localize("ui.components.subpage-data-table.no_device"),
+            },
+          ]
+        : [];
       return [
-        noDevice,
+        ...noDevice,
         ...values
           .map((device) => ({
             id: device.id,
@@ -338,7 +313,7 @@ export class HaFilterDevices extends LitElement {
 
   private async _findRelated() {
     const requestId = ++this._relatedRequestId;
-    const value = listFilterValue(this.value);
+    const value = this._listValue;
 
     if (!value || !hasFilterSelection(value)) {
       fireEvent(this, "data-table-filter-changed", {
@@ -350,38 +325,27 @@ export class HaFilterDevices extends LitElement {
 
     const type = this.type;
 
-    let results: RelatedResult[];
-    let withoutDevice: string[];
-    try {
-      [results, withoutDevice] = await Promise.all([
-        type
-          ? Promise.all(
-              (value.ids ?? []).map((deviceId) =>
-                findRelated(
-                  this._api,
-                  "device",
-                  deviceId,
-                  this.includeDisabledEntities
-                )
-              )
+    const results = type
+      ? await Promise.all(
+          (value.ids ?? []).map((deviceId) =>
+            findRelated(
+              this._api,
+              "device",
+              deviceId,
+              this.includeDisabledEntities
             )
-          : [],
-        type && value.none ? this._itemsWithoutDevice(type) : [],
-      ]);
-    } catch (err) {
-      // A newer lookup took over and stopped this one
-      if (requestId !== this._relatedRequestId) {
-        return;
-      }
-      throw err;
-    }
+          )
+        )
+      : [];
 
     // The value changed while this lookup ran
     if (requestId !== this._relatedRequestId) {
       return;
     }
 
-    const items = new Set<string>(withoutDevice);
+    const items = new Set<string>(
+      value.none ? this._entitiesWithoutDevice() : []
+    );
     for (const result of results) {
       result[type!]?.forEach((item) => items.add(item));
     }
@@ -392,138 +356,23 @@ export class HaFilterDevices extends LitElement {
     });
   }
 
-  private async _itemsWithoutDevice(
-    type: keyof RelatedResult
-  ): Promise<string[]> {
-    if (type === "entity") {
-      const entities = this._entities || [];
-      const items = entities
-        .filter(
-          (entity) =>
-            (this.includeDisabledEntities || !entity.disabled_by) &&
-            !(entity.device_id && entity.device_id in this._devicesReg)
-        )
-        .map((entity) => entity.entity_id);
-      // Entities without a registry entry can't have a device
-      const registered = new Set(entities.map((entity) => entity.entity_id));
-      for (const entityId of Object.keys(this._states ?? {})) {
-        if (!registered.has(entityId)) {
-          items.push(entityId);
-        }
+  private _entitiesWithoutDevice(): string[] {
+    const entities = this._entities || [];
+    const items = entities
+      .filter(
+        (entity) =>
+          (this.includeDisabledEntities || !entity.disabled_by) &&
+          !(entity.device_id && entity.device_id in this._devicesReg)
+      )
+      .map((entity) => entity.entity_id);
+    // Entities without a registry entry can't have a device
+    const registered = new Set(entities.map((entity) => entity.entity_id));
+    for (const entityId of Object.keys(this._states ?? {})) {
+      if (!registered.has(entityId)) {
+        items.push(entityId);
       }
-      return items;
     }
-
-    // Most registry updates, like renaming an entity, don't change which
-    // devices the items use, so only search again when these links change
-    const links = this._deviceLinks(
-      this._devicesReg,
-      this._entities,
-      this.includeDisabledEntities
-    );
-    // Only items of this type count, so another entity being added or removed
-    // doesn't search them all again
-    const itemIds = this._itemIds(this._states, type);
-    const cached = this._withoutDevice;
-    if (
-      cached?.type === type &&
-      cached.includeDisabledEntities === this.includeDisabledEntities &&
-      deepEqual(cached.itemIds, itemIds) &&
-      deepEqual(cached.links, links)
-    ) {
-      return cached.items;
-    }
-
-    // Stop the lookup this one replaces from starting more searches
-    this._dropWithoutDevice();
-    const controller = new AbortController();
-    const items = this._searchItemsWithoutDevice(
-      type,
-      itemIds,
-      controller.signal
-    );
-    const lookup = {
-      type,
-      includeDisabledEntities: this.includeDisabledEntities,
-      itemIds,
-      links,
-      items,
-      controller,
-    };
-    this._withoutDevice = lookup;
-    // Look them up again next time when this lookup fails
-    items.catch(() => {
-      if (this._withoutDevice === lookup) {
-        this._withoutDevice = undefined;
-      }
-    });
     return items;
-  }
-
-  private _dropWithoutDevice() {
-    this._withoutDevice?.controller.abort();
-    this._withoutDevice = undefined;
-  }
-
-  // The ids of the items of a type, such as the automations
-  private _itemIds = memoizeOne(
-    (
-      states: ContextType<typeof statesContext> | undefined,
-      type: keyof RelatedResult
-    ) =>
-      Object.keys(states ?? {})
-        .filter((entityId) => computeDomain(entityId) === type)
-        .sort()
-  );
-
-  // The devices that exist and the device of each entity the search uses,
-  // which is what a search for an item's devices depends on
-  private _deviceLinks = memoizeOne(
-    (
-      devices: ContextType<typeof devicesContext>,
-      entities: ContextType<typeof fullEntitiesContext> | undefined,
-      includeDisabledEntities: boolean
-    ): DeviceLinks => {
-      const entityDevices: Record<string, string> = {};
-      for (const entity of entities ?? []) {
-        if (
-          entity.device_id &&
-          (includeDisabledEntities || !entity.disabled_by)
-        ) {
-          entityDevices[entity.entity_id] = entity.device_id;
-        }
-      }
-      return { deviceIds: Object.keys(devices).sort(), entityDevices };
-    }
-  );
-
-  // Automations, scripts and scenes use a device when they reference it or one
-  // of its entities, which only a search for each of them tells. This matches
-  // the items a search for each device finds.
-  private async _searchItemsWithoutDevice(
-    type: keyof RelatedResult,
-    itemIds: string[],
-    signal: AbortSignal
-  ): Promise<string[]> {
-    const results = await mapWithConcurrency(
-      itemIds,
-      RELATED_SEARCH_CONCURRENCY,
-      (itemId) =>
-        findRelated(
-          this._api,
-          type,
-          itemId,
-          this.includeDisabledEntities
-        ).catch(() => undefined),
-      signal
-    );
-    // The search can fail for one item, like one whose configuration Home
-    // Assistant can't read. Its devices are unknown then, so leave it out
-    // instead of failing the lookup for all items.
-    return itemIds.filter((_itemId, index) => {
-      const result = results[index];
-      return result !== undefined && !result.device?.length;
-    });
   }
 
   private _handleClearFilterKeydown(ev: KeyboardEvent) {
