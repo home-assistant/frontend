@@ -24,8 +24,15 @@ const supportsPopover =
   typeof HTMLElement !== "undefined" &&
   Object.prototype.hasOwnProperty.call(HTMLElement.prototype, "popover");
 
-// Open popups, newest last, so Escape closes only the topmost one
-const openPopups: PopupBase[] = [];
+// Open popups, newest last, so Escape closes only the topmost one. Kept on
+// window, so scoped copies of the library on one page share it.
+const popupRegistry = (typeof window === "undefined" ? {} : window) as Record<
+  symbol,
+  PopupBase[]
+>;
+const OPEN_POPUPS = Symbol.for("hac-open-popups");
+popupRegistry[OPEN_POPUPS] ??= [];
+const openPopups = popupRegistry[OPEN_POPUPS];
 
 const VIEWPORT_PADDING = 8;
 
@@ -112,6 +119,8 @@ export abstract class PopupBase extends LitElement {
   private _detachRoot: (() => void)[] = [];
 
   private _stopAutoUpdate?: () => void;
+
+  private _anchorObserver?: MutationObserver;
 
   public show(): void {
     this.open = true;
@@ -281,6 +290,12 @@ export abstract class PopupBase extends LitElement {
       body.showPopover();
     }
     openPopups.push(this);
+    // Rebind or close when the anchor is replaced or removed while open
+    this._anchorObserver = new MutationObserver(this._refreshAnchor);
+    this._anchorObserver.observe(this.getRootNode(), {
+      childList: true,
+      subtree: true,
+    });
     this._detachDocument = [
       // Capture phase on window, so Escape closes the popup before a dialog
       // around it sees the key
@@ -306,6 +321,8 @@ export abstract class PopupBase extends LitElement {
     this._shown = false;
     this._detachDocument.forEach((detach) => detach());
     this._detachDocument = [];
+    this._anchorObserver?.disconnect();
+    this._anchorObserver = undefined;
     this._stopAutoUpdate?.();
     this._stopAutoUpdate = undefined;
     const index = openPopups.indexOf(this);

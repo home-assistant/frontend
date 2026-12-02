@@ -145,6 +145,34 @@ describe("hac-popover", () => {
     expect(replacement.getAttribute("aria-expanded")).toBe("true");
   });
 
+  it("closes on an anchor click after opening from code", async () => {
+    const { popover, anchor } = await mount();
+    popover.show();
+    await popover.updateComplete;
+
+    anchor.click();
+    await popover.updateComplete;
+    expect(popover.open).toBe(false);
+  });
+
+  it("rebinds or closes when the anchor changes while open", async () => {
+    const { popover, anchor } = await mount();
+    anchor.click();
+    await popover.updateComplete;
+
+    const replacement = document.createElement("button");
+    replacement.id = "anchor";
+    anchor.replaceWith(replacement);
+    await popover.updateComplete;
+    expect(popover.open).toBe(true);
+    expect(replacement.getAttribute("aria-expanded")).toBe("true");
+
+    replacement.remove();
+    await popover.updateComplete;
+    await popover.updateComplete;
+    expect(popover.open).toBe(false);
+  });
+
   // Parents like a picker react differently to Escape than to a press outside
   it("tells why it closed", async () => {
     const { popover, anchor, outside } = await mount();

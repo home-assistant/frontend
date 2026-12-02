@@ -140,7 +140,8 @@ export class HacPopover extends PopupBase {
       return;
     }
     clearTimeout(this._timer);
-    if (this.open && this._pinned) {
+    // Only hover opens it unpinned; a click then pins it instead of closing
+    if (this.open && (this._pinned || this.trigger !== "hover")) {
       this.close("anchor-click");
       return;
     }
@@ -155,7 +156,10 @@ export class HacPopover extends PopupBase {
     clearTimeout(this._timer);
     if (!this.open) {
       this._timer = window.setTimeout(() => {
-        this.open = true;
+        // The trigger may have changed while waiting
+        if (this.trigger === "hover") {
+          this.open = true;
+        }
       }, 150);
     }
   };
@@ -171,7 +175,7 @@ export class HacPopover extends PopupBase {
     clearTimeout(this._timer);
     this._timer = window.setTimeout(() => {
       // Keyboard users may have moved into the content; focusout closes it
-      if (!this._focusInside()) {
+      if (this.trigger === "hover" && !this._focusInside()) {
         this.close("mouse-leave");
       }
     }, 150);
