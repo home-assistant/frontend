@@ -1,12 +1,15 @@
 import type { ContextType } from "@lit/context";
 import { mdiDragHorizontalVariant } from "@mdi/js";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { repeat } from "lit/directives/repeat";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../common/decorators/consume";
-import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import {
+  consumeEntityStates,
+  consumeLocalize,
+} from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-area-controls-picker";
@@ -54,6 +57,12 @@ export class HuiAreaControlsCardFeatureEditor
   @consume({ context: statesContext, subscribe: true })
   private _states?: HassEntities;
 
+  @state() protected _controlEntityIds: string[] = [];
+
+  @state()
+  @consumeEntityStates({ entityIdPath: ["_controlEntityIds"] })
+  private _controlEntityStates?: Record<string, HassEntity>;
+
   @state()
   @consume({ context: registriesContext, subscribe: true })
   private _registries!: ContextType<typeof registriesContext>;
@@ -66,6 +75,11 @@ export class HuiAreaControlsCardFeatureEditor
 
   public setConfig(config: AreaControlsCardFeatureConfig): void {
     this._config = config;
+    this._controlEntityIds = (config.controls ?? []).flatMap((control) =>
+      typeof control === "object" && "entity_id" in control
+        ? [control.entity_id]
+        : []
+    );
   }
 
   private _schema = [
@@ -215,7 +229,7 @@ export class HuiAreaControlsCardFeatureEditor
     }
 
     if ("entity_id" in item) {
-      const entityState = this._states?.[item.entity_id];
+      const entityState = this._controlEntityStates?.[item.entity_id];
       if (entityState) {
         return this._formatters.formatEntityName(entityState);
       }
