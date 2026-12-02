@@ -1,5 +1,5 @@
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
@@ -12,7 +12,7 @@ import type {
 } from "../../../../components/ha-form/types";
 import { parseEntityType } from "../../../../data/entity/entity_type";
 import type { EntitySelectorFilter } from "../../../../data/selector";
-import type { HomeAssistant, ValueChangedEvent } from "../../../../types";
+import type { ValueChangedEvent } from "../../../../types";
 import type { LovelaceStrategyEditor } from "../types";
 import {
   ENTITIES_SECTION_GROUPS,
@@ -39,8 +39,6 @@ export class HuiEntitiesSectionStrategyEditor
   extends LitElement
   implements LovelaceStrategyEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _config?: EntitiesSectionStrategyConfig;
@@ -101,7 +99,6 @@ export class HuiEntitiesSectionStrategyEditor
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${this._config}
         .schema=${TITLE_SCHEMA}
         .computeLabel=${this._computeLabel}
@@ -115,7 +112,6 @@ export class HuiEntitiesSectionStrategyEditor
         @value-changed=${this._typesChanged}
       ></ha-entity-type-picker>
       <ha-form
-        .hass=${this.hass}
         .data=${{ group_by: "none", ...this._config }}
         .schema=${this._schema(
           this._localize,
