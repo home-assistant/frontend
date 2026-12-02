@@ -18,8 +18,9 @@ import type { HomeAssistant } from "../../../types";
 import type { HuiCard } from "../cards/hui-card";
 import { computeCardGridSize } from "../common/compute-card-grid-size";
 import "../components/hui-card-edit-mode";
+import "../components/hui-card-visibility-edit-mode";
 import { moveAtPath } from "../editor/lovelace-path";
-import type { Lovelace } from "../types";
+import { strategyEditMode, type Lovelace } from "../types";
 
 const CARD_SORTABLE_OPTIONS: HaSortableOptions = {
   delay: 100,
@@ -79,6 +80,8 @@ export class GridSection extends LitElement implements LovelaceSectionElement {
     const cardsConfig = this._config?.cards ?? [];
 
     const editMode = Boolean(this.lovelace?.editMode && !this.isStrategy);
+    const generatedEditMode =
+      strategyEditMode(this.lovelace) && this.isStrategy;
 
     const sortableOptions = this.importOnly
       ? IMPORT_MODE_CARD_SORTABLE_OPTIONS
@@ -104,7 +107,7 @@ export class GridSection extends LitElement implements LovelaceSectionElement {
           ${repeat(
             cardsConfig,
             (cardConfig) => this._getKey(cardConfig),
-            (_cardConfig, idx) => {
+            (cardConfig, idx) => {
               const card = this.cards![idx];
               card.layout = "grid";
               const gridOptions = card.getGridOptions();
@@ -126,6 +129,7 @@ export class GridSection extends LitElement implements LovelaceSectionElement {
                     "full-width": columns === "full",
                     hidden: !editMode && card.hidden,
                   })}"
+                  ?inert=${generatedEditMode && !cardConfig.metadata?.hideable}
                   .sortableData=${cardPath}
                 >
                   ${
@@ -141,7 +145,20 @@ export class GridSection extends LitElement implements LovelaceSectionElement {
                             ${card}
                           </hui-card-edit-mode>
                         `
-                      : card
+                      : generatedEditMode && cardConfig.metadata?.hideable
+                        ? html`
+                            <hui-card-visibility-edit-mode
+                              .itemId=${cardConfig.metadata.id}
+                              .itemHidden=${Boolean(
+                                this.lovelace?.hiddenIds?.includes(
+                                  cardConfig.metadata.id
+                                )
+                              )}
+                            >
+                              ${card}
+                            </hui-card-visibility-edit-mode>
+                          `
+                        : card
                   }
                 </div>
               `;

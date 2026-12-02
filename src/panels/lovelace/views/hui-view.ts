@@ -65,7 +65,7 @@ import {
   checkStrategyShouldRegenerate,
   generateLovelaceViewStrategy,
 } from "../strategies/get-strategy";
-import type { Lovelace } from "../types";
+import { strategyEditMode, type Lovelace } from "../types";
 import { PANEL_VIEW_LAYOUT, SIDEBAR_VIEW_LAYOUT } from "./const";
 import { getViewType } from "./get-view-type";
 
@@ -118,6 +118,8 @@ export class HUIView extends ReactiveElement {
   @state() private _sections: HuiSection[] = [];
 
   private _layoutElementType?: string;
+
+  private _initializeConfigRevision = 0;
 
   private _layoutElement?: LovelaceViewElement;
 
@@ -368,6 +370,14 @@ export class HUIView extends ReactiveElement {
     };
   }
 
+  private get _isStrategy(): boolean {
+    return isStrategyView(this.lovelace.config.views[this.index]);
+  }
+
+  private get _preview(): boolean {
+    return this.lovelace.editMode && !this._isStrategy;
+  }
+
   private _getCardConfig(path: ConfigPath): LovelaceCardConfig | undefined {
     if (isStrategyView(this.lovelace.config.views[this.index])) {
       return undefined;
@@ -378,7 +388,7 @@ export class HUIView extends ReactiveElement {
   private _createCardElement(cardConfig: LovelaceCardConfig) {
     const element = document.createElement("hui-card");
     element.hass = this.hass;
-    element.preview = this.lovelace.editMode;
+    element.preview = this._preview;
     element.config = cardConfig;
     element.addEventListener("card-updated", (ev: Event) => {
       ev.stopPropagation();
@@ -391,7 +401,7 @@ export class HUIView extends ReactiveElement {
   public createBadgeElement(badgeConfig: LovelaceBadgeConfig) {
     const element = document.createElement("hui-badge");
     element.hass = this.hass;
-    element.preview = this.lovelace.editMode;
+    element.preview = this._preview;
     element.config = badgeConfig;
     element.addEventListener("badge-updated", (ev: Event) => {
       ev.stopPropagation();
@@ -406,8 +416,9 @@ export class HUIView extends ReactiveElement {
     const element = document.createElement("hui-section");
     element.hass = this.hass;
     element.lovelace = this.lovelace;
+    element.insideStrategy = this._isStrategy;
     element.config = sectionConfig;
-    element.preview = this.lovelace.editMode;
+    element.preview = this._preview;
     element.addEventListener(
       "ll-rebuild",
       (ev: Event) => {
@@ -449,7 +460,9 @@ export class HUIView extends ReactiveElement {
       (changedProperties.has("lovelace") &&
         (!oldLovelace ||
           this.lovelace.config.views[this.index] !==
-            oldLovelace.config.views[this.index]))
+            oldLovelace.config.views[this.index] ||
+          (this._isStrategy &&
+            strategyEditMode(this.lovelace) !== strategyEditMode(oldLovelace))))
     ) {
       this._initializeConfig();
       return;
@@ -465,6 +478,7 @@ export class HUIView extends ReactiveElement {
       if (
         this.hass.config.state === "RUNNING" &&
         (oldHass.config.state !== "RUNNING" ||
+          oldHass.localize !== this.hass.localize ||
           checkStrategyShouldRegenerate(
             "view",
             viewConfig.strategy,
@@ -516,16 +530,16 @@ export class HUIView extends ReactiveElement {
           try {
             element.hass = this.hass;
             element.lovelace = this.lovelace;
-            element.preview = this.lovelace.editMode;
+            element.preview = this._preview;
           } catch (e: any) {
             this._rebuildSection(element, createErrorSectionConfig(e.message));
           }
         });
         this._cards.forEach((element) => {
-          element.preview = this.lovelace.editMode;
+          element.preview = this._preview;
         });
         this._badges.forEach((element) => {
-          element.preview = this.lovelace.editMode;
+          element.preview = this._preview;
         });
       }
       if (changedProperties.has("_cards")) {
@@ -543,7 +557,8 @@ export class HUIView extends ReactiveElement {
     if (isStrategyView(config)) {
       const strategyConfig = await generateLovelaceViewStrategy(
         config,
-        this.hass!
+        this.hass!,
+        { editMode: strategyEditMode(this.lovelace) }
       );
       const generatedConfig = normalizeViewConfig(strategyConfig);
       return {
@@ -596,11 +611,18 @@ export class HUIView extends ReactiveElement {
   }
 
   private async _initializeConfig() {
+    const revision = ++this._initializeConfigRevision;
     const rawConfig = this.lovelace.config.views[this.index];
     const isStrategy = isStrategyView(rawConfig);
 
     const viewConfig = await this._generateConfig(rawConfig);
 
+    if (this._layoutElement) {
+      await customElements.whenDefined(this._layoutElement.localName);
+    }
+    if (revision !== this._initializeConfigRevision) {
+      return;
+    }
     this._setConfig(viewConfig, isStrategy);
     await customElements.whenDefined(this._layoutElement!.localName);
     if (this._layoutElement instanceof ReactiveElement) {
