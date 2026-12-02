@@ -702,11 +702,15 @@ export class HaConfigEntities extends LitElement {
           key === "ha-filter-voice-assistants" &&
           hasFilterSelection(filter)
         ) {
-          filteredEntities = filteredEntities.filter((entity) =>
-            matchesListFilter(
-              filter,
-              getVoiceAssistantIds(exposedEntities, entity.entity_id)
-            )
+          // Until the exposure settings load, nothing is known to be
+          // exposed or not, so nothing matches
+          filteredEntities = filteredEntities.filter(
+            (entity) =>
+              !!exposedEntities &&
+              matchesListFilter(
+                filter,
+                getVoiceAssistantIds(exposedEntities, entity.entity_id)
+              )
           );
         }
       });
@@ -1285,7 +1289,8 @@ export class HaConfigEntities extends LitElement {
     } catch (err) {
       // eslint-disable-next-line no-console
       console.error("Failed to fetch exposed entities", err);
-      this._exposedEntities = {};
+      // Unknown rather than empty, so "No voice assistant" doesn't match
+      this._exposedEntities = undefined;
     }
   };
 
