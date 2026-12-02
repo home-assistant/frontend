@@ -215,6 +215,9 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
     super.willUpdate(changedProps);
     // The parent reloads the app after each action
     if (changedProps.has("addon")) {
+      if (changedProps.get("addon")?.slug !== this.addon.slug) {
+        this._eventUpdate = {};
+      }
       this._setAddon(this.addon);
       // A refresh that is still running can be older than the parent's data
       this._refreshes++;
