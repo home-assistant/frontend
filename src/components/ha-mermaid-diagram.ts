@@ -52,8 +52,8 @@ const drawDiagram = (
       securityLevel: "strict",
       // Show our own error instead of Mermaid's error picture
       suppressErrorRendering: true,
-      // Mermaid 12 lays diagrams out with ELK by default, which adds 1.5 MB
-      // to every flowchart. A diagram can still ask for it in its config.
+      // Mermaid 12 lays diagrams out with ELK by default. ELK is copyleft and
+      // left out of the build (see pnpm-workspace.yaml), so use dagre.
       layout: "dagre",
       theme: "base",
       themeVariables,
@@ -62,6 +62,17 @@ const drawDiagram = (
     diagramCount++;
 
     const { svg } = await mermaid.render(`ha-mermaid-${diagramCount}`, source);
+
+    // Fill the cache before the next queued diagram starts, so one waiting
+    // with the same key uses this
+    svgCache.set(key, svg);
+
+    // A Map keeps insertion order, so the first key is the oldest
+    const oldest = svgCache.keys().next().value;
+
+    if (svgCache.size > MAX_CACHED_DIAGRAMS && oldest !== undefined) {
+      svgCache.delete(oldest);
+    }
 
     return svg;
   });
@@ -90,7 +101,9 @@ export class HaMermaidDiagram extends LitElement {
 
   @state() private _error?: string;
 
-  // A theme or dark mode switch draws the diagram again in the new colours
+  // The themes are replaced whenever a theme is applied: a theme or dark mode
+  // switch, a new primary colour or a theme reload. Draw the diagram again in
+  // the new colours each time.
   @state()
   @consume({ context: uiContext, subscribe: true })
   @transform<HomeAssistantUI, ThemeState>({
@@ -144,18 +157,10 @@ export class HaMermaidDiagram extends LitElement {
     try {
       const svg = await drawDiagram(source, themeVariables);
 
-      svgCache.set(key, svg);
-
-      // A Map keeps insertion order, so the first key is the oldest
-      const oldest = svgCache.keys().next().value;
-
-      if (svgCache.size > MAX_CACHED_DIAGRAMS && oldest !== undefined) {
-        svgCache.delete(oldest);
-      }
-
+      // Only show the latest draw: the theme may have changed since this one
+      // started
       if (
-        key !==
-        `${JSON.stringify(this._themeVariables())}\n${this._source}`
+        key !== `${JSON.stringify(this._themeVariables())}\n${this._source}`
       ) {
         return;
       }
@@ -164,8 +169,7 @@ export class HaMermaidDiagram extends LitElement {
       this._error = undefined;
     } catch (err) {
       if (
-        key !==
-        `${JSON.stringify(this._themeVariables())}\n${this._source}`
+        key !== `${JSON.stringify(this._themeVariables())}\n${this._source}`
       ) {
         return;
       }
