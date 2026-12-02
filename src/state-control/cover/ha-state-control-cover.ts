@@ -528,7 +528,12 @@ export class HaStateControlCover extends LitElement {
 
   private _keyStep(ev: KeyboardEvent): number | undefined {
     const step = ev.shiftKey ? 10 : 1;
-    const horizontalSign = this._isRtl ? -1 : 1;
+    const shape = this._shape;
+    // Horizontal covers move the handle the way the arrow points; others follow the reading direction.
+    const rightIncreases = isHorizontal(shape)
+      ? this._mirrored(shape)
+      : !this._isRtl;
+    const horizontalSign = rightIncreases ? 1 : -1;
     switch (ev.key) {
       case "ArrowUp":
         return step;
