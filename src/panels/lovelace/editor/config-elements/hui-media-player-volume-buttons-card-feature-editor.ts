@@ -83,7 +83,7 @@ export class HuiMediaPlayerVolumeButtonsCardFeatureEditor
       <ha-form
         .data=${data}
         .schema=${schema}
-        .computeLabel=${this._computeLabelCallback}
+        .computeLabel=${this._computeLabelCallback(this._localize)}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -93,12 +93,13 @@ export class HuiMediaPlayerVolumeButtonsCardFeatureEditor
     fireEvent(this, "config-changed", { config: ev.detail.value });
   }
 
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) =>
-    this._localize(
-      `ui.panel.lovelace.editor.features.types.media-player-volume-buttons.${schema.name}`
-    );
+  private _computeLabelCallback = memoizeOne(
+    (localize: LocalizeFunc) =>
+      (schema: SchemaUnion<ReturnType<typeof this._schema>>) =>
+        localize(
+          `ui.panel.lovelace.editor.features.types.media-player-volume-buttons.${schema.name}`
+        )
+  );
 }
 
 declare global {

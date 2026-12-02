@@ -128,7 +128,7 @@ export class HuiGenericEntityRowEditor
       <ha-form
         .data=${this._config}
         .schema=${schema}
-        .computeLabel=${this._computeLabelCallback}
+        .computeLabel=${this._computeLabelCallback(this._localize)}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -138,20 +138,13 @@ export class HuiGenericEntityRowEditor
     fireEvent(this, "config-changed", { config: ev.detail.value });
   }
 
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    switch (schema.name) {
-      case "secondary_info":
-        return this._localize(
-          `ui.panel.lovelace.editor.card.entity-row.${schema.name}`
-        );
-      default:
-        return this._localize(
-          `ui.panel.lovelace.editor.card.generic.${schema.name}`
-        );
-    }
-  };
+  private _computeLabelCallback = memoizeOne(
+    (localize: LocalizeFunc) =>
+      (schema: SchemaUnion<ReturnType<typeof this._schema>>) =>
+        schema.name === "secondary_info"
+          ? localize(`ui.panel.lovelace.editor.card.entity-row.${schema.name}`)
+          : localize(`ui.panel.lovelace.editor.card.generic.${schema.name}`)
+  );
 }
 
 declare global {
