@@ -3,6 +3,7 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { currentPath } from "../../../common/url/current-path";
 import { formatDateTime } from "../../../common/datetime/format_date_time";
+import { truncateWithEllipsis } from "../../../common/string/truncate-with-ellipsis";
 import "../../../components/ha-alert";
 import "../../../components/ha-button";
 import "../../../components/ha-card";
@@ -13,13 +14,19 @@ import "../../../components/item/ha-list-item-base";
 import "../../../components/list/ha-list-base";
 import type { HttpConfig, HttpConfigState } from "../../../data/http";
 import { fetchHttpConfig } from "../../../data/http";
-import { fetchIpBans, removeIpBan } from "../../../data/http_ip_bans";
+import {
+  fetchIpBans,
+  parseUserAgent,
+  removeIpBan,
+} from "../../../data/http_ip_bans";
 import type { IpBan } from "../../../data/http_ip_bans";
 import { showConfirmationDialog } from "../../../dialogs/generic/show-dialog-box";
 import { FOCUS_TARGET } from "../../../dialogs/make-dialog-manager";
 import { haStyle } from "../../../resources/styles";
 import type { HomeAssistant } from "../../../types";
 import { showToast } from "../../../util/toast";
+
+const MAX_USER_AGENT_DISPLAY_LENGTH = 40;
 
 // The config the running HTTP server was started with; after a change that is
 // the pending one until it is confirmed.
@@ -154,8 +161,26 @@ class HaConfigIpBans extends LitElement {
         ${this._bans.map(
           (ban, index) => html`
             <ha-list-item-base wrap-headline>
-              <span slot="headline" class="address">${ban.ip_address}</span>
+              ${
+                ban.hostname
+                  ? html`<span slot="headline" class="hostname"
+                      >${ban.hostname}</span
+                    >`
+                  : html`<span slot="headline" class="address"
+                      >${ban.ip_address}</span
+                    >`
+              }
               <span slot="supporting-text">
+                ${
+                  ban.hostname
+                    ? html`<span class="address">${ban.ip_address}</span> · `
+                    : nothing
+                }
+                ${
+                  ban.user_agent
+                    ? html`${this._renderClient(ban.user_agent)} · `
+                    : nothing
+                }
                 ${
                   ban.banned_at
                     ? html`
@@ -187,6 +212,7 @@ class HaConfigIpBans extends LitElement {
                 appearance="plain"
                 size="s"
                 data-address=${ban.ip_address}
+                data-hostname=${ban.hostname ?? nothing}
                 .disabled=${
                   this._removing !== undefined &&
                   this._removing !== ban.ip_address
@@ -201,6 +227,29 @@ class HaConfigIpBans extends LitElement {
         )}
       </ha-list-base>
     `;
+  }
+
+  private _renderClient(userAgent: string) {
+    const client = parseUserAgent(userAgent);
+    if (!client) {
+      return html`<span title=${userAgent}
+        >${truncateWithEllipsis(userAgent, MAX_USER_AGENT_DISPLAY_LENGTH)}</span
+      >`;
+    }
+    const label =
+      client.type === "app"
+        ? client.os
+          ? this.hass.localize("ui.panel.config.network.ip_bans.app_on", {
+              os: client.os,
+            })
+          : this.hass.localize("ui.panel.config.network.ip_bans.app")
+        : client.os
+          ? this.hass.localize("ui.panel.config.network.ip_bans.browser_on", {
+              browser: client.browser,
+              os: client.os,
+            })
+          : client.browser;
+    return html`<span title=${userAgent}>${label}</span>`;
   }
 
   private _load = async (): Promise<void> => {
@@ -227,14 +276,21 @@ class HaConfigIpBans extends LitElement {
   }
 
   private async _unban(ev: Event): Promise<void> {
-    const address = (ev.currentTarget as HTMLElement).dataset.address!;
+    const { dataset } = ev.currentTarget as HTMLElement;
+    const address = dataset.address!;
+    const hostname = dataset.hostname;
     const confirmed = await showConfirmationDialog(this, {
       title: this.hass.localize(
         "ui.panel.config.network.ip_bans.confirm_title"
       ),
-      text: this.hass.localize("ui.panel.config.network.ip_bans.confirm_text", {
-        address,
-      }),
+      text: hostname
+        ? this.hass.localize(
+            "ui.panel.config.network.ip_bans.confirm_text_device",
+            { device: hostname, address }
+          )
+        : this.hass.localize("ui.panel.config.network.ip_bans.confirm_text", {
+            address,
+          }),
       confirmText: this.hass.localize("ui.panel.config.network.ip_bans.unban"),
       destructive: false,
     });
@@ -304,6 +360,9 @@ class HaConfigIpBans extends LitElement {
         }
         .address {
           font-family: var(--ha-font-family-code);
+          overflow-wrap: anywhere;
+        }
+        .hostname {
           overflow-wrap: anywhere;
         }
         .loading {

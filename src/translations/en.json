@@ -10184,9 +10184,13 @@
             "empty": "No addresses are banned.",
             "banned_at": "Banned {time}",
             "banned_at_unknown": "Ban time unknown",
+            "app": "Home Assistant app",
+            "app_on": "Home Assistant app on {os}",
+            "browser_on": "{browser} on {os}",
             "unban": "Unban",
             "confirm_title": "Unban IP address?",
             "confirm_text": "{address} will be able to reach Home Assistant again. If logins from it keep failing, it will be banned again.",
+            "confirm_text_device": "{device} ({address}) will be able to reach Home Assistant again. If logins from it keep failing, it will be banned again.",
             "unbanned": "{address} is unbanned",
             "load_error": "Could not load the banned IP addresses.",
             "unban_error": "Could not unban the IP address."
