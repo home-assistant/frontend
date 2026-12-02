@@ -104,6 +104,10 @@ export const DOMAINS_HIDE_DEFAULT_MORE_INFO = [
 /** Domains that should have the history hidden in the more info dialog. */
 export const DOMAINS_MORE_INFO_NO_HISTORY = ["camera", "configurator"];
 
+/** Whether the info view explains why the entity isn't available instead of showing it. */
+export const computeShowUnavailableInfo = (stateObj?: HassEntity) =>
+  !stateObj || Boolean(stateObj.attributes.restored);
+
 export const computeShowHistoryComponent = (
   hass: HomeAssistant,
   entityId: string
