@@ -88,13 +88,12 @@ const fontContext = (style: CSSStyleDeclaration, size: string) => {
  * `size` is the size as drawn, after any SVG scaling.
  */
 const capitalBand = (style: CSSStyleDeclaration, size: number) => {
-  const context = fontContext(style, `${size}px`);
+  const metrics = fontContext(style, `${size}px`)?.measureText("H");
 
-  if (!context) {
+  // Missing before Chrome 87 and Firefox 116
+  if (!metrics?.fontBoundingBoxAscent || !metrics.actualBoundingBoxAscent) {
     return { top: size * 0.2, height: size * 0.7 };
   }
-
-  const metrics = context.measureText("H");
 
   return {
     // The line box holds the font's ascent, so the baseline sits that far down
