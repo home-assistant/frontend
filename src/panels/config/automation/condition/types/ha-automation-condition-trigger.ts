@@ -275,7 +275,6 @@ export class HaTriggerCondition extends LitElement {
       .trigger-row-leading {
         display: inline-flex;
         align-items: center;
-        gap: var(--ha-space-2);
       }
       ha-trigger-icon {
         color: var(--ha-color-on-neutral-quiet);
