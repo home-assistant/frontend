@@ -76,10 +76,13 @@ class HaConfigAppDashboard extends LitElement {
   protected updated(changedProperties: PropertyValues<this>) {
     if (changedProperties.has("route") && this.route) {
       const oldRoute = changedProperties.get("route") as Route | undefined;
-      const oldSlug = oldRoute?.path.split("/")[1];
-      const newSlug = this.route.path.split("/")[1];
+      const [, oldSlug, oldTab = "info"] = oldRoute?.path.split("/") ?? [];
+      const [, newSlug, newTab = "info"] = this.route.path.split("/");
 
       if (oldSlug !== newSlug && newSlug && !this._loading) {
+        this._loadAddon();
+      } else if (oldRoute && oldTab !== "info" && newTab === "info") {
+        // The app can change while another tab shows
         this._loadAddon();
       }
     }
@@ -236,8 +239,10 @@ class HaConfigAppDashboard extends LitElement {
     }
 
     if (path === "uninstall") {
-      // Navigate back to installed apps after uninstall
-      goBack(this._fromStore ? "/config/apps/available" : "/config/apps");
+      // The user can leave the page while the uninstall runs
+      if (this.isConnected) {
+        goBack(this._fromStore ? "/config/apps/available" : "/config/apps");
+      }
     } else {
       // Reload app info
       await this._loadAddon();
