@@ -1430,6 +1430,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
     }
     if (
       domain === "cover" &&
+      this._effectiveDeviceClass === "gate" &&
       this._gateOpeningDirection !== gateOpeningDirection(this.entry)
     ) {
       params.options_domain = domain;
