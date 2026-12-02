@@ -63,9 +63,7 @@ export interface FavoritesDialogHandler {
   hasCustomFavorites: (entry: ExtEntityRegistryEntry) => boolean;
   // Omitted means there is always something to copy (domains with defaults).
   canCopy?: (entry: ExtEntityRegistryEntry) => boolean;
-  getResetOptions: (
-    stateObj: HassEntity
-  ) => Partial<Record<FavoriteOption, undefined>>;
+  getResetOptions: () => Partial<Record<FavoriteOption, undefined>>;
   getLabels: (hass: HomeAssistant) => FavoritesDialogLabels;
   copy: (ctx: FavoritesDialogContext) => Promise<void>;
 }
@@ -178,17 +176,9 @@ const createNumericFavoritesDialogHandler = <TEntity extends HassEntity>({
     specs.some((spec) =>
       hasCustomFavoriteOptionValues(spec.getStoredFavorites(entry))
     ),
-  getResetOptions: (stateObj) =>
-    specs.reduce<Partial<Record<FavoriteOption, undefined>>>(
-      (options, spec) => {
-        if (spec.supports(stateObj as TEntity)) {
-          options[spec.option] = undefined;
-        }
-
-        return options;
-      },
-      {}
-    ),
+  // Clear every spec, as hasCustomFavorites checks every spec.
+  getResetOptions: () =>
+    Object.fromEntries(specs.map((spec) => [spec.option, undefined])),
   getLabels: (hass) => getFavoritesDialogLabels(hass, domain),
   copy: async ({ entry, hass, host, stateObj }) => {
     const sourceStateObj = stateObj as TEntity;

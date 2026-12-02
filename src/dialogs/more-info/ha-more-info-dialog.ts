@@ -566,7 +566,7 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
         options_domain: favoritesHandler.domain,
         options: {
           ...favoritesContext.entry.options?.[favoritesHandler.domain],
-          ...favoritesHandler.getResetOptions(favoritesContext.stateObj),
+          ...favoritesHandler.getResetOptions(),
         },
       }
     );
