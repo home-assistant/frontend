@@ -210,7 +210,7 @@ export class HacPopover extends PopupBase {
           --hac-popover-background-color,
           var(--ha-color-surface-default, #fff)
         );
-        color: var(--primary-text-color, var(--ha-color-text-primary, #141414));
+        color: var(--ha-color-text-primary, #141414);
         box-shadow: var(
           --hac-popover-box-shadow,
           0 8px 28px rgba(0, 0, 0, 0.18)
