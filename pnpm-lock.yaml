@@ -268,8 +268,8 @@ importers:
         specifier: 13.0.5
         version: 13.0.5
       '@home-assistant/webawesome':
-        specifier: 3.14.0-ha.3
-        version: 3.14.0-ha.3(@floating-ui/utils@0.2.12)(@types/node@24.19.4)
+        specifier: 3.15.0-ha.0
+        version: 3.15.0-ha.0(@floating-ui/utils@0.2.12)(@types/node@24.19.4)
       '@lezer/common':
         specifier: 1.5.7
         version: 1.5.7
@@ -2070,8 +2070,8 @@ packages:
     resolution: {integrity: sha512-kjotm7XJrJ6v+7knhPaRgaT6q8F8K2jiafwYdNHLzmV0uGLuZY43FK6smNSHUPrhq5kX2slCUy+RGG/xGqmIKA==}
     engines: {node: '>=10.13.0'}
 
-  '@home-assistant/webawesome@3.14.0-ha.3':
-    resolution: {}
+  '@home-assistant/webawesome@3.15.0-ha.0':
+    resolution: {integrity: sha512-s1L2M8oaPNfDXdG2M5afeEpEJOP3s0t2GICl8XYgL6SVLVFDNOwWLG2SysbI/Iw7VhIos/4TIbOKr8IEOdLceQ==}
     engines: {node: '>=14.17.0'}
 
   '@html-eslint/core@0.69.0':
@@ -6265,6 +6265,10 @@ packages:
     resolution: {integrity: sha512-8q7VEgMJW4J8tcfVPy8g09NcQwZdbwFEqhe/WZkoIzjn/3TGDwtOCYtXGxA3O8tPzpczCCDgv+P2P5y00ZJOOg==}
     engines: {node: '>= 8'}
 
+  microlighter@2.2.0:
+    resolution: {integrity: sha512-XFUHmKclX4taKWVpYkqJ/GlfUS27FzQTCph1u3v9OwkmQJGXry3Pk1e7SivLz6xGOCxRVyi3DSrztF3e460jrg==}
+    engines: {node: '>=18'}
+
   micromatch@4.0.8:
     resolution: {integrity: sha512-PXwfBhYu0hBCPw8Dn0E+WDYb7af3dSLVWKi3HGv84IdF4TyFoC0ysxFd0Goxw7nSv4T/PzEJQxsYsEiFCKo2BA==}
     engines: {node: '>=8.6'}
@@ -9941,7 +9945,7 @@ snapshots:
     dependencies:
       is-negated-glob: 1.0.0
 
-  '@home-assistant/webawesome@3.14.0-ha.3(@floating-ui/utils@0.2.12)(@types/node@24.19.4)':
+  '@home-assistant/webawesome@3.15.0-ha.0(@floating-ui/utils@0.2.12)(@types/node@24.19.4)':
     dependencies:
       '@ctrl/tinycolor': 4.1.0
       '@floating-ui/dom': 1.8.0
@@ -9955,6 +9959,7 @@ snapshots:
       composed-offset-position: 0.0.6(@floating-ui/utils@0.2.12)
       lit: 3.3.3
       marked: 11.2.0
+      microlighter: 2.2.0
       nanoid: 5.1.16
     transitivePeerDependencies:
       - '@floating-ui/utils'
@@ -14292,6 +14297,8 @@ snapshots:
   merge-stream@2.0.0: {}
 
   merge2@1.4.1: {}
+
+  microlighter@2.2.0: {}
 
   micromatch@4.0.8:
     dependencies:
