@@ -1686,9 +1686,17 @@ ${rejected
         [...filteredDomains][0]
       )
     ) {
-      protocolIntegrationPicked(this, this.hass, [...filteredDomains][0], {
-        config_entry: filteredConfigEntry?.entry_id,
-      });
+      protocolIntegrationPicked(
+        this,
+        this.hass.callWS,
+        this.hass.localize,
+        this.hass.loadBackendTranslation,
+        this.hass.config,
+        [...filteredDomains][0],
+        {
+          config_entry: filteredConfigEntry?.entry_id,
+        }
+      );
       return;
     }
 

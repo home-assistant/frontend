@@ -1032,7 +1032,7 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
       return;
     }
 
-    const descriptions = await getIntegrationDescriptions(this.hass);
+    const descriptions = await getIntegrationDescriptions(this.hass.callWS);
     const integrations = {
       ...descriptions.core.integration,
       ...descriptions.custom.integration,
@@ -1104,7 +1104,10 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
           ) {
             protocolIntegrationPicked(
               this,
-              this.hass,
+              this.hass.callWS,
+              this.hass.localize,
+              this.hass.loadBackendTranslation,
+              this.hass.config,
               integration.supported_by!
             );
             return;
