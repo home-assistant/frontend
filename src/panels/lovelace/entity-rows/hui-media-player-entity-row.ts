@@ -13,15 +13,26 @@ import {
   mdiVolumeOff,
   mdiVolumePlus,
 } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
-import type { PropertyValues } from "lit";
+import type { HassConfig, HassEntity } from "home-assistant-js-websocket";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
 import { stateActive } from "../../../common/entity/state_active";
 import { supportsFeature } from "../../../common/entity/supports-feature";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import { debounce } from "../../../common/util/debounce";
 import "../../../components/ha-icon-button";
 import "../../../components/ha-slider";
+import {
+  apiContext,
+  configContext,
+  formattersContext,
+} from "../../../data/context";
 import { UNAVAILABLE } from "../../../data/entity/entity";
 import type {
   ControlButton,
@@ -31,17 +42,38 @@ import {
   MediaPlayerEntityFeature,
   computeMediaDescription,
 } from "../../../data/media-player";
-import type { HomeAssistant } from "../../../types";
-import { hasConfigOrEntityChanged } from "../common/has-changed";
+import type {
+  HomeAssistantApi,
+  HomeAssistantConfig,
+  HomeAssistantFormatters,
+} from "../../../types";
 import "../components/hui-generic-entity-row";
 import { createEntityNotFoundWarning } from "../components/hui-warning";
 import type { EntityConfig, LovelaceRow } from "./types";
 
 @customElement("hui-media-player-entity-row")
 class HuiMediaPlayerEntityRow extends LitElement implements LovelaceRow {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @state() private _config?: EntityConfig;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["_config", "entity"] })
+  private _stateObj?: MediaPlayerEntity;
+
+  @state() @consumeLocalize() private _localize?: LocalizeFunc;
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters?: HomeAssistantFormatters;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig>({
+    transformer: ({ config }) => config,
+  })
+  private _hassConfig?: HassConfig;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api?: HomeAssistantApi;
 
   @state() private _narrow?: boolean = false;
 
@@ -77,25 +109,22 @@ class HuiMediaPlayerEntityRow extends LitElement implements LovelaceRow {
     this._attachObserver();
   }
 
-  protected shouldUpdate(changedProps: PropertyValues<this>): boolean {
-    return (
-      hasConfigOrEntityChanged(this, changedProps) ||
-      changedProps.size > 1 ||
-      !changedProps.has("hass")
-    );
-  }
-
   protected render() {
-    if (!this.hass || !this._config) {
+    if (
+      !this._config ||
+      !this._localize ||
+      !this._hassConfig ||
+      !this._formatters
+    ) {
       return nothing;
     }
 
-    const stateObj = this.hass.states[this._config.entity] as MediaPlayerEntity;
+    const stateObj = this._stateObj;
 
     if (!stateObj) {
       return html`
         <hui-warning>
-          ${createEntityNotFoundWarning(this.hass.localize, this.hass.config)}
+          ${createEntityNotFoundWarning(this._localize, this._hassConfig)}
         </hui-warning>
       `;
     }
@@ -112,7 +141,7 @@ class HuiMediaPlayerEntityRow extends LitElement implements LovelaceRow {
           ? html`
               <ha-icon-button
                 .path=${mdiSkipPrevious}
-                .label=${this.hass.localize(
+                .label=${this._localize(
                   "ui.card.media_player.media_previous_track"
                 )}
                 @click=${this._previousTrack}
@@ -133,7 +162,7 @@ class HuiMediaPlayerEntityRow extends LitElement implements LovelaceRow {
           ? html`
               <ha-icon-button
                 .path=${controlButton.icon}
-                .label=${this.hass.localize(
+                .label=${this._localize(
                   `ui.card.media_player.${controlButton.action}`
                 )}
                 @click=${this._playPauseStop}
@@ -146,7 +175,7 @@ class HuiMediaPlayerEntityRow extends LitElement implements LovelaceRow {
           ? html`
               <ha-icon-button
                 .path=${mdiPlay}
-                .label=${this.hass.localize(`ui.card.media_player.media_play`)}
+                .label=${this._localize(`ui.card.media_player.media_play`)}
                 @click=${this._play}
               ></ha-icon-button>
             `
@@ -158,7 +187,7 @@ class HuiMediaPlayerEntityRow extends LitElement implements LovelaceRow {
           ? html`
               <ha-icon-button
                 .path=${mdiPause}
-                .label=${this.hass.localize(`ui.card.media_player.media_pause`)}
+                .label=${this._localize(`ui.card.media_player.media_pause`)}
                 @click=${this._pause}
               ></ha-icon-button>
             `
@@ -171,7 +200,7 @@ class HuiMediaPlayerEntityRow extends LitElement implements LovelaceRow {
           ? html`
               <ha-icon-button
                 .path=${mdiStop}
-                .label=${this.hass.localize(`ui.card.media_player.media_stop`)}
+                .label=${this._localize(`ui.card.media_player.media_stop`)}
                 @click=${this._stop}
               ></ha-icon-button>
             `
@@ -185,7 +214,7 @@ class HuiMediaPlayerEntityRow extends LitElement implements LovelaceRow {
           ? html`
               <ha-icon-button
                 .path=${mdiSkipNext}
-                .label=${this.hass.localize(
+                .label=${this._localize(
                   "ui.card.media_player.media_next_track"
                 )}
                 @click=${this._nextTrack}
@@ -202,7 +231,7 @@ class HuiMediaPlayerEntityRow extends LitElement implements LovelaceRow {
         .stateObj=${stateObj}
         .config=${this._config}
         .secondaryText=${
-          mediaDescription || this.hass.formatEntityState(stateObj)
+          mediaDescription || this._formatters.formatEntityState(stateObj)
         }
       >
         <div class="controls">
@@ -213,7 +242,7 @@ class HuiMediaPlayerEntityRow extends LitElement implements LovelaceRow {
               ? html`
                   <ha-icon-button
                     .path=${assumedState ? mdiPowerOn : mdiPowerStandby}
-                    .label=${this.hass.localize("ui.card.media_player.turn_on")}
+                    .label=${this._localize("ui.card.media_player.turn_on")}
                     @click=${this._turnOn}
                   ></ha-icon-button>
                 `
@@ -235,7 +264,7 @@ class HuiMediaPlayerEntityRow extends LitElement implements LovelaceRow {
               ? html`
                   <ha-icon-button
                     .path=${assumedState ? mdiPowerOff : mdiPowerStandby}
-                    .label=${this.hass.localize("ui.card.media_player.turn_off")}
+                    .label=${this._localize("ui.card.media_player.turn_off")}
                     @click=${this._turnOff}
                   ></ha-icon-button>
                 `
@@ -262,7 +291,7 @@ class HuiMediaPlayerEntityRow extends LitElement implements LovelaceRow {
                                 ? mdiVolumeOff
                                 : mdiVolumeHigh
                             }
-                            .label=${this.hass.localize(
+                            .label=${this._localize(
                               `ui.card.media_player.${
                                 stateObj.attributes.is_volume_muted
                                   ? "media_volume_mute"
@@ -296,14 +325,14 @@ class HuiMediaPlayerEntityRow extends LitElement implements LovelaceRow {
                         ? html`
                             <ha-icon-button
                               .path=${mdiVolumeMinus}
-                              .label=${this.hass.localize(
+                              .label=${this._localize(
                                 "ui.card.media_player.media_volume_down"
                               )}
                               @click=${this._volumeDown}
                             ></ha-icon-button>
                             <ha-icon-button
                               .path=${mdiVolumePlus}
-                              .label=${this.hass.localize(
+                              .label=${this._localize(
                                 "ui.card.media_player.media_volume_up"
                               )}
                               @click=${this._volumeUp}
@@ -349,19 +378,22 @@ class HuiMediaPlayerEntityRow extends LitElement implements LovelaceRow {
   }
 
   private _turnOn(): void {
-    this.hass!.callService("media_player", "turn_on", {
+    this._api?.callService("media_player", "turn_on", {
       entity_id: this._config!.entity,
     });
   }
 
   private _turnOff(): void {
-    this.hass!.callService("media_player", "turn_off", {
+    this._api?.callService("media_player", "turn_off", {
       entity_id: this._config!.entity,
     });
   }
 
   private _playPauseStop(): void {
-    const stateObj = this.hass!.states[this._config!.entity];
+    const stateObj = this._stateObj;
+    if (!stateObj) {
+      return;
+    }
 
     const service =
       stateObj.state !== "playing"
@@ -370,63 +402,62 @@ class HuiMediaPlayerEntityRow extends LitElement implements LovelaceRow {
           ? "media_pause"
           : "media_stop";
 
-    this.hass!.callService("media_player", service, {
+    this._api?.callService("media_player", service, {
       entity_id: this._config!.entity,
     });
   }
 
   private _play(): void {
-    this.hass!.callService("media_player", "media_play", {
+    this._api?.callService("media_player", "media_play", {
       entity_id: this._config!.entity,
     });
   }
 
   private _pause(): void {
-    this.hass!.callService("media_player", "media_pause", {
+    this._api?.callService("media_player", "media_pause", {
       entity_id: this._config!.entity,
     });
   }
 
   private _stop(): void {
-    this.hass!.callService("media_player", "media_stop", {
+    this._api?.callService("media_player", "media_stop", {
       entity_id: this._config!.entity,
     });
   }
 
   private _previousTrack(): void {
-    this.hass!.callService("media_player", "media_previous_track", {
+    this._api?.callService("media_player", "media_previous_track", {
       entity_id: this._config!.entity,
     });
   }
 
   private _nextTrack(): void {
-    this.hass!.callService("media_player", "media_next_track", {
+    this._api?.callService("media_player", "media_next_track", {
       entity_id: this._config!.entity,
     });
   }
 
   private _toggleMute() {
-    this.hass!.callService("media_player", "volume_mute", {
+    this._api?.callService("media_player", "volume_mute", {
       entity_id: this._config!.entity,
-      is_volume_muted:
-        !this.hass!.states[this._config!.entity].attributes.is_volume_muted,
+      is_volume_muted: !this._stateObj?.attributes.is_volume_muted,
     });
   }
 
   private _volumeDown() {
-    this.hass!.callService("media_player", "volume_down", {
+    this._api?.callService("media_player", "volume_down", {
       entity_id: this._config!.entity,
     });
   }
 
   private _volumeUp() {
-    this.hass!.callService("media_player", "volume_up", {
+    this._api?.callService("media_player", "volume_up", {
       entity_id: this._config!.entity,
     });
   }
 
   private _selectedValueChanged(ev): void {
-    this.hass!.callService("media_player", "volume_set", {
+    this._api?.callService("media_player", "volume_set", {
       entity_id: this._config!.entity,
       volume_level: ev.target.value / 100,
     });
