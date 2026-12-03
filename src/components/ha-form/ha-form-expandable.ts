@@ -1,5 +1,6 @@
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query } from "lit/decorators";
+import type { LocalizeFunc } from "../../common/translations/localize";
 import type { HomeAssistant } from "../../types";
 import "../ha-expansion-panel";
 import "./ha-form";
@@ -35,6 +36,8 @@ export class HaFormExpandable extends LitElement implements HaFormElement {
   @property({ attribute: false }) public localizeValue?: (
     key: string
   ) => string;
+
+  @property({ attribute: false }) public localize?: LocalizeFunc;
 
   @property({ attribute: false }) public context?: Record<string, any>;
 

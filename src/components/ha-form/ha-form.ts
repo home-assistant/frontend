@@ -1,8 +1,10 @@
 import type { PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, query } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
+import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import { dynamicElement } from "../../common/dom/dynamic-element-directive";
 import { fireEvent } from "../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../common/translations/localize";
 import { resolveSelectorContext } from "../../data/selector";
 import type { HomeAssistant, ValueChangedEvent } from "../../types";
 import "../ha-alert";
@@ -111,6 +113,8 @@ export class HaForm extends LitElement implements HaFormElement {
   ) => string;
 
   @property({ attribute: false }) public context?: Record<string, any>;
+
+  @state() @consumeLocalize() protected _localize?: LocalizeFunc;
 
   protected getFormProperties(): Record<string, any> {
     return {};
@@ -256,7 +260,7 @@ export class HaForm extends LitElement implements HaFormElement {
                     helper: this._computeHelper(item),
                     disabled: this.disabled || item.disabled || false,
                     hass: this.hass,
-                    localize: this.hass?.localize,
+                    localize: this.hass?.localize ?? this._localize,
                     computeLabel: this.computeLabel,
                     computeHelper: this.computeHelper,
                     localizeValue: this.localizeValue,
