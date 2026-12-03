@@ -2,10 +2,10 @@ import type {
   ConfigEntry,
   ConfigEntryUpdate,
 } from "../../../src/data/config_entries";
-import type { ConfigFlowInProgressMessage } from "../../../src/data/config_flow";
 import type { IntegrationType } from "../../../src/data/integration";
 import type { MockHomeAssistant } from "../../../src/fake_data/provide_hass";
 import { connectivityConfigEntries } from "./connectivity/fixtures";
+import { ignoredConfigEntries } from "./integration_discovery";
 
 const baseEntry = {
   source: "user",
@@ -107,7 +107,13 @@ const filterEntries = (filters?: {
   type_filter?: IntegrationType[];
   domain?: string;
 }): ConfigEntry[] =>
-  demoConfigEntries
+  [
+    ...demoConfigEntries,
+    ...ignoredConfigEntries.map((entry) => ({
+      entry,
+      type: "hub" as IntegrationType,
+    })),
+  ]
     .filter(
       (e) =>
         (!filters?.type_filter || filters.type_filter.includes(e.type)) &&
@@ -130,18 +136,6 @@ export const mockConfigEntries = (hass: MockHomeAssistant) => {
       onChange?: (updates: ConfigEntryUpdate[]) => void
     ) => {
       onChange?.(filterEntries(msg).map((entry) => ({ type: null, entry })));
-      return () => undefined;
-    }
-  );
-
-  hass.mockWS(
-    "config_entries/flow/subscribe",
-    (
-      _msg,
-      _hass,
-      onChange?: (updates: ConfigFlowInProgressMessage[]) => void
-    ) => {
-      onChange?.([]);
       return () => undefined;
     }
   );

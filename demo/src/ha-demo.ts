@@ -60,6 +60,7 @@ const CONFIG_PANEL_COMMANDS = [
   "webhook/list",
   "validate_config",
   "config_entries/",
+  "integration/descriptions",
   "device_automation/",
   "entity/source",
   "blueprint/",

@@ -1,6 +1,7 @@
 import type { LocalizeFunc } from "../../../src/common/translations/localize";
 import type { MockHomeAssistant } from "../../../src/fake_data/provide_hass";
 import { connectivityBackendTranslations } from "./connectivity/fixtures";
+import { discoveryBackendTranslations } from "./integration_discovery";
 import { marketplaceBackendTranslations } from "./marketplace";
 
 export const mockTranslations = (
@@ -24,7 +25,8 @@ export const mockTranslations = (
       Object.assign(
         {},
         ...Object.values(connectivityBackendTranslations),
-        marketplaceBackendTranslations
+        marketplaceBackendTranslations,
+        discoveryBackendTranslations
       )
     )
   );

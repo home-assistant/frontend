@@ -3,7 +3,13 @@ import "@home-assistant/webawesome/dist/components/tree-item/tree-item";
 import type WaTreeItem from "@home-assistant/webawesome/dist/components/tree-item/tree-item";
 import "@home-assistant/webawesome/dist/components/tree/tree";
 import type { WaSelectionChangeEvent } from "@home-assistant/webawesome/dist/events/selection-change";
-import { mdiRadar, mdiMenuDown, mdiViewGridOutline, mdiWeb } from "@mdi/js";
+import {
+  mdiEyeOff,
+  mdiMenuDown,
+  mdiRadar,
+  mdiViewGridOutline,
+  mdiWeb,
+} from "@mdi/js";
 import Fuse from "fuse.js";
 import type { PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
@@ -56,10 +62,16 @@ import type { HaListVisibilityChangedDetail } from "../../../components/list/typ
 import "../../../components/item/ha-list-item-button";
 import "../../../components/list/ha-list-virtualized";
 import type { HaListVirtualized } from "../../../components/list/ha-list-virtualized";
-import { getConfigEntries } from "../../../data/config_entries";
+import type { ConfigEntry } from "../../../data/config_entries";
+import {
+  deleteConfigEntry,
+  getConfigEntries,
+} from "../../../data/config_entries";
 import {
   DISCOVERY_SOURCES,
   fetchConfigFlowInProgress,
+  ignoreConfigFlow,
+  localizeConfigFlowTitle,
 } from "../../../data/config_flow";
 import type { DataEntryFlowProgress } from "../../../data/data_entry_flow";
 import {
@@ -135,6 +147,11 @@ class AddIntegrationDialog extends LitElement {
   @state() private _categoryIcons?: IntegrationCategoryIcons;
 
   @state() private _showDiscoveredView = false;
+
+  // A sub view of the discovered view
+  @state() private _showIgnoredView = false;
+
+  @state() private _ignoredEntries?: ConfigEntry[];
 
   @state() private _expanded = new Set<string>();
 
@@ -233,7 +250,6 @@ class AddIntegrationDialog extends LitElement {
     if (params?.brand === "_discovered") {
       // Wait for load to complete before showing discovered flows
       await loadPromise;
-      this._showDiscovered = true;
     }
 
     // Only open the dialog if no domain is provided or we need to select a flow
@@ -242,7 +258,10 @@ class AddIntegrationDialog extends LitElement {
       params?.brand === "_discovered"
         ? undefined
         : params?.domain || params?.brand;
-    this._openedDirectly = !!(params?.brand || params?.domain);
+    this._openedDirectly = !!(
+      (params?.brand && params.brand !== "_discovered") ||
+      params?.domain
+    );
     this._initialFilter = params?.initialFilter;
     this._integrationFilter = params?.integrationFilter;
     this._removeMediaListeners();
@@ -253,6 +272,10 @@ class AddIntegrationDialog extends LitElement {
     this._narrowQuery.addEventListener("change", this._narrowChanged);
     this._narrow = this._narrowQuery.matches;
     this._drilled = this._narrow && !!params?.category;
+    if (params?.brand === "_discovered") {
+      this._showDiscoveredView = true;
+      this._drilled = this._narrow;
+    }
   }
 
   private _hasProtocol(domain: string) {
@@ -292,6 +315,8 @@ class AddIntegrationDialog extends LitElement {
     this._searchSection = undefined;
     this._connection = undefined;
     this._showDiscoveredView = false;
+    this._showIgnoredView = false;
+    this._ignoredEntries = undefined;
     this._expanded = new Set();
     this._drilled = false;
     this._integrationFilter = undefined;
@@ -359,6 +384,7 @@ class AddIntegrationDialog extends LitElement {
       changedProps.has("_browseBy") ||
       changedProps.has("_brand") ||
       changedProps.has("_showDiscoveredView") ||
+      changedProps.has("_showIgnoredView") ||
       changedProps.has("_searchSection") ||
       changedProps.has("_connection")
     ) {
@@ -1002,6 +1028,9 @@ class AddIntegrationDialog extends LitElement {
   }
 
   private _browsingTitle(): string {
+    if (this._showIgnoredView) {
+      return this.hass.localize("ui.panel.config.integrations.ignore.ignored");
+    }
     if (this._showDiscoveredView) {
       return this.hass.localize("ui.panel.config.integrations.discovered");
     }
@@ -1233,12 +1262,11 @@ class AddIntegrationDialog extends LitElement {
                 ${
                   this._showDiscoveredView && !this._filter
                     ? html`<div class="discovered">
-                        ${this._renderBrandView(
-                          undefined,
-                          undefined,
-                          this._flowsInProgress || [],
-                          true
-                        )}
+                        ${
+                          this._showIgnoredView
+                            ? this._renderIgnoredList()
+                            : this._renderDiscoveredList()
+                        }
                       </div>`
                     : rows
                       ? html`${
@@ -1416,11 +1444,13 @@ class AddIntegrationDialog extends LitElement {
       category?: string;
       subcategory?: string;
       discovered?: boolean;
+      ignored?: boolean;
     } = {}
   ) {
     this._filter = "";
     this._searchSection = undefined;
-    this._showDiscoveredView = !!view.discovered;
+    this._showDiscoveredView = !!view.discovered || !!view.ignored;
+    this._showIgnoredView = !!view.ignored;
     this._brand = view.brand;
     this._category = view.category;
     this._subcategory = view.subcategory;
@@ -1535,21 +1565,39 @@ class AddIntegrationDialog extends LitElement {
       !this._category &&
       !this._brand;
 
-    const discoveredRow = discovered
-      ? html`<ha-list-item-button
-          class=${classMap({
-            selected: !this._filter && this._showDiscoveredView,
-          })}
-          @click=${this._discoveredPicked}
-        >
-          <ha-svg-icon slot="start" .path=${mdiRadar}></ha-svg-icon>
-          <span slot="headline">
-            ${this.hass.localize("ui.panel.config.integrations.discovered")}
-          </span>
-          <ha-label slot="end" dense>${discovered}</ha-label>
-          ${this._narrow ? html`<ha-icon-next slot="end"></ha-icon-next>` : nothing}
-        </ha-list-item-button>`
-      : nothing;
+    const ignored = this._ignoredEntries?.length || 0;
+    const discoveredRow = html`<ha-list-item-button
+        class=${classMap({
+          selected:
+            !this._filter && this._showDiscoveredView && !this._showIgnoredView,
+        })}
+        @click=${this._discoveredPicked}
+      >
+        <ha-svg-icon slot="start" .path=${mdiRadar}></ha-svg-icon>
+        <span slot="headline">
+          ${this.hass.localize("ui.panel.config.integrations.discovered")}
+        </span>
+        ${
+          discovered
+            ? html`<ha-label slot="end" dense>${discovered}</ha-label>`
+            : html`<span slot="end" class="count">0</span>`
+        }
+        ${this._narrow ? html`<ha-icon-next slot="end"></ha-icon-next>` : nothing}
+      </ha-list-item-button>
+      <ha-list-item-button
+        class=${classMap({
+          selected: !this._filter && this._showIgnoredView,
+          "sub-row": true,
+        })}
+        @click=${this._ignoredPicked}
+      >
+        <ha-svg-icon slot="start" .path=${mdiEyeOff}></ha-svg-icon>
+        <span slot="headline">
+          ${this.hass.localize("ui.panel.config.integrations.ignore.ignored")}
+        </span>
+        <span slot="end" class="count">${ignored}</span>
+        ${this._narrow ? html`<ha-icon-next slot="end"></ha-icon-next>` : nothing}
+      </ha-list-item-button>`;
     const protocolRows = protocols.map(
       (domain) => html`
         <ha-list-item-button .protocol=${domain} @click=${this._protocolPicked}>
@@ -1572,14 +1620,10 @@ class AddIntegrationDialog extends LitElement {
       <div
         class=${classMap({ groups: true, browse: true, narrow: this._narrow })}
       >
-        ${
-          discovered || protocols.length
-            ? html`<ha-section-title>
-                  ${this.hass.localize("ui.panel.config.integrations.add_a_device")}
-                </ha-section-title>
-                <ha-list-base>${discoveredRow}${protocolRows}</ha-list-base>`
-            : nothing
-        }
+        <ha-section-title>
+          ${this.hass.localize("ui.panel.config.integrations.add_a_device")}
+        </ha-section-title>
+        <ha-list-base>${discoveredRow}${protocolRows}</ha-list-base>
         <ha-section-title>
           ${this.hass.localize("ui.panel.config.integrations.browse")}
         </ha-section-title>
@@ -1756,6 +1800,203 @@ class AddIntegrationDialog extends LitElement {
     this._browse({ discovered: true });
   }
 
+  private _ignoredPicked() {
+    this._browse({ ignored: true });
+  }
+
+  private _renderDiscoveredList() {
+    const flows = this._sortedFlows(this._flowsInProgress || []);
+    return html`<div class="discovered-view">
+      <p class="discovered-intro">
+        ${this.hass.localize(
+          flows.length
+            ? "ui.panel.config.integrations.discovered_view.intro"
+            : "ui.panel.config.integrations.discovered_view.intro_empty"
+        )}
+      </p>
+      ${
+        flows.length
+          ? flows.map((flow) => this._renderDiscoveredCard(flow))
+          : html`<div class="discovered-empty">
+              <div class="empty-icon">
+                <ha-svg-icon .path=${mdiRadar}></ha-svg-icon>
+              </div>
+              <h3>
+                ${this.hass.localize(
+                  "ui.panel.config.integrations.discovered_view.empty_title"
+                )}
+              </h3>
+            </div>`
+      }
+    </div>`;
+  }
+
+  private _sortedFlows = memoizeOne((flows: DataEntryFlowProgress[]) =>
+    [...flows].sort((a, b) =>
+      caseInsensitiveStringCompare(
+        this._domainName(a.handler),
+        this._domainName(b.handler),
+        this.hass.locale.language
+      )
+    )
+  );
+
+  private _domainName(domain: string) {
+    return (
+      findIntegration(this._integrations, domain)?.name ||
+      domainToName(this.hass.localize, domain)
+    );
+  }
+
+  private _renderDiscoveredCard(flow: DataEntryFlowProgress) {
+    const source: string = flow.context.source;
+    const sourceKey = ["bluetooth", "usb", "hassio", "hardware"].includes(
+      source
+    )
+      ? source
+      : "network";
+    const details = Object.entries(flow.context.title_placeholders || {})
+      .filter(([key]) => key !== "name")
+      .map(([, value]) => value);
+    return html`<div class="discovered-card">
+      <ha-domain-icon
+        class="card-icon"
+        brand-fallback
+        .domain=${flow.handler}
+      ></ha-domain-icon>
+      <div class="card-info">
+        <div class="card-title">
+          ${localizeConfigFlowTitle(this.hass.localize, flow)}
+        </div>
+        <div class="card-meta">
+          ${this._domainName(flow.handler)} ·
+          ${this.hass.localize(
+            `ui.panel.config.integrations.discovered_view.source.${sourceKey}` as LocalizeKeys
+          )}
+        </div>
+        ${
+          details.length
+            ? html`<div class="card-details">${details.join(" · ")}</div>`
+            : nothing
+        }
+      </div>
+      <div class="card-actions">
+        ${
+          flow.context.unique_id
+            ? html`<ha-button
+                appearance="plain"
+                size="s"
+                .flow=${flow}
+                @click=${this._ignoreFlow}
+              >
+                ${this.hass.localize("ui.panel.config.integrations.ignore.ignore")}
+              </ha-button>`
+            : nothing
+        }
+        <ha-button size="s" .flow=${flow} @click=${this._continueFlow}>
+          ${this.hass.localize("ui.common.add")}
+        </ha-button>
+      </div>
+    </div>`;
+  }
+
+  private _renderIgnoredList() {
+    const entries = this._ignoredEntries || [];
+    return html`<div class="discovered-view">
+      <p class="discovered-intro">
+        ${this.hass.localize(
+          "ui.panel.config.integrations.discovered_view.ignored_intro"
+        )}
+      </p>
+      ${
+        entries.length
+          ? entries.map(
+              (entry) =>
+                html`<div class="discovered-card">
+                  <ha-domain-icon
+                    class="card-icon"
+                    brand-fallback
+                    .domain=${entry.domain}
+                  ></ha-domain-icon>
+                  <div class="card-info">
+                    <div class="card-title">
+                      ${entry.title || this._domainName(entry.domain)}
+                    </div>
+                    <div class="card-meta">
+                      ${this._domainName(entry.domain)}
+                    </div>
+                  </div>
+                  <div class="card-actions">
+                    <ha-button
+                      appearance="plain"
+                      size="s"
+                      .entry=${entry}
+                      @click=${this._stopIgnoring}
+                    >
+                      ${this.hass.localize(
+                        "ui.panel.config.integrations.ignore.stop_ignore"
+                      )}
+                    </ha-button>
+                  </div>
+                </div>`
+            )
+          : html`<div class="discovered-empty">
+              <div class="empty-icon">
+                <ha-svg-icon .path=${mdiEyeOff}></ha-svg-icon>
+              </div>
+              <h3>
+                ${this.hass.localize(
+                  "ui.panel.config.integrations.discovered_view.ignored_empty"
+                )}
+              </h3>
+            </div>`
+      }
+    </div>`;
+  }
+
+  private async _continueFlow(
+    ev: HASSDomCurrentTargetEvent<HTMLElement & { flow: DataEntryFlowProgress }>
+  ) {
+    const flow = ev.currentTarget.flow;
+    const navigateToResult = this._navigateToResult;
+    this.closeDialog();
+    showConfigFlowDialog(this, {
+      continueFlowId: flow.flow_id,
+      navigateToResult,
+      manifest: await fetchIntegrationManifest(this.hass, flow.handler),
+    });
+  }
+
+  private async _ignoreFlow(
+    ev: HASSDomCurrentTargetEvent<HTMLElement & { flow: DataEntryFlowProgress }>
+  ) {
+    const flow = ev.currentTarget.flow;
+    await ignoreConfigFlow(
+      this.hass,
+      flow.flow_id,
+      localizeConfigFlowTitle(this.hass.localize, flow)
+    );
+    this._flowsInProgress = this._flowsInProgress?.filter(
+      (item) => item.flow_id !== flow.flow_id
+    );
+    this._ignoredEntries = await this._fetchIgnoredEntries();
+  }
+
+  private async _stopIgnoring(
+    ev: HASSDomCurrentTargetEvent<HTMLElement & { entry: ConfigEntry }>
+  ) {
+    const entry = ev.currentTarget.entry;
+    await deleteConfigEntry(this.hass, entry.entry_id);
+    this._ignoredEntries = this._ignoredEntries?.filter(
+      (item) => item.entry_id !== entry.entry_id
+    );
+  }
+
+  private async _fetchIgnoredEntries() {
+    const entries = await getConfigEntries(this.hass);
+    return entries.filter((entry) => entry.source === "ignore");
+  }
+
   private _protocolPicked(
     ev: HASSDomCurrentTargetEvent<HaListItemButton & { protocol: string }>
   ) {
@@ -1878,15 +2119,18 @@ class AddIntegrationDialog extends LitElement {
       this._categoryIcons = icons;
     });
     // `hass` changes don't rerender this dialog, so load names first
-    const [descriptions, flowsInProgress] = await Promise.all([
+    const [descriptions, flowsInProgress, ignoredEntries] = await Promise.all([
       getIntegrationDescriptions(this.hass),
       fetchConfigFlowInProgress(this.hass.connection),
+      this._fetchIgnoredEntries(),
       this.hass.loadBackendTranslation("integration_category", "homeassistant"),
     ]);
 
     if (loadId !== this._loadId) {
       return;
     }
+
+    this._ignoredEntries = ignoredEntries;
 
     // Filter discovered flows
     this._flowsInProgress = flowsInProgress.filter((flow) =>
@@ -2343,6 +2587,85 @@ class AddIntegrationDialog extends LitElement {
       }
       .discovered {
         overflow: auto;
+      }
+      .discovered-view {
+        display: flex;
+        flex-direction: column;
+        gap: var(--ha-space-2);
+        padding: 0 var(--ha-space-4) var(--ha-space-4);
+      }
+      .discovered-intro {
+        margin: 0 0 var(--ha-space-2);
+        color: var(--ha-color-text-secondary);
+        font-size: var(--ha-font-size-m);
+      }
+      .discovered-card {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--ha-space-2) var(--ha-space-4);
+        padding: var(--ha-space-3) var(--ha-space-4);
+        border: 1px solid var(--ha-color-border-neutral-quiet);
+        border-radius: var(--ha-border-radius-lg);
+      }
+      .card-icon {
+        display: flex;
+        --mdc-icon-size: 40px;
+        width: 40px;
+        height: 40px;
+        flex: none;
+      }
+      .card-info {
+        flex: 1 1 200px;
+        min-width: 0;
+      }
+      .card-title {
+        font-size: var(--ha-font-size-l);
+        font-weight: var(--ha-font-weight-medium);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .card-meta,
+      .card-details {
+        color: var(--ha-color-text-secondary);
+        font-size: var(--ha-font-size-s);
+      }
+      .card-details {
+        font-family: var(--ha-font-family-code);
+      }
+      .card-actions {
+        display: flex;
+        gap: var(--ha-space-2);
+        margin-inline-start: auto;
+      }
+      .discovered-empty {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        padding: var(--ha-space-8) var(--ha-space-4);
+        border-radius: var(--ha-border-radius-xl);
+        background-color: var(--ha-color-surface-default);
+      }
+      .discovered-empty h3 {
+        margin: var(--ha-space-3) 0 0;
+        font-size: var(--ha-font-size-l);
+        font-weight: var(--ha-font-weight-medium);
+      }
+      .empty-icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 64px;
+        height: 64px;
+        border-radius: var(--ha-border-radius-circle);
+        background-color: var(--ha-color-fill-primary-quiet-resting);
+        color: var(--primary-color);
+        --mdc-icon-size: 32px;
+      }
+      .groups .sub-row {
+        --ha-row-item-padding-inline: var(--ha-space-8) var(--ha-space-3);
       }
       .groups ha-list-item-button {
         --ha-row-item-padding-block: var(--ha-space-1);

@@ -12,6 +12,7 @@ import { mockDeviceAutomation } from "./device_automation";
 import { mockEntityRegistrySettings } from "./entity_registry_settings";
 import { mockEntitySources } from "./entity_sources";
 import { mockExpose } from "./expose";
+import { mockIntegrationDiscovery } from "./integration_discovery";
 import { mockMarketplace } from "./marketplace";
 import { mockNetwork } from "./network";
 import { mockPerson } from "./person";
@@ -28,6 +29,7 @@ export const mockConfigPanel = (hass: MockHomeAssistant) => {
   mockCloud(hass);
   mockConfig(hass);
   mockConfigEntries(hass);
+  mockIntegrationDiscovery(hass);
   mockConnectivity(hass);
   mockDeviceAutomation(hass);
   mockEntitySources(hass);
