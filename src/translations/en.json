@@ -340,6 +340,11 @@
       "text": {
         "empty_value": "(empty value)"
       },
+      "time": {
+        "hour": "Hour",
+        "minute": "Minute",
+        "period": "AM or PM"
+      },
       "timer": {
         "actions": {
           "start": "Start",
@@ -12585,6 +12590,17 @@
                   "increment": "Increment",
                   "decrement": "Decrement",
                   "reset": "Reset"
+                }
+              },
+              "time-set": {
+                "label": "Set time",
+                "time_format": "[%key:ui::panel::profile::time_format::dropdown_label%]",
+                "time_formats": {
+                  "auto": "[%key:ui::panel::lovelace::editor::card::clock::time_formats::auto%]",
+                  "language": "[%key:ui::panel::profile::time_format::formats::language%]",
+                  "system": "[%key:ui::panel::profile::time_format::formats::system%]",
+                  "24": "[%key:ui::panel::profile::time_format::formats::24%]",
+                  "12": "[%key:ui::panel::profile::time_format::formats::12%]"
                 }
               },
               "timer-actions": {

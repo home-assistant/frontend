@@ -38,7 +38,8 @@ export const setInputDateTimeValue = (
   date: string | undefined = undefined
 ) => {
   const param = { entity_id: entityId, time, date };
-  callService("input_datetime", "set_datetime", param);
+
+  return callService("input_datetime", "set_datetime", param);
 };
 
 export const fetchInputDateTime = (hass: HomeAssistant) =>
