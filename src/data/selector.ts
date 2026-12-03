@@ -88,6 +88,7 @@ export type Selector =
   | SerialPortSelector
   | UiActionSelector
   | UiClockDateFormatSelector
+  | UiClockTimeFormatSelector
   | UiColorSelector
   | UiConditionSelector
   | UiStateContentSelector
@@ -668,6 +669,11 @@ export interface UiActionSelector {
 
 export interface UiClockDateFormatSelector {
   ui_clock_date_format: {} | null;
+}
+
+// 12 or 24 hour clock, as a TimeFormat. Undefined follows the user's setting.
+export interface UiClockTimeFormatSelector {
+  ui_clock_time_format: {} | null;
 }
 
 export interface UiColorExtraOption {

@@ -958,6 +958,15 @@
         },
         "style": "Time format style"
       },
+      "clock-time-format-picker": {
+        "auto": "Use user settings",
+        "formats": {
+          "language": "[%key:ui::panel::profile::time_format::formats::language%]",
+          "system": "[%key:ui::panel::profile::time_format::formats::system%]",
+          "24": "[%key:ui::panel::profile::time_format::formats::24%]",
+          "12": "[%key:ui::panel::profile::time_format::formats::12%]"
+        }
+      },
       "filter-entity-types": {
         "caption": "Type",
         "no_device_class": "No type",
@@ -12117,13 +12126,6 @@
                 }
               },
               "time_format": "[%key:ui::panel::profile::time_format::dropdown_label%]",
-              "time_formats": {
-                "auto": "Use user settings",
-                "language": "[%key:ui::panel::profile::time_format::formats::language%]",
-                "system": "[%key:ui::panel::profile::time_format::formats::system%]",
-                "24": "[%key:ui::panel::profile::time_format::formats::24%]",
-                "12": "[%key:ui::panel::profile::time_format::formats::12%]"
-              },
               "time_zone": "[%key:ui::panel::profile::time_zone::dropdown_label%]",
               "time_zones": {
                 "auto": "Use user settings"
@@ -12594,14 +12596,7 @@
               },
               "time-set": {
                 "label": "Set time",
-                "time_format": "[%key:ui::panel::profile::time_format::dropdown_label%]",
-                "time_formats": {
-                  "auto": "[%key:ui::panel::lovelace::editor::card::clock::time_formats::auto%]",
-                  "language": "[%key:ui::panel::profile::time_format::formats::language%]",
-                  "system": "[%key:ui::panel::profile::time_format::formats::system%]",
-                  "24": "[%key:ui::panel::profile::time_format::formats::24%]",
-                  "12": "[%key:ui::panel::profile::time_format::formats::12%]"
-                }
+                "time_format": "[%key:ui::panel::profile::time_format::dropdown_label%]"
               },
               "timer-actions": {
                 "label": "Timer actions",
