@@ -34,6 +34,7 @@ Never run `tsc` or `pnpm lint:types` with file arguments. When `tsc` receives fi
 - Scope styles to components, use theme custom properties, and keep layouts mobile-first and RTL-safe.
 - All user-facing text must be localized through the translation system.
 - Do not write tests just because you changed some code. Write a test when there is real logic that could break without anyone noticing, and explain what the test protects.
+- Before changing or adding a component in `src/components/`, read its `.record.md` file. When a change needs a design decision, add it to the record as an `[open]` statement and follow `ha-frontend-ux-readiness`.
 
 ## Project Skills
 
@@ -41,6 +42,7 @@ Detailed guidance lives in `.agents/skills/<name>/SKILL.md`. Load every matching
 
 - `ha-frontend-contexts`: Lit contexts, `hass` migration, and rerender-sensitive state access.
 - `ha-frontend-components`: dialogs, forms, alerts, shortcuts, tooltips, panels, and Lovelace cards.
+- `ha-frontend-component-records`: component records next to each component in `src/components/`, their markers, and keeping them in sync.
 - `ha-frontend-loading`: loading states, skeletons, spinners, loading fades, and checking how a screen looks while it loads.
 - `ha-frontend-events`: event handler typing, custom event dispatch, and event-map declarations.
 - `ha-frontend-types`: backend data contracts, optional schemas, shared types, assertions, and lifecycle types.

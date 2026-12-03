@@ -9,6 +9,8 @@ Use this skill when creating or reviewing Home Assistant UI components and commo
 
 Cross-load `ha-frontend-events` when component work includes event listener typing, custom event dispatch, or event-map declarations.
 
+Before creating, changing or renaming a component in `src/components/`, read its record and load `ha-frontend-component-records`.
+
 ## Dialogs
 
 Open dialogs through the fire-event pattern:
