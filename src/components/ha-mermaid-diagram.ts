@@ -5,15 +5,14 @@ import { customElement, queryAll, state } from "lit/decorators";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { hex2rgb, rgb2hex } from "../common/color/convert-color";
 import { consume } from "../common/decorators/consume";
+import { consumeLocalize } from "../common/decorators/consume-context-entry";
 import { transform } from "../common/decorators/transform";
 import { fireEvent } from "../common/dom/fire_event";
 import { navigate } from "../common/navigate";
 import type { LocalizeFunc } from "../common/translations/localize";
-import { internationalizationContext, uiContext } from "../data/context";
-import type {
-  HomeAssistantInternationalization,
-  HomeAssistantUI,
-} from "../types";
+import { uiContext } from "../data/context";
+import type { Themes } from "../data/ws-themes";
+import type { HomeAssistantUI } from "../types";
 import "./ha-alert";
 
 type Rgb = [number, number, number];
@@ -118,11 +117,6 @@ const mix = (from: Rgb, to: Rgb, amount: number): Rgb => [
   Math.round(from[2] + (to[2] - from[2]) * amount),
 ];
 
-interface ThemeState {
-  theme?: string;
-  darkMode?: boolean;
-}
-
 @customElement("ha-mermaid-diagram")
 export class HaMermaidDiagram extends LitElement {
   // The markdown is rendered again as a whole when it changes, so the source
@@ -138,18 +132,13 @@ export class HaMermaidDiagram extends LitElement {
   // the new colours each time.
   @state()
   @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, ThemeState>({
+  @transform<HomeAssistantUI, Themes>({
     transformer: ({ themes }) => themes,
   })
-  private _theme?: ThemeState;
+  private _theme?: Themes;
 
   // Without translations, like on the auth pages, the error has no title
-  @state()
-  @consume({ context: internationalizationContext, subscribe: true })
-  @transform<HomeAssistantInternationalization, LocalizeFunc>({
-    transformer: ({ localize }) => localize,
-  })
-  private _localize?: LocalizeFunc;
+  @state() @consumeLocalize() private _localize?: LocalizeFunc;
 
   // What the latest draw is for, so an older one that finishes later doesn't
   // replace it
