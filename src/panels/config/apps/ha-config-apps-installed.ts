@@ -49,13 +49,12 @@ import type { HomeAssistant, Route } from "../../../types";
 import { documentationUrl } from "../../../util/documentation-url";
 import { getAppDisplayName } from "./common/app";
 import { checkForAppUpdates } from "./common/check-for-updates";
+import type { FeaturedApp } from "./common/empty-state";
 import {
   FEATURED_APPS,
-  HIDDEN_APPS,
   SCATTER_INSTANT_COUNT,
   SCATTER_NARROW_QUERY,
   SCATTER_REVEAL_INTERVAL,
-  SCATTER_SLOTS,
 } from "./common/empty-state";
 import "./components/supervisor-apps-card-content";
 import type { AppTag } from "./components/supervisor-apps-card-content";
@@ -76,9 +75,6 @@ export class HaConfigAppsInstalled extends LitElement {
   @state() private _error?: string;
 
   @state() private _checkingUpdates = false;
-
-  // Store apps shown around the empty state, only loaded without installed apps
-  @state() private _storeApps?: StoreAddon[];
 
   @state() private _loadedIcons: ReadonlySet<string> = new Set();
 
@@ -239,27 +235,24 @@ export class HaConfigAppsInstalled extends LitElement {
   }
 
   private _renderEmpty() {
-    const apps = this._storeApps ? this._getFeaturedApps(this._storeApps) : [];
-
     return html`
       <div class="empty">
         <div class="scatter" aria-hidden="true">
-          ${apps.map((app, index) => {
+          ${FEATURED_APPS.map((app, index) => {
             if (!this._loadedIcons.has(app.slug)) {
               return nothing;
             }
-            const slot = SCATTER_SLOTS[index];
             return html`
               <div
-                class=${classMap({ bubble: true, side: Boolean(slot.side) })}
+                class=${classMap({ bubble: true, side: Boolean(app.side) })}
                 style=${styleMap({
-                  "--x": `${slot.x}%`,
-                  "--y": `${slot.y}%`,
-                  "--size": `${slot.size}px`,
-                  "--tilt": `${slot.tilt}deg`,
+                  "--x": `${app.x}%`,
+                  "--y": `${app.y}%`,
+                  "--size": `${app.size}px`,
+                  "--tilt": `${app.tilt}deg`,
                   "--index": String(index),
-                  "--dx": `${slot.dx}px`,
-                  "--dy": `${slot.dy}px`,
+                  "--dx": `${app.dx}px`,
+                  "--dy": `${app.dy}px`,
                 })}
               >
                 <ha-app-icon .slug=${app.slug} has-icon></ha-app-icon>
@@ -295,18 +288,6 @@ export class HaConfigAppsInstalled extends LitElement {
     `;
   }
 
-  private _getFeaturedApps = memoizeOne((storeApps: StoreAddon[]) => {
-    const candidates = storeApps.filter((app) => app.available && app.icon);
-    const featured = FEATURED_APPS.map((slug) =>
-      candidates.find((app) => app.slug === slug)
-    ).filter((app): app is StoreAddon => app !== undefined);
-    // Fill up with other apps when a featured repository is not added
-    const others = candidates.filter(
-      (app) => !featured.includes(app) && !HIDDEN_APPS.includes(app.slug)
-    );
-    return [...featured, ...others].slice(0, SCATTER_SLOTS.length);
-  });
-
   private async _loadStoreApps(): Promise<void> {
     // Reloads while the store loads share its request
     this._storeAppsLoad ??= fetchSupervisorStore(this.hass).then(
@@ -314,47 +295,53 @@ export class HaConfigAppsInstalled extends LitElement {
       // The apps around the empty state are decoration only
       () => []
     );
-    this._storeApps = await this._storeAppsLoad;
-    this._revealIcons();
+    this._revealIcons(await this._storeAppsLoad);
   }
 
   private _showsEmptyState(): boolean {
     return this.isConnected && this._addonInfo?.addons.length === 0;
   }
 
-  private async _revealIcons(): Promise<void> {
-    if (this._revealingIcons || !this._storeApps) {
+  private async _revealIcons(storeApps: StoreAddon[]): Promise<void> {
+    if (this._revealingIcons) {
       return;
     }
     this._revealingIcons = true;
     try {
       // Same CORS mode as ha-app-icon, so its image comes from the cache
       const crossOrigin = isExternalHassUrl() ? undefined : "anonymous";
-      const load = (app: StoreAddon) =>
+      const load = (app: FeaturedApp) =>
         loadImage(supervisorUrl(`addons/${app.slug}/icon`), crossOrigin);
-      const reveal = (app: StoreAddon) => {
+      const reveal = (app: FeaturedApp) => {
         this._loadedIcons = new Set([...this._loadedIcons, app.slug]);
       };
+      const available = new Set(
+        storeApps
+          .filter((app) => app.available && app.icon)
+          .map((app) => app.slug)
+      );
+      const featured = FEATURED_APPS.filter((app) => available.has(app.slug));
       // Icons that showed before the page was left stay, the rest continue
-      const pending = this._getFeaturedApps(this._storeApps)
-        .map((app, index) => ({ app, index }))
-        .filter(({ app }) => !this._loadedIcons.has(app.slug));
-
+      const pending = featured.filter(
+        (app) => !this._loadedIcons.has(app.slug)
+      );
       // The first apps show right away, so the page doesn't look empty
+      const instant = pending.filter(
+        (app) => featured.indexOf(app) < SCATTER_INSTANT_COUNT
+      );
+
       await Promise.all(
-        pending
-          .filter(({ index }) => index < SCATTER_INSTANT_COUNT)
-          .map(async ({ app }) => {
-            if ((await load(app)) && this._showsEmptyState()) {
-              reveal(app);
-            }
-          })
+        instant.map(async (app) => {
+          if ((await load(app)) && this._showsEmptyState()) {
+            reveal(app);
+          }
+        })
       );
 
       // The rest one after another, with a pause between two that show
       let lastReveal = performance.now();
-      for (const { app, index } of pending) {
-        if (index < SCATTER_INSTANT_COUNT) {
+      for (const app of pending) {
+        if (instant.includes(app)) {
           continue;
         }
         if (!this._showsEmptyState()) {
@@ -364,10 +351,7 @@ export class HaConfigAppsInstalled extends LitElement {
         if (!(await load(app))) {
           continue;
         }
-        if (
-          !SCATTER_SLOTS[index].side ||
-          !matchMedia(SCATTER_NARROW_QUERY).matches
-        ) {
+        if (!app.side || !matchMedia(SCATTER_NARROW_QUERY).matches) {
           // eslint-disable-next-line no-await-in-loop
           await waitForMs(
             Math.max(
