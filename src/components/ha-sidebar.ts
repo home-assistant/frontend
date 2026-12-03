@@ -6,13 +6,12 @@ import {
   mdiMenuOpen,
 } from "@mdi/js";
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
-import type { PropertyValues } from "lit";
+import type { PropertyDeclaration, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import memoizeOne from "memoize-one";
 import { fireEvent } from "../common/dom/fire_event";
-import { getEntityIds } from "../common/entity/get_entity_ids";
 import { stringCompare } from "../common/string/compare";
 import { computeRTL } from "../common/util/compute_rtl";
 import { throttle } from "../common/util/throttle";
@@ -29,8 +28,7 @@ import {
 import type { PersistentNotification } from "../data/persistent_notification";
 import { subscribeNotifications } from "../data/persistent_notification";
 import { subscribeRepairsIssueRegistry } from "../data/repairs";
-import type { UpdateEntity } from "../data/update";
-import { findUpdateEntityIds, updateCanInstall } from "../data/update";
+import { countInstallableUpdates } from "../data/update";
 import { showEditSidebarDialog } from "../dialogs/sidebar/show-dialog-edit-sidebar";
 import { ScrollableFadeMixin } from "../mixins/scrollable-fade-mixin";
 import { SubscribeMixin } from "../mixins/subscribe-mixin";
@@ -226,7 +224,7 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
 
   public connectedCallback() {
     super.connectedCallback();
-    if (this.hasUpdated && this.hass) {
+    if (this.hass) {
       this._calculateCounts();
     }
   }
@@ -234,6 +232,24 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
   public disconnectedCallback() {
     super.disconnectedCallback();
     this._calculateCounts.cancel();
+  }
+
+  public override requestUpdate(
+    name?: PropertyKey,
+    oldValue?: unknown,
+    options?: PropertyDeclaration
+  ) {
+    if (name === "hass" && this.hass && this.isConnected) {
+      const oldHass = oldValue as HomeAssistant | undefined;
+      if (
+        !oldHass ||
+        this.hass.states !== oldHass.states ||
+        this.hass.entities !== oldHass.entities
+      ) {
+        this._calculateCounts();
+      }
+    }
+    super.requestUpdate(name, oldValue, options);
   }
 
   protected render() {
@@ -274,21 +290,7 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
   }
 
   protected shouldUpdate(changedProps: PropertyValues): boolean {
-    let updatesCountChanged = false;
-    if (this.hass && changedProps.has("hass")) {
-      const oldHass = changedProps.get("hass") as HomeAssistant | undefined;
-      if (
-        !oldHass ||
-        this.hass.states !== oldHass.states ||
-        this.hass.entities !== oldHass.entities
-      ) {
-        const prevUpdatesCount = this._updatesCount;
-        this._calculateCounts();
-        updatesCountChanged = prevUpdatesCount !== this._updatesCount;
-      }
-    }
     if (
-      updatesCountChanged ||
       changedProps.has("expanded") ||
       changedProps.has("narrow") ||
       changedProps.has("alwaysExpand") ||
@@ -376,20 +378,10 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
     if (!this.hass?.states) {
       return;
     }
-    let updateCount = 0;
-
-    for (const entityId of findUpdateEntityIds(
-      getEntityIds(this.hass.states)
-    )) {
-      if (
-        !this.hass.entities?.[entityId]?.hidden &&
-        updateCanInstall(this.hass.states[entityId] as UpdateEntity)
-      ) {
-        updateCount++;
-      }
-    }
-
-    this._updatesCount = updateCount;
+    this._updatesCount = countInstallableUpdates(
+      this.hass.states,
+      this.hass.entities
+    );
   }, 5000);
 
   private _renderHeader() {

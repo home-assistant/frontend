@@ -154,13 +154,18 @@ export const filterUpdateEntities = (
     );
   });
 
-export const findUpdateEntityIds = memoizeOne((entityIds: string[]) =>
+const findUpdateEntityIds = memoizeOne((entityIds: string[]) =>
   entityIds.filter((entityId) => computeDomain(entityId) === "update")
 );
 
-export const countInstallableUpdates = (states: HassEntities): number =>
-  findUpdateEntityIds(getEntityIds(states)).filter((entityId) =>
-    updateCanInstall(states[entityId] as UpdateEntity)
+export const countInstallableUpdates = (
+  states: HassEntities,
+  entities?: HomeAssistant["entities"]
+): number =>
+  findUpdateEntityIds(getEntityIds(states)).filter(
+    (entityId) =>
+      !entities?.[entityId]?.hidden &&
+      updateCanInstall(states[entityId] as UpdateEntity)
   ).length;
 
 export const filterUpdateEntitiesParameterized = (
