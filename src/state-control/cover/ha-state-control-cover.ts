@@ -56,6 +56,7 @@ type ModeSprings = Record<CoverControlMode, PercentSpring>;
 type ModeMotions = Record<CoverControlMode, HandleMotion>;
 
 const SWIPE_SPRING: SpringOptions = { stiffness: 22, damping: 0.8 };
+const RETURN_SPRING: SpringOptions = { stiffness: 30 };
 const KEY_COMMIT_DELAY = 500;
 const SWIPE_RESISTANCE = 20;
 const GAUGE_WIDTH = 16;
@@ -265,7 +266,7 @@ export class HaStateControlCover extends LitElement {
     for (const mode of MODES) {
       const goal = this._drawingGoal(mode);
       changed = this._moveSpring(this._coverSprings[mode], goal, dt) || changed;
-      changed = this._moveHandle(mode, goal, dt) || changed;
+      changed = this._moveHandle(mode, dt) || changed;
     }
     if (this._shape.usesWave) {
       changed = this._moveWave(dt) || changed;
@@ -314,11 +315,7 @@ export class HaStateControlCover extends LitElement {
     return "follow";
   }
 
-  private _moveHandle(
-    mode: CoverControlMode,
-    goal: number,
-    dt: number
-  ): boolean {
+  private _moveHandle(mode: CoverControlMode, dt: number): boolean {
     const handle = this._handleSprings[mode];
     const motion = this._handleMotion(mode);
     this._handleMotions[mode] = motion;
@@ -330,7 +327,12 @@ export class HaStateControlCover extends LitElement {
       case "request":
         return this._moveSpring(handle, this.request!.value, dt);
       case "return":
-        return this._moveSpring(handle, goal, dt);
+        return this._moveSpring(
+          handle,
+          this._coverSprings[mode].value,
+          dt,
+          RETURN_SPRING
+        );
       default:
         return handle.jumpTo(this._coverSprings[mode].value);
     }
@@ -656,9 +658,20 @@ export class HaStateControlCover extends LitElement {
     `;
   }
 
-  private _renderMovingHint(angle: number) {
+  private _movingHintAnchor(): number {
+    if (this.request?.mode === this.mode) {
+      return this.request.value;
+    }
+    return this._coverSprings[this.mode].value;
+  }
+
+  private _renderMovingHint(shape: CoverShape, angle: number) {
+    const anchor = this._movingHintAnchor();
+    const [x, y] = shape.handleAt(
+      anchor >= 50 ? anchor / 2 : (anchor + 100) / 2
+    );
     return svg`
-      <g transform="translate(${FRAME.centerX} ${FRAME.centerY}) rotate(${angle})">
+      <g transform="translate(${x} ${y}) rotate(${angle})">
         <g class="moving-hint">
           <path class="chevron back" d="M-6 6.5 L0 0.5 L6 6.5"></path>
           <path class="chevron" d="M-6 -0.5 L0 -6.5 L6 -0.5"></path>
@@ -752,7 +765,7 @@ export class HaStateControlCover extends LitElement {
               height=${height + 1}
               rx="12.5"
             ></rect>
-            ${movingHintAngle !== undefined ? this._renderMovingHint(movingHintAngle) : nothing}
+            ${movingHintAngle !== undefined ? this._renderMovingHint(shape, movingHintAngle) : nothing}
             ${withHandle ? this._renderHandle(shape, handle) : nothing}
           </g>
         </svg>
