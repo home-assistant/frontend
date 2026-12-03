@@ -157,7 +157,11 @@ export class EnergyCollectionController extends ContextController {
       combineSources: hasCombinableEnergySources(prefs)
         ? collection.combineSources
         : undefined,
-      info: { cost_sensors: {}, solar_forecast_domains: [] },
+      info: {
+        cost_sensors: {},
+        fixed_cost_sensors: {},
+        solar_forecast_domains: [],
+      },
       stats: {},
       statsMetadata: {},
       waterUnit: "",

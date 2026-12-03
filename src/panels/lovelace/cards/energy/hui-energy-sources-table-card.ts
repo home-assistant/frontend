@@ -479,7 +479,7 @@ export class HuiEnergySourcesTableCard
         (flow) =>
           flow.stat_cost || flow.entity_energy_price || flow.number_energy_price
       ) ||
-      this._data.prefs.fixed_costs.some((fixedCost) => types[fixedCost.type])
+      data.prefs.fixed_costs.some((fixedCost) => types[fixedCost.type])
     );
 
     const units = {
@@ -662,7 +662,7 @@ export class HuiEnergySourcesTableCard
       "ui.panel.lovelace.cards.energy.energy_distribution.grid"
     );
 
-    const fixedCosts = fixedCostsByType(this._data.prefs);
+    const fixedCosts = fixedCostsByType(data.prefs);
 
     const _renderFixedCosts = (type: FixedCostType) => {
       const sourceCount = types[type]?.length;
@@ -670,14 +670,14 @@ export class HuiEnergySourcesTableCard
         return nothing;
       }
       return fixedCosts[type]?.map((fixedCost, idx) => {
-        const statId = this._data!.info.fixed_cost_sensors[fixedCost.id];
+        const statId = data.info.fixed_cost_sensors[fixedCost.id];
         if (!statId) {
           return nothing;
         }
 
-        const cost = calculateStatisticSumGrowth(this._data!.stats[statId]);
-        const costCompare = compare
-          ? calculateStatisticSumGrowth(this._data!.statsCompare[statId])
+        const cost = calculateStatisticSumGrowth(data.stats[statId]);
+        const costCompare = data.statsCompare
+          ? calculateStatisticSumGrowth(data.statsCompare[statId])
           : null;
 
         if (cost === null && costCompare === null) {
