@@ -151,7 +151,6 @@ export class HuiConditionalCardEditor
             `
           : html`
               <ha-visibility-status
-                .hass=${this.hass}
                 .conditions=${this._config.conditions ?? []}
               ></ha-visibility-status>
               <ha-card-conditions-editor
