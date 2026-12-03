@@ -3448,7 +3448,9 @@
           },
           "installed": {
             "search": "Search {number} {number, plural,\n  one {app}\n  other {apps}\n}",
-            "no_apps": "You don't have any apps installed yet. Click here to browse available apps.",
+            "empty_header": "Install your first app",
+            "empty_text": "Apps run extra software alongside Home Assistant, like a file editor, an MQTT broker, or a media server. Find the ones that fit your home in the app store.",
+            "no_results": "No apps match your search",
             "add_app": "Install app",
             "app_stopped": "App is stopped",
             "app_update_available": "Update available",
