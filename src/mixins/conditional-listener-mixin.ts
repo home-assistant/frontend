@@ -180,7 +180,6 @@ export const ConditionalListenerMixin = <
 
       this.__conditionEvaluator.observe(
         this.__observed,
-        this.hass,
         () => this._conditionContext
       );
     }

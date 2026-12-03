@@ -1,6 +1,6 @@
 import { listenMediaQuery } from "../dom/media_query";
-import type { HomeAssistant } from "../../types";
 import type {
+  ConditionHass,
   TimeCondition,
   VisibilityCondition,
 } from "../../panels/lovelace/common/validate-condition";
@@ -19,7 +19,7 @@ const MAX_TIMEOUT_DELAY = 2147483647;
  * Delays past the setTimeout max are capped and retried without firing.
  */
 function scheduleTimeBoundaryListener(
-  getHass: () => HomeAssistant,
+  getHass: () => ConditionHass,
   timeCondition: Omit<TimeCondition, "condition">,
   addListener: (unsub: () => void) => void,
   onBoundary: () => void
@@ -59,13 +59,13 @@ function scheduleTimeBoundaryListener(
  * could have flipped.
  *
  * This does not evaluate the conditions itself: the caller recombines client
- * and server results on notification. Used by `ConditionEvaluatorController`,
+ * and server results on notification. Used by `ConditionEvaluator`,
  * which merges these client signals with the results of `subscribe_condition`
  * subscriptions.
  */
 export function observeConditionChanges(
   conditions: VisibilityCondition[],
-  getHass: () => HomeAssistant,
+  getHass: () => ConditionHass,
   addListener: (unsub: () => void) => void,
   onChange: () => void
 ): void {

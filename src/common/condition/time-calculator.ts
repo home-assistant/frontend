@@ -5,10 +5,12 @@ import {
   addMinutes,
   differenceInMilliseconds,
 } from "date-fns";
-import type { HomeAssistant } from "../../types";
 import { TimeZone } from "../../data/translation";
 import { parseTimeString } from "../datetime/check_time";
-import type { TimeCondition } from "../../panels/lovelace/common/validate-condition";
+import type {
+  ConditionHass,
+  TimeCondition,
+} from "../../panels/lovelace/common/validate-condition";
 
 /**
  * Calculate milliseconds until next time boundary for a time condition
@@ -17,7 +19,7 @@ import type { TimeCondition } from "../../panels/lovelace/common/validate-condit
  * @returns Milliseconds until next boundary, or undefined if no boundaries
  */
 export function calculateNextTimeUpdate(
-  hass: HomeAssistant,
+  hass: ConditionHass,
   { after, before, weekdays }: Omit<TimeCondition, "condition">
 ): number | undefined {
   const timezone =

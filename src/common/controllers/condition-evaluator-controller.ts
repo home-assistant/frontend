@@ -1,16 +1,31 @@
+import type { ReactiveControllerHost } from "@lit/reactive-element/reactive-controller";
 import type {
-  ReactiveController,
-  ReactiveControllerHost,
-} from "@lit/reactive-element/reactive-controller";
-import type { Connection, UnsubscribeFunc } from "home-assistant-js-websocket";
+  Connection,
+  HassEntities,
+  UnsubscribeFunc,
+} from "home-assistant-js-websocket";
 import { subscribeCondition } from "../../data/automation";
+import {
+  configContext,
+  connectionContext,
+  internationalizationContext,
+  registriesContext,
+  statesContext,
+} from "../../data/context";
 import type {
   Condition,
   ConditionContext,
+  ConditionHass,
   VisibilityCondition,
 } from "../../panels/lovelace/common/validate-condition";
 import { checkConditionsMet } from "../../panels/lovelace/common/validate-condition";
-import type { HomeAssistant } from "../../types";
+import type {
+  HomeAssistantConfig,
+  HomeAssistantInternationalization,
+  HomeAssistantRegistries,
+} from "../../types";
+import { consumeContext, ContextController } from "../decorators/consume";
+import type { LocalizeFunc } from "../translations/localize";
 import { observeConditionChanges } from "../condition/listeners";
 import { isPureClientCondition } from "../condition/translate";
 import type {
@@ -38,19 +53,22 @@ const firstDefined = (
 
 /**
  * Live evaluation of a visibility tree: `subscribe_condition` for server
- * subtrees, local checks for screen/user/time/etc. Call {@link observe} when
- * inputs change. Result stays `unknown` until server replies so nothing flashes.
+ * subtrees, local checks for screen/user/time/etc. Call {@link observe} and
+ * {@link setInputs} when inputs change. Result stays `unknown` until server
+ * replies so nothing flashes.
  */
-export class ConditionEvaluatorController implements ReactiveController {
-  private _host: ReactiveControllerHost;
-
+export class ConditionEvaluator {
   private readonly _onResult: ConditionEvaluatorOptions["onResult"];
 
   private readonly _resubscribeDelay: number;
 
   private _conditions?: VisibilityCondition[];
 
-  private _hass?: HomeAssistant;
+  private _conditionHass?: ConditionHass;
+
+  private _connection?: Connection;
+
+  private _localize?: LocalizeFunc;
 
   private _getContext?: () => ConditionContext;
 
@@ -65,7 +83,7 @@ export class ConditionEvaluatorController implements ReactiveController {
 
   private _hasPendingResubscribe = false;
 
-  // Resubscribe if hass.connection is replaced even when the tree is unchanged.
+  // Resubscribe if the connection is replaced even when the tree is unchanged.
   private _subscribedConnection?: Connection;
 
   // Skip JSON.stringify when the same array is observed again.
@@ -100,15 +118,10 @@ export class ConditionEvaluatorController implements ReactiveController {
 
   private _notifiedError?: string;
 
-  constructor(
-    host: ReactiveControllerHost,
-    options: ConditionEvaluatorOptions
-  ) {
-    this._host = host;
+  constructor(options: ConditionEvaluatorOptions) {
     this._onResult = options.onResult;
     this._resubscribeDelay =
       options.resubscribeDelay ?? DEFAULT_RESUBSCRIBE_DELAY;
-    host.addController(this);
   }
 
   public get result(): ConditionEvaluation {
@@ -120,25 +133,38 @@ export class ConditionEvaluatorController implements ReactiveController {
   }
 
   /**
-   * Update inputs. Resubscribes only when the tree (or connection) changes.
+   * Update the tree. Resubscribes only when its content changes.
    */
   public observe(
     conditions: VisibilityCondition[] | undefined,
-    hass: HomeAssistant | undefined,
     getContext?: () => ConditionContext
   ): void {
     this._conditions = conditions;
-    this._hass = hass;
     this._getContext = getContext;
     this._sync();
   }
 
-  public hostConnected(): void {
+  /**
+   * Update what client conditions read and where server subtrees subscribe.
+   * Resubscribes only when the connection is replaced.
+   */
+  public setInputs(
+    conditionHass: ConditionHass | undefined,
+    connection: Connection | undefined,
+    localize: LocalizeFunc | undefined
+  ): void {
+    this._conditionHass = conditionHass;
+    this._connection = connection;
+    this._localize = localize;
+    this._sync();
+  }
+
+  public connect(): void {
     this._connected = true;
     this._sync();
   }
 
-  public hostDisconnected(): void {
+  public disconnect(): void {
     this._connected = false;
     this._teardown();
     // Subscriptions are gone; don't keep showing a stale result.
@@ -176,14 +202,14 @@ export class ConditionEvaluatorController implements ReactiveController {
       return;
     }
     const signature = this._signatureOf(this._conditions);
-    // Resubscribe when the tree content or hass.connection changed.
+    // Resubscribe when the tree content or the connection changed.
     const targetSignature = this._hasPendingResubscribe
       ? this._pendingSignature
       : this._subscribedSignature;
     const connectionReplaced =
       this._subscribedConnection !== undefined &&
-      this._hass !== undefined &&
-      this._hass.connection !== this._subscribedConnection;
+      this._connection !== undefined &&
+      this._connection !== this._subscribedConnection;
     if (signature !== targetSignature || connectionReplaced) {
       // Drop the old subscriptions immediately so their result can't leak through.
       this._teardown();
@@ -217,12 +243,13 @@ export class ConditionEvaluatorController implements ReactiveController {
     this._teardown();
 
     const conditions = this._conditions;
-    const hass = this._hass;
+    const conditionHass = this._conditionHass;
+    const connection = this._connection;
     this._pendingSignature = undefined;
     this._hasPendingResubscribe = false;
 
-    if (!conditions || !hass) {
-      // Don't mark subscribed yet; hass often arrives after connect.
+    if (!conditions || !conditionHass || !connection) {
+      // Don't mark subscribed yet; inputs often arrive after connect.
       this._setResult("unknown", undefined);
       return;
     }
@@ -232,7 +259,6 @@ export class ConditionEvaluatorController implements ReactiveController {
     this._split = split;
 
     const generation = this._generation;
-    const connection: Connection = hass.connection;
     this._subscribedConnection = connection;
 
     for (const subtree of split.serverSubtrees) {
@@ -267,7 +293,9 @@ export class ConditionEvaluatorController implements ReactiveController {
         }
         this._serverResults[subtree.id] = undefined;
         this._subtreeErrors[subtree.id] =
-          getWsErrorMessage(err) ?? hass.localize("ui.common.unknown_error");
+          getWsErrorMessage(err) ??
+          this._localize?.("ui.common.unknown_error") ??
+          String(err);
         this._recompute();
       });
       this._subscriptions.push(subscription);
@@ -275,7 +303,7 @@ export class ConditionEvaluatorController implements ReactiveController {
 
     observeConditionChanges(
       conditions,
-      () => this._hass ?? hass,
+      () => this._conditionHass ?? conditionHass,
       (unsub) => this._listeners.push(unsub),
       () => this._recompute()
     );
@@ -284,16 +312,20 @@ export class ConditionEvaluatorController implements ReactiveController {
   }
 
   private _recompute(): void {
-    if (!this._split || !this._hass) {
+    if (!this._split || !this._conditionHass) {
       this._setResult("unknown", undefined);
       return;
     }
 
-    const hass = this._hass;
+    const conditionHass = this._conditionHass;
     const context = this._getContext?.() ?? {};
     const clientEvaluator: ClientConditionEvaluator = (condition) => {
       try {
-        return checkConditionsMet([condition as Condition], hass, context);
+        return checkConditionsMet(
+          [condition as Condition],
+          conditionHass,
+          context
+        );
       } catch (_err) {
         return false;
       }
@@ -326,7 +358,6 @@ export class ConditionEvaluatorController implements ReactiveController {
     this._notifiedResult = result;
     this._notifiedError = error;
     this._onResult(result, error);
-    this._host.requestUpdate();
   }
 
   private _teardown(): void {
@@ -351,5 +382,92 @@ export class ConditionEvaluatorController implements ReactiveController {
     this._pendingSignature = undefined;
     this._hasPendingResubscribe = false;
     this._subscribedConnection = undefined;
+  }
+}
+
+/**
+ * {@link ConditionEvaluator} for a Lit host. Reads states, user, config,
+ * locale, registries and the connection from context; the host only passes
+ * the tree to {@link observe}.
+ */
+export class ConditionEvaluatorController extends ContextController {
+  @consumeContext({ context: statesContext, subscribe: true })
+  private _states?: HassEntities | null;
+
+  @consumeContext({ context: configContext, subscribe: true })
+  private _hassConfig?: HomeAssistantConfig | null;
+
+  @consumeContext({ context: internationalizationContext, subscribe: true })
+  private _i18n?: HomeAssistantInternationalization | null;
+
+  @consumeContext({ context: registriesContext, subscribe: true })
+  private _registries?: HomeAssistantRegistries | null;
+
+  @consumeContext({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
+  })
+  private _connection?: Connection;
+
+  private readonly _evaluator: ConditionEvaluator;
+
+  constructor(
+    host: ReactiveControllerHost & HTMLElement,
+    options: ConditionEvaluatorOptions
+  ) {
+    super(host);
+    this._evaluator = new ConditionEvaluator({
+      resubscribeDelay: options.resubscribeDelay,
+      onResult: (result, error) => {
+        options.onResult(result, error);
+        host.requestUpdate();
+      },
+    });
+  }
+
+  public get result(): ConditionEvaluation {
+    return this._evaluator.result;
+  }
+
+  public get error(): string | undefined {
+    return this._evaluator.error;
+  }
+
+  public observe(
+    conditions: VisibilityCondition[] | undefined,
+    getContext?: () => ConditionContext
+  ): void {
+    this._evaluator.observe(conditions, getContext);
+  }
+
+  public hostConnected(): void {
+    this._evaluator.connect();
+  }
+
+  public hostDisconnected(): void {
+    this._evaluator.disconnect();
+  }
+
+  protected contextUpdated(): void {
+    const hassConfig = this._hassConfig;
+    const locale = this._i18n?.locale;
+    // States and registries load after connect; missing ones read as empty,
+    // so conditions that don't need them are not held back.
+    this._evaluator.setInputs(
+      hassConfig && locale
+        ? {
+            states: this._states ?? {},
+            user: hassConfig.user,
+            locale,
+            config: hassConfig.config,
+            entities: this._registries?.entities ?? {},
+            devices: this._registries?.devices ?? {},
+            areas: this._registries?.areas ?? {},
+          }
+        : undefined,
+      this._connection,
+      this._i18n?.localize
+    );
   }
 }
