@@ -303,7 +303,8 @@ export class ConditionEvaluator {
 
     observeConditionChanges(
       conditions,
-      () => this._conditionHass ?? conditionHass,
+      () => (this._conditionHass ?? conditionHass).locale,
+      () => (this._conditionHass ?? conditionHass).config,
       (unsub) => this._listeners.push(unsub),
       () => this._recompute()
     );
@@ -412,6 +413,11 @@ export class ConditionEvaluatorController extends ContextController {
 
   private readonly _evaluator: ConditionEvaluator;
 
+  // Hosts without conditions skip the per-state-message input rebuild.
+  private _observing = false;
+
+  private _inputsStale = false;
+
   constructor(
     host: ReactiveControllerHost & HTMLElement,
     options: ConditionEvaluatorOptions
@@ -438,6 +444,10 @@ export class ConditionEvaluatorController extends ContextController {
     conditions: VisibilityCondition[] | undefined,
     getContext?: () => ConditionContext
   ): void {
+    this._observing = conditions !== undefined;
+    if (this._observing && this._inputsStale) {
+      this._pushInputs();
+    }
     this._evaluator.observe(conditions, getContext);
   }
 
@@ -450,6 +460,15 @@ export class ConditionEvaluatorController extends ContextController {
   }
 
   protected contextUpdated(): void {
+    if (!this._observing) {
+      this._inputsStale = true;
+      return;
+    }
+    this._pushInputs();
+  }
+
+  private _pushInputs(): void {
+    this._inputsStale = false;
     const hassConfig = this._hassConfig;
     const locale = this._i18n?.locale;
     // States and registries load after connect; missing ones read as empty,

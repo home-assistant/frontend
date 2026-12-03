@@ -1,6 +1,7 @@
+import type { HassConfig } from "home-assistant-js-websocket";
 import { listenMediaQuery } from "../dom/media_query";
+import type { FrontendLocaleData } from "../../data/translation";
 import type {
-  ConditionHass,
   TimeCondition,
   VisibilityCondition,
 } from "../../panels/lovelace/common/validate-condition";
@@ -19,7 +20,8 @@ const MAX_TIMEOUT_DELAY = 2147483647;
  * Delays past the setTimeout max are capped and retried without firing.
  */
 function scheduleTimeBoundaryListener(
-  getHass: () => ConditionHass,
+  getLocale: () => FrontendLocaleData,
+  getConfig: () => HassConfig,
   timeCondition: Omit<TimeCondition, "condition">,
   addListener: (unsub: () => void) => void,
   onBoundary: () => void
@@ -27,8 +29,12 @@ function scheduleTimeBoundaryListener(
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
 
   const scheduleUpdate = () => {
-    // Read hass here so a timezone change applies at the next boundary.
-    const delay = calculateNextTimeUpdate(getHass(), timeCondition);
+    // Read these here so a timezone change applies at the next boundary.
+    const delay = calculateNextTimeUpdate(
+      getLocale(),
+      getConfig(),
+      timeCondition
+    );
 
     if (delay === undefined) return;
 
@@ -65,7 +71,8 @@ function scheduleTimeBoundaryListener(
  */
 export function observeConditionChanges(
   conditions: VisibilityCondition[],
-  getHass: () => ConditionHass,
+  getLocale: () => FrontendLocaleData,
+  getConfig: () => HassConfig,
   addListener: (unsub: () => void) => void,
   onChange: () => void
 ): void {
@@ -74,6 +81,12 @@ export function observeConditionChanges(
   });
 
   extractTimeConditions(conditions).forEach((timeCondition) => {
-    scheduleTimeBoundaryListener(getHass, timeCondition, addListener, onChange);
+    scheduleTimeBoundaryListener(
+      getLocale,
+      getConfig,
+      timeCondition,
+      addListener,
+      onChange
+    );
   });
 }
