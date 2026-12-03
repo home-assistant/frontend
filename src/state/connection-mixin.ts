@@ -3,11 +3,13 @@ import {
   callService,
   ERR_CONNECTION_LOST,
   ERR_INVALID_AUTH,
+  flushEntityStates,
   subscribeConfig,
   subscribeEntityStates,
   subscribeServices,
 } from "home-assistant-js-websocket";
 import { fireEvent } from "../common/dom/fire_event";
+import { whenDocumentVisible } from "../common/dom/when-document-visible";
 import { computeEntityNameDisplayWithoutContext } from "../common/entity/compute_entity_name_display";
 import { promiseTimeout } from "../common/util/promise-timeout";
 import type { AreaRegistryEntry } from "../data/area/area_registry";
@@ -40,6 +42,7 @@ import {
 } from "../common/util/preserve-unchanged-record";
 import type { FloorRegistryEntry } from "../data/floor_registry";
 import { subscribeFloorRegistry } from "../data/ws-floor_registry";
+import type { WindowWithPreloads } from "../data/preloads";
 import { subscribePanels } from "../data/ws-panels";
 import { translationMetadata } from "../resources/translations-metadata";
 import type {
@@ -58,6 +61,7 @@ import { fetchWithAuth } from "../util/fetch-with-auth";
 import { getState } from "../util/ha-pref-storage";
 import hassCallApi, { hassCallApiRaw } from "../util/hass-call-api";
 import { callWS, setDebugConnection } from "../util/websocket";
+import { EntityStateThrottler } from "./entity-state-throttler";
 import type { HassBaseEl } from "./hass-base-mixin";
 
 export const connectionMixin = <T extends Constructor<HassBaseEl>>(
@@ -65,6 +69,25 @@ export const connectionMixin = <T extends Constructor<HassBaseEl>>(
 ) =>
   class extends superClass {
     private __backendPingInterval?: ReturnType<typeof setInterval>;
+
+    private __stateThrottler?: EntityStateThrottler;
+
+    private __cleanupStateThrottle?: () => void;
+
+    public connectedCallback() {
+      super.connectedCallback();
+      if (this.hass?.connection && !this.__stateThrottler) {
+        this._setupStateThrottle(this.hass.connection);
+        if (!document.hidden) {
+          flushEntityStates(this.hass.connection);
+        }
+      }
+    }
+
+    public disconnectedCallback() {
+      super.disconnectedCallback();
+      this.__cleanupStateThrottle?.();
+    }
 
     protected initializeHass(auth: Auth, conn: Connection) {
       const language = getLocalLanguage();
@@ -129,6 +152,7 @@ export const connectionMixin = <T extends Constructor<HassBaseEl>>(
             );
           }
           try {
+            this.__stateThrottler?.markUserAction();
             const response = (await callService(
               conn,
               domain,
@@ -273,7 +297,21 @@ export const connectionMixin = <T extends Constructor<HassBaseEl>>(
         }
       });
 
-      subscribeEntityStates(conn, (states) => this._updateHass({ states }));
+      const getThrottleMs = this._setupStateThrottle(conn);
+
+      subscribeEntityStates(
+        conn,
+        (states) => {
+          if (this.__stateThrottler) {
+            this.__stateThrottler.measureUpdate(() =>
+              this._updateHass({ states })
+            );
+          } else {
+            this._updateHass({ states });
+          }
+        },
+        "_ent" in conn ? undefined : { throttleMs: getThrottleMs }
+      );
       // A refetch returns new objects for every entry. Putting the unchanged
       // previous ones back into the store's list keeps one copy, shared with
       // `hass`.
@@ -410,6 +448,53 @@ export const connectionMixin = <T extends Constructor<HassBaseEl>>(
       this._refreshBrandsAccessToken();
 
       this._startBackendPing();
+    }
+
+    private _setupStateThrottle(conn: Connection): () => number {
+      this.__cleanupStateThrottle?.();
+      const throttler = new EntityStateThrottler(
+        () => this.hass?.suspendWhenHidden !== false
+      );
+      this.__stateThrottler = throttler;
+      const getThrottleMs = () => this.__stateThrottler?.getThrottleMs() ?? 0;
+      const preloadWindow = window as WindowWithPreloads;
+      preloadWindow.entityStateThrottleMs = getThrottleMs;
+
+      let cancelVisibleCheck: (() => void) | undefined;
+      const onVisibilityChange = () => {
+        if (document.hidden) {
+          throttler.onHidden();
+          cancelVisibleCheck ??= whenDocumentVisible(() => {
+            cancelVisibleCheck = undefined;
+            throttler.onVisible();
+            flushEntityStates(conn);
+          });
+        } else {
+          cancelVisibleCheck?.();
+          cancelVisibleCheck = undefined;
+          throttler.onVisible();
+          flushEntityStates(conn);
+        }
+      };
+      document.addEventListener("visibilitychange", onVisibilityChange);
+      if (document.hidden) {
+        onVisibilityChange();
+      }
+      this.__cleanupStateThrottle = () => {
+        document.removeEventListener("visibilitychange", onVisibilityChange);
+        cancelVisibleCheck?.();
+        cancelVisibleCheck = undefined;
+        throttler.destroy();
+        if (preloadWindow.entityStateThrottleMs === getThrottleMs) {
+          preloadWindow.entityStateThrottleMs = undefined;
+        }
+        if (this.__stateThrottler === throttler) {
+          this.__stateThrottler = undefined;
+        }
+        this.__cleanupStateThrottle = undefined;
+      };
+
+      return getThrottleMs;
     }
 
     protected hassReconnected() {

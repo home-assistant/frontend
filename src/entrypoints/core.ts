@@ -177,7 +177,10 @@ window.hassConnection.then(({ conn }) => {
   const noop = () => {
     // do nothing
   };
-  subscribeEntityStates(conn, noop);
+  const preloadWindow = window as WindowWithPreloads;
+  subscribeEntityStates(conn, noop, {
+    throttleMs: () => preloadWindow.entityStateThrottleMs?.() ?? 0,
+  });
   subscribeEntityRegistryDisplay(conn, noop);
   subscribeDeviceRegistry(conn, noop);
   subscribeAreaRegistry(conn, noop);
@@ -189,7 +192,6 @@ window.hassConnection.then(({ conn }) => {
   subscribeUser(conn, noop);
   subscribeRepairsIssueRegistry(conn, noop);
 
-  const preloadWindow = window as WindowWithPreloads;
   preloadWindow.recorderInfoProm = getRecorderInfo(conn);
 
   // "/" opens the default panel, which is not known yet, so only preload the

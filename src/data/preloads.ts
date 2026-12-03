@@ -6,4 +6,5 @@ export interface WindowWithPreloads extends Window {
   llConfProm?: Promise<LovelaceRawConfig>;
   llResProm?: Promise<LovelaceResource[]>;
   recorderInfoProm?: Promise<RecorderInfo>;
+  entityStateThrottleMs?: () => number;
 }
