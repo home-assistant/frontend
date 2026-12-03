@@ -1,17 +1,27 @@
-import type { HassEntity } from "home-assistant-js-websocket";
-import type { PropertyValues } from "lit";
+import type { HassConfig, HassEntity } from "home-assistant-js-websocket";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, query, state } from "lit/decorators";
+import { customElement, query, state } from "lit/decorators";
 import { ifDefined } from "lit/directives/if-defined";
+import { consume } from "../../../common/decorators/consume";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
+import { fireEvent } from "../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../common/translations/localize";
+import { configContext, formattersContext } from "../../../data/context";
 import { UNAVAILABLE, UNKNOWN } from "../../../data/entity/entity";
 import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
-import type { HomeAssistant } from "../../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantConfig,
+  HomeAssistantFormatters,
+} from "../../../types";
 import { computeTooltip } from "../common/compute-tooltip";
 import { actionHandler } from "../common/directives/action-handler-directive";
 import { findEntities } from "../common/find-entities";
-import { handleAction } from "../common/handle-action";
 import { hasAction } from "../common/has-action";
-import { hasConfigOrEntityChanged } from "../common/has-changed";
 import { createEntityNotFoundWarning } from "../components/hui-warning";
 import "../components/hui-warning-element";
 import type { LovelacePictureElementEditor } from "../types";
@@ -49,13 +59,30 @@ class HuiStateLabelElement extends LitElement implements LovelaceElement {
     return { type: "state-label", entity: foundEntities[0] || "" };
   }
 
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   // Pointer gestures are delegated to the picture-elements card's routing;
   // this element keeps keyboard activation (see LovelaceElement).
   public delegatedActions = false;
 
   @state() private _config?: StateLabelElementConfig;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["_config", "entity"] })
+  private _stateObj?: HassEntity;
+
+  @state()
+  @consumeLocalize()
+  private _localize?: LocalizeFunc;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig>({
+    transformer: ({ config }) => config,
+  })
+  private _hassConfig?: HassConfig;
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters?: HomeAssistantFormatters;
 
   @query("div") private _content?: HTMLDivElement;
 
@@ -80,21 +107,22 @@ class HuiStateLabelElement extends LitElement implements LovelaceElement {
     };
   }
 
-  protected shouldUpdate(changedProps: PropertyValues<this>): boolean {
-    return hasConfigOrEntityChanged(this, changedProps);
-  }
-
   protected render() {
-    if (!this._config || !this.hass) {
+    if (
+      !this._config ||
+      !this._localize ||
+      !this._hassConfig ||
+      !this._formatters
+    ) {
       return nothing;
     }
 
-    const stateObj = this.hass.states[this._config.entity!];
+    const stateObj = this._stateObj;
 
     if (!stateObj) {
       return html`
         <hui-warning-element
-          .label=${createEntityNotFoundWarning(this.hass.localize, this.hass.config)}
+          .label=${createEntityNotFoundWarning(this._localize, this._hassConfig)}
         ></hui-warning-element>
       `;
     }
@@ -105,7 +133,7 @@ class HuiStateLabelElement extends LitElement implements LovelaceElement {
     ) {
       return html`
         <hui-warning-element
-          label=${this.hass.localize(
+          label=${this._localize(
             "ui.panel.lovelace.warning.attribute_not_found",
             { attribute: this._config.attribute, entity: this._config.entity }
           )}
@@ -115,7 +143,12 @@ class HuiStateLabelElement extends LitElement implements LovelaceElement {
 
     return html`
       <div
-        .title=${computeTooltip(this.hass, this._config)}
+        .title=${computeTooltip(
+          this._localize,
+          this._formatters.formatEntityName,
+          this._config,
+          stateObj
+        )}
         .actionHandler=${actionHandler({
           hasHold: hasAction(this._config!.hold_action),
           hasDoubleClick: hasAction(this._config!.double_tap_action),
@@ -127,7 +160,7 @@ class HuiStateLabelElement extends LitElement implements LovelaceElement {
       >
         ${this._config.prefix}${
           !this._config.attribute
-            ? this.hass.formatEntityState(stateObj)
+            ? this._formatters.formatEntityState(stateObj)
             : stateObj.attributes[this._config.attribute]
         }${this._config.suffix}
       </div>
@@ -135,16 +168,19 @@ class HuiStateLabelElement extends LitElement implements LovelaceElement {
   }
 
   private _handleAction(ev: ActionHandlerEvent) {
-    handleAction(this, this.hass!, this._config!, ev.detail.action!);
+    fireEvent(this, "hass-action", {
+      config: this._config!,
+      action: ev.detail.action,
+    });
   }
 
   // The visible text's bounds (excluding the padded host box), so routing
   // only claims the text the label shows; null while a warning is rendered.
   public getHitInfo(): LovelaceElementHitInfo | null {
-    if (!this._config || !this.hass || !this._content) {
+    if (!this._config || !this._content) {
       return null;
     }
-    const stateObj = this.hass.states[this._config.entity!];
+    const stateObj = this._stateObj;
     if (
       !stateObj ||
       (this._config.attribute &&

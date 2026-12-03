@@ -79,7 +79,14 @@ export class HuiImageElement extends LitElement implements LovelaceElement {
           .cameraView=${this._config.camera_view}
           .filter=${this._config.filter}
           .stateFilter=${this._config.state_filter}
-          .title=${computeTooltip(this.hass, this._config)}
+          .title=${computeTooltip(
+            this.hass.localize,
+            this.hass.formatEntityName,
+            this._config,
+            this._config.entity
+              ? this.hass.states[this._config.entity]
+              : undefined
+          )}
           .aspectRatio=${this._config.aspect_ratio}
           .darkModeImage=${this._config.dark_mode_image}
           .darkModeFilter=${this._config.dark_mode_filter}
