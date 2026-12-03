@@ -507,7 +507,11 @@ export class HuiEnergySourcesTableCard
           }
         : undefined;
 
-    const compare = data.statsCompare !== undefined;
+    // Before the data, the collection's comparison says whether the previous
+    // period shows, so the skeleton has its second lines
+    const compare = placeholder
+      ? !!this._energy.collection?.compare
+      : data.statsCompare !== undefined;
 
     const gridCost = types.grid
       ? calculateGridNetCost(types.grid, data.info, data.stats)
@@ -670,15 +674,22 @@ export class HuiEnergySourcesTableCard
         return nothing;
       }
       return fixedCosts[type]?.map((fixedCost, idx) => {
-        const statId = data.info.fixed_cost_sensors[fixedCost.id];
-        if (!statId) {
+        // Before the data, every configured fixed cost has a row, as its
+        // sensor and statistics aren't known yet
+        const statId: string | undefined =
+          data.info.fixed_cost_sensors[fixedCost.id];
+        if (!statId && !placeholder) {
           return nothing;
         }
 
-        const cost = calculateStatisticSumGrowth(data.stats[statId]);
-        const costCompare = data.statsCompare
-          ? calculateStatisticSumGrowth(data.statsCompare[statId])
-          : null;
+        const cost = statId
+          ? calculateStatisticSumGrowth(data.stats[statId])
+          : 0;
+        const costCompare = !compare
+          ? null
+          : statId
+            ? calculateStatisticSumGrowth(data.statsCompare?.[statId])
+            : 0;
 
         if (cost === null && costCompare === null) {
           return nothing;
@@ -702,7 +713,7 @@ export class HuiEnergySourcesTableCard
         return this._renderRow(
           computedStyles,
           type === "grid" ? "grid_consumption" : type,
-          statId,
+          statId ?? "",
           sourceCount + idx,
           null,
           null,
@@ -711,7 +722,8 @@ export class HuiEnergySourcesTableCard
           costCompare,
           showCosts,
           compare,
-          fixedCost.name
+          fixedCost.name,
+          !!statId
         );
       });
     };
