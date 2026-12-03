@@ -1,4 +1,3 @@
-import { TZDate } from "@date-fns/tz";
 import type { HassEntity } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
@@ -35,20 +34,19 @@ import type {
 } from "../../../types";
 import type { LovelaceCardFeature, LovelaceCardFeatureEditor } from "../types";
 import { cardFeatureStyles } from "./common/card-feature-styles";
+import type { TimeParts, TimeWrite } from "./common/time-set";
+import {
+  confirmTimeWrites,
+  parseTime,
+  timeKey,
+  toZonedDate,
+} from "./common/time-set";
 import type {
   LovelaceCardFeatureContext,
   TimeSetCardFeatureConfig,
 } from "./types";
 
-interface TimeParts {
-  hours: number;
-  minutes: number;
-  seconds: number;
-}
-
 type Period = "AM" | "PM";
-
-const TIME_REGEX = /^(\d{1,2}):(\d{2})(?::(\d{2}))?/;
 
 const supportsTimeSetCardFeatureFromState = (stateObj: HassEntity) => {
   const domain = computeDomain(stateObj.entity_id);
@@ -73,67 +71,7 @@ export const supportsTimeSetCardFeature = (
   return supportsTimeSetCardFeatureFromState(stateObj);
 };
 
-// A datetime is shown in the time zone picked in the user's profile, like the
-// tile's state, so the time is read and changed in that time zone too.
-const toZonedDate = (value: string, timeZone?: string): Date => {
-  const date = new Date(value);
-
-  if (!timeZone) {
-    return date;
-  }
-
-  const zoned = new TZDate(date, timeZone);
-
-  // TZDate is invalid where Intl lacks "longOffset" (Chrome < 95, Safari < 15.4)
-  return isNaN(zoned.getHours()) ? date : zoned;
-};
-
-const parseTime = (
-  stateObj: HassEntity,
-  timeZone?: string
-): TimeParts | undefined => {
-  if (stateObj.state === UNKNOWN || stateObj.state === UNAVAILABLE) {
-    return undefined;
-  }
-
-  if (computeDomain(stateObj.entity_id) === "datetime") {
-    const dateObj = toZonedDate(stateObj.state, timeZone);
-
-    if (isNaN(dateObj.getTime())) {
-      return undefined;
-    }
-
-    return {
-      hours: dateObj.getHours(),
-      minutes: dateObj.getMinutes(),
-      seconds: dateObj.getSeconds(),
-    };
-  }
-
-  // input_datetime with a date has a "YYYY-MM-DD HH:MM:SS" state
-  const match = TIME_REGEX.exec(stateObj.state.split(" ").pop() ?? "");
-
-  if (!match) {
-    return undefined;
-  }
-
-  return {
-    hours: Number(match[1]),
-    minutes: Number(match[2]),
-    seconds: match[3] ? Number(match[3]) : 0,
-  };
-};
-
 const pad = (value: number) => value.toString().padStart(2, "0");
-
-// Seconds are kept as they are, so a time is matched on hours and minutes
-const timeKey = (time: TimeParts) => `${time.hours}:${time.minutes}`;
-
-// Each write has its own id, as the same time can be sent more than once
-interface Write {
-  id: number;
-  key: string;
-}
 
 const MINUTE_OPTIONS: SelectOption[] = Array.from({ length: 60 }, (_, i) => ({
   value: i.toString(),
@@ -191,7 +129,7 @@ class HuiTimeSetCardFeature extends LitElement implements LovelaceCardFeature {
   };
 
   // Writes the entity hasn't reported back yet, oldest first
-  private _unconfirmed: Write[] = [];
+  private _unconfirmed: TimeWrite[] = [];
 
   private _nextWriteId = 0;
 
@@ -241,21 +179,19 @@ class HuiTimeSetCardFeature extends LitElement implements LovelaceCardFeature {
 
     this._reported = reported;
 
-    if (!this._selection) {
-      return;
-    }
+    // Writes are confirmed even with no selection shown, as an older write
+    // can still be waiting after the newest one failed
+    this._unconfirmed = confirmTimeWrites(
+      this._unconfirmed,
+      this._stateObj.entity_id,
+      key
+    );
 
-    // Home Assistant applies writes in order, so a report confirms the oldest
-    // unconfirmed write with that time, and any written before it
-    const index = key
-      ? this._unconfirmed.findIndex((write) => write.key === key)
-      : -1;
+    // Once the selection's write is confirmed, the time changed elsewhere or
+    // the card switched to another entity, show the entity's time
+    const writeId = this._selection?.writeId;
 
-    this._unconfirmed = index === -1 ? [] : this._unconfirmed.slice(index + 1);
-
-    // Once every write is confirmed, or the time changed elsewhere, show the
-    // entity's time
-    if (this._unconfirmed.length === 0) {
+    if (!this._unconfirmed.some((write) => write.id === writeId)) {
       this._selection = undefined;
     }
   }
@@ -350,7 +286,7 @@ class HuiTimeSetCardFeature extends LitElement implements LovelaceCardFeature {
     this._selection = { entityId: stateObj.entity_id, time, writeId };
     this._unconfirmed = [
       ...this._unconfirmed,
-      { id: writeId, key: timeKey(time) },
+      { id: writeId, entityId: stateObj.entity_id, key: timeKey(time) },
     ];
 
     const domain = computeDomain(stateObj.entity_id);
