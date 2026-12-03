@@ -3,23 +3,16 @@ import {
   mdiArrowUpBoldCircle,
   mdiArrowUpBoldCircleOutline,
   mdiFlask,
-  mdiOpenInNew,
   mdiPuzzle,
   mdiRefresh,
   mdiStorePlus,
 } from "@mdi/js";
-import type { CSSResultGroup, TemplateResult } from "lit";
+import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
-import { classMap } from "lit/directives/class-map";
-import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
-import { loadImage } from "../../../common/dom/load-image";
 import { navigate } from "../../../common/navigate";
 import { caseInsensitiveStringCompare } from "../../../common/string/compare";
-import { isExternalHassUrl } from "../../../common/url/hass-url";
-import { waitForMs } from "../../../common/util/wait";
-import "../../../components/ha-app-icon";
 import "../../../components/ha-button";
 import "../../../components/ha-card";
 import "../../../components/ha-icon-button";
@@ -34,9 +27,6 @@ import {
   fetchHassioAddonInfo,
   fetchHassioAddonsInfo,
 } from "../../../data/hassio/addon";
-import { supervisorUrl } from "../../../data/hassio/common";
-import type { StoreAddon } from "../../../data/supervisor/store";
-import { fetchSupervisorStore } from "../../../data/supervisor/store";
 import type { SupervisorAppEvent } from "../../../data/supervisor/supervisor";
 import {
   fetchAppOperations,
@@ -46,16 +36,8 @@ import "../../../layouts/hass-error-screen";
 import "../../../layouts/hass-loading-screen";
 import "../../../layouts/hass-subpage";
 import type { HomeAssistant, Route } from "../../../types";
-import { documentationUrl } from "../../../util/documentation-url";
 import { getAppDisplayName } from "./common/app";
 import { checkForAppUpdates } from "./common/check-for-updates";
-import type { FeaturedApp } from "./common/empty-state";
-import {
-  FEATURED_APPS,
-  SCATTER_INSTANT_COUNT,
-  SCATTER_NARROW_QUERY,
-  SCATTER_REVEAL_INTERVAL,
-} from "./common/empty-state";
 import "./components/supervisor-apps-card-content";
 import type { AppTag } from "./components/supervisor-apps-card-content";
 import { supervisorAppsStyle } from "./resources/supervisor-apps-style";
@@ -75,12 +57,6 @@ export class HaConfigAppsInstalled extends LitElement {
   @state() private _error?: string;
 
   @state() private _checkingUpdates = false;
-
-  @state() private _loadedIcons: ReadonlySet<string> = new Set();
-
-  private _storeAppsLoad?: Promise<StoreAddon[]>;
-
-  private _revealingIcons = false;
 
   // Installs and uninstalls that run now, keyed by app slug
   @state() private _operations: Record<string, "install" | "uninstall"> = {};
@@ -106,6 +82,17 @@ export class HaConfigAppsInstalled extends LitElement {
         }
       },
     });
+  }
+
+  protected willUpdate(changedProps: PropertyValues): void {
+    super.willUpdate(changedProps);
+    // Only needed without installed apps, so it isn't part of the page
+    if (
+      changedProps.has("_addonInfo") &&
+      this._addonInfo?.addons.length === 0
+    ) {
+      import("./components/supervisor-apps-empty-state");
+    }
   }
 
   protected render(): TemplateResult {
@@ -174,7 +161,7 @@ export class HaConfigAppsInstalled extends LitElement {
                       </div>`
                 }
               `
-            : this._renderEmpty()
+            : html`<supervisor-apps-empty-state></supervisor-apps-empty-state>`
         }
         ${
           hasApps
@@ -232,143 +219,6 @@ export class HaConfigAppsInstalled extends LitElement {
         </div>
       </ha-card>
     `;
-  }
-
-  private _renderEmpty() {
-    return html`
-      <div class="empty">
-        <div class="scatter" aria-hidden="true">
-          ${FEATURED_APPS.map((app, index) => {
-            if (!this._loadedIcons.has(app.slug)) {
-              return nothing;
-            }
-            return html`
-              <div
-                class=${classMap({ bubble: true, side: Boolean(app.side) })}
-                style=${styleMap({
-                  "--x": `${app.x}%`,
-                  "--y": `${app.y}%`,
-                  "--size": `${app.size}px`,
-                  "--tilt": `${app.tilt}deg`,
-                  "--index": String(index),
-                  "--dx": `${app.dx}px`,
-                  "--dy": `${app.dy}px`,
-                })}
-              >
-                <ha-app-icon .slug=${app.slug} has-icon></ha-app-icon>
-              </div>
-            `;
-          })}
-        </div>
-        <div class="empty-content">
-          <ha-svg-icon class="empty-icon" .path=${mdiPuzzle}></ha-svg-icon>
-          <h2>
-            ${this.hass.localize("ui.panel.config.apps.installed.empty_header")}
-          </h2>
-          <p>
-            ${this.hass.localize("ui.panel.config.apps.installed.empty_text")}
-          </p>
-          <ha-button size="l" href="/config/apps/available">
-            <ha-svg-icon slot="start" .path=${mdiStorePlus}></ha-svg-icon>
-            ${this.hass.localize("ui.panel.config.apps.installed.add_app")}
-          </ha-button>
-          <ha-button
-            class="learn-more"
-            appearance="plain"
-            href=${documentationUrl(this.hass, "/apps/")}
-            target="_blank"
-            rel="noreferrer"
-            size="s"
-          >
-            ${this.hass.localize("ui.panel.config.common.learn_more")}
-            <ha-svg-icon slot="end" .path=${mdiOpenInNew}></ha-svg-icon>
-          </ha-button>
-        </div>
-      </div>
-    `;
-  }
-
-  private async _loadStoreApps(): Promise<void> {
-    // Reloads while the store loads share its request
-    this._storeAppsLoad ??= fetchSupervisorStore(this.hass).then(
-      (store) => store.addons,
-      // The apps around the empty state are decoration only
-      () => []
-    );
-    this._revealIcons(await this._storeAppsLoad);
-  }
-
-  private _showsEmptyState(): boolean {
-    return this.isConnected && this._addonInfo?.addons.length === 0;
-  }
-
-  private async _revealIcons(storeApps: StoreAddon[]): Promise<void> {
-    if (this._revealingIcons) {
-      return;
-    }
-    this._revealingIcons = true;
-    try {
-      // Same CORS mode as ha-app-icon, so its image comes from the cache
-      const crossOrigin = isExternalHassUrl() ? undefined : "anonymous";
-      const load = (app: FeaturedApp) =>
-        loadImage(supervisorUrl(`addons/${app.slug}/icon`), crossOrigin);
-      const reveal = (app: FeaturedApp) => {
-        this._loadedIcons = new Set([...this._loadedIcons, app.slug]);
-      };
-      const available = new Set(
-        storeApps
-          .filter((app) => app.available && app.icon)
-          .map((app) => app.slug)
-      );
-      const featured = FEATURED_APPS.filter((app) => available.has(app.slug));
-      // Icons that showed before the page was left stay, the rest continue
-      const pending = featured.filter(
-        (app) => !this._loadedIcons.has(app.slug)
-      );
-      // The first apps show right away, so the page doesn't look empty
-      const instant = pending.filter(
-        (app) => featured.indexOf(app) < SCATTER_INSTANT_COUNT
-      );
-
-      await Promise.all(
-        instant.map(async (app) => {
-          if ((await load(app)) && this._showsEmptyState()) {
-            reveal(app);
-          }
-        })
-      );
-
-      // The rest one after another, with a pause between two that show
-      let lastReveal = performance.now();
-      for (const app of pending) {
-        if (instant.includes(app)) {
-          continue;
-        }
-        if (!this._showsEmptyState()) {
-          return;
-        }
-        // eslint-disable-next-line no-await-in-loop
-        if (!(await load(app))) {
-          continue;
-        }
-        if (!app.side || !matchMedia(SCATTER_NARROW_QUERY).matches) {
-          // eslint-disable-next-line no-await-in-loop
-          await waitForMs(
-            Math.max(
-              0,
-              lastReveal + SCATTER_REVEAL_INTERVAL - performance.now()
-            )
-          );
-          if (!this._showsEmptyState()) {
-            return;
-          }
-          lastReveal = performance.now();
-        }
-        reveal(app);
-      }
-    } finally {
-      this._revealingIcons = false;
-    }
   }
 
   private _getAddons = memoizeOne(
@@ -433,9 +283,6 @@ export class HaConfigAppsInstalled extends LitElement {
       });
     }
     queuedEvents.forEach((appEvent) => this._handleAppEvent(appEvent));
-    if (!this._addonInfo.addons.length) {
-      this._loadStoreApps();
-    }
   }
 
   private _handleAppEvent(appEvent: SupervisorAppEvent) {
@@ -596,122 +443,6 @@ export class HaConfigAppsInstalled extends LitElement {
         margin: var(--ha-space-8) var(--ha-space-4);
         text-align: center;
         color: var(--secondary-text-color);
-      }
-
-      .empty {
-        position: relative;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        box-sizing: border-box;
-        min-height: 100%;
-        padding: var(--ha-space-4);
-        overflow: hidden;
-      }
-
-      .scatter {
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        direction: ltr;
-        pointer-events: none;
-      }
-
-      .bubble {
-        position: absolute;
-        left: var(--x);
-        top: var(--y);
-        display: flex;
-        box-sizing: border-box;
-        width: var(--size);
-        height: var(--size);
-        margin: calc(var(--size) / -2);
-        padding: calc(var(--size) / 6);
-        border-radius: var(--ha-border-radius-xl);
-        background-color: var(--card-background-color);
-        box-shadow: var(--ha-box-shadow-s);
-        opacity: 0.7;
-        transform: rotate(var(--tilt));
-        animation:
-          appear calc(3 * var(--ha-animation-duration-slow)) ease-out backwards,
-          drift calc(16s + var(--index) * 0.9s) ease-in-out
-            calc(var(--index) * -2.3s) infinite;
-      }
-
-      ha-app-icon {
-        --ha-app-icon-size: 100%;
-      }
-
-      .empty-content {
-        position: relative;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        max-width: 500px;
-        text-align: center;
-      }
-
-      .empty-icon {
-        --mdc-icon-size: 80px;
-      }
-
-      .empty-content h2 {
-        margin-block: var(--ha-space-5);
-        font-family: var(--ha-font-family-heading);
-        font-size: var(--ha-font-size-3xl);
-        font-weight: var(--ha-font-weight-normal);
-        line-height: var(--ha-line-height-condensed);
-      }
-
-      .empty-content p {
-        margin: 0 0 var(--ha-space-6);
-      }
-
-      .learn-more {
-        margin-top: var(--ha-space-3);
-      }
-
-      @keyframes appear {
-        from {
-          opacity: 0;
-          scale: 0.6;
-        }
-      }
-
-      @keyframes drift {
-        0%,
-        100% {
-          transform: translate(0, 0) rotate(var(--tilt));
-        }
-        25% {
-          transform: translate(var(--dx), calc(-1 * var(--dy)))
-            rotate(calc(var(--tilt) + 4deg));
-        }
-        50% {
-          transform: translate(calc(-0.4 * var(--dx)), var(--dy))
-            rotate(calc(var(--tilt) - 3deg));
-        }
-        75% {
-          transform: translate(calc(-1 * var(--dx)), calc(-0.3 * var(--dy)))
-            rotate(var(--tilt));
-        }
-      }
-
-      @media (max-width: 600px) {
-        .bubble {
-          scale: 0.8;
-        }
-        .bubble.side {
-          display: none;
-        }
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        .bubble {
-          animation: appear var(--ha-animation-duration-slow) backwards;
-        }
       }
 
       ha-button.fab {
