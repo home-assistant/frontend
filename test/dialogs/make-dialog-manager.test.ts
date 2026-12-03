@@ -1,9 +1,10 @@
 import type { LitElement } from "lit";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { deepActiveElement } from "../../src/common/dom/deep-active-element";
 import { fireEvent } from "../../src/common/dom/fire_event";
 import { nextRender } from "../../src/common/util/render-status";
 import {
+  DIALOG_WAIT_TIMEOUT,
   getTopOpenDialogTag,
   showDialog,
 } from "../../src/dialogs/make-dialog-manager";
@@ -43,10 +44,13 @@ class TestNextDialog extends HTMLElement {
 
 class TestFlowDialog extends TestNextDialog {}
 
+class TestHistoryDialog extends TestNextDialog {}
+
 customElements.define("test-manager-dialog", TestDialog);
 customElements.define("test-manager-nested-dialog", TestNestedDialog);
 customElements.define("test-manager-next-dialog", TestNextDialog);
 customElements.define("test-manager-flow-dialog", TestFlowDialog);
+customElements.define("test-manager-history-dialog", TestHistoryDialog);
 
 declare global {
   interface HTMLElementTagNameMap {
@@ -54,6 +58,7 @@ declare global {
     "test-manager-nested-dialog": TestNestedDialog;
     "test-manager-next-dialog": TestNextDialog;
     "test-manager-flow-dialog": TestFlowDialog;
+    "test-manager-history-dialog": TestHistoryDialog;
   }
 }
 
@@ -198,5 +203,29 @@ describe("dialog manager focus restore", () => {
     ).rejects.toThrow("Failed to load");
     await nextRender();
     expect(deepActiveElement()).toBe(opener);
+  });
+});
+
+// A dialog entry left in the history with no dialog open, when nothing goes
+// back from it, must not keep the next dialog from ever opening.
+describe("dialog manager history wait", () => {
+  it("works", async () => {
+    vi.useFakeTimers();
+    try {
+      window.history.replaceState({ dialog: "test-manager-gone-dialog" }, "");
+      const element = host();
+      const shown = showDialog(element, "test-manager-history-dialog", {}, () =>
+        Promise.resolve()
+      );
+      await vi.advanceTimersByTimeAsync(DIALOG_WAIT_TIMEOUT);
+      expect(await shown).toBe(true);
+      expect(window.history.state).toEqual({
+        dialog: "test-manager-history-dialog",
+      });
+      element.shadowRoot!.querySelector("test-manager-history-dialog")!.close();
+    } finally {
+      vi.useRealTimers();
+      window.history.replaceState(null, "");
+    }
   });
 });

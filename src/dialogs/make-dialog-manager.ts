@@ -71,6 +71,8 @@ const OPEN_DIALOG_TAGS: string[] = [];
 // `dialog-closed`, so they must not be tracked as open dialogs
 const NON_MODAL_DIALOG_TAGS = new Set(["notification-manager"]);
 export const FOCUS_TARGET = Symbol.for("HA focus target");
+// Max time to wait for the history to leave a closed dialog's entry
+export const DIALOG_WAIT_TIMEOUT = 500;
 
 interface FocusRestore {
   targets: Set<Element>;
@@ -172,9 +174,15 @@ export const showDialog = async (
 
   if (addHistory) {
     const { history } = mainWindow;
-    while (history.state?.dialog && !OPEN_DIALOG_STACK.length) {
+    const waitStart = Date.now();
+    while (
+      history.state?.dialog &&
+      !OPEN_DIALOG_STACK.length &&
+      Date.now() - waitStart < DIALOG_WAIT_TIMEOUT
+    ) {
       // theres is a dialog state in history, but no dialogs open
-      // wait for history.back() to update the state
+      // wait for history.back() to update the state, or show the dialog in
+      // that entry when it never comes
       // eslint-disable-next-line no-await-in-loop
       await new Promise((resolve) => {
         setTimeout(resolve);
