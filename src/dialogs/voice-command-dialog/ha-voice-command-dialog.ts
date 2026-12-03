@@ -272,6 +272,9 @@ export class HaVoiceCommandDialog extends LitElement {
         ha-dialog {
           --dialog-content-padding: 0;
         }
+        ha-dialog-header {
+          --ha-dialog-header-title-overflow: visible;
+        }
         ha-dialog-header a {
           color: var(--primary-text-color);
         }

@@ -16,6 +16,7 @@ import { customElement, property } from "lit/decorators";
  *
  * @cssprop --ha-dialog-header-white-space - White space of the title and subtitle, set to `normal` to let them wrap. Defaults to `nowrap`.
  * @cssprop --ha-dialog-header-title-height - Height of the title, set to `auto` when it wraps.
+ * @cssprop --ha-dialog-header-title-overflow - Horizontal overflow of the title and subtitle, set to `visible` when they hold controls that extend past their edge. Defaults to `clip`, which shows an ellipsis on long text.
  * @cssprop --ha-dialog-header-title-color - Color of the title.
  * @cssprop --ha-dialog-header-subtitle-color - Color of the subtitle.
  *
@@ -94,7 +95,7 @@ export class HaDialogHeader extends LitElement {
         .header-subtitle,
         ::slotted([slot="title"]),
         ::slotted([slot="subtitle"]) {
-          overflow-x: clip;
+          overflow-x: var(--ha-dialog-header-title-overflow, clip);
           text-overflow: ellipsis;
         }
         .header-title {
