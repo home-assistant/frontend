@@ -551,7 +551,8 @@
     "components": {
       "markdown": {
         "footnotes": "Footnotes",
-        "footnote_back_reference": "Back to reference {reference}"
+        "footnote_back_reference": "Back to reference {reference}",
+        "diagram_error": "Couldn't draw this diagram"
       },
       "safe_area_tool": {
         "title": "Safe area",

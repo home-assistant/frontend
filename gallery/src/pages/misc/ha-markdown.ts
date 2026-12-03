@@ -77,6 +77,34 @@ Add the integration from the integrations page.
 [^restart]: Only needed the first time.
 `,
   }),
+  mdContentwithDefaults({
+    content: `
+\`\`\`mermaid
+flowchart LR
+  router[Router] --> switch[Switch]
+  switch --> nas[(NAS)]
+  switch --> ha[[Home Assistant]]
+  ha -. Zigbee .-> lights([Lights])
+\`\`\`
+
+\`\`\`mermaid
+sequenceDiagram
+  Door sensor->>Home Assistant: Opened
+  Home Assistant->>Hallway light: Turn on
+  Hallway light-->>Home Assistant: On
+\`\`\`
+`,
+  }),
+  mdContentwithDefaults({
+    content: `
+A diagram that doesn't parse shows the error and its source:
+
+\`\`\`mermaid
+flowchart LR
+  A -->
+\`\`\`
+`,
+  }),
 ];
 
 @customElement("demo-misc-ha-markdown")
