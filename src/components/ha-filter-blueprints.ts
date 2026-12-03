@@ -422,10 +422,15 @@ export class HaFilterBlueprints extends LitElement {
       type,
       Object.keys(blueprints)
     );
+    const complete = fetched && fromBlueprint.complete;
     return {
-      itemIds: itemIds.filter((entityId) => !fromBlueprint.items.has(entityId)),
+      // Any item could come from a blueprint that wasn't searched, so none
+      // count as having no blueprint until every search worked
+      itemIds: complete
+        ? itemIds.filter((entityId) => !fromBlueprint.items.has(entityId))
+        : [],
       byBlueprint: fromBlueprint.byBlueprint,
-      complete: fetched && fromBlueprint.complete,
+      complete,
     };
   }
 
