@@ -42,7 +42,7 @@ Built on `ReactiveElement`, not `LitElement`. Renders Markdown into its own ligh
 
 - `function.1` Renders Markdown with GitHub flavour through a worker, with options for line breaks, SVG and data URLs.
 - `function.2` GitHub alert blockquotes (note, tip, important, warning, caution) become `ha-alert` elements of the matching type.
-- `function.3` `ha-alert`, `ha-qr-code`, `ha-icon` and `ha-svg-icon` in the content are loaded when they appear.
+- `function.3` `ha-alert`, `ha-qr-code`, `ha-icon`, `ha-svg-icon` and `ha-mermaid-diagram` in the content are loaded when they appear.
 
 **Variants**
 
