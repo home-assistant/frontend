@@ -1,7 +1,7 @@
 import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
-import { compareClimateHvacModes } from "../../data/climate";
+import { HVAC_MODES } from "../../data/climate";
 import { UNAVAILABLE, UNKNOWN } from "../../data/entity/entity";
-import { compareWaterHeaterOperationMode } from "../../data/water_heater";
+import { OPERATION_MODES } from "../../data/water_heater";
 import { stringCompare } from "../string/compare";
 import { computeDomain } from "./compute_domain";
 import { computeStateDomain } from "./compute_state_domain";
@@ -361,21 +361,39 @@ const DOMAIN_VALUE_ATTRIBUTES: Record<
 // Keyed like DOMAIN_OPTIONS_ATTRIBUTES (`_` = main state).
 const DOMAIN_OPTIONS_ORDER: Record<
   string,
-  Record<string, (option1: any, option2: any) => number>
+  Record<string, readonly string[]>
 > = {
   climate: {
-    _: compareClimateHvacModes,
+    _: HVAC_MODES,
   },
   water_heater: {
-    _: compareWaterHeaterOperationMode,
-    operation_mode: compareWaterHeaterOperationMode,
+    _: OPERATION_MODES,
+    operation_mode: OPERATION_MODES,
   },
 };
 
-export const hasFixedOptionsOrder = (
+export const hasFixedStatesOrder = (
   domain: string,
-  attribute?: string
+  attribute: string | undefined
 ): boolean => DOMAIN_OPTIONS_ORDER[domain]?.[attribute ?? "_"] !== undefined;
+
+// States missing from the order keep their position.
+export const orderStates = (
+  domain: string,
+  attribute: string | undefined,
+  states: string[]
+): string[] => {
+  const order = DOMAIN_OPTIONS_ORDER[domain]?.[attribute ?? "_"];
+  if (!order) {
+    return states;
+  }
+  const orderedStates = states
+    .filter((state) => order.includes(state))
+    .sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  return states.map((state) =>
+    order.includes(state) ? orderedStates.shift()! : state
+  );
+};
 
 // value attribute (or main state) → its options-list attribute
 export const getOptionsAttribute = (
@@ -409,9 +427,7 @@ export const getStates = (
     const enumSensor =
       domain !== "sensor" || stateObj.attributes.device_class === "enum";
     if (enumSensor && Array.isArray(options)) {
-      const compare = DOMAIN_OPTIONS_ORDER[domain]?.[attribute ?? "_"];
-      const orderedOptions = compare ? [...options].sort(compare) : options;
-      result.push(...orderedOptions);
+      result.push(...options);
     }
   }
 
