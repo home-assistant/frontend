@@ -8,7 +8,6 @@ import type { HASSDomCurrentTargetEvent } from "../../../common/dom/fire_event";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { consume } from "../../../common/decorators/consume";
 import { transform } from "../../../common/decorators/transform";
-import { getShadowRootHost } from "../../../common/dom/get-shadow-root-host";
 import { PROTOCOL_INTEGRATIONS } from "../../../common/integrations/protocolIntegrationPicked";
 import { navigate } from "../../../common/navigate";
 import { caseInsensitiveStringCompare } from "../../../common/string/compare";
@@ -101,6 +100,9 @@ export class HaDomainIntegrations extends LitElement {
 
   /** Names integrations that have no translated title, like most that aren't set up. */
   @property({ attribute: false }) public brands?: Brands;
+
+  /** Opens the config flow, which keeps it to open dialogs after the add dialog has closed. */
+  @property({ attribute: false }) public dialogParent?: HTMLElement;
 
   @queryAll("ha-list-item-button.flow-group")
   private _flowGroups!: NodeListOf<HaListItemButton & { domain: string }>;
@@ -459,7 +461,7 @@ export class HaDomainIntegrations extends LitElement {
       return;
     }
 
-    showConfigFlowDialog(getShadowRootHost(this) ?? this, {
+    showConfigFlowDialog(this.dialogParent ?? this, {
       startFlowHandler: domain,
       navigateToResult: this.navigateToResult,
       manifest: await fetchIntegrationManifest(this._api, domain),
@@ -469,7 +471,7 @@ export class HaDomainIntegrations extends LitElement {
 
   private async _flowInProgressPicked(ev: Event) {
     const flow: DataEntryFlowProgress = (ev.currentTarget as any).flow;
-    showConfigFlowDialog(getShadowRootHost(this) ?? this, {
+    showConfigFlowDialog(this.dialogParent ?? this, {
       continueFlowId: flow.flow_id,
       navigateToResult: this.navigateToResult,
       manifest: await fetchIntegrationManifest(this._api, flow.handler),

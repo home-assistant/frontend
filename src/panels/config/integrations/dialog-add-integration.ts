@@ -1139,6 +1139,7 @@ class AddIntegrationDialog extends DialogMixin<AddIntegrationDialogParams>(
       .boxed=${!integration}
       .groupFlows=${groupFlows}
       .brands=${this._integrations}
+      .dialogParent=${this._dialogParent}
       @close-dialog=${this._closeDialog}
       @protocol-picked=${this._handleProtocolPicked}
       @supported-by=${this._handleSupportedByEvent}
