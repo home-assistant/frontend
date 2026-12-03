@@ -3,7 +3,7 @@ import { ContextProvider } from "@lit/context";
 import { mdiEyeOff, mdiViewGridPlus } from "@mdi/js";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, query, state } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { repeat } from "lit/directives/repeat";
 import { styleMap } from "lit/directives/style-map";
@@ -87,10 +87,6 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
 
   private _sidebarScrollTop = 0;
 
-  @query(".wrapper") private _wrapper?: HTMLElement;
-
-  @query(".container") private _container?: HTMLElement;
-
   private _measuredColumns?: number;
 
   constructor() {
@@ -98,7 +94,7 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
     new ResizeController(this, {
       skipInitial: true,
       callback: (entries) => {
-        const totalWidth = entries[entries.length - 1]?.contentRect.width;
+        const totalWidth = entries[0]?.contentRect.width;
 
         if (totalWidth) {
           this._measuredColumns = this._computeColumnCount(totalWidth);
@@ -108,32 +104,19 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
   }
 
   private _computeColumnCount(totalWidth: number): number {
-    if (!totalWidth) return 1;
-
     const style = getComputedStyle(this);
     const minColumnWidth = parsePx(
       style.getPropertyValue("--column-min-width")
     );
+    const columnGap = parsePx(style.getPropertyValue("--column-gap"));
 
-    let padding: number;
-    let columnGap: number;
-    if (this._wrapper && this._container) {
-      const wrapperStyle = getComputedStyle(this._wrapper);
-      const containerStyle = getComputedStyle(this._container);
-      padding =
-        parsePx(wrapperStyle.paddingLeft) + parsePx(wrapperStyle.paddingRight);
-      columnGap = parsePx(containerStyle.columnGap);
-    } else {
-      columnGap = parsePx(style.getPropertyValue("--column-gap"));
-      padding = columnGap * 2;
-    }
-
-    if (!minColumnWidth || Number.isNaN(padding) || Number.isNaN(columnGap)) {
+    if (!totalWidth || !minColumnWidth || Number.isNaN(columnGap)) {
       return 1;
     }
 
+    // The wrapper's side padding is one column gap on each side
     const columns = Math.floor(
-      (totalWidth - padding + columnGap) / (minColumnWidth + columnGap)
+      (totalWidth - columnGap) / (minColumnWidth + columnGap)
     );
     return Math.max(columns, 1);
   }
