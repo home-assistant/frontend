@@ -86,6 +86,7 @@ export class HaSelectorState extends SubscribeMixin(LitElement) {
           .required=${this.required}
           allow-custom-value
           .hideStates=${this.selector.state?.hide_states}
+          .reorder=${this.selector.state?.reorder ?? false}
         ></ha-entity-states-picker>
       `;
     }
