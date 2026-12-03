@@ -12320,53 +12320,51 @@
                 "horizontal": "Horizontal",
                 "vertical": "Vertical"
               },
-              "editor": {
-                "sections": {
-                  "content": {
-                    "name": "[%key:ui::panel::lovelace::editor::card::generic::content%]"
-                  },
-                  "interactions": {
-                    "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+              "sections": {
+                "content": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::content%]"
+                },
+                "interactions": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                }
+              },
+              "data": {
+                "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
+                "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
+                "icon": "[%key:ui::panel::lovelace::editor::card::generic::icon%]",
+                "color": "[%key:ui::panel::lovelace::editor::card::tile::color%]",
+                "show_entity_picture": "[%key:ui::panel::lovelace::editor::card::tile::show_entity_picture%]",
+                "hide_state": "[%key:ui::panel::lovelace::editor::card::tile::hide_state%]",
+                "state_content": "[%key:ui::panel::lovelace::editor::card::tile::state_content%]",
+                "time_format": "[%key:ui::panel::lovelace::editor::card::generic::time_format%]",
+                "content_layout": "[%key:ui::panel::lovelace::editor::card::tile::content_layout%]",
+                "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
+                "icon_tap_action": "[%key:ui::panel::lovelace::editor::card::tile::icon_tap_action%]",
+                "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
+                "icon_hold_action": "[%key:ui::panel::lovelace::editor::card::tile::icon_hold_action%]",
+                "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]",
+                "icon_double_tap_action": "[%key:ui::panel::lovelace::editor::card::tile::icon_double_tap_action%]",
+                "features_position": "[%key:ui::panel::lovelace::editor::card::tile::features_position%]"
+              },
+              "data_description": {
+                "color": "[%key:ui::panel::lovelace::editor::card::tile::color_helper%]",
+                "features_position": "[%key:ui::panel::lovelace::editor::card::tile::features_position_helper_vertical%]"
+              },
+              "selector": {
+                "content_layout": {
+                  "options": {
+                    "horizontal": "[%key:ui::panel::lovelace::editor::card::tile::content_layout_options::horizontal%]",
+                    "vertical": "[%key:ui::panel::lovelace::editor::card::tile::content_layout_options::vertical%]"
                   }
                 },
-                "data": {
-                  "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
-                  "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
-                  "icon": "[%key:ui::panel::lovelace::editor::card::generic::icon%]",
-                  "color": "[%key:ui::panel::lovelace::editor::card::tile::color%]",
-                  "show_entity_picture": "[%key:ui::panel::lovelace::editor::card::tile::show_entity_picture%]",
-                  "hide_state": "[%key:ui::panel::lovelace::editor::card::tile::hide_state%]",
-                  "state_content": "[%key:ui::panel::lovelace::editor::card::tile::state_content%]",
-                  "time_format": "[%key:ui::panel::lovelace::editor::card::generic::time_format%]",
-                  "content_layout": "[%key:ui::panel::lovelace::editor::card::tile::content_layout%]",
-                  "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
-                  "icon_tap_action": "[%key:ui::panel::lovelace::editor::card::tile::icon_tap_action%]",
-                  "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
-                  "icon_hold_action": "[%key:ui::panel::lovelace::editor::card::tile::icon_hold_action%]",
-                  "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]",
-                  "icon_double_tap_action": "[%key:ui::panel::lovelace::editor::card::tile::icon_double_tap_action%]",
-                  "features_position": "[%key:ui::panel::lovelace::editor::card::tile::features_position%]"
-                },
-                "data_description": {
-                  "color": "[%key:ui::panel::lovelace::editor::card::tile::color_helper%]",
-                  "features_position": "[%key:ui::panel::lovelace::editor::card::tile::features_position_helper_vertical%]"
-                },
-                "selector": {
-                  "content_layout": {
-                    "options": {
-                      "horizontal": "[%key:ui::panel::lovelace::editor::card::tile::content_layout_options::horizontal%]",
-                      "vertical": "[%key:ui::panel::lovelace::editor::card::tile::content_layout_options::vertical%]"
-                    }
+                "features_position": {
+                  "options": {
+                    "bottom": "[%key:ui::panel::lovelace::editor::card::tile::features_position_options::bottom%]",
+                    "inline": "[%key:ui::panel::lovelace::editor::card::tile::features_position_options::inline%]"
                   },
-                  "features_position": {
-                    "options": {
-                      "bottom": "[%key:ui::panel::lovelace::editor::card::tile::features_position_options::bottom%]",
-                      "inline": "[%key:ui::panel::lovelace::editor::card::tile::features_position_options::inline%]"
-                    },
-                    "options_description": {
-                      "bottom": "[%key:ui::panel::lovelace::editor::card::tile::features_position_options::bottom_description%]",
-                      "inline": "[%key:ui::panel::lovelace::editor::card::tile::features_position_options::inline_description%]"
-                    }
+                  "options_description": {
+                    "bottom": "[%key:ui::panel::lovelace::editor::card::tile::features_position_options::bottom_description%]",
+                    "inline": "[%key:ui::panel::lovelace::editor::card::tile::features_position_options::inline_description%]"
                   }
                 }
               }
