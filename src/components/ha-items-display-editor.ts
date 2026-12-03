@@ -433,6 +433,9 @@ export class HaItemDisplayEditor extends LitElement {
       /* Keep the handle above the row's hit area so dragging can start */
       z-index: 1;
     }
+    ha-tooltip {
+      position: absolute;
+    }
     .separator {
       width: 1px;
       background-color: var(--divider-color);
