@@ -63,10 +63,6 @@ const cardConfigStruct = assign(
   })
 );
 
-type ClockCardFormData = Omit<ClockCardConfig, "time_format"> & {
-  time_format?: ClockCardConfig["time_format"] | "auto";
-};
-
 @customElement("hui-clock-card-editor")
 export class HuiClockCardEditor
   extends LitElement
@@ -125,15 +121,7 @@ export class HuiClockCardEditor
             value: "digital",
           },
           selector: {
-            select: {
-              mode: "dropdown",
-              options: ["auto", ...Object.values(TimeFormat)].map((value) => ({
-                value,
-                label: localize(
-                  `ui.panel.lovelace.editor.card.clock.time_formats.${value}`
-                ),
-              })),
-            },
+            ui_clock_time_format: {},
           },
         },
         {
@@ -231,14 +219,13 @@ export class HuiClockCardEditor
       ] as const satisfies readonly HaFormSchema[]
   );
 
-  private _data = memoizeOne((config: ClockCardConfig): ClockCardFormData => {
+  private _data = memoizeOne((config: ClockCardConfig): ClockCardConfig => {
     const dateConfig = getClockCardDateConfig(config);
 
-    const data: ClockCardFormData = {
+    const data: ClockCardConfig = {
       ...config,
       clock_style: config.clock_style ?? "digital",
       clock_size: config.clock_size ?? "small",
-      time_format: config.time_format ?? "auto",
       show_seconds: config.show_seconds ?? false,
       no_background: config.no_background ?? false,
       // Analog clock options
@@ -275,14 +262,14 @@ export class HuiClockCardEditor
     `;
   }
 
-  private _valueChanged(ev: ValueChangedEvent<ClockCardFormData>): void {
+  private _valueChanged(ev: ValueChangedEvent<ClockCardConfig>): void {
     const config = ev.detail.value;
 
     if (!config.date_format || config.date_format.length === 0) {
       delete config.date_format;
     }
 
-    if (config.time_format === "auto") {
+    if (!config.time_format) {
       delete config.time_format;
     }
 

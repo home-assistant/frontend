@@ -2,7 +2,7 @@ import { ResizeController } from "@lit-labs/observers/resize-controller";
 import type {
   Connection,
   HassConfig,
-  HassEntity,
+  HassEntityState,
   UnsubscribeFunc,
 } from "home-assistant-js-websocket";
 import type { PropertyValues, TemplateResult } from "lit";
@@ -87,7 +87,7 @@ class HuiPrecipitationForecastCardFeature
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState;
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })

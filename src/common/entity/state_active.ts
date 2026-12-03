@@ -1,9 +1,12 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { OFF, UNAVAILABLE, UNKNOWN } from "../../data/entity/entity";
 import { computeDomain } from "./compute_domain";
 import { TIMESTAMP_STATE_DOMAINS } from "../const";
 
-export function stateActive(stateObj: HassEntity, state?: string): boolean {
+export function stateActive(
+  stateObj: HassEntityState,
+  state?: string
+): boolean {
   const domain = computeDomain(stateObj.entity_id);
   const compareState = state !== undefined ? state : stateObj?.state;
 

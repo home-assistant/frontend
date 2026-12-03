@@ -1,6 +1,6 @@
 import type {
-  HassEntityAttributeBase,
-  HassEntityBase,
+  HassEntityStateAttributeBase,
+  HassEntityStateBase,
   HassServices,
 } from "home-assistant-js-websocket";
 import type { Describe } from "superstruct";
@@ -78,8 +78,8 @@ export const serviceActionStruct: Describe<ServiceActionWithTemplate> = assign(
   })
 );
 
-export interface ScriptEntity extends HassEntityBase {
-  attributes: HassEntityAttributeBase & {
+export interface ScriptEntity extends HassEntityStateBase {
+  attributes: HassEntityStateAttributeBase & {
     last_triggered: string;
     mode: (typeof MODES)[number];
     current?: number;

@@ -1,6 +1,6 @@
 import type {
-  HassEntityAttributeBase,
-  HassEntityBase,
+  HassEntityStateAttributeBase,
+  HassEntityStateBase,
 } from "home-assistant-js-websocket";
 import { UNAVAILABLE } from "./entity/entity";
 
@@ -15,9 +15,9 @@ export enum LawnMowerEntityFeature {
 }
 
 interface LawnMowerEntityAttributes
-  extends HassEntityAttributeBase, Record<string, any> {}
+  extends HassEntityStateAttributeBase, Record<string, any> {}
 
-export interface LawnMowerEntity extends HassEntityBase {
+export interface LawnMowerEntity extends HassEntityStateBase {
   attributes: LawnMowerEntityAttributes;
 }
 

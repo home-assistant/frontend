@@ -14,7 +14,7 @@ import {
   mdiPlaylistEdit,
   mdiTag,
 } from "@mdi/js";
-import type { HassEntity, HassEvent } from "home-assistant-js-websocket";
+import type { HassEntityState, HassEvent } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
@@ -1241,7 +1241,7 @@ export class HaSceneEditor extends DirtyStateProviderMixin<number>()(
   // Memoized per config so re-renders reuse the same object references and
   // the state badges skip work when nothing changed.
   private _sceneStateObjs = memoizeOne((config?: SceneConfig) => {
-    const objs: Record<string, HassEntity | undefined> = {};
+    const objs: Record<string, HassEntityState | undefined> = {};
     for (const entityId of Object.keys(config?.entities ?? {})) {
       objs[entityId] = sceneEntityStateObj(
         entityId,
@@ -1258,8 +1258,8 @@ export class HaSceneEditor extends DirtyStateProviderMixin<number>()(
   // target.
   private _badgeStateObj(
     entityId: string,
-    entityStateObj: HassEntity
-  ): HassEntity | undefined {
+    entityStateObj: HassEntityState
+  ): HassEntityState | undefined {
     return this._mode === "live"
       ? entityStateObj
       : this._sceneStateObjs(this._config)[entityId];

@@ -17,7 +17,7 @@ import {
   mdiTextureBox,
   mdiTools,
 } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -270,7 +270,7 @@ export class HaConfigDevicePage extends LitElement {
         )
   );
 
-  private _getEntitiesSorted = (entities: HassEntity[]) =>
+  private _getEntitiesSorted = (entities: HassEntityState[]) =>
     entities.sort((ent1, ent2) =>
       stringCompare(
         this.hass.formatEntityName(ent1) || `zzz${ent1.entity_id}`,

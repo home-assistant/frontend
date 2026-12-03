@@ -1,6 +1,6 @@
 import deepClone from "deep-clone-simple";
 import type {
-  HassEntity,
+  HassEntityState,
   HassServiceTarget,
 } from "home-assistant-js-websocket";
 import { ensureArray } from "../common/array/ensure-array";
@@ -88,6 +88,7 @@ export type Selector =
   | SerialPortSelector
   | UiActionSelector
   | UiClockDateFormatSelector
+  | UiClockTimeFormatSelector
   | UiColorSelector
   | UiConditionSelector
   | UiStateContentSelector
@@ -670,6 +671,11 @@ export interface UiClockDateFormatSelector {
   ui_clock_date_format: {} | null;
 }
 
+// 12 or 24 hour clock, as a TimeFormat. Undefined follows the user's setting.
+export interface UiClockTimeFormatSelector {
+  ui_clock_time_format: {} | null;
+}
+
 export interface UiColorExtraOption {
   value: string;
   label: string;
@@ -966,7 +972,7 @@ export const deviceMeetsTargetSelector = (
 };
 
 export const entityMeetsTargetSelector = (
-  entity: HassEntity | undefined,
+  entity: HassEntityState | undefined,
   targetSelector: TargetSelector,
   entitySources?: EntitySources,
   entities?: HomeAssistant["entities"],
@@ -1121,7 +1127,7 @@ export const filterSelectorDevices = (
 };
 
 const matchesCapabilities = (
-  entity: HassEntity,
+  entity: HassEntityState,
   capabilities: NonNullable<EntitySelectorFilter["capabilities"]>
 ): boolean => {
   for (const [capability, alternatives] of Object.entries(capabilities)) {
@@ -1142,7 +1148,7 @@ const matchesCapabilities = (
 
 export const filterSelectorEntities = (
   filterEntity: EntitySelectorEntityFilter,
-  entity: HassEntity,
+  entity: HassEntityState,
   entitySources?: EntitySources,
   entityRegistry?: HomeAssistant["entities"],
   devices?: HomeAssistant["devices"],

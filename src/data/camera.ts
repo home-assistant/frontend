@@ -1,6 +1,6 @@
 import type {
-  HassEntityAttributeBase,
-  HassEntityBase,
+  HassEntityStateAttributeBase,
+  HassEntityStateBase,
 } from "home-assistant-js-websocket";
 import { slugify } from "../common/string/slugify";
 import { timeCacheEntityPromiseFunc } from "../common/util/time-cache-entity-promise-func";
@@ -19,14 +19,14 @@ export {
 
 export { CameraEntityFeature } from "./feature/camera_entity_feature";
 
-interface CameraEntityAttributes extends HassEntityAttributeBase {
+interface CameraEntityAttributes extends HassEntityStateAttributeBase {
   model_name?: string;
   access_token?: string;
   brand?: string;
   motion_detection?: boolean;
 }
 
-export interface CameraEntity extends HassEntityBase {
+export interface CameraEntity extends HassEntityStateBase {
   attributes: CameraEntityAttributes;
 }
 

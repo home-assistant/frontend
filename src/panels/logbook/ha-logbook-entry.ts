@@ -1,5 +1,5 @@
 import type { ContextType } from "@lit/context";
-import type { HassConfig, HassEntities } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -133,7 +133,7 @@ class HaLogbookEntry extends LitElement {
   // Not reactive: rows keep the names they rendered with instead of
   // rerendering on every state change.
   @consume({ context: statesContext, subscribe: true })
-  private _states?: HassEntities | null;
+  private _states?: HassEntityStates | null;
 
   // Reading custom properties forces a style recalc, costly to repeat per row
   // while scrolling — resolve once and cache.

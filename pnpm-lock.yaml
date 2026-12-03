@@ -407,14 +407,14 @@ importers:
         specifier: 6.20.0
         version: 6.20.0
       marked:
-        specifier: 18.3.0
-        version: 18.3.0
+        specifier: 18.4.0
+        version: 18.4.0
       marked-footnote:
         specifier: 1.4.0
-        version: 1.4.0(marked@18.3.0)
+        version: 1.4.0(marked@18.4.0)
       marked-gfm-heading-id:
         specifier: 4.1.4
-        version: 4.1.4(marked@18.3.0)
+        version: 4.1.4(marked@18.4.0)
       memoize-one:
         specifier: 7.0.0
         version: 7.0.0
@@ -711,8 +711,8 @@ importers:
         specifier: 22.1.0
         version: 22.1.0
       tar:
-        specifier: 8.0.3
-        version: 8.0.3
+        specifier: 8.0.4
+        version: 8.0.4
       terser-webpack-plugin:
         specifier: 5.6.1
         version: 5.6.1(clean-css@5.3.3)(csso@5.0.5)(html-minifier-terser@7.2.0)(lightningcss@1.33.0)(postcss@8.5.33)
@@ -6575,8 +6575,8 @@ packages:
     engines: {node: '>= 20'}
     hasBin: true
 
-  marked@18.3.0:
-    resolution: {integrity: sha512-ed8zmPXlBb3UfGXN5iHMQyMhFpdqLgoV5umUXx/Q1R+FW3q8VpqpyoKUwlENL9appo2UMvNLURDVaT3AMOryGA==}
+  marked@18.4.0:
+    resolution: {integrity: sha512-evbvoaiBPFO2lk2kSkIbrwjPMuX/HjKyefPdZbtwccsJWY91xlLF/SzB5hRsAOwStztmKC09i+IGsUcTYMt//A==}
     engines: {node: '>= 20'}
     hasBin: true
 
@@ -7801,8 +7801,8 @@ packages:
     resolution: {integrity: sha512-to/OxuCk5DeVONcjjODT7aeoRq5NIPPlfPc0tNML+wLlnf6u5BcJz97Uukv3pT3jzorkFhUevylkAiBr+ZmV2w==}
     engines: {node: '>=18'}
 
-  tar@8.0.3:
-    resolution: {integrity: sha512-S+Gnl5H2+dD5DF7h4e6BOftgFcCqPv3rDRXCvhPLPeX7o2hnQ/aCax5bjdzRBb886xvBGR1vs+wHComyXbnRhQ==}
+  tar@8.0.4:
+    resolution: {integrity: sha512-efl2GHJOnqAV5jVrxbM8T3KrLyCAdcwtqF7tJOEJAe1S8rUJSkGrPu6nSZLJP6/KE7U2hDpMcktnKLx3iPwcZQ==}
     engines: {node: '>=22'}
 
   teex@1.0.1:
@@ -15020,20 +15020,20 @@ snapshots:
       - react
       - use-sync-external-store
 
-  marked-footnote@1.4.0(marked@18.3.0):
+  marked-footnote@1.4.0(marked@18.4.0):
     dependencies:
-      marked: 18.3.0
+      marked: 18.4.0
 
-  marked-gfm-heading-id@4.1.4(marked@18.3.0):
+  marked-gfm-heading-id@4.1.4(marked@18.4.0):
     dependencies:
       github-slugger: 2.0.0
-      marked: 18.3.0
+      marked: 18.4.0
 
   marked@11.2.0: {}
 
   marked@16.4.2: {}
 
-  marked@18.3.0: {}
+  marked@18.4.0: {}
 
   math-intrinsics@1.1.0: {}
 
@@ -16458,7 +16458,7 @@ snapshots:
       minizlib: 3.1.0
       yallist: 5.0.0
 
-  tar@8.0.3: {}
+  tar@8.0.4: {}
 
   teex@1.0.1:
     dependencies:

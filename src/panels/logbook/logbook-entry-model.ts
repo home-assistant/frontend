@@ -1,5 +1,8 @@
 import { isSameDay } from "date-fns";
-import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
+import type {
+  HassEntityStates,
+  HassEntityState,
+} from "home-assistant-js-websocket";
 import { computeDomain } from "../../common/entity/compute_domain";
 import { computeEntityNameParts } from "../../common/entity/compute_entity_name_display";
 import { stateColorCss } from "../../common/entity/state_color";
@@ -63,7 +66,7 @@ export interface EntityDisplay {
 }
 
 const entityPrimaryName = (
-  stateObj: HassEntity | undefined,
+  stateObj: HassEntityState | undefined,
   registries: HomeAssistantRegistries
 ): string | undefined => {
   if (!stateObj) {
@@ -74,7 +77,7 @@ const entityPrimaryName = (
 };
 
 export const entityDisplay = (
-  stateObj: HassEntity | undefined,
+  stateObj: HassEntityState | undefined,
   registries: HomeAssistantRegistries,
   isRTL: boolean,
   nameDetail?: LogbookNameDetail
@@ -164,7 +167,7 @@ export const computeRunTraceLink = (
 // Unavailable is flagged with an orange badge by the row, not a color change.
 export const nodeColor = (
   category: LogbookEntryCategory,
-  historicStateObj: HassEntity | undefined
+  historicStateObj: HassEntityState | undefined
 ): string | undefined => {
   if (category !== "entity" || !historicStateObj) {
     return undefined;
@@ -210,7 +213,7 @@ export const computeUserCause = (
 };
 
 export const computeContextCause = (
-  states: HassEntities,
+  states: HassEntityStates,
   registries: HomeAssistantRegistries,
   localize: LocalizeFunc,
   item: LogbookEntry
@@ -306,7 +309,7 @@ export const computeContextCause = (
 };
 
 export const computeLogbookCause = (
-  states: HassEntities,
+  states: HassEntityStates,
   registries: HomeAssistantRegistries,
   localize: LocalizeFunc,
   item: LogbookEntry,
@@ -355,7 +358,7 @@ export const isRunCause = (cause?: LogbookCause): boolean =>
 
 // A row shows the run over the user who started it; the dialog shows both.
 export const computeRowCause = (
-  states: HassEntities,
+  states: HassEntityStates,
   registries: HomeAssistantRegistries,
   localize: LocalizeFunc,
   item: LogbookEntry,
@@ -396,14 +399,14 @@ export const computeLogbookCauseKey = (
 };
 
 export type LogbookGlyph =
-  | { type: "state"; stateObj: HassEntity; icon?: string }
+  | { type: "state"; stateObj: HassEntityState; icon?: string }
   | { type: "automation"; script: boolean }
   | { type: "brand"; domain?: string; icon?: string };
 
 export const computeLogbookGlyph = (
   item: LogbookEntry,
   category: LogbookEntryCategory,
-  stateObj: HassEntity | undefined,
+  stateObj: HassEntityState | undefined,
   domain: string | undefined
 ): LogbookGlyph => {
   if (category === "automation") {
@@ -425,7 +428,7 @@ const computeLogbookValue = (
   formatters: LogbookStateFormatters,
   item: LogbookEntry,
   domain: string | undefined,
-  stateObj: HassEntity | undefined
+  stateObj: HassEntityState | undefined
 ): LogbookValue | undefined => {
   if (item.entity_id && item.state) {
     return {
@@ -492,7 +495,7 @@ export interface BuildLogbookItemOptions {
 }
 
 export const computeLogbookItem = (
-  states: HassEntities,
+  states: HassEntityStates,
   registries: HomeAssistantRegistries,
   localize: LocalizeFunc,
   formatters: LogbookStateFormatters,

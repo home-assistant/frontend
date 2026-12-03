@@ -1,5 +1,5 @@
 import { mdiCheck, mdiContentCopy } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -46,7 +46,7 @@ class HaMoreInfoDetails extends LitElement {
 
   @property({ attribute: false }) public yamlMode = false;
 
-  @state() private _stateObj?: HassEntity;
+  @state() private _stateObj?: HassEntityState;
 
   @state() private _copiedValue?: string;
 
@@ -130,7 +130,7 @@ class HaMoreInfoDetails extends LitElement {
 
   private _getDetailData = memoizeOne(
     (
-      stateObj: HassEntity,
+      stateObj: HassEntityState,
       // cache key only: a new function is assigned when translation-based
       // format functions reload, invalidating results formatted via this.hass
       _formatEntityAttributeName: HomeAssistant["formatEntityAttributeName"]
@@ -276,7 +276,7 @@ class HaMoreInfoDetails extends LitElement {
 
   private _renderFeatures(
     featureEnum: FeatureEnum,
-    stateObj: HassEntity
+    stateObj: HassEntityState
   ): string {
     return (
       Object.entries(featureEnum)

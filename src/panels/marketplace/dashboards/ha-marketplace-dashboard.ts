@@ -1,6 +1,6 @@
 import "@home-assistant/webawesome/dist/components/divider/divider";
 import type { ContextType } from "@lit/context";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import {
   mdiCheckAll,
   mdiCheckCircleOutline,
@@ -227,7 +227,7 @@ export class HaMarketplaceDashboard extends LitElement {
 
   @state()
   @consumeEntityStates({ entityIdPath: ["_marketplaceUpdateEntityIds"] })
-  private _states?: HassEntities;
+  private _states?: HassEntityStates;
 
   @state()
   @consume({ context: entitiesContext, subscribe: true })

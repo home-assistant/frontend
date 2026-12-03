@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import type { ActionConfig } from "../../../data/lovelace/config/action";
 import type { HomeAssistantFormatters } from "../../../types";
@@ -64,7 +64,7 @@ export const computeTooltip = (
   localize: LocalizeFunc,
   formatEntityName: HomeAssistantFormatters["formatEntityName"],
   config: Config,
-  stateObj: HassEntity | undefined
+  stateObj: HassEntityState | undefined
 ): string => {
   if (config.title === null) {
     return "";

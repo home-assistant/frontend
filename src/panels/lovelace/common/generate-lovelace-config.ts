@@ -1,4 +1,7 @@
-import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
+import type {
+  HassEntityStates,
+  HassEntityState,
+} from "home-assistant-js-websocket";
 import { ASSIST_ENTITIES, SENSOR_ENTITIES } from "../../../common/const";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import { computeStateDomain } from "../../../common/entity/compute_state_domain";
@@ -49,16 +52,16 @@ const HIDE_DOMAIN = new Set([
 const HIDE_PLATFORM = new Set(["backup", "mobile_app"]);
 
 interface SplittedByAreaDevice {
-  areasWithEntities: Record<string, HassEntity[]>;
-  devicesWithEntities: Record<string, HassEntity[]>;
-  otherEntities: HassEntities;
+  areasWithEntities: Record<string, HassEntityState[]>;
+  devicesWithEntities: Record<string, HassEntityState[]>;
+  otherEntities: HassEntityStates;
 }
 
 const splitByAreaDevice = (
   areaEntries: HomeAssistant["areas"],
   deviceEntries: HomeAssistant["devices"],
   entityEntries: HomeAssistant["entities"],
-  entities: HassEntities
+  entities: HassEntityStates
 ): SplittedByAreaDevice => {
   const allEntities = { ...entities };
   const areasWithEntities: SplittedByAreaDevice["areasWithEntities"] = {};
@@ -294,9 +297,9 @@ export const computeCards = (
 };
 
 const computeDefaultViewStates = (
-  entities: HassEntities,
+  entities: HassEntityStates,
   entityEntries: HomeAssistant["entities"]
-): HassEntities => {
+): HassEntityStates => {
   const states = {};
   const hiddenEntities = new Set(
     Object.values(entityEntries)
@@ -327,7 +330,7 @@ export const generateViewConfig = (
   title: string | undefined,
   icon: string | undefined,
   show_icon_and_title: boolean | undefined,
-  entities: HassEntities
+  entities: HassEntityStates
 ): LovelaceViewConfig => {
   const ungroupedEntitites: Record<string, string[]> = {};
   const { localize } = hass;
