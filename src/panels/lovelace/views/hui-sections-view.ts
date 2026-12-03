@@ -3,7 +3,7 @@ import { ContextProvider } from "@lit/context";
 import { mdiEyeOff, mdiViewGridPlus } from "@mdi/js";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { repeat } from "lit/directives/repeat";
 import { styleMap } from "lit/directives/style-map";
@@ -87,32 +87,56 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
 
   private _sidebarScrollTop = 0;
 
-  private _columnsController = new ResizeController(this, {
-    callback: (entries) => {
-      const totalWidth = entries[0]?.contentRect.width;
+  @query(".wrapper") private _wrapper?: HTMLElement;
 
-      if (!totalWidth) return 1;
+  @query(".container") private _container?: HTMLElement;
 
-      const style = getComputedStyle(this);
-      const wrapper = this.shadowRoot!.querySelector(".wrapper")!;
-      const wrapperStyle = getComputedStyle(wrapper);
-      const container = this.shadowRoot!.querySelector(".container")!;
-      const containerStyle = getComputedStyle(container);
+  private _measuredColumns?: number;
 
-      const paddingLeft = parsePx(wrapperStyle.paddingLeft);
-      const paddingRight = parsePx(wrapperStyle.paddingRight);
-      const padding = paddingLeft + paddingRight;
-      const minColumnWidth = parsePx(
-        style.getPropertyValue("--column-min-width")
-      );
-      const columnGap = parsePx(containerStyle.columnGap);
+  constructor() {
+    super();
+    new ResizeController(this, {
+      skipInitial: true,
+      callback: (entries) => {
+        const totalWidth = entries[entries.length - 1]?.contentRect.width;
 
-      const columns = Math.floor(
-        (totalWidth - padding + columnGap) / (minColumnWidth + columnGap)
-      );
-      return Math.max(columns, 1);
-    },
-  });
+        if (totalWidth) {
+          this._measuredColumns = this._computeColumnCount(totalWidth);
+        }
+      },
+    });
+  }
+
+  private _computeColumnCount(totalWidth: number): number {
+    if (!totalWidth) return 1;
+
+    const style = getComputedStyle(this);
+    const minColumnWidth = parsePx(
+      style.getPropertyValue("--column-min-width")
+    );
+
+    let padding: number;
+    let columnGap: number;
+    if (this._wrapper && this._container) {
+      const wrapperStyle = getComputedStyle(this._wrapper);
+      const containerStyle = getComputedStyle(this._container);
+      padding =
+        parsePx(wrapperStyle.paddingLeft) + parsePx(wrapperStyle.paddingRight);
+      columnGap = parsePx(containerStyle.columnGap);
+    } else {
+      columnGap = parsePx(style.getPropertyValue("--column-gap"));
+      padding = columnGap * 2;
+    }
+
+    if (!minColumnWidth || Number.isNaN(padding) || Number.isNaN(columnGap)) {
+      return 1;
+    }
+
+    const columns = Math.floor(
+      (totalWidth - padding + columnGap) / (minColumnWidth + columnGap)
+    );
+    return Math.max(columns, 1);
+  }
 
   public setConfig(config: LovelaceViewConfig): void {
     this._config = config;
@@ -152,6 +176,7 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    this._measuredColumns = undefined;
     this.removeEventListener(
       "section-visibility-changed",
       this._sectionVisibilityChanged
@@ -175,11 +200,10 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
     // The column count is clamped here instead of in the resize callback, so
     // that it follows the config of the view the element is currently used for
     const maxColumns = this._config?.max_columns ?? DEFAULT_MAX_COLUMNS;
-    const maxColumnCount = clamp(
-      this._columnsController.value ?? 1,
-      1,
-      maxColumns
-    );
+    const availableColumns =
+      this._measuredColumns ??
+      (this.isConnected ? this._computeColumnCount(this.clientWidth) : 1);
+    const maxColumnCount = clamp(availableColumns, 1, maxColumns);
 
     if (maxColumnCount !== this._maxColumns) {
       this._maxColumns = maxColumnCount;
