@@ -372,6 +372,11 @@ const DOMAIN_OPTIONS_ORDER: Record<
   },
 };
 
+export const hasFixedOptionsOrder = (
+  domain: string,
+  attribute?: string
+): boolean => DOMAIN_OPTIONS_ORDER[domain]?.[attribute ?? "_"] !== undefined;
+
 // value attribute (or main state) → its options-list attribute
 export const getOptionsAttribute = (
   domain: string,

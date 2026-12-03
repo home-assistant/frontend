@@ -7,7 +7,11 @@ import { ensureArray } from "../../common/array/ensure-array";
 import { consume } from "../../common/decorators/consume";
 import { consumeEntityStates } from "../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../common/dom/fire_event";
-import { getStates } from "../../common/entity/get_states";
+import { computeDomain } from "../../common/entity/compute_domain";
+import {
+  getStates,
+  hasFixedOptionsOrder,
+} from "../../common/entity/get_states";
 import {
   formattersContext,
   internationalizationContext,
@@ -99,6 +103,19 @@ export const computeDefaultStateLabel = (
   return i18n.localize("ui.components.entity.entity-state-picker.state");
 };
 
+const keepsOptionsOrder = (
+  entityId: string | string[] | undefined,
+  attribute: string | undefined
+): boolean => {
+  const entityIds = entityId ? ensureArray(entityId) : [];
+  if (!entityIds.length) {
+    return false;
+  }
+  return entityIds.every((id) =>
+    hasFixedOptionsOrder(computeDomain(id), attribute)
+  );
+};
+
 @customElement("ha-entity-state-picker")
 export class HaEntityStatePicker extends LitElement {
   @property({ attribute: false }) public entityId?: string | string[];
@@ -185,6 +202,7 @@ export class HaEntityStatePicker extends LitElement {
         .helper=${this.helper}
         .value=${this.value}
         .getItems=${this._getFilteredItems}
+        .noSort=${keepsOptionsOrder(this.entityId, this.attribute)}
         .valueRenderer=${this._valueRenderer}
         .notFoundLabel=${this._i18n.localize(
           "ui.components.combo-box.no_match"
