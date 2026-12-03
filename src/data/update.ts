@@ -154,7 +154,7 @@ export const filterUpdateEntities = (
     );
   });
 
-const findUpdateEntityIds = memoizeOne((entityIds: string[]) =>
+export const findUpdateEntityIds = memoizeOne((entityIds: string[]) =>
   entityIds.filter((entityId) => computeDomain(entityId) === "update")
 );
 
