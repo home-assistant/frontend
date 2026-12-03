@@ -23,6 +23,7 @@ export const coverDrawingStyles = css`
     --cover-drawing-grass-top: #a8d49a;
     --cover-drawing-grass-bottom: #7fb071;
     --cover-drawing-handle: #ffffff;
+    --cover-drawing-handle-icon: #5f6a74;
     --cover-drawing-gauge: rgba(0, 0, 0, 0.12);
     --cover-drawing-handle-shadow: rgba(0, 0, 0, 0.28);
   }
@@ -43,6 +44,7 @@ export const coverDrawingStyles = css`
     --cover-drawing-grass-top: #3f6b45;
     --cover-drawing-grass-bottom: #2b4a31;
     --cover-drawing-handle: #f2f4f6;
+    --cover-drawing-handle-icon: #3a4149;
     --cover-drawing-gauge: rgba(0, 0, 0, 0.28);
     --cover-drawing-handle-shadow: rgba(0, 0, 0, 0.6);
   }
@@ -124,8 +126,15 @@ export const coverDrawingStyles = css`
     fill: var(--cover-drawing-handle);
     filter: drop-shadow(0 0.5px 1.5px var(--cover-drawing-handle-shadow));
   }
-  .pill-handle {
+  .knob-handle {
     fill: var(--cover-drawing-handle);
     filter: drop-shadow(0 1px 2px var(--cover-drawing-handle-shadow));
+  }
+  .knob-chevron {
+    fill: none;
+    stroke: var(--cover-drawing-handle-icon);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 `;

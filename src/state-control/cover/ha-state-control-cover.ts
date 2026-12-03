@@ -59,6 +59,7 @@ const SWIPE_SPRING: SpringOptions = { stiffness: 22, damping: 0.8 };
 const KEY_COMMIT_DELAY = 500;
 const SWIPE_RESISTANCE = 20;
 const GAUGE_WIDTH = 16;
+const KNOB_RADIUS = 12;
 const MODES = ["position", "tilt"] as const;
 
 const MOVING_HINT_ANGLE: Record<OpeningDirection, number> = {
@@ -69,10 +70,12 @@ const MOVING_HINT_ANGLE: Record<OpeningDirection, number> = {
 
 const SKY_LAYERS = ["sky", "sky-warm", "sky-cool"];
 
-const pillHandle = (cx: number, cy: number, vertical: boolean) =>
-  vertical
-    ? svg`<rect class="pill-handle" x=${cx - 4} y=${cy - 22} width="8" height="44" rx="4"></rect>`
-    : svg`<rect class="pill-handle" x=${cx - 24} y=${cy - 4} width="48" height="8" rx="4"></rect>`;
+const knobHandle = (cx: number, cy: number, horizontal: boolean) => svg`
+  <g transform="translate(${cx} ${cy}) rotate(${horizontal ? 0 : 90})">
+    <circle class="knob-handle" r=${KNOB_RADIUS}></circle>
+    <path class="knob-chevron" d="M-2.5 -3.5 L-6 0 L-2.5 3.5 M2.5 -3.5 L6 0 L2.5 3.5"></path>
+  </g>
+`;
 
 const swipeResistance = (distance: number) =>
   SWIPE_RESISTANCE * (1 - Math.exp(-Math.max(0, distance) / 30));
@@ -635,7 +638,7 @@ export class HaStateControlCover extends LitElement {
   private _renderHandle(shape: CoverShape, value: number) {
     const [cx, cy] = shape.handleAt(value);
     if (shape.handle !== "gauge") {
-      return pillHandle(cx, cy, isHorizontal(shape));
+      return knobHandle(cx, cy, isHorizontal(shape));
     }
     const [, railTop] = shape.handleAt(100);
     const [, railBottom] = shape.handleAt(0);
@@ -794,6 +797,7 @@ export class HaStateControlCover extends LitElement {
         display: block;
         width: 100%;
         height: 100%;
+        overflow: visible;
       }
       .moving-hint {
         animation: drift 1.4s linear infinite;

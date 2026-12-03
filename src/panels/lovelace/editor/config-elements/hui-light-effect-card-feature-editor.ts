@@ -8,10 +8,7 @@ import {
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
-import type {
-  HaFormSchema,
-  SchemaUnion,
-} from "../../../../components/ha-form/types";
+import type { SchemaUnion } from "../../../../components/ha-form/types";
 import type { LightEntity } from "../../../../data/light";
 import type { ValueChangedEvent } from "../../../../types";
 import type {
@@ -21,19 +18,11 @@ import type {
 import type { LovelaceCardFeatureEditor } from "../../types";
 import {
   customizableListData,
+  customizableStateListSchema,
   processCustomizableListValue,
 } from "./customizable-list-feature";
 
-const SCHEMA = [
-  { name: "customize", selector: { boolean: {} } },
-  {
-    name: "effects",
-    visible: { field: "customize", value: true },
-    selector: {
-      state: { attribute: "effect", multiple: true, reorder: true },
-    },
-  },
-] as const satisfies readonly HaFormSchema[];
+const SCHEMA = customizableStateListSchema("effects", "effect");
 
 @customElement("hui-light-effect-card-feature-editor")
 export class HuiLightEffectCardFeatureEditor
