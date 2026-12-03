@@ -6,13 +6,9 @@ import { stateActive } from "../common/entity/state_active";
 import { supportsFeature } from "../common/entity/supports-feature";
 import type { HomeAssistantFormatters } from "../types";
 import { UNAVAILABLE } from "./entity/entity";
+import { ValveEntityFeature } from "./feature/valve_entity_feature";
 
-export enum ValveEntityFeature {
-  OPEN = 1,
-  CLOSE = 2,
-  SET_POSITION = 4,
-  STOP = 8,
-}
+export { ValveEntityFeature };
 
 export const DEFAULT_VALVE_FAVORITE_POSITIONS = [0, 25, 75, 100];
 
