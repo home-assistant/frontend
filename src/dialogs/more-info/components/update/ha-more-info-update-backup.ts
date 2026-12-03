@@ -115,10 +115,13 @@ export class HaMoreInfoUpdateBackup extends LitElement {
           ></ha-fade-in>`,
           // Only text that took the skeleton's place fades in
           () =>
-            html`<span slot="headline">${createBackupTexts?.title}</span
-              ><span slot="supporting-text"
-                >${createBackupTexts?.description}</span
-              >`
+            html`<span slot="headline">${createBackupTexts?.title}</span>${
+                createBackupTexts?.description
+                  ? html`<span slot="supporting-text"
+                      >${createBackupTexts.description}</span
+                    >`
+                  : nothing
+              }`
         )}
         ${skeletonOr(
           this._createBackupLoading,
