@@ -5,8 +5,7 @@ import {
   isCustomType,
   stripCustomPrefix,
 } from "../../../data/lovelace_custom_cards";
-import type { HomeAssistant } from "../../../types";
-import { documentationUrl } from "../../../util/documentation-url";
+import { documentationUrlForVersion } from "../../../util/documentation-url";
 
 const NON_STANDARD_CARD_URLS = {
   "energy-date-selection": "energy/#energy-date-picker",
@@ -41,7 +40,7 @@ const NON_STANDARD_BADGE_URLS = {
 };
 
 export const getCardDocumentationURL = (
-  hass: HomeAssistant,
+  version: string,
   type: string
 ): string | undefined => {
   if (isCustomType(type)) {
@@ -50,11 +49,11 @@ export const getCardDocumentationURL = (
     );
   }
 
-  return `${documentationUrl(hass, "/dashboards/")}${NON_STANDARD_CARD_URLS[type] || type}`;
+  return `${documentationUrlForVersion(version, "/dashboards/")}${NON_STANDARD_CARD_URLS[type] || type}`;
 };
 
 export const getBadgeDocumentationURL = (
-  hass: HomeAssistant,
+  version: string,
   type: string
 ): string | undefined => {
   if (isCustomType(type)) {
@@ -63,5 +62,5 @@ export const getBadgeDocumentationURL = (
     );
   }
 
-  return `${documentationUrl(hass, "/dashboards/")}${NON_STANDARD_BADGE_URLS[type] || "badges"}`;
+  return `${documentationUrlForVersion(version, "/dashboards/")}${NON_STANDARD_BADGE_URLS[type] || "badges"}`;
 };
