@@ -85,7 +85,7 @@ export const displayedElementsSchema = (localize: LocalizeFunc) =>
     },
   }) as const satisfies HaFormSchema;
 
-export const tileContentSchema = (showTimeFormat: boolean) =>
+export const tileContentSchema = (showTimeFormat: boolean, dateOnly = false) =>
   ({
     name: "content",
     flatten: true,
@@ -141,7 +141,7 @@ export const tileContentSchema = (showTimeFormat: boolean) =>
         name: "time_format",
         visible: showTimeFormat,
         selector: {
-          ui_time_format: {},
+          ui_time_format: { date_only: dateOnly },
         },
       },
       tileContentLayoutSchema,
@@ -150,7 +150,8 @@ export const tileContentSchema = (showTimeFormat: boolean) =>
 
 export const badgeContentSchema = (
   localize: LocalizeFunc,
-  showTimeFormat: boolean
+  showTimeFormat: boolean,
+  dateOnly = false
 ) =>
   ({
     name: "content",
@@ -201,7 +202,7 @@ export const badgeContentSchema = (
         name: "time_format",
         visible: showTimeFormat,
         selector: {
-          ui_time_format: {},
+          ui_time_format: { date_only: dateOnly },
         },
       },
     ],

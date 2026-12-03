@@ -35,6 +35,7 @@ import type {
 import {
   SENSOR_DEVICE_CLASS_UPTIME,
   SENSOR_TIMESTAMP_DEVICE_CLASSES,
+  parseDateSensorState,
 } from "../../../data/sensor";
 import type { Themes } from "../../../data/ws-themes";
 import type {
@@ -351,6 +352,10 @@ export class HuiGlanceCard extends LitElement implements LovelaceCard {
 
     const name = this._formatters.formatEntityName(stateObj, entityConf.name);
     const domain = computeDomain(entityConf.entity);
+    const date =
+      domain === "sensor" && entityConf.time_format
+        ? parseDateSensorState(stateObj)
+        : undefined;
 
     return html`
       <div
@@ -389,7 +394,8 @@ export class HuiGlanceCard extends LitElement implements LovelaceCard {
             ? html`
                 <div>
                   ${
-                    (TIMESTAMP_STATE_DOMAINS.has(domain) ||
+                    (date ||
+                      TIMESTAMP_STATE_DOMAINS.has(domain) ||
                       (domain === "sensor" &&
                         SENSOR_TIMESTAMP_DEVICE_CLASSES.includes(
                           stateObj.attributes.device_class
@@ -398,7 +404,8 @@ export class HuiGlanceCard extends LitElement implements LovelaceCard {
                     stateObj.state !== UNKNOWN
                       ? html`
                           <hui-timestamp-display
-                            .ts=${new Date(stateObj.state)}
+                            .ts=${date ?? new Date(stateObj.state)}
+                            .dateOnly=${!!date}
                             .format=${
                               entityConf.time_format ??
                               (stateObj.attributes.device_class ===
