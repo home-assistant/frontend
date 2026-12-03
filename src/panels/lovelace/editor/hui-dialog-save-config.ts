@@ -1,10 +1,10 @@
-import type { ContextType } from "@lit/context";
 import { mdiHelpCircleOutline } from "@mdi/js";
 import type { CSSResultGroup } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
 import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-button";
@@ -18,8 +18,8 @@ import type { LovelaceConfig } from "../../../data/lovelace/config/types";
 import type { HassDialog } from "../../../dialogs/make-dialog-manager";
 import { DirtyStateProviderMixin } from "../../../mixins/dirty-state-provider-mixin";
 import { haStyleDialog } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
-import { documentationUrl } from "../../../util/documentation-url";
+import type { HomeAssistant, HomeAssistantConfig } from "../../../types";
+import { documentationUrlForVersion } from "../../../util/documentation-url";
 import { expandLovelaceConfigStrategies } from "../strategies/get-strategy";
 import type { SaveDialogParams } from "./show-save-config-dialog";
 
@@ -40,7 +40,10 @@ export class HuiSaveConfig
 
   @state()
   @consume({ context: configContext, subscribe: true })
-  private _hassConfig!: ContextType<typeof configContext>;
+  @transform<HomeAssistantConfig, string | undefined>({
+    transformer: (value) => value?.config?.version,
+  })
+  private _haVersion?: string;
 
   @state() private _params?: SaveDialogParams;
 
@@ -93,7 +96,11 @@ export class HuiSaveConfig
           <ha-icon-button
             .path=${mdiHelpCircleOutline}
             .label=${this._localize("ui.common.help")}
-            .href=${documentationUrl(this._hassConfig, "/lovelace/")}
+            .href=${
+              this._haVersion
+                ? documentationUrlForVersion(this._haVersion, "/lovelace/")
+                : undefined
+            }
             title=${this._localize("ui.panel.lovelace.menu.help")}
             target="_blank"
             rel="noreferrer"
