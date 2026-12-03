@@ -980,11 +980,13 @@ class AddIntegrationDialog extends LitElement {
     const headerSubtitle = showingDiscoveredGroup
       ? this.hass.localize("ui.panel.config.integrations.discovered")
       : !showingBrandView && this._narrow && this._drilled
-        ? this._subcategory
-          ? integrationCategoryName(this.hass.localize, this._category!)
-          : this.hass.localize(
-              "ui.panel.config.integrations.add_device_or_integration"
-            )
+        ? this._showIgnoredView
+          ? this.hass.localize("ui.panel.config.integrations.discovered")
+          : this._subcategory
+            ? integrationCategoryName(this.hass.localize, this._category!)
+            : this.hass.localize(
+                "ui.panel.config.integrations.add_device_or_integration"
+              )
         : undefined;
 
     return html`<ha-adaptive-dialog
@@ -1541,6 +1543,10 @@ class AddIntegrationDialog extends LitElement {
   }
 
   private _drillOut() {
+    if (this._showIgnoredView) {
+      this._showIgnoredView = false;
+      return;
+    }
     if (this._subcategory) {
       this._subcategory = undefined;
       return;
@@ -1569,39 +1575,23 @@ class AddIntegrationDialog extends LitElement {
       !this._category &&
       !this._brand;
 
-    const ignored = this._ignoredEntries?.length || 0;
     const discoveredRow = html`<ha-list-item-button
-        class=${classMap({
-          selected:
-            !this._filter && this._showDiscoveredView && !this._showIgnoredView,
-        })}
-        @click=${this._discoveredPicked}
-      >
-        <ha-svg-icon slot="start" .path=${mdiRadar}></ha-svg-icon>
-        <span slot="headline">
-          ${this.hass.localize("ui.panel.config.integrations.discovered")}
-        </span>
-        ${
-          discovered
-            ? html`<ha-label slot="end" dense>${discovered}</ha-label>`
-            : html`<span slot="end" class="count">0</span>`
-        }
-        ${this._narrow ? html`<ha-icon-next slot="end"></ha-icon-next>` : nothing}
-      </ha-list-item-button>
-      <ha-list-item-button
-        class=${classMap({
-          selected: !this._filter && this._showIgnoredView,
-          "sub-row": true,
-        })}
-        @click=${this._ignoredPicked}
-      >
-        <ha-svg-icon slot="start" .path=${mdiEyeOff}></ha-svg-icon>
-        <span slot="headline">
-          ${this.hass.localize("ui.panel.config.integrations.ignore.ignored")}
-        </span>
-        <span slot="end" class="count">${ignored}</span>
-        ${this._narrow ? html`<ha-icon-next slot="end"></ha-icon-next>` : nothing}
-      </ha-list-item-button>`;
+      class=${classMap({
+        selected: !this._filter && this._showDiscoveredView,
+      })}
+      @click=${this._discoveredPicked}
+    >
+      <ha-svg-icon slot="start" .path=${mdiRadar}></ha-svg-icon>
+      <span slot="headline">
+        ${this.hass.localize("ui.panel.config.integrations.discovered")}
+      </span>
+      ${
+        discovered
+          ? html`<ha-label slot="end" dense>${discovered}</ha-label>`
+          : html`<span slot="end" class="count">0</span>`
+      }
+      ${this._narrow ? html`<ha-icon-next slot="end"></ha-icon-next>` : nothing}
+    </ha-list-item-button>`;
     const protocolRows = protocols.map(
       (domain) => html`
         <ha-list-item-button .protocol=${domain} @click=${this._protocolPicked}>
@@ -1808,8 +1798,13 @@ class AddIntegrationDialog extends LitElement {
     this._browse({ ignored: true });
   }
 
+  private _ignoredBack() {
+    this._showIgnoredView = false;
+  }
+
   private _renderDiscoveredList() {
     const flows = this._sortedFlows(this._flowsInProgress || []);
+    const ignored = this._ignoredEntries?.length || 0;
     return html`<div class="discovered-view">
       <p class="discovered-intro">
         ${this.hass.localize(
@@ -1833,6 +1828,22 @@ class AddIntegrationDialog extends LitElement {
                 )}
               </h3>
             </div>`
+      }
+      ${
+        ignored
+          ? html`<ha-list-base class="discovered-rows ignored-link">
+              <ha-list-item-button @click=${this._ignoredPicked}>
+                <ha-svg-icon slot="start" .path=${mdiEyeOff}></ha-svg-icon>
+                <span slot="headline">
+                  ${this.hass.localize(
+                    "ui.panel.config.integrations.ignore.ignored"
+                  )}
+                </span>
+                <span slot="end" class="count">${ignored}</span>
+                <ha-icon-next slot="end"></ha-icon-next>
+              </ha-list-item-button>
+            </ha-list-base>`
+          : nothing
       }
     </div>`;
   }
@@ -1881,6 +1892,20 @@ class AddIntegrationDialog extends LitElement {
   private _renderIgnoredList() {
     const entries = this._ignoredEntries || [];
     return html`<div class="discovered-view">
+      ${
+        this._narrow
+          ? nothing
+          : html`<div class="pane-heading">
+              <ha-icon-button-prev
+                @click=${this._ignoredBack}
+              ></ha-icon-button-prev>
+              <h3>
+                ${this.hass.localize(
+                  "ui.panel.config.integrations.ignore.ignored"
+                )}
+              </h3>
+            </div>`
+      }
       <p class="discovered-intro">
         ${this.hass.localize(
           "ui.panel.config.integrations.discovered_view.ignored_intro"
@@ -2591,6 +2616,26 @@ class AddIntegrationDialog extends LitElement {
         --ha-row-item-padding-inline: var(--ha-space-4);
         --ha-row-item-padding-block: var(--ha-space-2);
       }
+      .ignored-link {
+        margin-top: var(--ha-space-4);
+      }
+      .ignored-link ha-svg-icon {
+        color: var(--ha-color-on-neutral-quiet);
+      }
+      .ignored-link .count {
+        color: var(--ha-color-text-secondary);
+      }
+      .pane-heading {
+        display: flex;
+        align-items: center;
+        gap: var(--ha-space-1);
+        margin-inline-start: calc(var(--ha-space-3) * -1);
+      }
+      .pane-heading h3 {
+        margin: 0;
+        font-size: var(--ha-font-size-l);
+        font-weight: var(--ha-font-weight-medium);
+      }
       .discovered-rows ha-icon-next {
         color: var(--ha-color-on-neutral-quiet);
       }
@@ -2658,9 +2703,6 @@ class AddIntegrationDialog extends LitElement {
         background-color: var(--ha-color-fill-primary-quiet-resting);
         color: var(--primary-color);
         --mdc-icon-size: 32px;
-      }
-      .groups .sub-row {
-        --ha-row-item-padding-inline: var(--ha-space-8) var(--ha-space-3);
       }
       .groups ha-list-item-button {
         --ha-row-item-padding-block: var(--ha-space-1);
