@@ -126,6 +126,10 @@ import type { HaDomainIntegrations } from "./ha-domain-integrations";
 import type { HaIntegrationListItem } from "./ha-integration-list-item";
 import type { AddIntegrationDialogParams } from "./show-add-integration-dialog";
 import { showYamlIntegrationDialog } from "./show-add-integration-dialog";
+import {
+  discoverySource,
+  showDiscoveredDeviceDialog,
+} from "./show-dialog-discovered-device";
 import { showSingleConfigEntryWarning } from "./show-single-config-entry-warning";
 
 @customElement("dialog-add-integration")
@@ -1816,7 +1820,9 @@ class AddIntegrationDialog extends LitElement {
       </p>
       ${
         flows.length
-          ? flows.map((flow) => this._renderDiscoveredCard(flow))
+          ? html`<ha-list-base class="discovered-rows">
+              ${flows.map((flow) => this._renderDiscoveredRow(flow))}
+            </ha-list-base>`
           : html`<div class="discovered-empty">
               <div class="empty-icon">
                 <ha-svg-icon .path=${mdiRadar}></ha-svg-icon>
@@ -1848,56 +1854,28 @@ class AddIntegrationDialog extends LitElement {
     );
   }
 
-  private _renderDiscoveredCard(flow: DataEntryFlowProgress) {
-    const source: string = flow.context.source;
-    const sourceKey = ["bluetooth", "usb", "hassio", "hardware"].includes(
-      source
-    )
-      ? source
-      : "network";
-    const details = Object.entries(flow.context.title_placeholders || {})
-      .filter(([key]) => key !== "name")
-      .map(([, value]) => value);
-    return html`<div class="discovered-card">
+  private _renderDiscoveredRow(flow: DataEntryFlowProgress) {
+    return html`<ha-list-item-button
+      .flow=${flow}
+      @click=${this._discoveredFlowPicked}
+    >
       <ha-domain-icon
-        class="card-icon"
+        slot="start"
+        class="row-icon"
         brand-fallback
         .domain=${flow.handler}
       ></ha-domain-icon>
-      <div class="card-info">
-        <div class="card-title">
-          ${localizeConfigFlowTitle(this.hass.localize, flow)}
-        </div>
-        <div class="card-meta">
-          ${this._domainName(flow.handler)} ·
-          ${this.hass.localize(
-            `ui.panel.config.integrations.discovered_view.source.${sourceKey}` as LocalizeKeys
-          )}
-        </div>
-        ${
-          details.length
-            ? html`<div class="card-details">${details.join(" · ")}</div>`
-            : nothing
-        }
-      </div>
-      <div class="card-actions">
-        ${
-          flow.context.unique_id
-            ? html`<ha-button
-                appearance="plain"
-                size="s"
-                .flow=${flow}
-                @click=${this._ignoreFlow}
-              >
-                ${this.hass.localize("ui.panel.config.integrations.ignore.ignore")}
-              </ha-button>`
-            : nothing
-        }
-        <ha-button size="s" .flow=${flow} @click=${this._continueFlow}>
-          ${this.hass.localize("ui.common.add")}
-        </ha-button>
-      </div>
-    </div>`;
+      <span slot="headline">
+        ${localizeConfigFlowTitle(this.hass.localize, flow)}
+      </span>
+      <span slot="supporting-text">
+        ${this._domainName(flow.handler)} ·
+        ${this.hass.localize(
+          `ui.panel.config.integrations.discovered_view.source.${discoverySource(flow)}` as LocalizeKeys
+        )}
+      </span>
+      <ha-icon-next slot="end"></ha-icon-next>
+    </ha-list-item-button>`;
   }
 
   private _renderIgnoredList() {
@@ -1954,10 +1932,20 @@ class AddIntegrationDialog extends LitElement {
     </div>`;
   }
 
-  private async _continueFlow(
+  private _discoveredFlowPicked(
     ev: HASSDomCurrentTargetEvent<HTMLElement & { flow: DataEntryFlowProgress }>
   ) {
     const flow = ev.currentTarget.flow;
+    showDiscoveredDeviceDialog(this, {
+      flow,
+      title: localizeConfigFlowTitle(this.hass.localize, flow),
+      integrationName: this._domainName(flow.handler),
+      add: () => this._continueFlow(flow),
+      ignore: flow.context.unique_id ? () => this._ignoreFlow(flow) : undefined,
+    });
+  }
+
+  private async _continueFlow(flow: DataEntryFlowProgress) {
     const navigateToResult = this._navigateToResult;
     this.closeDialog();
     showConfigFlowDialog(this, {
@@ -1967,10 +1955,7 @@ class AddIntegrationDialog extends LitElement {
     });
   }
 
-  private async _ignoreFlow(
-    ev: HASSDomCurrentTargetEvent<HTMLElement & { flow: DataEntryFlowProgress }>
-  ) {
-    const flow = ev.currentTarget.flow;
+  private async _ignoreFlow(flow: DataEntryFlowProgress) {
     await ignoreConfigFlow(
       this.hass,
       flow.flow_id,
@@ -2599,6 +2584,20 @@ class AddIntegrationDialog extends LitElement {
         color: var(--ha-color-text-secondary);
         font-size: var(--ha-font-size-m);
       }
+      .discovered-rows {
+        border: 1px solid var(--ha-color-border-neutral-quiet);
+        border-radius: var(--ha-border-radius-xl);
+        overflow: hidden;
+        --ha-row-item-padding-inline: var(--ha-space-4);
+        --ha-row-item-padding-block: var(--ha-space-2);
+      }
+      .discovered-rows ha-icon-next {
+        color: var(--ha-color-on-neutral-quiet);
+      }
+      .row-icon {
+        display: flex;
+        --mdc-icon-size: 40px;
+      }
       .discovered-card {
         display: flex;
         flex-wrap: wrap;
@@ -2626,13 +2625,9 @@ class AddIntegrationDialog extends LitElement {
         text-overflow: ellipsis;
         white-space: nowrap;
       }
-      .card-meta,
-      .card-details {
+      .card-meta {
         color: var(--ha-color-text-secondary);
         font-size: var(--ha-font-size-s);
-      }
-      .card-details {
-        font-family: var(--ha-font-family-code);
       }
       .card-actions {
         display: flex;

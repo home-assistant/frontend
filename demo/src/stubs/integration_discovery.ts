@@ -95,6 +95,12 @@ export const ignoredConfigEntries: ConfigEntry[] = [
 ];
 
 export const discoveryBackendTranslations: Record<string, string> = {
+  ...Object.fromEntries(
+    discoveredFlows.map((flow) => [
+      `component.${flow.handler}.config.step.${flow.step_id}.description`,
+      "Do you want to set up {name}?",
+    ])
+  ),
   "component.sonos.title": "Sonos",
   "component.esphome.title": "ESPHome",
   "component.shelly.title": "Shelly",
@@ -239,6 +245,26 @@ export const mockIntegrationDiscovery = (hass: MockHomeAssistant) => {
       return null;
     }
   );
+
+  // The first step of a discovered flow: confirm the device
+  hass.mockAPI(/config\/config_entries\/flow\/.+/, (_hass, method, path) => {
+    const flow = discoveredFlows.find(
+      (item) => item.flow_id === path.split("/").pop()
+    );
+    if (method !== "GET" || !flow) {
+      return undefined;
+    }
+    return {
+      type: "form",
+      flow_id: flow.flow_id,
+      handler: flow.handler,
+      step_id: flow.step_id,
+      data_schema: [],
+      errors: {},
+      description_placeholders: flow.context.title_placeholders,
+      last_step: true,
+    };
+  });
 
   hass.mockAPI(/config\/config_entries\/entry\/.+/, (_hass, method, path) => {
     if (method !== "DELETE") {

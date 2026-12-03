@@ -8204,6 +8204,11 @@
               "hardware": "Found on this system"
             }
           },
+          "discovered_device": {
+            "description": "Home Assistant found this device. Add it to set it up with {integration}, or ignore it if you don't want to use it in Home Assistant.",
+            "integration": "Integration",
+            "details": "Details"
+          },
           "needs_attention": "Needs attention",
           "discovered_devices": "{count} {count, plural,\n one {device}\n other {devices}\n}",
           "manage_discovered": "Manage discovered devices",
