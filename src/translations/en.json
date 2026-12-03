@@ -8419,6 +8419,7 @@
                 "device": "device"
               }
             },
+            "reconfigure_needed": "{count, plural,\n one {Needs to be reconfigured}\n other {# entries need to be reconfigured}\n}",
             "custom_integration": "Custom integration",
             "helper": "Helper",
             "legacy_integration": "Legacy integration",

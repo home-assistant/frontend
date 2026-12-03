@@ -78,6 +78,12 @@ export class HaIntegrationCard extends LitElement {
 
   @property({ attribute: false }) public domainEntities: string[] = [];
 
+  // All its entries are disabled
+  @property({ type: Boolean, reflect: true }) public disabled = false;
+
+  // Number of its entries that have to be reconfigured
+  @property({ type: Number }) public reconfigure = 0;
+
   @state()
   @consumeLocalize()
   private _localize!: LocalizeFunc;
@@ -111,10 +117,21 @@ export class HaIntegrationCard extends LitElement {
 
   protected render(): TemplateResult {
     const entryState = computeIntegrationCardState(this.items);
-    const isError = ERROR_STATES.includes(entryState);
+    const isError = !this.disabled && ERROR_STATES.includes(entryState);
     const debugLoggingEnabled = this.logInfo?.level === LogSeverity.DEBUG;
 
-    const status = this._computeStatus(entryState, debugLoggingEnabled);
+    const status = this.disabled
+      ? undefined
+      : this.reconfigure
+        ? {
+            level: "warning" as const,
+            icon: mdiAlertCircle,
+            message: this._localize(
+              "ui.panel.config.integrations.config_entry.reconfigure_needed",
+              { count: this.reconfigure }
+            ),
+          }
+        : this._computeStatus(entryState, debugLoggingEnabled);
 
     const domainName =
       this.items[0].localized_domain_name ||
@@ -124,12 +141,13 @@ export class HaIntegrationCard extends LitElement {
       <ha-card
         outlined
         class=${classMap({
-          "state-not-loaded": entryState === "not_loaded",
-          "all-not-loaded": this.items.every(
-            (entry) => entry.state === "not_loaded"
-          ),
+          "state-not-loaded": !this.disabled && entryState === "not_loaded",
+          "all-not-loaded":
+            !this.disabled &&
+            this.items.every((entry) => entry.state === "not_loaded"),
           "state-failed-unload": entryState === "failed_unload",
           "state-error": isError,
+          reconfigure: !this.disabled && this.reconfigure > 0,
           "debug-logging": debugLoggingEnabled,
         })}
       >
@@ -195,6 +213,14 @@ export class HaIntegrationCard extends LitElement {
     summary?: IntegrationCardSummary,
     status?: IntegrationCardStatus
   ): string {
+    if (this.disabled) {
+      return this._localize(
+        "ui.panel.config.integrations.config_entry.disable.disabled"
+      );
+    }
+    if (this.reconfigure && status) {
+      return status.message;
+    }
     // Initializing, unloading and debug logging have no attention count,
     // so their message is shown instead of the plain count.
     if (status && !summary?.attention) {
@@ -533,6 +559,10 @@ export class HaIntegrationCard extends LitElement {
           --state-color: var(--error-color);
           --ha-card-border-color: var(--state-color);
         }
+        .reconfigure {
+          --state-color: var(--warning-color);
+          --ha-card-border-color: var(--state-color);
+        }
         .state-failed-unload {
           --state-color: var(--warning-color);
           --ha-card-border-color: var(--state-color);
@@ -543,6 +573,17 @@ export class HaIntegrationCard extends LitElement {
         }
         .all-not-loaded {
           opacity: 0.8;
+        }
+        :host([disabled]) ha-card {
+          background-color: transparent;
+          border-style: dashed;
+        }
+        :host([disabled]) img {
+          filter: grayscale(1);
+          opacity: 0.5;
+        }
+        :host([disabled]) ha-row-item {
+          color: var(--ha-color-text-secondary);
         }
         :host(.highlight) ha-card {
           --state-color: var(--primary-color);

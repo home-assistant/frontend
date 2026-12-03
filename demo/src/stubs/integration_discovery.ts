@@ -9,6 +9,18 @@ import type { MockHomeAssistant } from "../../../src/fake_data/provide_hass";
 
 // Devices Home Assistant found on its own, waiting to be set up or ignored
 const discoveredFlows: DataEntryFlowProgress[] = [
+  // Not a discovery: the Hue bridge needs to be authenticated again
+  {
+    flow_id: "flow-hue-reauth",
+    handler: "hue",
+    step_id: "reauth_confirm",
+    context: {
+      source: "reauth",
+      entry_id: "mock-hue",
+      unique_id: "001788fffe4a5b6c",
+      title_placeholders: { name: "Philips Hue" },
+    },
+  },
   {
     flow_id: "flow-sonos-kitchen",
     handler: "sonos",
@@ -89,6 +101,19 @@ const ignoredEntry = (
   error_reason_translation_placeholders: null,
 });
 
+export const disabledConfigEntries: ConfigEntry[] = [
+  {
+    ...ignoredEntry("disabled-tado", "tado", "Home"),
+    source: "user",
+    disabled_by: "user",
+  },
+  {
+    ...ignoredEntry("disabled-netatmo", "netatmo", "Netatmo"),
+    source: "user",
+    disabled_by: "user",
+  },
+];
+
 export const ignoredConfigEntries: ConfigEntry[] = [
   ignoredEntry("ignored-apple-tv", "apple_tv", "Bedroom Apple TV"),
   ignoredEntry("ignored-wled", "wled", "Desk light strip"),
@@ -101,6 +126,8 @@ export const discoveryBackendTranslations: Record<string, string> = {
       "Do you want to set up {name}?",
     ])
   ),
+  "component.hue.config.step.reauth_confirm.description":
+    "Press the button on the bridge to link {name} again.",
   "component.sonos.title": "Sonos",
   "component.esphome.title": "ESPHome",
   "component.shelly.title": "Shelly",
@@ -108,6 +135,8 @@ export const discoveryBackendTranslations: Record<string, string> = {
   "component.switchbot.title": "SwitchBot Bluetooth",
   "component.apple_tv.title": "Apple TV",
   "component.wled.title": "WLED",
+  "component.tado.title": "tado°",
+  "component.netatmo.title": "Netatmo",
   "component.hue.title": "Philips Hue",
   "component.met.title": "Meteorologisk institutt (Met.no)",
   "component.co2signal.title": "Electricity Maps",

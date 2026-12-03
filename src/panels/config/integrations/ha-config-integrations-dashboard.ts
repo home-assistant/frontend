@@ -1,12 +1,9 @@
-import { mdiFilterVariant } from "@mdi/js";
 import type { IFuseOptions } from "fuse.js";
 import Fuse from "fuse.js";
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
-import { classMap } from "lit/directives/class-map";
-import { ifDefined } from "lit/directives/if-defined";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../common/decorators/consume";
 import { QueryParamsController } from "../../../common/controllers/query-params-controller";
@@ -27,9 +24,6 @@ import {
 import { extractSearchParam } from "../../../common/url/search-params";
 import { nextRender } from "../../../common/util/render-status";
 import "../../../components/ha-button";
-import "../../../components/ha-dropdown";
-import type { HaDropdownSelectEvent } from "../../../components/ha-dropdown";
-import "../../../components/ha-dropdown-item";
 import "../../../components/ha-icon-button";
 import "../../../components/ha-svg-icon";
 import "../../../components/input/ha-input-search";
@@ -74,9 +68,7 @@ import { haStyle } from "../../../resources/styles";
 import type { HomeAssistant, Route } from "../../../types";
 import { configSections } from "../config-sections";
 import { isHelperDomain } from "../helpers/const";
-import "./ha-config-flow-card";
 import type { DataEntryFlowProgressExtended } from "./ha-config-integrations";
-import "./ha-disabled-config-entry-card";
 import "./ha-integration-add-card";
 import "./ha-integration-card";
 import type { HaIntegrationCard } from "./ha-integration-card";
@@ -240,7 +232,7 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
     ): [
       [string, ConfigEntryExtended[]][],
       ConfigEntryExtended[],
-      ConfigEntryExtended[],
+      [string, ConfigEntryExtended[]][],
     ] => {
       const entryDomains = new Set(configEntries.map((entry) => entry.domain));
 
@@ -352,11 +344,12 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
           this.hass.localize,
           this.hass.locale.language
         ),
-        sortConfigEntriesByName(
-          disabled,
-          this._manifests,
-          this.hass.localize,
-          this.hass.locale.language
+        Array.from(groupByIntegration(disabled)).sort((groupA, groupB) =>
+          caseInsensitiveStringCompare(
+            groupA[1][0].localized_domain_name || groupA[0],
+            groupB[1][0].localized_domain_name || groupB[0],
+            this.hass.locale.language
+          )
         ),
       ];
     }
@@ -504,60 +497,17 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
       this.hass.localize,
       this._filter
     );
-    const configEntriesInProgress = this._filterConfigEntriesInProgress(
+
+    // Includes devices the companion app found
+    const discoveredCount = this._filterConfigEntriesInProgress(
       this.configEntriesInProgress,
-      this._improvDiscovered,
-      this._filter
+      this._improvDiscovered
+    ).filter((flow) => !ATTENTION_SOURCES.includes(flow.context.source)).length;
+    const reconfigure = this._reconfigureCounts(this.configEntriesInProgress);
+    const sortedIntegrations = this._reconfigureFirst(
+      integrations,
+      reconfigure
     );
-
-    const showDisabledBadge =
-      !this._showDisabled && this.narrow && disabledConfigEntries.length > 0;
-
-    const discoveredCount = this.configEntriesInProgress.filter(
-      (flow) => !ATTENTION_SOURCES.includes(flow.context.source)
-    ).length;
-    const attentionFlows = configEntriesInProgress.filter((flow) =>
-      ATTENTION_SOURCES.includes(flow.context.source)
-    );
-
-    const filterMenu = html`
-      <div
-        slot=${ifDefined(this.narrow ? "toolbar-icon" : undefined)}
-        class="menu-badge-container"
-      >
-        ${
-          showDisabledBadge
-            ? html`<span class="badge" aria-hidden="true"
-                >${disabledConfigEntries.length}</span
-              >`
-            : ""
-        }
-        <ha-dropdown multi @wa-select=${this._handleMenuAction}>
-          <ha-icon-button
-            slot="trigger"
-            .label=${
-              showDisabledBadge
-                ? this.hass.localize(
-                    "ui.panel.config.integrations.filters_disabled_hidden",
-                    { number: disabledConfigEntries.length }
-                  )
-                : this.hass.localize("ui.panel.config.integrations.filters")
-            }
-            .path=${mdiFilterVariant}
-          >
-          </ha-icon-button>
-          <ha-dropdown-item
-            type="checkbox"
-            .checked=${this._showDisabled}
-            value="show-disabled"
-          >
-            ${this.hass.localize(
-              "ui.panel.config.integrations.disable.show_disabled"
-            )}
-          </ha-dropdown-item>
-        </ha-dropdown>
-      </div>
-    `;
 
     return html`
       <hass-tabs-subpage
@@ -570,7 +520,6 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
           .hass=${this.hass}
           slot="toolbar-icon"
         ></ha-integration-overflow-menu>
-        ${this.narrow ? filterMenu : nothing}
         <div class="hero">
           <ha-input-search
             appearance="outlined"
@@ -585,87 +534,8 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
             )}
           >
           </ha-input-search>
-          ${
-            this.narrow
-              ? nothing
-              : html`<div class="filters">
-                  ${
-                    !this._showDisabled && disabledConfigEntries.length
-                      ? html`<div class="active-filters">
-                          ${this.hass.localize(
-                            "ui.panel.config.integrations.disable.disabled_integrations",
-                            { number: disabledConfigEntries.length }
-                          )}
-                          <ha-button
-                            appearance="plain"
-                            size="s"
-                            @click=${this._toggleShowDisabled}
-                          >
-                            ${this.hass.localize(
-                              "ui.panel.config.integrations.disable.show"
-                            )}
-                          </ha-button>
-                        </div>`
-                      : nothing
-                  }
-                  ${filterMenu}
-                </div>`
-          }
         </div>
-        ${
-          attentionFlows.length
-            ? html`<h2 class="section-header">
-                  ${this.hass.localize(
-                    "ui.panel.config.integrations.needs_attention"
-                  )}
-                </h2>
-                <div class="container">
-                  ${attentionFlows.map(
-                    (flow: DataEntryFlowProgressExtended) => html`
-                      <ha-config-flow-card
-                        .hass=${this.hass}
-                        .manifest=${this._manifests[flow.handler]}
-                        .flow=${flow}
-                        @change=${this._handleFlowUpdated}
-                      ></ha-config-flow-card>
-                    `
-                  )}
-                </div>`
-            : nothing
-        }
-        ${
-          this._showDisabled
-            ? html`<h2 class="section-header">
-                  ${this.hass.localize("ui.panel.config.integrations.disabled")}
-                </h2>
-                <div class="container">
-                  ${
-                    disabledConfigEntries.length > 0
-                      ? disabledConfigEntries.map(
-                          (entry: ConfigEntryExtended) => html`
-                            <ha-disabled-config-entry-card
-                              .hass=${this.hass}
-                              .entry=${entry}
-                              .manifest=${this._manifests[entry.domain]}
-                              .entityRegistryEntries=${this._entityRegistryEntries}
-                            ></ha-disabled-config-entry-card>
-                          `
-                        )
-                      : html`${this.hass.localize(
-                          "ui.panel.config.integrations.no_disabled_integrations"
-                        )}`
-                  }
-                </div>`
-            : nothing
-        }
-        <h2
-          class=${classMap({
-            "section-header": true,
-            // Only shown when there are other sections, but always kept for
-            // screen readers so the cards are nested under a heading.
-            "visually-hidden": !(attentionFlows.length || this._showDisabled),
-          })}
-        >
+        <h2 class="section-header visually-hidden">
           ${this.hass.localize("ui.panel.config.integrations.configured")}
         </h2>
         <div class="container">
@@ -674,20 +544,14 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
             .search=${this._filter}
             @click=${this._createFlow}
           ></ha-integration-add-card>
-          ${integrations.map(
-            ([domain, items]) =>
-              html`<ha-integration-card
-                data-domain=${domain}
-                .domain=${domain}
-                .items=${items}
-                .manifest=${this._manifests[domain]}
-                .entityRegistryEntries=${this._entityRegistryEntries}
-                .domainEntities=${this._domainEntities[domain] || []}
-                .logInfo=${this._logInfos ? this._logInfos[domain] : nothing}
-              ></ha-integration-card>`
+          ${sortedIntegrations.map(([domain, items]) =>
+            this._renderCard(domain, items, reconfigure.get(domain) || 0)
           )}
           ${
-            this._filter && !integrations.length && this.configEntries.length
+            this._filter &&
+            !integrations.length &&
+            !disabledConfigEntries.length &&
+            this.configEntries.length
               ? html`<div class="empty-message">
                   ${this.hass.localize(
                     "ui.panel.config.integrations.none_found_detail"
@@ -696,9 +560,66 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
               : nothing
           }
         </div>
+        ${
+          disabledConfigEntries.length
+            ? html`<h2 class="section-header">
+                  ${this.hass.localize("ui.panel.config.integrations.disabled")}
+                </h2>
+                <div class="container">
+                  ${disabledConfigEntries.map(([domain, items]) =>
+                    this._renderCard(domain, items, 0, true)
+                  )}
+                </div>`
+            : nothing
+        }
       </hass-tabs-subpage>
     `;
   }
+
+  private _renderCard(
+    domain: string,
+    items: ConfigEntryExtended[],
+    reconfigure: number,
+    disabled = false
+  ) {
+    return html`<ha-integration-card
+      data-domain=${domain}
+      .domain=${domain}
+      .items=${items}
+      .manifest=${this._manifests[domain]}
+      .entityRegistryEntries=${this._entityRegistryEntries}
+      .domainEntities=${this._domainEntities[domain] || []}
+      .logInfo=${this._logInfos ? this._logInfos[domain] : nothing}
+      .reconfigure=${reconfigure}
+      .disabled=${disabled}
+    ></ha-integration-card>`;
+  }
+
+  // Reauthentication flows per integration
+  private _reconfigureCounts = memoizeOne(
+    (flows: DataEntryFlowProgressExtended[]) => {
+      const counts = new Map<string, number>();
+      for (const flow of flows) {
+        if (ATTENTION_SOURCES.includes(flow.context.source)) {
+          counts.set(flow.handler, (counts.get(flow.handler) || 0) + 1);
+        }
+      }
+      return counts;
+    }
+  );
+
+  private _reconfigureFirst = memoizeOne(
+    (
+      integrations: [string, ConfigEntryExtended[]][],
+      reconfigure: Map<string, number>
+    ) =>
+      reconfigure.size
+        ? [
+            ...integrations.filter(([domain]) => reconfigure.has(domain)),
+            ...integrations.filter(([domain]) => !reconfigure.has(domain)),
+          ]
+        : integrations
+  );
 
   private async _scanUSBDevices() {
     if (!isComponentLoaded(this.hass.config, "usb")) {
@@ -806,24 +727,6 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
       initialFilter: this._filter,
       navigateToResult: true,
     });
-  }
-
-  private _handleMenuAction(ev: HaDropdownSelectEvent) {
-    const action = ev.detail.item.value;
-    switch (action) {
-      case "show-ignored":
-        this._showIgnored = !this._showIgnored;
-        this._writeUrl();
-        break;
-      case "show-disabled":
-        this._toggleShowDisabled();
-        break;
-    }
-  }
-
-  private _toggleShowDisabled() {
-    this._showDisabled = !this._showDisabled;
-    this._writeUrl();
   }
 
   private _handleSearchChange(ev: HASSDomTargetEvent<HaInputSearch>) {
