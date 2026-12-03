@@ -3,7 +3,7 @@ import type { ContextType } from "@lit/context";
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
 import { repeat } from "lit/directives/repeat";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../common/decorators/consume";
@@ -89,6 +89,9 @@ export class EnergySuggestions extends LitElement {
   @state() private _loadFailed = false;
 
   @state() private _expanded = false;
+
+  @query(".items-container .suggestion:nth-child(4) button.link")
+  private _firstRevealedSuggestion?: HTMLButtonElement;
 
   // Read by the @consumeEntityStates decorator below.
   @state() protected _statisticIds: string[] = [];
@@ -348,8 +351,10 @@ export class EnergySuggestions extends LitElement {
     `;
   }
 
-  private _showMore() {
+  private async _showMore() {
     this._expanded = true;
+    await this.updateComplete;
+    this._firstRevealedSuggestion?.focus();
   }
 
   private _renderSuggestion(
