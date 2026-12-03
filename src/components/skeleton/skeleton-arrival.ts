@@ -101,10 +101,13 @@ class SkeletonOrDirective extends Directive {
     if (arriving) {
       this._wrapText = true;
 
-      // Fade in what was rendered, once it's on the page
-      requestAnimationFrame(() => {
-        // Loading again before this frame: what's there now is a skeleton
-        if (this._showedSkeleton) {
+      // Fade in what was rendered once Lit has committed it, which it does
+      // straight after this returns, and before the browser paints, so it
+      // never shows at full opacity first
+      queueMicrotask(() => {
+        // Loading again since, so what's there now is a skeleton, or the
+        // spot left the page
+        if (this._showedSkeleton || !part.startNode?.isConnected) {
           return;
         }
 
