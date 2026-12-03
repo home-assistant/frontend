@@ -41,6 +41,13 @@ import type { HaListItemOption } from "./item/ha-list-item-option";
 import "./list/ha-list-selectable";
 import type { HaListSelectable } from "./list/ha-list-selectable";
 
+// What the lookup of the items without a blueprint found
+interface WithoutBlueprint {
+  itemIds: string[];
+  // The items of each blueprint whose search worked
+  byBlueprint: Record<string, string[]>;
+}
+
 @customElement("ha-filter-blueprints")
 export class HaFilterBlueprints extends LitElement {
   @state()
@@ -103,7 +110,7 @@ export class HaFilterBlueprints extends LitElement {
   private _withoutBlueprint?: {
     type: "automation" | "script";
     itemIds: string[];
-    items: Promise<string[]>;
+    items: Promise<WithoutBlueprint>;
     controller: AbortController;
   };
 
@@ -279,14 +286,22 @@ export class HaFilterBlueprints extends LitElement {
     let results: Set<string> | undefined;
     let withoutBlueprint: string[] | undefined;
     try {
-      [results, withoutBlueprint] = await Promise.all([
-        type
-          ? this._findForBlueprints(type, value.ids ?? []).then(
-              ({ items }) => items
-            )
-          : undefined,
-        type && value.none ? this._itemsWithoutBlueprint(type) : undefined,
-      ]);
+      if (type && value.none) {
+        // That lookup searches every blueprint, so the picked ones come from
+        // it too. Only the ones it didn't find, such as a failed search, are
+        // searched again.
+        const lookup = await this._itemsWithoutBlueprint(type);
+        const ids = value.ids ?? [];
+        const missing = ids.filter((id) => !(id in lookup.byBlueprint));
+        const found = (await this._findForBlueprints(type, missing)).items;
+        for (const id of ids) {
+          lookup.byBlueprint[id]?.forEach((item) => found.add(item));
+        }
+        results = found;
+        withoutBlueprint = lookup.itemIds;
+      } else if (type) {
+        results = (await this._findForBlueprints(type, value.ids ?? [])).items;
+      }
     } catch (err) {
       // A newer lookup took over and stopped this one
       if (requestId !== this._relatedRequestId) {
@@ -309,14 +324,19 @@ export class HaFilterBlueprints extends LitElement {
     });
   }
 
-  // The automations or scripts made from any of the blueprints. A blueprint
-  // whose search fails finds nothing, so the others still filter, and
-  // `complete` tells that one failed.
+  // The automations or scripts made from any of the blueprints, and from each
+  // one. A blueprint whose search fails finds nothing and is left out of
+  // `byBlueprint`, so the others still filter, and `complete` tells that one
+  // failed.
   private async _findForBlueprints(
     type: "automation" | "script",
     blueprintIds: string[],
     signal?: AbortSignal
-  ): Promise<{ items: Set<string>; complete: boolean }> {
+  ): Promise<{
+    items: Set<string>;
+    byBlueprint: Record<string, string[]>;
+    complete: boolean;
+  }> {
     const results = await mapWithConcurrency(
       blueprintIds,
       RELATED_SEARCH_CONCURRENCY,
@@ -326,15 +346,23 @@ export class HaFilterBlueprints extends LitElement {
         ),
       signal
     );
+    const byBlueprint: Record<string, string[]> = {};
+    blueprintIds.forEach((blueprintId, index) => {
+      const result = results[index];
+      if (result) {
+        byBlueprint[blueprintId] = result[type] ?? [];
+      }
+    });
     return {
-      items: new Set(results.flatMap((result) => result?.[type] ?? [])),
+      items: new Set(Object.values(byBlueprint).flat()),
+      byBlueprint,
       complete: results.every((result) => result !== undefined),
     };
   }
 
   private _itemsWithoutBlueprint(
     type: "automation" | "script"
-  ): Promise<string[]> {
+  ): Promise<WithoutBlueprint> {
     // Only items of this type count, so another entity being added or removed
     // doesn't look them all up again
     const itemIds = this._itemIds(this._states, type);
@@ -362,7 +390,7 @@ export class HaFilterBlueprints extends LitElement {
         if (!result.complete) {
           forget();
         }
-        return result.itemIds;
+        return { itemIds: result.itemIds, byBlueprint: result.byBlueprint };
       },
       (err) => {
         forget();
@@ -393,7 +421,7 @@ export class HaFilterBlueprints extends LitElement {
     type: "automation" | "script",
     itemIds: string[],
     signal: AbortSignal
-  ): Promise<{ itemIds: string[]; complete: boolean }> {
+  ): Promise<WithoutBlueprint & { complete: boolean }> {
     // A blueprint can be added while the page stays open, so get the current
     // ones, which also updates the list. When that fails, the ones listed
     // already still tell most items apart.
@@ -416,6 +444,7 @@ export class HaFilterBlueprints extends LitElement {
     );
     return {
       itemIds: itemIds.filter((entityId) => !fromBlueprint.items.has(entityId)),
+      byBlueprint: fromBlueprint.byBlueprint,
       complete: fetched && fromBlueprint.complete,
     };
   }
