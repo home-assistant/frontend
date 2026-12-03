@@ -29,8 +29,23 @@ export const driftScale = (value: number): number =>
 export const sameSideOfZero = (value: number, drifted: number): number =>
   value < 0 ? Math.min(drifted, 0) : Math.max(drifted, 0);
 
+// The point each wave starts at, kept once picked from its key, as a long
+// period asks for the drift of hundreds of thousands of hours
+const phases = new Map<string, number>();
+
+const phase = (key: string): number => {
+  let value = phases.get(key);
+
+  if (value === undefined) {
+    value = 2 * Math.PI * hashFraction(key);
+    phases.set(key, value);
+  }
+
+  return value;
+};
+
 const wave = (key: string, time: number, period: number): number =>
-  Math.sin((2 * Math.PI * time) / period + 2 * Math.PI * hashFraction(key));
+  Math.sin((2 * Math.PI * time) / period + phase(key));
 
 /**
  * The value of an entity at a time, drifting slowly around its state: a swing

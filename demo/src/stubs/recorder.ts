@@ -3,7 +3,6 @@ import type { Day } from "date-fns";
 import {
   addDays,
   addHours,
-  addMinutes,
   addMonths,
   addWeeks,
   addYears,
@@ -50,13 +49,18 @@ const getNextDate = (
   currentDate: Date,
   period: "5minute" | "hour" | "day" | "month"
 ): Date => {
-  return period === "day"
-    ? addDays(currentDate, 1)
-    : period === "month"
-      ? addMonths(currentDate, 1)
-      : period === "hour"
-        ? addHours(currentDate, 1)
-        : addMinutes(currentDate, 5);
+  if (period === "day") {
+    return addDays(currentDate, 1);
+  }
+  if (period === "month") {
+    return addMonths(currentDate, 1);
+  }
+  // An hour or 5 minutes is the same length in any timezone, so a plain Date
+  // will do. Making a timezone date for each one is slow over a long period,
+  // which has hundreds of thousands of hours.
+  return new Date(
+    currentDate.getTime() + (period === "hour" ? 60 : 5) * 60 * 1000
+  );
 };
 
 // The mean of each period drifts around the entity's state, as its history
