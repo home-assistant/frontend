@@ -271,8 +271,21 @@ class HaMarkdownElement extends ReactiveElement {
 
     const href = anchor?.getAttribute("href");
 
-    if (!href?.startsWith("#") || href.length === 1) {
-      return;
+    // An anchor that isn't in the content does what it did before
+    if (href && this.scrollToAnchor(href)) {
+      ev.preventDefault();
+    }
+  };
+
+  /**
+   * Scrolls to what a `#` link points at in the content, for links the click
+   * handler doesn't see, like the SVG ones in a diagram
+   * @param href - The link's address, such as `#setup`
+   * @returns Whether it's in the content, so the link shouldn't do more
+   */
+  public scrollToAnchor(href: string): boolean {
+    if (!href.startsWith("#") || href.length === 1) {
+      return false;
     }
 
     const fragment = href.slice(1);
@@ -282,22 +295,24 @@ class HaMarkdownElement extends ReactiveElement {
       this._findAnchorTarget(fragment) ??
       (fragment.toLowerCase() === "top" ? this : undefined);
 
-    // An anchor that isn't in the content does what it did before
-    if (target) {
-      ev.preventDefault();
-      target.scrollIntoView({ block: "start" });
-
-      // Move focus there too, like the browser does, so Tab carries on from
-      // the target. -1 makes a heading focusable without adding it to Tab.
-      if (target instanceof HTMLElement) {
-        if (!target.hasAttribute("tabindex") && target.tabIndex < 0) {
-          target.tabIndex = -1;
-        }
-
-        target.focus({ preventScroll: true });
-      }
+    if (!target) {
+      return false;
     }
-  };
+
+    target.scrollIntoView({ block: "start" });
+
+    // Move focus there too, like the browser does, so Tab carries on from
+    // the target. -1 makes a heading focusable without adding it to Tab.
+    if (target instanceof HTMLElement) {
+      if (!target.hasAttribute("tabindex") && target.tabIndex < 0) {
+        target.tabIndex = -1;
+      }
+
+      target.focus({ preventScroll: true });
+    }
+
+    return true;
+  }
 
   // Links like `#Setup` and `#%C3%BCber` still find `user-content-setup` and
   // `user-content-über`, like on GitHub

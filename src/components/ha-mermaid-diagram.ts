@@ -249,6 +249,14 @@ export class HaMermaidDiagram extends LitElement {
       return;
     }
 
+    // A `#` link scrolls to a heading in the markdown, like its other links
+    if (
+      this.closest("ha-markdown-element")?.scrollToAnchor(anchor.href.baseVal)
+    ) {
+      ev.preventDefault();
+      return;
+    }
+
     let url: URL;
 
     try {
