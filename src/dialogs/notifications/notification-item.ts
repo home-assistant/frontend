@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property } from "lit/decorators";
@@ -12,7 +12,7 @@ export class HuiNotificationItem extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
 
   @property({ attribute: false })
-  public notification?: HassEntity | PersistentNotification;
+  public notification?: HassEntityState | PersistentNotification;
 
   protected shouldUpdate(changedProps: PropertyValues<this>): boolean {
     if (!this.hass || !this.notification || changedProps.has("notification")) {

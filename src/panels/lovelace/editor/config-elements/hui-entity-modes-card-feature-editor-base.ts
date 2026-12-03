@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { html, LitElement, nothing } from "lit";
 import { property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
@@ -38,7 +38,7 @@ export interface EntityModesCardFeatureEditorDescriptor<
   /** Attribute holding the current mode, or undefined when the mode is the state of the entity. */
   stateAttribute?: string;
   /** Modes used when enabling customize without a prior selection. */
-  getAvailableModesOrdered: (stateObj: HassEntity | undefined) => string[];
+  getAvailableModesOrdered: (stateObj: HassEntityState | undefined) => string[];
 }
 
 type EntityModesFormData<TConfig extends LovelaceCardFeatureConfig> =
@@ -65,7 +65,7 @@ export abstract class HuiEntityModesCardFeatureEditorBase<
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 

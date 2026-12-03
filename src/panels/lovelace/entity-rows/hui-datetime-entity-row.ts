@@ -1,4 +1,4 @@
-import type { HassConfig, HassEntity } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import { format } from "date-fns";
 import type { TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
@@ -33,7 +33,7 @@ class HuiInputDatetimeEntityRow extends LitElement implements LovelaceRow {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState;
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })

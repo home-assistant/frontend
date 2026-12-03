@@ -1,5 +1,5 @@
 import { TZDate } from "@date-fns/tz";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { computeDomain } from "../../../../common/entity/compute_domain";
 import { UNAVAILABLE, UNKNOWN } from "../../../../data/entity/entity";
 
@@ -34,7 +34,7 @@ export const toZonedDate = (value: string, timeZone?: string): Date => {
 };
 
 export const parseTime = (
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   timeZone?: string
 ): TimeParts | undefined => {
   if (stateObj.state === UNKNOWN || stateObj.state === UNAVAILABLE) {

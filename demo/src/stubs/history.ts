@@ -1,10 +1,10 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { HistoryStates } from "../../../src/data/history";
 import type { MockHomeAssistant } from "../../../src/fake_data/provide_hass";
 import { driftedValue, hashFraction } from "./drift";
 
 const generateStateHistory = (
-  state: HassEntity,
+  state: HassEntityState,
   deltas,
   start_date: Date,
   end_date: Date
@@ -50,7 +50,7 @@ const NUMBER_POINTS = 96;
 // An on/off entity, such as a light, switches a few times over the range, at
 // times picked from its entity ID, and ends in its state
 const generateOnOffHistory = (
-  state: HassEntity,
+  state: HassEntityState,
   start: Date,
   end: Date
 ): HistoryStates[string] => {
@@ -78,7 +78,7 @@ const generateOnOffHistory = (
 // A number drifts around its state over the range, the same on every load,
 // with as many decimals as its state, and ends in its state
 const generateNumberHistory = (
-  state: HassEntity,
+  state: HassEntityState,
   value: number,
   start: Date,
   end: Date

@@ -1,5 +1,5 @@
 import { mdiAlertCircle } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
@@ -69,7 +69,7 @@ export class HuiEntityHeadingBadge
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState;
 
   @state()
   @consume({ context: formattersContext, subscribe: true })
@@ -107,7 +107,7 @@ export class HuiEntityHeadingBadge
   }
 
   private _computeStateColor = memoizeOne(
-    (entity: HassEntity, color?: string) => {
+    (entity: HassEntityState, color?: string) => {
       if (!color || color === "none") {
         return undefined;
       }

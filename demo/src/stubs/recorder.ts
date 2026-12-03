@@ -15,7 +15,7 @@ import {
   startOfWeek,
   startOfYear,
 } from "date-fns";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { HaDurationData } from "../../../src/components/ha-duration-input";
 import type {
   Statistic,
@@ -416,14 +416,14 @@ const derivedBatteryFlows: Record<string, { source: string; share: number }> = {
   },
 };
 
-const hasSum = (stateObj: HassEntity | undefined): boolean =>
+const hasSum = (stateObj: HassEntityState | undefined): boolean =>
   stateObj?.attributes.state_class === "total" ||
   stateObj?.attributes.state_class === "total_increasing";
 
 // Like Core, statistics are given in the unit asked for, such as power in kW
 // for the energy dashboard while the demo's power sensors are in W
 const unitFactor = (
-  stateObj: HassEntity | undefined,
+  stateObj: HassEntityState | undefined,
   units?: StatisticsUnitConfiguration
 ): number => {
   const unit = stateObj?.attributes.unit_of_measurement;

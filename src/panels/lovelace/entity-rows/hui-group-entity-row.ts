@@ -1,7 +1,7 @@
 import type {
   HassConfig,
-  HassEntities,
-  HassEntity,
+  HassEntityStates,
+  HassEntityState,
 } from "home-assistant-js-websocket";
 import { LitElement, html, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
@@ -29,7 +29,7 @@ import { createEntityNotFoundWarning } from "../components/hui-warning";
 import type { EntityConfig, LovelaceRow } from "./types";
 
 const computeCanToggle = (
-  states: HassEntities,
+  states: HassEntityStates,
   entityIds: string[] | undefined,
   visited = new Set<string>()
 ): boolean =>
@@ -56,11 +56,11 @@ class HuiGroupEntityRow extends LitElement implements LovelaceRow {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState;
 
   @state()
   @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntities | null, boolean>({
+  @transform<HassEntityStates | null, boolean>({
     transformer: function (this: HuiGroupEntityRow, states) {
       const entityId = this._config?.entity;
       if (!states || !entityId) {

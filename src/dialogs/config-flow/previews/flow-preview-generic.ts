@@ -1,4 +1,7 @@
-import type { HassEntity, UnsubscribeFunc } from "home-assistant-js-websocket";
+import type {
+  HassEntityState,
+  UnsubscribeFunc,
+} from "home-assistant-js-websocket";
 import { LitElement, html } from "lit";
 import type { nothing, TemplateResult, PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -27,7 +30,7 @@ export class FlowPreviewGeneric extends LitElement {
 
   @property({ attribute: false }) public stepData!: Record<string, any>;
 
-  @state() protected _preview?: HassEntity;
+  @state() protected _preview?: HassEntityState;
 
   @state() protected _error?: string;
 

@@ -1,6 +1,6 @@
 import type {
-  HassEntityAttributeBase,
-  HassEntityBase,
+  HassEntityStateAttributeBase,
+  HassEntityStateBase,
 } from "home-assistant-js-websocket";
 import { stateActive } from "../common/entity/state_active";
 import { supportsFeature } from "../common/entity/supports-feature";
@@ -63,11 +63,11 @@ export function canStop(stateObj: ValveEntity): boolean {
   return stateObj.state !== UNAVAILABLE;
 }
 
-interface ValveEntityAttributes extends HassEntityAttributeBase {
+interface ValveEntityAttributes extends HassEntityStateAttributeBase {
   current_position?: number | null;
 }
 
-export interface ValveEntity extends HassEntityBase {
+export interface ValveEntity extends HassEntityStateBase {
   attributes: ValveEntityAttributes;
 }
 

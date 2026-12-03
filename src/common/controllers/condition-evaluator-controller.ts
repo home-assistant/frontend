@@ -1,7 +1,7 @@
 import type { ReactiveControllerHost } from "@lit/reactive-element/reactive-controller";
 import type {
   Connection,
-  HassEntities,
+  HassEntityStates,
   UnsubscribeFunc,
 } from "home-assistant-js-websocket";
 import { subscribeCondition } from "../../data/automation";
@@ -393,7 +393,7 @@ export class ConditionEvaluator {
  */
 export class ConditionEvaluatorController extends ContextController {
   @consumeContext({ context: statesContext, subscribe: true })
-  private _states?: HassEntities | null;
+  private _states?: HassEntityStates | null;
 
   @consumeContext({ context: configContext, subscribe: true })
   private _hassConfig?: HomeAssistantConfig | null;

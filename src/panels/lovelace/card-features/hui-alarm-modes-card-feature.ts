@@ -1,5 +1,5 @@
 import { mdiShieldOff } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues, TemplateResult } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -39,7 +39,7 @@ import type {
   LovelaceCardFeatureContext,
 } from "./types";
 
-const supportsAlarmModesCardFeatureFromState = (stateObj: HassEntity) => {
+const supportsAlarmModesCardFeatureFromState = (stateObj: HassEntityState) => {
   const domain = computeDomain(stateObj.entity_id);
   return domain === "alarm_control_panel";
 };

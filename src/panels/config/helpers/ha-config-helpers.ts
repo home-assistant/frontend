@@ -14,7 +14,7 @@ import {
   mdiTag,
   mdiTrashCan,
 } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
@@ -153,8 +153,8 @@ import { showHelperDetailDialog } from "./show-dialog-helper-detail";
 import { computeDomain } from "../../../common/entity/compute_domain";
 
 function equalHelperEntity(
-  a: HassEntity,
-  b: HassEntity,
+  a: HassEntityState,
+  b: HassEntityState,
   formatEntityName: HomeAssistant["formatEntityName"]
 ): boolean {
   return (
@@ -173,7 +173,7 @@ interface HelperItem {
   editable?: boolean;
   type: string;
   configEntry?: ConfigEntry;
-  entity?: HassEntity;
+  entity?: HassEntityState;
   category: string | undefined;
   area?: string;
   label_entries: LabelRegistryEntry[];
@@ -235,7 +235,7 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
   })
   private _activeHiddenColumns?: string[];
 
-  @state() private _helperEntities?: HassEntity[];
+  @state() private _helperEntities?: HassEntityState[];
 
   @state() private _disabledEntityEntries?: EntityRegistryEntry[];
 
@@ -540,7 +540,7 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
   private _getItems = memoizeOne(
     (
       localize: LocalizeFunc,
-      stateItems: HassEntity[],
+      stateItems: HassEntityState[],
       formatEntityName: HomeAssistant["formatEntityName"],
       disabledEntries: EntityRegistryEntry[],
       configEntries: Record<string, ConfigEntry>,

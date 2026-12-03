@@ -4,7 +4,7 @@ import {
   ERR_CONNECTION_LOST,
   ERR_INVALID_AUTH,
   subscribeConfig,
-  subscribeEntities,
+  subscribeEntityStates,
   subscribeServices,
 } from "home-assistant-js-websocket";
 import { fireEvent } from "../common/dom/fire_event";
@@ -273,7 +273,7 @@ export const connectionMixin = <T extends Constructor<HassBaseEl>>(
         }
       });
 
-      subscribeEntities(conn, (states) => this._updateHass({ states }));
+      subscribeEntityStates(conn, (states) => this._updateHass({ states }));
       // A refetch returns new objects for every entry. Putting the unchanged
       // previous ones back into the store's list keeps one copy, shared with
       // `hass`.
