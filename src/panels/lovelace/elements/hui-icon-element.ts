@@ -1,12 +1,21 @@
+import type { HassEntity } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { ifDefined } from "lit/directives/if-defined";
+import { consume } from "../../../common/decorators/consume";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
+import { fireEvent } from "../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-icon";
+import { formattersContext } from "../../../data/context";
 import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
-import type { HomeAssistant } from "../../../types";
+import type { HomeAssistantFormatters } from "../../../types";
 import { computeTooltip } from "../common/compute-tooltip";
 import { actionHandler } from "../common/directives/action-handler-directive";
-import { handleAction } from "../common/handle-action";
 import { hasAction } from "../common/has-action";
 import type { LovelacePictureElementEditor } from "../types";
 import type {
@@ -26,13 +35,29 @@ export class HuiIconElement extends LitElement implements LovelaceElement {
     return { type: "icon", icon: "mdi:alert-circle" };
   }
 
-  public hass?: HomeAssistant;
-
   // Pointer gestures are delegated to the picture-elements card's routing;
   // this element keeps keyboard activation (see LovelaceElement).
   public delegatedActions = false;
 
   @state() private _config?: IconElementConfig;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["_config", "entity"] })
+  private _stateObj?: HassEntity;
+
+  @state()
+  @consumeLocalize()
+  private _localize?: LocalizeFunc;
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  @transform<
+    HomeAssistantFormatters,
+    HomeAssistantFormatters["formatEntityName"]
+  >({
+    transformer: ({ formatEntityName }) => formatEntityName,
+  })
+  private _formatEntityName?: HomeAssistantFormatters["formatEntityName"];
 
   public constructor() {
     super();
@@ -71,14 +96,19 @@ export class HuiIconElement extends LitElement implements LovelaceElement {
   }
 
   protected render() {
-    if (!this._config || !this.hass) {
+    if (!this._config || !this._localize || !this._formatEntityName) {
       return nothing;
     }
 
     return html`
       <ha-icon
         .icon=${this._config.icon}
-        .title=${computeTooltip(this.hass, this._config)}
+        .title=${computeTooltip(
+          this._localize,
+          this._formatEntityName,
+          this._config,
+          this._stateObj
+        )}
         .actionHandler=${actionHandler({
           hasHold: hasAction(this._config!.hold_action),
           hasDoubleClick: hasAction(this._config!.double_tap_action),
@@ -92,7 +122,10 @@ export class HuiIconElement extends LitElement implements LovelaceElement {
   }
 
   private _handleAction(ev: ActionHandlerEvent) {
-    handleAction(this, this.hass!, this._config!, ev.detail.action!);
+    fireEvent(this, "hass-action", {
+      config: this._config!,
+      action: ev.detail.action,
+    });
   }
 
   static styles = css`
