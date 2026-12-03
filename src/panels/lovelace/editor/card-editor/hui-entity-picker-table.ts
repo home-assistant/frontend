@@ -1,8 +1,12 @@
-import type { PropertyValues, TemplateResult } from "lit";
+import type { ContextType } from "@lit/context";
+import type { HassEntities } from "home-assistant-js-websocket";
+import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../../common/decorators/consume";
+import { transform } from "../../../../common/decorators/transform";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { computeDomain } from "../../../../common/entity/compute_domain";
@@ -19,8 +23,14 @@ import type {
 } from "../../../../components/data-table/ha-data-table";
 import "../../../../components/entity/state-badge";
 import "../../../../components/ha-relative-time";
+import {
+  configContext,
+  internationalizationContext,
+  registriesContext,
+  statesContext,
+} from "../../../../data/context";
 import { domainToName } from "../../../../data/integration";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistant, HomeAssistantConfig } from "../../../../types";
 
 const ENTITY_ID_STYLE = styleMap({
   fontFamily: "var(--ha-font-family-code)",
@@ -42,15 +52,32 @@ interface EntityPickerTableRowData extends DataTableRowData {
 
 @customElement("hui-entity-picker-table")
 export class HuiEntityPickerTable extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean }) public narrow = false;
 
   @property({ type: Array }) public entities?: string[];
 
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  private _states?: HassEntities;
+
+  @state()
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries!: ContextType<typeof registriesContext>;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, boolean>({
+    transformer: (value) => Boolean(value?.userData?.showEntityIdPicker),
+  })
+  private _showEntityId = false;
+
   protected firstUpdated(_changedProperties: PropertyValues<this>): void {
     super.firstUpdated(_changedProperties);
-    this.hass.loadBackendTranslation("title");
+    this._i18n.loadBackendTranslation("title");
   }
 
   private _data = memoizeOne(
@@ -93,32 +120,38 @@ export class HuiEntityPickerTable extends LitElement {
       )
   );
 
-  protected render(): TemplateResult {
+  protected render() {
+    if (!this._states) {
+      return nothing;
+    }
+
     const data = this._data(
-      this.hass.states,
-      this.hass.entities,
-      this.hass.devices,
-      this.hass.areas,
-      this.hass.floors,
-      this.hass.localize,
+      this._states,
+      this._registries.entities,
+      this._registries.devices,
+      this._registries.areas,
+      this._registries.floors,
+      this._i18n.localize,
       this.entities
     );
 
-    const showEntityId = Boolean(this.hass.userData?.showEntityIdPicker);
-
-    const columns = this._columns(this.narrow, showEntityId);
+    const columns = this._columns(
+      this.narrow,
+      this._showEntityId,
+      this._i18n.localize
+    );
 
     return html`
       <ha-data-table
-        class=${showEntityId ? "show-entity-id" : ""}
+        class=${this._showEntityId ? "show-entity-id" : ""}
         selectable
         .id=${"entity_id"}
         .columns=${columns}
         .data=${data}
-        .searchLabel=${this.hass.localize(
+        .searchLabel=${this._i18n.localize(
           "ui.panel.lovelace.unused_entities.search"
         )}
-        .noDataText=${this.hass.localize(
+        .noDataText=${this._i18n.localize(
           "ui.panel.lovelace.unused_entities.no_data"
         )}
         @selection-changed=${this._handleSelectionChanged}
@@ -126,118 +159,116 @@ export class HuiEntityPickerTable extends LitElement {
     `;
   }
 
-  private _columns = memoizeOne((narrow: boolean, showEntityId: boolean) => {
-    const columns: DataTableColumnContainer = {
-      icon: {
-        title: "",
-        label: this.hass!.localize(
-          "ui.panel.lovelace.unused_entities.state_icon"
-        ),
-        type: "icon",
-        template: (entity) => html`
-          <state-badge
-            @click=${this._handleEntityClicked}
-            .stateObj=${entity.stateObj}
-          ></state-badge>
-        `,
-      },
-      name: {
-        title: this.hass!.localize("ui.panel.lovelace.unused_entities.entity"),
+  private _columns = memoizeOne(
+    (narrow: boolean, showEntityId: boolean, localize: LocalizeFunc) => {
+      const columns: DataTableColumnContainer = {
+        icon: {
+          title: "",
+          label: localize("ui.panel.lovelace.unused_entities.state_icon"),
+          type: "icon",
+          template: (entity) => html`
+            <state-badge
+              @click=${this._handleEntityClicked}
+              .stateObj=${entity.stateObj}
+            ></state-badge>
+          `,
+        },
+        name: {
+          title: localize("ui.panel.lovelace.unused_entities.entity"),
+          sortable: true,
+          filterable: true,
+          flex: 2,
+          main: true,
+          direction: "asc",
+          template: (entity: any) => {
+            const { primary, secondary } = computeEntityPickerDisplay(
+              {
+                entities: this._registries.entities,
+                devices: this._registries.devices,
+                areas: this._registries.areas,
+                floors: this._registries.floors,
+                language: this._i18n.language,
+                translationMetadata: this._i18n.translationMetadata,
+              },
+              entity.stateObj
+            );
+            return html`
+              <div @click=${this._handleEntityClicked} style="cursor: pointer;">
+                ${primary}
+                ${
+                  secondary
+                    ? html`<div class="secondary">${secondary}</div>`
+                    : nothing
+                }
+                ${
+                  narrow && showEntityId
+                    ? html`
+                        <div class="secondary" style=${ENTITY_ID_STYLE}>
+                          ${entity.entity_id}
+                        </div>
+                      `
+                    : nothing
+                }
+              </div>
+            `;
+          },
+        },
+      };
+
+      columns.entity_name = {
+        title: "entity_name",
+        filterable: true,
+        hidden: true,
+      };
+
+      columns.device_name = {
+        title: "device_name",
+        filterable: true,
+        hidden: true,
+      };
+
+      columns.parent_device_name = {
+        title: "parent_device_name",
+        filterable: true,
+        hidden: true,
+      };
+
+      columns.area_name = {
+        title: "area_name",
+        filterable: true,
+        hidden: true,
+      };
+
+      columns.entity_id = {
+        title: localize("ui.panel.lovelace.unused_entities.entity_id"),
         sortable: true,
         filterable: true,
-        flex: 2,
-        main: true,
-        direction: "asc",
-        template: (entity: any) => {
-          const { primary, secondary } = computeEntityPickerDisplay(
-            {
-              entities: this.hass!.entities,
-              devices: this.hass!.devices,
-              areas: this.hass!.areas,
-              floors: this.hass!.floors,
-              language: this.hass!.language,
-              translationMetadata: this.hass!.translationMetadata,
-            },
-            entity.stateObj
-          );
-          return html`
-            <div @click=${this._handleEntityClicked} style="cursor: pointer;">
-              ${primary}
-              ${
-                secondary
-                  ? html`<div class="secondary">${secondary}</div>`
-                  : nothing
-              }
-              ${
-                narrow && showEntityId
-                  ? html`
-                      <div class="secondary" style=${ENTITY_ID_STYLE}>
-                        ${entity.entity_id}
-                      </div>
-                    `
-                  : nothing
-              }
-            </div>
-          `;
-        },
-      },
-    };
+        hidden: narrow || !showEntityId,
+      };
 
-    columns.entity_name = {
-      title: "entity_name",
-      filterable: true,
-      hidden: true,
-    };
+      columns.domain_name = {
+        title: localize("ui.panel.lovelace.unused_entities.domain"),
+        sortable: true,
+        filterable: true,
+        hidden: narrow || showEntityId,
+      };
 
-    columns.device_name = {
-      title: "device_name",
-      filterable: true,
-      hidden: true,
-    };
+      columns.last_changed = {
+        title: localize("ui.panel.lovelace.unused_entities.last_changed"),
+        type: "numeric",
+        sortable: true,
+        hidden: narrow,
+        template: (entity) => html`
+          <ha-relative-time
+            .datetime=${entity.last_changed}
+            capitalize
+          ></ha-relative-time>
+        `,
+      };
 
-    columns.parent_device_name = {
-      title: "parent_device_name",
-      filterable: true,
-      hidden: true,
-    };
-
-    columns.area_name = {
-      title: "area_name",
-      filterable: true,
-      hidden: true,
-    };
-
-    columns.entity_id = {
-      title: this.hass!.localize("ui.panel.lovelace.unused_entities.entity_id"),
-      sortable: true,
-      filterable: true,
-      hidden: narrow || !showEntityId,
-    };
-
-    columns.domain_name = {
-      title: this.hass!.localize("ui.panel.lovelace.unused_entities.domain"),
-      sortable: true,
-      filterable: true,
-      hidden: narrow || showEntityId,
-    };
-
-    columns.last_changed = {
-      title: this.hass!.localize(
-        "ui.panel.lovelace.unused_entities.last_changed"
-      ),
-      type: "numeric",
-      sortable: true,
-      hidden: narrow,
-      template: (entity) => html`
-        <ha-relative-time
-          .datetime=${entity.last_changed}
-          capitalize
-        ></ha-relative-time>
-      `,
-    };
-
-    return columns;
-  });
+      return columns;
+    }
+  );
 
   private _handleSelectionChanged(
     ev: HASSDomEvent<SelectionChangedEvent>

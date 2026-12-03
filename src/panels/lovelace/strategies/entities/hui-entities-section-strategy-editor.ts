@@ -1,5 +1,5 @@
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
@@ -12,7 +12,7 @@ import type {
 } from "../../../../components/ha-form/types";
 import { parseEntityType } from "../../../../data/entity/entity_type";
 import type { EntitySelectorFilter } from "../../../../data/selector";
-import type { HomeAssistant, ValueChangedEvent } from "../../../../types";
+import type { ValueChangedEvent } from "../../../../types";
 import type { LovelaceStrategyEditor } from "../types";
 import {
   ENTITIES_SECTION_GROUPS,
@@ -39,8 +39,6 @@ export class HuiEntitiesSectionStrategyEditor
   extends LitElement
   implements LovelaceStrategyEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _config?: EntitiesSectionStrategyConfig;
@@ -101,10 +99,9 @@ export class HuiEntitiesSectionStrategyEditor
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${this._config}
         .schema=${TITLE_SCHEMA}
-        .computeLabel=${this._computeLabel}
+        .computeLabel=${this._computeLabel(this._localize)}
         @value-changed=${this._valueChanged}
       ></ha-form>
       <ha-entity-type-picker
@@ -115,26 +112,28 @@ export class HuiEntitiesSectionStrategyEditor
         @value-changed=${this._typesChanged}
       ></ha-entity-type-picker>
       <ha-form
-        .hass=${this.hass}
         .data=${{ group_by: "none", ...this._config }}
         .schema=${this._schema(
           this._localize,
           this._config.entity_types,
           Boolean(this._config.include_config_and_diagnostic)
         )}
-        .computeLabel=${this._computeLabel}
+        .computeLabel=${this._computeLabel(this._localize)}
         .computeHelper=${this._computeHelper}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
   }
 
-  private _computeLabel = (
-    schema:
-      | SchemaUnion<typeof TITLE_SCHEMA>
-      | SchemaUnion<ReturnType<typeof this._schema>>
-  ) =>
-    this._localize(`ui.panel.lovelace.editor.strategy.entities.${schema.name}`);
+  private _computeLabel = memoizeOne(
+    (localize: LocalizeFunc) =>
+      (
+        schema:
+          | SchemaUnion<typeof TITLE_SCHEMA>
+          | SchemaUnion<ReturnType<typeof this._schema>>
+      ) =>
+        localize(`ui.panel.lovelace.editor.strategy.entities.${schema.name}`)
+  );
 
   private _computeHelper = (
     schema: SchemaUnion<ReturnType<typeof this._schema>>

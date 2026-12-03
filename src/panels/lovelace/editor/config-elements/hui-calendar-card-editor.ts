@@ -1,5 +1,5 @@
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import {
   array,
@@ -12,6 +12,7 @@ import {
   union,
   literal,
 } from "superstruct";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/entity/ha-entities-picker";
@@ -20,7 +21,6 @@ import type {
   HaFormSchema,
   SchemaUnion,
 } from "../../../../components/ha-form/types";
-import type { HomeAssistant } from "../../../../types";
 import type { CalendarCardConfig } from "../../cards/types";
 import type { LovelaceCardEditor } from "../../types";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
@@ -49,7 +49,8 @@ export class HuiCalendarCardEditor
   extends LitElement
   implements LovelaceCardEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
 
   @state() private _config?: CalendarCardConfig;
 
@@ -163,16 +164,15 @@ export class HuiCalendarCardEditor
   );
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
-    const schema = this._schema(this.hass.localize);
+    const schema = this._schema(this._localize);
     const data = { initial_view: "dayGridMonth", ...this._config };
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
         .schema=${schema}
         .computeLabel=${this._computeLabelCallback}
@@ -180,11 +180,11 @@ export class HuiCalendarCardEditor
       ></ha-form>
       <h3>
         ${
-          this.hass.localize(
+          this._localize(
             "ui.panel.lovelace.editor.card.calendar.calendar_entities"
           ) +
           " (" +
-          this.hass!.localize("ui.panel.lovelace.editor.card.config.required") +
+          this._localize("ui.panel.lovelace.editor.card.config.required") +
           ")"
         }
       </h3>
@@ -211,18 +211,16 @@ export class HuiCalendarCardEditor
     schema: SchemaUnion<ReturnType<typeof this._schema>>
   ) => {
     if (schema.name === "title") {
-      return this.hass!.localize("ui.panel.lovelace.editor.card.generic.title");
+      return this._localize("ui.panel.lovelace.editor.card.generic.title");
     }
 
     if (schema.name === "theme") {
-      return `${this.hass!.localize(
+      return `${this._localize(
         "ui.panel.lovelace.editor.card.generic.theme"
-      )} (${this.hass!.localize(
-        "ui.panel.lovelace.editor.card.config.optional"
-      )})`;
+      )} (${this._localize("ui.panel.lovelace.editor.card.config.optional")})`;
     }
 
-    return this.hass!.localize(
+    return this._localize(
       `ui.panel.lovelace.editor.card.calendar.${schema.name}`
     );
   };

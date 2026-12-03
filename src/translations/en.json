@@ -549,6 +549,10 @@
       "subpage_tabs": "Pages"
     },
     "components": {
+      "markdown": {
+        "footnotes": "Footnotes",
+        "footnote_back_reference": "Back to reference {reference}"
+      },
       "safe_area_tool": {
         "title": "Safe area",
         "presets": {
@@ -2083,8 +2087,33 @@
         "remote": {
           "activity": "Current activity"
         },
-        "restored": {
-          "no_longer_provided": "This entity is no longer being provided by the {integration} integration. If the entity is no longer in use, delete it in settings."
+        "unavailable": {
+          "not_found_title": "Entity not found",
+          "not_found": "Home Assistant doesn't know this entity. It might have been deleted, or its entity ID might have changed.",
+          "not_provided_title": "Entity isn't available",
+          "not_provided": "The {integration} integration isn't providing this entity right now. If you just enabled it, it shows up once the integration has reloaded.",
+          "disabled_title": "Entity is disabled",
+          "disabled_by": {
+            "user": "Home Assistant doesn't track or control this entity while it's disabled. Enable it to use it again.",
+            "integration": "The {integration} integration disables this entity by default. Enable it to use it.",
+            "config_entry": "The {integration} integration entry of this entity is disabled. Enable the entry to use this entity again.",
+            "device": "The device of this entity is disabled. Enable the device to use this entity again."
+          },
+          "integration_state": {
+            "setup_retry": "The {integration} integration can't connect right now and keeps trying.",
+            "setup_error": "The {integration} integration couldn't be set up.",
+            "setup_in_progress": "The {integration} integration is still starting.",
+            "not_loaded": "The {integration} integration isn't loaded.",
+            "no_longer_provided": "The {integration} integration isn't providing this entity. If you just enabled it, it shows up once the integration has reloaded. If you don't use it anymore, you can delete it in the settings."
+          },
+          "details": {
+            "reason": "Reason",
+            "unavailable_since": "Unavailable since",
+            "last_known_state": "Last known state"
+          },
+          "enable_entity": "Enable entity",
+          "open_device": "Open device",
+          "open_integration": "Open integration"
         },
         "vacuum": {
           "status": "Status",
@@ -3405,6 +3434,8 @@
           "state": {
             "update_available": "Update available",
             "updating": "Updating...",
+            "installing": "Installing...",
+            "uninstalling": "Uninstalling...",
             "installed": "Installed",
             "not_installed": "Not installed",
             "not_available": "Not available"
@@ -4805,6 +4836,7 @@
             "dismiss_failed": "Couldn't dismiss this meter",
             "dismiss_all": "Dismiss all",
             "dismiss_all_failed": "Couldn't dismiss these meters",
+            "show_more": "Show {count} more",
             "show_dismissed": "Show dismissed meters ({count})",
             "hide_dismissed": "Hide dismissed meters",
             "dismissed": "Dismissed",
@@ -5145,6 +5177,35 @@
               "gas_sensor_needed": "To track this device, you need a gas sensor.",
               "flow_rate_no_volume": "[%key:ui::panel::config::energy::gas::dialog::flow_rate_no_volume%]",
               "flow_rate_energy_sources": "[%key:ui::panel::config::energy::gas::dialog::flow_rate_energy_sources%]"
+            }
+          },
+          "fixed_costs": {
+            "title": "Fixed costs",
+            "sub": "Track costs that don't depend on how much you use, like a standing charge. Each one is added at the start of its period.",
+            "add_fixed_cost": "Add fixed cost",
+            "delete_fixed_cost": "Delete fixed cost",
+            "delete_confirm_title": "Delete fixed cost?",
+            "delete_confirm_text": "{name} will be permanently deleted.",
+            "amount_per_period": {
+              "day": "{amount} per day",
+              "month": "{amount} per month",
+              "year": "{amount} per year"
+            },
+            "dialog": {
+              "header": "Configure fixed cost",
+              "name": "[%key:ui::common::name%]",
+              "amount_type": "Amount",
+              "amount_number": "Use a fixed amount",
+              "amount_entity": "Use an entity with the current amount",
+              "amount_number_label": "Fixed amount",
+              "amount_number_helper": "Use a negative amount for a rebate or credit.",
+              "amount_entity_label": "Entity with the current amount",
+              "amount_entity_helper": "The state of this entity is the amount for each period. Its unit must be `{currency}` or `{currency}/{period}`.",
+              "period": "Period",
+              "period_day": "Every day",
+              "period_month": "Every month",
+              "period_year": "Every year",
+              "period_helper": "The amount is added at the start of each period, for example at midnight for a daily cost or on the first of the month for a monthly cost."
             }
           },
           "integral": {
@@ -13403,6 +13464,7 @@
           "address_label": "Search address",
           "search_results": "Search results",
           "selected_location": "Selected {location}",
+          "location_detected": "Detected your location by IP address",
           "button_detect": "Detect",
           "finish": "Next"
         },

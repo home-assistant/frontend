@@ -10,9 +10,9 @@ const DESCRIPTOR: EntityModesCardFeatureEditorDescriptor<ClimateSwingModesCardFe
     modeField: "swing_modes",
     defaultStyle: "dropdown",
     getAvailableModesOrdered: (s) => s?.attributes.swing_modes ?? [],
-    getModeLabel: (hass, stateObj, mode) =>
+    getModeLabel: (formatters, stateObj, mode) =>
       stateObj
-        ? hass.formatEntityAttributeValue(stateObj, "swing_mode", mode)
+        ? formatters.formatEntityAttributeValue(stateObj, "swing_mode", mode)
         : mode,
   };
 

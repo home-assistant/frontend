@@ -59,6 +59,7 @@ import "../../../../../components/ha-switch";
 import type { HaSwitch } from "../../../../../components/ha-switch";
 import "../../../../../components/item/ha-list-item-switch";
 import "../../../../../components/item/ha-row-item";
+import { ConnectionSubscriptionController } from "../../../../../data/connection-subscription-controller";
 import {
   apiContext,
   internationalizationContext,
@@ -90,6 +91,8 @@ import {
   supervisorUrl,
 } from "../../../../../data/hassio/common";
 import type { StoreAddonDetails } from "../../../../../data/supervisor/store";
+import type { SupervisorAppEvent } from "../../../../../data/supervisor/supervisor";
+import { subscribeSupervisorAppEvents } from "../../../../../data/supervisor/supervisor";
 import {
   showAlertDialog,
   showConfirmationDialog,
@@ -126,8 +129,6 @@ const RATING_ICON = {
 };
 
 const MAX_RATING = 8;
-
-const POLL_INTERVAL_SECONDS = 5;
 
 @customElement("supervisor-app-info")
 class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
@@ -168,7 +169,13 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
   })
   private _updateState?: HassEntity;
 
-  private _pollInterval?: number;
+  // Supervisor sends an event each time a field of its events changes, so
+  // the fields from the last events are never older than those of a response
+  private _eventUpdate: Partial<HassioAddonDetails> = {};
+
+  private _refreshes = 0;
+
+  private _subscribed = false;
 
   protected mobileSizeQuery =
     "all and (max-width: 1120px), all and (max-height: 500px)";
@@ -177,13 +184,44 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
     return this._addon || this.addon;
   }
 
-  public connectedCallback() {
-    super.connectedCallback();
-    this._startPolling();
+  constructor() {
+    super();
+    new ConnectionSubscriptionController(this, {
+      subscribe: async (connection) => {
+        const unsub = await subscribeSupervisorAppEvents(
+          connection,
+          (appEvent) => {
+            if (
+              appEvent.type === "store" ||
+              appEvent.slug === this._currentAddon.slug
+            ) {
+              this._handleAppEvent(appEvent);
+            }
+          },
+          () => this._reloadAfterMissedEvents()
+        );
+        // The parent loads the app for the first subscription. A later one
+        // follows a detach from the page, which loses events.
+        if (this._subscribed) {
+          this._reloadAfterMissedEvents();
+        }
+        this._subscribed = true;
+        return unsub;
+      },
+    });
   }
 
   protected willUpdate(changedProps: PropertyValues<this>) {
     super.willUpdate(changedProps);
+    // The parent reloads the app after each action
+    if (changedProps.has("addon")) {
+      if (changedProps.get("addon")?.slug !== this.addon.slug) {
+        this._eventUpdate = {};
+      }
+      this._setAddon(this.addon);
+      // A refresh that is still running can be older than the parent's data
+      this._refreshes++;
+    }
     // Registries load asynchronously and change over time; resolve the update
     // entity reactively instead of only once on connect.
     this._updateEntityId = this._findUpdateEntityId(
@@ -191,11 +229,6 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
       this.registries.entities,
       (this._currentAddon as HassioAddonDetails).slug
     );
-  }
-
-  public disconnectedCallback() {
-    super.disconnectedCallback();
-    this._stopPolling();
   }
 
   private _renderInfoCard() {
@@ -1032,20 +1065,27 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
     }
   }
 
-  private _startPolling() {
-    if (this._pollInterval) {
+  private _handleAppEvent(appEvent: SupervisorAppEvent) {
+    if (appEvent.type === "app") {
+      this._eventUpdate = { ...this._eventUpdate, ...appEvent.update };
+      this._setAddon({
+        ...this._currentAddon,
+        ...appEvent.update,
+      } as HassioAddonDetails);
       return;
     }
-    this._pollInterval = window.setInterval(() => {
+    if (appEvent.type === "store" || appEvent.done) {
       this._refreshAddonInfo();
-    }, POLL_INTERVAL_SECONDS * 1000);
+    }
   }
 
-  private _stopPolling() {
-    if (this._pollInterval) {
-      clearInterval(this._pollInterval);
-      this._pollInterval = undefined;
-    }
+  private _setAddon(addon: HassioAddonDetails | StoreAddonDetails) {
+    this._addon = { ...addon, ...this._eventUpdate } as HassioAddonDetails;
+  }
+
+  private _reloadAfterMissedEvents() {
+    this._eventUpdate = {};
+    this._refreshAddonInfo();
   }
 
   private async _refreshAddonInfo(): Promise<void> {
@@ -1053,8 +1093,12 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
     if (!addon?.slug) {
       return;
     }
+    const refresh = ++this._refreshes;
     try {
-      this._addon = await fetchHassioAddonInfo(this.api.callWS, addon.slug);
+      const info = await fetchHassioAddonInfo(this.api.callWS, addon.slug);
+      if (refresh === this._refreshes) {
+        this._setAddon(info);
+      }
     } catch (err: any) {
       // eslint-disable-next-line no-console
       console.error("Failed to fetch addon info", err);
@@ -1321,7 +1365,6 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
       });
     }
     button.progress = false;
-    this._refreshAddonInfo();
   }
 
   private async _stopClicked(ev: CustomEvent): Promise<void> {
@@ -1350,7 +1393,6 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
       });
     }
     button.progress = false;
-    this._refreshAddonInfo();
   }
 
   private async _restartClicked(ev: CustomEvent): Promise<void> {
@@ -1379,7 +1421,6 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
       });
     }
     button.progress = false;
-    this._refreshAddonInfo();
   }
 
   private async _rebuildClicked(ev: CustomEvent): Promise<void> {
@@ -1399,7 +1440,6 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
       });
     }
     button.progress = false;
-    this._refreshAddonInfo();
   }
 
   private async _startClicked(ev: CustomEvent): Promise<void> {
@@ -1441,7 +1481,6 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
 
     try {
       await startHassioAddon(this.api.callWS, addon.slug);
-      this._addon = await fetchHassioAddonInfo(this.api.callWS, addon.slug);
       const eventdata = {
         success: true,
         response: undefined,
@@ -1461,7 +1500,6 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
     }
     button.actionSuccess();
     button.progress = false;
-    this._refreshAddonInfo();
   }
 
   private _openConfiguration(): void {
@@ -1534,7 +1572,6 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
       });
     } finally {
       this._uninstalling = false;
-      this._refreshAddonInfo();
     }
   }
 
