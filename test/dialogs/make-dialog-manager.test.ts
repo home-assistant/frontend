@@ -1,7 +1,10 @@
 import type { LitElement } from "lit";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { deepActiveElement } from "../../src/common/dom/deep-active-element";
 import { fireEvent } from "../../src/common/dom/fire_event";
+import { nextRender } from "../../src/common/util/render-status";
 import {
+  DIALOG_WAIT_TIMEOUT,
   getTopOpenDialogTag,
   showDialog,
 } from "../../src/dialogs/make-dialog-manager";
@@ -27,13 +30,35 @@ class TestDialog extends HTMLElement {
 
 class TestNestedDialog extends TestDialog {}
 
+// Like DialogMixin, removed when closed
+class TestNextDialog extends HTMLElement {
+  public dialogNext = true;
+
+  public params: unknown;
+
+  public close() {
+    fireEvent(this, "dialog-closed", { dialog: this.localName });
+    this.remove();
+  }
+}
+
+class TestFlowDialog extends TestNextDialog {}
+
+class TestHistoryDialog extends TestNextDialog {}
+
 customElements.define("test-manager-dialog", TestDialog);
 customElements.define("test-manager-nested-dialog", TestNestedDialog);
+customElements.define("test-manager-next-dialog", TestNextDialog);
+customElements.define("test-manager-flow-dialog", TestFlowDialog);
+customElements.define("test-manager-history-dialog", TestHistoryDialog);
 
 declare global {
   interface HTMLElementTagNameMap {
     "test-manager-dialog": TestDialog;
     "test-manager-nested-dialog": TestNestedDialog;
+    "test-manager-next-dialog": TestNextDialog;
+    "test-manager-flow-dialog": TestFlowDialog;
+    "test-manager-history-dialog": TestHistoryDialog;
   }
 }
 
@@ -44,7 +69,7 @@ const host = () => {
   return element as unknown as LitElement & ProvideHassElement;
 };
 
-const show = async <T extends TestDialog>(
+const show = async <T extends HTMLElement = TestDialog>(
   element: LitElement & ProvideHassElement,
   dialogTag: string,
   parentElement?: LitElement
@@ -78,5 +103,129 @@ describe("dialog manager open dialog tracking", () => {
 
     dialog.close();
     expect(getTopOpenDialogTag()).toBeUndefined();
+  });
+});
+
+// Closing a dialog must return the focus to where it was, or keyboard users
+// end up at the start of the page.
+describe("dialog manager focus restore", () => {
+  const focusInside = (dialog: HTMLElement) => {
+    const button = document.createElement("button");
+    dialog.append(button);
+    button.focus();
+  };
+
+  it("works", async () => {
+    const element = host();
+    document.body.append(element);
+    const opener = document.createElement("button");
+    document.body.append(opener);
+    opener.focus();
+
+    const dialog = await show<TestNextDialog>(
+      element,
+      "test-manager-next-dialog"
+    );
+    focusInside(dialog);
+    dialog.close();
+    await nextRender();
+    expect(deepActiveElement()).toBe(opener);
+
+    // A dialog that hands off to a flow when it closes, the flow returns the
+    // focus to where the dialog would have
+    const handoff = await show<TestNextDialog>(
+      element,
+      "test-manager-next-dialog"
+    );
+    focusInside(handoff);
+    handoff.close();
+    const flow = await show<TestFlowDialog>(
+      element,
+      "test-manager-flow-dialog"
+    );
+    await nextRender();
+    focusInside(flow);
+    flow.close();
+    await nextRender();
+    expect(deepActiveElement()).toBe(opener);
+
+    // Also when the flow is shown before the dialog closed
+    const before = await show<TestNextDialog>(
+      element,
+      "test-manager-next-dialog"
+    );
+    focusInside(before);
+    const flowFirst = await show<TestFlowDialog>(
+      element,
+      "test-manager-flow-dialog"
+    );
+    before.close();
+    focusInside(flowFirst);
+    await nextRender();
+    expect(deepActiveElement()?.parentElement).toBe(flowFirst);
+    flowFirst.close();
+    await nextRender();
+    expect(deepActiveElement()).toBe(opener);
+
+    // A dialog shown while nothing has the focus, like from a loading flow
+    const loading = await show<TestNextDialog>(
+      element,
+      "test-manager-next-dialog"
+    );
+    (deepActiveElement() as HTMLElement).blur();
+    const alert = await show<TestFlowDialog>(
+      element,
+      "test-manager-flow-dialog"
+    );
+    loading.close();
+    await nextRender();
+    focusInside(alert);
+    alert.close();
+    await nextRender();
+    expect(deepActiveElement()).toBe(opener);
+
+    // A dialog that hands off to one that fails to load, like a stale chunk
+    const failing = await show<TestNextDialog>(
+      element,
+      "test-manager-next-dialog"
+    );
+    focusInside(failing);
+    failing.close();
+    await expect(
+      showDialog(
+        element,
+        "test-manager-missing-dialog",
+        {},
+        () => Promise.reject(new Error("Failed to load")),
+        undefined,
+        false
+      )
+    ).rejects.toThrow("Failed to load");
+    await nextRender();
+    expect(deepActiveElement()).toBe(opener);
+  });
+});
+
+// A dialog entry left in the history with no dialog open, when nothing goes
+// back from it, must not keep the next dialog from ever opening.
+describe("dialog manager history wait", () => {
+  it("works", async () => {
+    vi.useFakeTimers();
+    try {
+      window.history.replaceState({ dialog: "test-manager-gone-dialog" }, "");
+      const element = host();
+      const shown = showDialog(element, "test-manager-history-dialog", {}, () =>
+        Promise.resolve()
+      );
+      await vi.advanceTimersByTimeAsync(DIALOG_WAIT_TIMEOUT);
+      expect(await shown).toBe(true);
+      expect(window.history.state).toEqual({
+        dialog: "test-manager-history-dialog",
+      });
+      element.shadowRoot!.querySelector("test-manager-history-dialog")!.close();
+    } finally {
+      vi.useRealTimers();
+      window.history.replaceState(null, "");
+    }
   });
 });
