@@ -90,6 +90,13 @@ export class HaDialogHeader extends LitElement {
           text-overflow: ellipsis;
           white-space: var(--ha-dialog-header-white-space, nowrap);
         }
+        .header-title,
+        .header-subtitle,
+        ::slotted([slot="title"]),
+        ::slotted([slot="subtitle"]) {
+          overflow-x: clip;
+          text-overflow: ellipsis;
+        }
         .header-title {
           height: var(
             --ha-dialog-header-title-height,
