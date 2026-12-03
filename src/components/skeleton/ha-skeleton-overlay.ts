@@ -247,9 +247,17 @@ export class HaSkeletonOverlay extends LitElement {
     this._showParts();
   }
 
-  /** Read the skeleton again, after the content changed but not its size */
+  /**
+   * Read the skeleton again, after the content changed but not its size. Once
+   * loaded, remember its size again instead, such as after content that
+   * stayed in while hidden is shown.
+   */
   public refresh() {
-    this._scheduleMeasure();
+    if (this._isLoading) {
+      this._scheduleMeasure();
+    } else {
+      this._rememberWhenSettled();
+    }
   }
 
   private get _isLoading() {
