@@ -1,4 +1,4 @@
-import { mdiMenuDown } from "@mdi/js";
+import { mdiSort } from "@mdi/js";
 import type { IFuseOptions } from "fuse.js";
 import Fuse from "fuse.js";
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
@@ -26,7 +26,6 @@ import type { IntegrationsSort } from "../../../common/url/integrations-query-pa
 import { extractSearchParam } from "../../../common/url/search-params";
 import { nextRender } from "../../../common/util/render-status";
 import { storage } from "../../../common/decorators/storage";
-import "../../../components/chips/ha-assist-chip";
 import "../../../components/ha-button";
 import "../../../components/ha-dropdown";
 import type { HaDropdownSelectEvent } from "../../../components/ha-dropdown";
@@ -551,38 +550,32 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
             )}
           >
           </ha-input-search>
-          <div class="sort-row">
-            <ha-dropdown @wa-select=${this._sortSelected}>
-              <ha-assist-chip
-                slot="trigger"
-                .label=${this.hass.localize(
-                  "ui.panel.config.integrations.sort.label",
-                  {
-                    value: this.hass.localize(
-                      `ui.panel.config.integrations.sort.${this._sort}`
-                    ),
-                  }
-                )}
-              >
-                <ha-svg-icon
-                  slot="trailing-icon"
-                  .path=${mdiMenuDown}
-                ></ha-svg-icon>
-              </ha-assist-chip>
-              ${(["attention", "name"] as const).map(
-                (option) =>
-                  html`<ha-dropdown-item
-                    .value=${option}
-                    type="checkbox"
-                    .checked=${this._sort === option}
-                  >
-                    ${this.hass.localize(
-                      `ui.panel.config.integrations.sort.${option}`
-                    )}
-                  </ha-dropdown-item>`
+          <ha-dropdown placement="bottom-end" @wa-select=${this._sortSelected}>
+            <ha-icon-button
+              slot="trigger"
+              .label=${this.hass.localize(
+                "ui.panel.config.integrations.sort.label",
+                {
+                  value: this.hass.localize(
+                    `ui.panel.config.integrations.sort.${this._sort}`
+                  ),
+                }
               )}
-            </ha-dropdown>
-          </div>
+              .path=${mdiSort}
+            ></ha-icon-button>
+            ${(["attention", "name"] as const).map(
+              (option) =>
+                html`<ha-dropdown-item
+                  .value=${option}
+                  type="checkbox"
+                  .checked=${this._sort === option}
+                >
+                  ${this.hass.localize(
+                    `ui.panel.config.integrations.sort.${option}`
+                  )}
+                </ha-dropdown-item>`
+            )}
+          </ha-dropdown>
         </div>
         <h2 class="section-header visually-hidden">
           ${this.hass.localize("ui.panel.config.integrations.configured")}
@@ -1040,86 +1033,14 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
           line-height: var(--ha-line-height-condensed);
         }
         .hero {
-          display: grid;
-          grid-template-columns: 1fr minmax(0, 720px) 1fr;
+          display: flex;
           align-items: center;
-          gap: var(--ha-space-3) var(--ha-space-4);
-          padding: var(--ha-space-8) var(--ha-space-4) var(--ha-space-2);
-        }
-        :host([narrow]) .hero {
-          grid-template-columns: 1fr;
-          padding-top: var(--ha-space-4);
+          gap: var(--ha-space-2);
+          padding: var(--ha-space-4) var(--ha-space-4) 0;
         }
         .hero ha-input-search {
-          grid-column: 2;
+          flex: 1;
           min-width: 0;
-          --ha-input-search-height: 56px;
-          --ha-input-search-border-radius: var(--ha-border-radius-pill);
-        }
-        .sort-row {
-          grid-column: 2;
-          display: flex;
-          --ha-assist-chip-container-shape: var(--ha-border-radius-md);
-        }
-        :host([narrow]) .sort-row {
-          grid-column: 1;
-        }
-        :host([narrow]) .hero ha-input-search {
-          grid-column: 1;
-          --ha-input-search-height: 48px;
-        }
-        .hero .filters {
-          justify-self: end;
-        }
-        .filters {
-          --mdc-text-field-fill-color: var(--input-fill-color);
-          --mdc-text-field-idle-line-color: var(--input-idle-line-color);
-          --mdc-shape-small: 4px;
-          --text-field-overflow: initial;
-          display: flex;
-          justify-content: flex-end;
-          align-items: center;
-          color: var(--primary-text-color);
-        }
-        .active-filters {
-          color: var(--primary-text-color);
-          display: flex;
-          align-items: center;
-          padding: 2px 2px 2px 8px;
-          line-height: 1;
-          padding-inline-start: 8px;
-          padding-inline-end: 2px;
-          font-size: var(--ha-font-size-m);
-          width: max-content;
-          cursor: initial;
-          direction: var(--direction);
-          height: 32px;
-          background-color: var(--ha-color-fill-primary-normal-resting);
-          border-radius: var(--ha-border-radius-sm);
-        }
-        .active-filters ha-button {
-          margin-left: 8px;
-          margin-inline-start: 8px;
-          margin-inline-end: initial;
-          direction: var(--direction);
-        }
-        .badge {
-          min-width: 20px;
-          min-height: 20px;
-          border-radius: var(--ha-border-radius-circle);
-          font-weight: var(--ha-font-weight-normal);
-          background-color: var(--primary-color);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          color: var(--text-primary-color);
-          position: absolute;
-          right: 0px;
-          top: 4px;
-          font-size: var(--ha-font-size-s);
-        }
-        .menu-badge-container {
-          position: relative;
         }
         .section-header {
           margin: var(--ha-space-6) var(--ha-space-4) 0;
