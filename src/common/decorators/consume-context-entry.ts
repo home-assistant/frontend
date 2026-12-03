@@ -166,5 +166,5 @@ export const consumeLocalize = () =>
   composeDecorator<HomeAssistantInternationalization, LocalizeFunc>(
     internationalizationContext,
     undefined,
-    (i18n) => i18n?.localize
+    ({ localize }) => localize
   );
