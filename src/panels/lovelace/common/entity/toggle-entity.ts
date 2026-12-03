@@ -7,10 +7,11 @@ export const toggleEntity = (
   hass: HomeAssistant,
   entityId: string
 ): Promise<ServiceCallResponse> => {
-  // Let core toggle covers: it stops a moving cover, moves a part-open one
-  // away from its last move, and can use the device's own toggle.
-  if (computeDomain(entityId) === "cover") {
-    return hass.callService("cover", "toggle", { entity_id: entityId });
+  const domain = computeDomain(entityId);
+  // Core owns what toggle means: covers and valves, for example, stop while
+  // moving and otherwise reverse their last move.
+  if (hass.services[domain]?.toggle) {
+    return hass.callService(domain, "toggle", { entity_id: entityId });
   }
   const turnOn = STATES_OFF.includes(hass.states[entityId].state);
   return turnOnOffEntity(hass, entityId, turnOn);
