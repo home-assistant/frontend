@@ -3,7 +3,7 @@ import type { ContextType } from "@lit/context";
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
 import { repeat } from "lit/directives/repeat";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../common/decorators/consume";
@@ -87,6 +87,11 @@ export class EnergySuggestions extends LitElement {
   @state() private _slots: Record<string, EnergySuggestionSlot> = {};
 
   @state() private _loadFailed = false;
+
+  @state() private _expanded = false;
+
+  @query(".items-container .suggestion:nth-child(4) button.link")
+  private _firstRevealedSuggestion?: HTMLButtonElement;
 
   // Read by the @consumeEntityStates decorator below.
   @state() protected _statisticIds: string[] = [];
@@ -217,6 +222,13 @@ export class EnergySuggestions extends LitElement {
     }
   }
 
+  protected willUpdate(changedProps: PropertyValues): void {
+    super.willUpdate(changedProps);
+    if (changedProps.has("tab")) {
+      this._expanded = false;
+    }
+  }
+
   protected render(): TemplateResult | typeof nothing {
     if (this._loadFailed) {
       return html`
@@ -241,6 +253,11 @@ export class EnergySuggestions extends LitElement {
     if (!suggestions.length && !showDismissed) {
       return nothing;
     }
+
+    const visibleSuggestions =
+      !this._expanded && suggestions.length >= 6
+        ? suggestions.slice(0, 3)
+        : suggestions;
 
     return html`
       <ha-card>
@@ -286,10 +303,26 @@ export class EnergySuggestions extends LitElement {
             suggestions.length
               ? html`<div class="items-container">
                   ${repeat(
-                    suggestions,
+                    visibleSuggestions,
                     (suggestion) => suggestion.statisticId,
                     (suggestion) => this._renderSuggestion(suggestion, false)
                   )}
+                  ${
+                    visibleSuggestions.length < suggestions.length
+                      ? html`<ha-button
+                          appearance="plain"
+                          @click=${this._showMore}
+                        >
+                          ${this._i18n.localize(
+                            "ui.panel.config.energy.suggestions.show_more",
+                            {
+                              count:
+                                suggestions.length - visibleSuggestions.length,
+                            }
+                          )}
+                        </ha-button>`
+                      : nothing
+                  }
                 </div>`
               : nothing
           }
@@ -316,6 +349,12 @@ export class EnergySuggestions extends LitElement {
         </div>
       </ha-card>
     `;
+  }
+
+  private async _showMore() {
+    this._expanded = true;
+    await this.updateComplete;
+    this._firstRevealedSuggestion?.focus();
   }
 
   private _renderSuggestion(
