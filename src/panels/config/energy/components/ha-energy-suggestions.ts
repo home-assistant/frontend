@@ -88,6 +88,8 @@ export class EnergySuggestions extends LitElement {
 
   @state() private _loadFailed = false;
 
+  @state() private _expanded = false;
+
   // Read by the @consumeEntityStates decorator below.
   @state() protected _statisticIds: string[] = [];
 
@@ -217,6 +219,13 @@ export class EnergySuggestions extends LitElement {
     }
   }
 
+  protected willUpdate(changedProps: PropertyValues): void {
+    super.willUpdate(changedProps);
+    if (changedProps.has("tab")) {
+      this._expanded = false;
+    }
+  }
+
   protected render(): TemplateResult | typeof nothing {
     if (this._loadFailed) {
       return html`
@@ -241,6 +250,11 @@ export class EnergySuggestions extends LitElement {
     if (!suggestions.length && !showDismissed) {
       return nothing;
     }
+
+    const visibleSuggestions =
+      !this._expanded && suggestions.length >= 6
+        ? suggestions.slice(0, 3)
+        : suggestions;
 
     return html`
       <ha-card>
@@ -286,10 +300,26 @@ export class EnergySuggestions extends LitElement {
             suggestions.length
               ? html`<div class="items-container">
                   ${repeat(
-                    suggestions,
+                    visibleSuggestions,
                     (suggestion) => suggestion.statisticId,
                     (suggestion) => this._renderSuggestion(suggestion, false)
                   )}
+                  ${
+                    visibleSuggestions.length < suggestions.length
+                      ? html`<ha-button
+                          appearance="plain"
+                          @click=${this._showMore}
+                        >
+                          ${this._i18n.localize(
+                            "ui.panel.config.energy.suggestions.show_more",
+                            {
+                              count:
+                                suggestions.length - visibleSuggestions.length,
+                            }
+                          )}
+                        </ha-button>`
+                      : nothing
+                  }
                 </div>`
               : nothing
           }
@@ -316,6 +346,10 @@ export class EnergySuggestions extends LitElement {
         </div>
       </ha-card>
     `;
+  }
+
+  private _showMore() {
+    this._expanded = true;
   }
 
   private _renderSuggestion(
