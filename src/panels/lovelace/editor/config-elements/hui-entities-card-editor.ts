@@ -18,9 +18,11 @@ import {
   type,
   union,
 } from "superstruct";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { customType } from "../../../../common/structs/is-custom-type";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-card";
 import "../../../../components/ha-form/ha-form";
 import type { SchemaUnion } from "../../../../components/ha-form/types";
@@ -224,6 +226,8 @@ export class HuiEntitiesCardEditor
 
   @state() private _subElementEditorConfig?: SubElementEditorConfig;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
   public setConfig(config: EntitiesCardConfig): void {
     const migratedConfig = migrateEntitiesCardConfig(config);
     assert(migratedConfig, cardConfigStruct);
@@ -266,7 +270,6 @@ export class HuiEntitiesCardEditor
     return html`
       <div class="card-config">
         <ha-form
-          .hass=${this.hass}
           .data=${data}
           .schema=${SCHEMA}
           .computeLabel=${this._computeLabelCallback}
@@ -314,17 +317,17 @@ export class HuiEntitiesCardEditor
     switch (schema.name) {
       case "title":
       case "theme":
-        return `${this.hass!.localize(
+        return `${this._localize(
           `ui.panel.lovelace.editor.card.generic.${schema.name}`
-        )} (${this.hass!.localize(
+        )} (${this._localize(
           "ui.panel.lovelace.editor.card.config.optional"
         )})`;
       case "show_header_toggle":
-        return this.hass!.localize(
+        return this._localize(
           "ui.panel.lovelace.editor.card.entities.show_header_toggle"
         );
       default:
-        return this.hass!.localize(
+        return this._localize(
           `ui.panel.lovelace.editor.card.generic.${schema.name}`
         );
     }
@@ -332,7 +335,7 @@ export class HuiEntitiesCardEditor
 
   private _valueChanged(ev: CustomEvent): void {
     ev.stopPropagation();
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return;
     }
 
@@ -374,7 +377,7 @@ export class HuiEntitiesCardEditor
 
   private _handleSubElementChanged(ev: CustomEvent): void {
     ev.stopPropagation();
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return;
     }
 
