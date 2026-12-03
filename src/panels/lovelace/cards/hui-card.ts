@@ -338,6 +338,8 @@ export class HuiCard extends ConditionalListenerMixin<LovelaceCardConfig>(
   private _setElementVisibility(visible: boolean) {
     if (!this._element) return;
 
+    const shown = visible && this.hidden;
+
     if (this.hidden !== !visible) {
       this.style.setProperty("display", visible ? "" : "none");
       this.toggleAttribute("hidden", !visible);
@@ -347,6 +349,9 @@ export class HuiCard extends ConditionalListenerMixin<LovelaceCardConfig>(
     if (this._element.connectedWhileHidden === true) {
       if (!this._element.parentElement) {
         this._overlay.appendChild(this._element);
+      } else if (shown) {
+        // It had no size while hidden, so its size is remembered now
+        this._overlay.refresh();
       }
     } else if (!visible && this._element.parentElement) {
       this._overlay.removeChild(this._element);
