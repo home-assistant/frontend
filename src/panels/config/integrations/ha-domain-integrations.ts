@@ -2,15 +2,14 @@ import "@home-assistant/webawesome/dist/components/divider/divider";
 import { mdiPlus } from "@mdi/js";
 import type { TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, queryAll } from "lit/decorators";
+import { customElement, property, queryAll, state } from "lit/decorators";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import type { HASSDomCurrentTargetEvent } from "../../../common/dom/fire_event";
 import { fireEvent } from "../../../common/dom/fire_event";
+import { consume } from "../../../common/decorators/consume";
+import { transform } from "../../../common/decorators/transform";
 import { getShadowRootHost } from "../../../common/dom/get-shadow-root-host";
-import {
-  PROTOCOL_INTEGRATIONS,
-  protocolIntegrationPicked,
-} from "../../../common/integrations/protocolIntegrationPicked";
+import { PROTOCOL_INTEGRATIONS } from "../../../common/integrations/protocolIntegrationPicked";
 import { navigate } from "../../../common/navigate";
 import { caseInsensitiveStringCompare } from "../../../common/string/compare";
 import "../../../components/ha-button";
@@ -20,6 +19,13 @@ import "../../../components/item/ha-list-item-button";
 import type { HaListItemButton } from "../../../components/item/ha-list-item-button";
 import "../../../components/list/ha-list-base";
 import { localizeConfigFlowTitle } from "../../../data/config_flow";
+import {
+  apiContext,
+  brandsAccessTokenContext,
+  configContext,
+  internationalizationContext,
+  uiContext,
+} from "../../../data/context";
 import type { DataEntryFlowProgress } from "../../../data/data_entry_flow";
 import {
   domainToName,
@@ -29,7 +35,12 @@ import type { Brand, Brands, Integration } from "../../../data/integrations";
 import { findIntegration } from "../../../data/integrations";
 import { showConfigFlowDialog } from "../../../dialogs/config-flow/show-dialog-config-flow";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
+import type {
+  HomeAssistantApi,
+  HomeAssistantConfig,
+  HomeAssistantInternationalization,
+  HomeAssistantUI,
+} from "../../../types";
 import { brandsUrl } from "../../../util/brands-url";
 import "./ha-integration-list-item";
 import { showYamlIntegrationDialog } from "./show-add-integration-dialog";
@@ -38,7 +49,37 @@ export const standardToDomain = { zigbee: "zha", zwave: "zwave_js" } as const;
 
 @customElement("ha-domain-integrations")
 export class HaDomainIntegrations extends LitElement {
-  public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HomeAssistantConfig["config"]>({
+    transformer: ({ config }) => config,
+  })
+  private _hassConfig!: HomeAssistantConfig["config"];
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, string>({
+    transformer: ({ auth }) => auth.data.hassUrl,
+  })
+  private _hassUrl!: string;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, boolean | undefined>({
+    transformer: ({ themes }) => themes?.darkMode,
+  })
+  private _darkMode?: boolean;
+
+  @state()
+  @consume({ context: brandsAccessTokenContext, subscribe: true })
+  // @ts-ignore re-render trigger only, its value is never read
+  private _brandsAccessToken?: string;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @property() public domain!: string;
 
@@ -74,7 +115,7 @@ export class HaDomainIntegrations extends LitElement {
         ${
           this.flowsInProgress?.length
             ? html`<h3>
-                  ${this.hass.localize("ui.panel.config.integrations.discovered")}
+                  ${this._i18n.localize("ui.panel.config.integrations.discovered")}
                 </h3>
                 ${
                   this.groupFlows
@@ -87,7 +128,7 @@ export class HaDomainIntegrations extends LitElement {
                   "integrations" in this.integration &&
                   this.integration.integrations
                     ? html`<h3>
-                        ${this.hass.localize(
+                        ${this._i18n.localize(
                           "ui.panel.config.integrations.available_integrations"
                         )}
                       </h3>`
@@ -118,15 +159,15 @@ export class HaDomainIntegrations extends LitElement {
                         {
                           domain,
                           type: "icon",
-                          darkOptimized: this.hass.themes?.darkMode,
+                          darkOptimized: this._darkMode,
                         },
-                        this.hass.auth.data.hassUrl
+                        this._hassUrl
                       )}
                       crossorigin="anonymous"
                       referrerpolicy="no-referrer"
                     />
                     <span slot="headline"
-                      >${this.hass.localize(
+                      >${this._i18n.localize(
                         `ui.panel.config.integrations.add_${domain}_device`
                       )}</span
                     >
@@ -149,9 +190,9 @@ export class HaDomainIntegrations extends LitElement {
                     return 0;
                   }
                   return caseInsensitiveStringCompare(
-                    a[1].name || domainToName(this.hass.localize, a[0]),
-                    b[1].name || domainToName(this.hass.localize, b[0]),
-                    this.hass.locale.language
+                    a[1].name || domainToName(this._i18n.localize, a[0]),
+                    b[1].name || domainToName(this._i18n.localize, b[0]),
+                    this._i18n.locale.language
                   );
                 })
                 .map(
@@ -161,7 +202,8 @@ export class HaDomainIntegrations extends LitElement {
                       .integration=${{
                         ...val,
                         domain: dom,
-                        name: val.name || domainToName(this.hass.localize, dom),
+                        name:
+                          val.name || domainToName(this._i18n.localize, dom),
                         is_built_in: val.is_built_in !== false,
                         cloud: val.iot_class?.startsWith("cloud_"),
                       }}
@@ -186,15 +228,15 @@ export class HaDomainIntegrations extends LitElement {
                     {
                       domain: this.domain,
                       type: "icon",
-                      darkOptimized: this.hass.themes?.darkMode,
+                      darkOptimized: this._darkMode,
                     },
-                    this.hass.auth.data.hassUrl
+                    this._hassUrl
                   )}
                   crossorigin="anonymous"
                   referrerpolicy="no-referrer"
                 />
                 <span slot="headline"
-                  >${this.hass.localize(
+                  >${this._i18n.localize(
                     `ui.panel.config.integrations.add_${
                       this.domain as (typeof PROTOCOL_INTEGRATIONS)[number]
                     }_device`
@@ -218,18 +260,18 @@ export class HaDomainIntegrations extends LitElement {
                         domain: this.domain,
                         name:
                           this.integration.name ||
-                          domainToName(this.hass.localize, this.domain),
+                          domainToName(this._i18n.localize, this.domain),
                         is_built_in: this.integration.is_built_in !== false,
                         cloud: this.integration.iot_class?.startsWith("cloud_"),
                       }}
                     >
                       <span slot="headline">
-                        ${this.hass.localize(
+                        ${this._i18n.localize(
                           "ui.panel.config.integrations.new_flow",
                           {
                             integration:
                               this.integration.name ||
-                              domainToName(this.hass.localize, this.domain),
+                              domainToName(this._i18n.localize, this.domain),
                           }
                         )}
                       </span>
@@ -242,7 +284,7 @@ export class HaDomainIntegrations extends LitElement {
                         domain: this.domain,
                         name:
                           this.integration.name ||
-                          domainToName(this.hass.localize, this.domain),
+                          domainToName(this._i18n.localize, this.domain),
                         is_built_in: this.integration.is_built_in !== false,
                         cloud: this.integration.iot_class?.startsWith("cloud_"),
                       }}
@@ -257,12 +299,12 @@ export class HaDomainIntegrations extends LitElement {
           manage && !this.boxed
             ? html`<ha-list-item-button @click=${this._manageDiscovered}>
                 <span slot="headline"
-                  >${this.hass.localize(
+                  >${this._i18n.localize(
                     "ui.panel.config.integrations.manage_discovered"
                   )}</span
                 >
                 <span slot="supporting-text"
-                  >${this.hass.localize(
+                  >${this._i18n.localize(
                     "ui.panel.config.integrations.manage_discovered_description"
                   )}</span
                 >
@@ -280,7 +322,7 @@ export class HaDomainIntegrations extends LitElement {
                   size="s"
                   @click=${this._manageDiscovered}
                 >
-                  ${this.hass.localize(
+                  ${this._i18n.localize(
                     "ui.panel.config.integrations.manage_discovered"
                   )}
                 </ha-button>
@@ -315,7 +357,7 @@ export class HaDomainIntegrations extends LitElement {
             ${this._renderIcon(domain)}
             <span slot="headline">${this._domainName(domain)}</span>
             <span slot="supporting-text"
-              >${this.hass.localize(
+              >${this._i18n.localize(
                 "ui.panel.config.integrations.discovered_devices",
                 { count: group.length }
               )}</span
@@ -332,7 +374,7 @@ export class HaDomainIntegrations extends LitElement {
     >
       ${this._renderIcon(flow.handler)}
       <span slot="headline"
-        >${localizeConfigFlowTitle(this.hass.localize, flow)}</span
+        >${localizeConfigFlowTitle(this._i18n.localize, flow)}</span
       >
       <span slot="supporting-text">${this._domainName(flow.handler)}</span>
       <ha-svg-icon slot="end" .path=${mdiPlus}></ha-svg-icon>
@@ -342,7 +384,7 @@ export class HaDomainIntegrations extends LitElement {
   private _domainName(domain: string) {
     return (
       findIntegration(this.brands, domain)?.name ||
-      domainToName(this.hass.localize, domain)
+      domainToName(this._i18n.localize, domain)
     );
   }
 
@@ -355,9 +397,9 @@ export class HaDomainIntegrations extends LitElement {
         {
           domain,
           type: "icon",
-          darkOptimized: this.hass.themes?.darkMode,
+          darkOptimized: this._darkMode,
         },
-        this.hass.auth.data.hassUrl
+        this._hassUrl
       )}
       crossorigin="anonymous"
       referrerpolicy="no-referrer"
@@ -379,7 +421,7 @@ export class HaDomainIntegrations extends LitElement {
 
     if (
       ["cloud", "google_assistant", "alexa"].includes(domain) &&
-      isComponentLoaded(this.hass.config, "cloud")
+      isComponentLoaded(this._hassConfig, "cloud")
     ) {
       navigate("/config/cloud");
       return;
@@ -412,7 +454,7 @@ export class HaDomainIntegrations extends LitElement {
       (!("integration_type" in this.integration!) &&
         !this.integration!.integrations?.[domain]?.config_flow)
     ) {
-      const manifest = await fetchIntegrationManifest(this.hass, domain);
+      const manifest = await fetchIntegrationManifest(this._api, domain);
       showYamlIntegrationDialog(this, { manifest });
       return;
     }
@@ -420,7 +462,7 @@ export class HaDomainIntegrations extends LitElement {
     showConfigFlowDialog(getShadowRootHost(this) ?? this, {
       startFlowHandler: domain,
       navigateToResult: this.navigateToResult,
-      manifest: await fetchIntegrationManifest(this.hass, domain),
+      manifest: await fetchIntegrationManifest(this._api, domain),
     });
     fireEvent(this, "close-dialog");
   }
@@ -430,7 +472,7 @@ export class HaDomainIntegrations extends LitElement {
     showConfigFlowDialog(getShadowRootHost(this) ?? this, {
       continueFlowId: flow.flow_id,
       navigateToResult: this.navigateToResult,
-      manifest: await fetchIntegrationManifest(this.hass, flow.handler),
+      manifest: await fetchIntegrationManifest(this._api, flow.handler),
     });
     fireEvent(this, "close-dialog");
   }
@@ -443,10 +485,8 @@ export class HaDomainIntegrations extends LitElement {
   private _standardPicked(
     ev: HASSDomCurrentTargetEvent<HTMLElement & { domain: string }>
   ) {
-    const domain = ev.currentTarget.domain;
-    const dialogParentElement = getShadowRootHost(this) ?? this;
-    fireEvent(this, "close-dialog");
-    protocolIntegrationPicked(dialogParentElement, this.hass, domain, {
+    fireEvent(this, "protocol-picked", {
+      domain: ev.currentTarget.domain,
       brand: this.domain,
     });
   }
@@ -568,5 +608,6 @@ declare global {
 
   interface HASSDomEvents {
     "discovered-group-picked": { domain: string };
+    "protocol-picked": { domain: string; brand?: string };
   }
 }

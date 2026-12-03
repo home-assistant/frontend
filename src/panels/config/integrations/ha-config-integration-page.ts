@@ -1602,7 +1602,14 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
   }
 
   private _addDevice() {
-    protocolIntegrationPicked(this, this.hass, this.domain);
+    protocolIntegrationPicked(
+      this,
+      this.hass.callWS,
+      this.hass.localize,
+      this.hass.loadBackendTranslation,
+      this.hass.config,
+      this.domain
+    );
   }
 
   private async _addIntegration() {
