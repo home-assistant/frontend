@@ -8,7 +8,6 @@ import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import { mainWindow } from "../../common/dom/get_main_window";
-import { clamp } from "../../common/number/clamp";
 import { supportsFeature } from "../../common/entity/supports-feature";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import {
@@ -71,11 +70,8 @@ const MOVING_HINT_ANGLE: Record<OpeningDirection, number> = {
 
 const SKY_LAYERS = ["sky", "sky-warm", "sky-cool"];
 
-const knobCenter = (coord: number) =>
-  clamp(coord, KNOB_RADIUS + 2, VIEWBOX_SIZE - KNOB_RADIUS - 2);
-
 const knobHandle = (cx: number, cy: number, horizontal: boolean) => svg`
-  <g transform="translate(${knobCenter(cx)} ${knobCenter(cy)}) rotate(${horizontal ? 0 : 90})">
+  <g transform="translate(${cx} ${cy}) rotate(${horizontal ? 0 : 90})">
     <circle class="knob-handle" r=${KNOB_RADIUS}></circle>
     <path class="knob-chevron" d="M-2.5 -3.5 L-6 0 L-2.5 3.5 M2.5 -3.5 L6 0 L2.5 3.5"></path>
   </g>
@@ -801,6 +797,7 @@ export class HaStateControlCover extends LitElement {
         display: block;
         width: 100%;
         height: 100%;
+        overflow: visible;
       }
       .moving-hint {
         animation: drift 1.4s linear infinite;
