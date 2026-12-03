@@ -23,8 +23,8 @@ import {
 import type {
   Connection,
   HassConfig,
-  HassEntityAttributeBase,
-  HassEntityBase,
+  HassEntityStateAttributeBase,
+  HassEntityStateBase,
 } from "home-assistant-js-websocket";
 import type { SVGTemplateResult, TemplateResult } from "lit";
 import { css, html, svg } from "lit";
@@ -81,7 +81,7 @@ export const getForecastPrecipitation = (
     ? entry.precipitation_probability
     : entry.precipitation;
 
-interface WeatherEntityAttributes extends HassEntityAttributeBase {
+interface WeatherEntityAttributes extends HassEntityStateAttributeBase {
   attribution?: string;
   apparent_temperature?: number;
   cloud_coverage?: number;
@@ -108,7 +108,7 @@ export interface ForecastEvent {
   forecast: ForecastAttribute[] | null;
 }
 
-export interface WeatherEntity extends HassEntityBase {
+export interface WeatherEntity extends HassEntityStateBase {
   attributes: WeatherEntityAttributes;
 }
 
@@ -364,19 +364,25 @@ const getWeatherExtrema = (
     if (new Date(fc.datetime).getDate() !== today) {
       break;
     }
-    if (!tempHigh || fc.temperature > tempHigh) {
+    if (fc.temperature == null) {
+      continue;
+    }
+    if (tempHigh === undefined || fc.temperature > tempHigh) {
       tempHigh =
         temperatureFractionDigits === undefined
           ? fc.temperature
           : round(fc.temperature, temperatureFractionDigits);
     }
-    if (fc.templow !== undefined && (!tempLow || fc.templow < tempLow)) {
+    if (fc.templow != null && (tempLow === undefined || fc.templow < tempLow)) {
       tempLow =
         temperatureFractionDigits === undefined
           ? fc.templow
           : round(fc.templow, temperatureFractionDigits);
     }
-    if (!fc.templow && (!tempLow || fc.temperature < tempLow)) {
+    if (
+      fc.templow == null &&
+      (tempLow === undefined || fc.temperature < tempLow)
+    ) {
       tempLow =
         temperatureFractionDigits === undefined
           ? fc.temperature
@@ -384,19 +390,19 @@ const getWeatherExtrema = (
     }
   }
 
-  if (!tempLow && !tempHigh) {
+  if (tempLow === undefined && tempHigh === undefined) {
     return undefined;
   }
 
   return html`
     ${
-      tempHigh
+      tempHigh !== undefined
         ? formatEntityAttributeValue(stateObj, "temperature", tempHigh)
         : ""
     }
-    ${tempLow && tempHigh ? " / " : ""}
+    ${tempLow !== undefined && tempHigh !== undefined ? " / " : ""}
     ${
-      tempLow
+      tempLow !== undefined
         ? formatEntityAttributeValue(stateObj, "temperature", tempLow)
         : ""
     }
@@ -723,7 +729,7 @@ export const subscribeForecast = (
   });
 
 export const getSupportedForecastTypes = (
-  stateObj: HassEntityBase
+  stateObj: HassEntityStateBase
 ): ModernForecastType[] => {
   const supported: ModernForecastType[] = [];
   if (supportsFeature(stateObj, WeatherEntityFeature.FORECAST_DAILY)) {
@@ -738,7 +744,7 @@ export const getSupportedForecastTypes = (
   return supported;
 };
 
-export const getDefaultForecastType = (stateObj: HassEntityBase) => {
+export const getDefaultForecastType = (stateObj: HassEntityStateBase) => {
   if (supportsFeature(stateObj, WeatherEntityFeature.FORECAST_DAILY)) {
     return "daily";
   }

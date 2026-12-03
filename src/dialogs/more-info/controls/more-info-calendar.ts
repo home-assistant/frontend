@@ -1,7 +1,7 @@
 import { TZDate } from "@date-fns/tz";
 import type { CalendarOptions } from "fullcalendar";
 import { addDays, isSameDay } from "date-fns";
-import type { HassConfig, HassEntity } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property } from "lit/decorators";
@@ -32,7 +32,7 @@ const VIEWS: FullCalendarView[] = ["listWeek"];
 class MoreInfoCalendar extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
 
-  @property({ attribute: false }) public stateObj?: HassEntity;
+  @property({ attribute: false }) public stateObj?: HassEntityState;
 
   @property({ attribute: false }) public entry?: ExtEntityRegistryEntry | null;
 

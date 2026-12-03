@@ -1,4 +1,5 @@
 import { mdiGestureTap, mdiListBox, mdiTextShort } from "@mdi/js";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
@@ -13,11 +14,13 @@ import {
   optional,
   string,
 } from "superstruct";
+import { consume } from "../../../../common/decorators/consume";
 import {
   fireEvent,
   type HASSDomEvent,
 } from "../../../../common/dom/fire_event";
 import { generateEntityFilter } from "../../../../common/entity/entity_filter";
+import { getEntityIds } from "../../../../common/entity/get_entity_ids";
 import { caseInsensitiveStringCompare } from "../../../../common/string/compare";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
@@ -25,9 +28,18 @@ import type {
   HaFormSchema,
   SchemaUnion,
 } from "../../../../components/ha-form/types";
+import {
+  internationalizationContext,
+  registriesContext,
+  statesContext,
+} from "../../../../data/context";
 import type { SelectOption } from "../../../../data/selector";
 import { SENSOR_NUMERIC_DEVICE_CLASSES } from "../../../../data/sensor_entity_constants";
-import type { HomeAssistant } from "../../../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantInternationalization,
+  HomeAssistantRegistries,
+} from "../../../../types";
 import type {
   LovelaceCardFeatureConfig,
   LovelaceCardFeatureContext,
@@ -45,6 +57,10 @@ import { baseLovelaceCardConfig } from "../structs/base-card-struct";
 import type { EditDetailElementEvent, EditSubElementEvent } from "../types";
 import { configElementStyle } from "./config-elements-style";
 import { getSupportedFeaturesType } from "./hui-card-features-editor";
+
+// Device classes rarely change, so refresh only when entity ids change
+const ignoreStatesArg = (newArgs: unknown[], lastArgs: unknown[]) =>
+  newArgs.every((arg, i) => i === 0 || arg === lastArgs[i]);
 
 const cardConfigStruct = assign(
   baseLovelaceCardConfig,
@@ -78,6 +94,18 @@ export class HuiAreaCardEditor
   @state() private _config?: AreaCardConfig;
 
   @state() private _featureContext: AreaCardFeatureContext = {};
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  private _states?: HassEntityStates;
+
+  @state()
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries?: HomeAssistantRegistries;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
 
   private _schema = memoizeOne(
     (
@@ -229,6 +257,9 @@ export class HuiAreaCardEditor
 
   private _binaryClassesForArea = memoizeOne(
     (
+      states: HassEntityStates,
+      _entityIds: string[],
+      registries: HomeAssistantRegistries,
       area: string | undefined,
       excludeEntities: string[] | undefined
     ): string[] => {
@@ -237,11 +268,11 @@ export class HuiAreaCardEditor
       }
 
       const binarySensorFilter = generateEntityFilter(
-        this.hass!.states,
-        this.hass!.entities,
-        this.hass!.devices,
-        this.hass!.areas,
-        this.hass!.floors,
+        states,
+        registries.entities,
+        registries.devices,
+        registries.areas,
+        registries.floors,
         {
           domain: "binary_sensor",
           area,
@@ -249,19 +280,23 @@ export class HuiAreaCardEditor
         }
       );
 
-      const classes = Object.keys(this.hass!.entities)
+      const classes = Object.keys(registries.entities)
         .filter(
           (id) => binarySensorFilter(id) && !excludeEntities?.includes(id)
         )
-        .map((id) => this.hass!.states[id]?.attributes.device_class)
+        .map((id) => states[id]?.attributes.device_class)
         .filter((c): c is string => Boolean(c));
 
       return [...new Set(classes)];
-    }
+    },
+    ignoreStatesArg
   );
 
   private _sensorClassesForArea = memoizeOne(
     (
+      states: HassEntityStates,
+      _entityIds: string[],
+      registries: HomeAssistantRegistries,
       area: string | undefined,
       excludeEntities: string[] | undefined,
       numericDeviceClasses: string[] | undefined
@@ -271,11 +306,11 @@ export class HuiAreaCardEditor
       }
 
       const sensorFilter = generateEntityFilter(
-        this.hass!.states,
-        this.hass!.entities,
-        this.hass!.devices,
-        this.hass!.areas,
-        this.hass!.floors,
+        states,
+        registries.entities,
+        registries.devices,
+        registries.areas,
+        registries.floors,
         {
           domain: "sensor",
           area,
@@ -284,26 +319,51 @@ export class HuiAreaCardEditor
         }
       );
 
-      const classes = Object.keys(this.hass!.entities)
+      const classes = Object.keys(registries.entities)
         .filter((id) => sensorFilter(id) && !excludeEntities?.includes(id))
-        .map((id) => this.hass!.states[id]?.attributes.device_class)
+        .map((id) => states[id]?.attributes.device_class)
         .filter((c): c is string => Boolean(c));
 
       return [...new Set(classes)];
-    }
+    },
+    ignoreStatesArg
   );
 
   private _buildBinaryOptions = memoizeOne(
-    (possibleClasses: string[], currentClasses: string[]): SelectOption[] =>
-      this._buildOptions("binary_sensor", possibleClasses, currentClasses)
+    (
+      localize: LocalizeFunc,
+      language: string,
+      possibleClasses: string[],
+      currentClasses: string[]
+    ): SelectOption[] =>
+      this._buildOptions(
+        localize,
+        language,
+        "binary_sensor",
+        possibleClasses,
+        currentClasses
+      )
   );
 
   private _buildSensorOptions = memoizeOne(
-    (possibleClasses: string[], currentClasses: string[]): SelectOption[] =>
-      this._buildOptions("sensor", possibleClasses, currentClasses)
+    (
+      localize: LocalizeFunc,
+      language: string,
+      possibleClasses: string[],
+      currentClasses: string[]
+    ): SelectOption[] =>
+      this._buildOptions(
+        localize,
+        language,
+        "sensor",
+        possibleClasses,
+        currentClasses
+      )
   );
 
   private _buildOptions(
+    localize: LocalizeFunc,
+    language: string,
     domain: "sensor" | "binary_sensor",
     possibleClasses: string[],
     currentClasses: string[]
@@ -314,18 +374,14 @@ export class HuiAreaCardEditor
           domain === "sensor"
             ? ` (${
                 SUM_DEVICE_CLASSES.includes(deviceClass)
-                  ? this.hass!.localize(
-                      "ui.panel.lovelace.editor.card.area.sum"
-                    )
-                  : this.hass!.localize(
-                      "ui.panel.lovelace.editor.card.area.median"
-                    )
+                  ? localize("ui.panel.lovelace.editor.card.area.sum")
+                  : localize("ui.panel.lovelace.editor.card.area.median")
               })`
             : "";
         return {
           value: deviceClass,
           label: `${
-            this.hass!.localize(
+            localize(
               `component.${domain}.entity_component.${deviceClass}.name`
             ) || deviceClass
           }${labelSuffix}`,
@@ -333,7 +389,7 @@ export class HuiAreaCardEditor
       }
     );
     options.sort((a, b) =>
-      caseInsensitiveStringCompare(a.label, b.label, this.hass!.locale.language)
+      caseInsensitiveStringCompare(a.label, b.label, language)
     );
 
     return options;
@@ -392,24 +448,44 @@ export class HuiAreaCardEditor
   );
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (
+      !this.hass ||
+      !this._config ||
+      !this._states ||
+      !this._registries?.entities ||
+      !this._registries.devices ||
+      !this._registries.areas ||
+      !this._registries.floors
+    ) {
       return nothing;
     }
 
+    const { localize, locale } = this._i18n;
+
     const possibleBinaryClasses = this._binaryClassesForArea(
+      this._states,
+      getEntityIds(this._states),
+      this._registries,
       this._config.area,
       this._config.exclude_entities
     );
     const possibleSensorClasses = this._sensorClassesForArea(
+      this._states,
+      getEntityIds(this._states),
+      this._registries,
       this._config.area,
       this._config.exclude_entities,
       SENSOR_NUMERIC_DEVICE_CLASSES
     );
     const binarySelectOptions = this._buildBinaryOptions(
+      localize,
+      locale.language,
       possibleBinaryClasses,
       this._config.alert_classes || DEVICE_CLASSES.binary_sensor
     );
     const sensorSelectOptions = this._buildSensorOptions(
+      localize,
+      locale.language,
       possibleSensorClasses,
       this._config.sensor_classes || DEVICE_CLASSES.sensor
     );
@@ -419,7 +495,7 @@ export class HuiAreaCardEditor
       (this._config.show_camera ? "camera" : "picture");
 
     const schema = this._schema(
-      this.hass.localize,
+      localize,
       displayType,
       binarySelectOptions,
       sensorSelectOptions
@@ -427,10 +503,7 @@ export class HuiAreaCardEditor
 
     const vertical = this._config.vertical && displayType === "compact";
 
-    const featuresSchema = this._featuresSchema(
-      this.hass.localize,
-      Boolean(vertical)
-    );
+    const featuresSchema = this._featuresSchema(localize, Boolean(vertical));
 
     const data = {
       camera_view: "auto",
@@ -470,9 +543,7 @@ export class HuiAreaCardEditor
       <ha-expansion-panel outlined>
         <ha-svg-icon slot="leading-icon" .path=${mdiListBox}></ha-svg-icon>
         <h3 slot="header">
-          ${this.hass!.localize(
-            "ui.panel.lovelace.editor.card.generic.features"
-          )}
+          ${localize("ui.panel.lovelace.editor.card.generic.features")}
         </h3>
         <div class="content">
           ${
@@ -480,7 +551,6 @@ export class HuiAreaCardEditor
               ? html`
                   <ha-form
                     class="features-form"
-                    .hass=${this.hass}
                     .data=${data}
                     .schema=${featuresSchema}
                     .computeLabel=${this._computeLabelCallback}
@@ -540,7 +610,7 @@ export class HuiAreaCardEditor
 
   private _featuresChanged(ev: CustomEvent) {
     ev.stopPropagation();
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return;
     }
 
@@ -589,7 +659,7 @@ export class HuiAreaCardEditor
     switch (schema.name) {
       case "alert_classes":
         if (this._config?.display_type === "compact") {
-          return this.hass!.localize(
+          return this._i18n.localize(
             `ui.panel.lovelace.editor.card.area.alert_classes_helper`
           );
         }
@@ -606,25 +676,25 @@ export class HuiAreaCardEditor
   ) => {
     switch (schema.name) {
       case "area":
-        return this.hass!.localize("ui.panel.lovelace.editor.card.area.name");
+        return this._i18n.localize("ui.panel.lovelace.editor.card.area.name");
       case "name":
       case "camera_view":
       case "content":
       case "interactions":
       case "tap_action":
-        return this.hass!.localize(
+        return this._i18n.localize(
           `ui.panel.lovelace.editor.card.generic.${schema.name}`
         );
       case "image_tap_action":
-        return this.hass!.localize(
+        return this._i18n.localize(
           `ui.panel.lovelace.editor.card.area.${schema.name}`
         );
       case "features_position":
-        return this.hass!.localize(
+        return this._i18n.localize(
           `ui.panel.lovelace.editor.card.tile.${schema.name}`
         );
     }
-    return this.hass!.localize(
+    return this._i18n.localize(
       `ui.panel.lovelace.editor.card.area.${schema.name}`
     );
   };

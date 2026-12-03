@@ -11,7 +11,6 @@ import {
   FilterPanelController,
   filterPanelStyles,
 } from "../common/controllers/filter-panel-controller";
-import { consumeLocalize } from "../common/decorators/consume-context-entry";
 import { arrayWith, arrayWithout } from "../common/array/array-with";
 import type {
   HASSDomCurrentTargetEvent,
@@ -20,8 +19,12 @@ import type {
 import { fireEvent } from "../common/dom/fire_event";
 import { navigate } from "../common/navigate";
 import { stringCompare } from "../common/string/compare";
-import type { LocalizeFunc } from "../common/translations/localize";
 import { internationalizationContext, labelsContext } from "../data/context";
+import type { ListFilterValue } from "../data/data_table_filters";
+import {
+  listFilterEventValue,
+  listFilterValue,
+} from "../data/data_table_filters";
 import type { LabelRegistryEntry } from "../data/label/label_registry";
 import "./ha-expansion-panel";
 import "./ha-icon";
@@ -38,15 +41,12 @@ import type { HaListSelectable } from "./list/ha-list-selectable";
 
 @customElement("ha-filter-labels")
 export class HaFilterLabels extends LitElement {
-  @property({ attribute: false }) public value?: string[];
+  // A plain list of label ids is still accepted from stored filters
+  @property({ attribute: false }) public value?: ListFilterValue | string[];
 
   @property({ type: Boolean }) public narrow = false;
 
   @property({ type: Boolean, reflect: true }) public expanded = false;
-
-  @state()
-  @consumeLocalize()
-  private _localize!: LocalizeFunc;
 
   @consume({ context: internationalizationContext, subscribe: true })
   @state()
@@ -80,7 +80,15 @@ export class HaFilterLabels extends LitElement {
         )
   );
 
+  // The id of the No label option, which can't be a label id
+  private static readonly _noneId = "__none__";
+
   protected render() {
+    const value = listFilterValue(this.value);
+    const count = (value?.ids?.length || 0) + (value?.none ? 1 : 0);
+    const noLabel = this._i18n.localize(
+      "ui.components.subpage-data-table.no_label"
+    );
     return html`
       <ha-expansion-panel
         left-chevron
@@ -88,12 +96,15 @@ export class HaFilterLabels extends LitElement {
         @expanded-changed=${this._expandedChanged}
       >
         <div slot="header" class="header">
-          ${this._localize("ui.panel.config.labels.caption")}
+          ${this._i18n.localize("ui.panel.config.labels.caption")}
           ${
-            this.value?.length
-              ? html`<div class="badge">${this.value?.length}</div>
+            count
+              ? html`<div class="badge">${count}</div>
                   <ha-icon-button
                     .path=${mdiFilterVariantRemove}
+                    .label=${this._i18n.localize(
+                      "ui.components.subpage-data-table.clear_filter"
+                    )}
                     @click=${this._clearFilter}
                   ></ha-icon-button>`
               : nothing
@@ -111,10 +122,22 @@ export class HaFilterLabels extends LitElement {
               </ha-input-search>
               <ha-list-selectable
                 multi
-                aria-label=${this._localize("ui.panel.config.labels.caption")}
+                aria-label=${this._i18n.localize("ui.panel.config.labels.caption")}
                 @ha-list-item-selected=${this._handleItemToggled}
                 @ha-list-item-deselected=${this._handleItemToggled}
               >
+                ${
+                  !this._filter || noLabel.toLowerCase().includes(this._filter)
+                    ? html`<ha-list-item-option
+                        appearance="checkbox"
+                        selection-position="end"
+                        .value=${HaFilterLabels._noneId}
+                        .selected=${value?.none ?? false}
+                      >
+                        <span slot="headline">${noLabel}</span>
+                      </ha-list-item-option>`
+                    : nothing
+                }
                 ${repeat(
                   this._filteredLabels(
                     this._labels || [],
@@ -127,7 +150,7 @@ export class HaFilterLabels extends LitElement {
                       appearance="checkbox"
                       selection-position="end"
                       .value=${label.label_id}
-                      .selected=${this.value?.includes(label.label_id) ?? false}
+                      .selected=${value?.ids?.includes(label.label_id) ?? false}
                     >
                       <ha-label
                         slot="headline"
@@ -151,7 +174,7 @@ export class HaFilterLabels extends LitElement {
                 <ha-list-item-button @click=${this._manageLabels}>
                   <ha-svg-icon slot="start" .path=${mdiCog}></ha-svg-icon>
                   <span slot="headline"
-                    >${this._localize("ui.panel.config.labels.manage_labels")}</span
+                    >${this._i18n.localize("ui.panel.config.labels.manage_labels")}</span
                   >
                 </ha-list-item-button>
               </ha-list-base>
@@ -184,13 +207,25 @@ export class HaFilterLabels extends LitElement {
       return;
     }
 
-    this.value =
-      ev.type === "ha-list-item-selected"
-        ? arrayWith(this.value, labelId)
-        : arrayWithout(this.value, labelId);
+    const selected = ev.type === "ha-list-item-selected";
+    const value = listFilterValue(this.value) ?? {};
 
+    this._setValue(
+      labelId === HaFilterLabels._noneId
+        ? { ...value, none: selected }
+        : {
+            ...value,
+            ids: selected
+              ? arrayWith(value.ids, labelId)
+              : arrayWithout(value.ids, labelId),
+          }
+    );
+  }
+
+  private _setValue(value: ListFilterValue) {
+    this.value = value;
     fireEvent(this, "data-table-filter-changed", {
-      value: this.value.length ? this.value : undefined,
+      value: listFilterEventValue(value),
       items: undefined,
     });
   }

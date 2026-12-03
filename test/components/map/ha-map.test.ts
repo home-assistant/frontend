@@ -1,4 +1,4 @@
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { computeEntityNameDisplayWithoutContext } from "../../../src/common/entity/compute_entity_name_display";
 import "../../../src/components/map/ha-map";
@@ -48,7 +48,7 @@ const STATES = {
     last_changed: "2026-01-01T00:00:00Z",
     last_updated: "2026-01-01T00:00:00Z",
   },
-} as unknown as HassEntities;
+} as unknown as HassEntityStates;
 
 const tracker = (
   id: string,
@@ -85,7 +85,7 @@ const leafletMap = (el: HaMap) => (el as any)._engine?.leafletMap;
 const createMap = async (
   options: {
     clusterMarkers?: boolean;
-    states?: HassEntities;
+    states?: HassEntityStates;
     entities?: string[];
     fitZones?: boolean;
   } = {}
@@ -130,11 +130,18 @@ describe("ha-map", () => {
   beforeEach(() => {
     resizeCallbacks.length = 0;
     vi.stubGlobal("ResizeObserver", MockResizeObserver);
+    // jsdom has no Web Animations API, which markercluster animates with.
+    // getAnimations is left out, like on Chrome 67-83: the Leaflet engine adds
+    // its own fallback.
+    Element.prototype.animate = vi.fn();
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
   });
 
   afterEach(() => {
     document.body.innerHTML = "";
     vi.unstubAllGlobals();
+    Reflect.deleteProperty(Element.prototype, "getAnimations");
+    Reflect.deleteProperty(Element.prototype, "animate");
   });
 
   it("fits the map to its entities once the container is laid out", async () => {
@@ -171,7 +178,7 @@ describe("ha-map", () => {
           last_changed: "2026-01-01T00:00:00Z",
           last_updated: "2026-01-01T00:00:00Z",
         },
-      } as unknown as HassEntities,
+      } as unknown as HassEntityStates,
       entities: ["zone.work"],
     });
     setMapSize(el, 800, 500);
@@ -198,7 +205,7 @@ describe("ha-map", () => {
           53,
           158.65
         ),
-      } as unknown as HassEntities,
+      } as unknown as HassEntityStates,
       entities: ["device_tracker.nome", "device_tracker.kamchatka"],
     });
     setMapSize(el, 800, 500);
@@ -260,7 +267,7 @@ describe("ha-map", () => {
         states: {
           "zone.west": zone("zone.west", 89, -80, 96000),
           "zone.east": zone("zone.east", 89, 80, 96000),
-        } as unknown as HassEntities,
+        } as unknown as HassEntityStates,
         entities: ["zone.west", "zone.east"],
       });
       const fitted = spyFit(el);
@@ -298,7 +305,7 @@ describe("ha-map", () => {
         states: {
           "zone.seam": zone("zone.seam", 0, 179.9, 100000),
           "device_tracker.seam": tracker("device_tracker.seam", 0, -179.9),
-        } as unknown as HassEntities,
+        } as unknown as HassEntityStates,
         entities: ["zone.seam", "device_tracker.seam"],
         fitZones: true,
       });
@@ -356,7 +363,7 @@ describe("ha-map", () => {
           longitude: 4.8902,
         },
       },
-    } as unknown as HassEntities;
+    } as unknown as HassEntityStates;
 
     const withSize = async (create: () => Promise<HaMap>) => {
       const originalWidth = Object.getOwnPropertyDescriptor(
@@ -541,6 +548,10 @@ describe("ha-map", () => {
       map.setZoom(12, { animate: false });
       const shownAgain = await settledBubble(el, zoomedIn);
       expect(shownAgain.querySelectorAll("ha-entity-marker")).toHaveLength(2);
+
+      // Without a native getAnimations, clusters must not start animations
+      // that a later zoom couldn't cancel
+      expect(Element.prototype.animate).not.toHaveBeenCalled();
     });
   });
 });

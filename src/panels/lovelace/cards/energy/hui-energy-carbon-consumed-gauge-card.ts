@@ -1,5 +1,5 @@
 import { mdiInformationOutline } from "@mdi/js";
-import type { HassConfig, HassEntity } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
@@ -58,7 +58,7 @@ class HuiEnergyCarbonGaugeCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_data", "co2SignalEntity"] })
-  private _co2State?: HassEntity;
+  private _co2State?: HassEntityState;
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
@@ -159,7 +159,11 @@ class HuiEnergyCarbonGaugeCard extends LitElement implements LovelaceCard {
                   id="info"
                   .path=${mdiInformationOutline}
                 ></ha-svg-icon>
-                <ha-tooltip for="info" placement="left">
+                <ha-tooltip
+                  trigger="hover focus click"
+                  for="info"
+                  placement="left"
+                >
                   ${this._i18n.localize(
                     "ui.panel.lovelace.cards.energy.carbon_consumed_gauge.card_indicates_energy_used"
                   )}

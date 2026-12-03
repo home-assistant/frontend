@@ -466,6 +466,9 @@ const createRspackConfig = ({
           ),
         }),
         ...componentsSourceAliases,
+        // elkjs isn't installed (see pnpm-workspace.yaml), so Mermaid's ELK
+        // layout chunk gets an empty module
+        "elkjs/lib/elk.bundled.js": false,
         "lit/static-html$": "lit/static-html.js",
         "lit/decorators$": "lit/decorators.js",
         "lit/directive$": "lit/directive.js",
@@ -508,12 +511,8 @@ const createRspackConfig = ({
           "@formatjs/intl-locale/should-polyfill.js",
         "@formatjs/intl-locale/polyfill-force":
           "@formatjs/intl-locale/polyfill-force.js",
-        "@formatjs/intl-numberformat/should-polyfill":
-          "@formatjs/intl-numberformat/should-polyfill.js",
         "@formatjs/intl-numberformat/polyfill-force":
           "@formatjs/intl-numberformat/polyfill-force.js",
-        "@formatjs/intl-pluralrules/should-polyfill":
-          "@formatjs/intl-pluralrules/should-polyfill.js",
         "@formatjs/intl-pluralrules/polyfill-force":
           "@formatjs/intl-pluralrules/polyfill-force.js",
         "@formatjs/intl-relativetimeformat/should-polyfill":

@@ -2,6 +2,7 @@ import "@home-assistant/webawesome/dist/components/divider/divider";
 import {
   mdiAlertCircle,
   mdiCancel,
+  mdiCheckCircle,
   mdiDelete,
   mdiDotsVertical,
   mdiEye,
@@ -74,6 +75,7 @@ import "../../../components/ha-filter-floor-areas";
 import "../../../components/ha-filter-integrations";
 import "../../../components/ha-filter-labels";
 import "../../../components/ha-filter-states";
+import type { FilterStateOption } from "../../../components/ha-filter-states";
 import "../../../components/ha-filter-voice-assistants";
 import "../../../components/ha-icon";
 import "../../../components/ha-icon-button";
@@ -87,6 +89,11 @@ import { fullEntitiesContext, labelsContext } from "../../../data/context";
 import type {
   DataTableFiltersItems,
   DataTableFiltersValues,
+} from "../../../data/data_table_filters";
+import {
+  countActiveFilters,
+  hasFilterSelection,
+  matchesListFilter,
 } from "../../../data/data_table_filters";
 import { computeDeviceClassName } from "../../../data/entity/device_class";
 import { UNAVAILABLE } from "../../../data/entity/entity";
@@ -317,38 +324,48 @@ export class HaConfigEntities extends LitElement {
     );
   }
 
-  private _states = memoize((localize: LocalizeFunc) => [
+  // The icons of the options match the ones of the status column and of the
+  // actions for the selected entities
+  private _states = memoize((localize: LocalizeFunc): FilterStateOption[] => [
     {
       value: "available",
       label: localize("ui.panel.config.entities.picker.status.available"),
+      iconPath: mdiCheckCircle,
     },
     {
       value: "unavailable",
       label: localize("ui.panel.config.entities.picker.status.unavailable"),
+      iconPath: mdiAlertCircle,
     },
     {
       value: "enabled",
       label: localize("ui.panel.config.entities.picker.status.enabled"),
+      iconPath: mdiToggleSwitch,
     },
     {
       value: "disabled",
       label: localize("ui.panel.config.entities.picker.status.disabled"),
+      iconPath: mdiToggleSwitchOffOutline,
     },
     {
       value: "visible",
       label: localize("ui.panel.config.entities.picker.status.visible"),
+      iconPath: mdiEye,
     },
     {
       value: "hidden",
       label: localize("ui.panel.config.entities.picker.status.hidden"),
+      iconPath: mdiEyeOff,
     },
     {
       value: "readonly",
       label: localize("ui.panel.config.entities.picker.status.unmanageable"),
+      iconPath: mdiPencilOff,
     },
     {
       value: "restored",
       label: localize("ui.panel.config.entities.picker.status.not_provided"),
+      iconPath: mdiRestoreAlert,
     },
   ]);
 
@@ -657,13 +674,16 @@ export class HaConfigEntities extends LitElement {
           filter!.forEach((domain) => filteredDomains.add(domain));
         } else if (
           key === "ha-filter-device-classes" &&
-          Array.isArray(filter) &&
-          filter.length
+          hasFilterSelection(filter)
         ) {
-          filteredEntities = filteredEntities.filter((entry) => {
-            const deviceClass = this._getDeviceClass(entry);
-            return deviceClass != null && filter.includes(deviceClass);
-          });
+          // The device class comes from the state, so an entity without
+          // one, like a disabled entity, has an unknown class rather than
+          // none, and matches neither
+          filteredEntities = filteredEntities.filter(
+            (entry) =>
+              entry.entity_id in this.hass.states &&
+              matchesListFilter(filter, [this._getDeviceClass(entry)])
+          );
         } else if (
           key === "ha-filter-domains" &&
           Array.isArray(filter) &&
@@ -672,23 +692,23 @@ export class HaConfigEntities extends LitElement {
           filteredEntities = filteredEntities.filter((entity) =>
             (filter as string[]).includes(computeDomain(entity.entity_id))
           );
-        } else if (
-          key === "ha-filter-labels" &&
-          Array.isArray(filter) &&
-          filter.length
-        ) {
+        } else if (key === "ha-filter-labels" && hasFilterSelection(filter)) {
           filteredEntities = filteredEntities.filter((entity) =>
-            entity.labels.some((lbl) => (filter as string[]).includes(lbl))
+            matchesListFilter(filter, entity.labels)
           );
         } else if (
           key === "ha-filter-voice-assistants" &&
-          Array.isArray(filter) &&
-          filter.length
+          hasFilterSelection(filter)
         ) {
-          filteredEntities = filteredEntities.filter((entity) =>
-            getVoiceAssistantIds(exposedEntities, entity.entity_id).some((va) =>
-              (filter as string[]).includes(va)
-            )
+          // Until the exposure settings load, nothing is known to be
+          // exposed or not, so nothing matches
+          filteredEntities = filteredEntities.filter(
+            (entity) =>
+              !!exposedEntities &&
+              matchesListFilter(
+                filter,
+                getVoiceAssistantIds(exposedEntities, entity.entity_id)
+              )
           );
         }
       });
@@ -714,11 +734,14 @@ export class HaConfigEntities extends LitElement {
         const hidden = !!entry.hidden_by;
         const disabled = !!entry.disabled_by;
         const readonly = entry.readonly;
-        const available = entity?.state && entity.state !== UNAVAILABLE;
+        // Entities without a state (disabled ones) count as unavailable too,
+        // so the Available and Unavailable filters are exact opposites. An
+        // empty state, like that of a cleared text helper, is a valid one.
+        const available = !!entity && entity.state !== UNAVAILABLE;
 
         if (!(
           (showAvailable && available) ||
-          (showUnavailable && unavailable) ||
+          (showUnavailable && !available) ||
           (showRestored && restored) ||
           (showVisible && !hidden) ||
           (showHidden && hidden) ||
@@ -784,9 +807,9 @@ export class HaConfigEntities extends LitElement {
                         "ui.panel.config.entities.picker.status.available"
                       ),
           label_entries: labelsEntries,
-          available: unavailable
-            ? localize("ui.panel.config.entities.picker.status.unavailable")
-            : localize("ui.panel.config.entities.picker.status.available"),
+          available: available
+            ? localize("ui.panel.config.entities.picker.status.available")
+            : localize("ui.panel.config.entities.picker.status.unavailable"),
           enabled: disabled
             ? localize("ui.panel.config.entities.picker.status.disabled")
             : localize("ui.panel.config.entities.picker.status.enabled"),
@@ -814,12 +837,10 @@ export class HaConfigEntities extends LitElement {
           .slot=${slot}
           .value=${`label_${label.label_id}`}
           .action=${selected ? "remove" : "add"}
+          type="checkbox"
+          .checked=${selected}
+          .indeterminate=${partial}
         >
-          <ha-checkbox
-            slot="icon"
-            .checked=${selected}
-            .indeterminate=${partial}
-          ></ha-checkbox>
           <ha-label
             .color=${label.color}
             .description=${label.description}
@@ -883,16 +904,7 @@ export class HaConfigEntities extends LitElement {
           { number: filteredEntities.length }
         )}
         has-filters
-        .filters=${
-          Object.values(this._filters).filter((filter) =>
-            Array.isArray(filter)
-              ? filter.length
-              : filter &&
-                Object.values(filter).some((val) =>
-                  Array.isArray(val) ? val.length : val
-                )
-          ).length
-        }
+        .filters=${countActiveFilters(Object.values(this._filters))}
         selectable
         .selected=${this._selected.length}
         .initialGroupColumn=${this._tableSettings.grouping}
@@ -1270,7 +1282,8 @@ export class HaConfigEntities extends LitElement {
     } catch (err) {
       // eslint-disable-next-line no-console
       console.error("Failed to fetch exposed entities", err);
-      this._exposedEntities = {};
+      // Unknown rather than empty, so "No voice assistant" doesn't match
+      this._exposedEntities = undefined;
     }
   };
 
@@ -1673,9 +1686,17 @@ ${rejected
         [...filteredDomains][0]
       )
     ) {
-      protocolIntegrationPicked(this, this.hass, [...filteredDomains][0], {
-        config_entry: filteredConfigEntry?.entry_id,
-      });
+      protocolIntegrationPicked(
+        this,
+        this.hass.callWS,
+        this.hass.localize,
+        this.hass.loadBackendTranslation,
+        this.hass.config,
+        [...filteredDomains][0],
+        {
+          config_entry: filteredConfigEntry?.entry_id,
+        }
+      );
       return;
     }
 

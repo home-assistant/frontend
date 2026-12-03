@@ -1,14 +1,24 @@
-import type { PropertyValues } from "lit";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import { LitElement, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
+import type { LocalizeFunc } from "../../../common/translations/localize";
+import { configContext, formattersContext } from "../../../data/context";
 import { UNAVAILABLE, UNKNOWN } from "../../../data/entity/entity";
 import {
   SENSOR_DEVICE_CLASS_UPTIME,
   SENSOR_TIMESTAMP_DEVICE_CLASSES,
 } from "../../../data/sensor";
-import type { HomeAssistant } from "../../../types";
+import type {
+  HomeAssistantConfig,
+  HomeAssistantFormatters,
+} from "../../../types";
 import type { EntitiesCardEntityConfig } from "../cards/types";
-import { hasConfigOrEntityChanged } from "../common/has-changed";
 import "../components/hui-generic-entity-row";
 import "../components/hui-timestamp-display";
 import { createEntityNotFoundWarning } from "../components/hui-warning";
@@ -18,9 +28,30 @@ interface SensorEntityConfig extends EntitiesCardEntityConfig {}
 
 @customElement("hui-sensor-entity-row")
 class HuiSensorEntityRow extends LitElement implements LovelaceRow {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @state() private _config?: SensorEntityConfig;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["_config", "entity"] })
+  private _stateObj?: HassEntityState;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig>({
+    transformer: ({ config }) => config,
+  })
+  private _hassConfig!: HassConfig;
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  @transform<
+    HomeAssistantFormatters,
+    HomeAssistantFormatters["formatEntityState"]
+  >({
+    transformer: ({ formatEntityState }) => formatEntityState,
+  })
+  private _formatEntityState!: HomeAssistantFormatters["formatEntityState"];
 
   public setConfig(config: SensorEntityConfig): void {
     if (!config) {
@@ -29,27 +60,23 @@ class HuiSensorEntityRow extends LitElement implements LovelaceRow {
     this._config = config;
   }
 
-  protected shouldUpdate(changedProps: PropertyValues<this>): boolean {
-    return hasConfigOrEntityChanged(this, changedProps);
-  }
-
   protected render() {
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return nothing;
     }
 
-    const stateObj = this.hass.states[this._config.entity];
+    const stateObj = this._stateObj;
 
     if (!stateObj) {
       return html`
         <hui-warning>
-          ${createEntityNotFoundWarning(this.hass.localize, this.hass.config)}
+          ${createEntityNotFoundWarning(this._localize, this._hassConfig)}
         </hui-warning>
       `;
     }
 
     return html`
-      <hui-generic-entity-row .hass=${this.hass} .config=${this._config}>
+      <hui-generic-entity-row .stateObj=${stateObj} .config=${this._config}>
         ${
           SENSOR_TIMESTAMP_DEVICE_CLASSES.includes(
             stateObj.attributes.device_class
@@ -69,7 +96,7 @@ class HuiSensorEntityRow extends LitElement implements LovelaceRow {
                   capitalize
                 ></hui-timestamp-display>
               `
-            : this.hass.formatEntityState(stateObj)
+            : this._formatEntityState(stateObj)
         }
       </hui-generic-entity-row>
     `;

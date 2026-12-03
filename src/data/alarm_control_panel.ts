@@ -7,10 +7,11 @@ import {
   mdiShieldOff,
 } from "@mdi/js";
 import type {
-  HassEntityAttributeBase,
-  HassEntityBase,
+  HassEntityStateAttributeBase,
+  HassEntityStateBase,
 } from "home-assistant-js-websocket";
 import { supportsFeature } from "../common/entity/supports-feature";
+import type { LocalizeFunc } from "../common/translations/localize";
 import { showEnterCodeDialog } from "../dialogs/enter-code/show-enter-code-dialog";
 import type { HomeAssistant } from "../types";
 import { getExtendedEntityRegistryEntry } from "./entity/entity_registry";
@@ -27,13 +28,13 @@ export enum AlarmControlPanelEntityFeature {
   ARM_VACATION = 32,
 }
 
-interface AlarmControlPanelEntityAttributes extends HassEntityAttributeBase {
+interface AlarmControlPanelEntityAttributes extends HassEntityStateAttributeBase {
   code_format?: "text" | "number";
   changed_by?: string | null;
   code_arm_required?: boolean;
 }
 
-export interface AlarmControlPanelEntity extends HassEntityBase {
+export interface AlarmControlPanelEntity extends HassEntityStateBase {
   attributes: AlarmControlPanelEntityAttributes;
 }
 
@@ -108,7 +109,9 @@ export const supportedAlarmModes = (stateObj: AlarmControlPanelEntity) =>
 
 export const setProtectedAlarmControlPanelMode = async (
   element: HTMLElement,
-  hass: Pick<HomeAssistant, "callService" | "localize" | "callWS">,
+  callService: HomeAssistant["callService"],
+  callWS: HomeAssistant["callWS"],
+  localize: LocalizeFunc,
   stateObj: AlarmControlPanelEntity,
   mode: AlarmMode
 ) => {
@@ -123,7 +126,7 @@ export const setProtectedAlarmControlPanelMode = async (
     (mode === "disarmed" && stateObj.attributes.code_format)
   ) {
     const entry = await getExtendedEntityRegistryEntry(
-      hass,
+      callWS,
       stateObj.entity_id
     ).catch(() => undefined);
     const defaultCode = entry?.options?.alarm_control_panel?.default_code;
@@ -133,10 +136,10 @@ export const setProtectedAlarmControlPanelMode = async (
 
       const response = await showEnterCodeDialog(element, {
         codeFormat: stateObj.attributes.code_format,
-        title: hass.localize(
+        title: localize(
           `ui.card.alarm_control_panel.${disarm ? "disarm" : "arm"}`
         ),
-        submitText: hass.localize(
+        submitText: localize(
           `ui.card.alarm_control_panel.${disarm ? "disarm" : "arm"}`
         ),
       });
@@ -147,7 +150,7 @@ export const setProtectedAlarmControlPanelMode = async (
     }
   }
 
-  await hass.callService("alarm_control_panel", service, {
+  await callService("alarm_control_panel", service, {
     entity_id: stateObj.entity_id,
     code,
   });

@@ -1,4 +1,4 @@
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   MapEditableCircleHandle,
@@ -186,7 +186,7 @@ const STATES = {
     last_changed: "2026-01-01T00:00:00Z",
     last_updated: "2026-01-01T00:00:00Z",
   },
-} as unknown as HassEntities;
+} as unknown as HassEntityStates;
 
 const ZONES = {
   "zone.paulus": createMockEntityState("zone.paulus", "0", {
@@ -211,7 +211,7 @@ const entityHandles = (el: HaMap) =>
   (el as any)._entityHandles as MapMarkerHandle[];
 
 const createMap = async (
-  states: HassEntities = STATES,
+  states: HassEntityStates = STATES,
   entities: string[] = Object.keys(states)
 ): Promise<HaMap> => {
   const el = document.createElement("ha-map");
@@ -256,7 +256,7 @@ describe("ha-map engine selection", () => {
   });
 
   it("groups same-named zones by reported IDs", async () => {
-    const states: HassEntities = {
+    const states: HassEntityStates = {
       ...ZONES,
       "person.paulus": createMockEntityState("person.paulus", "Work", {
         in_zones: ["zone.paulus"],
@@ -323,7 +323,7 @@ describe("ha-map engine selection", () => {
 
   it("updates grouping when a hidden active zone becomes passive and is restored", async () => {
     const hiddenZone = ZONES["zone.paulus"];
-    const states: HassEntities = {
+    const states: HassEntityStates = {
       ...ZONES,
       "zone.enclosing": createMockEntityState("zone.enclosing", "0", {
         ...hiddenZone.attributes,

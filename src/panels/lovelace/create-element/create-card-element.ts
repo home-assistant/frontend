@@ -38,7 +38,6 @@ const LAZY_LOAD_TYPES = {
   area: () => import("../cards/hui-area-card"),
   calendar: () => import("../cards/hui-calendar-card"),
   conditional: () => import("../cards/hui-conditional-card"),
-  "entity-visibility": () => import("../cards/hui-entity-visibility-card"),
   "empty-state": () => import("../cards/hui-empty-state-card"),
   "energy-compare": () => import("../cards/energy/hui-energy-compare-card"),
   "energy-carbon-consumed-gauge": () =>
@@ -52,6 +51,8 @@ const LAZY_LOAD_TYPES = {
   "energy-distribution": () =>
     import("../cards/energy/hui-energy-distribution-card"),
   "energy-gas-graph": () => import("../cards/energy/hui-energy-gas-graph-card"),
+  "gas-devices-detail-graph": () =>
+    import("../cards/energy/hui-energy-devices-detail-graph-card"),
   "gas-sankey": () => import("../cards/water-gas/hui-water-gas-sankey-card"),
   "gas-flow-sankey": () =>
     import("../cards/water-gas/hui-water-gas-flow-sankey-card"),
@@ -106,6 +107,7 @@ const LAZY_LOAD_TYPES = {
   "recovery-mode": () => import("../cards/hui-recovery-mode-card"),
   "toggle-group": () => import("../cards/hui-toggle-group-card"),
   "todo-list": () => import("../cards/hui-todo-list-card"),
+  "timer-list": () => import("../cards/hui-timer-list-card"),
   "shopping-list": () => import("../cards/hui-shopping-list-card"),
   starting: () => import("../cards/hui-starting-card"),
   "statistics-graph": () => import("../cards/hui-statistics-graph-card"),

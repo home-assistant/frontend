@@ -1,3 +1,4 @@
+import type { ContextType } from "@lit/context";
 import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -12,8 +13,9 @@ import {
   optional,
   string,
 } from "superstruct";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { ensureArray } from "../../../../../common/array/ensure-array";
+import { consume } from "../../../../../common/decorators/consume";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import { computeDomain } from "../../../../../common/entity/compute_domain";
 import { computeStateName } from "../../../../../common/entity/compute_state_name";
@@ -24,6 +26,11 @@ import "../../../../../components/ha-alert";
 import "../../../../../components/ha-form/ha-form";
 import type { HaFormSchema } from "../../../../../components/ha-form/types";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
+import {
+  internationalizationContext,
+  registriesContext,
+  statesContext,
+} from "../../../../../data/context";
 import { targetStruct } from "../../../../../data/script";
 import type { HomeAssistant } from "../../../../../types";
 import {
@@ -53,17 +60,14 @@ const LOCALIZE_PREFIX =
  */
 function missingZoneId(
   name: string,
-  hass: HomeAssistant,
+  states: HomeAssistant["states"],
+  entities: HomeAssistant["entities"],
   reserved: Set<string>
 ): string {
   const baseId = `zone.${slugify(name)}`;
   let entityId = baseId;
   let i = 2;
-  while (
-    entityId in hass.states ||
-    entityId in hass.entities ||
-    reserved.has(entityId)
-  ) {
+  while (entityId in states || entityId in entities || reserved.has(entityId)) {
     entityId = `${baseId}_${i}`;
     i++;
   }
@@ -76,13 +80,14 @@ function missingZoneId(
  */
 export function migrateLocationCondition(
   condition: LocationCondition,
-  hass: HomeAssistant
+  states: HomeAssistant["states"],
+  entities: HomeAssistant["entities"]
 ): LocationCondition {
   // The person state is "home" for zone.home, otherwise the zone name.
   // Zone names aren't unique, and the old condition matched every zone with
   // the name, so keep all of them.
   const zoneIdsByName = new Map<string, string[]>();
-  for (const stateObj of Object.values(hass.states)) {
+  for (const stateObj of Object.values(states)) {
     const name = stateObj.attributes.friendly_name;
     if (
       stateObj.entity_id.startsWith("zone.") &&
@@ -116,7 +121,7 @@ export function migrateLocationCondition(
     } else if (name !== "home" && name !== "not_home") {
       // Names that match no zone are kept, so the picker shows them as not
       // found instead of silently removing them.
-      const entityId = missingZoneId(name, hass, missingIds);
+      const entityId = missingZoneId(name, states, entities, missingIds);
       missingIds.add(entityId);
       entityIds.add(entityId);
     }
@@ -134,7 +139,17 @@ export function migrateLocationCondition(
 
 @customElement("ha-card-condition-location")
 export class HaCardConditionLocation extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: ContextType<typeof statesContext>;
+
+  @state()
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries!: ContextType<typeof registriesContext>;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
 
   @property({ attribute: false }) public condition!: LocationCondition;
 
@@ -148,9 +163,9 @@ export class HaCardConditionLocation extends LitElement {
   @state() private _migrated = false;
 
   // The zone states `_data` was built from, including registered zones and
-  // zones it names that have no state, so hass updates that change no zone
+  // zones it names that have no state, so state updates that change no zone
   // skip the migration.
-  private _zoneStates?: Map<string, HassEntity | undefined>;
+  private _zoneStates?: Map<string, HassEntityState | undefined>;
 
   public static get defaultConfig(): LocationCondition {
     return { condition: "location", target: {} };
@@ -172,8 +187,12 @@ export class HaCardConditionLocation extends LitElement {
     }
   }
 
-  protected willUpdate(changedProps: PropertyValues<this>): void {
-    if (!changedProps.has("condition") && !changedProps.has("hass")) {
+  protected willUpdate(changedProps: PropertyValues): void {
+    if (
+      !changedProps.has("condition") &&
+      !changedProps.has("_states") &&
+      !changedProps.has("_registries")
+    ) {
       return;
     }
     if (this.condition.locations === undefined) {
@@ -182,26 +201,40 @@ export class HaCardConditionLocation extends LitElement {
       return;
     }
     this._migrated = true;
+    if (!this._states || !this._registries) {
+      return;
+    }
+    const entities = this._registries.entities;
+    const entitiesChanged =
+      changedProps.has("_registries") &&
+      (
+        changedProps.get("_registries") as
+          ContextType<typeof registriesContext> | undefined
+      )?.entities !== entities;
     // Redo only when a zone state or the entity registry changes, so a
     // renamed, added or removed zone is picked up.
     if (
       !changedProps.has("condition") &&
-      changedProps.get("hass")?.entities === this.hass.entities &&
+      !entitiesChanged &&
       !this._zonesChanged()
     ) {
       return;
     }
-    const data = migrateLocationCondition(this.condition, this.hass);
+    const data = migrateLocationCondition(
+      this.condition,
+      this._states,
+      entities
+    );
     this._zoneStates = new Map();
     for (const entityId of [
-      ...Object.keys(this.hass.states),
-      ...Object.keys(this.hass.entities),
+      ...Object.keys(this._states),
+      ...Object.keys(entities),
       ...ensureArray(data.target?.entity_id ?? []),
     ]) {
       if (computeDomain(entityId) !== "zone") {
         continue;
       }
-      this._zoneStates.set(entityId, this.hass.states[entityId]);
+      this._zoneStates.set(entityId, this._states[entityId]);
     }
     // Keep the same object when nothing changed so the form doesn't re-render.
     if (!deepEqual(data, this._data)) {
@@ -214,7 +247,7 @@ export class HaCardConditionLocation extends LitElement {
       return true;
     }
     for (const [entityId, stateObj] of this._zoneStates) {
-      if (this.hass.states[entityId] !== stateObj) {
+      if (this._states[entityId] !== stateObj) {
         return true;
       }
     }
@@ -261,11 +294,23 @@ export class HaCardConditionLocation extends LitElement {
 
   /** Selected passive zones, which never match `active_zone`. */
   private _passiveZones(): string[] {
-    if (this._data?.match_mode !== "active_zone" || !this._data.target) {
+    if (
+      this._data?.match_mode !== "active_zone" ||
+      !this._data.target ||
+      !this._states ||
+      !this._registries
+    ) {
       return [];
     }
-    return resolveLocationZones(this.hass, this._data.target)
-      .map((zoneId) => this.hass.states[zoneId])
+    const { entities, devices, areas } = this._registries;
+    return resolveLocationZones(
+      this._states,
+      entities,
+      devices,
+      areas,
+      this._data.target
+    )
+      .map((zoneId) => this._states[zoneId])
       .filter((stateObj) => stateObj?.attributes.passive)
       .map((stateObj) => computeStateName(stateObj));
   }
@@ -280,15 +325,14 @@ export class HaCardConditionLocation extends LitElement {
         this._migrated
           ? html`
               <ha-alert alert-type="info">
-                ${this.hass.localize(`${LOCALIZE_PREFIX}.migrated`)}
+                ${this._i18n.localize(`${LOCALIZE_PREFIX}.migrated`)}
               </ha-alert>
             `
           : nothing
       }
       <ha-form
-        .hass=${this.hass}
         .data=${this._formData(this._data)}
-        .schema=${this._schema(this.hass.localize)}
+        .schema=${this._schema(this._i18n.localize)}
         .disabled=${this.disabled}
         @value-changed=${this._valueChanged}
         .computeLabel=${this._computeLabelCallback}
@@ -298,9 +342,9 @@ export class HaCardConditionLocation extends LitElement {
         passiveZones.length
           ? html`
               <ha-alert alert-type="warning">
-                ${this.hass.localize(`${LOCALIZE_PREFIX}.passive_zones`, {
+                ${this._i18n.localize(`${LOCALIZE_PREFIX}.passive_zones`, {
                   count: passiveZones.length,
-                  zones: formatListWithAnds(this.hass.locale, passiveZones),
+                  zones: formatListWithAnds(this._i18n.locale, passiveZones),
                 })}
               </ha-alert>
             `
@@ -334,10 +378,10 @@ export class HaCardConditionLocation extends LitElement {
   }
 
   private _computeLabelCallback = (schema: HaFormSchema): string =>
-    this.hass.localize(`${LOCALIZE_PREFIX}.${schema.name}`);
+    this._i18n.localize(`${LOCALIZE_PREFIX}.${schema.name}`);
 
   private _computeHelperCallback = (schema: HaFormSchema): string =>
-    this.hass.localize(`${LOCALIZE_PREFIX}.${schema.name}_helper`);
+    this._i18n.localize(`${LOCALIZE_PREFIX}.${schema.name}_helper`);
 
   static styles = css`
     :host {

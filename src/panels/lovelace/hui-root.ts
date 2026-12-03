@@ -199,6 +199,8 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
         html`<ha-icon-button
             slot="toolbar-icon"
             .path=${mdiUndo}
+            .label=${this.hass.localize("ui.common.undo")}
+            hide-title
             @click=${this._undo}
             .disabled=${!this._undoRedoController.canUndo}
             id="button-undo"
@@ -210,6 +212,8 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
           <ha-icon-button
             slot="toolbar-icon"
             .path=${mdiRedo}
+            .label=${this.hass.localize("ui.common.redo")}
+            hide-title
             @click=${this._redo}
             .disabled=${!this._undoRedoController.canRedo}
             id="button-redo"
@@ -276,7 +280,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
         subItems: [
           {
             icon: mdiDevices,
-            key: "ui.panel.lovelace.menu.add_device",
+            key: "ui.panel.lovelace.menu.add_device_or_integration",
             visible: true,
             action: this._addDevice,
             overflowAction: this._addDevice,
@@ -468,7 +472,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
       typeof this._curView === "number" ? views[this._curView] : undefined;
 
     const dashboardTitle = this.panel
-      ? getPanelTitle(this.hass, this.panel)
+      ? getPanelTitle(this.hass.localize, this.panel)
       : undefined;
 
     const background = curViewConfig?.background || this.config.background;
@@ -559,7 +563,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
                     ></ha-icon-button>
                     ${tabContent}
                     <ha-icon-button
-                      .title=${this.hass!.localize(
+                      .label=${this.hass!.localize(
                         "ui.panel.lovelace.editor.edit_view.edit"
                       )}
                       class="edit-icon view"
@@ -1114,7 +1118,9 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
 
       showDashboardStrategyEditorDialog(this, {
         config: this.lovelace!.rawConfig,
-        title: this.panel ? getPanelTitle(this.hass, this.panel) : undefined,
+        title: this.panel
+          ? getPanelTitle(this.hass.localize, this.panel)
+          : undefined,
         saveConfig: this.lovelace!.saveConfig,
         takeControl: () => {
           showSaveDialog(this, {

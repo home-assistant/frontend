@@ -1,5 +1,5 @@
 import { endOfDay, startOfDay } from "date-fns";
-import type { HassConfig, HassEntities } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
@@ -12,8 +12,8 @@ import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import {
-  findEntities,
-  generateEntityFilter,
+  createEntityFinder,
+  type EntityFinder,
 } from "../../../common/entity/entity_filter";
 import { formatNumber } from "../../../common/number/format_number";
 import "../../../components/ha-card";
@@ -33,6 +33,7 @@ import {
   getSummedData,
 } from "../../../data/energy";
 import { EnergyCollectionController } from "../../../data/energy-collection-controller";
+import { filterGroupsWithListedMembers } from "../../../data/group";
 import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
 import type {
   HomeAssistantConfig,
@@ -51,16 +52,25 @@ import {
   filterLowBatteryEntities,
   filterProblemEntities,
   filterUnavailableBatteryEntities,
-  findMaintenanceEntities,
 } from "../../maintenance/strategies/maintenance-view-strategy";
 import {
   isSecurityAlertActive,
   resolveSecurityAlertSeverity,
 } from "../../security/strategies/security-alerts";
-import { findSecurityEntities } from "../../security/strategies/security-view-strategy";
 import type { LovelaceCard, LovelaceGridOptions } from "../types";
 import { tileCardStyle } from "./tile/tile-card-style";
 import type { HomeSummaryCard } from "./types";
+
+const summaryEntityFinders = new Map<HomeSummary, EntityFinder>();
+
+const getSummaryEntityFinder = (summary: HomeSummary): EntityFinder => {
+  let finder = summaryEntityFinders.get(summary);
+  if (!finder) {
+    finder = createEntityFinder(HOME_SUMMARIES_FILTERS[summary]);
+    summaryEntityFinders.set(summary, finder);
+  }
+  return finder;
+};
 
 @customElement("hui-home-summary-card")
 export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
@@ -84,7 +94,7 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
 
   @state()
   @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntities, string>({
+  @transform<HassEntityStates, string>({
     transformer: function (this: HuiHomeSummaryCard, states) {
       return this._computeSummaryState(states);
     },
@@ -158,7 +168,7 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
       summary === "energy" && !energyData
   );
 
-  private _computeSummaryState(states: HassEntities | undefined): string {
+  private _computeSummaryState(states: HassEntityStates | undefined): string {
     if (!this._config || !states || !this._registries || !this._i18n) {
       return "";
     }
@@ -167,16 +177,16 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
       return "";
     }
     const { localize, locale } = this._i18n;
-    const allEntities = Object.keys(states);
+    const findSummaryEntities = (summary: HomeSummary) =>
+      getSummaryEntityFinder(summary)(states, entities, devices, areas, floors);
 
     switch (this._config.summary) {
       case "light": {
         // Number of lights on
-        const lightsFilters = HOME_SUMMARIES_FILTERS.light.map((filter) =>
-          generateEntityFilter(states, entities, devices, areas, floors, filter)
+        const lightEntities = filterGroupsWithListedMembers(
+          findSummaryEntities("light"),
+          states
         );
-
-        const lightEntities = findEntities(allEntities, lightsFilters);
 
         const onLights = lightEntities.filter((entityId) => {
           const s = states[entityId]?.state;
@@ -233,13 +243,7 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
       }
       case "security": {
         // Alarm and lock status
-        const securityEntities = findSecurityEntities({
-          states,
-          entities,
-          devices,
-          areas,
-          floors,
-        });
+        const securityEntities = findSummaryEntities("security");
 
         const locks = securityEntities.filter((entityId) => {
           const domain = computeDomain(entityId);
@@ -293,22 +297,7 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
       }
       case "media_players": {
         // Playing media
-        const mediaPlayerFilters = HOME_SUMMARIES_FILTERS.media_players.map(
-          (filter) =>
-            generateEntityFilter(
-              states,
-              entities,
-              devices,
-              areas,
-              floors,
-              filter
-            )
-        );
-
-        const mediaPlayerEntities = findEntities(
-          allEntities,
-          mediaPlayerFilters
-        );
+        const mediaPlayerEntities = findSummaryEntities("media_players");
 
         const playingMedia = mediaPlayerEntities.filter((entityId) => {
           const s = states[entityId]?.state;
@@ -322,10 +311,7 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
           : localize("ui.card.home-summary.no_media_playing");
       }
       case "maintenance": {
-        const maintenanceEntities = findMaintenanceEntities(
-          { states, entities, devices, areas, floors },
-          this._config.hidden_entities
-        );
+        const maintenanceEntities = findSummaryEntities("maintenance");
 
         const lowBatteryEntities = filterLowBatteryEntities(
           states,
@@ -393,10 +379,7 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
         return formatConsumptionShort(locale, totalConsumption, "kWh");
       }
       case "persons": {
-        const personsFilters = HOME_SUMMARIES_FILTERS.persons.map((filter) =>
-          generateEntityFilter(states, entities, devices, areas, floors, filter)
-        );
-        const personEntities = findEntities(allEntities, personsFilters);
+        const personEntities = findSummaryEntities("persons");
         const personsHome = personEntities.filter((entityId) => {
           const s = states[entityId]?.state;
           return s === "home";

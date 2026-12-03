@@ -1,7 +1,7 @@
 import { ResizeController } from "@lit-labs/observers/resize-controller";
 import type {
   Connection,
-  HassEntity,
+  HassEntityState,
   UnsubscribeFunc,
 } from "home-assistant-js-websocket";
 import type { PropertyValues, TemplateResult } from "lit";
@@ -44,8 +44,8 @@ import type {
 
 const OPTION_MIN_WIDTH = 30;
 
-type NumericFavoriteEntity = HassEntity & {
-  attributes: HassEntity["attributes"] & {
+type NumericFavoriteEntity = HassEntityState & {
+  attributes: HassEntityState["attributes"] & {
     current_position?: number | null;
     current_tilt_position?: number | null;
   };
@@ -192,7 +192,10 @@ export abstract class HuiNumericFavoriteCardFeatureBase<
 
   private async _loadEntityEntry(entityId: string): Promise<void> {
     try {
-      const entry = await getExtendedEntityRegistryEntry(this._api, entityId);
+      const entry = await getExtendedEntityRegistryEntry(
+        this._api.callWS,
+        entityId
+      );
 
       if (this.context?.entity_id === entityId) {
         this._entry = entry;

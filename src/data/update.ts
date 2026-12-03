@@ -1,12 +1,14 @@
 import type {
-  HassEntities,
-  HassEntityAttributeBase,
-  HassEntityBase,
+  HassEntityStates,
+  HassEntityStateAttributeBase,
+  HassEntityStateBase,
   HassEvent,
 } from "home-assistant-js-websocket";
+import memoizeOne from "memoize-one";
 import { BINARY_STATE_OFF, BINARY_STATE_ON } from "../common/const";
 import { computeDomain } from "../common/entity/compute_domain";
 import { computeStateDomain } from "../common/entity/compute_state_domain";
+import { getEntityIds } from "../common/entity/get_entity_ids";
 import { supportsFeature } from "../common/entity/supports-feature";
 import { formatNumber } from "../common/number/format_number";
 import { caseInsensitiveStringCompare } from "../common/string/compare";
@@ -25,7 +27,7 @@ export enum UpdateEntityFeature {
   RELEASE_NOTES = 16,
 }
 
-interface UpdateEntityAttributes extends HassEntityAttributeBase {
+interface UpdateEntityAttributes extends HassEntityStateAttributeBase {
   auto_update: boolean | null;
   display_precision: number;
   installed_version: string | null;
@@ -38,7 +40,7 @@ interface UpdateEntityAttributes extends HassEntityAttributeBase {
   update_percentage: number | null;
 }
 
-export interface UpdateEntity extends HassEntityBase {
+export interface UpdateEntity extends HassEntityStateBase {
   attributes: UpdateEntityAttributes;
 }
 
@@ -79,13 +81,25 @@ export const updateButtonIsDisabled = (entity: UpdateEntity): boolean =>
 export const updateIsInstalling = (entity: UpdateEntity): boolean =>
   !!entity.attributes.in_progress;
 
+export interface UpdateReleaseNotesMessage {
+  severity: "info" | "warning" | "error";
+  message: string;
+}
+
+export interface UpdateReleaseNotes {
+  release_notes: string | null;
+  messages: UpdateReleaseNotesMessage[];
+}
+
 export const updateReleaseNotes = (
   hass: Pick<HomeAssistant, "callWS">,
-  entityId: string
+  entityId: string,
+  language: string
 ) =>
-  hass.callWS<string | null>({
+  hass.callWS<UpdateReleaseNotes>({
     type: "update/release_notes",
     entity_id: entityId,
+    language,
   });
 
 const HOME_ASSISTANT_CORE_TITLE = "Home Assistant Core";
@@ -106,7 +120,7 @@ export const isSystemUpdate = (entity: UpdateEntity): boolean => {
 };
 
 export const filterUpdateEntities = (
-  entities: HassEntities,
+  entities: HassEntityStates,
   formatEntityName: HomeAssistant["formatEntityName"],
   language?: string
 ) =>
@@ -140,8 +154,17 @@ export const filterUpdateEntities = (
     );
   });
 
+const findUpdateEntityIds = memoizeOne((entityIds: string[]) =>
+  entityIds.filter((entityId) => computeDomain(entityId) === "update")
+);
+
+export const countInstallableUpdates = (states: HassEntityStates): number =>
+  findUpdateEntityIds(getEntityIds(states)).filter((entityId) =>
+    updateCanInstall(states[entityId] as UpdateEntity)
+  ).length;
+
 export const filterUpdateEntitiesParameterized = (
-  entities: HassEntities,
+  entities: HassEntityStates,
   formatEntityName: HomeAssistant["formatEntityName"],
   showSkipped = false,
   showNotInstallable = false

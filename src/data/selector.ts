@@ -1,6 +1,6 @@
 import deepClone from "deep-clone-simple";
 import type {
-  HassEntity,
+  HassEntityState,
   HassServiceTarget,
 } from "home-assistant-js-websocket";
 import { ensureArray } from "../common/array/ensure-array";
@@ -88,7 +88,9 @@ export type Selector =
   | SerialPortSelector
   | UiActionSelector
   | UiClockDateFormatSelector
+  | UiClockTimeFormatSelector
   | UiColorSelector
+  | UiConditionSelector
   | UiStateContentSelector
   | UiTimeFormatSelector
   | UnitOfMeasurementSelector
@@ -185,6 +187,11 @@ export interface ColorRGBSelector {
 export interface ColorTempSelector {
   color_temp: {
     unit?: "kelvin" | "mired";
+    /**
+     * Slider bounds. For `unit: "kelvin"` these apply only when no entity in
+     * the selector context `filter_entity` reports `min_color_temp_kelvin`
+     * and `max_color_temp_kelvin`.
+     */
     min?: number;
     max?: number;
     min_mireds?: number;
@@ -196,6 +203,11 @@ export interface ConditionSelector {
   condition: {
     optionsInSidebar?: boolean;
   } | null;
+}
+
+/** Dashboard conditions, edited like a card's visibility tab. */
+export interface UiConditionSelector {
+  ui_condition: {} | null;
 }
 
 export interface ConversationAgentSelector {
@@ -302,6 +314,7 @@ export interface EntitySelectorFilter {
   device_class?: string | readonly string[];
   supported_features?: number | [number];
   unit_of_measurement?: string | readonly string[];
+  capabilities?: Record<string, readonly (string | readonly string[])[]>;
 }
 
 interface EntitySelectorEntityFilter extends EntitySelectorFilter {
@@ -508,7 +521,7 @@ interface SelectBoxOptionImage {
 
 export interface SelectOption {
   value: string;
-  label: string;
+  label?: string;
   description?: string;
   image?: string | SelectBoxOptionImage;
   disabled?: boolean;
@@ -564,6 +577,7 @@ export interface StateSelector {
     attribute?: string;
     hide_states?: string[];
     multiple?: boolean;
+    reorder?: boolean;
   } | null;
 }
 
@@ -655,6 +669,11 @@ export interface UiActionSelector {
 
 export interface UiClockDateFormatSelector {
   ui_clock_date_format: {} | null;
+}
+
+// 12 or 24 hour clock, as a TimeFormat. Undefined follows the user's setting.
+export interface UiClockTimeFormatSelector {
+  ui_clock_time_format: {} | null;
 }
 
 export interface UiColorExtraOption {
@@ -953,7 +972,7 @@ export const deviceMeetsTargetSelector = (
 };
 
 export const entityMeetsTargetSelector = (
-  entity: HassEntity | undefined,
+  entity: HassEntityState | undefined,
   targetSelector: TargetSelector,
   entitySources?: EntitySources,
   entities?: HomeAssistant["entities"],
@@ -1107,9 +1126,29 @@ export const filterSelectorDevices = (
   return true;
 };
 
+const matchesCapabilities = (
+  entity: HassEntityState,
+  capabilities: NonNullable<EntitySelectorFilter["capabilities"]>
+): boolean => {
+  for (const [capability, alternatives] of Object.entries(capabilities)) {
+    const value = entity.attributes[capability];
+    if (value == null) {
+      return false;
+    }
+    const entityValues: unknown[] = Array.isArray(value) ? value : [value];
+    const matches = alternatives.some((required) =>
+      ensureArray(required).every((item) => entityValues.includes(item))
+    );
+    if (!matches) {
+      return false;
+    }
+  }
+  return true;
+};
+
 export const filterSelectorEntities = (
   filterEntity: EntitySelectorEntityFilter,
-  entity: HassEntity,
+  entity: HassEntityState,
   entitySources?: EntitySources,
   entityRegistry?: HomeAssistant["entities"],
   devices?: HomeAssistant["devices"],
@@ -1120,6 +1159,7 @@ export const filterSelectorEntities = (
     device_class: filterDeviceClass,
     supported_features: filterSupportedFeature,
     unit_of_measurement: filterUnitOfMeasurement,
+    capabilities: filterCapabilities,
     integration: filterIntegration,
     device: filterDevice,
   } = filterEntity;
@@ -1166,6 +1206,10 @@ export const filterSelectorEntities = (
     ) {
       return false;
     }
+  }
+
+  if (filterCapabilities && !matchesCapabilities(entity, filterCapabilities)) {
+    return false;
   }
 
   if (filterDevice) {
@@ -1274,6 +1318,7 @@ export const computeCreateDomains = (
     !entityFilter.integration &&
     !entityFilter.device_class &&
     !entityFilter.supported_features &&
+    !entityFilter.capabilities &&
     !entityFilter.device &&
     entityFilter.domain
       ? ensureArray(entityFilter.domain).filter((domain) =>

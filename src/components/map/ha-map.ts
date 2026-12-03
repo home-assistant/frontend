@@ -1,5 +1,5 @@
 import { isToday } from "date-fns";
-import type { HassConfig, HassEntities } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, ReactiveElement, unsafeCSS } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
@@ -327,7 +327,7 @@ const takeEntityMarker = (
 export class HaMap extends ReactiveElement {
   @state()
   @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntities;
+  private _states!: HassEntityStates;
 
   @state()
   @consume({ context: configContext, subscribe: true })
@@ -524,7 +524,8 @@ export class HaMap extends ReactiveElement {
       return;
     }
     let autoFitRequired = false;
-    const oldStates = changedProps.get("_states") as HassEntities | undefined;
+    const oldStates = changedProps.get("_states") as
+      HassEntityStates | undefined;
 
     if (changedProps.has("_loaded") || changedProps.has("entities")) {
       this._drawEntities();
@@ -1819,6 +1820,20 @@ export class HaMap extends ReactiveElement {
     }
     #map.clickable {
       cursor: pointer;
+    }
+    /* Bubble avatars open their entity; the expanded bubble around them
+       takes no click of its own */
+    .maplibregl-marker ha-entity-marker {
+      cursor: pointer;
+    }
+    /* A drag that starts on a marker pans the map like anywhere else;
+       markers that drag themselves keep their own cursor */
+    .maplibregl-canvas-container.maplibregl-interactive:active
+      .maplibregl-marker:not(.maplibregl-marker-draggable),
+    .maplibregl-canvas-container.maplibregl-interactive:active
+      .maplibregl-marker:not(.maplibregl-marker-draggable)
+      ha-entity-marker {
+      cursor: grabbing !important;
     }
     .maplibregl-marker {
       transition:

@@ -2,7 +2,7 @@ import { mdiClose } from "@mdi/js";
 import type {
   Connection,
   HassConfig,
-  HassEntity,
+  HassEntityState,
   UnsubscribeFunc,
 } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
@@ -79,7 +79,7 @@ export const ALARM_MODE_STATE_MAP: Record<
 };
 
 export const filterSupportedAlarmStates = (
-  stateObj: HassEntity | undefined,
+  stateObj: HassEntityState | undefined,
   states: AlarmPanelCardConfigState[]
 ): AlarmPanelCardConfigState[] =>
   states.filter(
@@ -127,7 +127,7 @@ class HuiAlarmPanelCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
@@ -248,7 +248,7 @@ class HuiAlarmPanelCard extends LitElement implements LovelaceCard {
         }
         try {
           this._entry = await getExtendedEntityRegistryEntry(
-            this._api,
+            this._api.callWS,
             this._config!.entity
           );
         } catch (_e) {

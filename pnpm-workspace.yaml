@@ -18,6 +18,8 @@ trustPolicyExclude:
   - semver@6.3.1
   # Pre-release published without provenance, used by workbox-build
   - "@trickfilm400/rollup-plugin-off-main-thread@3.0.0-pre1"
+  # Published without the trusted-publisher record; provenance still from vvo/tzdb release.yml
+  - "@vvo/tzdb@6.208.0"
 
 # Dependency build scripts are denied unless listed here with true
 allowBuilds:
@@ -32,6 +34,8 @@ overrides:
   clean-css: 5.3.3
   "@lit/reactive-element": 2.1.2
   tslib: 2.9.1
+  # ELK is copyleft (EPL-2.0 or GPL-3.0) and diagrams use dagre, so leave it out
+  "mermaid>elkjs": "-"
 
 patchedDependencies:
   echarts@6.1.0: patches/echarts@6.1.0.patch

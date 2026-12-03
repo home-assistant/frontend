@@ -1,5 +1,5 @@
 import { mdiPlay, mdiStop } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -21,7 +21,7 @@ import type { HomeAssistant } from "../../../../types";
 class MoreInfoSirenAdvancedControls extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
 
-  @state() _stateObj?: HassEntity;
+  @state() _stateObj?: HassEntityState;
 
   @state() private _open = false;
 
@@ -31,7 +31,7 @@ class MoreInfoSirenAdvancedControls extends LitElement {
 
   @state() _duration?: number;
 
-  public showDialog({ stateObj }: { stateObj: HassEntity }) {
+  public showDialog({ stateObj }: { stateObj: HassEntityState }) {
     this._stateObj = stateObj;
     this._open = true;
   }

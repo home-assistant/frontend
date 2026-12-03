@@ -7,6 +7,7 @@ import {
   mdiCogOutline,
   mdiContentDuplicate,
   mdiDevices,
+  mdiDirections,
   mdiDotsVertical,
   mdiDownload,
   mdiInformationOutline,
@@ -17,13 +18,14 @@ import {
   mdiPlusBoxMultipleOutline,
   mdiTransitConnectionVariant,
 } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { cache } from "lit/directives/cache";
 import { classMap } from "lit/directives/class-map";
 import { keyed } from "lit/directives/keyed";
+import { styleMap } from "lit/directives/style-map";
 import { dynamicElement } from "../../common/dom/dynamic-element-directive";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
 import { fireEvent } from "../../common/dom/fire_event";
@@ -36,6 +38,8 @@ import {
   computeEntityNameParts,
   type EntityNameType,
 } from "../../common/entity/compute_entity_name_display";
+import { getEntityLocation } from "../../common/entity/get_entity_location";
+import { navigationUrl } from "../../common/map/navigation-url";
 import {
   getHistoryState,
   navigate,
@@ -83,6 +87,7 @@ import { showConfirmationDialog } from "../generic/show-dialog-box";
 import {
   computeShowHistoryComponent,
   computeShowLogBookComponent,
+  computeShowUnavailableInfo,
   DOMAINS_WITH_MORE_INFO,
   EDITABLE_DOMAINS_WITH_ID,
   EDITABLE_DOMAINS_WITH_UNIQUE_ID,
@@ -148,7 +153,15 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
 
   @property({ type: Boolean, reflect: true }) public large = false;
 
-  @state() private _fill = false;
+  // The dialog grows with the camera's or image's picture, as high as there
+  // is room for
+  @state() private _mediaAspectRatio?: number;
+
+  // An image is not shown larger than it is
+  @state() private _mediaNaturalWidth?: number;
+
+  // Height of the controls the camera's info shows below the picture
+  @state() private _cameraControlsHeight?: string;
 
   @state() private _open = false;
 
@@ -175,6 +188,8 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
   }
 
   @state() private _entry?: ExtEntityRegistryEntry | null;
+
+  private _entryLoadFailed = false;
 
   @state() private _infoEditMode = false;
 
@@ -206,22 +221,31 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
     this._detailsYamlMode = false;
 
     this.large = params.large ?? false;
-    this._fill = false;
     this._open = true;
     this._loadEntityRegistryEntry();
   }
 
   private async _loadEntityRegistryEntry() {
-    if (!this._entityId) {
+    const entityId = this._entityId;
+    if (!entityId) {
       return;
     }
+    if (this._entry?.entity_id !== entityId) {
+      this._entry = undefined;
+    }
+    let entry: ExtEntityRegistryEntry | null | undefined;
+    let failed = false;
     try {
-      this._entry = await getExtendedEntityRegistryEntry(
-        this.hass,
-        this._entityId
-      );
-    } catch (_e) {
-      this._entry = null;
+      entry = await getExtendedEntityRegistryEntry(this.hass.callWS, entityId);
+    } catch (err: any) {
+      // Other errors, like a lost connection, don't tell whether it's
+      // registered, so it loads again on reconnect
+      failed = err?.code !== "not_found";
+      entry = failed ? undefined : null;
+    }
+    if (this._entityId === entityId) {
+      this._entry = entry;
+      this._entryLoadFailed = failed;
     }
   }
 
@@ -246,6 +270,7 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
     this._entityId = undefined;
     this._parentEntityIds = [];
     this._entry = undefined;
+    this._entryLoadFailed = false;
     this._infoEditMode = false;
     this._detailsYamlMode = false;
     this._initialView = DEFAULT_VIEW;
@@ -260,7 +285,7 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
 
   private _shouldShowEditIcon(
     domain: string,
-    stateObj: HassEntity | undefined
+    stateObj: HassEntityState | undefined
   ): boolean {
     if (__DEMO__ || !stateObj) {
       return false;
@@ -280,7 +305,8 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
 
   private _shouldShowHistory(domain: string): boolean {
     return (
-      DOMAINS_WITH_MORE_INFO.includes(domain) &&
+      (DOMAINS_WITH_MORE_INFO.includes(domain) ||
+        computeShowUnavailableInfo(this.hass.states[this._entityId!])) &&
       (computeShowHistoryComponent(this.hass, this._entityId!) ||
         computeShowLogBookComponent(this.hass, this._entityId!))
     );
@@ -449,7 +475,7 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
   private _getFavoritesContext(): FavoritesDialogContext | undefined {
     const entityId = this._entityId;
     const stateObj =
-      entityId && (this.hass.states[entityId] as HassEntity | undefined);
+      entityId && (this.hass.states[entityId] as HassEntityState | undefined);
 
     if (!this._entry || !stateObj) {
       return undefined;
@@ -496,9 +522,27 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
       case "download_snapshot":
         this._downloadSnapshot();
         break;
+      case "directions":
+        this._openDirections();
+        break;
       default:
         break;
     }
+  }
+
+  private _openDirections() {
+    const stateObj = this._entityId
+      ? (this.hass.states[this._entityId] as HassEntityState | undefined)
+      : undefined;
+    const location = stateObj && getEntityLocation(stateObj, this.hass.states);
+    if (!location) {
+      return;
+    }
+    window.open(
+      navigationUrl(location.latitude, location.longitude),
+      "_blank",
+      "noreferrer"
+    );
   }
 
   private async _resetFavorites() {
@@ -585,7 +629,7 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
       return nothing;
     }
     const entityId = this._entityId;
-    const stateObj = this.hass.states[entityId] as HassEntity | undefined;
+    const stateObj = this.hass.states[entityId] as HassEntityState | undefined;
 
     const domain = computeDomain(entityId);
 
@@ -624,6 +668,16 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
             </ha-dropdown-item>
           `
         : nothing;
+    const hasLocation =
+      !!stateObj && !!getEntityLocation(stateObj, this.hass.states);
+    const directionsMenuItem = hasLocation
+      ? html`
+          <ha-dropdown-item value="directions">
+            <ha-svg-icon slot="icon" .path=${mdiDirections}></ha-svg-icon>
+            ${this.hass.localize("ui.dialogs.more_info_control.directions")}
+          </ha-dropdown-item>
+        `
+      : nothing;
     const viewTitle = this._computeViewTitle();
     const defaultTitle = breadcrumb[breadcrumb.length - 1] || entityId;
     if (!viewTitle) {
@@ -676,10 +730,34 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
         `
       : nothing;
 
+    // Also when it was opened from a smaller entity's related view
+    const mediaAspectRatio =
+      (domain === "camera" || domain === "image") && isDefaultView
+        ? this._mediaAspectRatio
+        : undefined;
+    // As wide as the picture is when it's as high as there is room for
+    const fullHeightWidth = `var(--more-info-media-max-height) * ${mediaAspectRatio}`;
+    const mediaPictureWidth = this._mediaNaturalWidth
+      ? `min(${fullHeightWidth}, ${this._mediaNaturalWidth}px)`
+      : fullHeightWidth;
+
     return html`
       <ha-adaptive-dialog
         .open=${this._open}
-        .width=${this._fill ? "full" : this.large ? "large" : "medium"}
+        .width=${this.large || mediaAspectRatio ? "large" : "medium"}
+        class=${classMap({
+          camera: domain === "camera",
+          image: domain === "image",
+        })}
+        style=${styleMap({
+          "--more-info-camera-controls-height": this._cameraControlsHeight,
+          "--ha-dialog-width-lg": mediaAspectRatio
+            ? `clamp(var(--ha-dialog-width-md, 580px), calc(${mediaPictureWidth} + var(--more-info-media-inline-padding, 0px)), 1920px)`
+            : undefined,
+        })}
+        @media-size-changed=${this._mediaSizeChanged}
+        @camera-controls-height-changed=${this._cameraControlsHeightChanged}
+        .accessibleLabel=${title}
         @closed=${this._dialogClosed}
         @opened=${this._handleOpened}
         @show-child-view=${this._showChildView}
@@ -710,7 +788,7 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
                 ></ha-icon-button-prev>
               `
         }
-        <span slot="headerTitle" @click=${this._enlarge} class="title">
+        <span slot="headerTitle" class="title">
           ${
             breadcrumb.length > 0
               ? !__DEMO__ && isAdmin
@@ -769,9 +847,10 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
                           ></ha-icon-button>
 
                           ${
-                            domain === "camera"
+                            domain === "camera" || hasLocation
                               ? html`
                                   ${downloadSnapshotMenuItem}
+                                  ${directionsMenuItem}
                                   <wa-divider></wa-divider>
                                 `
                               : nothing
@@ -908,7 +987,7 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
                             : nothing
                         }
                         ${
-                          domain === "camera"
+                          domain === "camera" || hasLocation
                             ? html`
                                 <ha-dropdown
                                   slot="headerActionItems"
@@ -924,6 +1003,7 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
                                     .path=${mdiDotsVertical}
                                   ></ha-icon-button>
                                   ${downloadSnapshotMenuItem}
+                                  ${directionsMenuItem}
                                 </ha-dropdown>
                               `
                             : nothing
@@ -1034,6 +1114,25 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
     `;
   }
 
+  protected willUpdate(changedProps: PropertyValues) {
+    super.willUpdate(changedProps);
+    // Also when going to a related entity or back. The camera player or image
+    // of the same entity keeps running and doesn't send its size again.
+    if (changedProps.has("_entityId")) {
+      this._mediaAspectRatio = undefined;
+      this._mediaNaturalWidth = undefined;
+      this._cameraControlsHeight = undefined;
+    }
+    if (
+      this._entryLoadFailed &&
+      changedProps.has("hass") &&
+      this.hass.connected &&
+      !(changedProps.get("hass") as HomeAssistant | undefined)?.connected
+    ) {
+      this._loadEntityRegistryEntry();
+    }
+  }
+
   protected firstUpdated(changedProps: PropertyValues<this>) {
     super.firstUpdated(changedProps);
     this.addEventListener("close-dialog", () => this.closeDialog());
@@ -1103,10 +1202,17 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
     this._entry = ev.detail;
   }
 
-  private _enlarge() {
-    withViewTransition(() => {
-      this._fill = !this._fill;
-    });
+  private _mediaSizeChanged(
+    ev: HASSDomEvent<HASSDomEvents["media-size-changed"]>
+  ) {
+    this._mediaAspectRatio = ev.detail.aspectRatio;
+    this._mediaNaturalWidth = ev.detail.naturalWidth;
+  }
+
+  private _cameraControlsHeightChanged(
+    ev: HASSDomEvent<HASSDomEvents["camera-controls-height-changed"]>
+  ) {
+    this._cameraControlsHeight = ev.detail.height;
   }
 
   private _handleOpened() {
@@ -1165,6 +1271,51 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
 
         ha-adaptive-dialog {
           --dialog-content-padding: 0;
+        }
+
+        /* The dialog's margin, the safe area like the dialog's height limit,
+           its header of about 68px and what the info shows besides the
+           picture */
+        ha-adaptive-dialog.camera,
+        ha-adaptive-dialog.image {
+          --more-info-media-max-height: calc(
+            100vh - var(--ha-space-20) - var(--safe-area-inset-y, 0px) -
+              68px - var(--more-info-media-reserved-height, 0px)
+          );
+          /* Along with the height of the picture */
+          --ha-dialog-width-transition:
+            min-width var(--ha-animation-duration-normal) ease-out,
+            max-width var(--ha-animation-duration-normal) ease-out;
+        }
+
+        /* A custom property takes any value, so it can't fall back to the
+           declaration before it. svh like the height limit of the dialog. */
+        @supports (height: 1svh) {
+          ha-adaptive-dialog.camera,
+          ha-adaptive-dialog.image {
+            --more-info-media-max-height: calc(
+              100svh - var(--ha-space-20) - var(--safe-area-inset-y, 0px) -
+                68px - var(--more-info-media-reserved-height, 0px)
+            );
+          }
+        }
+
+        ha-adaptive-dialog.camera {
+          --more-info-media-reserved-height: var(
+            --more-info-camera-controls-height,
+            0px
+          );
+          --video-max-height: var(--more-info-media-max-height);
+        }
+
+        /* The info's padding around the picture and the entity's row of 40px
+           above it, with 16px between them */
+        ha-adaptive-dialog.image {
+          --more-info-media-reserved-height: calc(
+            var(--ha-space-6) +
+              max(var(--safe-area-inset-bottom, 0px), var(--ha-space-6)) + 56px
+          );
+          --more-info-media-inline-padding: calc(var(--ha-space-6) * 2);
         }
 
         .content-wrapper {

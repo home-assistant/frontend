@@ -11,7 +11,10 @@ import {
   mdiTransmissionTower,
   mdiWater,
 } from "@mdi/js";
-import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
+import type {
+  HassEntityStates,
+  HassEntityState,
+} from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing, svg } from "lit";
 import { customElement, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
@@ -40,6 +43,7 @@ import {
   validateEnergyCollectionKey,
 } from "../../../../data/energy";
 import { EnergyCollectionController } from "../../../../data/energy-collection-controller";
+import { getBatteryCapacity } from "../../../../data/energy-battery";
 import { calculateStatisticsSumGrowth } from "../../../../data/recorder";
 import type {
   HomeAssistant,
@@ -113,9 +117,9 @@ class HuiEnergyDistrubutionCard extends LitElement implements LovelaceCard {
 
   @state()
   @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntities, Record<string, HassEntity | undefined>>({
+  @transform<HassEntityStates, Record<string, HassEntityState | undefined>>({
     transformer: function (this: HuiEnergyDistrubutionCard, states) {
-      const next: Record<string, HassEntity | undefined> = {};
+      const next: Record<string, HassEntityState | undefined> = {};
       const data = this._data;
       if (data?.co2SignalEntity) {
         next[data.co2SignalEntity] = states?.[data.co2SignalEntity];
@@ -125,17 +129,20 @@ class HuiEnergyDistrubutionCard extends LitElement implements LovelaceCard {
           if (source.stat_soc) {
             next[source.stat_soc] = states?.[source.stat_soc];
           }
+          if (source.entity_capacity) {
+            next[source.entity_capacity] = states?.[source.entity_capacity];
+          }
         }
       }
       return preserveUnchangedEntityStatesRecord(this._entityStates, next);
     },
     watch: ["_data"],
   })
-  private _entityStates?: Record<string, HassEntity | undefined>;
+  private _entityStates?: Record<string, HassEntityState | undefined>;
 
   @state()
   @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntities, Record<string, string | undefined>>({
+  @transform<HassEntityStates, Record<string, string | undefined>>({
     transformer: function (this: HuiEnergyDistrubutionCard, states) {
       const next: Record<string, string | undefined> = {};
       if (this._data) {
@@ -285,7 +292,7 @@ class HuiEnergyDistrubutionCard extends LitElement implements LovelaceCard {
             soc: source.stat_soc
               ? Number(this._entityStates?.[source.stat_soc]?.state)
               : NaN,
-            capacity: source.capacity,
+            capacity: getBatteryCapacity(source, this._entityStates),
           }))
           .filter((battery) => Number.isFinite(battery.soc));
         if (socBatteries.length) {

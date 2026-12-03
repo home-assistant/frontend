@@ -3,15 +3,16 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import type { HASSDomCurrentTargetEvent } from "../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { conditionalClamp } from "../../../../common/number/clamp";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-button";
 import { GRID_SIZE_PICKER_ROWS } from "../../../../components/ha-grid-size-picker";
-import "../../../../components/ha-switch";
-import type { HaSwitch } from "../../../../components/ha-switch";
-import "../../../../components/item/ha-row-item";
+import "../../../../components/item/ha-list-item-switch";
+import type { HaListItemSwitch } from "../../../../components/item/ha-list-item-switch";
 import type { LovelaceCardConfig } from "../../../../data/lovelace/config/card";
 import {
   DEFAULT_SECTION_COLUMN_SPAN,
@@ -34,6 +35,8 @@ import type { LovelaceGridOptions } from "../../types";
 @customElement("hui-card-layout-editor")
 export class HuiCardLayoutEditor extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public config!: LovelaceCardConfig;
 
@@ -111,27 +114,25 @@ export class HuiCardLayoutEditor extends LitElement {
         Object.keys(this._defaultGridOptions).length === 0
           ? html`
               <ha-alert alert-type="info">
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.lovelace.editor.edit_card.layout.no_grid_support"
                 )}
               </ha-alert>
             `
           : nothing
       }
-      <ha-row-item wrap-supporting-text>
+      <ha-list-item-switch
+        wrap-supporting-text
+        @change=${this._recommendedSizeChanged}
+        .checked=${!this._customSize}
+      >
         <span slot="headline"
-          >${this.hass.localize(
+          >${this._localize(
             "ui.panel.lovelace.editor.edit_card.layout.recommended_size"
           )}</span
         >
         <span slot="supporting-text">${this._sizeText(recommended)}</span>
-        <ha-switch
-          slot="end"
-          @change=${this._recommendedSizeChanged}
-          .checked=${!this._customSize}
-          name="recommended-size"
-        ></ha-switch>
-      </ha-row-item>
+      </ha-list-item-switch>
       ${
         this._customSize
           ? html`
@@ -151,42 +152,38 @@ export class HuiCardLayoutEditor extends LitElement {
                 .columnMax=${gridOptions.max_columns}
                 .step=${this._preciseMode ? 1 : GRID_COLUMN_MULTIPLIER}
               ></ha-grid-size-picker>
-              <ha-row-item wrap-supporting-text>
+              <ha-list-item-switch
+                wrap-supporting-text
+                @change=${this._autoHeightChanged}
+                .checked=${options.rows === "auto"}
+              >
                 <span slot="headline"
-                  >${this.hass.localize(
+                  >${this._localize(
                     "ui.panel.lovelace.editor.edit_card.layout.fit_content"
                   )}</span
                 >
                 <span slot="supporting-text"
-                  >${this.hass.localize(
+                  >${this._localize(
                     "ui.panel.lovelace.editor.edit_card.layout.fit_content_helper"
                   )}</span
                 >
-                <ha-switch
-                  slot="end"
-                  @change=${this._autoHeightChanged}
-                  .checked=${options.rows === "auto"}
-                  name="auto-height"
-                ></ha-switch>
-              </ha-row-item>
-              <ha-row-item wrap-supporting-text>
+              </ha-list-item-switch>
+              <ha-list-item-switch
+                wrap-supporting-text
+                @change=${this._fullWidthChanged}
+                .checked=${options.columns === "full"}
+              >
                 <span slot="headline"
-                  >${this.hass.localize(
+                  >${this._localize(
                     "ui.panel.lovelace.editor.edit_card.layout.full_width"
                   )}</span
                 >
                 <span slot="supporting-text"
-                  >${this.hass.localize(
+                  >${this._localize(
                     "ui.panel.lovelace.editor.edit_card.layout.full_width_helper"
                   )}</span
                 >
-                <ha-switch
-                  slot="end"
-                  @change=${this._fullWidthChanged}
-                  .checked=${options.columns === "full"}
-                  name="full-width"
-                ></ha-switch>
-              </ha-row-item>
+              </ha-list-item-switch>
             `
           : nothing
       }
@@ -195,30 +192,27 @@ export class HuiCardLayoutEditor extends LitElement {
 
   private _widthText(columns: CardGridSize["columns"]): string {
     if (columns === "full") {
-      return this.hass.localize("ui.components.grid-size-picker.full_width");
+      return this._localize("ui.components.grid-size-picker.full_width");
     }
-    return this.hass.localize("ui.components.grid-size-picker.columns_value", {
+    return this._localize("ui.components.grid-size-picker.columns_value", {
       count: columns,
     });
   }
 
   private _heightText(rows: CardGridSize["rows"]): string {
     if (rows === "auto") {
-      return this.hass.localize("ui.components.grid-size-picker.fit_content");
+      return this._localize("ui.components.grid-size-picker.fit_content");
     }
-    return this.hass.localize("ui.components.grid-size-picker.rows_value", {
+    return this._localize("ui.components.grid-size-picker.rows_value", {
       count: rows,
     });
   }
 
   private _sizeText(size: CardGridSize): string {
-    return this.hass.localize(
-      "ui.panel.lovelace.editor.edit_card.layout.size",
-      {
-        width: this._widthText(size.columns),
-        height: this._heightText(size.rows),
-      }
-    );
+    return this._localize("ui.panel.lovelace.editor.edit_card.layout.size", {
+      width: this._widthText(size.columns),
+      height: this._heightText(size.rows),
+    });
   }
 
   protected firstUpdated(changedProps: PropertyValues<this>): void {
@@ -299,7 +293,7 @@ export class HuiCardLayoutEditor extends LitElement {
   }
 
   private _recommendedSizeChanged(
-    ev: HASSDomCurrentTargetEvent<HaSwitch>
+    ev: HASSDomCurrentTargetEvent<HaListItemSwitch>
   ): void {
     ev.stopPropagation();
     this._customSize = !ev.currentTarget.checked;
@@ -427,7 +421,7 @@ export class HuiCardLayoutEditor extends LitElement {
       }
       ha-grid-size-picker {
         display: block;
-        margin: 16px auto;
+        margin: var(--ha-space-4) auto;
         direction: ltr;
       }
     `,

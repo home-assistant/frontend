@@ -51,6 +51,8 @@ const marketplaceTableParams = {
   type: "string?",
   status: "string?",
   source: "string?",
+  integration_category: "string?",
+  connectivity: "string?",
   sort: "string?",
   direction: "string?",
   group: "string?",
@@ -277,7 +279,12 @@ export const getMyRedirects = (): Redirects => ({
   config: {
     redirect: "/config/dashboard",
   },
+  link: {
+    component: "cloud",
+    redirect: "/config/cloud",
+  },
   cloud: {
+    // Old key of link, still used by existing links and my.home-assistant.io
     component: "cloud",
     redirect: "/config/cloud",
   },
@@ -796,10 +803,18 @@ class HaPanelMy extends LitElement {
           .loadFragmentTranslation("config")
           .then()
           .then(() => {
-            protocolIntegrationPicked(this, this.hass, component, {
-              domain: params.domain,
-              brand: params.brand,
-            });
+            protocolIntegrationPicked(
+              this,
+              this.hass.callWS,
+              this.hass.localize,
+              this.hass.loadBackendTranslation,
+              this.hass.config,
+              component,
+              {
+                domain: params.domain,
+                brand: params.brand,
+              }
+            );
           });
       }
       return;
