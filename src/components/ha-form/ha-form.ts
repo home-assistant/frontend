@@ -260,7 +260,7 @@ export class HaForm extends LitElement implements HaFormElement {
                     helper: this._computeHelper(item),
                     disabled: this.disabled || item.disabled || false,
                     hass: this.hass,
-                    localize: this.hass?.localize ?? this._localize,
+                    localize: this._localize,
                     computeLabel: this.computeLabel,
                     computeHelper: this.computeHelper,
                     localizeValue: this.localizeValue,
