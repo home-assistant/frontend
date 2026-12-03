@@ -8,7 +8,7 @@ import {
   type PropertyValues,
   type TemplateResult,
 } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, queryAll, state } from "lit/decorators";
 import { ifDefined } from "lit/directives/if-defined";
 import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
@@ -30,9 +30,11 @@ import "../../../components/tile/ha-tile-container";
 import "../../../components/tile/ha-tile-icon";
 import "../../../components/tile/ha-tile-info";
 import { UNAVAILABLE, UNKNOWN } from "../../../data/entity/entity";
+import { isCustomType } from "../../../data/lovelace_custom_cards";
 import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
 import type { HomeAssistant } from "../../../types";
 import "../card-features/hui-card-features";
+import type { HuiCardFeatures } from "../card-features/hui-card-features";
 import {
   computeCardFeatureLayout,
   computeCardFeatureRows,
@@ -96,6 +98,11 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
 
   @state() private _featureContext: AreaCardFeatureContext = {};
 
+  @queryAll("hui-card-features")
+  private _cardFeatures?: NodeListOf<HuiCardFeatures>;
+
+  private _hasCustomFeatures = false;
+
   private _ratio: {
     w: number;
     h: number;
@@ -142,6 +149,10 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
       area_id: config.area,
       exclude_entities: config.exclude_entities,
     };
+
+    this._hasCustomFeatures = Boolean(
+      config.features?.some((feature) => isCustomType(feature.type))
+    );
   }
 
   public static async getStubConfig(
@@ -611,6 +622,131 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
   private _featureRows = memoizeOne((config: AreaCardConfig) =>
     computeCardFeatureRows(config.features, this._featurePosition(config))
   );
+
+  private _hasAreaEntityChanged(
+    oldHass: HomeAssistant,
+    newHass: HomeAssistant
+  ): boolean {
+    const areaId = this._config!.area;
+    const area = areaId ? newHass.areas[areaId] : undefined;
+    if (!area) {
+      return false;
+    }
+
+    const hasStateChanged = (entityId: string) =>
+      oldHass.states[entityId] !== newHass.states[entityId];
+
+    if (this._config!.display_type === "camera") {
+      const cameraEntityId = this._getCameraEntity(
+        newHass.entities,
+        area.area_id
+      );
+      if (cameraEntityId && hasStateChanged(cameraEntityId)) {
+        return true;
+      }
+    }
+
+    const alertClasses = this._config!.alert_classes;
+    if (alertClasses?.length) {
+      const groupedAlerts = this._groupedBinarySensorEntityIds(
+        newHass.entities,
+        area.area_id,
+        alertClasses,
+        this._config!.exclude_entities
+      );
+      for (const entityIds of groupedAlerts.values()) {
+        if (entityIds.some(hasStateChanged)) {
+          return true;
+        }
+      }
+    }
+
+    const sensorClasses = this._config!.sensor_classes;
+    if (sensorClasses?.length) {
+      if (
+        sensorClasses.includes("temperature") &&
+        area.temperature_entity_id &&
+        hasStateChanged(area.temperature_entity_id)
+      ) {
+        return true;
+      }
+      if (
+        sensorClasses.includes("humidity") &&
+        area.humidity_entity_id &&
+        hasStateChanged(area.humidity_entity_id)
+      ) {
+        return true;
+      }
+
+      const groupedSensors = this._groupedSensorEntityIds(
+        newHass.entities,
+        area.area_id,
+        sensorClasses,
+        this._config!.exclude_entities
+      );
+      for (const entityIds of groupedSensors.values()) {
+        if (entityIds.some(hasStateChanged)) {
+          return true;
+        }
+      }
+
+      const needAttributeSources = sensorClasses.some(
+        (sensorClass) =>
+          sensorClass in SENSOR_ATTRIBUTE_SOURCES &&
+          !(sensorClass === "temperature" && area.temperature_entity_id) &&
+          !(sensorClass === "humidity" && area.humidity_entity_id)
+      );
+      if (needAttributeSources) {
+        const attrSources = this._attributeSourceEntityIds(
+          newHass.entities,
+          area.area_id,
+          sensorClasses,
+          this._config!.exclude_entities
+        );
+        for (const entityIds of attrSources.values()) {
+          if (entityIds.some(hasStateChanged)) {
+            return true;
+          }
+        }
+      }
+    }
+
+    return false;
+  }
+
+  protected shouldUpdate(changedProps: PropertyValues<this>): boolean {
+    if (changedProps.size !== 1 || !changedProps.has("hass")) {
+      return true;
+    }
+    const oldHass = changedProps.get("hass") as HomeAssistant | undefined;
+    if (!oldHass || !this.hass) {
+      return true;
+    }
+    if (!this._config) {
+      return false;
+    }
+    if (
+      oldHass.connected !== this.hass.connected ||
+      oldHass.themes !== this.hass.themes ||
+      oldHass.locale !== this.hass.locale ||
+      oldHass.localize !== this.hass.localize ||
+      oldHass.formatEntityState !== this.hass.formatEntityState ||
+      oldHass.config !== this.hass.config ||
+      oldHass.areas !== this.hass.areas ||
+      oldHass.entities !== this.hass.entities ||
+      oldHass.devices !== this.hass.devices ||
+      oldHass.floors !== this.hass.floors ||
+      this._hasAreaEntityChanged(oldHass, this.hass)
+    ) {
+      return true;
+    }
+    if (this._hasCustomFeatures && this._cardFeatures) {
+      for (const cardFeatures of this._cardFeatures) {
+        cardFeatures.hass = this.hass;
+      }
+    }
+    return false;
+  }
 
   public willUpdate(changedProps: PropertyValues) {
     if (changedProps.has("_config") || this._ratio === null) {

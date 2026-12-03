@@ -306,6 +306,29 @@ export class HuiLogbookCard extends LitElement implements LovelaceCard {
     }
   );
 
+  protected shouldUpdate(changedProperties: PropertyValues<this>): boolean {
+    if (changedProperties.size !== 1 || !changedProperties.has("hass")) {
+      return true;
+    }
+    const oldHass = changedProperties.get("hass") as HomeAssistant | undefined;
+    if (!oldHass || !this.hass) {
+      return true;
+    }
+    return (
+      oldHass.themes !== this.hass.themes ||
+      oldHass.localize !== this.hass.localize ||
+      oldHass.config !== this.hass.config ||
+      oldHass.entities !== this.hass.entities ||
+      oldHass.devices !== this.hass.devices ||
+      oldHass.areas !== this.hass.areas ||
+      oldHass.floors !== this.hass.floors ||
+      oldHass.user !== this.hass.user ||
+      oldHass.connection !== this.hass.connection ||
+      oldHass.connected !== this.hass.connected ||
+      oldHass.formatEntityName !== this.hass.formatEntityName
+    );
+  }
+
   protected update(changedProperties: PropertyValues<this>) {
     super.update(changedProperties);
     if (changedProperties.has("layout")) {

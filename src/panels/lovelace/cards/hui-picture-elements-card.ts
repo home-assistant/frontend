@@ -1,4 +1,4 @@
-import type { PropertyValues } from "lit";
+import type { PropertyDeclaration, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
@@ -98,6 +98,19 @@ class HuiPictureElementsCard extends LitElement implements LovelaceCard {
 
   @state() private _config?: PictureElementsCardConfig;
 
+  private _forceUpdate = false;
+
+  public override requestUpdate(
+    name?: PropertyKey,
+    oldValue?: unknown,
+    options?: PropertyDeclaration
+  ): void {
+    if (name === undefined) {
+      this._forceUpdate = true;
+    }
+    super.requestUpdate(name, oldValue, options);
+  }
+
   public getCardSize(): number {
     return 4;
   }
@@ -126,6 +139,48 @@ class HuiPictureElementsCard extends LitElement implements LovelaceCard {
       const cardElement = this._createElement(element);
       return cardElement;
     });
+  }
+
+  protected shouldUpdate(changedProps: PropertyValues<this>): boolean {
+    if (this._forceUpdate) {
+      this._forceUpdate = false;
+      return true;
+    }
+    if (
+      !this.hasUpdated ||
+      changedProps.size !== 1 ||
+      !changedProps.has("hass")
+    ) {
+      return true;
+    }
+    const oldHass = changedProps.get("hass") as HomeAssistant | undefined;
+    if (!oldHass || !this.hass) {
+      return true;
+    }
+    if (!this._config) {
+      return false;
+    }
+    if (
+      oldHass.themes !== this.hass.themes ||
+      oldHass.connected !== this.hass.connected ||
+      (this._config.image_entity &&
+        oldHass.states[this._config.image_entity] !==
+          this.hass.states[this._config.image_entity]) ||
+      (this._config.entity &&
+        oldHass.states[this._config.entity] !==
+          this.hass.states[this._config.entity]) ||
+      (this._config.camera_image &&
+        oldHass.states[this._config.camera_image] !==
+          this.hass.states[this._config.camera_image])
+    ) {
+      return true;
+    }
+    if (this._elements) {
+      for (const element of this._elements) {
+        element.hass = this.hass;
+      }
+    }
+    return false;
   }
 
   protected updated(changedProps: PropertyValues): void {

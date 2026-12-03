@@ -60,6 +60,31 @@ export abstract class HuiStackCard<T extends StackCardConfig = StackCardConfig>
     }
   }
 
+  protected shouldUpdate(changedProperties: PropertyValues<this>): boolean {
+    if (
+      !this.hasUpdated ||
+      changedProperties.size !== 1 ||
+      !changedProperties.has("hass")
+    ) {
+      return true;
+    }
+    const oldHass = changedProperties.get("hass") as HomeAssistant | undefined;
+    if (
+      !oldHass ||
+      !this.hass ||
+      oldHass.language !== this.hass.language ||
+      oldHass.translationMetadata !== this.hass.translationMetadata
+    ) {
+      return true;
+    }
+    if (this._cards) {
+      this._cards.forEach((card) => {
+        card.hass = this.hass;
+      });
+    }
+    return false;
+  }
+
   protected update(changedProperties: PropertyValues<this>) {
     super.update(changedProperties);
 

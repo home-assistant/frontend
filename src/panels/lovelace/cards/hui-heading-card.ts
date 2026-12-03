@@ -1,6 +1,6 @@
-import type { PropertyValues } from "lit";
+import type { PropertyDeclaration, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, queryAll, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { ifDefined } from "lit/directives/if-defined";
 import { DragScrollController } from "../../../common/controllers/drag-scroll-controller";
@@ -19,6 +19,7 @@ import { actionHandler } from "../common/directives/action-handler-directive";
 import { handleAction } from "../common/handle-action";
 import { hasAction } from "../common/has-action";
 import "../heading-badges/hui-heading-badge";
+import type { HuiHeadingBadge } from "../heading-badges/hui-heading-badge";
 import type {
   LovelaceCard,
   LovelaceCardEditor,
@@ -58,6 +59,11 @@ export class HuiHeadingCard extends LitElement implements LovelaceCard {
 
   @state() private _config?: HeadingCardConfig;
 
+  @queryAll("hui-heading-badge")
+  private _badgeElements?: NodeListOf<HuiHeadingBadge>;
+
+  private _forceUpdate = false;
+
   private _dragScrollController = new DragScrollController(this, {
     selector: ".badges",
     enabled: false,
@@ -72,6 +78,41 @@ export class HuiHeadingCard extends LitElement implements LovelaceCard {
       },
       ...migrateHeadingCardConfig(config),
     };
+  }
+
+  public override requestUpdate(
+    name?: PropertyKey,
+    oldValue?: unknown,
+    options?: PropertyDeclaration
+  ): void {
+    if (name === undefined) {
+      this._forceUpdate = true;
+    }
+    super.requestUpdate(name, oldValue, options);
+  }
+
+  protected shouldUpdate(changedProps: PropertyValues<this>): boolean {
+    if (this._forceUpdate) {
+      this._forceUpdate = false;
+      return true;
+    }
+    if (
+      !this.hasUpdated ||
+      changedProps.size !== 1 ||
+      !changedProps.has("hass")
+    ) {
+      return true;
+    }
+    const oldHass = changedProps.get("hass") as HomeAssistant | undefined;
+    if (!oldHass || !this.hass) {
+      return true;
+    }
+    if (this._config?.badges?.length && this._badgeElements) {
+      for (const badge of this._badgeElements) {
+        badge.hass = this.hass;
+      }
+    }
+    return false;
   }
 
   protected willUpdate(changedProperties: PropertyValues<this>): void {

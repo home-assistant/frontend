@@ -1,7 +1,7 @@
 import type { HassEntity } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, queryAll, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { ifDefined } from "lit/directives/if-defined";
 import { styleMap } from "lit/directives/style-map";
@@ -17,11 +17,14 @@ import "../../../components/tile/ha-tile-badge";
 import "../../../components/tile/ha-tile-container";
 import "../../../components/tile/ha-tile-icon";
 import "../../../components/tile/ha-tile-info";
+import { UNAVAILABLE, UNKNOWN } from "../../../data/entity/entity";
+import { isCustomType } from "../../../data/lovelace_custom_cards";
 import { timerJustFinished } from "../../../data/timer";
 import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
 import "../../../state-display/state-display";
 import type { HomeAssistant } from "../../../types";
 import "../card-features/hui-card-features";
+import type { HuiCardFeatures } from "../card-features/hui-card-features";
 import {
   computeCardFeatureLayout,
   computeCardFeatureRows,
@@ -30,6 +33,7 @@ import type { LovelaceCardFeatureContext } from "../card-features/types";
 import { findEntities } from "../common/find-entities";
 import { handleAction } from "../common/handle-action";
 import { hasAction } from "../common/has-action";
+import { hasConfigOrEntityChanged } from "../common/has-changed";
 import { createEntityNotFoundWarning } from "../components/hui-warning";
 import type {
   LovelaceCard,
@@ -37,6 +41,7 @@ import type {
   LovelaceGridOptions,
 } from "../types";
 import { renderTileBadge } from "./tile/badges/tile-badge";
+import { getZoneEntityIds } from "./tile/badges/tile-badge-person";
 import {
   getTileActionDefaults,
   getTileIconActionConfig,
@@ -91,16 +96,74 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
 
   @state() private _timerFinished = false;
 
+  @queryAll("hui-card-features")
+  private _cardFeatures?: NodeListOf<HuiCardFeatures>;
+
+  private _hasCustomFeatures = false;
+
+  private _zoneEntityIds?: string[];
+
+  protected shouldUpdate(changedProps: PropertyValues<this>): boolean {
+    if (changedProps.size !== 1 || !changedProps.has("hass")) {
+      return true;
+    }
+    const oldHass = changedProps.get("hass") as HomeAssistant | undefined;
+    if (!oldHass || !this.hass) {
+      return true;
+    }
+    if (!this._config) {
+      return false;
+    }
+    if (hasConfigOrEntityChanged(this, changedProps)) {
+      return true;
+    }
+
+    const entityId = this._config.entity;
+    const domain = entityId ? computeDomain(entityId) : undefined;
+    if (domain === "person" || domain === "device_tracker") {
+      const stateObj = this.hass.states[entityId];
+      if (
+        stateObj &&
+        stateObj.state !== "home" &&
+        stateObj.state !== "not_home" &&
+        stateObj.state !== UNKNOWN &&
+        stateObj.state !== UNAVAILABLE
+      ) {
+        const zoneIds = getZoneEntityIds(this.hass.states);
+        if (
+          zoneIds !== this._zoneEntityIds ||
+          zoneIds.some(
+            (zoneId) => oldHass.states[zoneId] !== this.hass!.states[zoneId]
+          )
+        ) {
+          this._zoneEntityIds = zoneIds;
+          return true;
+        }
+      }
+    }
+
+    if (this._hasCustomFeatures && this._cardFeatures) {
+      for (const cardFeatures of this._cardFeatures) {
+        cardFeatures.hass = this.hass;
+      }
+    }
+
+    return false;
+  }
+
   protected willUpdate(changedProps: PropertyValues): void {
     super.willUpdate(changedProps);
-    if (
-      !changedProps.has("hass") ||
-      !this._config?.entity ||
-      computeDomain(this._config.entity) !== "timer"
-    ) {
+    if (!this.hass || !this._config?.entity) {
       return;
     }
-    const stateObj = this.hass?.states[this._config.entity];
+    const domain = computeDomain(this._config.entity);
+    if (domain === "person" || domain === "device_tracker") {
+      this._zoneEntityIds = getZoneEntityIds(this.hass.states);
+    }
+    if (!changedProps.has("hass") || domain !== "timer") {
+      return;
+    }
+    const stateObj = this.hass.states[this._config.entity];
     const oldStateObj = (changedProps.get("hass") as HomeAssistant | undefined)
       ?.states[this._config.entity];
     if (stateObj && timerJustFinished(oldStateObj, stateObj)) {
@@ -126,6 +189,9 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
     this._featureContext = {
       entity_id: config.entity,
     };
+    this._hasCustomFeatures = Boolean(
+      config.features?.some((feature) => isCustomType(feature.type))
+    );
   }
 
   public getCardSize(): number {

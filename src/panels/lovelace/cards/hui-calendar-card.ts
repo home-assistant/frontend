@@ -1,5 +1,5 @@
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
-import type { PropertyValues } from "lit";
+import type { PropertyDeclaration, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { classMap } from "lit/directives/class-map";
 import { customElement, property, state } from "lit/decorators";
@@ -21,6 +21,7 @@ import type {
 } from "../../../types";
 import "../../calendar/ha-full-calendar";
 import { findEntities } from "../common/find-entities";
+import { hasConfigOrEntitiesChanged } from "../common/has-changed";
 import "../components/hui-warning";
 import type {
   LovelaceCard,
@@ -81,6 +82,19 @@ export class HuiCalendarCard
 
   private _events = new CalendarEventsController(this);
 
+  private _forceUpdate = false;
+
+  public override requestUpdate(
+    name?: PropertyKey,
+    oldValue?: unknown,
+    options?: PropertyDeclaration
+  ): void {
+    if (name === undefined) {
+      this._forceUpdate = true;
+    }
+    super.requestUpdate(name, oldValue, options);
+  }
+
   public setConfig(config: CalendarCardConfig): void {
     if (!config.entities?.length) {
       throw new Error("Entities must be specified");
@@ -96,6 +110,28 @@ export class HuiCalendarCard
     }
 
     this._config = { initial_view: "dayGridMonth", ...config };
+  }
+
+  protected shouldUpdate(changedProps: PropertyValues<this>): boolean {
+    if (this._forceUpdate) {
+      this._forceUpdate = false;
+      return true;
+    }
+    if (changedProps.size !== 1 || !changedProps.has("hass")) {
+      return true;
+    }
+    const oldHass = changedProps.get("hass") as HomeAssistant | undefined;
+    if (!oldHass || !this.hass) {
+      return true;
+    }
+    if (!this._config) {
+      return false;
+    }
+    return (
+      hasConfigOrEntitiesChanged(this, changedProps) ||
+      oldHass.language !== this.hass.language ||
+      oldHass.config.time_zone !== this.hass.config.time_zone
+    );
   }
 
   public willUpdate(changedProps: PropertyValues): void {

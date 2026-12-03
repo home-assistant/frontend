@@ -1,8 +1,10 @@
+import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, queryAll } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import type { HomeAssistant } from "../../../types";
 import "./hui-card-feature";
+import type { HuiCardFeature } from "./hui-card-feature";
 import type {
   LovelaceCardFeatureConfig,
   LovelaceCardFeatureContext,
@@ -35,6 +37,27 @@ export class HuiCardFeatures extends LitElement {
 
   @property({ type: Number, reflect: true })
   public columns = 1;
+
+  @queryAll("hui-card-feature")
+  private _featureElements?: NodeListOf<HuiCardFeature>;
+
+  protected shouldUpdate(changedProps: PropertyValues<this>): boolean {
+    if (
+      this.hasUpdated &&
+      changedProps.size === 1 &&
+      changedProps.has("hass") &&
+      changedProps.get("hass") &&
+      this.hass
+    ) {
+      if (this._featureElements) {
+        for (const element of this._featureElements) {
+          element.hass = this.hass;
+        }
+      }
+      return false;
+    }
+    return true;
+  }
 
   protected render() {
     if (!this.features) {

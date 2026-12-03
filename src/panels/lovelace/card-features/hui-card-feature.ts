@@ -1,3 +1,4 @@
+import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators";
 import type { HomeAssistant } from "../../../types";
@@ -24,6 +25,29 @@ export class HuiCardFeature extends LitElement {
   public position?: LovelaceCardFeaturePosition;
 
   private _element?: LovelaceCardFeature | HuiErrorCard;
+
+  protected shouldUpdate(changedProps: PropertyValues<this>): boolean {
+    if (
+      this.hasUpdated &&
+      changedProps.size === 1 &&
+      changedProps.has("hass") &&
+      changedProps.get("hass") &&
+      this.hass
+    ) {
+      if (this._element) {
+        const element = this._element as LovelaceCardFeature;
+        element.hass = this.hass;
+        if (this.context?.entity_id) {
+          const stateObj = this.hass.states[this.context.entity_id];
+          if (stateObj) {
+            element.stateObj = stateObj;
+          }
+        }
+      }
+      return false;
+    }
+    return true;
+  }
 
   private _getFeatureElement(feature: LovelaceCardFeatureConfig) {
     if (!this._element) {

@@ -1,6 +1,6 @@
 import { ResizeController } from "@lit-labs/observers/resize-controller";
 import { mdiDotsVertical } from "@mdi/js";
-import type { PropertyValues } from "lit";
+import type { PropertyDeclaration, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
@@ -10,11 +10,14 @@ import { stateColorCss } from "../../../common/entity/state_color";
 import "../../../components/ha-card";
 import "../../../components/ha-icon-button";
 import type { HumidifierEntity } from "../../../data/humidifier";
+import { isCustomType } from "../../../data/lovelace_custom_cards";
 import "../../../state-control/humidifier/ha-state-control-humidifier-humidity";
 import type { HomeAssistant } from "../../../types";
 import "../card-features/hui-card-features";
+import type { HuiCardFeatures } from "../card-features/hui-card-features";
 import type { LovelaceCardFeatureContext } from "../card-features/types";
 import { findEntities } from "../common/find-entities";
+import { hasConfigOrEntityChanged } from "../common/has-changed";
 import { createEntityNotFoundWarning } from "../components/hui-warning";
 import type {
   LovelaceCard,
@@ -71,6 +74,23 @@ export class HuiHumidifierCard extends LitElement implements LovelaceCard {
 
   @state() private _featureContext: LovelaceCardFeatureContext = {};
 
+  @query("hui-card-features") private _cardFeatures?: HuiCardFeatures;
+
+  private _hasCustomFeatures = false;
+
+  private _forceUpdate = false;
+
+  public override requestUpdate(
+    name?: PropertyKey,
+    oldValue?: unknown,
+    options?: PropertyDeclaration
+  ): void {
+    if (name === undefined) {
+      this._forceUpdate = true;
+    }
+    super.requestUpdate(name, oldValue, options);
+  }
+
   public getCardSize(): number {
     return 7;
   }
@@ -84,6 +104,33 @@ export class HuiHumidifierCard extends LitElement implements LovelaceCard {
     this._featureContext = {
       entity_id: config.entity,
     };
+    this._hasCustomFeatures = Boolean(
+      config.features?.some((feature) => isCustomType(feature.type))
+    );
+  }
+
+  protected shouldUpdate(changedProps: PropertyValues<this>): boolean {
+    if (this._forceUpdate) {
+      this._forceUpdate = false;
+      return true;
+    }
+    if (changedProps.size !== 1 || !changedProps.has("hass")) {
+      return true;
+    }
+    const oldHass = changedProps.get("hass") as HomeAssistant | undefined;
+    if (!oldHass || !this.hass) {
+      return true;
+    }
+    if (!this._config) {
+      return false;
+    }
+    if (hasConfigOrEntityChanged(this, changedProps)) {
+      return true;
+    }
+    if (this._hasCustomFeatures && this._cardFeatures) {
+      this._cardFeatures.hass = this.hass;
+    }
+    return false;
   }
 
   private _handleMoreInfo() {

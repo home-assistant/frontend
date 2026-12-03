@@ -1,9 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
+import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import "../../../../src/panels/lovelace/cards/hui-picture-elements-card";
 import type {
   ActionHandlerOptions,
   ActionHandlerResolution,
 } from "../../../../src/data/lovelace/action_handler";
+import type { PictureElementsCardConfig } from "../../../../src/panels/lovelace/cards/types";
+import type { HomeAssistant } from "../../../../src/types";
 
 // The card resolves pointer gestures on #root to the routed element they
 // belong to; the gesture engine itself is the shared action-handler directive
@@ -195,5 +198,94 @@ describe("hui-picture-elements-card gesture resolver", () => {
     const reserved = makeElement({ delegated: false, rect: null });
     const { press } = makeCard([conditional(reserved)]);
     expect(press(105, 100, reserved)).toBeNull();
+  });
+});
+
+// shouldUpdate forwards hass to child elements without re-rendering the card,
+// while preserving parameterless controller requestUpdate() calls batched in
+// the same tick as an unrelated hass change.
+describe("hui-picture-elements-card update gating", () => {
+  type PictureElementsCard = HTMLElementTagNameMap["hui-picture-elements-card"];
+  const mounted: PictureElementsCard[] = [];
+
+  const makeState = (entityId: string, state: string): HassEntity =>
+    ({
+      entity_id: entityId,
+      state,
+      attributes: {},
+      last_changed: "",
+      last_updated: "",
+      context: { id: "", parent_id: null, user_id: null },
+    }) as HassEntity;
+
+  const makeHass = (states: HassEntities = {}): HomeAssistant =>
+    ({
+      connected: true,
+      themes: { darkMode: false, themes: {}, default_theme: "default" },
+      hassUrl: (path = "") => path,
+      states,
+    }) as unknown as HomeAssistant;
+
+  afterEach(() => {
+    mounted.forEach((el) => el.remove());
+    mounted.length = 0;
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("forwards hass without re-rendering and does not drop batched controller updates", async () => {
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        observe = vi.fn();
+
+        disconnect = vi.fn();
+      }
+    );
+    const card = document.createElement(
+      "hui-picture-elements-card"
+    ) as PictureElementsCard;
+    card.setConfig({
+      type: "picture-elements",
+      image: "/local/floorplan.png",
+      elements: [],
+    } as PictureElementsCardConfig);
+    const child = document.createElement("div") as HTMLElement & {
+      hass?: HomeAssistant;
+    };
+    (card as unknown as { _elements: HTMLElement[] })._elements = [child];
+
+    const initialHass = makeHass({
+      "sensor.other": makeState("sensor.other", "1"),
+    });
+    card.hass = initialHass;
+    document.body.appendChild(card);
+    mounted.push(card);
+    await card.updateComplete;
+
+    const renderSpy = vi.spyOn(
+      card as unknown as { render: () => unknown },
+      "render"
+    );
+
+    const nextHass: HomeAssistant = {
+      ...initialHass,
+      states: { "sensor.other": makeState("sensor.other", "2") },
+    };
+    card.hass = nextHass;
+    await card.updateComplete;
+
+    expect(renderSpy).not.toHaveBeenCalled();
+    expect(child.hass).toBe(nextHass);
+
+    // Same-tick controller requestUpdate() must not be swallowed by hass gating.
+    card.hass = {
+      ...nextHass,
+      states: { "sensor.other": makeState("sensor.other", "3") },
+    };
+    card.requestUpdate();
+    await card.updateComplete;
+
+    expect(renderSpy).toHaveBeenCalledTimes(1);
   });
 });
