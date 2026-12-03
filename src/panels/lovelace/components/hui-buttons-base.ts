@@ -1,4 +1,7 @@
-import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
+import type {
+  HassEntityStates,
+  HassEntityState,
+} from "home-assistant-js-websocket";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -30,9 +33,9 @@ export class HuiButtonsBase extends LitElement {
 
   @state()
   @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntities, Record<string, HassEntity | undefined>>({
+  @transform<HassEntityStates, Record<string, HassEntityState | undefined>>({
     transformer: function (this: HuiButtonsBase, states) {
-      const next: Record<string, HassEntity | undefined> = {};
+      const next: Record<string, HassEntityState | undefined> = {};
       if (states) {
         for (const entityConf of this.configEntities || []) {
           next[entityConf.entity] = states[entityConf.entity];
@@ -42,7 +45,7 @@ export class HuiButtonsBase extends LitElement {
     },
     watch: ["configEntities"],
   })
-  private _entityStates: Record<string, HassEntity | undefined> = {};
+  private _entityStates: Record<string, HassEntityState | undefined> = {};
 
   @state()
   @consumeLocalize()

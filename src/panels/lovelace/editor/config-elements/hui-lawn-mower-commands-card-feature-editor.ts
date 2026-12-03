@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
@@ -32,7 +32,7 @@ export class HuiLawnMowerCommandsCardFeatureEditor
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState;
 
   @state()
   @consumeLocalize()
@@ -45,7 +45,7 @@ export class HuiLawnMowerCommandsCardFeatureEditor
   }
 
   private _schema = memoizeOne(
-    (localize: LocalizeFunc, stateObj: HassEntity | undefined) =>
+    (localize: LocalizeFunc, stateObj: HassEntityState | undefined) =>
       customizableListSchema({
         field: "commands",
         options: LAWN_MOWER_COMMANDS.filter(

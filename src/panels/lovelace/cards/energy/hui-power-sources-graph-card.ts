@@ -1,5 +1,5 @@
 import { endOfToday, isToday, startOfToday } from "date-fns";
-import type { HassConfig, HassEntities } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
@@ -71,7 +71,7 @@ export class HuiPowerSourcesGraphCard
 
   @state()
   @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntities;
+  private _states!: HassEntityStates;
 
   @state() private _legendData?: CustomLegendOption["data"];
 
@@ -136,7 +136,8 @@ export class HuiPowerSourcesGraphCard
     if (changedProps.size !== 1 || !changedProps.has("_states")) {
       return true;
     }
-    const oldStates = changedProps.get("_states") as HassEntities | undefined;
+    const oldStates = changedProps.get("_states") as
+      HassEntityStates | undefined;
     return (
       !oldStates ||
       this._statRateIds(this._energyData).some(

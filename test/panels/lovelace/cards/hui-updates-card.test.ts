@@ -1,5 +1,5 @@
 import { ContextProvider } from "@lit/context";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   configContext,
@@ -59,7 +59,7 @@ const mount = async (
   });
   const states = new ContextProvider(host, {
     context: statesContext,
-    initialValue: {} as HassEntities,
+    initialValue: {} as HassEntityStates,
   });
 
   const element = document.createElement("hui-updates-card") as HuiUpdatesCard;

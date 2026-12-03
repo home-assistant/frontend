@@ -1,8 +1,8 @@
 import { mdiTextureBox } from "@mdi/js";
 import type {
   HassConfig,
-  HassEntities,
-  HassEntity,
+  HassEntityStates,
+  HassEntityState,
 } from "home-assistant-js-websocket";
 import {
   css,
@@ -119,7 +119,7 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
 
   @state()
   @consume({ context: statesContext, subscribe: true })
-  private _states?: HassEntities;
+  private _states?: HassEntityStates;
 
   @state()
   @consume({ context: registriesContext, subscribe: true })
@@ -284,7 +284,7 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
   // States only decide which entity ids exist here, so compare their ids
   private _areaEntityIdsMemo = memoizeOne(
     (
-      states: HassEntities,
+      states: HassEntityStates,
       _entityIds: string[],
       registries: HomeAssistantRegistries,
       areaId: string
@@ -366,7 +366,7 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
     return this._domainEntityIds(areaId, ["camera"])[0];
   }
 
-  private _computeActiveAlertStates(): HassEntity[] {
+  private _computeActiveAlertStates(): HassEntityState[] {
     const areaId = this._config?.area;
     const area = areaId ? this._registries?.areas?.[areaId] : undefined;
     const alertClasses = this._config?.alert_classes;
@@ -390,7 +390,8 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
           }
           return entityIds
             .map(
-              (entityId) => this._states?.[entityId] as HassEntity | undefined
+              (entityId) =>
+                this._states?.[entityId] as HassEntityState | undefined
             )
             .filter((stateObj) => stateObj?.state === BINARY_STATE_ON);
         })
@@ -408,7 +409,7 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
     }
 
     // Only render the first one when using a badge
-    const stateObj = states[0] as HassEntity | undefined;
+    const stateObj = states[0] as HassEntityState | undefined;
 
     return html`
       <ha-tile-badge class="alert-badge">
@@ -467,7 +468,7 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
       .map((sensorClass) => {
         if (sensorClass === "temperature" && area.temperature_entity_id) {
           const stateObj = states[area.temperature_entity_id] as
-            HassEntity | undefined;
+            HassEntityState | undefined;
           return !stateObj ||
             stateObj.state === UNAVAILABLE ||
             stateObj.state === UNKNOWN
@@ -476,7 +477,7 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
         }
         if (sensorClass === "humidity" && area.humidity_entity_id) {
           const stateObj = states[area.humidity_entity_id] as
-            HassEntity | undefined;
+            HassEntityState | undefined;
           return !stateObj ||
             stateObj.state === UNAVAILABLE ||
             stateObj.state === UNKNOWN

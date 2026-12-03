@@ -1,5 +1,5 @@
 import { mdiPuzzle } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -312,7 +312,7 @@ class DialogLogbookDetail
   private _transitionValues(
     item: LogbookItem,
     entry: LogbookEntry,
-    stateObj?: HassEntity
+    stateObj?: HassEntityState
   ): { oldState?: string; newState: string } | undefined {
     if (item.category !== "entity" || entry.state === undefined) {
       return undefined;

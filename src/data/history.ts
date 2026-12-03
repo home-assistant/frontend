@@ -1,7 +1,7 @@
 import type {
   HassConfig,
-  HassEntity,
-  HassEntityAttributeBase,
+  HassEntityState,
+  HassEntityStateAttributeBase,
   MessageBase,
 } from "home-assistant-js-websocket";
 import { computeDomain } from "../common/entity/compute_domain";
@@ -370,7 +370,7 @@ const processTimelineEntity = (
   hass: HomeAssistant,
   entityId: string,
   states: EntityHistoryState[],
-  current_state: HassEntity | undefined
+  current_state: HassEntityState | undefined
 ): TimelineEntity => {
   const data: TimelineState[] = [];
   const first: EntityHistoryState = states[0];
@@ -379,7 +379,7 @@ const processTimelineEntity = (
       continue;
     }
 
-    const currentAttributes: HassEntityAttributeBase = {};
+    const currentAttributes: HassEntityStateAttributeBase = {};
     if (current_state?.attributes.device_class) {
       currentAttributes.device_class = current_state?.attributes.device_class;
     }
@@ -591,7 +591,7 @@ export const convertStatisticsToHistory = (
 };
 
 export const limitedHistoryFromStateObj = (
-  state: HassEntity
+  state: HassEntityState
 ): EntityHistoryState[] => [
   {
     s: state.state,
@@ -722,7 +722,7 @@ export const computeGroupKey = (
 
 export const isNumericEntity = (
   domain: string,
-  currentState: HassEntity | undefined,
+  currentState: HassEntityState | undefined,
   numericStateFromHistory: EntityHistoryState | undefined,
   forceNumeric = false
 ): boolean =>
@@ -739,7 +739,7 @@ const LINE_CHART_DOMAINS = ["climate", "humidifier", "water_heater", "zone"];
 
 export const isTimelineEntity = (
   domain: string,
-  currentState: HassEntity | undefined
+  currentState: HassEntityState | undefined
 ): boolean =>
   !isNumericEntity(domain, currentState, undefined) &&
   !LINE_CHART_DOMAINS.includes(domain);

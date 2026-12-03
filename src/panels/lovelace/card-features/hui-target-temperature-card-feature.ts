@@ -1,4 +1,4 @@
-import type { HassConfig, HassEntity } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -50,7 +50,7 @@ import type {
 type Target = "value" | "low" | "high";
 
 const supportsTargetTemperatureCardFeatureFromState = (
-  stateObj: HassEntity
+  stateObj: HassEntityState
 ) => {
   const domain = computeDomain(stateObj.entity_id);
   return (
@@ -140,7 +140,8 @@ class HuiTargetTemperatureCardFeature
     if (!changedProp.has("_stateObj")) {
       return;
     }
-    const oldStateObj = changedProp.get("_stateObj") as HassEntity | undefined;
+    const oldStateObj = changedProp.get("_stateObj") as
+      HassEntityState | undefined;
     if (oldStateObj?.entity_id !== this._stateObj?.entity_id) {
       this._debouncedCallService.cancel();
       this._pendingSync.reset();

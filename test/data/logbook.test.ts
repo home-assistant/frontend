@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import {
   localizeStateMessage,
   localizeTriggerSource,
@@ -17,7 +17,7 @@ const fakeStateObj = {
   entity_id: "button.restart",
   state: "unknown",
   attributes: {},
-} as HassEntity;
+} as HassEntityState;
 
 describe("localizeStateMessage", () => {
   it.each(["unknown", "unavailable"])(

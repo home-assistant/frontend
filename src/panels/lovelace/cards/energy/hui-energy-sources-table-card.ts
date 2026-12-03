@@ -1,4 +1,4 @@
-import type { HassConfig, HassEntities } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
@@ -119,11 +119,11 @@ export class HuiEnergySourcesTableCard
 
   // Not @state: energy sensors update constantly and labels only need names.
   @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntities;
+  private _states!: HassEntityStates;
 
   @state()
   @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntities, Record<string, string | undefined>>({
+  @transform<HassEntityStates, Record<string, string | undefined>>({
     transformer: function (this: HuiEnergySourcesTableCard, states) {
       const next: Record<string, string | undefined> = {};
       if (this._data) {

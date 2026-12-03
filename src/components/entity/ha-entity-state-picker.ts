@@ -1,5 +1,8 @@
 import type { ContextType } from "@lit/context";
-import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
+import type {
+  HassEntityStates,
+  HassEntityState,
+} from "home-assistant-js-websocket";
 import { LitElement, html } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
@@ -45,7 +48,7 @@ const keepsStatesOrder = (
 };
 
 export const computeEntityStateItems = (
-  states: HassEntities | null | undefined,
+  states: HassEntityStates | null | undefined,
   formatters: HomeAssistantFormatters,
   language: string,
   entityId: string | string[] | undefined,
@@ -55,11 +58,11 @@ export const computeEntityStateItems = (
 ): PickerComboBoxItem[] => {
   const entityIds = entityId ? ensureArray(entityId) : [];
 
-  const stateObjsByState = new Map<string, HassEntity>();
+  const stateObjsByState = new Map<string, HassEntityState>();
   for (const entityIdItem of entityIds) {
     const stateObj =
       states?.[entityIdItem] ||
-      ({ entity_id: entityIdItem, attributes: {} } as HassEntity);
+      ({ entity_id: entityIdItem, attributes: {} } as HassEntityState);
     const entityStates = getStates(states ?? {}, language, stateObj, attribute);
     for (const s of entityStates) {
       if (!hideStates?.includes(s) && !stateObjsByState.has(s)) {
@@ -105,7 +108,7 @@ export const computeEntityStateItems = (
 export const computeDefaultStateLabel = (
   i18n: ContextType<typeof internationalizationContext>,
   formatters: HomeAssistantFormatters,
-  stateObjs: Record<string, HassEntity> | undefined,
+  stateObjs: Record<string, HassEntityState> | undefined,
   entityId: string | string[] | undefined,
   attribute: string | undefined
 ): string => {
@@ -148,7 +151,7 @@ export class HaEntityStatePicker extends LitElement {
 
   @state()
   @consumeEntityStates({ entityIdPath: ["entityId"] })
-  private _stateObjs?: Record<string, HassEntity>;
+  private _stateObjs?: Record<string, HassEntityState>;
 
   @consume({ context: statesContext, subscribe: true })
   private _states?: ContextType<typeof statesContext>;

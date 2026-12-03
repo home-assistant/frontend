@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
@@ -106,7 +106,7 @@ class HuiPictureElementsCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "image_entity"] })
-  private _imageEntity?: HassEntity;
+  private _imageEntity?: HassEntityState;
 
   @state()
   @consume({ context: uiContext, subscribe: true })

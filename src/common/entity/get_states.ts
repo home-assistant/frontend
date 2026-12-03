@@ -1,4 +1,7 @@
-import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
+import type {
+  HassEntityStates,
+  HassEntityState,
+} from "home-assistant-js-websocket";
 import { HVAC_MODES } from "../../data/climate";
 import { UNAVAILABLE, UNKNOWN } from "../../data/entity/entity";
 import { OPERATION_MODES } from "../../data/water_heater";
@@ -249,7 +252,7 @@ const FIXED_DOMAIN_ATTRIBUTE_STATES = {
 };
 
 export const getStatesDomain = (
-  states: HassEntities,
+  states: HassEntityStates,
   language: string,
   domain: string,
   attribute?: string | undefined
@@ -408,9 +411,9 @@ export const getValueAttribute = (
 ): string | undefined => DOMAIN_VALUE_ATTRIBUTES[domain]?.[optionsAttribute];
 
 export const getStates = (
-  states: HassEntities,
+  states: HassEntityStates,
   language: string,
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   attribute: string | undefined = undefined
 ): string[] => {
   const domain = computeStateDomain(stateObj);

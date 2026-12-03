@@ -1,5 +1,5 @@
 import { mdiGestureTap, mdiListBox, mdiTextShort } from "@mdi/js";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
@@ -97,7 +97,7 @@ export class HuiAreaCardEditor
 
   @state()
   @consume({ context: statesContext, subscribe: true })
-  private _states?: HassEntities;
+  private _states?: HassEntityStates;
 
   @state()
   @consume({ context: registriesContext, subscribe: true })
@@ -257,7 +257,7 @@ export class HuiAreaCardEditor
 
   private _binaryClassesForArea = memoizeOne(
     (
-      states: HassEntities,
+      states: HassEntityStates,
       _entityIds: string[],
       registries: HomeAssistantRegistries,
       area: string | undefined,
@@ -294,7 +294,7 @@ export class HuiAreaCardEditor
 
   private _sensorClassesForArea = memoizeOne(
     (
-      states: HassEntities,
+      states: HassEntityStates,
       _entityIds: string[],
       registries: HomeAssistantRegistries,
       area: string | undefined,

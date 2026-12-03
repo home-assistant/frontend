@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { UNAVAILABLE, UNKNOWN } from "../../data/entity/entity";
 import type { HomeAssistantFormatters } from "../../types";
 import { unitFromParts } from "./value_parts";
@@ -19,7 +19,7 @@ interface EntityUnitStubConfig {
  */
 export const computeEntityUnitDisplay = (
   formatters: HomeAssistantFormatters,
-  stateObj: HassEntity | undefined,
+  stateObj: HassEntityState | undefined,
   config: EntityUnitStubConfig
 ): string => {
   if (

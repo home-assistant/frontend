@@ -6,7 +6,7 @@ import {
   mdiTextureBox,
 } from "@mdi/js";
 import type { ContextType } from "@lit/context";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
@@ -97,7 +97,7 @@ export class HuiSuggestionEntityTree extends LitElement {
   @property({ attribute: false }) public selectedEntityId?: string;
 
   @consume({ context: statesContext, subscribe: true })
-  private _states?: HassEntities;
+  private _states?: HassEntityStates;
 
   @state()
   @consume({ context: registriesContext, subscribe: true })
