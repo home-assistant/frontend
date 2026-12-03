@@ -6,54 +6,66 @@ import {
 import type { LocationCondition } from "../../../../../../src/panels/lovelace/common/validate-condition";
 import type { HomeAssistant } from "../../../../../../src/types";
 
-const HASS = {
-  states: {
-    "zone.home": {
-      entity_id: "zone.home",
-      state: "0",
-      attributes: { friendly_name: "Home" },
-    },
-    "zone.store_1": {
-      entity_id: "zone.store_1",
-      state: "0",
-      attributes: { friendly_name: "Store 1" },
-    },
-    "zone.store_2": {
-      entity_id: "zone.store_2",
-      state: "0",
-      attributes: { friendly_name: "Store 2" },
-    },
-    // Shares Store 2's name, so both are matched.
-    "zone.store_2_south": {
-      entity_id: "zone.store_2_south",
-      state: "0",
-      attributes: { friendly_name: "Store 2" },
-    },
-    // Renamed from "Store", so its ID no longer matches its name.
-    "zone.store": {
-      entity_id: "zone.store",
-      state: "0",
-      attributes: { friendly_name: "Shop" },
-    },
-    // Shares a zone's name but isn't a zone, so migration must ignore it.
-    "person.me": {
-      entity_id: "person.me",
-      state: "home",
-      attributes: { friendly_name: "Store 1" },
-    },
+const STATES = {
+  "zone.home": {
+    entity_id: "zone.home",
+    state: "0",
+    attributes: { friendly_name: "Home" },
   },
-  localize: (key: string) => key,
-  // Registered, but without a state (for example while zones reload).
-  entities: {
-    "zone.reloading": { entity_id: "zone.reloading" },
+  "zone.store_1": {
+    entity_id: "zone.store_1",
+    state: "0",
+    attributes: { friendly_name: "Store 1" },
   },
-} as unknown as HomeAssistant;
+  "zone.store_2": {
+    entity_id: "zone.store_2",
+    state: "0",
+    attributes: { friendly_name: "Store 2" },
+  },
+  // Shares Store 2's name, so both are matched.
+  "zone.store_2_south": {
+    entity_id: "zone.store_2_south",
+    state: "0",
+    attributes: { friendly_name: "Store 2" },
+  },
+  // Renamed from "Store", so its ID no longer matches its name.
+  "zone.store": {
+    entity_id: "zone.store",
+    state: "0",
+    attributes: { friendly_name: "Shop" },
+  },
+  // Shares a zone's name but isn't a zone, so migration must ignore it.
+  "person.me": {
+    entity_id: "person.me",
+    state: "home",
+    attributes: { friendly_name: "Store 1" },
+  },
+} as unknown as HomeAssistant["states"];
+
+// Registered, but without a state (for example while zones reload).
+const ENTITIES = {
+  "zone.reloading": { entity_id: "zone.reloading" },
+} as unknown as HomeAssistant["entities"];
+
+const localize = (key: string) => key;
+
+// Sets the values the editor consumes from contexts.
+const provide = (
+  editor: HaCardConditionLocation,
+  states = STATES,
+  entities = ENTITIES
+) => {
+  const el = editor as any;
+  el._states = states;
+  el._registries = { entities, devices: {}, areas: {}, floors: {} };
+  el._i18n = { localize };
+};
 
 const createEditor = (condition: LocationCondition) => {
   const editor = document.createElement(
     "ha-card-condition-location"
   ) as HaCardConditionLocation;
-  editor.hass = HASS;
+  provide(editor);
   editor.condition = condition;
   return editor;
 };
@@ -79,8 +91,13 @@ const shown = (editor: HaCardConditionLocation): LocationCondition => {
 
 const migrate = (
   condition: Omit<LocationCondition, "condition">,
-  hass = HASS
-) => migrateLocationCondition({ condition: "location", ...condition }, hass);
+  states = STATES
+) =>
+  migrateLocationCondition(
+    { condition: "location", ...condition },
+    states,
+    ENTITIES
+  );
 
 const formChange = (value: Partial<LocationCondition>) => ({
   detail: { value: { condition: "location", ...value } },
@@ -88,7 +105,9 @@ const formChange = (value: Partial<LocationCondition>) => ({
 });
 
 const validate = (condition: unknown) =>
-  (HaCardConditionLocation as any).validateUIConfig(condition, HASS);
+  (HaCardConditionLocation as any).validateUIConfig(condition, {
+    localize,
+  } as unknown as HomeAssistant);
 
 describe("ha-card-condition-location", () => {
   describe("value changes", () => {
@@ -155,24 +174,18 @@ describe("ha-card-condition-location", () => {
   });
 
   describe("passive zone warning", () => {
-    const hass = {
-      ...HASS,
-      states: {
-        ...HASS.states,
-        "zone.gym": {
-          entity_id: "zone.gym",
-          state: "0",
-          attributes: { friendly_name: "Gym", passive: true },
-        },
+    const states = {
+      ...STATES,
+      "zone.gym": {
+        entity_id: "zone.gym",
+        state: "0",
+        attributes: { friendly_name: "Gym", passive: true },
       },
-      entities: {},
-      devices: {},
-      areas: {},
-    } as unknown as HomeAssistant;
+    } as unknown as HomeAssistant["states"];
 
     const passiveZones = (condition: Partial<LocationCondition>) => {
       const editor = createEditor({ condition: "location", ...condition });
-      editor.hass = hass;
+      provide(editor, states, {});
       open(editor);
       return (editor as any)._passiveZones();
     };
@@ -204,23 +217,20 @@ describe("ha-card-condition-location", () => {
     });
 
     it("keeps zones named home or not_home", () => {
-      const hass = {
-        ...HASS,
-        states: {
-          ...HASS.states,
-          "zone.lowercase_home": {
-            entity_id: "zone.lowercase_home",
-            state: "0",
-            attributes: { friendly_name: "home" },
-          },
-          "zone.not_home": {
-            entity_id: "zone.not_home",
-            state: "0",
-            attributes: { friendly_name: "not_home" },
-          },
+      const states = {
+        ...STATES,
+        "zone.lowercase_home": {
+          entity_id: "zone.lowercase_home",
+          state: "0",
+          attributes: { friendly_name: "home" },
         },
-      } as unknown as HomeAssistant;
-      expect(migrate({ locations: ["home", "not_home"] }, hass)).toEqual({
+        "zone.not_home": {
+          entity_id: "zone.not_home",
+          state: "0",
+          attributes: { friendly_name: "not_home" },
+        },
+      } as unknown as HomeAssistant["states"];
+      expect(migrate({ locations: ["home", "not_home"] }, states)).toEqual({
         condition: "location",
         match_mode: "active_zone",
         target: {
@@ -292,17 +302,14 @@ describe("ha-card-condition-location", () => {
       open(editor);
       expect((editor as any)._data).toBe(first);
 
-      editor.hass = {
-        ...HASS,
-        states: {
-          ...HASS.states,
-          "zone.store_1": {
-            ...HASS.states["zone.store_1"],
-            attributes: { friendly_name: "Shop 1" },
-          },
+      provide(editor, {
+        ...STATES,
+        "zone.store_1": {
+          ...STATES["zone.store_1"],
+          attributes: { friendly_name: "Shop 1" },
         },
-      } as unknown as HomeAssistant;
-      (editor as any).willUpdate(new Map([["hass", HASS]]));
+      });
+      (editor as any).willUpdate(new Map([["_states", STATES]]));
       expect((editor as any)._data).toEqual({
         condition: "location",
         match_mode: "active_zone",
@@ -310,38 +317,33 @@ describe("ha-card-condition-location", () => {
       });
     });
 
-    it("skips hass updates that change no zone", () => {
-      const store1 = { ...HASS.states["zone.store_1"] };
-      const hass = {
-        ...HASS,
-        states: { ...HASS.states, "zone.store_1": store1 },
-      } as unknown as HomeAssistant;
+    it("skips state updates that change no zone", () => {
+      const store1 = { ...STATES["zone.store_1"] };
+      const states = { ...STATES, "zone.store_1": store1 };
       const editor = createEditor({
         condition: "location",
         locations: ["Store 1"],
       });
-      editor.hass = hass;
+      provide(editor, states);
       open(editor);
+      const registries = (editor as any)._registries;
 
       // Renamed in place, so only a new migration would see it.
       store1.attributes = { friendly_name: "Shop 1" };
-      editor.hass = {
-        ...hass,
-        states: {
-          ...hass.states,
-          "person.me": { ...HASS.states["person.me"], state: "not_home" },
-        },
-      } as unknown as HomeAssistant;
-      (editor as any).willUpdate(new Map([["hass", hass]]));
+      provide(editor, {
+        ...states,
+        "person.me": { ...STATES["person.me"], state: "not_home" },
+      });
+      (editor as any).willUpdate(new Map([["_states", states]]));
       expect((editor as any)._data).toEqual({
         condition: "location",
         match_mode: "active_zone",
         target: { entity_id: ["zone.store_1"] },
       });
 
-      // A registry update redoes it.
-      editor.hass = { ...editor.hass, entities: {} } as HomeAssistant;
-      (editor as any).willUpdate(new Map([["hass", hass]]));
+      // An entity registry update redoes it.
+      provide(editor, (editor as any)._states, {});
+      (editor as any).willUpdate(new Map([["_registries", registries]]));
       expect((editor as any)._data).toEqual({
         condition: "location",
         match_mode: "active_zone",
@@ -356,18 +358,15 @@ describe("ha-card-condition-location", () => {
       });
       open(editor);
 
-      editor.hass = {
-        ...HASS,
-        states: {
-          ...HASS.states,
-          "zone.reloading": {
-            entity_id: "zone.reloading",
-            state: "0",
-            attributes: { friendly_name: "Reloading" },
-          },
+      provide(editor, {
+        ...STATES,
+        "zone.reloading": {
+          entity_id: "zone.reloading",
+          state: "0",
+          attributes: { friendly_name: "Reloading" },
         },
-      } as unknown as HomeAssistant;
-      (editor as any).willUpdate(new Map([["hass", HASS]]));
+      } as unknown as HomeAssistant["states"]);
+      (editor as any).willUpdate(new Map([["_states", STATES]]));
       expect((editor as any)._data).toEqual({
         condition: "location",
         match_mode: "active_zone",
