@@ -5,6 +5,10 @@ import { customElement, property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { repeat } from "lit/directives/repeat";
 import memoizeOne from "memoize-one";
+import type { ContextType } from "@lit/context";
+import type { HassEntity } from "home-assistant-js-websocket";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeEntityState } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { computeEntityPickerDisplay } from "../../../../common/entity/compute_entity_name_display";
 import "../../../../components/entity/state-badge";
@@ -14,6 +18,10 @@ import "../../../../components/ha-icon-button";
 import "../../../../components/ha-section-title";
 import "../../../../components/ha-svg-icon";
 import type { LovelaceBadgeConfig } from "../../../../data/lovelace/config/badge";
+import {
+  internationalizationContext,
+  registriesContext,
+} from "../../../../data/context";
 import { haStyleScrollbar } from "../../../../resources/styles";
 import type { HomeAssistant } from "../../../../types";
 import {
@@ -46,6 +54,18 @@ export class HuiBadgeSuggestionPicker extends LitElement {
   public prioritizedBadgeTypes?: string[];
 
   @state() private _entityId?: string;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["_entityId"] })
+  private _stateObj?: HassEntity;
+
+  @state()
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries!: ContextType<typeof registriesContext>;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state() private _narrow = false;
 
@@ -132,7 +152,7 @@ export class HuiBadgeSuggestionPicker extends LitElement {
     return html`
       ${this._narrow ? this._renderSelectedEntity() : nothing}
       <ha-section-title>
-        ${this.hass.localize(
+        ${this._i18n.localize(
           "ui.panel.lovelace.editor.badge_picker.suggestions_title"
         )}
       </ha-section-title>
@@ -141,7 +161,7 @@ export class HuiBadgeSuggestionPicker extends LitElement {
         custom.length
           ? html`
               <ha-section-title>
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.lovelace.editor.badge_picker.community_title"
                 )}
               </ha-section-title>
@@ -157,13 +177,13 @@ export class HuiBadgeSuggestionPicker extends LitElement {
     return html`
       <div class="browse-badge">
         <p>
-          ${this.hass.localize(
+          ${this._i18n.localize(
             "ui.panel.lovelace.editor.badge_picker.not_found"
           )}
         </p>
         <ha-button appearance="plain" @click=${this._browseBadges}>
           <ha-svg-icon slot="start" .path=${mdiViewGridPlus}></ha-svg-icon>
-          ${this.hass.localize(
+          ${this._i18n.localize(
             "ui.panel.lovelace.editor.badge_picker.browse_badges"
           )}
         </ha-button>
@@ -172,23 +192,23 @@ export class HuiBadgeSuggestionPicker extends LitElement {
   }
 
   private _renderSelectedEntity(): TemplateResult {
-    const stateObj = this.hass.states[this._entityId!];
+    const stateObj = this._stateObj;
     const { primary, secondary } = stateObj
       ? computeEntityPickerDisplay(
           {
-            entities: this.hass.entities,
-            devices: this.hass.devices,
-            areas: this.hass.areas,
-            floors: this.hass.floors,
-            language: this.hass.language,
-            translationMetadata: this.hass.translationMetadata,
+            entities: this._registries.entities,
+            devices: this._registries.devices,
+            areas: this._registries.areas,
+            floors: this._registries.floors,
+            language: this._i18n.language,
+            translationMetadata: this._i18n.translationMetadata,
           },
           stateObj
         )
       : { primary: this._entityId!, secondary: undefined };
     return html`
       <ha-section-title>
-        ${this.hass.localize(
+        ${this._i18n.localize(
           "ui.panel.lovelace.editor.badge_picker.selected_entity"
         )}
       </ha-section-title>
@@ -209,7 +229,7 @@ export class HuiBadgeSuggestionPicker extends LitElement {
         }
         <ha-icon-button
           slot="end"
-          .label=${this.hass.localize("ui.common.clear")}
+          .label=${this._i18n.localize("ui.common.clear")}
           .path=${mdiClose}
           @click=${this._clearEntity}
         ></ha-icon-button>
@@ -221,18 +241,18 @@ export class HuiBadgeSuggestionPicker extends LitElement {
     return html`
       <div class="content-empty">
         <h2>
-          ${this.hass.localize(
+          ${this._i18n.localize(
             "ui.panel.lovelace.editor.badge_picker.content_empty_title"
           )}
         </h2>
         <p>
-          ${this.hass.localize(
+          ${this._i18n.localize(
             "ui.panel.lovelace.editor.badge_picker.content_empty_description"
           )}
         </p>
         <ha-button appearance="plain" @click=${this._browseBadges}>
           <ha-svg-icon slot="start" .path=${mdiViewGridPlus}></ha-svg-icon>
-          ${this.hass.localize(
+          ${this._i18n.localize(
             "ui.panel.lovelace.editor.badge_picker.browse_badges"
           )}
         </ha-button>
