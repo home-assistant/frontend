@@ -767,6 +767,7 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
           !this._isEscapeEnabled
         }
         flexcontent
+        ?edge-to-edge=${domain === "camera" && isDefaultView}
       >
         ${
           showCloseIcon
