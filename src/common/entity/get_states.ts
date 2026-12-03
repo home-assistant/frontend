@@ -1,5 +1,7 @@
 import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
+import { HVAC_MODES } from "../../data/climate";
 import { UNAVAILABLE, UNKNOWN } from "../../data/entity/entity";
+import { OPERATION_MODES } from "../../data/water_heater";
 import { stringCompare } from "../string/compare";
 import { computeDomain } from "./compute_domain";
 import { computeStateDomain } from "./compute_state_domain";
@@ -354,6 +356,44 @@ const DOMAIN_VALUE_ATTRIBUTES: Record<
     ),
   ])
 );
+
+// Options shown in a fixed order, whatever order the entity lists them in.
+// Keyed like DOMAIN_OPTIONS_ATTRIBUTES (`_` = main state).
+const DOMAIN_OPTIONS_ORDER: Record<
+  string,
+  Record<string, readonly string[]>
+> = {
+  climate: {
+    _: HVAC_MODES,
+  },
+  water_heater: {
+    _: OPERATION_MODES,
+    operation_mode: OPERATION_MODES,
+  },
+};
+
+export const hasFixedStatesOrder = (
+  domain: string,
+  attribute: string | undefined
+): boolean => DOMAIN_OPTIONS_ORDER[domain]?.[attribute ?? "_"] !== undefined;
+
+// States missing from the order keep their position.
+export const orderStates = (
+  domain: string,
+  attribute: string | undefined,
+  states: string[]
+): string[] => {
+  const order = DOMAIN_OPTIONS_ORDER[domain]?.[attribute ?? "_"];
+  if (!order) {
+    return states;
+  }
+  const orderedStates = states
+    .filter((state) => order.includes(state))
+    .sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  return states.map((state) =>
+    order.includes(state) ? orderedStates.shift()! : state
+  );
+};
 
 // value attribute (or main state) → its options-list attribute
 export const getOptionsAttribute = (

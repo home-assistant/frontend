@@ -1,6 +1,6 @@
 import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
 import { beforeEach, describe, expect, it } from "vitest";
-import { getStates } from "../../../src/common/entity/get_states";
+import { getStates, orderStates } from "../../../src/common/entity/get_states";
 
 describe("getStates", () => {
   let mockStates: HassEntities;
@@ -601,5 +601,25 @@ describe("getStates", () => {
       );
       expect(result.length).toBe(7);
     });
+  });
+});
+
+describe("orderStates", () => {
+  it("should sort known climate modes and keep other states in place", () => {
+    const result = orderStates("climate", undefined, [
+      "unavailable",
+      "off",
+      "cool",
+      "custom",
+      "heat",
+    ]);
+
+    expect(result).toEqual(["unavailable", "heat", "cool", "custom", "off"]);
+  });
+
+  it("should keep states unchanged for a domain without a fixed order", () => {
+    const result = orderStates("light", undefined, ["on", "off"]);
+
+    expect(result).toEqual(["on", "off"]);
   });
 });
