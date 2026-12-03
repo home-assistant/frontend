@@ -119,12 +119,17 @@ export class SupervisorAppsEmptyState extends LitElement {
 
   private async _loadStoreApps(): Promise<void> {
     // Reconnects while the store loads share its request
-    this._storeAppsLoad ??= fetchSupervisorStore(this._api.callWS).then(
-      (store) => store.addons,
-      // The apps are decoration only
-      () => []
-    );
+    this._storeAppsLoad ??= this._fetchStoreApps();
     this._revealIcons(await this._storeAppsLoad);
+  }
+
+  private async _fetchStoreApps(): Promise<StoreAddon[]> {
+    try {
+      return (await fetchSupervisorStore(this._api.callWS)).addons;
+    } catch (_err: unknown) {
+      // The apps are decoration only
+      return [];
+    }
   }
 
   private async _revealIcons(storeApps: StoreAddon[]): Promise<void> {
