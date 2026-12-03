@@ -734,14 +734,15 @@ export class HaConfigEntities extends LitElement {
         const hidden = !!entry.hidden_by;
         const disabled = !!entry.disabled_by;
         const readonly = entry.readonly;
-        // Entities without a state (disabled ones) count as unavailable too,
-        // so the Available and Unavailable filters are exact opposites. An
-        // empty state, like that of a cleared text helper, is a valid one.
+        // An empty state, like that of a cleared text helper, is a valid one.
+        // Entities without a state (disabled ones) are neither available nor
+        // unavailable, so the Unavailable filter only lists entities that are
+        // enabled but not working, matching the Status column.
         const available = !!entity && entity.state !== UNAVAILABLE;
 
         if (!(
           (showAvailable && available) ||
-          (showUnavailable && !available) ||
+          (showUnavailable && unavailable) ||
           (showRestored && restored) ||
           (showVisible && !hidden) ||
           (showHidden && hidden) ||
