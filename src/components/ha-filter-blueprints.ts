@@ -29,11 +29,10 @@ import {
 } from "../data/data_table_filters";
 import { computeDomain } from "../common/entity/compute_domain";
 import { deepEqual } from "../common/util/deep-equal";
-import { mapWithConcurrency } from "../common/util/map-with-concurrency";
 import type { Blueprints } from "../data/blueprint";
 import { fetchBlueprints } from "../data/blueprint";
 import { apiContext, connectionContext, statesContext } from "../data/context";
-import { findRelated, RELATED_SEARCH_CONCURRENCY } from "../data/search";
+import { findRelated } from "../data/search";
 import "./ha-expansion-panel";
 import "./ha-icon-button";
 import "./item/ha-list-item-option";
@@ -111,7 +110,6 @@ export class HaFilterBlueprints extends LitElement {
     type: "automation" | "script";
     itemIds: string[];
     items: Promise<WithoutBlueprint>;
-    controller: AbortController;
   };
 
   public connectedCallback() {
@@ -126,8 +124,8 @@ export class HaFilterBlueprints extends LitElement {
 
   public disconnectedCallback() {
     super.disconnectedCallback();
-    // Stop a lookup that's still running, as connectedCallback starts a new
-    // one. The newer request id makes the lookup drop its result.
+    // connectedCallback starts a new lookup, so the newer request id makes one
+    // that's still running drop its result
     this._relatedRequestId++;
     this._dropWithoutBlueprint();
   }
@@ -285,29 +283,21 @@ export class HaFilterBlueprints extends LitElement {
 
     let results: Set<string> | undefined;
     let withoutBlueprint: string[] | undefined;
-    try {
-      if (type && value.none) {
-        // That lookup searches every blueprint, so the picked ones come from
-        // it too. Only the ones it didn't find, such as a failed search, are
-        // searched again.
-        const lookup = await this._itemsWithoutBlueprint(type);
-        const ids = value.ids ?? [];
-        const missing = ids.filter((id) => !(id in lookup.byBlueprint));
-        const found = (await this._findForBlueprints(type, missing)).items;
-        for (const id of ids) {
-          lookup.byBlueprint[id]?.forEach((item) => found.add(item));
-        }
-        results = found;
-        withoutBlueprint = lookup.itemIds;
-      } else if (type) {
-        results = (await this._findForBlueprints(type, value.ids ?? [])).items;
+    if (type && value.none) {
+      // That lookup searches every blueprint, so the picked ones come from it
+      // too. Only the ones it didn't find, such as a failed search, are
+      // searched again.
+      const lookup = await this._itemsWithoutBlueprint(type);
+      const ids = value.ids ?? [];
+      const missing = ids.filter((id) => !(id in lookup.byBlueprint));
+      const found = (await this._findForBlueprints(type, missing)).items;
+      for (const id of ids) {
+        lookup.byBlueprint[id]?.forEach((item) => found.add(item));
       }
-    } catch (err) {
-      // A newer lookup took over and stopped this one
-      if (requestId !== this._relatedRequestId) {
-        return;
-      }
-      throw err;
+      results = found;
+      withoutBlueprint = lookup.itemIds;
+    } else if (type) {
+      results = (await this._findForBlueprints(type, value.ids ?? [])).items;
     }
 
     // The value changed while this lookup ran
@@ -330,21 +320,18 @@ export class HaFilterBlueprints extends LitElement {
   // failed.
   private async _findForBlueprints(
     type: "automation" | "script",
-    blueprintIds: string[],
-    signal?: AbortSignal
+    blueprintIds: string[]
   ): Promise<{
     items: Set<string>;
     byBlueprint: Record<string, string[]>;
     complete: boolean;
   }> {
-    const results = await mapWithConcurrency(
-      blueprintIds,
-      RELATED_SEARCH_CONCURRENCY,
-      (blueprintId) =>
+    const results = await Promise.all(
+      blueprintIds.map((blueprintId) =>
         findRelated(this._api, `${type}_blueprint`, blueprintId).catch(
           () => undefined
-        ),
-      signal
+        )
+      )
     );
     const byBlueprint: Record<string, string[]> = {};
     blueprintIds.forEach((blueprintId, index) => {
@@ -371,20 +358,16 @@ export class HaFilterBlueprints extends LitElement {
       return cached.items;
     }
 
-    // Stop the lookup this one replaces from starting more searches
-    this._dropWithoutBlueprint();
-    const controller = new AbortController();
     // Look them up again next time when this lookup fails, or when a search
     // in it failed
     const forget = () => {
-      if (this._withoutBlueprint?.controller === controller) {
+      if (this._withoutBlueprint?.items === items) {
         this._withoutBlueprint = undefined;
       }
     };
-    const items = this._searchItemsWithoutBlueprint(
+    const items: Promise<WithoutBlueprint> = this._searchItemsWithoutBlueprint(
       type,
-      itemIds,
-      controller.signal
+      itemIds
     ).then(
       (result) => {
         if (!result.complete) {
@@ -397,12 +380,11 @@ export class HaFilterBlueprints extends LitElement {
         throw err;
       }
     );
-    this._withoutBlueprint = { type, itemIds, items, controller };
+    this._withoutBlueprint = { type, itemIds, items };
     return items;
   }
 
   private _dropWithoutBlueprint() {
-    this._withoutBlueprint?.controller.abort();
     this._withoutBlueprint = undefined;
   }
 
@@ -419,8 +401,7 @@ export class HaFilterBlueprints extends LitElement {
 
   private async _searchItemsWithoutBlueprint(
     type: "automation" | "script",
-    itemIds: string[],
-    signal: AbortSignal
+    itemIds: string[]
   ): Promise<WithoutBlueprint & { complete: boolean }> {
     // A blueprint can be added while the page stays open, so get the current
     // ones, which also updates the list. When that fails, the ones listed
@@ -439,8 +420,7 @@ export class HaFilterBlueprints extends LitElement {
     }
     const fromBlueprint = await this._findForBlueprints(
       type,
-      Object.keys(blueprints),
-      signal
+      Object.keys(blueprints)
     );
     return {
       itemIds: itemIds.filter((entityId) => !fromBlueprint.items.has(entityId)),
