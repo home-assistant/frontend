@@ -106,8 +106,8 @@ describe("dialog manager open dialog tracking", () => {
   });
 });
 
-// A dialog that closes without returning the focus leaves keyboard users at
-// the start of the page.
+// Closing a dialog must return the focus to where it was, or keyboard users
+// end up at the start of the page.
 describe("dialog manager focus restore", () => {
   const focusInside = (dialog: HTMLElement) => {
     const button = document.createElement("button");
