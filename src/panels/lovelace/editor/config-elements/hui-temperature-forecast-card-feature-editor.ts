@@ -1,15 +1,19 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
 import type {
   HaFormSchema,
   SchemaUnion,
 } from "../../../../components/ha-form/types";
 import { getSupportedForecastTypes } from "../../../../data/weather";
-import type { HomeAssistant } from "../../../../types";
 import {
   DEFAULT_DAYS_TO_SHOW,
   DEFAULT_HOURS_TO_SHOW,
@@ -27,9 +31,15 @@ export class HuiTemperatureForecastCardFeatureEditor
   extends LitElement
   implements LovelaceCardFeatureEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property({ attribute: false }) public context?: LovelaceCardFeatureContext;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
+  private _stateObj?: HassEntityState;
+
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
 
   @state() private _config?: TemperatureForecastCardFeatureConfig;
 
@@ -38,7 +48,7 @@ export class HuiTemperatureForecastCardFeatureEditor
   }
 
   private _schema = memoizeOne(
-    (stateObj: HassEntity | undefined, localize: HomeAssistant["localize"]) => {
+    (stateObj: HassEntityState | undefined, localize: LocalizeFunc) => {
       const supportedTypes = stateObj
         ? getSupportedForecastTypes(stateObj)
         : [];
@@ -97,15 +107,12 @@ export class HuiTemperatureForecastCardFeatureEditor
   );
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
-    const stateObj = this.context?.entity_id
-      ? this.hass.states[this.context.entity_id]
-      : undefined;
     const resolvedType =
-      resolveForecastResolution(stateObj, this._config.forecast_type) ||
+      resolveForecastResolution(this._stateObj, this._config.forecast_type) ||
       "daily";
     const isHourly = resolvedType === "hourly";
 
@@ -117,11 +124,10 @@ export class HuiTemperatureForecastCardFeatureEditor
         : { days_to_show: this._config.days_to_show ?? DEFAULT_DAYS_TO_SHOW }),
     };
 
-    const schema = this._schema(stateObj, this.hass.localize);
+    const schema = this._schema(this._stateObj, this._localize);
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
         .schema=${schema}
         .computeLabel=${this._computeLabelCallback}
@@ -139,20 +145,20 @@ export class HuiTemperatureForecastCardFeatureEditor
   ) => {
     switch (schema.name) {
       case "forecast_type":
-        return this.hass!.localize(
+        return this._localize(
           "ui.panel.lovelace.editor.features.types.temperature-forecast.forecast_type"
         );
       case "days_to_show":
       case "hours_to_show":
-        return this.hass!.localize(
+        return this._localize(
           `ui.panel.lovelace.editor.card.generic.${schema.name}`
         );
       case "color":
-        return this.hass!.localize(
+        return this._localize(
           "ui.panel.lovelace.editor.features.types.temperature-forecast.color"
         );
       case "show_labels":
-        return this.hass!.localize(
+        return this._localize(
           "ui.panel.lovelace.editor.features.types.temperature-forecast.show_labels"
         );
       default:

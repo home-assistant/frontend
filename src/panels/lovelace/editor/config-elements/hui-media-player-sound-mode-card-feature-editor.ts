@@ -1,11 +1,16 @@
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
 import type { SchemaUnion } from "../../../../components/ha-form/types";
 import type { MediaPlayerEntity } from "../../../../data/media-player";
-import type { HomeAssistant, ValueChangedEvent } from "../../../../types";
+import type { ValueChangedEvent } from "../../../../types";
 import type {
   LovelaceCardFeatureContext,
   MediaPlayerSoundModeCardFeatureConfig,
@@ -13,18 +18,24 @@ import type {
 import type { LovelaceCardFeatureEditor } from "../../types";
 import {
   customizableListData,
-  customizableListSchema,
+  customizableStateListSchema,
   processCustomizableListValue,
 } from "./customizable-list-feature";
+
+const SCHEMA = customizableStateListSchema("sound_modes", "sound_mode");
 
 @customElement("hui-media-player-sound-mode-card-feature-editor")
 export class HuiMediaPlayerSoundModeCardFeatureEditor
   extends LitElement
   implements LovelaceCardFeatureEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property({ attribute: false }) public context?: LovelaceCardFeatureContext;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
+  private _stateObj?: MediaPlayerEntity;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _config?: MediaPlayerSoundModeCardFeatureConfig;
 
@@ -32,39 +43,22 @@ export class HuiMediaPlayerSoundModeCardFeatureEditor
     this._config = config;
   }
 
-  private _schema = memoizeOne((stateObj: MediaPlayerEntity | undefined) =>
-    customizableListSchema({
-      field: "sound_modes",
-      options:
-        stateObj?.attributes.sound_mode_list?.map((mode) => ({
-          value: mode,
-          label: this.hass!.formatEntityAttributeValue(
-            stateObj,
-            "sound_mode",
-            mode
-          ),
-        })) ?? [],
-    })
-  );
+  private _formContext = memoizeOne((entityId: string | undefined) => ({
+    filter_entity: entityId,
+  }));
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
-    const stateObj = this.context?.entity_id
-      ? (this.hass.states[this.context.entity_id] as
-          MediaPlayerEntity | undefined)
-      : undefined;
-
     const data = customizableListData(this._config, "sound_modes");
-    const schema = this._schema(stateObj);
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
-        .schema=${schema}
+        .schema=${SCHEMA}
+        .context=${this._formContext(this.context?.entity_id)}
         .computeLabel=${this._computeLabelCallback}
         @value-changed=${this._valueChanged}
       ></ha-form>
@@ -74,11 +68,7 @@ export class HuiMediaPlayerSoundModeCardFeatureEditor
   private _valueChanged(
     ev: ValueChangedEvent<MediaPlayerSoundModeCardFeatureConfig>
   ): void {
-    const stateObj = this.context?.entity_id
-      ? (this.hass!.states[this.context.entity_id] as
-          MediaPlayerEntity | undefined)
-      : undefined;
-    const defaults = stateObj?.attributes.sound_mode_list ?? [];
+    const defaults = this._stateObj?.attributes.sound_mode_list ?? [];
     const config =
       processCustomizableListValue<MediaPlayerSoundModeCardFeatureConfig>(
         ev.detail.value,
@@ -88,10 +78,8 @@ export class HuiMediaPlayerSoundModeCardFeatureEditor
     fireEvent(this, "config-changed", { config });
   }
 
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) =>
-    this.hass!.localize(
+  private _computeLabelCallback = (schema: SchemaUnion<typeof SCHEMA>) =>
+    this._localize(
       `ui.panel.lovelace.editor.features.types.media-player-sound-mode.${schema.name}`
     );
 }

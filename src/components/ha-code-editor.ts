@@ -22,7 +22,7 @@ import {
   mdiRedo,
   mdiUndo,
 } from "@mdi/js";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, ReactiveElement, render } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -1096,7 +1096,7 @@ export class HaCodeEditor extends ReactiveElement {
 
   private _getStates = memoizeOne(
     (
-      states: HassEntities,
+      states: HassEntityStates,
       formatEntityName: HomeAssistantFormatters["formatEntityName"],
       registries: HomeAssistantRegistries
     ): Completion[] => {

@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -19,7 +19,7 @@ class MoreInfoGroup extends LitElement {
 
   @property({ attribute: false }) public stateObj?: GroupEntity;
 
-  @state() private _groupDomainStateObj?: HassEntity;
+  @state() private _groupDomainStateObj?: HassEntityState;
 
   @state() private _moreInfoType?: string;
 

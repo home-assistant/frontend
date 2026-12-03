@@ -59,7 +59,7 @@ import {
   mdiWhiteBalanceSunny,
   mdiWindowClosed,
 } from "@mdi/js";
-import type { Connection, HassEntity } from "home-assistant-js-websocket";
+import type { Connection, HassEntityState } from "home-assistant-js-websocket";
 import { isComponentLoaded } from "../common/config/is_component_loaded";
 import { atLeastVersion } from "../common/config/version";
 import { computeDomain } from "../common/entity/compute_domain";
@@ -479,7 +479,7 @@ export const entityIcon = async (
   entities: HomeAssistant["entities"],
   hassConfig: HomeAssistant["config"],
   hassConnection: Connection,
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   state?: string
 ) => {
   const entry = entities?.[stateObj.entity_id] as
@@ -506,7 +506,7 @@ export const entryIcon = async (
   if (entry.icon) {
     return entry.icon;
   }
-  const stateObj = hass.states[entry.entity_id] as HassEntity | undefined;
+  const stateObj = hass.states[entry.entity_id] as HassEntityState | undefined;
   const domain = computeDomain(entry.entity_id);
   return getEntityIcon(
     hass.config,
@@ -522,7 +522,7 @@ const getEntityIcon = async (
   hassConfig: HomeAssistant["config"],
   hassConnection: Connection,
   domain: string,
-  stateObj?: HassEntity,
+  stateObj?: HassEntityState,
   stateValue?: string,
   entry?: EntityRegistryEntry | EntityRegistryDisplayEntry
 ) => {
@@ -570,7 +570,7 @@ export const attributeIcon = async (
   hassConfig: HomeAssistant["config"],
   hassConnection: HomeAssistant["connection"],
   entities: HomeAssistant["entities"],
-  state: HassEntity,
+  state: HassEntityState,
   attribute: string,
   attributeValue?: string
 ) => {

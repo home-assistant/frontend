@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -473,7 +473,7 @@ class DialogAreaDetail
     return this._name.trim() !== "";
   }
 
-  private _areaEntityFilter = (stateObj: HassEntity): boolean => {
+  private _areaEntityFilter = (stateObj: HassEntityState): boolean => {
     const entityReg = this.hass.entities[stateObj.entity_id];
     if (!entityReg) {
       return false;

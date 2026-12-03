@@ -8,7 +8,7 @@ import type { HaDropdownSelectEvent } from "./ha-dropdown";
 import "./ha-dropdown-item";
 import "./ha-input-helper-text";
 import "./ha-picker-field";
-import type { HaPickerField } from "./ha-picker-field";
+import type { HaPickerField, PickerValueRenderer } from "./ha-picker-field";
 import "./ha-svg-icon";
 
 export interface HaSelectOption {
@@ -81,6 +81,38 @@ export class HaSelect extends LitElement {
     }
   );
 
+  private _getValueIconPath = memoizeOne(
+    (
+      options: HaSelectOption[] | string[] | number[] | undefined,
+      value: string | number | undefined
+    ) => {
+      const valueStr = value !== undefined ? String(value) : undefined;
+      if (!options || !valueStr) {
+        return undefined;
+      }
+
+      for (const option of options) {
+        if (typeof option === "object" && String(option.value) === valueStr) {
+          return option.iconPath;
+        }
+      }
+
+      return undefined;
+    }
+  );
+
+  // Rendered in the shadow root of ha-picker-field, which styles .value-with-icon
+  private _getValueRenderer = memoizeOne(
+    (iconPath: string | undefined): PickerValueRenderer | undefined =>
+      iconPath
+        ? (value) =>
+            html`<span slot="headline" class="value-with-icon"
+              ><ha-svg-icon .path=${iconPath}></ha-svg-icon
+              ><span>${value}</span></span
+            >`
+        : undefined
+  );
+
   protected override render() {
     if (this.disabled) {
       return html`${this._renderField()}${this._renderHelper()}`;
@@ -138,6 +170,7 @@ export class HaSelect extends LitElement {
 
   private _renderField() {
     const valueLabel = this._getValueLabel(this.options, this.value);
+    const valueIconPath = this._getValueIconPath(this.options, this.value);
 
     return html`
       <ha-picker-field
@@ -149,6 +182,7 @@ export class HaSelect extends LitElement {
         @clear=${this._clearValue}
         .label=${this.label}
         .value=${valueLabel}
+        .valueRenderer=${this._getValueRenderer(valueIconPath)}
         .required=${this.required}
         .disabled=${this.disabled}
         .hideClearIcon=${

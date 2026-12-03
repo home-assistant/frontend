@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
@@ -27,7 +27,9 @@ import type {
   LovelaceCardFeatureContext,
 } from "./types";
 
-const supportsLightBrightnessCardFeatureFromState = (stateObj: HassEntity) => {
+const supportsLightBrightnessCardFeatureFromState = (
+  stateObj: HassEntityState
+) => {
   const domain = computeDomain(stateObj.entity_id);
   return domain === "light" && lightSupportsBrightness(stateObj);
 };

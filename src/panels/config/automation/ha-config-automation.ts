@@ -1,4 +1,4 @@
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators";
 import memoizeOne from "memoize-one";
@@ -61,7 +61,7 @@ class HaConfigAutomation extends HassRouterPage {
   };
 
   private _getAutomations = memoizeOne(
-    (states: HassEntities): AutomationEntity[] =>
+    (states: HassEntityStates): AutomationEntity[] =>
       Object.values(states).filter(
         (entity) =>
           computeStateDomain(entity) === "automation" &&

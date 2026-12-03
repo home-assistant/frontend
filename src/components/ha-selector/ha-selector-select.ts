@@ -93,6 +93,12 @@ export class HaSelectSelector extends LitElement {
         if (localizedLabel) {
           option.label = localizedLabel;
         }
+        const localizedDescription = this.localizeValue!(
+          `${translationKey}.options_description.${option.value}`
+        );
+        if (localizedDescription) {
+          option.description = localizedDescription;
+        }
       });
     }
 
@@ -200,7 +206,7 @@ export class HaSelectSelector extends LitElement {
           <ha-sortable
             slot="field"
             no-style
-            .disabled=${!this.selector.select.reorder}
+            .disabled=${!this.selector.select.reorder || this.disabled}
             @item-moved=${this._itemMoved}
             draggable-selector="ha-input-chip"
             handle-selector="button.primary.action"
@@ -219,6 +225,7 @@ export class HaSelectSelector extends LitElement {
                     <ha-input-chip
                       .idx=${idx}
                       @remove=${this._removeItem}
+                      .disabled=${this.disabled}
                       .label=${label}
                       .title=${label}
                       selected
@@ -321,8 +328,8 @@ export class HaSelectSelector extends LitElement {
     (selector: SelectSelector) =>
       selector.select?.options?.map((option) =>
         typeof option === "object"
-          ? (option as SelectOption)
-          : ({ value: String(option), label: option } as SelectOption)
+          ? { ...option, label: option.label ?? option.value }
+          : { value: String(option), label: option }
       ) || []
   );
 

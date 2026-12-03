@@ -3,7 +3,7 @@ import type {
   LineSeriesOption,
   ZRColor,
 } from "echarts/types/dist/shared";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { getGraphColorByIndex } from "../../common/color/colors";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import type {
@@ -30,7 +30,7 @@ export interface StatisticsChartLegendItem {
 }
 
 export interface StatisticsChartDataParams {
-  states: HassEntities;
+  states: HassEntityStates;
   formatEntityName: HomeAssistantFormatters["formatEntityName"];
   localize: LocalizeFunc;
   statisticsData: Statistics;

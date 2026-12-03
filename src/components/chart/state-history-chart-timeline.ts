@@ -1,4 +1,4 @@
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -88,7 +88,7 @@ export class StateHistoryChartTimeline extends LitElement {
   private _hassConfig!: HomeAssistantConfig;
 
   @consume({ context: statesContext, subscribe: true })
-  private _states?: HassEntities;
+  private _states?: HassEntityStates;
 
   protected render() {
     return html`

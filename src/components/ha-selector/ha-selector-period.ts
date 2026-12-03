@@ -4,7 +4,6 @@ import memoizeOne from "memoize-one";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../common/dom/fire_event";
 import type { PeriodKey, PeriodSelector } from "../../data/selector";
-import type { HomeAssistant } from "../../types";
 import { deepEqual } from "../../common/util/deep-equal";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import "../ha-form/ha-form";
@@ -28,8 +27,6 @@ const PERIODS = {
 
 @customElement("ha-selector-period")
 export class HaPeriodSelector extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public selector!: PeriodSelector;
 
   @property({ attribute: false }) public value?: unknown;
@@ -87,7 +84,6 @@ export class HaPeriodSelector extends LitElement {
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
         .schema=${schema}
         .computeHelper=${this._computeHelperCallback}

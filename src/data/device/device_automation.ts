@@ -1,4 +1,4 @@
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import type { HaFormSchema } from "../../components/ha-form/types";
 import type { CallWS, HomeAssistant } from "../../types";
@@ -271,7 +271,7 @@ const compareEntityIdWithEntityRegId = (
 
 const getEntityName = (
   localize: LocalizeFunc,
-  states: HassEntities,
+  states: HassEntityStates,
   formatEntityName: HomeAssistant["formatEntityName"],
   entityRegistry: EntityRegistryEntry[],
   entityId: string | undefined
@@ -299,7 +299,7 @@ const getEntityName = (
 
 export const localizeDeviceAutomationAction = (
   localize: LocalizeFunc,
-  states: HassEntities,
+  states: HassEntityStates,
   formatEntityName: HomeAssistant["formatEntityName"],
   entityRegistry: EntityRegistryEntry[],
   action: DeviceAction
@@ -324,7 +324,7 @@ export const localizeDeviceAutomationAction = (
 
 export const localizeDeviceAutomationCondition = (
   localize: LocalizeFunc,
-  states: HassEntities,
+  states: HassEntityStates,
   formatEntityName: HomeAssistant["formatEntityName"],
   entityRegistry: EntityRegistryEntry[],
   condition: DeviceCondition
@@ -352,7 +352,7 @@ export const localizeDeviceAutomationCondition = (
 
 export const localizeDeviceAutomationTrigger = (
   localize: LocalizeFunc,
-  states: HassEntities,
+  states: HassEntityStates,
   formatEntityName: HomeAssistant["formatEntityName"],
   entityRegistry: EntityRegistryEntry[],
   trigger: DeviceTrigger

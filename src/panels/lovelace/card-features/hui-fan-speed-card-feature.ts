@@ -1,5 +1,5 @@
 import { ResizeController } from "@lit-labs/observers/resize-controller";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
@@ -53,7 +53,7 @@ import type {
 // WCAG 2.2 AA target size, feature buttons have no gap between them
 const SPEED_BUTTON_MIN_WIDTH = 24;
 
-const supportsFanSpeedCardFeatureFromState = (stateObj: HassEntity) => {
+const supportsFanSpeedCardFeatureFromState = (stateObj: HassEntityState) => {
   const domain = computeDomain(stateObj.entity_id);
   return (
     domain === "fan" && supportsFeature(stateObj, FanEntityFeature.SET_SPEED)

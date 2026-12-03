@@ -17,7 +17,7 @@ import {
   union,
 } from "superstruct";
 import { ContextProvider } from "@lit/context";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { computeDomain } from "../../../../common/entity/compute_domain";
@@ -334,7 +334,7 @@ export class HuiMapCardEditor extends LitElement implements LovelaceCardEditor {
         );
   }
 
-  private _entityHasLocation = (stateObj: HassEntity) =>
+  private _entityHasLocation = (stateObj: HassEntityState) =>
     !!getEntityLocation(stateObj, this.hass!.states);
 
   protected render() {

@@ -49,6 +49,25 @@ export const contentLayoutSchema = (localize: LocalizeFunc) =>
     },
   }) as const satisfies HaFormSchema;
 
+const tileContentLayoutSchema = {
+  name: "content_layout",
+  required: true,
+  selector: {
+    select: {
+      mode: "box",
+      translation_key: "content_layout",
+      options: ["horizontal", "vertical"].map((value) => ({
+        value,
+        image: {
+          src: `/static/images/form/tile_content_layout_${value}.svg`,
+          src_dark: `/static/images/form/tile_content_layout_${value}_dark.svg`,
+          flip_rtl: true,
+        },
+      })),
+    },
+  },
+} as const satisfies HaFormSchema;
+
 export const displayedElementsSchema = (localize: LocalizeFunc) =>
   ({
     name: "displayed_elements",
@@ -66,10 +85,7 @@ export const displayedElementsSchema = (localize: LocalizeFunc) =>
     },
   }) as const satisfies HaFormSchema;
 
-export const tileContentSchema = (
-  localize: LocalizeFunc,
-  showTimeFormat: boolean
-) =>
+export const tileContentSchema = (showTimeFormat: boolean) =>
   ({
     name: "content",
     flatten: true,
@@ -128,7 +144,7 @@ export const tileContentSchema = (
           ui_time_format: {},
         },
       },
-      contentLayoutSchema(localize),
+      tileContentLayoutSchema,
     ],
   }) as const satisfies HaFormSchema;
 

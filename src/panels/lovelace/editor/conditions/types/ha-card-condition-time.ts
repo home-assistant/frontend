@@ -1,5 +1,5 @@
 import { html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import {
   literal,
   array,
@@ -10,7 +10,7 @@ import {
   enums,
 } from "superstruct";
 import memoizeOne from "memoize-one";
-import type { HomeAssistant } from "../../../../../types";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import {
   WEEKDAY_SHORT_TO_LONG,
@@ -33,11 +33,11 @@ const timeConditionStruct = object({
 
 @customElement("ha-card-condition-time")
 export class HaCardConditionTime extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public condition!: TimeCondition;
 
   @property({ type: Boolean }) public disabled = false;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   public static get defaultConfig(): TimeCondition {
     return { condition: "time", after: "08:00", before: "17:00" };
@@ -71,10 +71,9 @@ export class HaCardConditionTime extends LitElement {
   protected render() {
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${this.condition}
         .computeLabel=${this._computeLabelCallback}
-        .schema=${this._schema(this.hass.localize)}
+        .schema=${this._schema(this._localize)}
         .disabled=${this.disabled}
         @value-changed=${this._valueChanged}
       ></ha-form>
@@ -90,7 +89,7 @@ export class HaCardConditionTime extends LitElement {
   private _computeLabelCallback = (
     schema: SchemaUnion<ReturnType<typeof this._schema>>
   ): string =>
-    this.hass.localize(
+    this._localize(
       `ui.panel.lovelace.editor.condition-editor.condition.time.${schema.name}`
     );
 }

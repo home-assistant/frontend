@@ -1,11 +1,15 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import type { SchemaUnion } from "../../../../components/ha-form/types";
 import "../../../../components/ha-form/ha-form";
-import type { HomeAssistant } from "../../../../types";
 import { supportsLawnMowerCommand } from "../../card-features/hui-lawn-mower-commands-card-feature";
 import type {
   LawnMowerCommandsCardFeatureConfig,
@@ -24,9 +28,15 @@ export class HuiLawnMowerCommandsCardFeatureEditor
   extends LitElement
   implements LovelaceCardFeatureEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property({ attribute: false }) public context?: LovelaceCardFeatureContext;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
+  private _stateObj?: HassEntityState;
+
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
 
   @state() private _config?: LawnMowerCommandsCardFeatureConfig;
 
@@ -34,35 +44,31 @@ export class HuiLawnMowerCommandsCardFeatureEditor
     this._config = config;
   }
 
-  private _schema = memoizeOne((stateObj: HassEntity | undefined) =>
-    customizableListSchema({
-      field: "commands",
-      options: LAWN_MOWER_COMMANDS.filter(
-        (command) => stateObj && supportsLawnMowerCommand(stateObj, command)
-      ).map((command) => ({
-        value: command,
-        label: this.hass!.localize(
-          `ui.panel.lovelace.editor.features.types.lawn-mower-commands.commands_list.${command}`
-        ),
-      })),
-    })
+  private _schema = memoizeOne(
+    (localize: LocalizeFunc, stateObj: HassEntityState | undefined) =>
+      customizableListSchema({
+        field: "commands",
+        options: LAWN_MOWER_COMMANDS.filter(
+          (command) => stateObj && supportsLawnMowerCommand(stateObj, command)
+        ).map((command) => ({
+          value: command,
+          label: localize(
+            `ui.panel.lovelace.editor.features.types.lawn-mower-commands.commands_list.${command}`
+          ),
+        })),
+      })
   );
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
-    const stateObj = this.context?.entity_id
-      ? this.hass.states[this.context.entity_id]
-      : undefined;
-
     const data = customizableListData(this._config, "commands");
-    const schema = this._schema(stateObj);
+    const schema = this._schema(this._localize, this._stateObj);
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
         .schema=${schema}
         .computeLabel=${this._computeLabelCallback}
@@ -72,9 +78,7 @@ export class HuiLawnMowerCommandsCardFeatureEditor
   }
 
   private _valueChanged(ev: CustomEvent): void {
-    const stateObj = this.context?.entity_id
-      ? this.hass!.states[this.context.entity_id]
-      : undefined;
+    const stateObj = this._stateObj;
     const defaults = LAWN_MOWER_COMMANDS.filter(
       (command) => stateObj && supportsLawnMowerCommand(stateObj, command)
     );
@@ -90,7 +94,7 @@ export class HuiLawnMowerCommandsCardFeatureEditor
   private _computeLabelCallback = (
     schema: SchemaUnion<ReturnType<typeof this._schema>>
   ) =>
-    this.hass!.localize(
+    this._localize(
       `ui.panel.lovelace.editor.features.types.lawn-mower-commands.${schema.name}`
     );
 }

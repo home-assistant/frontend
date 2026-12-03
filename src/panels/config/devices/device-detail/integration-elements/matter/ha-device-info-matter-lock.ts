@@ -5,7 +5,7 @@ import {
   mdiAlertCircle,
   mdiKeyAlert,
 } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -41,7 +41,7 @@ export class HaDeviceInfoMatterLock extends LitElement {
 
   @state() private _isLock = false;
 
-  private _prevLockState?: HassEntity;
+  private _prevLockState?: HassEntityState;
 
   private _eventEntityIds?: string[];
 
@@ -89,7 +89,7 @@ export class HaDeviceInfoMatterLock extends LitElement {
       return;
     }
 
-    const lockState: HassEntity = this.hass.states[this._lockEntityId];
+    const lockState: HassEntityState = this.hass.states[this._lockEntityId];
     const events: LockEvent[] = [];
 
     // Add current state as most recent event

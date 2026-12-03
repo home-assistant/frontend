@@ -566,7 +566,6 @@ export class HaTracePathDetails extends LitElement {
     return entries.length
       ? html`
           <ha-logbook-renderer
-            .hass=${this.hass}
             .entries=${entries}
             .narrow=${this.narrow}
             no-detail

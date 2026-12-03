@@ -1,7 +1,7 @@
 import type {
   Connection,
-  HassEntityAttributeBase,
-  HassEntityBase,
+  HassEntityStateAttributeBase,
+  HassEntityStateBase,
 } from "home-assistant-js-websocket";
 import { ensureArray } from "../common/array/ensure-array";
 import { createDurationData } from "../common/datetime/create_duration_data";
@@ -35,8 +35,8 @@ export const isDynamic = (key: string | undefined): boolean | undefined =>
 export const getValueFromDynamic = (key: string): string =>
   key.substring(DYNAMIC_PREFIX.length);
 
-export interface AutomationEntity extends HassEntityBase {
-  attributes: HassEntityAttributeBase & {
+export interface AutomationEntity extends HassEntityStateBase {
+  attributes: HassEntityStateAttributeBase & {
     id?: string;
     last_triggered: string;
   };

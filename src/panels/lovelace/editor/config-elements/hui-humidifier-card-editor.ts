@@ -12,8 +12,10 @@ import {
   optional,
   string,
 } from "superstruct";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-expansion-panel";
 import "../../../../components/ha-form/ha-form";
 import type {
@@ -86,6 +88,8 @@ export class HuiHumidifierCardEditor
 
   @state() private _config?: HumidifierCardConfig;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
   public setConfig(config: HumidifierCardConfig): void {
     assert(config, cardConfigStruct);
     this._config = config;
@@ -98,7 +102,7 @@ export class HuiHumidifierCardEditor
   );
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
@@ -107,7 +111,6 @@ export class HuiHumidifierCardEditor
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${this._config}
         .schema=${SCHEMA}
         .computeLabel=${this._computeLabelCallback}
@@ -116,9 +119,7 @@ export class HuiHumidifierCardEditor
       <ha-expansion-panel outlined>
         <ha-svg-icon slot="leading-icon" .path=${mdiListBox}></ha-svg-icon>
         <h3 slot="header">
-          ${this.hass!.localize(
-            "ui.panel.lovelace.editor.card.generic.features"
-          )}
+          ${this._localize("ui.panel.lovelace.editor.card.generic.features")}
         </h3>
         <div class="content">
           <hui-card-features-editor
@@ -140,7 +141,7 @@ export class HuiHumidifierCardEditor
 
   private _featuresChanged(ev: CustomEvent) {
     ev.stopPropagation();
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return;
     }
 
@@ -185,12 +186,12 @@ export class HuiHumidifierCardEditor
 
   private _computeLabelCallback = (schema: SchemaUnion<typeof SCHEMA>) => {
     if (schema.name === "show_current_as_primary") {
-      return this.hass!.localize(
+      return this._localize(
         "ui.panel.lovelace.editor.card.humidifier.show_current_as_primary"
       );
     }
 
-    return this.hass!.localize(
+    return this._localize(
       `ui.panel.lovelace.editor.card.generic.${schema.name}`
     );
   };

@@ -2,9 +2,9 @@ import { mdiContentCopy, mdiRefresh } from "@mdi/js";
 import type { ContextType } from "@lit/context";
 import { addHours } from "date-fns";
 import type {
-  HassEntities,
-  HassEntity,
-  HassEntityAttributeBase,
+  HassEntityStates,
+  HassEntityState,
+  HassEntityStateAttributeBase,
 } from "home-assistant-js-websocket";
 import type { CSSResultGroup } from "lit";
 import { LitElement, css, html, nothing } from "lit";
@@ -70,11 +70,11 @@ class HaPanelDevState extends LitElement {
 
   @state() private _areaFilter = "";
 
-  @state() private _entity?: HassEntity;
+  @state() private _entity?: HassEntityState;
 
   @state() private _state = "";
 
-  @state() private _stateAttributes: HassEntityAttributeBase &
+  @state() private _stateAttributes: HassEntityStateAttributeBase &
     Record<string, any> = {};
 
   @state() private _expanded = false;
@@ -132,11 +132,11 @@ class HaPanelDevState extends LitElement {
       deviceFilter: string,
       areaFilter: string,
       deviceColumnShown: boolean,
-      states: HassEntities,
+      states: HassEntityStates,
       entities: HomeAssistantRegistries["entities"],
       devices: HomeAssistantRegistries["devices"],
       areas: HomeAssistantRegistries["areas"]
-    ): HassEntity[] =>
+    ): HassEntityState[] =>
       this._applyFiltersOnEntities(
         entityFilter,
         stateFilter,
@@ -380,7 +380,7 @@ class HaPanelDevState extends LitElement {
   }
 
   private _entitySelected(ev) {
-    const entityState: HassEntity = ev.detail.entity;
+    const entityState: HassEntityState = ev.detail.entity;
     this._entityId = entityState.entity_id;
     this._entity = entityState;
     this._state = entityState.state;
@@ -496,7 +496,7 @@ class HaPanelDevState extends LitElement {
     deviceFilter: string,
     areaFilter: string,
     deviceColumnShown: boolean,
-    states: HassEntities,
+    states: HassEntityStates,
     entities: HomeAssistantRegistries["entities"],
     devices: HomeAssistantRegistries["devices"],
     areas: HomeAssistantRegistries["areas"]

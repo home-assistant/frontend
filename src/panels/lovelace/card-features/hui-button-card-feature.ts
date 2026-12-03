@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
@@ -27,7 +27,7 @@ import type {
   LovelaceCardFeatureContext,
 } from "./types";
 
-const supportsButtonCardFeatureFromState = (stateObj: HassEntity) => {
+const supportsButtonCardFeatureFromState = (stateObj: HassEntityState) => {
   const domain = computeDomain(stateObj.entity_id);
   return ["button", "input_button", "scene", "script"].includes(domain);
 };
@@ -49,7 +49,7 @@ class HuiButtonCardFeature extends LitElement implements LovelaceCardFeature {
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState;
 
   @state()
   @consumeLocalize()

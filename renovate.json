@@ -63,6 +63,15 @@
       "extractVersionTemplate": "^v(?<version>.+)$"
     },
     {
+      "description": "Keep zizmor used in CI up to date",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/actionlint\\.yaml$/"],
+      "matchStrings": ["ZIZMOR_VERSION: (?<currentValue>\\S+)"],
+      "depNameTemplate": "zizmorcore/zizmor",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
       "description": "Keep gh-actions-lock in CI and Renovate's lockfile generator on the same version",
       "customType": "regex",
       "managerFilePatterns": [
