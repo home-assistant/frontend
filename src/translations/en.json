@@ -4804,6 +4804,7 @@
             "dismiss_failed": "Couldn't dismiss this meter",
             "dismiss_all": "Dismiss all",
             "dismiss_all_failed": "Couldn't dismiss these meters",
+            "show_more": "Show {count} more",
             "show_dismissed": "Show dismissed meters ({count})",
             "hide_dismissed": "Hide dismissed meters",
             "dismissed": "Dismissed",
