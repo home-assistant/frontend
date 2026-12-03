@@ -109,7 +109,7 @@
     "lit": "3.3.3",
     "lit-html": "3.3.3",
     "maplibre-gl": "6.20.0",
-    "marked": "18.3.0",
+    "marked": "18.4.0",
     "marked-footnote": "1.4.0",
     "marked-gfm-heading-id": "4.1.4",
     "memoize-one": "7.0.0",
