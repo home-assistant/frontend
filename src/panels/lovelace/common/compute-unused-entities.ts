@@ -1,6 +1,6 @@
+import type { HassEntities } from "home-assistant-js-websocket";
 import type { ActionConfig } from "../../../data/lovelace/config/action";
 import type { LovelaceConfig } from "../../../data/lovelace/config/types";
-import type { HomeAssistant } from "../../../types";
 
 export const EXCLUDED_DOMAINS = ["zone", "persistent_notification"];
 
@@ -84,12 +84,12 @@ export const computeUsedEntities = (config: LovelaceConfig): Set<string> => {
 };
 
 export const calcUnusedEntities = (
-  hass: HomeAssistant,
+  states: HassEntities,
   usedEntities: Set<string>
 ): Set<string> => {
   const unusedEntities = new Set<string>();
 
-  for (const entity of Object.keys(hass.states)) {
+  for (const entity of Object.keys(states)) {
     if (
       !usedEntities.has(entity) &&
       !EXCLUDED_DOMAINS.includes(entity.split(".", 1)[0])
@@ -102,10 +102,10 @@ export const calcUnusedEntities = (
 };
 
 export const computeUnusedEntities = (
-  hass: HomeAssistant,
+  states: HassEntities,
   config: LovelaceConfig
 ): Set<string> => {
   const usedEntities = computeUsedEntities(config);
-  const unusedEntities = calcUnusedEntities(hass, usedEntities);
+  const unusedEntities = calcUnusedEntities(states, usedEntities);
   return unusedEntities;
 };
