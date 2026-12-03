@@ -1,3 +1,4 @@
+import { mdiMenuDown } from "@mdi/js";
 import type { IFuseOptions } from "fuse.js";
 import Fuse from "fuse.js";
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
@@ -21,9 +22,15 @@ import {
   integrationsQueryParamConfig,
   integrationsQueryParams,
 } from "../../../common/url/integrations-query-params";
+import type { IntegrationsSort } from "../../../common/url/integrations-query-params";
 import { extractSearchParam } from "../../../common/url/search-params";
 import { nextRender } from "../../../common/util/render-status";
+import { storage } from "../../../common/decorators/storage";
+import "../../../components/chips/ha-assist-chip";
 import "../../../components/ha-button";
+import "../../../components/ha-dropdown";
+import type { HaDropdownSelectEvent } from "../../../components/ha-dropdown";
+import "../../../components/ha-dropdown-item";
 import "../../../components/ha-icon-button";
 import "../../../components/ha-svg-icon";
 import "../../../components/input/ha-input-search";
@@ -124,6 +131,13 @@ const sortConfigEntriesByName = (
       )
   );
 
+const FAILED_STATES: ConfigEntry["state"][] = [
+  "setup_error",
+  "migration_error",
+];
+
+const WARNING_STATES: ConfigEntry["state"][] = ["not_loaded", "failed_unload"];
+
 @customElement("ha-config-integrations-dashboard")
 class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
   SubscribeMixin(LitElement)
@@ -165,6 +179,9 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
   );
 
   @state() private _filter = "";
+
+  @storage({ key: "integrations-sort", state: true, subscribe: false })
+  private _sort: IntegrationsSort = "attention";
 
   @state() private _logInfos?: Record<string, IntegrationLogInfo>;
 
@@ -504,10 +521,10 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
       this._improvDiscovered
     ).filter((flow) => !ATTENTION_SOURCES.includes(flow.context.source)).length;
     const reconfigure = this._reconfigureCounts(this.configEntriesInProgress);
-    const sortedIntegrations = this._reconfigureFirst(
-      integrations,
-      reconfigure
-    );
+    const sortedIntegrations =
+      this._sort === "attention"
+        ? this._attentionFirst(integrations, reconfigure)
+        : integrations;
 
     return html`
       <hass-tabs-subpage
@@ -534,6 +551,38 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
             )}
           >
           </ha-input-search>
+          <div class="sort-row">
+            <ha-dropdown @wa-select=${this._sortSelected}>
+              <ha-assist-chip
+                slot="trigger"
+                .label=${this.hass.localize(
+                  "ui.panel.config.integrations.sort.label",
+                  {
+                    value: this.hass.localize(
+                      `ui.panel.config.integrations.sort.${this._sort}`
+                    ),
+                  }
+                )}
+              >
+                <ha-svg-icon
+                  slot="trailing-icon"
+                  .path=${mdiMenuDown}
+                ></ha-svg-icon>
+              </ha-assist-chip>
+              ${(["attention", "name"] as const).map(
+                (option) =>
+                  html`<ha-dropdown-item
+                    .value=${option}
+                    type="checkbox"
+                    .checked=${this._sort === option}
+                  >
+                    ${this.hass.localize(
+                      `ui.panel.config.integrations.sort.${option}`
+                    )}
+                  </ha-dropdown-item>`
+              )}
+            </ha-dropdown>
+          </div>
         </div>
         <h2 class="section-header visually-hidden">
           ${this.hass.localize("ui.panel.config.integrations.configured")}
@@ -608,18 +657,35 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
     }
   );
 
-  private _reconfigureFirst = memoizeOne(
+  // Cards that need someone to act on them come first, the most severe first.
+  // States that pass by themselves, like retrying setup, keep their place so
+  // the cards don't jump around while Home Assistant starts.
+  private _attentionFirst = memoizeOne(
     (
       integrations: [string, ConfigEntryExtended[]][],
       reconfigure: Map<string, number>
-    ) =>
-      reconfigure.size
-        ? [
-            ...integrations.filter(([domain]) => reconfigure.has(domain)),
-            ...integrations.filter(([domain]) => !reconfigure.has(domain)),
-          ]
-        : integrations
+    ) => {
+      const rank = ([domain, items]: [string, ConfigEntryExtended[]]) => {
+        if (items.some((entry) => FAILED_STATES.includes(entry.state))) {
+          return 0;
+        }
+        if (
+          reconfigure.has(domain) ||
+          items.some((entry) => WARNING_STATES.includes(entry.state))
+        ) {
+          return 1;
+        }
+        return 2;
+      };
+      // Sorting is stable, so each rank stays in name order
+      return [...integrations].sort((a, b) => rank(a) - rank(b));
+    }
   );
+
+  private _sortSelected(ev: HaDropdownSelectEvent) {
+    this._sort = ev.detail.item.value as IntegrationsSort;
+    this._writeUrl();
+  }
 
   private async _scanUSBDevices() {
     if (!isComponentLoaded(this.hass.config, "usb")) {
@@ -745,6 +811,7 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
         search: this._filter,
         showIgnored: this._showIgnored,
         showDisabled: this._showDisabled,
+        sort: this._sort,
       }),
       debounced
     );
@@ -763,6 +830,9 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
       this._filter = link.search;
       this._showIgnored = link.showIgnored;
       this._showDisabled = link.showDisabled;
+      if (link.sort) {
+        this._sort = link.sort;
+      }
     }
 
     this._writeUrl();
@@ -947,12 +1017,6 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
         :host([narrow]) hass-tabs-subpage {
           --main-title-margin: 0;
         }
-        ha-dropdown {
-          margin-left: 8px;
-          margin-inline-start: 8px;
-          margin-inline-end: initial;
-          direction: var(--direction);
-        }
         .container {
           display: grid;
           grid-template-columns: repeat(
@@ -979,7 +1043,7 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
           display: grid;
           grid-template-columns: 1fr minmax(0, 720px) 1fr;
           align-items: center;
-          gap: var(--ha-space-4);
+          gap: var(--ha-space-3) var(--ha-space-4);
           padding: var(--ha-space-8) var(--ha-space-4) var(--ha-space-2);
         }
         :host([narrow]) .hero {
@@ -991,6 +1055,14 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
           min-width: 0;
           --ha-input-search-height: 56px;
           --ha-input-search-border-radius: var(--ha-border-radius-pill);
+        }
+        .sort-row {
+          grid-column: 2;
+          display: flex;
+          --ha-assist-chip-container-shape: var(--ha-border-radius-md);
+        }
+        :host([narrow]) .sort-row {
+          grid-column: 1;
         }
         :host([narrow]) .hero ha-input-search {
           grid-column: 1;

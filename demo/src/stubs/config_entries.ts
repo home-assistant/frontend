@@ -7,6 +7,7 @@ import type { MockHomeAssistant } from "../../../src/fake_data/provide_hass";
 import { connectivityConfigEntries } from "./connectivity/fixtures";
 import {
   disabledConfigEntries,
+  failedConfigEntries,
   ignoredConfigEntries,
 } from "./integration_discovery";
 
@@ -112,7 +113,11 @@ const filterEntries = (filters?: {
 }): ConfigEntry[] =>
   [
     ...demoConfigEntries,
-    ...[...disabledConfigEntries, ...ignoredConfigEntries].map((entry) => ({
+    ...[
+      ...failedConfigEntries,
+      ...disabledConfigEntries,
+      ...ignoredConfigEntries,
+    ].map((entry) => ({
       entry,
       type: "hub" as IntegrationType,
     })),

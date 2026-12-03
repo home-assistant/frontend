@@ -8252,6 +8252,11 @@
             "brand": "Brand",
             "category": "Category"
           },
+          "sort": {
+            "label": "Sort: {value}",
+            "attention": "Needs attention first",
+            "name": "Name (A–Z)"
+          },
           "all_brands": "All brands",
           "search_all": "Search all brands and integrations",
           "search_section": {

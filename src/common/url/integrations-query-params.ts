@@ -8,7 +8,7 @@ import {
 
 // `status` adds the ignored and disabled integrations to what is shown.
 export const integrationsQueryParamConfig = {
-  string: ["search"],
+  string: ["search", "sort"],
   list: ["status"],
 } as const satisfies QueryParamConfig;
 
@@ -20,16 +20,22 @@ export type IntegrationsQueryParams = QueryParamValues<
   typeof integrationsQueryParamConfig
 >;
 
+export type IntegrationsSort = "attention" | "name";
+
 export interface IntegrationsState {
   search: string;
   showIgnored: boolean;
   showDisabled: boolean;
+  // Undefined keeps the order picked before
+  sort?: IntegrationsSort;
 }
 
 export const integrationsQueryParams = (
   state: IntegrationsState
 ): IntegrationsQueryParams => ({
   search: state.search,
+  // The default order needs no param
+  sort: state.sort === "name" ? "name" : undefined,
   status: [
     ...(state.showIgnored ? ["ignored"] : []),
     ...(state.showDisabled ? ["disabled"] : []),
@@ -45,7 +51,7 @@ export const integrationsLinkFromUrl = (
     return undefined;
   }
 
-  const { search, status } = decodeQueryParams(
+  const { search, sort, status } = decodeQueryParams(
     searchParams,
     integrationsQueryParamConfig
   );
@@ -54,6 +60,7 @@ export const integrationsLinkFromUrl = (
     search: search ?? "",
     showIgnored: !!status?.includes("ignored"),
     showDisabled: !!status?.includes("disabled"),
+    sort: sort === "name" || sort === "attention" ? sort : undefined,
   };
 };
 

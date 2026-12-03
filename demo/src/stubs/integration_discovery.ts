@@ -114,6 +114,16 @@ export const disabledConfigEntries: ConfigEntry[] = [
   },
 ];
 
+// Set up, but failing
+export const failedConfigEntries: ConfigEntry[] = [
+  {
+    ...ignoredEntry("failed-ecobee", "ecobee", "ecobee"),
+    source: "user",
+    state: "setup_error",
+    reason: "Invalid API key",
+  },
+];
+
 export const ignoredConfigEntries: ConfigEntry[] = [
   ignoredEntry("ignored-apple-tv", "apple_tv", "Bedroom Apple TV"),
   ignoredEntry("ignored-wled", "wled", "Desk light strip"),
@@ -136,6 +146,7 @@ export const discoveryBackendTranslations: Record<string, string> = {
   "component.apple_tv.title": "Apple TV",
   "component.wled.title": "WLED",
   "component.tado.title": "tado°",
+  "component.ecobee.title": "ecobee",
   "component.netatmo.title": "Netatmo",
   "component.hue.title": "Philips Hue",
   "component.met.title": "Meteorologisk institutt (Met.no)",
