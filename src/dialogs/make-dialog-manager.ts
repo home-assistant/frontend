@@ -1,5 +1,6 @@
 import type { LitElement } from "lit";
 import { ancestorsWithProperty } from "../common/dom/ancestors-with-property";
+import { composedAncestors } from "../common/dom/composed-ancestors";
 import { deepActiveElement } from "../common/dom/deep-active-element";
 import type { HASSDomEvent } from "../common/dom/fire_event";
 import { mainWindow } from "../common/dom/get_main_window";
@@ -71,6 +72,15 @@ const OPEN_DIALOG_TAGS: string[] = [];
 const NON_MODAL_DIALOG_TAGS = new Set(["notification-manager"]);
 export const FOCUS_TARGET = Symbol.for("HA focus target");
 
+interface FocusRestore {
+  targets: Set<Element>;
+  cancelled: boolean;
+}
+
+// The focus restore of the last closed dialog until it runs. A dialog shown
+// before then, like a flow opened by the closed dialog, takes it over.
+let pendingFocusRestore: FocusRestore | undefined;
+
 const _removeOpenDialogTag = (dialogTag: string) => {
   const index = OPEN_DIALOG_TAGS.indexOf(dialogTag);
   if (index !== -1) {
@@ -137,7 +147,6 @@ export const showDialog = async (
           }
 
           dialogEl.addEventListener("dialog-closed", _handleClosed);
-          dialogEl.addEventListener("dialog-closed", _handleClosedFocus);
 
           return dialogEl;
         },
@@ -154,23 +163,22 @@ export const showDialog = async (
     };
   }
 
+  // A failed import drops the entry while the history is awaited below
+  const loaded = LOADED[dialogTag];
+  // Before anything is awaited, as the focus may move meanwhile
+  const closedFocusTargets = NON_MODAL_DIALOG_TAGS.has(dialogTag)
+    ? undefined
+    : _getClosedFocusTargets();
+
   if (addHistory) {
     const { history } = mainWindow;
-    if (history.state?.dialog && !OPEN_DIALOG_STACK.length) {
+    while (history.state?.dialog && !OPEN_DIALOG_STACK.length) {
       // theres is a dialog state in history, but no dialogs open
       // wait for history.back() to update the state
+      // eslint-disable-next-line no-await-in-loop
       await new Promise((resolve) => {
         setTimeout(resolve);
       });
-      return showDialog(
-        element,
-        dialogTag,
-        dialogParams,
-        dialogImport,
-        parentElement,
-        addHistory,
-        dialogAnchor
-      );
     }
     const dialogIndex = OPEN_DIALOG_STACK.findIndex(
       (state) => state.dialogTag === dialogTag
@@ -196,21 +204,24 @@ export const showDialog = async (
     }
   }
 
-  // Get the focus targets after the dialog closes
-  LOADED[dialogTag].closedFocusTargets = ancestorsWithProperty(
-    deepActiveElement(),
-    FOCUS_TARGET
-  );
+  loaded.closedFocusTargets = closedFocusTargets;
 
   let dialogElement: HassDialogNext | HassDialog | null;
 
-  if (LOADED[dialogTag] && LOADED[dialogTag].element === null) {
+  if (loaded.element === null) {
     dialogElement = document.createElement(dialogTag) as HassDialogNext;
     dialogElement.addEventListener("dialog-closed", _handleClosed);
-    dialogElement.addEventListener("dialog-closed", _handleClosedFocus);
-    LOADED[dialogTag].element = Promise.resolve(dialogElement);
+    loaded.element = Promise.resolve(dialogElement);
   } else {
-    dialogElement = await LOADED[dialogTag].element;
+    try {
+      dialogElement = await loaded.element;
+    } catch (err) {
+      // It may have taken over the focus restore of a dialog closed before it
+      if (closedFocusTargets) {
+        _restoreFocus(closedFocusTargets);
+      }
+      throw err;
+    }
   }
 
   if (!NON_MODAL_DIALOG_TAGS.has(dialogTag)) {
@@ -359,11 +370,16 @@ const _handleClosed = (ev: HASSDomEvent<DialogClosedParams>) => {
     }
   }
 
+  const loaded = ev.detail.dialog ? LOADED[ev.detail.dialog] : undefined;
+  if (loaded?.closedFocusTargets) {
+    _restoreFocus(loaded.closedFocusTargets, closedElement);
+    delete loaded.closedFocusTargets;
+  }
+
   // cleanup element
   if (ev.currentTarget && "params" in ev.currentTarget) {
     const dialogElement = ev.currentTarget as HassDialogNext;
     dialogElement.removeEventListener("dialog-closed", _handleClosed);
-    dialogElement.removeEventListener("dialog-closed", _handleClosedFocus);
     LOADED[ev.detail.dialog].element = null;
   }
 };
@@ -394,25 +410,78 @@ export const makeDialogManager = (element: LitElement & ProvideHassElement) => {
   );
 };
 
-const _handleClosedFocus = async (ev: HASSDomEvent<DialogClosedParams>) => {
-  if (!LOADED[ev.detail.dialog]) return;
-  const closedFocusTargets = LOADED[ev.detail.dialog].closedFocusTargets;
-  delete LOADED[ev.detail.dialog].closedFocusTargets;
-  if (!closedFocusTargets) return;
+const _getClosedFocusTargets = () => {
+  const focusedElement = deepActiveElement();
+  const targets = new Set<Element>();
+  const addDialogTargets = (dialogTag?: string) => {
+    if (dialogTag) {
+      LOADED[dialogTag]?.closedFocusTargets?.forEach((target) =>
+        targets.add(target)
+      );
+    }
+  };
+  if (focusedElement && focusedElement !== document.body) {
+    ancestorsWithProperty(focusedElement, FOCUS_TARGET).forEach((target) =>
+      targets.add(target)
+    );
+    // Shown from another dialog: when that one is gone by the time this one
+    // closes, return the focus to where that one would have
+    composedAncestors(focusedElement).forEach((ancestor) =>
+      addDialogTargets(ancestor.localName)
+    );
+  } else {
+    // Nothing focused, like when shown from a dialog that is still loading
+    addDialogTargets(getTopOpenDialogTag());
+  }
+  if (pendingFocusRestore) {
+    pendingFocusRestore.targets.forEach((target) => targets.add(target));
+    pendingFocusRestore.cancelled = true;
+    pendingFocusRestore = undefined;
+  }
+  return targets;
+};
 
-  // Undo whatever the browser focused to provide easy checking
-  let focusedElement = deepActiveElement();
-  if (focusedElement instanceof HTMLElement) focusedElement.blur();
+const _restoreFocus = async (
+  targets: Set<Element>,
+  closedElement?: Element
+) => {
+  const restore: FocusRestore = { targets, cancelled: false };
+  pendingFocusRestore = restore;
 
   // Make sure backdrop is fully updated before trying (especially needed for underlay dialogs)
   await nextRender();
 
+  if (pendingFocusRestore === restore) {
+    pendingFocusRestore = undefined;
+  }
+  if (restore.cancelled) {
+    return;
+  }
+
+  let focusedElement = deepActiveElement();
+  // Leave the focus where the browser or the next dialog put it
+  if (
+    focusedElement &&
+    focusedElement !== document.body &&
+    !(
+      closedElement && composedAncestors(focusedElement).includes(closedElement)
+    )
+  ) {
+    return;
+  }
+  // Undo whatever is still focused in the closed dialog to provide easy checking
+  if (focusedElement instanceof HTMLElement) {
+    focusedElement.blur();
+  }
+
   // Try all targets in order and stop when one works
-  for (const focusTarget of closedFocusTargets) {
+  for (const focusTarget of targets) {
     if (focusTarget instanceof HTMLElement) {
       focusTarget.focus();
       focusedElement = deepActiveElement();
-      if (focusedElement && focusedElement !== document.body) return;
+      if (focusedElement && focusedElement !== document.body) {
+        return;
+      }
     }
   }
 
@@ -420,7 +489,7 @@ const _handleClosedFocus = async (ev: HASSDomEvent<DialogClosedParams>) => {
     // eslint-disable-next-line no-console
     console.warn(
       "Failed to focus any targets after closing dialog: %o",
-      closedFocusTargets
+      targets
     );
   }
 };
