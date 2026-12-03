@@ -1,17 +1,23 @@
+import type { HassEntity } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
+import { consume } from "../../../common/decorators/consume";
+import { consumeEntityState } from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
 import { applyThemesOnElement } from "../../../common/dom/apply_themes_on_element";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import "../../../components/ha-card";
+import { uiContext } from "../../../data/context";
 import type { ImageEntity } from "../../../data/image";
 import { computeImageUrl } from "../../../data/image";
 import type {
   ActionHandlerOptions,
   ActionHandlerResolution,
 } from "../../../data/lovelace/action_handler";
-import type { HomeAssistant } from "../../../types";
+import type { Themes } from "../../../data/ws-themes";
+import type { HomeAssistant, HomeAssistantUI } from "../../../types";
 import { findEntities } from "../common/find-entities";
 import { actionHandler } from "../common/directives/action-handler-directive";
 import type { LovelaceElement, LovelaceElementConfig } from "../elements/types";
@@ -98,6 +104,17 @@ class HuiPictureElementsCard extends LitElement implements LovelaceCard {
 
   @state() private _config?: PictureElementsCardConfig;
 
+  @state()
+  @consumeEntityState({ entityIdPath: ["_config", "image_entity"] })
+  private _imageEntity?: HassEntity;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, Themes>({
+    transformer: ({ themes }) => themes,
+  })
+  private _themes!: Themes;
+
   public getCardSize(): number {
     return 4;
   }
@@ -131,11 +148,11 @@ class HuiPictureElementsCard extends LitElement implements LovelaceCard {
   protected updated(changedProps: PropertyValues): void {
     super.updated(changedProps);
 
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return;
     }
 
-    if (this._elements && changedProps.has("hass")) {
+    if (this._elements && this.hass && changedProps.has("hass")) {
       for (const element of this._elements) {
         element.hass = this.hass;
       }
@@ -147,17 +164,16 @@ class HuiPictureElementsCard extends LitElement implements LovelaceCard {
       }
     }
 
-    const oldHass = changedProps.get("hass") as HomeAssistant | undefined;
     const oldConfig = changedProps.get("_config") as
       PictureElementsCardConfig | undefined;
 
     if (
-      !oldHass ||
-      !oldConfig ||
-      oldHass.themes !== this.hass.themes ||
-      oldConfig.theme !== this._config.theme
+      this._themes &&
+      (changedProps.has("_themes") ||
+        (changedProps.has("_config") &&
+          oldConfig?.theme !== this._config.theme))
     ) {
-      applyThemesOnElement(this, this.hass.themes, this._config.theme);
+      applyThemesOnElement(this, this._themes, this._config.theme);
     }
   }
 
@@ -267,9 +283,8 @@ class HuiPictureElementsCard extends LitElement implements LovelaceCard {
         this._config.dark_mode_image.media_content_id) ||
       (this._config.dark_mode_image as string | undefined);
 
-    if (this._config.image_entity) {
-      const stateObj: ImageEntity | PersonEntity | undefined =
-        this.hass.states[this._config.image_entity];
+    if (this._config.image_entity && this._imageEntity) {
+      const stateObj = this._imageEntity as ImageEntity | PersonEntity;
       const domain: string = computeDomain(this._config.image_entity);
       switch (domain) {
         case "image":
