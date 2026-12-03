@@ -51,23 +51,6 @@ export const getRGBContrastRatio = (
 ) => Math.round((rgbContrast(rgb1, rgb2) + Number.EPSILON) * 100) / 100;
 
 /**
- * Parses an `--rgb-*` theme variable, such as `--rgb-primary-text-color`
- * @param value - The variable's value, such as `33, 33, 33`
- * @returns The red, green and blue values, or undefined when it isn't three numbers
- */
-export const parseRgbVariable = (
-  value: string
-): [number, number, number] | undefined => {
-  const parts = value.split(",").map((part) => parseInt(part, 10));
-
-  if (parts.length !== 3 || parts.some((part) => Number.isNaN(part))) {
-    return undefined;
-  }
-
-  return [parts[0], parts[1], parts[2]];
-};
-
-/**
  * Tells whether a color can be measured, which a CSS function that is passed
  * through unevaluated cannot, and whether it covers what is behind it
  * @param color - Color (HEX, rgb/rgba, named color) to check

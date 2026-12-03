@@ -7,12 +7,20 @@ import { rgb2hex } from "../common/color/convert-color";
 import {
   getContrastedColorHex,
   getRGBContrastRatio,
-  parseRgbVariable,
 } from "../common/color/rgb";
 
 // Minimum contrast ratio (WCAG non-text minimum) below which we substitute a
 // legible foreground so the QR code never renders unscannable.
 const MIN_CONTRAST_RATIO = 3;
+
+const parseRgbVariable = (
+  value: string
+): [number, number, number] | undefined => {
+  const parts = value.split(",").map((part) => parseInt(part, 10));
+  return parts.length === 3 && parts.every((part) => !Number.isNaN(part))
+    ? (parts as [number, number, number])
+    : undefined;
+};
 
 @customElement("ha-qr-code")
 export class HaQrCode extends LitElement {
