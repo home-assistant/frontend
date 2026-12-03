@@ -280,7 +280,11 @@ export class HaFilterBlueprints extends LitElement {
     let withoutBlueprint: string[] | undefined;
     try {
       [results, withoutBlueprint] = await Promise.all([
-        type ? this._findForBlueprints(type, value.ids ?? []) : undefined,
+        type
+          ? this._findForBlueprints(type, value.ids ?? []).then(
+              ({ items }) => items
+            )
+          : undefined,
         type && value.none ? this._itemsWithoutBlueprint(type) : undefined,
       ]);
     } catch (err) {
@@ -305,19 +309,27 @@ export class HaFilterBlueprints extends LitElement {
     });
   }
 
-  // The automations or scripts made from any of the blueprints
+  // The automations or scripts made from any of the blueprints. A blueprint
+  // whose search fails finds nothing, so the others still filter, and
+  // `complete` tells that one failed.
   private async _findForBlueprints(
     type: "automation" | "script",
     blueprintIds: string[],
     signal?: AbortSignal
-  ): Promise<Set<string>> {
+  ): Promise<{ items: Set<string>; complete: boolean }> {
     const results = await mapWithConcurrency(
       blueprintIds,
       RELATED_SEARCH_CONCURRENCY,
-      (blueprintId) => findRelated(this._api, `${type}_blueprint`, blueprintId),
+      (blueprintId) =>
+        findRelated(this._api, `${type}_blueprint`, blueprintId).catch(
+          () => undefined
+        ),
       signal
     );
-    return new Set(results.flatMap((result) => result[type] ?? []));
+    return {
+      items: new Set(results.flatMap((result) => result?.[type] ?? [])),
+      complete: results.every((result) => result !== undefined),
+    };
   }
 
   private _itemsWithoutBlueprint(
@@ -334,19 +346,30 @@ export class HaFilterBlueprints extends LitElement {
     // Stop the lookup this one replaces from starting more searches
     this._dropWithoutBlueprint();
     const controller = new AbortController();
+    // Look them up again next time when this lookup fails, or when a search
+    // in it failed
+    const forget = () => {
+      if (this._withoutBlueprint?.controller === controller) {
+        this._withoutBlueprint = undefined;
+      }
+    };
     const items = this._searchItemsWithoutBlueprint(
       type,
       itemIds,
       controller.signal
-    );
-    const lookup = { type, itemIds, items, controller };
-    this._withoutBlueprint = lookup;
-    // Look them up again next time when this lookup fails
-    items.catch(() => {
-      if (this._withoutBlueprint === lookup) {
-        this._withoutBlueprint = undefined;
+    ).then(
+      (result) => {
+        if (!result.complete) {
+          forget();
+        }
+        return result.itemIds;
+      },
+      (err) => {
+        forget();
+        throw err;
       }
-    });
+    );
+    this._withoutBlueprint = { type, itemIds, items, controller };
     return items;
   }
 
@@ -370,17 +393,31 @@ export class HaFilterBlueprints extends LitElement {
     type: "automation" | "script",
     itemIds: string[],
     signal: AbortSignal
-  ): Promise<string[]> {
+  ): Promise<{ itemIds: string[]; complete: boolean }> {
     // A blueprint can be added while the page stays open, so get the current
-    // ones, which also updates the list
-    const blueprints = await fetchBlueprints(this._api.callWS, type);
-    this._blueprints = blueprints;
+    // ones, which also updates the list. When that fails, the ones listed
+    // already still tell most items apart.
+    let blueprints: Blueprints;
+    let fetched = true;
+    try {
+      blueprints = await fetchBlueprints(this._api.callWS, type);
+      this._blueprints = blueprints;
+    } catch (err) {
+      if (!this._blueprints) {
+        throw err;
+      }
+      blueprints = this._blueprints;
+      fetched = false;
+    }
     const fromBlueprint = await this._findForBlueprints(
       type,
       Object.keys(blueprints),
       signal
     );
-    return itemIds.filter((entityId) => !fromBlueprint.has(entityId));
+    return {
+      itemIds: itemIds.filter((entityId) => !fromBlueprint.items.has(entityId)),
+      complete: fetched && fromBlueprint.complete,
+    };
   }
 
   private _clearFilter(ev) {

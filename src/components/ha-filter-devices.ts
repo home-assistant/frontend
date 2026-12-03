@@ -325,6 +325,7 @@ export class HaFilterDevices extends LitElement {
 
     const type = this.type;
 
+    // A device whose search fails finds nothing, so the others still filter
     const results = type
       ? await Promise.all(
           (value.ids ?? []).map((deviceId) =>
@@ -333,7 +334,7 @@ export class HaFilterDevices extends LitElement {
               "device",
               deviceId,
               this.includeDisabledEntities
-            )
+            ).catch(() => undefined)
           )
         )
       : [];
@@ -347,7 +348,7 @@ export class HaFilterDevices extends LitElement {
       value.none ? this._entitiesWithoutDevice() : []
     );
     for (const result of results) {
-      result[type!]?.forEach((item) => items.add(item));
+      result?.[type!]?.forEach((item) => items.add(item));
     }
 
     fireEvent(this, "data-table-filter-changed", {
