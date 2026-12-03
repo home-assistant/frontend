@@ -11646,7 +11646,58 @@
                 "red": "Red",
                 "yellow": "Yellow"
               },
-              "description": "This card is a basic card that allows visually seeing sensor data."
+              "description": "This card is a basic card that allows visually seeing sensor data.",
+              "sections": {
+                "interactions": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                }
+              },
+              "data": {
+                "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
+                "attribute": "[%key:ui::panel::lovelace::editor::card::generic::attribute%]",
+                "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
+                "unit": "[%key:ui::panel::lovelace::editor::card::generic::unit%]",
+                "theme": "[%key:ui::panel::lovelace::editor::card::generic::theme%]",
+                "min": "[%key:ui::panel::lovelace::editor::card::generic::minimum%]",
+                "max": "[%key:ui::panel::lovelace::editor::card::generic::maximum%]",
+                "needle": "[%key:ui::panel::lovelace::editor::card::gauge::needle_gauge%]",
+                "color_mode": "[%key:ui::panel::lovelace::editor::card::gauge::color_mode%]",
+                "color": "[%key:ui::panel::lovelace::editor::card::tile::color%]",
+                "segments": "[%key:ui::panel::lovelace::editor::card::gauge::segments%]",
+                "green": "[%key:ui::panel::lovelace::editor::card::gauge::severity::green%]",
+                "yellow": "[%key:ui::panel::lovelace::editor::card::gauge::severity::yellow%]",
+                "red": "[%key:ui::panel::lovelace::editor::card::gauge::severity::red%]",
+                "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
+                "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
+                "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]"
+              },
+              "selector": {
+                "color_mode": {
+                  "options": {
+                    "color": "[%key:ui::panel::lovelace::editor::card::gauge::color_mode_options::color%]",
+                    "severity": "[%key:ui::panel::lovelace::editor::card::gauge::color_mode_options::severity%]",
+                    "segments": "[%key:ui::panel::lovelace::editor::card::gauge::color_mode_options::segments%]"
+                  }
+                },
+                "color": {
+                  "options": {
+                    "default": "[%key:ui::panel::lovelace::editor::card::gauge::color_default%]"
+                  }
+                },
+                "segments": {
+                  "fields": {
+                    "from": {
+                      "name": "[%key:ui::panel::lovelace::editor::card::gauge::segment::from%]"
+                    },
+                    "color": {
+                      "name": "[%key:ui::panel::lovelace::editor::card::tile::color%]"
+                    },
+                    "label": {
+                      "name": "[%key:ui::panel::lovelace::editor::card::gauge::segment::label%]"
+                    }
+                  }
+                }
+              }
             },
             "glance": {
               "name": "Glance",

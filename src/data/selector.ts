@@ -683,12 +683,17 @@ export interface UiColorExtraOption {
   display_color?: string;
 }
 
+export type UiColorSelectorExtraOption = Omit<UiColorExtraOption, "label"> & {
+  label?: string;
+};
+
 export interface UiColorSelector {
   ui_color: {
     default_color?: string;
     include_none?: boolean;
     include_state?: boolean;
-    extra_options?: UiColorExtraOption[];
+    extra_options?: readonly UiColorSelectorExtraOption[];
+    translation_key?: string;
   } | null;
 }
 
