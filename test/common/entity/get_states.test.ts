@@ -1,6 +1,6 @@
 import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
 import { beforeEach, describe, expect, it } from "vitest";
-import { getStates } from "../../../src/common/entity/get_states";
+import { getStates, orderStates } from "../../../src/common/entity/get_states";
 
 describe("getStates", () => {
   let mockStates: HassEntities;
@@ -237,15 +237,6 @@ describe("getStates", () => {
       expect(result).toContain("unavailable");
       expect(result).toContain("unknown");
       expect(result.length).toBe(6);
-    });
-
-    it("should return climate hvac_modes in a fixed order", () => {
-      const entity = createMockEntity("climate.test", "off", {
-        hvac_modes: ["off", "cool", "heat", "auto"],
-      });
-      const result = getStates(mockStates, "en", entity);
-
-      expect(result.slice(-4)).toEqual(["auto", "heat", "cool", "off"]);
     });
 
     it("should return climate fan_modes for fan_mode attribute", () => {
@@ -519,15 +510,6 @@ describe("getStates", () => {
       expect(result.length).toBe(5);
     });
 
-    it("should return operation list for water_heater in a fixed order", () => {
-      const entity = createMockEntity("water_heater.test", "eco", {
-        operation_list: ["off", "eco", "gas", "electric"],
-      });
-      const result = getStates(mockStates, "en", entity, "operation_mode");
-
-      expect(result).toEqual(["electric", "gas", "eco", "off"]);
-    });
-
     it("should return operation list for water_heater operation_mode attribute", () => {
       const entity = createMockEntity("water_heater.test", "eco", {
         operation_list: ["eco", "electric", "gas"],
@@ -619,5 +601,25 @@ describe("getStates", () => {
       );
       expect(result.length).toBe(7);
     });
+  });
+});
+
+describe("orderStates", () => {
+  it("should sort known climate modes and keep other states in place", () => {
+    const result = orderStates("climate", undefined, [
+      "unavailable",
+      "off",
+      "cool",
+      "custom",
+      "heat",
+    ]);
+
+    expect(result).toEqual(["unavailable", "heat", "cool", "custom", "off"]);
+  });
+
+  it("should keep states unchanged for a domain without a fixed order", () => {
+    const result = orderStates("light", undefined, ["on", "off"]);
+
+    expect(result).toEqual(["on", "off"]);
   });
 });
