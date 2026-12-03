@@ -1,5 +1,5 @@
 import { format } from "date-fns";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -31,7 +31,7 @@ import {
 class EntityPreviewRow extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
 
-  @state() private stateObj?: HassEntity;
+  @state() private stateObj?: HassEntityState;
 
   protected render() {
     if (!this.stateObj) {
@@ -102,7 +102,7 @@ class EntityPreviewRow extends LitElement {
   `;
 
   private _renderEntityState(
-    stateObj: HassEntity
+    stateObj: HassEntityState
   ): TemplateResult | string | typeof nothing {
     const domain = stateObj.entity_id.split(".", 1)[0];
     const disabled = stateObj.state === UNAVAILABLE;

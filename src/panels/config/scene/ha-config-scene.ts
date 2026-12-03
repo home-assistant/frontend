@@ -1,4 +1,4 @@
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators";
 import memoizeOne from "memoize-one";
@@ -53,7 +53,7 @@ class HaConfigScene extends HassRouterPage {
   }, 10);
 
   private _getScenes = memoizeOne(
-    (states: HassEntities): SceneEntity[] =>
+    (states: HassEntityStates): SceneEntity[] =>
       Object.values(states).filter(
         (entity) => computeStateDomain(entity) === "scene"
       ) as SceneEntity[]

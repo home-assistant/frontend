@@ -1,5 +1,8 @@
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { describe, expect, it } from "vitest";
 import {
+  createEntityFinder,
+  type EntityFilter,
   findFilteredEntities,
   generateEntityFilter,
 } from "../../../src/common/entity/entity_filter";
@@ -720,5 +723,66 @@ describe("findFilteredEntities", () => {
     expect(entities).toContain("light.bedroom");
     expect(entities).toContain("switch.kitchen");
     expect(entities).not.toContain("sensor.temperature");
+  });
+});
+
+describe("createEntityFinder", () => {
+  it("matches findFilteredEntities as states and registries change", () => {
+    const filters: EntityFilter[] = [
+      { domain: "light", area: "living_room" },
+      { domain: ["light", "switch"], entity_category: "none" },
+      { domain: "binary_sensor", device_class: ["battery", "motion"] },
+      { domain: "binary_sensor", area: "hallway" },
+      { domain: "sensor", device_class: "humidity", label: "climate" },
+    ];
+    const { devices, areas, floors } = mockHass;
+    const find = createEntityFinder(filters);
+    const expectSameAsFindFiltered = (
+      states: HassEntityStates,
+      entities: HomeAssistant["entities"]
+    ) =>
+      expect(find(states, entities, devices, areas, floors)).toEqual(
+        findFilteredEntities(
+          { states, entities, devices, areas, floors },
+          filters
+        )
+      );
+
+    let states = mockHass.states;
+    let entities = mockHass.entities;
+    expectSameAsFindFiltered(states, entities);
+
+    states = {
+      ...states,
+      "binary_sensor.motion": {
+        ...states["binary_sensor.motion"],
+        attributes: { device_class: "door" },
+      },
+    };
+    expectSameAsFindFiltered(states, entities);
+
+    // Same number of entities, so only the ids tell the change apart.
+    const { "switch.kitchen": _removed, ...rest } = states;
+    states = {
+      ...rest,
+      "switch.new": {
+        entity_id: "switch.new",
+        state: "on",
+        attributes: {},
+      } as HassEntityStates[string],
+    };
+    expectSameAsFindFiltered(states, entities);
+
+    entities = {
+      ...entities,
+      "light.bedroom": { ...entities["light.bedroom"], hidden: true },
+    };
+    expectSameAsFindFiltered(states, entities);
+
+    states = {
+      ...states,
+      "binary_sensor.motion": mockHass.states["binary_sensor.motion"],
+    };
+    expectSameAsFindFiltered(states, entities);
   });
 });

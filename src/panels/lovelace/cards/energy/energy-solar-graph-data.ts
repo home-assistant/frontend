@@ -1,5 +1,5 @@
 import type { BarSeriesOption, LineSeriesOption } from "echarts/charts";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import { computeYAxisFractionDigits } from "../../../../components/chart/y-axis-fraction-digits";
 import type {
@@ -23,7 +23,7 @@ import {
 
 export interface EnergySolarGraphDataParams {
   localize: LocalizeFunc;
-  states: HassEntities;
+  states: HassEntityStates;
   formatEntityName: HomeAssistant["formatEntityName"];
   darkMode: boolean;
   energyData: EnergyData;
@@ -386,9 +386,9 @@ function processForecast(
             ? forecastTimes[1] - forecastTimes[0]
             : undefined
         );
-        for (const [time, value] of Object.entries(forecastsData)) {
-          const kWh = value / 1000;
-          solarForecastData.push([Number(time) + forecastOffset, kWh]);
+        for (const time of forecastTimes) {
+          const kWh = forecastsData[time] / 1000;
+          solarForecastData.push([time + forecastOffset, kWh]);
           trackY(kWh);
         }
 

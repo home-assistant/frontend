@@ -1,6 +1,6 @@
 import type {
-  HassEntities,
-  HassEntity,
+  HassEntityStates,
+  HassEntityState,
   HassServices,
 } from "home-assistant-js-websocket";
 import { canToggleDomain } from "./can_toggle_domain";
@@ -9,9 +9,9 @@ import { supportsFeature } from "./supports-feature";
 import { SPECIAL_TOGGLE_ACTIONS } from "./get_toggle_action";
 
 export const canToggleState = (
-  states: HassEntities,
+  states: HassEntityStates,
   services: HassServices,
-  stateObj: HassEntity
+  stateObj: HassEntityState
 ) => {
   const domain = computeStateDomain(stateObj);
 

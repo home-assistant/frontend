@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { describe, expect, it } from "vitest";
 import { CoverEntityFeature } from "../../../src/data/cover";
 import type { ExtEntityRegistryEntry } from "../../../src/data/entity/entity_registry";
@@ -9,8 +9,8 @@ import type { HomeAssistant } from "../../../src/types";
 
 const entity = (
   entity_id: string,
-  attributes: HassEntity["attributes"] = {}
-): HassEntity =>
+  attributes: HassEntityState["attributes"] = {}
+): HassEntityState =>
   ({
     entity_id,
     state: "on",
@@ -18,7 +18,7 @@ const entity = (
     context: { id: "", parent_id: null, user_id: null },
     last_changed: "",
     last_updated: "",
-  }) as HassEntity;
+  }) as HassEntityState;
 
 const entry = (options: ExtEntityRegistryEntry["options"] = {}) =>
   ({ entity_id: "fan.test", options }) as ExtEntityRegistryEntry;
@@ -26,7 +26,7 @@ const entry = (options: ExtEntityRegistryEntry["options"] = {}) =>
 // The key is enough to tell which labels the menu renders.
 const hass = { localize: (key: string) => key } as unknown as HomeAssistant;
 
-const DOMAINS_WITH_RESET: [string, HassEntity][] = [
+const DOMAINS_WITH_RESET: [string, HassEntityState][] = [
   [
     "cover",
     entity("cover.test", {

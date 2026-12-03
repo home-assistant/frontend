@@ -3,7 +3,7 @@ import { ContextProvider } from "@lit/context";
 import { html, LitElement } from "lit";
 import type { PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import {
   entitiesContext,
   internationalizationContext,
@@ -19,7 +19,7 @@ import type { EntityRegistryDisplayEntry } from "../../../src/data/entity/entity
 import type { HomeAssistantInternationalization } from "../../../src/types";
 import type { LocalizeFunc } from "../../../src/common/translations/localize";
 
-const makeEntity = (entityId: string, stateValue: string): HassEntity =>
+const makeEntity = (entityId: string, stateValue: string): HassEntityState =>
   ({
     entity_id: entityId,
     state: stateValue,
@@ -27,7 +27,7 @@ const makeEntity = (entityId: string, stateValue: string): HassEntity =>
     last_changed: "2024-01-01T00:00:00Z",
     last_updated: "2024-01-01T00:00:00Z",
     context: { id: "", parent_id: null, user_id: null },
-  }) as HassEntity;
+  }) as HassEntityState;
 
 const makeRegistryEntry = (
   entityId: string,
@@ -72,7 +72,7 @@ class TestConsumeEntityState extends RenderCounter {
 
   @state()
   @consumeEntityState({ entityIdPath: ["entityId"] })
-  public stateObj?: HassEntity;
+  public stateObj?: HassEntityState;
 
   protected render() {
     return html`${this.stateObj?.state ?? "none"}`;
@@ -87,7 +87,7 @@ class TestConsumeEntityStates extends RenderCounter {
 
   @state()
   @consumeEntityStates({ entityIdPath: ["entityIds"] })
-  public stateObjs?: Record<string, HassEntity>;
+  public stateObjs?: Record<string, HassEntityState>;
 
   protected render() {
     return html`${Object.keys(this.stateObjs ?? {}).length}`;

@@ -1,6 +1,6 @@
 import type { ContextType } from "@lit/context";
 import { mdiDragHorizontalVariant, mdiPlus } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { repeat } from "lit/directives/repeat";
@@ -118,7 +118,7 @@ export class HaStateContentPicker extends LitElement {
 
   @state()
   @consumeEntityState({ entityIdPath: ["entityId"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState;
 
   @state()
   @consume({ context: registriesContext, subscribe: true })
@@ -138,7 +138,7 @@ export class HaStateContentPicker extends LitElement {
   private _getItems = memoizeOne(
     (
       entityId: string | undefined,
-      stateObj: HassEntity | undefined,
+      stateObj: HassEntityState | undefined,
       allowName: boolean,
       allowContext: boolean,
       localize: LocalizeFunc,

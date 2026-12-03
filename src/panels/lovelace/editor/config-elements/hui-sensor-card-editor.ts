@@ -1,6 +1,6 @@
 import type { CSSResultGroup } from "lit";
 import { html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import {
   assert,
@@ -12,11 +12,11 @@ import {
   string,
   union,
 } from "superstruct";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
 import type { SchemaUnion } from "../../../../components/ha-form/types";
-import type { HomeAssistant } from "../../../../types";
 import { DEFAULT_HOURS_TO_SHOW } from "../../cards/hui-sensor-card";
 import type { SensorCardConfig } from "../../cards/types";
 import type { LovelaceCardEditor } from "../../types";
@@ -50,7 +50,8 @@ export class HuiSensorCardEditor
   extends LitElement
   implements LovelaceCardEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
 
   @state() private _config?: SensorCardConfig;
 
@@ -137,7 +138,7 @@ export class HuiSensorCardEditor
   );
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
@@ -149,9 +150,8 @@ export class HuiSensorCardEditor
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
-        .schema=${this._schema(this.hass.localize)}
+        .schema=${this._schema(this._localize)}
         .computeLabel=${this._computeLabelCallback}
         .computeHelper=${this._computeHelperCallback}
         @value-changed=${this._valueChanged}
@@ -164,7 +164,7 @@ export class HuiSensorCardEditor
   ) => {
     switch (schema.name) {
       case "color":
-        return this.hass!.localize(
+        return this._localize(
           `ui.panel.lovelace.editor.card.tile.${schema.name}_helper`
         );
       default:
@@ -183,29 +183,25 @@ export class HuiSensorCardEditor
   ) => {
     switch (schema.name) {
       case "theme":
-        return `${this.hass!.localize(
+        return `${this._localize(
           "ui.panel.lovelace.editor.card.generic.theme"
-        )} (${this.hass!.localize(
+        )} (${this._localize(
           "ui.panel.lovelace.editor.card.config.optional"
         )})`;
       case "detail":
-        return this.hass!.localize(
+        return this._localize(
           "ui.panel.lovelace.editor.card.sensor.show_more_detail"
         );
       case "graph":
-        return this.hass!.localize(
+        return this._localize(
           "ui.panel.lovelace.editor.card.sensor.graph_type"
         );
       case "min":
-        return this.hass!.localize(
-          "ui.panel.lovelace.editor.card.sensor.limit_min"
-        );
+        return this._localize("ui.panel.lovelace.editor.card.sensor.limit_min");
       case "max":
-        return this.hass!.localize(
-          "ui.panel.lovelace.editor.card.sensor.limit_max"
-        );
+        return this._localize("ui.panel.lovelace.editor.card.sensor.limit_max");
       default:
-        return this.hass!.localize(
+        return this._localize(
           `ui.panel.lovelace.editor.card.generic.${schema.name}`
         );
     }

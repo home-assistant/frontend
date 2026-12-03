@@ -1,4 +1,4 @@
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
@@ -49,7 +49,6 @@ import type { HaECOption } from "../../../../resources/echarts/echarts";
 import "../../../../components/ha-card";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../common/dom/fire_event";
-import { measureTextWidth } from "../../../../util/text";
 import "../../../../components/ha-icon-button";
 import { storage } from "../../../../common/decorators/storage";
 import { getEnergyColor } from "./common/color";
@@ -108,7 +107,7 @@ export class HuiEnergyDevicesGraphCard
   private _i18n!: HomeAssistantInternationalization;
 
   @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntities;
+  private _states!: HassEntityStates;
 
   @consume({ context: formattersContext, subscribe: true })
   private _formatters!: HomeAssistantFormatters;
@@ -197,9 +196,9 @@ export class HuiEnergyDevicesGraphCard
           <ha-chart-base
             .data=${this._chartData}
             .options=${this._createOptions(
-              this._chartData,
               this._chartType,
-              this._legendData
+              this._legendData,
+              this._hiddenStats
             )}
             .height=${`${Math.max(modes.includes("pie") ? 300 : 100, (this._legendData?.length || 0) * 28 + 50)}px`}
             .sonificationLabelFormatter=${this._sonificationLabel}
@@ -253,72 +252,59 @@ export class HuiEnergyDevicesGraphCard
 
   private _createOptions = memoizeOne(
     (
-      data: (BarSeriesOption | PieSeriesOption)[],
       chartType: "bar" | "pie",
-      legendData: typeof this._legendData
+      legendData: typeof this._legendData,
+      hiddenStats: string[]
     ): HaECOption => {
-      const options: HaECOption = {
-        grid: {
-          top: 5,
-          left: 5,
-          right: 40,
-          bottom: 0,
-          containLabel: true,
-        },
+      const selected = Object.fromEntries(hiddenStats.map((id) => [id, false]));
+      if (chartType === "bar") {
+        const legend: CustomLegendOption = {
+          type: "custom",
+          show: true,
+          position: "y-axis",
+          data: [
+            ...legendData.filter((d) => !hiddenStats.includes(d.id!)),
+            ...legendData.filter((d) => hiddenStats.includes(d.id!)),
+          ].map(({ value: _value, ...item }) => item),
+          selected,
+        };
+        return {
+          grid: {
+            top: 0,
+            bottom: 24,
+            left: 8,
+            right: 40,
+          },
+          tooltip: {
+            show: true,
+            formatter: this._renderTooltip,
+          },
+          xAxis: {
+            show: true,
+            type: "value",
+            name: "kWh",
+            axisPointer: {
+              show: false,
+            },
+          },
+          yAxis: { show: true, type: "category" },
+          legend,
+        };
+      }
+      return {
         tooltip: {
           show: true,
           formatter: this._renderTooltip,
         },
         xAxis: { show: false },
         yAxis: { show: false },
-        legend: { type: "custom", show: false },
-      };
-      if (chartType === "bar") {
-        options.xAxis = {
-          show: true,
-          type: "value",
-          name: "kWh",
-          axisPointer: {
-            show: false,
-          },
-        };
-        options.yAxis = {
-          show: true,
-          type: "category",
-          inverse: true,
-          triggerEvent: true,
-          // take order from data
-          data: data[0]?.data?.map((d: any) => d.name),
-          axisLabel: {
-            formatter: this._getDeviceName.bind(this),
-            overflow: "truncate",
-            fontSize: 12,
-            margin: 5,
-            width: Math.min(
-              this._isMobileSize ? 100 : 200,
-              Math.max(
-                ...(data[0]?.data?.map(
-                  (d: any) =>
-                    measureTextWidth(this._getDeviceName(d.name), 12) + 5
-                ) || [])
-              )
-            ),
-          },
-        };
-      } else {
-        options.legend = {
+        legend: {
           type: "custom",
           show: true,
           data: legendData,
-          selected: legendData
-            .filter((d) => d.id && this._hiddenStats.includes(d.id))
-            .reduce((acc, d) => {
-              acc[d.id!] = false;
-              return acc;
-            }, {}),
-        };
-      }
-      return options;
+          selected,
+        },
+      };
     }
   );
 
@@ -633,14 +619,6 @@ export class HuiEnergyDevicesGraphCard
 
   private _handleChartClick(e: CustomEvent<ECElementEvent>): void {
     if (
-      e.detail.targetType === "axisLabel" &&
-      e.detail.value &&
-      !isExternalStatistic(e.detail.value as string)
-    ) {
-      fireEvent(this, "hass-more-info", {
-        entityId: e.detail.value as string,
-      });
-    } else if (
       e.detail.seriesType === "pie" &&
       e.detail.event?.target?.type === "tspan" // label
     ) {

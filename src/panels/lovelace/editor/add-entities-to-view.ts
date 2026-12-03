@@ -151,7 +151,11 @@ export const addEntitiesToLovelaceView = async (
       }
       const dashboardPath = viewUrlPath ?? LOVELACE_PANEL;
       const viewPath = newConfig.views[viewIndex].path || viewIndex;
-      const dashboardTitle = getPanelTitleFromUrlPath(hass, dashboardPath);
+      const dashboardTitle = getPanelTitleFromUrlPath(
+        hass.localize,
+        hass.panels,
+        dashboardPath
+      );
       showToast(element, {
         message: dashboardTitle
           ? {

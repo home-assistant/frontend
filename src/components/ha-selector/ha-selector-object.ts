@@ -5,7 +5,7 @@ import {
   mdiPencil,
 } from "@mdi/js";
 import deepClone from "deep-clone-simple";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
@@ -71,7 +71,7 @@ export class HaObjectSelector extends LitElement {
 
   @state()
   @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntities;
+  private _states!: HassEntityStates;
 
   @state()
   @consume({ context: formattersContext, subscribe: true })
@@ -265,7 +265,7 @@ export class HaObjectSelector extends LitElement {
     (
       i18n: HomeAssistantInternationalization,
       registries: HomeAssistantRegistries,
-      states: HassEntities,
+      states: HassEntityStates,
       formatEntityName: HomeAssistantFormatters["formatEntityName"]
     ): FormatSelectorValueOptions => ({
       locale: i18n.locale,

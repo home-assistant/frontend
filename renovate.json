@@ -14,7 +14,7 @@
   "minimumReleaseAge": "3 days",
   "postUpdateOptions": ["pnpmDedupe"],
   "constraints": {
-    "ghActionsLock": "v0.4.1"
+    "ghActionsLock": "v0.5.1"
   },
   "lockFileMaintenance": {
     "description": ["Run after patch releases but before next beta"],
@@ -59,6 +59,15 @@
       "managerFilePatterns": ["/^\\.github/workflows/actionlint\\.yaml$/"],
       "matchStrings": ["ACTIONLINT_VERSION: (?<currentValue>\\S+)"],
       "depNameTemplate": "rhysd/actionlint",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
+      "description": "Keep zizmor used in CI up to date",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/actionlint\\.yaml$/"],
+      "matchStrings": ["ZIZMOR_VERSION: (?<currentValue>\\S+)"],
+      "depNameTemplate": "zizmorcore/zizmor",
       "datasourceTemplate": "github-releases",
       "extractVersionTemplate": "^v(?<version>.+)$"
     },
@@ -126,9 +135,9 @@
       "matchPackageNames": ["echarts", "zrender"]
     },
     {
-      "description": "Group formatjs monorepo package",
+      "description": "Group formatjs monorepo packages",
       "groupName": "formatjs",
-      "matchPackageNames": ["@formatjs/**"]
+      "matchPackageNames": ["@formatjs/**", "intl-messageformat"]
     },
     {
       "description": "Group Playwright package and CI container updates",

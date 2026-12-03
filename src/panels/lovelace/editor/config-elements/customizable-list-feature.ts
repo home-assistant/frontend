@@ -28,6 +28,21 @@ export const customizableListSchema = ({
     },
   ] as const satisfies readonly HaFormSchema[];
 
+export const customizableStateListSchema = (field: string, attribute: string) =>
+  [
+    {
+      name: "customize",
+      selector: { boolean: {} },
+    },
+    {
+      name: field,
+      visible: { field: "customize", value: true },
+      selector: {
+        state: { attribute, multiple: true, reorder: true },
+      },
+    },
+  ] as const satisfies readonly HaFormSchema[];
+
 // `customize` is form-only and never stored in the config.
 export const customizableListData = <T extends object>(
   config: T,

@@ -17,7 +17,6 @@
     "climate": "Climate",
     "home": "Overview",
     "maintenance": "Maintenance",
-    "marketplace": "Marketplace",
     "notfound": "Page not found"
   },
   "state": {
@@ -343,6 +342,11 @@
       "text": {
         "empty_value": "(empty value)"
       },
+      "time": {
+        "hour": "Hour",
+        "minute": "Minute",
+        "period": "AM or PM"
+      },
       "timer": {
         "actions": {
           "start": "Start",
@@ -552,6 +556,11 @@
       "subpage_tabs": "Pages"
     },
     "components": {
+      "markdown": {
+        "footnotes": "Footnotes",
+        "footnote_back_reference": "Back to reference {reference}",
+        "diagram_error": "Couldn't draw this diagram"
+      },
       "safe_area_tool": {
         "title": "Safe area",
         "presets": {
@@ -631,7 +640,13 @@
           "latitude": "[%key:ui::panel::config::zone::detail::latitude%]",
           "longitude": "[%key:ui::panel::config::zone::detail::longitude%]",
           "radius": "[%key:ui::panel::config::zone::detail::radius%]",
-          "radius_meters": "[%key:ui::panel::config::core::section::core::core_config::elevation_meters%]"
+          "radius_meters": "[%key:ui::panel::config::core::section::core::core_config::elevation_meters%]",
+          "address_label": "[%key:ui::panel::page-onboarding::core-config::address_label%]",
+          "search_disclosure": "Searches are sent directly to {openstreetmap}, which may receive your IP address. See its {osm_privacy_policy}.",
+          "osm_privacy_policy": "privacy policy",
+          "search_error": "Unable to search for this location. Try again.",
+          "search_results_label": "Search results",
+          "selected_location": "[%key:ui::panel::page-onboarding::core-config::selected_location%]"
         },
         "period": {
           "periods": {
@@ -945,6 +960,15 @@
         },
         "style": "Time format style"
       },
+      "clock-time-format-picker": {
+        "auto": "Use user settings",
+        "formats": {
+          "language": "[%key:ui::panel::profile::time_format::formats::language%]",
+          "system": "[%key:ui::panel::profile::time_format::formats::system%]",
+          "24": "[%key:ui::panel::profile::time_format::formats::24%]",
+          "12": "[%key:ui::panel::profile::time_format::formats::12%]"
+        }
+      },
       "filter-entity-types": {
         "caption": "Type",
         "no_device_class": "No type",
@@ -959,6 +983,12 @@
         "show_results": "Show {number} results",
         "clear_filter": "Clear filter",
         "close_filter": "Close filters",
+        "no_label": "No label",
+        "no_device": "No device",
+        "no_category": "No category",
+        "no_device_class": "No device class",
+        "no_voice_assistant": "No voice assistant",
+        "no_blueprint": "No blueprint",
         "exit_selection_mode": "Exit selection mode",
         "enter_selection_mode": "Enter selection mode",
         "sort_by": "Sort by {sortColumn}",
@@ -1380,6 +1410,22 @@
         "select_row": "Select {name}",
         "select_row_generic": "Select row"
       },
+      "camera-player": {
+        "play": "Play",
+        "mute": "Mute",
+        "unmute": "Unmute",
+        "picture_in_picture": "Picture in picture",
+        "exit_picture_in_picture": "Exit picture in picture",
+        "fullscreen": "Full screen",
+        "exit_fullscreen": "Exit full screen",
+        "reset_zoom": "Reset zoom",
+        "zoom_hint": "Use {modifier} + scroll to zoom",
+        "connecting": "Connecting",
+        "live": "Live",
+        "unavailable": "[%key:state::default::unavailable%]",
+        "disconnected": "Disconnected",
+        "show_details": "Show connection details"
+      },
       "web-rtc-player": {
         "not_supported": "WebRTC is not supported in this browser.",
         "start_failed": "Failed to start the WebRTC stream: {message}",
@@ -1481,6 +1527,21 @@
         "auto": "Auto",
         "grid": "Grid",
         "list": "List"
+      },
+      "timer-list": {
+        "name": "Name",
+        "start": "Start",
+        "add_timer": "Add timer",
+        "duration": "[%key:ui::dialogs::helper_settings::timer::duration%]",
+        "pause": "Pause",
+        "resume": "Resume",
+        "cancel": "Cancel",
+        "add_minute": "Add 1 minute",
+        "add_minute_short": "+1:00",
+        "remove": "Remove",
+        "paused_name": "{name} (paused)",
+        "finished_name": "{name} (finished)",
+        "no_timers": "No active timers"
       },
       "todo": {
         "item": {
@@ -1737,6 +1798,9 @@
         "show": "Show {label}",
         "hide": "Hide {label}"
       },
+      "list-item-option": {
+        "partly_selected": "Partly selected"
+      },
       "form-optional-actions": {
         "add": "Add interaction"
       },
@@ -1980,6 +2044,7 @@
         "logbook": "Activity",
         "device_info": "[%key:ui::panel::config::devices::device_info_heading%]",
         "service_info": "[%key:ui::panel::config::devices::service_info_heading%]",
+        "directions": "[%key:ui::panel::lovelace::cards::map::overview::directions%]",
         "last_changed": "Last changed",
         "last_updated": "Last updated",
         "show_more": "Show more",
@@ -2045,8 +2110,33 @@
         "remote": {
           "activity": "Current activity"
         },
-        "restored": {
-          "no_longer_provided": "This entity is no longer being provided by the {integration} integration. If the entity is no longer in use, delete it in settings."
+        "unavailable": {
+          "not_found_title": "Entity not found",
+          "not_found": "Home Assistant doesn't know this entity. It might have been deleted, or its entity ID might have changed.",
+          "not_provided_title": "Entity isn't available",
+          "not_provided": "The {integration} integration isn't providing this entity right now. If you just enabled it, it shows up once the integration has reloaded.",
+          "disabled_title": "Entity is disabled",
+          "disabled_by": {
+            "user": "Home Assistant doesn't track or control this entity while it's disabled. Enable it to use it again.",
+            "integration": "The {integration} integration disables this entity by default. Enable it to use it.",
+            "config_entry": "The {integration} integration entry of this entity is disabled. Enable the entry to use this entity again.",
+            "device": "The device of this entity is disabled. Enable the device to use this entity again."
+          },
+          "integration_state": {
+            "setup_retry": "The {integration} integration can't connect right now and keeps trying.",
+            "setup_error": "The {integration} integration couldn't be set up.",
+            "setup_in_progress": "The {integration} integration is still starting.",
+            "not_loaded": "The {integration} integration isn't loaded.",
+            "no_longer_provided": "The {integration} integration isn't providing this entity. If you just enabled it, it shows up once the integration has reloaded. If you don't use it anymore, you can delete it in the settings."
+          },
+          "details": {
+            "reason": "Reason",
+            "unavailable_since": "Unavailable since",
+            "last_known_state": "Last known state"
+          },
+          "enable_entity": "Enable entity",
+          "open_device": "Open device",
+          "open_integration": "Open integration"
         },
         "vacuum": {
           "status": "Status",
@@ -2408,7 +2498,7 @@
       },
       "recreate_entity_ids": {
         "confirm_rename_title": "Are you sure you want to recreate your entity IDs?",
-        "confirm_rename_warning": "This will not change any configuration (like automations, scripts, scenes, dashboards) that is currently using these entities! You will have to manually edit them yourself to use the new entity IDs!",
+        "confirm_rename_warning": "This will not update any configuration (like automations, scripts, scenes, dashboards) that is currently using these entities! You will have to manually edit them yourself to use the new entity IDs!",
         "will_rename": "{count} {count, plural,\n  one {entity ID}\n  other {entity IDs}\n} will be renamed",
         "new": "New",
         "old": "Old",
@@ -2835,6 +2925,26 @@
           "skip": "Skip and finish"
         }
       },
+      "camera_stream_info": {
+        "title": "Stream connection",
+        "intro": "Home Assistant starts with the connection that works most reliably and switches to a faster one as soon as it is ready.",
+        "still_images_only": "This camera has no video stream, so it shows a series of still images.",
+        "fallback_in_use": "The video streams of this camera could not be started, so still images are shown instead.",
+        "unavailable": "The camera is unavailable, so no stream can start. It connects again as soon as the camera is back.",
+        "disconnected": {
+          "home_assistant": "The connection to Home Assistant was lost, so the stream stopped. It starts again as soon as Home Assistant is reachable.",
+          "stream_failed": "WebRTC could not connect, and this camera has no other stream to fall back to. The player shows what went wrong."
+        },
+        "in_use": "In use",
+        "connecting": "Connecting",
+        "not_supported_count": "Not supported by this camera ({count})",
+        "enhanced_by_cloud": "Enhanced by Home Assistant Link",
+        "description": {
+          "web_rtc": "Real-time video with the lowest delay, usually below a second. The video takes the most direct way from the camera to your device, which can need extra network setup when you are away from home. Needed to talk to the camera.",
+          "hls": "The video is sent in short pieces through Home Assistant. It works on almost every network and device, but is a few seconds behind. Used while WebRTC connects, or when WebRTC is not available.",
+          "mjpeg": "A series of still images, used when the camera has no video stream or the other connections failed. It has no sound."
+        }
+      },
       "shortcuts": {
         "title": "Shortcuts",
         "enable_shortcuts_hint": "For keyboard shortcuts to work, make sure you have them enabled in your {user_profile}.",
@@ -2965,7 +3075,6 @@
       "started_with_issues": "Home Assistant has started. {count, plural,\n  one {# integration needs}\n  other {# integrations need}\n} attention.",
       "details": "Details",
       "triggered": "Triggered {name}",
-      "dismiss": "Dismiss",
       "no_matching_link_found": "No matching My link found for {path}",
       "new_version_available": "A new version of the frontend is available. This page will update in {seconds, plural, one {# second} other {# seconds}}.",
       "new_version_available_reload": "A new version of the frontend is available. It will be applied once you have finished what you are working on.",
@@ -3109,7 +3218,6 @@
             "secondary": "Run extra applications next to Home Assistant"
           },
           "marketplace": {
-            "main": "Marketplace",
             "secondary": "Install community integrations, dashboard content, themes, and templates"
           },
           "dashboards": {
@@ -3371,6 +3479,8 @@
           "state": {
             "update_available": "Update available",
             "updating": "Updating...",
+            "installing": "Installing...",
+            "uninstalling": "Uninstalling...",
             "installed": "Installed",
             "not_installed": "Not installed",
             "not_available": "Not available"
@@ -3967,7 +4077,8 @@
             "location_settings": "Location settings",
             "retention_all": "Keep all backups",
             "retention_backups": "Keep {count} {count, plural,\n one {backup}\n other {backups}\n}",
-            "retention_days": "Keep {count} {count, plural,\n one {day}\n other {days}\n}"
+            "retention_days": "Keep {count} {count, plural,\n one {day}\n other {days}\n}",
+            "retention_inactive": "Retention paused"
           },
           "data": {
             "ha_settings": "Home Assistant settings",
@@ -4023,7 +4134,7 @@
             "retention": "Retention",
             "custom_retention": "Custom retention",
             "custom_retention_label": "Keep only",
-            "retention_description": "Based on the maximum number of backups or how many days they should be kept.",
+            "retention_description": "Based on the maximum number of backups or how many days they should be kept. Only applies to automatic backups, in the locations they are stored in.",
             "retention_presets": {
               "global": "Use global settings",
               "copies_3": "3 backups",
@@ -4298,6 +4409,7 @@
             "save_error": "Error saving configuration: {error}",
             "retention_for_this_system": "Retention for this system",
             "retention_for_location": "Retention for {location}",
+            "retention_inactive": "Automatic backups aren't stored in this location, so its retention settings are paused. Backups already in this location are kept until you delete them. Retention applies again when you turn the location back on for automatic backups.",
             "not_found": "Not found",
             "not_found_description": "Location matching ''{backupId}'' not found",
             "error": "Could not fetch location details",
@@ -4767,6 +4879,16 @@
             "add": "Add",
             "dismiss": "Dismiss",
             "dismiss_failed": "Couldn't dismiss this meter",
+            "dismiss_all": "Dismiss all",
+            "dismiss_all_failed": "Couldn't dismiss these meters",
+            "show_more": "Show {count} more",
+            "show_dismissed": "Show dismissed meters ({count})",
+            "hide_dismissed": "Hide dismissed meters",
+            "dismissed": "Dismissed",
+            "dismissed_title": "Dismissed meters",
+            "dismissed_sub": "Restore a meter to have it suggested again, or add it right away.",
+            "restore": "Restore",
+            "restore_failed": "Couldn't restore this meter",
             "load_failed": "Couldn't check for meters that aren't in your energy dashboard yet.",
             "slots": {
               "grid_import": "Grid consumption",
@@ -5100,6 +5222,35 @@
               "gas_sensor_needed": "To track this device, you need a gas sensor.",
               "flow_rate_no_volume": "[%key:ui::panel::config::energy::gas::dialog::flow_rate_no_volume%]",
               "flow_rate_energy_sources": "[%key:ui::panel::config::energy::gas::dialog::flow_rate_energy_sources%]"
+            }
+          },
+          "fixed_costs": {
+            "title": "Fixed costs",
+            "sub": "Track costs that don't depend on how much you use, like a standing charge. Each one is added at the start of its period.",
+            "add_fixed_cost": "Add fixed cost",
+            "delete_fixed_cost": "Delete fixed cost",
+            "delete_confirm_title": "Delete fixed cost?",
+            "delete_confirm_text": "{name} will be permanently deleted.",
+            "amount_per_period": {
+              "day": "{amount} per day",
+              "month": "{amount} per month",
+              "year": "{amount} per year"
+            },
+            "dialog": {
+              "header": "Configure fixed cost",
+              "name": "[%key:ui::common::name%]",
+              "amount_type": "Amount",
+              "amount_number": "Use a fixed amount",
+              "amount_entity": "Use an entity with the current amount",
+              "amount_number_label": "Fixed amount",
+              "amount_number_helper": "Use a negative amount for a rebate or credit.",
+              "amount_entity_label": "Entity with the current amount",
+              "amount_entity_helper": "The state of this entity is the amount for each period. Its unit must be `{currency}` or `{currency}/{period}`.",
+              "period": "Period",
+              "period_day": "Every day",
+              "period_month": "Every month",
+              "period_year": "Every year",
+              "period_helper": "The amount is added at the start of each period, for example at midnight for a daily cost or on the first of the month for a monthly cost."
             }
           },
           "integral": {
@@ -5756,6 +5907,7 @@
             "expose_new_entities_info": "Should new entities be exposed? Exposes supported devices that are not classified as security devices."
           },
           "satellite_wizard": {
+            "title": "Voice satellite setup",
             "skip": "Skip",
             "not_available": "Your voice assistant is not available.",
             "update": {
@@ -5908,7 +6060,14 @@
               "no_category": "No category",
               "add_label": "Add label",
               "enable": "Enable",
-              "disable": "Disable"
+              "disable": "Disable",
+              "delete_selected": {
+                "button": "[%key:ui::panel::config::entities::picker::delete_selected::button%]",
+                "confirm_title": "Delete selected automations?",
+                "confirm_text": "{count, plural,\n  one {The selected automation will be permanently deleted.}\n  other {The {count} selected automations will be permanently deleted.}\n}",
+                "failed_title": "[%key:ui::panel::config::devices::picker::bulk_actions::delete_selected::partial_failure_title%]",
+                "failed": "{count, plural,\n  one {1 automation could not be deleted.}\n  other {{count} automations could not be deleted.}\n} Only automations stored in automations.yaml can be deleted."
+              }
             },
             "empty_header": "Start automating",
             "empty_text_1": "Automations make Home Assistant automatically respond to things happening in and around your home.",
@@ -5937,6 +6096,36 @@
             "disabled": "Automation is disabled",
             "read_only": "This automation cannot be edited from the UI, because it is not stored in the automations.yaml file, or doesn't have an ID.",
             "unavailable": "Automation is unavailable",
+            "errors": {
+              "label": "Problem",
+              "problems_found": "{count, plural,\n  one {# problem found}\n  other {# problems found}\n}",
+              "save_failed": "Saving failed: {problems}",
+              "target_required": "Choose at least one target.",
+              "target_invalid": "Some targets aren't valid. Remove or replace them.",
+              "device_required": "Choose a device.",
+              "field_message": "{field}: {message}",
+              "validation": {
+                "allowed_at_most_one_of": "Use only one of these options: {keys}.",
+                "allowed_one_of": "Use exactly one of these options: {keys}.",
+                "expected_boolean": "Choose on or off.",
+                "expected_duration": "Enter a duration.",
+                "expected_duration_detailed": "Enter a duration, like 0:05:00.",
+                "invalid_value": "[%key:ui::panel::config::automation::editor::errors::validation::not_a_valid_value%]",
+                "key_not_allowed": "[%key:ui::panel::config::automation::editor::errors::validation::not_a_valid_option%]",
+                "not_a_valid_option": "This option isn't supported here.",
+                "not_a_valid_value": "This value isn't valid.",
+                "range_max": "Enter a value of {max} or lower.",
+                "range_max_exclusive": "Enter a value lower than {max}.",
+                "range_min": "Enter a value of {min} or higher.",
+                "range_min_exclusive": "Enter a value higher than {min}.",
+                "required": "This field is required.",
+                "required_field": "{field} is required.",
+                "required_any_of": "Fill in at least one of these options: {keys}.",
+                "required_one_of": "Fill in exactly one of these options: {keys}.",
+                "value_not_empty": "This field can't be empty.",
+                "value_one_of": "Choose one of these values: {values}."
+              }
+            },
             "deprecated_migrated": {
               "title": "Deprecated options updated",
               "description": "This automation used deprecated options that have been automatically updated to their new equivalents. Save the automation to apply the changes."
@@ -7054,6 +7243,9 @@
             "community_forums": "View blueprints on the community forums",
             "url": "Blueprint address",
             "raw_blueprint": "Blueprint content",
+            "raw_blueprint_description": "Check the code before you import it.",
+            "view_raw_blueprint": "View",
+            "view_raw_blueprint_label": "View blueprint content",
             "importing": "Loading blueprint…",
             "import_btn": "Preview",
             "saving": "Importing blueprint…",
@@ -7093,6 +7285,15 @@
             "no_category_entity_reg": "To assign a category to a script it needs to have a unique ID.",
             "delete": "[%key:ui::common::delete%]",
             "duplicate": "[%key:ui::common::duplicate%]",
+            "bulk_actions": {
+              "delete_selected": {
+                "button": "[%key:ui::panel::config::entities::picker::delete_selected::button%]",
+                "confirm_title": "Delete selected scripts?",
+                "confirm_text": "{count, plural,\n  one {The selected script will be permanently deleted.}\n  other {The {count} selected scripts will be permanently deleted.}\n}",
+                "failed_title": "[%key:ui::panel::config::devices::picker::bulk_actions::delete_selected::partial_failure_title%]",
+                "failed": "{count, plural,\n  one {1 script could not be deleted.}\n  other {{count} scripts could not be deleted.}\n} Only scripts stored in scripts.yaml can be deleted."
+              }
+            },
             "empty_header": "Create your first script",
             "empty_text": "A script is a sequence of actions that can be run from a dashboard, an automation, or be triggered by voice. For example, a ''Wake-up routine'' script that gradually turns on the light in the bedroom and opens the blinds after a delay.",
             "search": "Search {number} {number, plural,\n  one {script}\n  other {scripts}\n}",
@@ -7274,7 +7475,6 @@
           "description_features": "Access your system away from home. Control your home with Google Home and Alexa.",
           "login": {
             "title": "Home Assistant Link login",
-            "landing_title": "[%key:ui::panel::config::cloud::account::onboarding::ha_cloud_title%]",
             "hero_title": "Tools for your home, support for the Open Home",
             "hero_lead": "The easy, secure, and private way to get more out of Home Assistant, and the simplest way to fund its development.",
             "trial_note": "Try free for a month. No payment information required up front.",
@@ -7526,7 +7726,6 @@
             },
             "remote": {
               "title": "Remote access",
-              "card_title": "Remote connection",
               "connected": "Connected",
               "not_connected": "Not connected",
               "reconnecting": "Not connected. Trying to reconnect.",
@@ -7728,15 +7927,21 @@
             },
             "triggers": {
               "no_triggers": "No triggers",
-              "unknown_trigger": "Unknown trigger"
+              "unknown_trigger": "Unknown trigger",
+              "required": "Choose a trigger.",
+              "not_supported": "This device has no triggers. Choose another device."
             },
             "conditions": {
               "no_conditions": "No conditions",
-              "unknown_condition": "Unknown condition"
+              "unknown_condition": "Unknown condition",
+              "required": "Choose a condition.",
+              "not_supported": "This device has no conditions. Choose another device."
             },
             "actions": {
               "no_actions": "No actions",
-              "unknown_action": "Unknown action"
+              "unknown_action": "Unknown action",
+              "required": "Choose an action.",
+              "not_supported": "This device has no actions. Choose another device."
             }
           },
           "script": {
@@ -7788,6 +7993,7 @@
             "part_of_device": "Part of {name}",
             "connected_via": "[%key:ui::panel::config::integrations::config_entry::via%]",
             "firmware_version": "Firmware",
+            "serial_number": "[%key:ui::panel::config::serial::fields::serial_number%]",
             "battery": "Battery",
             "disabled_by": "Disabled",
             "no_devices": "No devices",
@@ -7897,9 +8103,6 @@
               "hidden": "Hidden",
               "not_provided": "Not provided",
               "unmanageable": "Unmanageable"
-            },
-            "status_pairs": {
-              "activation": "Activation"
             },
             "headers": {
               "state_icon": "State icon",
@@ -8033,7 +8236,7 @@
           "description": "Manage integrations with services or devices",
           "integration": "integration",
           "discovered": "Discovered",
-          "discovered_devices": "{count, plural,\n one {# discovered device}\n other {# discovered devices}\n}",
+          "discovered_devices": "{count} {count, plural,\n one {device}\n other {devices}\n}",
           "manage_discovered": "Manage discovered devices",
           "manage_discovered_description": "Ignore or configure previously discovered devices",
           "disabled": "Disabled",
@@ -8041,7 +8244,7 @@
           "new_flow": "Set up another instance of {integration}",
           "attention": "Attention required",
           "configured": "Configured",
-          "new": "Select brand",
+          "add_device_or_integration": "Add device or integration",
           "confirm_new": "Do you want to set up {integration}?",
           "add_integration": "Add integration",
           "no_integrations": "Seems like you don't have any integrations configured yet. Press the button below to add your first integration!",
@@ -8062,7 +8265,31 @@
           "search": "Search integrations",
           "filters": "[%key:ui::components::subpage-data-table::filters%]",
           "filters_disabled_hidden": "Filters, {number} disabled {number, plural,\n one {integration}\n other {integrations}\n} hidden",
-          "search_brand": "Search for a brand name",
+          "all_integrations": "All integrations",
+          "add_a_device": "Add a device",
+          "browse": "Browse",
+          "browse_by": {
+            "label": "Browse by: {value}",
+            "brand": "Brand",
+            "category": "Category"
+          },
+          "all_brands": "All brands",
+          "search_all": "Search all brands and integrations",
+          "search_section": {
+            "brand": "Brands",
+            "category": "Categories",
+            "integration": "Integrations",
+            "helper": "Helpers"
+          },
+          "search_show_more": "Show {count} more",
+          "subcategories": "Subcategories",
+          "connection": {
+            "label": "Connection: {value}",
+            "all": "All",
+            "local": "Local",
+            "cloud": "Cloud"
+          },
+          "search_no_results": "No results for “{term}”",
           "search_helper": "Search for a helper",
           "add_zwave_js_device": "Add Z-Wave device",
           "add_zha_device": "Add Zigbee device",
@@ -8149,6 +8376,7 @@
             "delete": "Delete",
             "delete_confirm_title": "Delete {title}?",
             "delete_confirm_text": "Its devices and entities will be permanently deleted.",
+            "delete_confirm_dependents": "{integrations} {count, plural,\n  one {depends on {name} and may stop working.}\n  other {depend on {name} and may stop working.}\n}",
             "enable_debug_logging": "Enable debug logging",
             "reconfigure": "Reconfigure",
             "reload": "Reload",
@@ -8177,7 +8405,7 @@
             "restart_confirm": "Restart Home Assistant to finish removing this integration",
             "marketplace_uninstall": {
               "title": "Also uninstall {name}?",
-              "text": "{name} came from the Marketplace. Its files stay on your system, and the Marketplace keeps checking for updates until you uninstall it.",
+              "text": "{name} came from the {marketplace}. Its files stay on your system, and the {marketplace} keeps checking for updates until you uninstall it.",
               "confirm": "Uninstall",
               "dismiss": "Keep",
               "failed": "Uninstall failed. Check the Home Assistant logs for details."
@@ -8218,6 +8446,7 @@
             "custom_overwrites_core": "Custom integration that replaces a Core component",
             "depends_on_cloud": "Requires Internet",
             "yaml_only": "This integration cannot be set up from the UI",
+            "yaml_label": "YAML",
             "no_config_flow": "This integration was not set up from the UI",
             "disabled_polling": "Automatic polling for updated data disabled",
             "debug_logging_enabled": "Debug logging enabled",
@@ -8410,9 +8639,82 @@
           "status_online": "Online",
           "status_offline": "Offline",
           "my_network_title": "My network",
+          "show_map": "Show map",
           "devices": "{count, plural,\n  one {# device}\n  other {# devices}\n}",
           "device_count": "{count, plural,\n  one {# device}\n  other {# devices}\n}",
           "entity_count": "{count, plural,\n  one {# entity}\n  other {# entities}\n}",
+          "visualization": {
+            "header": "MQTT map",
+            "toggle_tree_layout": "Tree view",
+            "show_more_info": "Show more info",
+            "go_to_device": "Go to device",
+            "show_config": "Show configuration",
+            "not_loaded": "MQTT is not loaded.",
+            "not_supported": "This version of Home Assistant does not support the MQTT map yet.",
+            "broker": "Broker",
+            "connected": "Connected",
+            "disconnected": "Disconnected",
+            "source": "Source",
+            "source_yaml": "YAML",
+            "source_discovery": "Other discovered",
+            "source_subentries": "Added in the UI",
+            "device": "Device",
+            "child_device": "Child device",
+            "no_linked_device": "No linked device",
+            "entity": "Entity",
+            "artifact_device_trigger": "Device trigger",
+            "artifact_tag": "Tag",
+            "subscribe_topic": "Subscribed topic",
+            "publish_topic": "Published topic",
+            "unavailable": "Unavailable",
+            "version": "Version",
+            "topic_count": "{count, plural,\n  one {# topic}\n  other {# topics}\n}",
+            "select_topic": "Select to show live messages",
+            "state": "State",
+            "node_id": "Node ID",
+            "last_received": "Last received",
+            "last_sent": "Last sent",
+            "config_view": {
+              "discovery_topic": "Discovery topic",
+              "device_discovery_topic": "Device discovery topic",
+              "origin": "Origin",
+              "support": "Support",
+              "show_as_yaml": "Show as YAML",
+              "copy_config": "Copy configuration",
+              "device_config": "Device configuration",
+              "device_discovery_payload": "Device discovery payload",
+              "discovery_payload": "Discovery payload",
+              "entity_config": "Entity configuration",
+              "copy_discovery_topic": "Copy discovery topic",
+              "no_config": "There is no known configuration for this item.",
+              "no_unique_id": "The configuration cannot be shown, because this entity has no unique_id in YAML.",
+              "yaml_device": "This device is set up in the YAML configuration of its entities.",
+              "subentry_device": "This device was added in the UI.",
+              "reconfigure_subentry": "Reconfigure device",
+              "load_failed": "The configuration could not be loaded."
+            },
+            "topic_view": {
+              "listening": "Listening at QoS {qos}",
+              "qos": "QoS {qos}",
+              "not_listening": "Not listening",
+              "live": "Live",
+              "messages": "{count, plural,\n  one {# message}\n  other {# messages}\n}",
+              "no_messages": "No messages received yet. New messages show up here live.",
+              "no_messages_sent": "No messages sent yet. New messages show up here live.",
+              "retained": "Retained",
+              "payload": "Payload",
+              "pretty_print": "Format JSON",
+              "copy_payload": "Copy payload",
+              "changes": "Changes from the previous message",
+              "no_previous": "There is no previous message to compare with.",
+              "unchanged": "The payload did not change.",
+              "change_added": "Added",
+              "change_removed": "Removed",
+              "change_changed": "Changed",
+              "change_previous": "Previous",
+              "change_current": "Current"
+            }
+          },
           "description_publish": "Publish a packet",
           "topic": "Topic",
           "payload": "Payload (template allowed)",
@@ -8698,6 +9000,9 @@
             "options_description": "Configure device behavior and network timeouts",
             "network_info_title": "Network information",
             "network_info_description": "View channel and coordinator details",
+            "network_health_title": "Network health",
+            "network_health_description": "Check signal strength and reachability of your devices",
+            "network_health_attention": "{count, plural,\n  one {# device needs}\n  other {# devices need}\n} attention",
             "backup_restore_title": "Backup and restore",
             "backup_restore_description_short": "Download or migrate your Zigbee network backup",
             "backup_restore_description": "Back up or restore your Zigbee adapter. The backup only contains your network information.",
@@ -8728,6 +9033,37 @@
               "title": "Multiprotocol app in use",
               "text": "Zigbee and Thread share the same adapter and must use the same channel. Change the channel of both networks by reconfiguring multiprotocol from the hardware menu."
             }
+          },
+          "network_health": {
+            "title": "Network health",
+            "loading_error": "Failed to load the device list",
+            "network_title": "Your Zigbee network",
+            "snapshot": "Snapshot of your Zigbee network. Signal strength changes often, so a single weak value is not a problem.",
+            "signal_strong": "{count} strong",
+            "signal_fair": "{count} fair",
+            "signal_weak": "{count} weak",
+            "signal_offline": "{count} offline",
+            "updated": "Updated {relative_time}",
+            "lqi_value": "LQI {lqi}",
+            "attention_title": "{count, plural,\n  one {# device needs attention}\n  other {# devices need attention}\n}",
+            "worth_a_look": "Worth a look",
+            "no_devices": "No devices",
+            "via_router": "via {router}",
+            "last_seen": "last seen {time}",
+            "joined": "joined {time}",
+            "power_mains": "mains",
+            "power_battery": "battery",
+            "offline": "Offline",
+            "setup_unfinished": "Setup not finished",
+            "weak_signal": "Weak signal",
+            "weak_signal_count": "{count, plural,\n  one {# device with a weak signal}\n  other {# devices with a weak signal}\n}",
+            "weak_signal_advice": "Usually harmless. A mains-powered device in between helps.",
+            "weak_signal_tip": "Usually harmless. A mains-powered device between a weak device and its router steadies the link.",
+            "low_battery": "Low battery",
+            "low_battery_count": "{count, plural,\n  one {# device with a low battery}\n  other {# devices with a low battery}\n}",
+            "low_battery_advice": "Replace the battery before the device goes offline.",
+            "low_battery_tip": "Battery levels can drop suddenly. A weak signal drains them faster.",
+            "show_map": "Show map"
           },
           "add_device_page": {
             "spinner": "Waiting for Zigbee devices to join…",
@@ -10004,6 +10340,7 @@
               "ssl_certificate": "SSL certificate path",
               "ssl_key": "SSL key path",
               "ssl_peer_certificate": "SSL peer certificate path",
+              "ssl_peer_certificate_remote": "Require client certificates for remote access",
               "ssl_profile": "SSL profile",
               "cors_allowed_origins": "CORS allowed origins",
               "use_x_forwarded_for": "Trust X-Forwarded-For",
@@ -10018,7 +10355,8 @@
               "server_host": "IP addresses or hostnames to bind to. Leave empty to listen on all interfaces.",
               "ssl_certificate": "Absolute path to your TLS certificate (for example, /ssl/fullchain.pem).",
               "ssl_key": "Absolute path to your TLS private key (for example, /ssl/privkey.pem).",
-              "ssl_peer_certificate": "Absolute path to a client certificate Home Assistant should require for secure connections.",
+              "ssl_peer_certificate": "Absolute path to the certificate authority that signs your client certificates. Home Assistant requires them on local connections when SSL is set up.",
+              "ssl_peer_certificate_remote": "Require client certificates on remote access through Home Assistant Link. Needs an SSL peer certificate.",
               "ssl_profile": "Mozilla server side TLS profile, named after the guideline version it follows.",
               "cors_allowed_origins": "Origins that may make cross-origin requests. Include the scheme, for example https://example.com.",
               "use_x_forwarded_for": "Trust the X-Forwarded-For header behind a reverse proxy. Requires the trusted proxies list below.",
@@ -10064,9 +10402,10 @@
           "change_chart_type": "Change chart type",
           "database": {
             "title": "Database",
-            "description": "Use the refresh button to analyze the database and see which tables, entities and statistics use the most space.",
+            "description": "See which tables, entities and statistics use the most space in the database.",
             "analyzing": "Analyzing the database, this can take a while on a large database...",
-            "analyze": "Analyze database",
+            "calculate": "Calculate",
+            "recalculate": "Recalculate",
             "as_of": "as of {time}",
             "tables": "Tables",
             "other_tables": "Other tables",
@@ -10451,6 +10790,7 @@
             "energy_usage_graph": {
               "total_consumed": "Total {num} kWh",
               "total_usage": "{num} kWh",
+              "total_cost": "Net grid cost {cost}",
               "combined_from_grid": "Grid",
               "consumed_solar": "Solar",
               "consumed_battery": "Battery",
@@ -10535,7 +10875,8 @@
               "over_reported_consumption": "Over-reported consumption",
               "untracked": "untracked",
               "other": "Other",
-              "other_devices": "{count, plural, one {# other device} other {# other devices}}"
+              "other_devices": "{count, plural, one {# other device} other {# other devices}}",
+              "total_consumed": "[%key:ui::panel::lovelace::cards::energy::energy_gas_graph::total_consumed%]"
             },
             "carbon_consumed_gauge": {
               "card_indicates_energy_used": "This card indicates how much of the electricity consumed by your home was generated using non-fossil fuels like solar, wind, and nuclear. The higher, the better!",
@@ -10610,7 +10951,7 @@
           "exit_edit_mode": "Done",
           "close": "Close",
           "add": "Add to Home Assistant",
-          "add_device": "Add device",
+          "add_device_or_integration": "Add device or integration",
           "create_automation": "Create automation",
           "create_area": "Create area",
           "create_area_success": "Area created",
@@ -10804,6 +11145,8 @@
             "pick_card": "Add to dashboard",
             "pick_card_title": "Which card would you like to add to {name}",
             "toggle_editor": "Toggle editor",
+            "enlarge": "Enlarge",
+            "shrink": "Shrink",
             "unsaved_changes": "You have unsaved changes",
             "confirm_cancel": "Are you sure you want to cancel?",
             "show_visual_editor": "Show visual editor",
@@ -10852,6 +11195,8 @@
             "pick_badge": "Which badge would you like to add?",
             "pick_badge_title": "Which badge would you like to add to \"{name}\"?",
             "toggle_editor": "[%key:ui::panel::lovelace::editor::edit_card::toggle_editor%]",
+            "enlarge": "[%key:ui::panel::lovelace::editor::edit_card::enlarge%]",
+            "shrink": "[%key:ui::panel::lovelace::editor::edit_card::shrink%]",
             "unsaved_changes": "[%key:ui::panel::lovelace::editor::edit_card::unsaved_changes%]",
             "confirm_cancel": "[%key:ui::panel::lovelace::editor::edit_card::confirm_cancel%]",
             "show_visual_editor": "[%key:ui::panel::lovelace::editor::edit_card::show_visual_editor%]",
@@ -11469,6 +11814,10 @@
               "name": "Water flow Sankey graph",
               "description": "This card shows the real-time flow of water in your home."
             },
+            "gas-devices-detail-graph": {
+              "name": "Device gas detail graph",
+              "description": "This card shows gas usage per device over time."
+            },
             "gas-sankey": {
               "name": "Gas Sankey graph",
               "description": "This card shows the distribution of gas consumption in your home on a Sankey graph."
@@ -11807,13 +12156,6 @@
                 }
               },
               "time_format": "[%key:ui::panel::profile::time_format::dropdown_label%]",
-              "time_formats": {
-                "auto": "Use user settings",
-                "language": "[%key:ui::panel::profile::time_format::formats::language%]",
-                "system": "[%key:ui::panel::profile::time_format::formats::system%]",
-                "24": "[%key:ui::panel::profile::time_format::formats::24%]",
-                "12": "[%key:ui::panel::profile::time_format::formats::12%]"
-              },
               "time_zone": "[%key:ui::panel::profile::time_zone::dropdown_label%]",
               "time_zones": {
                 "auto": "Use user settings"
@@ -11943,6 +12285,11 @@
               "limit_min": "Minimum value",
               "limit_max": "Maximum value"
             },
+            "timer-list": {
+              "name": "Timer list",
+              "description": "This card allows you to start, pause, and cancel the timers in a timer list.",
+              "hide_create": "Hide the add timer button"
+            },
             "todo-list": {
               "name": "To-do list",
               "description": "This card allows you to add, edit, check-off, and remove items from your to-do list.",
@@ -11996,6 +12343,56 @@
               "content_layout_options": {
                 "horizontal": "Horizontal",
                 "vertical": "Vertical"
+              },
+              "editor": {
+                "sections": {
+                  "content": {
+                    "name": "[%key:ui::panel::lovelace::editor::card::generic::content%]"
+                  },
+                  "interactions": {
+                    "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                  }
+                },
+                "data": {
+                  "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
+                  "icon": "[%key:ui::panel::lovelace::editor::card::generic::icon%]",
+                  "color": "[%key:ui::panel::lovelace::editor::card::tile::color%]",
+                  "show_entity_picture": "[%key:ui::panel::lovelace::editor::card::tile::show_entity_picture%]",
+                  "hide_state": "[%key:ui::panel::lovelace::editor::card::tile::hide_state%]",
+                  "state_content": "[%key:ui::panel::lovelace::editor::card::tile::state_content%]",
+                  "time_format": "[%key:ui::panel::lovelace::editor::card::generic::time_format%]",
+                  "content_layout": "[%key:ui::panel::lovelace::editor::card::tile::content_layout%]",
+                  "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
+                  "icon_tap_action": "[%key:ui::panel::lovelace::editor::card::tile::icon_tap_action%]",
+                  "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
+                  "icon_hold_action": "[%key:ui::panel::lovelace::editor::card::tile::icon_hold_action%]",
+                  "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]",
+                  "icon_double_tap_action": "[%key:ui::panel::lovelace::editor::card::tile::icon_double_tap_action%]",
+                  "features_position": "[%key:ui::panel::lovelace::editor::card::tile::features_position%]"
+                },
+                "data_description": {
+                  "color": "[%key:ui::panel::lovelace::editor::card::tile::color_helper%]",
+                  "features_position": "[%key:ui::panel::lovelace::editor::card::tile::features_position_helper_vertical%]"
+                },
+                "selector": {
+                  "content_layout": {
+                    "options": {
+                      "horizontal": "[%key:ui::panel::lovelace::editor::card::tile::content_layout_options::horizontal%]",
+                      "vertical": "[%key:ui::panel::lovelace::editor::card::tile::content_layout_options::vertical%]"
+                    }
+                  },
+                  "features_position": {
+                    "options": {
+                      "bottom": "[%key:ui::panel::lovelace::editor::card::tile::features_position_options::bottom%]",
+                      "inline": "[%key:ui::panel::lovelace::editor::card::tile::features_position_options::inline%]"
+                    },
+                    "options_description": {
+                      "bottom": "[%key:ui::panel::lovelace::editor::card::tile::features_position_options::bottom_description%]",
+                      "inline": "[%key:ui::panel::lovelace::editor::card::tile::features_position_options::inline_description%]"
+                    }
+                  }
+                }
               }
             },
             "vertical-stack": {
@@ -12277,6 +12674,10 @@
                   "reset": "Reset"
                 }
               },
+              "time-set": {
+                "label": "Set time",
+                "time_format": "[%key:ui::panel::profile::time_format::dropdown_label%]"
+              },
               "timer-actions": {
                 "label": "Timer actions",
                 "customize": "[%key:ui::panel::lovelace::editor::features::types::counter-actions::customize%]",
@@ -12296,6 +12697,9 @@
                   "buttons": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style_list::buttons%]",
                   "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]"
                 }
+              },
+              "timer-progress": {
+                "label": "Timer progress"
               },
               "fan-preset-modes": {
                 "label": "Fan preset modes",
@@ -12809,7 +13213,17 @@
           "migrate_success": "Theme settings migrated.",
           "migrate_failed": "Failed to migrate theme settings.",
           "theme_mode": "Theme mode",
+          "mode_set_by_theme": {
+            "light": "\"{theme}\" only has a light mode.",
+            "dark": "\"{theme}\" only has a dark mode.",
+            "none": "\"{theme}\" has fixed colors and doesn't switch between light and dark mode."
+          },
           "colors": "Custom colors",
+          "colors_set_by_theme": {
+            "both": "Both colors are set by \"{theme}\".",
+            "primary": "The primary color is set by \"{theme}\".",
+            "accent": "The accent color is set by \"{theme}\"."
+          },
           "dark_mode": {
             "auto": "Auto",
             "light": "Light",
@@ -13142,6 +13556,7 @@
           "address_label": "Search address",
           "search_results": "Search results",
           "selected_location": "Selected {location}",
+          "location_detected": "Detected your location by IP address",
           "button_detect": "Detect",
           "finish": "Next"
         },
@@ -13374,12 +13789,11 @@
         "error_no_data": "You need to select some data sources first."
       },
       "marketplace": {
-        "title": "Marketplace",
-        "not_loaded": "The Marketplace is not available. It does not load in recovery mode or when it failed to start, check the Home Assistant logs for more information.",
-        "load_failed": "The Marketplace could not load its data: {error}",
+        "not_loaded": "The {marketplace} is not available. It does not load in recovery mode or when it failed to start, check the Home Assistant logs for more information.",
+        "load_failed": "The {marketplace} could not load its data: {error}",
         "warning": {
-          "title": "Before you install from the Marketplace",
-          "intro": "Marketplace items are made by community contributors and are not reviewed by the Home\u00a0Assistant project. Treat them like plugins for any other software.",
+          "title": "Before you install from the {marketplace}",
+          "intro": "{marketplace} items are made by community contributors and are not reviewed by the Home\u00a0Assistant project. Treat them like plugins for any other software.",
           "risks_title": "Anything you install can",
           "risks": {
             "access": "Access and control everything in Home\u00a0Assistant",
@@ -13415,23 +13829,23 @@
         },
         "dashboard": {
           "search": "Search {number} {number, plural,\n  one {repository}\n  other {repositories}\n}",
-          "empty_header": "Nothing in the Marketplace yet",
-          "empty_text": "The Marketplace gets its list from the community catalog, which could not be reached yet. The list shows up here once it loads.",
+          "empty_header": "Nothing in the {marketplace} yet",
+          "empty_text": "The {marketplace} gets its list from the community catalog, which could not be reached yet. The list shows up here once it loads.",
           "no_data": "No repositories matching search and filters",
           "repository_not_found": "Repository not found"
         },
         "entry": {
-          "disabled": "The Marketplace is disabled. Enable it on the integration page to use it.",
+          "disabled": "The {marketplace} is disabled. Enable it on the integration page to use it.",
           "open_integration": "Open integration page",
-          "failed": "The Marketplace could not be loaded, check the Home Assistant logs for more information.",
-          "failed_reason": "The Marketplace could not be loaded: {reason}",
-          "retrying": "The Marketplace could not start yet, retrying in a moment"
+          "failed": "The {marketplace} could not be loaded, check the Home Assistant logs for more information.",
+          "failed_reason": "The {marketplace} could not be loaded: {reason}",
+          "retrying": "The {marketplace} could not start yet, retrying in a moment"
         },
         "github": {
           "connect": "Connect GitHub",
           "add_repository_needs_github": "Connect GitHub to add the custom repository {repository}, then open the link again.",
           "rate_limited_title": "GitHub limit reached",
-          "rate_limited": "GitHub limits how often the Marketplace can reach it without a GitHub connection. Try again later, or connect GitHub for a higher limit."
+          "rate_limited": "GitHub limits how often the {marketplace} can reach it without a GitHub connection. Try again later, or connect GitHub for a higher limit."
         },
         "column": {
           "name": "Repository name",
@@ -13443,6 +13857,8 @@
           "status": "Status",
           "type": "Type",
           "source": "Source",
+          "integration_categories": "Categories",
+          "connectivity": "Connectivity",
           "last_updated": "Activity",
           "actions": "Actions"
         },
@@ -13452,16 +13868,18 @@
           "error": "An unknown error occurred",
           "repository_not_found": "Repository {repository} not found",
           "add_repository_title": "Add custom repository",
-          "add_repository_description": "Add the custom repository {repository} to the Marketplace?"
+          "add_repository_description": "Add the custom repository {repository} to the {marketplace}?"
         },
         "filters": {
           "status": "Status",
           "type": "Type",
-          "source": "Source"
+          "source": "Source",
+          "integration_category": "Category",
+          "connectivity": "Connectivity"
         },
         "dialog_custom_repositories": {
           "title": "Add from a GitHub link",
-          "intro": "Add something that is not in the Marketplace yet, straight from its page on GitHub. Like everything in the Marketplace, it is made by the community and not tested or reviewed by the Home Assistant project.",
+          "intro": "Add something that is not in the {marketplace} yet, straight from its page on GitHub. Like everything in the {marketplace}, it is made by the community and not tested or reviewed by the Home Assistant project.",
           "link": "GitHub link",
           "link_helper": "The address of its page on GitHub, like https://github.com/owner/name",
           "type": "Type",
@@ -13476,10 +13894,10 @@
           "github": "GitHub repository",
           "no_repositories": "You have not added any repositories from a link yet.",
           "remove_title": "Remove {name} from the list?",
-          "remove_text": "It no longer shows in the Marketplace. You can add it again later.",
+          "remove_text": "It no longer shows in the {marketplace}. You can add it again later.",
           "remove_installed": "Uninstall it first",
           "remove_selected_title": "Remove selected repositories?",
-          "remove_selected_text": "{count, plural,\n  one {The selected repository no longer shows in the Marketplace. You can add it again later.}\n  other {The {count} selected repositories no longer show in the Marketplace. You can add them again later.}\n}",
+          "remove_selected_text": "{count, plural,\n  one {The selected repository no longer shows in the {marketplace}. You can add it again later.}\n  other {The {count} selected repositories no longer show in the {marketplace}. You can add them again later.}\n}",
           "remove_failed_title": "Remove failed",
           "remove_failed": "Some repositories could not be removed."
         },
@@ -13613,9 +14031,9 @@
           },
           "uninstall": {
             "title": "Uninstall {name}?",
-            "message": "This removes the files the Marketplace installed for it.",
+            "message": "This removes the files the {marketplace} installed for it.",
             "selected_title": "Uninstall selected repositories?",
-            "selected": "{count, plural,\n  one {The selected repository will be uninstalled. This removes the files the Marketplace installed for it.}\n  other {The {count} selected repositories will be uninstalled. This removes the files the Marketplace installed for them.}\n}",
+            "selected": "{count, plural,\n  one {The selected repository will be uninstalled. This removes the files the {marketplace} installed for it.}\n  other {The {count} selected repositories will be uninstalled. This removes the files the {marketplace} installed for them.}\n}",
             "selected_in_use": "{count, plural, one {The selected repository} other {The {count} selected repositories}} will be uninstalled. {in_use, plural, one {The setup of one of them} other {The setups of # of them}} will be deleted with their devices and entities. This cannot be undone.",
             "check_failed_title": "Unable to check repositories",
             "check_failed": "The setups of some selected repositories could not be verified.",
@@ -13623,17 +14041,17 @@
             "failed": "Some repositories could not be uninstalled."
           },
           "disabled": {
-            "title": "The Marketplace is disabled",
+            "title": "The {marketplace} is disabled",
             "reason": {
-              "invalid_token": "The GitHub connection no longer works. Reconfigure the Marketplace integration to connect GitHub again.",
-              "rate_limit": "The GitHub API rate limit has been reached. The Marketplace works again once the limit resets.",
-              "removed": "The Marketplace integration has been removed.",
-              "unknown": "The Marketplace is unavailable, check the Home Assistant logs for more information."
+              "invalid_token": "The GitHub connection no longer works. Reconfigure the {marketplace} integration to connect GitHub again.",
+              "rate_limit": "The GitHub API rate limit has been reached. The {marketplace} works again once the limit resets.",
+              "removed": "The {marketplace} integration has been removed.",
+              "unknown": "The {marketplace} is unavailable, check the Home Assistant logs for more information."
             }
           },
           "in_use": {
             "title": "{name} is in use",
-            "message": "{name} is still set up, and that setup runs on the files the Marketplace installed. Without them it would fail to load and leave its devices and entities behind. Delete it first, or let the Marketplace delete it and uninstall {name} for you.",
+            "message": "{name} is still set up, and that setup runs on the files the {marketplace} installed. Without them it would fail to load and leave its devices and entities behind. Delete it first, or let the {marketplace} delete it and uninstall {name} for you.",
             "ignored": "Ignored",
             "view_integration": "View integration",
             "delete_and_uninstall": "Delete and uninstall",

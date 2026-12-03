@@ -273,14 +273,12 @@ export class HuiEntitiesCardEditor
           @value-changed=${this._formChanged}
         ></ha-form>
         <hui-header-footer-editor
-          .hass=${this.hass}
           .configValue=${"header"}
           .config=${this._config.header}
           @value-changed=${this._valueChanged}
           @edit-detail-element=${this._editDetailElement}
         ></hui-header-footer-editor>
         <hui-header-footer-editor
-          .hass=${this.hass}
           .configValue=${"footer"}
           .config=${this._config.footer}
           @value-changed=${this._valueChanged}
@@ -288,7 +286,6 @@ export class HuiEntitiesCardEditor
         ></hui-header-footer-editor>
       </div>
       <hui-entities-card-row-editor
-        .hass=${this.hass}
         .entities=${this._configEntities}
         @entities-changed=${this._valueChanged}
         @edit-detail-element=${this._editDetailElement}

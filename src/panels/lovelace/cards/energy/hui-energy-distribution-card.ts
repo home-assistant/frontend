@@ -11,7 +11,10 @@ import {
   mdiTransmissionTower,
   mdiWater,
 } from "@mdi/js";
-import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
+import type {
+  HassEntityStates,
+  HassEntityState,
+} from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing, svg } from "lit";
 import { customElement, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
@@ -114,9 +117,9 @@ class HuiEnergyDistrubutionCard extends LitElement implements LovelaceCard {
 
   @state()
   @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntities, Record<string, HassEntity | undefined>>({
+  @transform<HassEntityStates, Record<string, HassEntityState | undefined>>({
     transformer: function (this: HuiEnergyDistrubutionCard, states) {
-      const next: Record<string, HassEntity | undefined> = {};
+      const next: Record<string, HassEntityState | undefined> = {};
       const data = this._data;
       if (data?.co2SignalEntity) {
         next[data.co2SignalEntity] = states?.[data.co2SignalEntity];
@@ -135,11 +138,11 @@ class HuiEnergyDistrubutionCard extends LitElement implements LovelaceCard {
     },
     watch: ["_data"],
   })
-  private _entityStates?: Record<string, HassEntity | undefined>;
+  private _entityStates?: Record<string, HassEntityState | undefined>;
 
   @state()
   @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntities, Record<string, string | undefined>>({
+  @transform<HassEntityStates, Record<string, string | undefined>>({
     transformer: function (this: HuiEnergyDistrubutionCard, states) {
       const next: Record<string, string | undefined> = {};
       if (this._data) {

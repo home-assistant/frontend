@@ -1,7 +1,11 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
@@ -10,7 +14,6 @@ import type {
   SchemaUnion,
 } from "../../../../components/ha-form/types";
 import { supportedAlarmModes } from "../../../../data/alarm_control_panel";
-import type { HomeAssistant } from "../../../../types";
 import type {
   AlarmModesCardFeatureConfig,
   LovelaceCardFeatureContext,
@@ -26,9 +29,15 @@ export class HuiAlarmModesCardFeatureEditor
   extends LitElement
   implements LovelaceCardFeatureEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property({ attribute: false }) public context?: LovelaceCardFeatureContext;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
+  private _stateObj?: HassEntityState;
+
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
 
   @state() private _config?: AlarmModesCardFeatureConfig;
 
@@ -37,7 +46,7 @@ export class HuiAlarmModesCardFeatureEditor
   }
 
   private _schema = memoizeOne(
-    (localize: LocalizeFunc, stateObj: HassEntity | undefined) =>
+    (localize: LocalizeFunc, stateObj: HassEntityState | undefined) =>
       [
         {
           name: "customize_modes",
@@ -67,7 +76,7 @@ export class HuiAlarmModesCardFeatureEditor
   );
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
@@ -76,15 +85,10 @@ export class HuiAlarmModesCardFeatureEditor
       customize_modes: this._config.modes !== undefined,
     };
 
-    const stateObj = this.context?.entity_id
-      ? this.hass.states[this.context?.entity_id]
-      : undefined;
-
-    const schema = this._schema(this.hass.localize, stateObj);
+    const schema = this._schema(this._localize, this._stateObj);
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
         .schema=${schema}
         .computeLabel=${this._computeLabelCallback}
@@ -97,12 +101,10 @@ export class HuiAlarmModesCardFeatureEditor
     const { customize_modes, ...config } = ev.detail
       .value as AlarmModesCardFeatureData;
 
-    const stateObj = this.context?.entity_id
-      ? this.hass!.states[this.context?.entity_id]
-      : undefined;
-
     if (customize_modes && !config.modes) {
-      config.modes = stateObj ? supportedAlarmModes(stateObj).reverse() : [];
+      config.modes = this._stateObj
+        ? supportedAlarmModes(this._stateObj).reverse()
+        : [];
     }
     if (!customize_modes && config.modes) {
       delete config.modes;
@@ -117,7 +119,7 @@ export class HuiAlarmModesCardFeatureEditor
     switch (schema.name) {
       case "modes":
       case "customize_modes":
-        return this.hass!.localize(
+        return this._localize(
           `ui.panel.lovelace.editor.features.types.alarm-modes.${schema.name}`
         );
       default:

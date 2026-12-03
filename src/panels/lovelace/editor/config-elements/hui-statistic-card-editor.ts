@@ -1,5 +1,6 @@
+import type { ContextType } from "@lit/context";
 import { html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import {
   any,
@@ -10,10 +11,13 @@ import {
   optional,
   string,
 } from "superstruct";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
 import type { HaFormSchema } from "../../../../components/ha-form/types";
+import { apiContext } from "../../../../data/context";
 import type {
   StatisticsMetaData,
   StatisticType,
@@ -23,7 +27,6 @@ import {
   StatisticMeanType,
   statisticsMetaHasType,
 } from "../../../../data/recorder";
-import type { HomeAssistant } from "../../../../types";
 import type { StatisticCardConfig } from "../../cards/types";
 import { headerFooterConfigStructs } from "../../header-footer/structs";
 import type { LovelaceCardEditor } from "../../types";
@@ -69,7 +72,10 @@ export class HuiStatisticCardEditor
   extends LitElement
   implements LovelaceCardEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api?: ContextType<typeof apiContext>;
 
   @state() private _config?: StatisticCardConfig;
 
@@ -190,21 +196,20 @@ export class HuiStatisticCardEditor
   );
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
     const data = collectionKeyToFormData(this._config);
 
     const schema = this._schema(
-      this.hass.localize,
+      this._localize,
       !!this._config!.energy_date_selection,
       this._metadata
     );
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
         .schema=${schema}
         .computeHelper=${this._computeHelperCallback}
@@ -215,11 +220,11 @@ export class HuiStatisticCardEditor
   }
 
   private async _fetchMetadata() {
-    if (!this.hass || !this._config) {
+    if (!this._api || !this._config) {
       return;
     }
     this._metadata = (
-      await getStatisticMetadata(this.hass.callWS, [this._config.entity])
+      await getStatisticMetadata(this._api.callWS, [this._config.entity])
     )[0];
   }
 
@@ -235,7 +240,7 @@ export class HuiStatisticCardEditor
       config.entity !== this._metadata?.statistic_id
     ) {
       const metadata = (
-        await getStatisticMetadata(this.hass!.callWS, [config.entity])
+        await getStatisticMetadata(this._api!.callWS, [config.entity])
       )?.[0];
       if (metadata && !metadata.has_sum && config.stat_type === "change") {
         config.stat_type = "mean";
@@ -251,7 +256,7 @@ export class HuiStatisticCardEditor
 
     if (!config.stat_type && config.entity) {
       const metadata = (
-        await getStatisticMetadata(this.hass!.callWS, [config.entity])
+        await getStatisticMetadata(this._api!.callWS, [config.entity])
       )?.[0];
       config.stat_type = metadata?.has_sum ? "change" : "mean";
     }
@@ -262,7 +267,7 @@ export class HuiStatisticCardEditor
   private _computeHelperCallback = (schema) => {
     switch (schema.name) {
       case "collection_key":
-        return this.hass!.localize(
+        return this._localize(
           `ui.panel.lovelace.editor.card.generic.collection_key_description`
         );
       default:
@@ -273,17 +278,15 @@ export class HuiStatisticCardEditor
   private _computeLabelCallback = (schema) => {
     switch (schema.name) {
       case "period":
-        return this.hass!.localize(
-          "ui.panel.lovelace.editor.card.statistic.period"
-        );
+        return this._localize("ui.panel.lovelace.editor.card.statistic.period");
       case "theme":
-        return `${this.hass!.localize(
+        return `${this._localize(
           "ui.panel.lovelace.editor.card.generic.theme"
-        )} (${this.hass!.localize(
+        )} (${this._localize(
           "ui.panel.lovelace.editor.card.config.optional"
         )})`;
       default:
-        return this.hass!.localize(
+        return this._localize(
           `ui.panel.lovelace.editor.card.generic.${schema.name}`
         );
     }

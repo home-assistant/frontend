@@ -9,6 +9,7 @@ exports[`generateEnergyDevicesDetailGraphData > large month-of-hourly digest is 
     "end",
     "legendData",
     "start",
+    "unit",
     "yAxisFractionDigits",
   ],
   "numberCount": 20452,
@@ -26,6 +27,7 @@ exports[`generateEnergyDevicesDetailGraphData > large month-of-hourly digest is 
     "end",
     "legendData",
     "start",
+    "unit",
     "yAxisFractionDigits",
   ],
   "numberCount": 67660,
@@ -14701,6 +14703,7 @@ exports[`generateEnergyDevicesDetailGraphData > matches snapshot for 5minute per
     },
   ],
   "start": 2024-01-01T00:00:00.000Z,
+  "unit": "kWh",
   "yAxisFractionDigits": 0,
 }
 `;
@@ -16112,6 +16115,7 @@ exports[`generateEnergyDevicesDetailGraphData > matches snapshot for a small hou
     },
   ],
   "start": 2024-01-01T00:00:00.000Z,
+  "unit": "kWh",
   "yAxisFractionDigits": 0,
 }
 `;
@@ -16673,6 +16677,7 @@ exports[`generateEnergyDevicesDetailGraphData > matches snapshot for daily perio
     },
   ],
   "start": 2024-01-01T00:00:00.000Z,
+  "unit": "kWh",
   "yAxisFractionDigits": 0,
 }
 `;
@@ -18308,6 +18313,7 @@ exports[`generateEnergyDevicesDetailGraphData > matches snapshot with child devi
     },
   ],
   "start": 2024-01-01T00:00:00.000Z,
+  "unit": "kWh",
   "yAxisFractionDigits": 0,
 }
 `;
@@ -23097,6 +23103,7 @@ exports[`generateEnergyDevicesDetailGraphData > matches snapshot with compare da
     },
   ],
   "start": 2024-01-01T00:00:00.000Z,
+  "unit": "kWh",
   "yAxisFractionDigits": 0,
 }
 `;
@@ -24271,6 +24278,7 @@ exports[`generateEnergyDevicesDetailGraphData > respects max_devices config 1`] 
     },
   ],
   "start": 2024-01-01T00:00:00.000Z,
+  "unit": "kWh",
   "yAxisFractionDigits": 0,
 }
 `;

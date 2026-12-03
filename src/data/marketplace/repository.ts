@@ -10,6 +10,9 @@ export interface RepositoryBase {
   can_install: boolean;
   category: RepositoryType;
   config_flow: boolean;
+  // How an integration connects, like `zigbee` or `cloud`. Empty for other
+  // repositories and for integrations that don't set it.
+  connectivity?: string[];
   custom: boolean;
   description: string;
   domain: string | null;
@@ -21,6 +24,9 @@ export interface RepositoryBase {
   id: string;
   installed_version: string;
   installed: boolean;
+  // Categories like `energy` or subcategories like `energy.solar`. Only
+  // integrations have them, and not every one sets them yet.
+  integration_categories?: string[];
   last_updated: string | number;
   local_path: string;
   name: string;

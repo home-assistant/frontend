@@ -22,7 +22,7 @@ export interface CoverWave {
 
 export interface CoverShapeInput {
   position: number;
-  tilt: number;
+  tiltOpenness: number;
   wave: CoverWave;
 }
 
@@ -38,7 +38,7 @@ export type OpeningDirection = "up" | "down" | "left";
 
 export interface CoverShape {
   opens: OpeningDirection;
-  handle?: "pill" | "gauge";
+  handle?: "knob" | "gauge";
   usesWave?: boolean;
   render(input: CoverShapeInput): CoverShapeParts;
   handleAt(value: number): [number, number];

@@ -75,6 +75,8 @@ export class HaCardConditionsEditor extends LitElement {
 
   @property({ attribute: false }) public conditions!: VisibilityCondition[];
 
+  @property({ type: Boolean }) public disabled = false;
+
   @state()
   @consume({ context: conditionsEntityContext, subscribe: true })
   private _entityContext?: ConditionsEntityContext;
@@ -152,6 +154,7 @@ export class HaCardConditionsEditor extends LitElement {
       <ha-sortable
         handle-selector=".handle"
         draggable-selector="ha-card-condition-editor"
+        .disabled=${this.disabled}
         group="lovelace-conditions"
         invert-swap
         @item-moved=${this._conditionMoved}
@@ -174,28 +177,19 @@ export class HaCardConditionsEditor extends LitElement {
                 @value-changed=${this._conditionChanged}
                 .hass=${this.hass}
                 .condition=${cond}
+                .disabled=${this.disabled}
               >
-                <div
-                  slot="drag-handle"
-                  class="handle ${
-                    this._rowSortSelected === idx ? "active" : ""
-                  }"
-                  role="button"
-                  tabindex="0"
-                  aria-label=${this.hass.localize("ui.common.move")}
-                  aria-pressed=${this._rowSortSelected === idx}
-                  .index=${idx}
-                  @click=${this._handleDragClick}
-                  @keydown=${this._handleDragKeydown}
-                >
-                  <ha-svg-icon .path=${mdiDragHorizontalVariant}></ha-svg-icon>
-                </div>
+                ${this.disabled ? nothing : this._renderDragHandle(idx)}
               </ha-card-condition-editor>
             `
           )}
           <div>
             <ha-dropdown @wa-select=${this._addCondition}>
-              <ha-button slot="trigger" appearance="filled">
+              <ha-button
+                slot="trigger"
+                appearance="filled"
+                .disabled=${this.disabled}
+              >
                 <ha-svg-icon .path=${mdiPlus} slot="start"></ha-svg-icon>
                 ${this.hass.localize(
                   "ui.panel.lovelace.editor.condition-editor.add"
@@ -235,6 +229,24 @@ export class HaCardConditionsEditor extends LitElement {
           </div>
         </div>
       </ha-sortable>
+    `;
+  }
+
+  private _renderDragHandle(idx: number) {
+    return html`
+      <div
+        slot="drag-handle"
+        class="handle ${this._rowSortSelected === idx ? "active" : ""}"
+        role="button"
+        tabindex="0"
+        aria-label=${this.hass.localize("ui.common.move")}
+        aria-pressed=${this._rowSortSelected === idx}
+        .index=${idx}
+        @click=${this._handleDragClick}
+        @keydown=${this._handleDragKeydown}
+      >
+        <ha-svg-icon .path=${mdiDragHorizontalVariant}></ha-svg-icon>
+      </div>
     `;
   }
 
