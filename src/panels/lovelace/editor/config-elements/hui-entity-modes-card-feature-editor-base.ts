@@ -2,7 +2,6 @@ import type { HassEntity } from "home-assistant-js-websocket";
 import { html, LitElement, nothing } from "lit";
 import { property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
-import { consume } from "../../../../common/decorators/consume";
 import {
   consumeEntityState,
   consumeLocalize,
@@ -14,8 +13,7 @@ import type {
   HaFormSchema,
   SchemaUnion,
 } from "../../../../components/ha-form/types";
-import { formattersContext } from "../../../../data/context";
-import type { HomeAssistantFormatters } from "../../../../types";
+import { UNAVAILABLE, UNKNOWN } from "../../../../data/entity/entity";
 import type {
   LovelaceCardFeatureConfig,
   LovelaceCardFeatureContext,
@@ -37,13 +35,10 @@ export interface EntityModesCardFeatureEditorDescriptor<
   /** Config key for the reorderable multiselect (for example `fan_modes`). */
   modeField: keyof TConfig & string;
   defaultStyle: "dropdown" | "icons";
-  /** Modes shown in the multiselect and used when enabling customize without a prior selection. */
+  /** Attribute holding the current mode, or undefined when the mode is the state of the entity. */
+  stateAttribute?: string;
+  /** Modes used when enabling customize without a prior selection. */
   getAvailableModesOrdered: (stateObj: HassEntity | undefined) => string[];
-  getModeLabel: (
-    formatters: HomeAssistantFormatters,
-    stateObj: HassEntity | undefined,
-    mode: string
-  ) => string;
 }
 
 type EntityModesFormData<TConfig extends LovelaceCardFeatureConfig> =
@@ -72,10 +67,6 @@ export abstract class HuiEntityModesCardFeatureEditorBase<
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
   private _stateObj?: HassEntity;
 
-  @state()
-  @consume({ context: formattersContext, subscribe: true })
-  private _formatters!: HomeAssistantFormatters;
-
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _config?: TConfig;
@@ -87,53 +78,49 @@ export abstract class HuiEntityModesCardFeatureEditorBase<
     this._config = config as TConfig;
   }
 
-  private _schema = memoizeOne(
-    (
-      localize: LocalizeFunc,
-      formatters: HomeAssistantFormatters,
-      stateObj: HassEntity | undefined
-    ) => {
-      const d = this.descriptor;
-      const styleListId = d.styleListI18nFeatureId ?? d.i18nFeatureId;
-      return [
-        {
-          name: "style",
-          selector: {
-            select: {
-              multiple: false,
-              mode: "list",
-              options: ["dropdown", "icons"].map((mode) => ({
-                value: mode,
-                label: localize(
-                  `ui.panel.lovelace.editor.features.types.${styleListId}.style_list.${mode}`
-                ),
-              })),
-            },
+  private _formContext = memoizeOne((entityId: string | undefined) => ({
+    filter_entity: entityId,
+  }));
+
+  private _schema = memoizeOne((localize: LocalizeFunc) => {
+    const d = this.descriptor;
+    const styleListId = d.styleListI18nFeatureId ?? d.i18nFeatureId;
+    return [
+      {
+        name: "style",
+        selector: {
+          select: {
+            multiple: false,
+            mode: "list",
+            options: ["dropdown", "icons"].map((mode) => ({
+              value: mode,
+              label: localize(
+                `ui.panel.lovelace.editor.features.types.${styleListId}.style_list.${mode}`
+              ),
+            })),
           },
         },
-        {
-          name: "customize_modes",
-          selector: {
-            boolean: {},
+      },
+      {
+        name: "customize_modes",
+        selector: {
+          boolean: {},
+        },
+      },
+      {
+        name: d.modeField,
+        visible: { field: "customize_modes", value: true },
+        selector: {
+          state: {
+            attribute: d.stateAttribute,
+            multiple: true,
+            reorder: true,
+            hide_states: [UNAVAILABLE, UNKNOWN],
           },
         },
-        {
-          name: d.modeField,
-          visible: { field: "customize_modes", value: true },
-          selector: {
-            select: {
-              reorder: true,
-              multiple: true,
-              options: d.getAvailableModesOrdered(stateObj).map((mode) => ({
-                value: mode,
-                label: d.getModeLabel(formatters, stateObj, mode),
-              })),
-            },
-          },
-        },
-      ] as const satisfies readonly HaFormSchema[];
-    }
-  );
+      },
+    ] as const satisfies readonly HaFormSchema[];
+  });
 
   protected render() {
     if (!this._config) {
@@ -148,16 +135,13 @@ export abstract class HuiEntityModesCardFeatureEditorBase<
       customize_modes: this._config[modeField as keyof TConfig] !== undefined,
     };
 
-    const schema = this._schema(
-      this._localize,
-      this._formatters,
-      this._stateObj
-    );
+    const schema = this._schema(this._localize);
 
     return html`
       <ha-form
         .data=${data}
         .schema=${schema}
+        .context=${this._formContext(this.context?.entity_id)}
         .computeLabel=${this._computeLabelCallback}
         @value-changed=${this._valueChanged}
       ></ha-form>
