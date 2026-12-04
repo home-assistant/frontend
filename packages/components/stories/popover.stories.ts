@@ -113,10 +113,17 @@ export const Manual: Story = {
 };
 
 export const CustomStyle: Story = {
+  // The helpers set CSS properties for the whole page, so keep them in a frame
+  // on the docs page
+  parameters: { docs: { story: { inline: false, height: "260px" } } },
   args: {
     open: true,
     "--hac-popover-max-width": "160px",
-    "--hac-popover-border-radius": "8px",
+    "--hac-popover-border-radius": "0",
+    "--hac-popover-background-color":
+      "var(--ha-color-fill-primary-normal-resting)",
+    "--hac-popover-border": "2px solid var(--ha-color-border-primary-loud)",
+    "--hac-popover-box-shadow": "none",
   },
 };
 
