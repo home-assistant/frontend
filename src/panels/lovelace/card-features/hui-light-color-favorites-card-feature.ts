@@ -184,6 +184,9 @@ class HuiLightColorFavoritesCardFeature
     if (changedProps.has("context") || changedProps.has("_connection")) {
       this._unsubscribeEntityRegistry();
       this._subscribeEntityEntry();
+      // The skeleton controller has already checked this update, so it
+      // checks again now the subscription has started
+      this.requestUpdate();
     }
   }
 
