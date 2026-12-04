@@ -94,6 +94,20 @@ export class HaListItemBase extends HaRowItem {
     this.click();
   }
 
+  /**
+   * Called by the parent list to place the row in its roving tabindex: `0`
+   * for the Tab stop, `-1` for the other rows, `undefined` to take the row
+   * out. Subclasses whose inner control takes focus override this to set it
+   * there.
+   */
+  public setRovingTabIndex(tabIndex: 0 | -1 | undefined): void {
+    if (tabIndex === undefined) {
+      this.removeAttribute("tabindex");
+      return;
+    }
+    this.tabIndex = tabIndex;
+  }
+
   static styles: CSSResultGroup = [
     HaRowItem.styles,
     css`

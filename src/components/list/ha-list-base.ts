@@ -291,7 +291,7 @@ export class HaListBase extends LitElement {
   protected applyActive(focusItem: boolean) {
     if (this.virtualFocus) {
       this.items.forEach((item, i) => {
-        item.removeAttribute("tabindex");
+        item.setRovingTabIndex(undefined);
         item.active = i === this.activeItemIndex;
       });
       if (focusItem && this.activeItemIndex >= 0) {
@@ -301,10 +301,10 @@ export class HaListBase extends LitElement {
     }
     this.items.forEach((item, i) => {
       if (!item.interactive || item.disabled) {
-        item.removeAttribute("tabindex");
+        item.setRovingTabIndex(undefined);
         return;
       }
-      item.tabIndex = i === this.activeItemIndex ? 0 : -1;
+      item.setRovingTabIndex(i === this.activeItemIndex ? 0 : -1);
     });
     if (focusItem && this.activeItemIndex >= 0) {
       this.items[this.activeItemIndex]?.focus();
@@ -335,10 +335,13 @@ export class HaListBase extends LitElement {
     if (ev.isComposing) {
       return true;
     }
-    // Let controls nested in a row handle their own Enter/Space
+    // Let controls nested in a row handle their own Enter/Space. A row whose
+    // inner control takes focus marks it with `ha-list-item-control`.
+    const origin = ev.composedPath()[0] as Element;
     if (
       (ev.key === "Enter" || ev.key === " ") &&
-      !(ev.composedPath()[0] as Element).hasAttribute?.("ha-list-item")
+      !origin.hasAttribute?.("ha-list-item") &&
+      !origin.hasAttribute?.("ha-list-item-control")
     ) {
       return true;
     }
