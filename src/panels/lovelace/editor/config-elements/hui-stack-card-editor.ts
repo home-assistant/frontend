@@ -20,9 +20,11 @@ import {
   optional,
   string,
 } from "superstruct";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { storage } from "../../../../common/decorators/storage";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import type {
   HaFormSchema,
   SchemaUnion,
@@ -85,6 +87,8 @@ export class HuiStackCardEditor
 
   @state() protected _guiModeAvailable? = true;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
   protected _keys = new Map<string, string>();
 
   protected _schema: readonly HaFormSchema[] = SCHEMA;
@@ -116,7 +120,6 @@ export class HuiStackCardEditor
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${this.formData()}
         .schema=${this._schema}
         .computeLabel=${this._computeLabelCallback}
@@ -139,9 +142,7 @@ export class HuiStackCardEditor
           <ha-icon-button
             @click=${this._handleAddCard}
             .path=${mdiPlus}
-            .label=${this.hass!.localize(
-              "ui.panel.lovelace.editor.edit_card.add"
-            )}
+            .label=${this._localize("ui.panel.lovelace.editor.edit_card.add")}
           ></ha-icon-button>
         </div>
 
@@ -154,7 +155,7 @@ export class HuiStackCardEditor
                       class="gui-mode-button"
                       @click=${this._toggleMode}
                       .disabled=${!this._guiModeAvailable}
-                      .label=${this.hass!.localize(
+                      .label=${this._localize(
                         isGuiMode
                           ? "ui.panel.lovelace.editor.edit_card.show_code_editor"
                           : "ui.panel.lovelace.editor.edit_card.show_visual_editor"
@@ -164,7 +165,7 @@ export class HuiStackCardEditor
 
                     <ha-icon-button-arrow-prev
                       .disabled=${selected === 0}
-                      .label=${this.hass!.localize(
+                      .label=${this._localize(
                         "ui.panel.lovelace.editor.edit_card.move_before"
                       )}
                       @click=${this._handleMove}
@@ -172,7 +173,7 @@ export class HuiStackCardEditor
                     ></ha-icon-button-arrow-prev>
 
                     <ha-icon-button-arrow-next
-                      .label=${this.hass!.localize(
+                      .label=${this._localize(
                         "ui.panel.lovelace.editor.edit_card.move_after"
                       )}
                       .disabled=${selected === numcards - 1}
@@ -181,7 +182,7 @@ export class HuiStackCardEditor
                     ></ha-icon-button-arrow-next>
 
                     <ha-icon-button
-                      .label=${this.hass!.localize(
+                      .label=${this._localize(
                         "ui.panel.lovelace.editor.edit_card.copy"
                       )}
                       .path=${mdiContentCopy}
@@ -189,7 +190,7 @@ export class HuiStackCardEditor
                     ></ha-icon-button>
 
                     <ha-icon-button
-                      .label=${this.hass!.localize(
+                      .label=${this._localize(
                         "ui.panel.lovelace.editor.edit_card.cut"
                       )}
                       .path=${mdiContentCut}
@@ -197,7 +198,7 @@ export class HuiStackCardEditor
                     ></ha-icon-button>
 
                     <ha-icon-button
-                      .label=${this.hass!.localize(
+                      .label=${this._localize(
                         "ui.panel.lovelace.editor.edit_card.delete"
                       )}
                       .path=${mdiDelete}
@@ -330,7 +331,7 @@ export class HuiStackCardEditor
   }
 
   protected _computeLabelCallback = (schema: SchemaUnion<typeof SCHEMA>) =>
-    this.hass!.localize(
+    this._localize(
       `ui.panel.lovelace.editor.card.${this._config!.type}.${schema.name}`
     );
 
