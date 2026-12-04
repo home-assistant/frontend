@@ -213,7 +213,7 @@ export abstract class PopupBase extends LitElement {
 
   protected render(): TemplateResult {
     return html`<div
-      part="body base"
+      part="body"
       class="body"
       popover=${supportsPopover ? "manual" : nothing}
       ?hidden=${!this.open}
