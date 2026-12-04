@@ -16,9 +16,8 @@ import { HaListItemBase } from "./ha-list-item-base";
  * a `<button>`. The full row is the hit target. The inner element takes
  * keyboard focus, so screen readers announce it as a button or link with its
  * state. In a list using roving tabindex, the list's tab stop is set on the
- * inner element. The host has `tabindex="-1"`, so it is not a tab stop but can
- * still take focus, and it passes focus that lands on it to the inner element.
- * Calling `focus()` on the host focuses the inner element. `aria-label`,
+ * inner element and the host has no `tabindex`. The host delegates focus, so
+ * focusing it, also with the native `focus()`, focuses the inner element. `aria-label`,
  * `aria-current` and `aria-expanded` set on the host are also set on the inner
  * element, so they are announced when it has focus. For a non-interactive row,
  * use `ha-list-item-base`.
@@ -45,6 +44,12 @@ import { HaListItemBase } from "./ha-list-item-base";
  */
 @customElement("ha-list-item-button")
 export class HaListItemButton extends HaListItemBase {
+  // Focus on the host, also from the native focus(), goes to the inner control
+  static override shadowRootOptions: ShadowRootInit = {
+    ...HaListItemBase.shadowRootOptions,
+    delegatesFocus: true,
+  };
+
   public override interactive = true;
 
   @property({ type: String }) public href?: string;
@@ -70,23 +75,14 @@ export class HaListItemButton extends HaListItemBase {
   // The list's roving tabindex, set on the inner control
   @state() private _rovingTabIndex?: 0 | -1;
 
-  constructor() {
-    super();
-    this.addEventListener("focus", this._forwardFocus);
-  }
-
   public override activate(): void {
     this._item?.click();
   }
 
   public override setRovingTabIndex(tabIndex: 0 | -1 | undefined): void {
-    // The host stays focusable, so the native focus() still works where the
-    // override below is not used, for example from browser automation
-    if (tabIndex === undefined) {
-      this.removeAttribute("tabindex");
-    } else {
-      this.tabIndex = -1;
-    }
+    // A negative tabindex on the host would take its whole shadow tree out of
+    // the Tab order, so the host gets none
+    this.removeAttribute("tabindex");
     this._rovingTabIndex = tabIndex;
   }
 
@@ -97,13 +93,6 @@ export class HaListItemButton extends HaListItemBase {
     }
     this.updateComplete.then(() => this._item?.focus(options));
   }
-
-  // Focus that lands on the host itself goes to the inner control
-  private _forwardFocus = (ev: FocusEvent): void => {
-    if (ev.composedPath()[0] === this) {
-      this._item?.focus();
-    }
-  };
 
   protected override render(): TemplateResult {
     return this._renderBase(this._renderContent());

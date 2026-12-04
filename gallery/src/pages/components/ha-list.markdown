@@ -169,9 +169,9 @@ Non-interactive list row. Host role is `listitem`. Inherits everything from
 Interactive row. Renders an inner `<a>` when `href` is set, otherwise a
 `<button>`. The full row is the hit target. The inner element takes keyboard
 focus, so screen readers announce it as a button or link with its state. Inside
-a list using roving tabindex, the list's tab stop is on the inner element. The
-host has `tabindex="-1"`: it is not a tab stop, and focus that lands on it goes
-to the inner element. Outside a list, the inner element has `tabindex="-1"`.
+a list using roving tabindex, the list's tab stop is on the inner element and
+the host has no `tabindex`. The host delegates focus, so focusing it focuses the
+inner element. Outside a list, the inner element has `tabindex="-1"`.
 
 `aria-label`, `aria-current` and `aria-expanded` set on the host are also set
 on the inner element, so they are announced when it has focus.
