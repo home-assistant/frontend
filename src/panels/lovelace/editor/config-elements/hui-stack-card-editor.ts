@@ -11,6 +11,7 @@ import type { CSSResultGroup } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { keyed } from "lit/directives/keyed";
+import memoizeOne from "memoize-one";
 import {
   any,
   array,
@@ -25,10 +26,7 @@ import { storage } from "../../../../common/decorators/storage";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
-import type {
-  HaFormSchema,
-  SchemaUnion,
-} from "../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import "../../../../components/ha-icon-button";
 import "../../../../components/ha-icon-button-arrow-next";
 import "../../../../components/ha-icon-button-arrow-prev";
@@ -46,6 +44,7 @@ import type { ConfigChangedEvent } from "../hui-element-editor";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
 import type { GUIModeChangedEvent } from "../types";
 import { configElementStyle } from "./config-elements-style";
+import { editorTranslations } from "../editor-translations";
 
 const cardConfigStruct = assign(
   baseLovelaceCardConfig,
@@ -91,6 +90,10 @@ export class HuiStackCardEditor
 
   protected _keys = new Map<string, string>();
 
+  private _translations = memoizeOne((localize: LocalizeFunc, type: string) =>
+    editorTranslations(localize, `ui.panel.lovelace.editor.card.${type}`)
+  );
+
   protected _schema: readonly HaFormSchema[] = SCHEMA;
 
   @query("hui-card-element-editor")
@@ -118,11 +121,15 @@ export class HuiStackCardEditor
 
     const isGuiMode = !this._cardEditorEl || this._GUImode;
 
+    const translations = this._translations(this._localize, this._config.type);
+
     return html`
       <ha-form
         .data=${this.formData()}
         .schema=${this._schema}
-        .computeLabel=${this._computeLabelCallback}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
       <div class="card-config">
@@ -329,11 +336,6 @@ export class HuiStackCardEditor
   protected _valueChanged(ev: CustomEvent): void {
     fireEvent(this, "config-changed", { config: ev.detail.value });
   }
-
-  protected _computeLabelCallback = (schema: SchemaUnion<typeof SCHEMA>) =>
-    this._localize(
-      `ui.panel.lovelace.editor.card.${this._config!.type}.${schema.name}`
-    );
 
   static get styles(): CSSResultGroup {
     return [

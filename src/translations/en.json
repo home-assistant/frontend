@@ -11935,7 +11935,12 @@
               "description": "This card allows you to show multiple cards in a grid.",
               "title": "Title",
               "columns": "Columns",
-              "square": "Render cards as squares"
+              "square": "Render cards as squares",
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::grid::title%]",
+                "columns": "[%key:ui::panel::lovelace::editor::card::grid::columns%]",
+                "square": "[%key:ui::panel::lovelace::editor::card::grid::square%]"
+              }
             },
             "logbook": {
               "name": "Activity",
@@ -12424,7 +12429,10 @@
             "horizontal-stack": {
               "name": "Horizontal stack",
               "title": "[%key:ui::panel::lovelace::editor::card::grid::title%]",
-              "description": "This card allows you to stack together multiple cards, so they always sit next to each other in the space of one column."
+              "description": "This card allows you to stack together multiple cards, so they always sit next to each other in the space of one column.",
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::grid::title%]"
+              }
             },
             "distribution": {
               "name": "Distribution",
@@ -13113,7 +13121,10 @@
             "vertical-stack": {
               "name": "Vertical stack",
               "title": "[%key:ui::panel::lovelace::editor::card::grid::title%]",
-              "description": "This card allows you to group multiple cards so they always sit in the same column."
+              "description": "This card allows you to group multiple cards so they always sit in the same column.",
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::grid::title%]"
+              }
             },
             "weather-forecast": {
               "name": "Weather forecast",
