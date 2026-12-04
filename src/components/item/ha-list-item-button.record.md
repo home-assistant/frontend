@@ -69,7 +69,7 @@ Extends `ha-list-item-base`. See its record. Only the differences from the paren
 **Accessibility** `[review]`
 
 - `accessibility.1` Controls in the start and end slots stay separate controls for assistive technology.
-- `accessibility.2` `[open]` The inner control takes keyboard focus, so screen readers announce it as a button or link with its state. In a list, the tab stop is set on the inner control. The host has `tabindex="-1"`, so it is not a tab stop, and focus that lands on it goes to the inner control.
+- `accessibility.2` `[open]` The inner control takes keyboard focus, so screen readers announce it as a button or link with its state. In a list, the tab stop is set on the inner control and the host has no `tabindex`. Focusing the host, also with the native `focus()`, focuses the inner control.
 - `accessibility.3` Mismatch: the inner control has `tabindex="-1"` unless a parent list makes it the tab stop, so outside a list the row can't be reached with Tab.
 - `accessibility.4` `[open]` `aria-label`, `aria-current` and `aria-expanded` set on the host are also set on the inner control, so they are announced when it has focus. The host keeps them too.
 
@@ -89,7 +89,7 @@ Extends `ha-list-item-base`. See its record. Only the differences from the paren
 
 `[review]`
 
-Extends `HaListItemBase`, renders its own base with the control and `ha-ripple`, and sets `interactive` to true. It overrides `setRovingTabIndex()` to set the list's tab stop on the control, marks the control `ha-list-item-control` so the list handles Enter and Space from it, and overrides `focus()` to focus the control. In a list the host keeps `tabindex="-1"` and a focus listener passes focus on the host to the control, for callers that use the native `focus()`. It declares `ariaLabel`, `ariaCurrent` and `ariaExpanded` as properties for the host attributes and renders them on the control.
+Extends `HaListItemBase`, renders its own base with the control and `ha-ripple`, and sets `interactive` to true. It overrides `setRovingTabIndex()` to set the list's tab stop on the control, marks the control `ha-list-item-control` so the list handles Enter and Space from it, and overrides `focus()` to focus the control. The shadow root delegates focus, so the native `focus()` on the host also reaches the control. The host gets no `tabindex`, because a negative one would take the control out of the Tab order. It declares `ariaLabel`, `ariaCurrent` and `ariaExpanded` as properties for the host attributes and renders them on the control.
 
 ## 4. Usage
 
