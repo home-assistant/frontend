@@ -158,5 +158,5 @@
     }
   },
   // Exclude e2e tests — they have their own tsconfig that adds node types.
-  "exclude": ["test/e2e", "packages/*/dist"]
+  "exclude": ["test/e2e", "packages/*/dist", "packages/*/stories"]
 }

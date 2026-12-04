@@ -303,9 +303,13 @@ export default tseslint.config(
     },
   },
   {
-    // Published as native ESM, where package subpath imports such as
-    // "lit/decorators.js" need their extension.
-    files: ["packages/*/src/**/*.ts"],
+    // Published as native ESM and run by Vite in Storybook, where package
+    // subpath imports such as "lit/decorators.js" need their extension.
+    files: [
+      "packages/*/src/**/*.ts",
+      "packages/*/stories/**/*.ts",
+      "packages/*/.storybook/**/*.ts",
+    ],
     rules: {
       "import-x/extensions": ["error", "ignorePackages", { ts: "never" }],
     },
