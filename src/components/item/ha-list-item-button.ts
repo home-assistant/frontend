@@ -18,8 +18,10 @@ import { HaListItemBase } from "./ha-list-item-base";
  * state. In a list using roving tabindex, the list's tab stop is set on the
  * inner element. The host has `tabindex="-1"`, so it is not a tab stop but can
  * still take focus, and it passes focus that lands on it to the inner element.
- * Calling `focus()` on the host focuses the inner element. For a
- * non-interactive row, use `ha-list-item-base`.
+ * Calling `focus()` on the host focuses the inner element. `aria-label`,
+ * `aria-current` and `aria-expanded` set on the host are also set on the inner
+ * element, so they are announced when it has focus. For a non-interactive row,
+ * use `ha-list-item-base`.
  *
  * Only the headline and supporting text are rendered inside the `<a>` or
  * `<button>`, and its hit area is stretched over the whole row. The `start`
@@ -52,6 +54,16 @@ export class HaListItemButton extends HaListItemBase {
   @property({ type: String }) public rel?: string;
 
   @property({ type: String }) public download?: string;
+
+  // ARIA set on the row also goes on the inner control, which takes focus
+  @property({ type: String, attribute: "aria-label", reflect: false })
+  public override ariaLabel: string | null = null;
+
+  @property({ type: String, attribute: "aria-current", reflect: false })
+  public override ariaCurrent: string | null = null;
+
+  @property({ type: String, attribute: "aria-expanded", reflect: false })
+  public override ariaExpanded: string | null = null;
 
   @query("#item") private _item?: HTMLElement;
 
@@ -122,6 +134,9 @@ export class HaListItemButton extends HaListItemBase {
         tabindex=${this._rovingTabIndex ?? -1}
         ha-list-item-control
         aria-disabled=${this.disabled ? "true" : "false"}
+        aria-label=${ifDefined(this.ariaLabel ?? undefined)}
+        aria-current=${ifDefined(this.ariaCurrent ?? undefined)}
+        aria-expanded=${ifDefined(this.ariaExpanded ?? undefined)}
       >
         ${content}
       </a>`;
@@ -134,6 +149,9 @@ export class HaListItemButton extends HaListItemBase {
       ?disabled=${this.disabled}
       tabindex=${this._rovingTabIndex ?? -1}
       ha-list-item-control
+      aria-label=${ifDefined(this.ariaLabel ?? undefined)}
+      aria-current=${ifDefined(this.ariaCurrent ?? undefined)}
+      aria-expanded=${ifDefined(this.ariaExpanded ?? undefined)}
     >
       ${content}
     </button>`;
