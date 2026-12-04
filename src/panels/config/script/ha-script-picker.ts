@@ -1082,7 +1082,7 @@ ${rejected
           this.hass,
           script.entity_id
         );
-        showScriptEditor(response.config);
+        showScriptEditor({ ...response.config, alias: undefined });
         return;
       }
       await showAlertDialog(this, {
