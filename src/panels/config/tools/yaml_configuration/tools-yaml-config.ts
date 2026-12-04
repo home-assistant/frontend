@@ -294,6 +294,11 @@ export class ToolsYamlConfig extends LitElement {
           margin: 0;
         }
 
+        ha-alert + ha-alert {
+          display: block;
+          margin-top: var(--ha-space-2);
+        }
+
         .content {
           padding: var(--ha-space-7) var(--ha-content-gutter) var(--ha-space-4);
           max-width: var(--ha-content-width-narrow);
