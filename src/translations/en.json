@@ -12059,13 +12059,57 @@
                 "displayed_elements_options": {
                   "icon": "[%key:ui::panel::lovelace::editor::badge::entity::displayed_elements_options::icon%]",
                   "state": "[%key:ui::panel::lovelace::editor::badge::entity::displayed_elements_options::state%]"
+                },
+                "sections": {
+                  "content": {
+                    "name": "[%key:ui::panel::lovelace::editor::card::generic::content%]"
+                  },
+                  "interactions": {
+                    "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                  }
+                },
+                "data": {
+                  "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
+                  "icon": "[%key:ui::panel::lovelace::editor::card::generic::icon%]",
+                  "color": "[%key:ui::panel::lovelace::editor::card::tile::color%]",
+                  "displayed_elements": "[%key:ui::panel::lovelace::editor::badge::entity::displayed_elements%]",
+                  "state_content": "[%key:ui::panel::lovelace::editor::card::heading::entity_config::state_content%]",
+                  "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
+                  "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
+                  "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]"
+                },
+                "data_description": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::heading::entity_config::name_helper%]",
+                  "color": "[%key:ui::panel::lovelace::editor::card::tile::color_helper%]"
+                },
+                "selector": {
+                  "displayed_elements": {
+                    "options": {
+                      "state": "[%key:ui::panel::lovelace::editor::badge::entity::displayed_elements_options::state%]",
+                      "icon": "[%key:ui::panel::lovelace::editor::badge::entity::displayed_elements_options::icon%]"
+                    }
+                  }
                 }
               },
               "button_config": {
                 "text": "Text",
                 "color": "Color",
                 "visibility": "Visibility",
-                "visibility_explanation": "The button will be shown when ALL conditions below are fulfilled. If no conditions are set, the button will always be shown."
+                "visibility_explanation": "The button will be shown when ALL conditions below are fulfilled. If no conditions are set, the button will always be shown.",
+                "sections": {
+                  "interactions": {
+                    "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                  }
+                },
+                "data": {
+                  "text": "[%key:ui::panel::lovelace::editor::card::heading::button_config::text%]",
+                  "icon": "[%key:ui::panel::lovelace::editor::card::generic::icon%]",
+                  "color": "[%key:ui::panel::lovelace::editor::card::heading::button_config::color%]",
+                  "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
+                  "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
+                  "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]"
+                }
               },
               "default_heading": "Kitchen"
             },
@@ -12475,7 +12519,23 @@
             },
             "shortcut": {
               "name": "Shortcut",
-              "description": "A badge that triggers navigating to a page, opening a URL, or performing an action."
+              "description": "A badge that triggers navigating to a page, opening a URL, or performing an action.",
+              "sections": {
+                "content": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::content%]"
+                },
+                "additional_interactions": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::shortcut::additional_interactions%]"
+                }
+              },
+              "data": {
+                "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
+                "text": "[%key:ui::panel::lovelace::editor::card::shortcut::text%]",
+                "icon": "[%key:ui::panel::lovelace::editor::card::generic::icon%]",
+                "color": "[%key:ui::panel::lovelace::editor::card::tile::color%]",
+                "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
+                "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]"
+              }
             },
             "generic": {
               "manual": "Manual",
