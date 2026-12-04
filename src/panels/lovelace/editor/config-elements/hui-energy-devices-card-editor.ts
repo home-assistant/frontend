@@ -25,6 +25,7 @@ import type {
   GasDevicesDetailGraphCardConfig,
 } from "../../cards/types";
 import type { LovelaceCardEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
 import {
   collectionKeyFromFormData,
@@ -49,7 +50,45 @@ const cardConfigStruct = assign(
   })
 );
 
-const chartModeOpts = ["bar", "pie"] as const;
+const SCHEMA = [
+  { name: "title", selector: { text: {} } },
+  {
+    name: "",
+    type: "grid",
+    schema: [
+      {
+        name: "modes",
+        required: false,
+        visible: { field: "type", value: "energy-devices-graph" },
+        selector: {
+          select: {
+            multiple: true,
+            mode: "list",
+            translation_key: "modes",
+            options: ["bar", "pie"],
+          },
+        },
+      },
+      {
+        name: "hide_compound_stats",
+        required: false,
+        visible: { field: "type", value: "energy-devices-graph" },
+        selector: { boolean: {} },
+      },
+      {
+        name: "expand_legend",
+        required: false,
+        selector: { boolean: {} },
+      },
+      {
+        name: "max_devices",
+        required: false,
+        selector: { number: { min: 1, mode: "box" } },
+      },
+      energyCollectionKeySchema,
+    ],
+  },
+] as const satisfies readonly HaFormSchema[];
 
 type EnergyDevicesCardConfig =
   | EnergyCardConfig
@@ -71,67 +110,28 @@ export class HuiEnergyDevicesCardEditor
     this._config = config;
   }
 
-  private _schema = memoizeOne((localize: LocalizeFunc) => {
-    const schema: HaFormSchema[] = [
-      { name: "title", selector: { text: {} } },
-      {
-        name: "",
-        type: "grid",
-        schema: [
-          {
-            name: "modes",
-            required: false,
-            visible: { field: "type", value: "energy-devices-graph" },
-            selector: {
-              select: {
-                multiple: true,
-                mode: "list",
-                options: chartModeOpts.map((mode) => ({
-                  value: mode,
-                  label: localize(
-                    `ui.panel.lovelace.editor.card.energy-devices-graph.mode_options.${mode}`
-                  ),
-                })),
-              },
-            },
-          },
-          {
-            name: "hide_compound_stats",
-            required: false,
-            visible: { field: "type", value: "energy-devices-graph" },
-            selector: { boolean: {} },
-          },
-          {
-            name: "expand_legend",
-            required: false,
-            selector: { boolean: {} },
-          },
-          {
-            name: "max_devices",
-            required: false,
-            selector: { number: { min: 1, mode: "box" } },
-          },
-          energyCollectionKeySchema,
-        ],
-      },
-    ];
-    return schema;
-  });
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(
+      localize,
+      "ui.panel.lovelace.editor.card.energy-devices-graph"
+    )
+  );
 
   protected render() {
     if (!this._config) {
       return nothing;
     }
 
-    const schema = this._schema(this._localize);
+    const translations = this._translations(this._localize);
 
     const data = collectionKeyToFormData(this._config);
 
     return html` <ha-form
       .data=${data}
-      .schema=${schema}
-      .computeLabel=${this._computeLabelCallback}
-      .computeHelper=${this._computeHelperCallback}
+      .schema=${SCHEMA}
+      .computeLabel=${translations.computeLabel}
+      .computeHelper=${translations.computeHelper}
+      .localizeValue=${translations.localizeValue}
       @value-changed=${this._valueChanged}
     ></ha-form>`;
   }
@@ -141,32 +141,6 @@ export class HuiEnergyDevicesCardEditor
       config: collectionKeyFromFormData(ev.detail.value),
     });
   }
-
-  private _computeHelperCallback = (schema) => {
-    switch (schema.name) {
-      case "collection_key":
-        return this._localize(
-          `ui.panel.lovelace.editor.card.generic.collection_key_description`
-        );
-      default:
-        return undefined;
-    }
-  };
-
-  private _computeLabelCallback = (schema) => {
-    switch (schema.name) {
-      case "modes":
-      case "max_devices":
-      case "hide_compound_stats":
-        return this._localize(
-          `ui.panel.lovelace.editor.card.energy-devices-graph.${schema.name}`
-        );
-      default:
-        return this._localize(
-          `ui.panel.lovelace.editor.card.generic.${schema.name}`
-        );
-    }
-  };
 }
 
 declare global {

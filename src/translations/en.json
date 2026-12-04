@@ -11759,33 +11759,112 @@
                 "right": "Right",
                 "left": "Left",
                 "center": "Center"
+              },
+              "data": {
+                "vertical_opening_direction": "[%key:ui::panel::lovelace::editor::card::energy-date-selection::vertical_opening_direction%]",
+                "opening_direction": "[%key:ui::panel::lovelace::editor::card::energy-date-selection::opening_direction%]",
+                "disable_compare": "[%key:ui::panel::lovelace::editor::card::energy-date-selection::disable_compare%]",
+                "show_combine_sources": "[%key:ui::panel::lovelace::editor::card::energy-date-selection::show_combine_sources%]",
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key%]"
+              },
+              "data_description": {
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key_description%]"
+              },
+              "selector": {
+                "vertical_opening_direction": {
+                  "options": {
+                    "auto": "[%key:ui::panel::lovelace::editor::card::energy-date-selection::vertical_opening_directions::auto%]",
+                    "up": "[%key:ui::panel::lovelace::editor::card::energy-date-selection::vertical_opening_directions::up%]",
+                    "down": "[%key:ui::panel::lovelace::editor::card::energy-date-selection::vertical_opening_directions::down%]"
+                  }
+                },
+                "opening_direction": {
+                  "options": {
+                    "auto": "[%key:ui::panel::lovelace::editor::card::energy-date-selection::opening_directions::auto%]",
+                    "right": "[%key:ui::panel::lovelace::editor::card::energy-date-selection::opening_directions::right%]",
+                    "left": "[%key:ui::panel::lovelace::editor::card::energy-date-selection::opening_directions::left%]",
+                    "center": "[%key:ui::panel::lovelace::editor::card::energy-date-selection::opening_directions::center%]"
+                  }
+                }
               }
             },
             "energy-distribution": {
               "name": "Energy distribution",
               "description": "This card shows how the energy flowed between energy sources and the home.",
-              "link_dashboard": "Link to energy dashboard"
+              "link_dashboard": "Link to energy dashboard",
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "link_dashboard": "[%key:ui::panel::lovelace::editor::card::energy-distribution::link_dashboard%]",
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key%]"
+              },
+              "data_description": {
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key_description%]"
+              }
             },
             "energy-usage-graph": {
               "name": "Energy usage graph",
-              "description": "This card shows the amount of energy your house has consumed, and from what source this energy came."
+              "description": "This card shows the amount of energy your house has consumed, and from what source this energy came.",
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "show_legend": "[%key:ui::panel::lovelace::editor::card::power-sources-graph::show_legend%]",
+                "expand_legend": "[%key:ui::panel::lovelace::editor::card::generic::expand_legend%]",
+                "combine_sources": "[%key:ui::panel::lovelace::editor::card::generic::combine_sources%]",
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key%]"
+              },
+              "data_description": {
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key_description%]"
+              }
             },
             "energy-solar-graph": {
               "name": "Solar production graph",
-              "description": "This card shows the amount of energy your solar panels have produced."
+              "description": "This card shows the amount of energy your solar panels have produced.",
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "combine_sources": "[%key:ui::panel::lovelace::editor::card::generic::combine_sources%]",
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key%]"
+              },
+              "data_description": {
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key_description%]"
+              }
             },
             "energy-gas-graph": {
               "name": "Gas consumption graph",
-              "description": "This card shows the amount of gas consumed per source."
+              "description": "This card shows the amount of gas consumed per source.",
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "combine_sources": "[%key:ui::panel::lovelace::editor::card::generic::combine_sources%]",
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key%]"
+              },
+              "data_description": {
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key_description%]"
+              }
             },
             "energy-water-graph": {
               "name": "Water consumption graph",
-              "description": "This card shows the amount of water consumed per source."
+              "description": "This card shows the amount of water consumed per source.",
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "combine_sources": "[%key:ui::panel::lovelace::editor::card::generic::combine_sources%]",
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key%]"
+              },
+              "data_description": {
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key_description%]"
+              }
             },
             "power-sources-graph": {
               "name": "Power profile graph",
               "description": "This card shows historical power data.",
-              "show_legend": "Show legend"
+              "show_legend": "Show legend",
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "show_legend": "[%key:ui::panel::lovelace::editor::card::power-sources-graph::show_legend%]",
+                "expand_legend": "[%key:ui::panel::lovelace::editor::card::generic::expand_legend%]",
+                "combine_sources": "[%key:ui::panel::lovelace::editor::card::generic::combine_sources%]",
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key%]"
+              },
+              "data_description": {
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key_description%]"
+              }
             },
             "energy-devices-graph": {
               "name": "Device energy graph",
@@ -11796,6 +11875,25 @@
               "mode_options": {
                 "bar": "Bar",
                 "pie": "Pie"
+              },
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "modes": "[%key:ui::panel::lovelace::editor::card::energy-devices-graph::modes%]",
+                "hide_compound_stats": "[%key:ui::panel::lovelace::editor::card::energy-devices-graph::hide_compound_stats%]",
+                "expand_legend": "[%key:ui::panel::lovelace::editor::card::generic::expand_legend%]",
+                "max_devices": "[%key:ui::panel::lovelace::editor::card::energy-devices-graph::max_devices%]",
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key%]"
+              },
+              "data_description": {
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key_description%]"
+              },
+              "selector": {
+                "modes": {
+                  "options": {
+                    "bar": "[%key:ui::panel::lovelace::editor::card::energy-devices-graph::mode_options::bar%]",
+                    "pie": "[%key:ui::panel::lovelace::editor::card::energy-devices-graph::mode_options::pie%]"
+                  }
+                }
               }
             },
             "energy-sources-table": {
@@ -11810,11 +11908,39 @@
                 "gas": "Gas",
                 "water": "Water",
                 "home": "Home"
+              },
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "types": "[%key:ui::panel::lovelace::editor::card::energy-sources-table::types%]",
+                "show_only_totals": "[%key:ui::panel::lovelace::editor::card::energy-sources-table::show_only_totals%]",
+                "combine_sources": "[%key:ui::panel::lovelace::editor::card::generic::combine_sources%]",
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key%]"
+              },
+              "data_description": {
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key_description%]"
+              },
+              "selector": {
+                "types": {
+                  "options": {
+                    "grid": "[%key:ui::panel::lovelace::editor::card::energy-sources-table::type_options::grid%]",
+                    "solar": "[%key:ui::panel::lovelace::editor::card::energy-sources-table::type_options::solar%]",
+                    "battery": "[%key:ui::panel::lovelace::editor::card::energy-sources-table::type_options::battery%]",
+                    "home": "[%key:ui::panel::lovelace::editor::card::energy-sources-table::type_options::home%]",
+                    "gas": "[%key:ui::panel::lovelace::editor::card::energy-sources-table::type_options::gas%]",
+                    "water": "[%key:ui::panel::lovelace::editor::card::energy-sources-table::type_options::water%]"
+                  }
+                }
               }
             },
             "energy-compare": {
               "name": "Energy compare alert",
-              "description": "This card shows which date ranges are being compared. It is hidden if comparison is disabled."
+              "description": "This card shows which date ranges are being compared. It is hidden if comparison is disabled.",
+              "data": {
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key%]"
+              },
+              "data_description": {
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key_description%]"
+              }
             },
             "energy-devices-detail-graph": {
               "name": "Device energy detail graph",
@@ -11833,6 +11959,29 @@
                 "auto": "Automatic",
                 "vertical": "Vertical",
                 "horizontal": "Horizontal"
+              },
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "layout": "[%key:ui::panel::lovelace::editor::card::energy-sankey::layout%]",
+                "group_by_floor": "[%key:ui::panel::lovelace::editor::card::energy-sankey::group_by_floor%]",
+                "group_by_area": "[%key:ui::panel::lovelace::editor::card::energy-sankey::group_by_area%]",
+                "show_values": "[%key:ui::panel::lovelace::editor::card::energy-sankey::show_values%]",
+                "combine_sources": "[%key:ui::panel::lovelace::editor::card::generic::combine_sources%]",
+                "max_devices": "[%key:ui::panel::lovelace::editor::card::energy-sankey::max_devices%]",
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key%]"
+              },
+              "data_description": {
+                "max_devices": "[%key:ui::panel::lovelace::editor::card::energy-sankey::max_devices_description%]",
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key_description%]"
+              },
+              "selector": {
+                "layout": {
+                  "options": {
+                    "auto": "[%key:ui::panel::lovelace::editor::card::energy-sankey::layout_directions::auto%]",
+                    "vertical": "[%key:ui::panel::lovelace::editor::card::energy-sankey::layout_directions::vertical%]",
+                    "horizontal": "[%key:ui::panel::lovelace::editor::card::energy-sankey::layout_directions::horizontal%]"
+                  }
+                }
               }
             },
             "power-sankey": {
@@ -11861,23 +12010,58 @@
             },
             "energy-solar-consumed-gauge": {
               "name": "Solar consumed gauge",
-              "description": "This card shows how much of the solar energy was used by your home and was not exported to the grid."
+              "description": "This card shows how much of the solar energy was used by your home and was not exported to the grid.",
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key%]"
+              },
+              "data_description": {
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key_description%]"
+              }
             },
             "energy-self-sufficiency-gauge": {
               "name": "Self-sufficiency gauge",
-              "description": "This card shows how self-sufficient from the grid your home is."
+              "description": "This card shows how self-sufficient from the grid your home is.",
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key%]"
+              },
+              "data_description": {
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key_description%]"
+              }
             },
             "energy-grid-balance": {
               "name": "Grid energy balance",
-              "description": "This card shows the balance between imported and exported grid energy."
+              "description": "This card shows the balance between imported and exported grid energy.",
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key%]"
+              },
+              "data_description": {
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key_description%]"
+              }
             },
             "energy-grid-neutrality-gauge": {
               "name": "Grid neutrality gauge",
-              "description": "This card shows your energy dependency on the grid."
+              "description": "This card shows your energy dependency on the grid.",
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key%]"
+              },
+              "data_description": {
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key_description%]"
+              }
             },
             "energy-carbon-consumed-gauge": {
               "name": "Carbon consumed gauge",
-              "description": "This card shows how much of the energy consumed by your home was generated using non-fossil fuels."
+              "description": "This card shows how much of the energy consumed by your home was generated using non-fossil fuels.",
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key%]"
+              },
+              "data_description": {
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key_description%]"
+              }
             },
             "statistics-graph": {
               "name": "Statistics graph",
@@ -11947,7 +12131,11 @@
             },
             "distribution": {
               "name": "Distribution",
-              "description": "This card displays multiple numerical entities as a proportional chart with an interactive legend."
+              "description": "This card displays multiple numerical entities as a proportional chart with an interactive legend.",
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "expand_legend": "[%key:ui::panel::lovelace::editor::card::generic::expand_legend%]"
+              }
             },
             "humidifier": {
               "name": "Humidifier",
