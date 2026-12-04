@@ -11565,7 +11565,63 @@
                 "picture": "Area picture",
                 "camera": "Camera feed"
               },
-              "image_tap_action": "Image tap behavior"
+              "image_tap_action": "Image tap behavior",
+              "sections": {
+                "content": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::content%]"
+                },
+                "interactions": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                }
+              },
+              "data": {
+                "area": "[%key:ui::panel::lovelace::editor::card::area::name%]",
+                "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
+                "color": "[%key:ui::panel::lovelace::editor::card::tile::color%]",
+                "display_type": "[%key:ui::panel::lovelace::editor::card::area::display_type%]",
+                "content_layout": "[%key:ui::panel::lovelace::editor::card::tile::content_layout%]",
+                "camera_view": "[%key:ui::panel::lovelace::editor::card::generic::camera_view%]",
+                "alert_classes": "[%key:ui::panel::lovelace::editor::card::area::alert_classes%]",
+                "sensor_classes": "[%key:ui::panel::lovelace::editor::card::area::sensor_classes%]",
+                "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
+                "image_tap_action": "[%key:ui::panel::lovelace::editor::card::area::image_tap_action%]",
+                "features_position": "[%key:ui::panel::lovelace::editor::card::tile::features_position%]"
+              },
+              "data_description": {
+                "alert_classes": "[%key:ui::panel::lovelace::editor::card::area::alert_classes_helper%]"
+              },
+              "selector": {
+                "display_type": {
+                  "options": {
+                    "compact": "[%key:ui::panel::lovelace::editor::card::area::display_type_options::compact%]",
+                    "icon": "[%key:ui::panel::lovelace::editor::card::area::display_type_options::icon%]",
+                    "picture": "[%key:ui::panel::lovelace::editor::card::area::display_type_options::picture%]",
+                    "camera": "[%key:ui::panel::lovelace::editor::card::area::display_type_options::camera%]"
+                  }
+                },
+                "content_layout": {
+                  "options": {
+                    "horizontal": "[%key:ui::panel::lovelace::editor::card::tile::content_layout_options::horizontal%]",
+                    "vertical": "[%key:ui::panel::lovelace::editor::card::tile::content_layout_options::vertical%]"
+                  }
+                },
+                "camera_view": {
+                  "options": {
+                    "auto": "[%key:ui::panel::lovelace::editor::card::generic::camera_view_options::auto%]",
+                    "live": "[%key:ui::panel::lovelace::editor::card::generic::camera_view_options::live%]"
+                  }
+                },
+                "features_position": {
+                  "options": {
+                    "bottom": "[%key:ui::panel::lovelace::editor::card::tile::features_position_options::bottom%]",
+                    "inline": "[%key:ui::panel::lovelace::editor::card::tile::features_position_options::inline%]"
+                  },
+                  "options_description": {
+                    "bottom": "[%key:ui::panel::lovelace::editor::card::tile::features_position_options::bottom_description%]",
+                    "inline": "[%key:ui::panel::lovelace::editor::card::tile::features_position_options::inline_description%]"
+                  }
+                }
+              }
             },
             "calendar": {
               "name": "Calendar",
