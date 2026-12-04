@@ -19,10 +19,7 @@ import { computeDomain } from "../../../../common/entity/compute_domain";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-expansion-panel";
 import "../../../../components/ha-form/ha-form";
-import type {
-  HaFormSchema,
-  SchemaUnion,
-} from "../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import "../../../../components/ha-svg-icon";
 import type { HomeAssistant } from "../../../../types";
 import type {
@@ -31,6 +28,7 @@ import type {
 } from "../../card-features/types";
 import type { ThermostatCardConfig } from "../../cards/types";
 import type { LovelaceCardEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
 import { entityNameStruct } from "../structs/entity-name-struct";
 import type { EditDetailElementEvent, EditSubElementEvent } from "../types";
@@ -114,6 +112,10 @@ export class HuiThermostatCardEditor
       ] as const satisfies readonly HaFormSchema[]
   );
 
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(localize, "ui.panel.lovelace.editor.card.thermostat")
+  );
+
   protected render() {
     if (!this._config) {
       return nothing;
@@ -122,12 +124,15 @@ export class HuiThermostatCardEditor
     const entityId = this._config.entity;
     const domain = computeDomain(entityId);
     const featureContext = this._featureContext(entityId);
+    const translations = this._translations(this._localize);
 
     return html`
       <ha-form
         .data=${this._config}
         .schema=${this._schema(domain)}
-        .computeLabel=${this._computeLabelCallback}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
       <ha-expansion-panel outlined>
@@ -197,20 +202,6 @@ export class HuiThermostatCardEditor
       config: config,
     });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    if (schema.name === "show_current_as_primary") {
-      return this._localize(
-        "ui.panel.lovelace.editor.card.thermostat.show_current_as_primary"
-      );
-    }
-
-    return this._localize(
-      `ui.panel.lovelace.editor.card.generic.${schema.name}`
-    );
-  };
 
   static get styles() {
     return [
