@@ -142,6 +142,25 @@ const statisticsTableParams = {
   group: "string?",
 } satisfies Redirect["params"];
 
+// The States tool reads these from the link
+const toolsStateParams = {
+  search: "string?",
+  mode: "string?",
+  entity_id: "string?",
+  device_id: "string?",
+  area_id: "string?",
+  floor_id: "string?",
+  label_id: "string?",
+  entity_type: "string?",
+  integration: "string?",
+  entity_filter: "string?",
+  state_filter: "string?",
+  device_filter: "string?",
+  area_filter: "string?",
+  attribute_filter: "string?",
+  open: "string?",
+} satisfies Redirect["params"];
+
 // The application credentials table reads these from the link
 const applicationCredentialsTableParams = {
   search: "string?",
@@ -212,6 +231,7 @@ export const getMyRedirects = (): Redirects => ({
   },
   tools_states: {
     redirect: "/config/tools/state",
+    params: toolsStateParams,
   },
   tools_action_history: {
     component: "logbook",
@@ -247,6 +267,7 @@ export const getMyRedirects = (): Redirects => ({
   },
   developer_states: {
     redirect: "/config/tools/state",
+    params: toolsStateParams,
   },
   developer_services: {
     redirect: "/config/tools/action",
