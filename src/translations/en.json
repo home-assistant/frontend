@@ -11986,6 +11986,24 @@
                 "entity": "Entity",
                 "device": "Device ▸ Entity",
                 "area": "Area ▸ Device ▸ Entity"
+              },
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "theme": "[%key:ui::panel::lovelace::editor::card::generic::theme%]",
+                "hours_to_show": "[%key:ui::panel::lovelace::editor::card::generic::hours_to_show%]",
+                "name_detail": "[%key:ui::panel::lovelace::editor::card::logbook::name_detail%]",
+                "state_filter": "[%key:ui::panel::lovelace::editor::card::logbook::state_filter%]"
+              },
+              "selector": {
+                "name_detail": {
+                  "options": {
+                    "auto": "[%key:ui::panel::lovelace::editor::card::logbook::name_detail_options::auto%]",
+                    "none": "[%key:ui::panel::lovelace::editor::card::logbook::name_detail_options::none%]",
+                    "entity": "[%key:ui::panel::lovelace::editor::card::logbook::name_detail_options::entity%]",
+                    "device": "[%key:ui::panel::lovelace::editor::card::logbook::name_detail_options::device%]",
+                    "area": "[%key:ui::panel::lovelace::editor::card::logbook::name_detail_options::area%]"
+                  }
+                }
               }
             },
             "history-graph": {
@@ -12790,7 +12808,55 @@
               },
               "conditions": "Entity visibility conditions",
               "conditions_helper": "Each selected entity will be shown when all conditions below are met. If no conditions are set, entities are always shown.",
-              "description": "This card allows you to display entities on a map."
+              "description": "This card allows you to display entities on a map.",
+              "sections": {
+                "appearance": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::map::appearance%]"
+                }
+              },
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "aspect_ratio": "[%key:ui::panel::lovelace::editor::card::generic::aspect_ratio%]",
+                "default_zoom": "[%key:ui::panel::lovelace::editor::card::map::default_zoom%]",
+                "theme_mode": "[%key:ui::panel::lovelace::editor::card::map::theme_mode%]",
+                "map_style": "[%key:ui::panel::lovelace::editor::card::map::map_style%]",
+                "hours_to_show": "[%key:ui::panel::lovelace::editor::card::generic::hours_to_show%]",
+                "scale_ruler": "[%key:ui::panel::lovelace::editor::card::map::scale_ruler%]",
+                "auto_fit": "[%key:ui::panel::lovelace::editor::card::map::auto_fit%]",
+                "fit_zones": "[%key:ui::panel::lovelace::editor::card::map::fit_zones%]",
+                "show_zone_radius": "[%key:ui::panel::lovelace::editor::card::map::show_zone_radius%]",
+                "cluster": "[%key:ui::panel::lovelace::editor::card::map::cluster%]",
+                "show_all": "[%key:ui::panel::lovelace::editor::card::map::show_all%]"
+              },
+              "data_description": {
+                "map_style": "[%key:ui::panel::lovelace::editor::card::map::map_style_helper%]",
+                "scale_ruler": "[%key:ui::panel::lovelace::editor::card::map::scale_ruler_helper%]",
+                "auto_fit": "[%key:ui::panel::lovelace::editor::card::map::auto_fit_helper%]",
+                "fit_zones": "[%key:ui::panel::lovelace::editor::card::map::fit_zones_helper%]",
+                "show_zone_radius": "[%key:ui::panel::lovelace::editor::card::map::show_zone_radius_helper%]",
+                "cluster": "[%key:ui::panel::lovelace::editor::card::map::cluster_helper%]",
+                "show_all": "[%key:ui::panel::lovelace::editor::card::map::show_all_helper%]"
+              },
+              "selector": {
+                "theme_mode": {
+                  "options": {
+                    "auto": "[%key:ui::panel::lovelace::editor::card::map::theme_modes::auto%]",
+                    "light": "[%key:ui::panel::lovelace::editor::card::map::theme_modes::light%]",
+                    "dark": "[%key:ui::panel::lovelace::editor::card::map::theme_modes::dark%]"
+                  }
+                },
+                "map_style": {
+                  "options": {
+                    "default": "[%key:ui::panel::lovelace::editor::card::map::map_styles::default%]",
+                    "neon": "[%key:ui::panel::lovelace::editor::card::map::map_styles::neon%]",
+                    "colorful": "[%key:ui::panel::lovelace::editor::card::map::map_styles::colorful%]",
+                    "natural": "[%key:ui::panel::lovelace::editor::card::map::map_styles::natural%]",
+                    "muted": "[%key:ui::panel::lovelace::editor::card::map::map_styles::muted%]",
+                    "gray": "[%key:ui::panel::lovelace::editor::card::map::map_styles::gray%]",
+                    "toner": "[%key:ui::panel::lovelace::editor::card::map::map_styles::toner%]"
+                  }
+                }
+              }
             },
             "markdown": {
               "name": "Markdown",
@@ -13052,7 +13118,21 @@
             "picture": {
               "name": "Picture",
               "description": "This card allows you to set an image to use for navigation to various paths in your interface or to perform an action.",
-              "content_id_helper": "Enter a media_source id or a URL for the image to be displayed."
+              "content_id_helper": "Enter a media_source id or a URL for the image to be displayed.",
+              "sections": {
+                "interactions": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                }
+              },
+              "data": {
+                "image": "[%key:ui::panel::lovelace::editor::card::generic::image%]",
+                "image_entity": "[%key:ui::panel::lovelace::editor::card::generic::image_entity%]",
+                "alt_text": "[%key:ui::panel::lovelace::editor::card::generic::alt_text%]",
+                "theme": "[%key:ui::panel::lovelace::editor::card::generic::theme%]",
+                "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
+                "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
+                "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]"
+              }
             },
             "picture-elements": {
               "name": "Picture elements",
@@ -13102,12 +13182,85 @@
             },
             "picture-entity": {
               "name": "Picture entity",
-              "description": "This card displays an entity in the form of an image. Instead of images from URL, it can also show the picture of camera entities."
+              "description": "This card displays an entity in the form of an image. Instead of images from URL, it can also show the picture of camera entities.",
+              "sections": {
+                "interactions": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                }
+              },
+              "data": {
+                "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
+                "show_entity_picture": "[%key:ui::panel::lovelace::editor::card::generic::show_entity_picture%]",
+                "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
+                "image": "[%key:ui::panel::lovelace::editor::card::generic::image%]",
+                "camera_image": "[%key:ui::panel::lovelace::editor::card::generic::camera_image%]",
+                "camera_view": "[%key:ui::panel::lovelace::editor::card::generic::camera_view%]",
+                "fit_mode": "[%key:ui::panel::lovelace::editor::card::generic::fit_mode%]",
+                "aspect_ratio": "[%key:ui::panel::lovelace::editor::card::generic::aspect_ratio%]",
+                "show_name": "[%key:ui::panel::lovelace::editor::card::generic::show_name%]",
+                "show_state": "[%key:ui::panel::lovelace::editor::card::generic::show_state%]",
+                "theme": "[%key:ui::panel::lovelace::editor::card::generic::theme%]",
+                "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
+                "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
+                "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]"
+              },
+              "data_description": {
+                "show_entity_picture": "[%key:ui::panel::lovelace::editor::card::generic::show_entity_picture_helper%]"
+              },
+              "selector": {
+                "camera_view": {
+                  "options": {
+                    "auto": "[%key:ui::panel::lovelace::editor::card::generic::camera_view_options::auto%]",
+                    "live": "[%key:ui::panel::lovelace::editor::card::generic::camera_view_options::live%]"
+                  }
+                },
+                "fit_mode": {
+                  "options": {
+                    "cover": "[%key:ui::panel::lovelace::editor::card::generic::fit_mode_options::cover%]",
+                    "contain": "[%key:ui::panel::lovelace::editor::card::generic::fit_mode_options::contain%]",
+                    "fill": "[%key:ui::panel::lovelace::editor::card::generic::fit_mode_options::fill%]"
+                  }
+                }
+              }
             },
             "picture-glance": {
               "name": "Picture glance",
               "description": "This card allows you to set an image to use for navigation to various paths in your interface or to perform an action.",
-              "state_entity": "State entity"
+              "state_entity": "State entity",
+              "sections": {
+                "interactions": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                }
+              },
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "image": "[%key:ui::panel::lovelace::editor::card::generic::image%]",
+                "image_entity": "[%key:ui::panel::lovelace::editor::card::generic::image_entity%]",
+                "camera_image": "[%key:ui::panel::lovelace::editor::card::generic::camera_image%]",
+                "camera_view": "[%key:ui::panel::lovelace::editor::card::generic::camera_view%]",
+                "fit_mode": "[%key:ui::panel::lovelace::editor::card::generic::fit_mode%]",
+                "aspect_ratio": "[%key:ui::panel::lovelace::editor::card::generic::aspect_ratio%]",
+                "entity": "[%key:ui::panel::lovelace::editor::card::picture-glance::state_entity%]",
+                "theme": "[%key:ui::panel::lovelace::editor::card::generic::theme%]",
+                "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
+                "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
+                "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]"
+              },
+              "selector": {
+                "camera_view": {
+                  "options": {
+                    "auto": "[%key:ui::panel::lovelace::editor::card::generic::camera_view_options::auto%]",
+                    "live": "[%key:ui::panel::lovelace::editor::card::generic::camera_view_options::live%]"
+                  }
+                },
+                "fit_mode": {
+                  "options": {
+                    "cover": "[%key:ui::panel::lovelace::editor::card::generic::fit_mode_options::cover%]",
+                    "contain": "[%key:ui::panel::lovelace::editor::card::generic::fit_mode_options::contain%]",
+                    "fill": "[%key:ui::panel::lovelace::editor::card::generic::fit_mode_options::fill%]"
+                  }
+                }
+              }
             },
             "plant-status": {
               "name": "Plant status",

@@ -30,10 +30,7 @@ import { getEntityLocation } from "../../../../common/entity/get_entity_location
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import { orderProperties } from "../../../../common/util/order-properties";
 import "../../../../components/ha-form/ha-form";
-import type {
-  HaFormSchema,
-  SchemaUnion,
-} from "../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import "../../../../components/ha-selector/ha-selector-select";
 import "../../../../components/ha-switch";
 import {
@@ -56,6 +53,7 @@ import type { ConditionsEntityContext } from "../conditions/context";
 import { conditionsEntityContext } from "../conditions/context";
 import "../conditions/ha-card-conditions-editor";
 import "../hui-sub-element-editor";
+import { editorTranslations } from "../editor-translations";
 import { processEditorEntities } from "../process-editor-entities";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
 import type {
@@ -124,6 +122,62 @@ const cardConfigStruct = assign(
   })
 );
 
+const SCHEMA = [
+  { name: "title", selector: { text: {} } },
+  {
+    name: "appearance",
+    type: "expandable",
+    flatten: true,
+    iconPath: mdiPalette,
+    schema: [
+      {
+        name: "",
+        type: "grid",
+        schema: [
+          { name: "aspect_ratio", selector: { text: {} } },
+          {
+            name: "default_zoom",
+            default: DEFAULT_ZOOM,
+            selector: { number: { mode: "box", min: 0 } },
+          },
+          {
+            name: "theme_mode",
+            selector: {
+              select: {
+                mode: "dropdown",
+                translation_key: "theme_mode",
+                options: [...THEME_MODES],
+              },
+            },
+          },
+          {
+            name: "map_style",
+            default: DEFAULT_MAP_STYLE,
+            selector: {
+              select: {
+                mode: "dropdown",
+                translation_key: "map_style",
+                options: [...MAP_STYLES],
+              },
+            },
+          },
+          {
+            name: "hours_to_show",
+            default: DEFAULT_HOURS_TO_SHOW,
+            selector: { number: { mode: "box", min: 0 } },
+          },
+          { name: "scale_ruler", selector: { boolean: {} } },
+          { name: "auto_fit", selector: { boolean: {} } },
+          { name: "fit_zones", selector: { boolean: {} } },
+          { name: "show_zone_radius", selector: { boolean: {} } },
+          { name: "cluster", default: true, selector: { boolean: {} } },
+        ],
+      },
+    ],
+  },
+  { name: "show_all", selector: { boolean: {} } },
+] as const satisfies readonly HaFormSchema[];
+
 @customElement("hui-map-card-editor")
 export class HuiMapCardEditor extends LitElement implements LovelaceCardEditor {
   @property({ attribute: false }) public hass?: HomeAssistant;
@@ -157,74 +211,8 @@ export class HuiMapCardEditor extends LitElement implements LovelaceCardEditor {
     initialValue: { mode: "filter", entityIds: [] } as ConditionsEntityContext,
   });
 
-  private _schema = memoizeOne(
-    (localize: LocalizeFunc) =>
-      [
-        { name: "title", selector: { text: {} } },
-        {
-          name: "",
-          type: "expandable",
-          iconPath: mdiPalette,
-          title: localize(`ui.panel.lovelace.editor.card.map.appearance`),
-          schema: [
-            {
-              name: "",
-              type: "grid",
-              schema: [
-                { name: "aspect_ratio", selector: { text: {} } },
-                {
-                  name: "default_zoom",
-                  default: DEFAULT_ZOOM,
-                  selector: { number: { mode: "box", min: 0 } },
-                },
-                {
-                  name: "theme_mode",
-                  selector: {
-                    select: {
-                      mode: "dropdown",
-                      options: THEME_MODES.map((themeMode) => ({
-                        value: themeMode,
-                        label: localize(
-                          `ui.panel.lovelace.editor.card.map.theme_modes.${themeMode}`
-                        ),
-                      })),
-                    },
-                  },
-                },
-                {
-                  name: "map_style",
-                  default: DEFAULT_MAP_STYLE,
-                  selector: {
-                    select: {
-                      mode: "dropdown",
-                      options: MAP_STYLES.map((mapStyle) => ({
-                        value: mapStyle,
-                        label: localize(
-                          `ui.panel.lovelace.editor.card.map.map_styles.${mapStyle}`
-                        ),
-                      })),
-                    },
-                  },
-                },
-                {
-                  name: "hours_to_show",
-                  default: DEFAULT_HOURS_TO_SHOW,
-                  selector: { number: { mode: "box", min: 0 } },
-                },
-                { name: "scale_ruler", selector: { boolean: {} } },
-                { name: "auto_fit", selector: { boolean: {} } },
-                { name: "fit_zones", selector: { boolean: {} } },
-                {
-                  name: "show_zone_radius",
-                  selector: { boolean: {} },
-                },
-                { name: "cluster", default: true, selector: { boolean: {} } },
-              ],
-            },
-          ],
-        },
-        { name: "show_all", selector: { boolean: {} } },
-      ] as const
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(localize, "ui.panel.lovelace.editor.card.map")
   );
 
   private _subForm = memoizeOne(
@@ -377,12 +365,15 @@ export class HuiMapCardEditor extends LitElement implements LovelaceCardEditor {
     const configEntities = this._config.entities
       ? (processEditorEntities(this._config.entities) as MapEntityConfig[])
       : [];
+    const translations = this._translations(this._localize);
+
     return html`
       <ha-form
         .data=${this._formData(this._config)}
-        .schema=${this._schema(this._localize)}
-        .computeLabel=${this._computeLabelCallback}
-        .computeHelper=${this._computeHelperCallback}
+        .schema=${SCHEMA}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
 
@@ -589,48 +580,6 @@ export class HuiMapCardEditor extends LitElement implements LovelaceCardEditor {
       );
     }
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    switch (schema.name) {
-      case "theme_mode":
-      case "map_style":
-      case "default_zoom":
-      case "scale_ruler":
-      case "auto_fit":
-      case "fit_zones":
-      case "show_zone_radius":
-      case "cluster":
-      case "show_all":
-        return this._localize(
-          `ui.panel.lovelace.editor.card.map.${schema.name}`
-        );
-      default:
-        return this._localize(
-          `ui.panel.lovelace.editor.card.generic.${schema.name}`
-        );
-    }
-  };
-
-  private _computeHelperCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    switch (schema.name) {
-      case "map_style":
-      case "scale_ruler":
-      case "auto_fit":
-      case "fit_zones":
-      case "show_zone_radius":
-      case "cluster":
-      case "show_all":
-        return this._localize(
-          `ui.panel.lovelace.editor.card.map.${schema.name}_helper`
-        );
-      default:
-        return undefined;
-    }
-  };
 
   // remove "label_mode", "attribute" & "unit" options when needed
   private _deleteOptions(config: MapEntityConfig): MapEntityConfig {
