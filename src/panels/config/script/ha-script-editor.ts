@@ -741,7 +741,7 @@ export class HaScriptEditor extends SubscribeMixin(
       return;
     }
     this.yamlErrors = undefined;
-    this.config = normalizeScriptConfig(ev.detail.value);
+    this.config = normalizeScriptConfig(ev.detail.value ?? {});
     this._updateDirtyState({
       config: this.config!,
       entityRegistryUpdate: this.entityRegistryUpdate,
