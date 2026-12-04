@@ -860,6 +860,7 @@ export class HaServiceControl extends LitElement {
     dataYaml: boolean
   ): string[] {
     const targetShown = Boolean(serviceData && "target" in serviceData);
+    const hiddenFields = this._hiddenFields(serviceData, this._value?.data);
     const shownFields = new Set(
       dataYaml
         ? []
@@ -867,6 +868,7 @@ export class HaServiceControl extends LitElement {
             .filter(
               (field) =>
                 field.selector &&
+                !hiddenFields.has(field.key) &&
                 (!field.filter ||
                   this._filterField(field.filter, targetEntities))
             )
