@@ -30,6 +30,7 @@ import {
 import type { StatisticCardConfig } from "../../cards/types";
 import { headerFooterConfigStructs } from "../../header-footer/structs";
 import type { LovelaceCardEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
 import { entityNameStruct } from "../structs/entity-name-struct";
 import {
@@ -109,11 +110,7 @@ export class HuiStatisticCardEditor
   }
 
   private _schema = memoizeOne(
-    (
-      localize: LocalizeFunc,
-      enableDateSelect: boolean,
-      metadata?: StatisticsMetaData
-    ) =>
+    (metadata?: StatisticsMetaData) =>
       [
         { name: "entity", required: true, selector: { statistic: {} } },
         {
@@ -122,11 +119,9 @@ export class HuiStatisticCardEditor
           selector: {
             select: {
               multiple: false,
+              translation_key: "stat_type",
               options: stat_types.map((stat_type) => ({
                 value: stat_type,
-                label: localize(
-                  `ui.panel.lovelace.editor.card.statistic.stat_type_labels.${stat_type}`
-                ),
                 disabled:
                   !metadata ||
                   !statisticsMetaHasType(metadata, statTypeMap[stat_type]),
@@ -134,35 +129,37 @@ export class HuiStatisticCardEditor
             },
           },
         },
-        ...(!enableDateSelect
-          ? [
-              {
-                name: "period",
-                required: true,
-                selector: {
-                  period: {
-                    options: [
-                      "today",
-                      "yesterday",
-                      "this_week",
-                      "last_week",
-                      "this_month",
-                      "last_month",
-                      "this_year",
-                      "last_year",
-                    ],
-                  },
-                },
-              },
-            ]
-          : []),
+        {
+          name: "period",
+          required: true,
+          visible: {
+            field: "energy_date_selection",
+            operator: "not_eq",
+            value: true,
+          },
+          selector: {
+            period: {
+              options: [
+                "today",
+                "yesterday",
+                "this_week",
+                "last_week",
+                "this_month",
+                "last_month",
+                "this_year",
+                "last_year",
+              ],
+            },
+          },
+        },
         {
           name: "",
           type: "grid",
           schema: [
-            ...(enableDateSelect
-              ? ([energyCollectionKeySchema] as HaFormSchema[])
-              : []),
+            {
+              ...energyCollectionKeySchema,
+              visible: { field: "energy_date_selection", value: true },
+            },
             {
               name: "energy_date_selection",
               required: false,
@@ -192,7 +189,11 @@ export class HuiStatisticCardEditor
             { name: "theme", selector: { theme: {} } },
           ],
         },
-      ] as const
+      ] as const satisfies readonly HaFormSchema[]
+  );
+
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(localize, "ui.panel.lovelace.editor.card.statistic")
   );
 
   protected render() {
@@ -202,18 +203,17 @@ export class HuiStatisticCardEditor
 
     const data = collectionKeyToFormData(this._config);
 
-    const schema = this._schema(
-      this._localize,
-      !!this._config!.energy_date_selection,
-      this._metadata
-    );
+    const schema = this._schema(this._metadata);
+
+    const translations = this._translations(this._localize);
 
     return html`
       <ha-form
         .data=${data}
         .schema=${schema}
-        .computeHelper=${this._computeHelperCallback}
-        .computeLabel=${this._computeLabelCallback}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -263,34 +263,6 @@ export class HuiStatisticCardEditor
 
     fireEvent(this, "config-changed", { config });
   }
-
-  private _computeHelperCallback = (schema) => {
-    switch (schema.name) {
-      case "collection_key":
-        return this._localize(
-          `ui.panel.lovelace.editor.card.generic.collection_key_description`
-        );
-      default:
-        return undefined;
-    }
-  };
-
-  private _computeLabelCallback = (schema) => {
-    switch (schema.name) {
-      case "period":
-        return this._localize("ui.panel.lovelace.editor.card.statistic.period");
-      case "theme":
-        return `${this._localize(
-          "ui.panel.lovelace.editor.card.generic.theme"
-        )} (${this._localize(
-          "ui.panel.lovelace.editor.card.config.optional"
-        )})`;
-      default:
-        return this._localize(
-          `ui.panel.lovelace.editor.card.generic.${schema.name}`
-        );
-    }
-  };
 }
 
 declare global {
