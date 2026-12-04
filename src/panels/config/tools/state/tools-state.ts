@@ -1,764 +1,985 @@
-import { mdiContentCopy, mdiRefresh } from "@mdi/js";
+import "@home-assistant/webawesome/dist/components/divider/divider";
 import type { ContextType } from "@lit/context";
-import { addHours } from "date-fns";
+import {
+  mdiArrowCollapseVertical,
+  mdiArrowExpandVertical,
+  mdiEyeOutline,
+  mdiPencil,
+  mdiTarget,
+  mdiTuneVariant,
+  mdiViewColumnOutline,
+} from "@mdi/js";
 import type {
   HassEntityStates,
-  HassEntityState,
-  HassEntityStateAttributeBase,
+  HassServiceTarget,
 } from "home-assistant-js-websocket";
-import type { CSSResultGroup } from "lit";
-import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, query, state } from "lit/decorators";
+import type { CSSResultGroup, PropertyValues } from "lit";
+import { css, html, LitElement, nothing } from "lit";
+import { customElement, property, state } from "lit/decorators";
+import { classMap } from "lit/directives/class-map";
 import memoizeOne from "memoize-one";
+import { QueryParamsController } from "../../../../common/controllers/query-params-controller";
 import { consume } from "../../../../common/decorators/consume";
-import { formatDateTimeWithSeconds } from "../../../../common/datetime/format_date_time";
 import { storage } from "../../../../common/decorators/storage";
-import type { HASSDomTargetEvent } from "../../../../common/dom/fire_event";
-import { escapeRegExp } from "../../../../common/string/escape_regexp";
+import type {
+  HASSDomCurrentTargetEvent,
+  HASSDomEvent,
+  HASSDomTargetEvent,
+} from "../../../../common/dom/fire_event";
 import { computeAreaName } from "../../../../common/entity/compute_area_name";
 import { computeDeviceName } from "../../../../common/entity/compute_device_name";
-import { copyToClipboard } from "../../../../common/util/copy-clipboard";
-import "../../../../components/entity/ha-entity-picker";
-import "../../../../components/ha-alert";
+import {
+  toolsStateParamsFromView,
+  toolsStateQueryParamConfig,
+  toolsStateViewFromUrl,
+  type ToolsStateFilterMode,
+  type ToolsStateView,
+} from "../../../../common/url/tools-state-query-params";
+import { filterData } from "../../../../components/data-table/sort-filter";
+import type { EntityDetailsDisplay } from "../../../../components/entity/ha-entity-details";
 import "../../../../components/ha-button";
-import "../../../../components/ha-checkbox";
-import "../../../../components/ha-expansion-panel";
+import "../../../../components/ha-button-toggle-group";
+import "../../../../components/ha-dropdown";
+import type { HaDropdownSelectEvent } from "../../../../components/ha-dropdown";
+import "../../../../components/ha-dropdown-item";
+import "../../../../components/ha-filter-entity-types";
+import "../../../../components/ha-filter-integrations";
+import "../../../../components/ha-filter-pane";
+import "../../../../components/ha-filter-pane-chip";
 import "../../../../components/ha-icon-button";
-import "../../../../components/ha-input-helper-text";
+import "../../../../components/ha-sources-picker";
+import {
+  applySourceFilters,
+  countSourceFilters,
+  countTargets,
+  setSourceFilter,
+  sourceFiltersStyles,
+  type SourceFilters,
+} from "../../../../components/ha-sources-picker";
 import "../../../../components/ha-svg-icon";
-import "../../../../components/ha-yaml-editor";
-import type { HaYamlEditor } from "../../../../components/ha-yaml-editor";
-import "../../../../components/input/ha-input";
-import type { HaInput } from "../../../../components/input/ha-input";
 import "../../../../components/input/ha-input-search";
 import type { HaInputSearch } from "../../../../components/input/ha-input-search";
 import {
   apiContext,
-  configContext,
+  formattersContext,
   internationalizationContext,
   registriesContext,
   statesContext,
 } from "../../../../data/context";
-import { showAlertDialog } from "../../../../dialogs/generic/show-dialog-box";
+import {
+  fetchEntitySourcesWithCache,
+  type EntitySources,
+} from "../../../../data/entity/entity_sources";
+import { formatRawAttributeValue } from "../../../../data/entity/entity_details";
+import { resolveEntityIDs } from "../../../../data/selector";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant, HomeAssistantRegistries } from "../../../../types";
-import { showToast } from "../../../../util/toast";
-import "./tools-state-renderer";
+import type { HomeAssistant } from "../../../../types";
+import { showToolsSetStateDialog } from "./show-dialog-tools-set-state";
+import "./tools-state-column-filters";
+import type { StateColumnFilterOptions } from "./tools-state-column-filters";
+import {
+  countColumnFilters,
+  entityArea,
+  entityDevice,
+  filterStatesByColumns,
+  type StateColumnFilters,
+} from "./tools-state-filter";
+import "./tools-state-list";
+import type { StateListColumns, StateRow } from "./tools-state-list";
 
-// Use virtualizer after threshold to avoid performance issues
-// NOTE: If virtualizer is used when filtered entiity state
-// array size is 1, the virtualizer will scroll up the page on
-// render updates until the view matches to near the top of the
-// virtualized list, an undesirable effect.
-const VIRTUALIZE_THRESHOLD = 100;
+const DISPLAYS: EntityDetailsDisplay[] = ["both", "translated", "raw"];
+
+// The quick find searches these row fields, as a data table search does
+const QUICK_FIND_COLUMNS = Object.fromEntries(
+  [
+    "id",
+    "name",
+    "state",
+    "stateTranslated",
+    "device",
+    "area",
+    "attributes",
+  ].map((key) => [key, { filterable: true }])
+);
+
+interface QuickFindRow {
+  id: string;
+  name: string;
+  state: string;
+  stateTranslated: string;
+  device: string;
+  area: string;
+  attributes: string;
+}
 
 @customElement("tools-state")
 class HaPanelDevState extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
 
-  @state() private _error = "";
-
-  @state() private _entityId = "";
-
-  @state() private _entityFilter = "";
-
-  @state() private _stateFilter = "";
-
-  @state() private _attributeFilter = "";
-
-  @state() private _deviceFilter = "";
-
-  @state() private _areaFilter = "";
-
-  @state() private _entity?: HassEntityState;
-
-  @state() private _state = "";
-
-  @state() private _stateAttributes: HassEntityStateAttributeBase &
-    Record<string, any> = {};
-
-  @state() private _expanded = false;
-
-  @state() private _validJSON = true;
-
-  @state()
-  @storage({
-    key: "devToolsShowAttributes",
-    state: true,
-  })
-  private _showAttributes = true;
-
-  @storage({
-    key: "devToolsShowDevice",
-    state: true,
-  })
-  private _showDevice = true;
-
-  @storage({
-    key: "devToolsShowArea",
-    state: true,
-  })
-  private _showArea = true;
-
   @property({ type: Boolean, reflect: true }) public narrow = false;
 
   @state()
-  @consume({ context: apiContext, subscribe: true })
-  private _api!: ContextType<typeof apiContext>;
-
-  @state()
-  @consume({ context: configContext, subscribe: true })
-  private _config!: ContextType<typeof configContext>;
-
-  @state()
-  @consume({ context: internationalizationContext, subscribe: true })
-  private _i18n!: ContextType<typeof internationalizationContext>;
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: ContextType<typeof statesContext>;
 
   @state()
   @consume({ context: registriesContext, subscribe: true })
   private _registries!: ContextType<typeof registriesContext>;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  private _states!: ContextType<typeof statesContext>;
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: ContextType<typeof formattersContext>;
 
-  @query("ha-yaml-editor") private _yamlEditor?: HaYamlEditor;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
 
-  private _filteredEntities = memoizeOne(
-    (
-      entityFilter: string,
-      stateFilter: string,
-      attributeFilter: string,
-      deviceFilter: string,
-      areaFilter: string,
-      deviceColumnShown: boolean,
-      states: HassEntityStates,
-      entities: HomeAssistantRegistries["entities"],
-      devices: HomeAssistantRegistries["devices"],
-      areas: HomeAssistantRegistries["areas"]
-    ): HassEntityState[] =>
-      this._applyFiltersOnEntities(
-        entityFilter,
-        stateFilter,
-        attributeFilter,
-        deviceFilter,
-        areaFilter,
-        deviceColumnShown,
-        states,
-        entities,
-        devices,
-        areas
-      )
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  // View settings, kept across sessions
+
+  @storage({ key: "devToolsShowDevice", state: true })
+  private _showDevice = true;
+
+  @storage({ key: "devToolsShowArea", state: true })
+  private _showArea = true;
+
+  @storage({ key: "devToolsShowLastChanged", state: true })
+  private _showLastChanged = false;
+
+  @storage({ key: "devToolsStatesDisplay", state: true })
+  private _display: EntityDetailsDisplay = "both";
+
+  @storage({ key: "devToolsStatesYaml", state: true })
+  private _yamlMode = false;
+
+  // What the user last picked; a link shows its own values without storing
+  // them
+
+  @storage({ key: "devToolsStatesFilterMode", state: false, subscribe: false })
+  private _storedMode: ToolsStateFilterMode = "targets";
+
+  @storage({ key: "devToolsStatesTargets", state: false, subscribe: false })
+  private _storedTargets: HassServiceTarget = {};
+
+  @storage({
+    key: "devToolsStatesSourceFilters",
+    state: false,
+    subscribe: false,
+  })
+  private _storedSourceFilters: SourceFilters = {};
+
+  @storage({
+    key: "devToolsStatesColumnFilters",
+    state: false,
+    subscribe: false,
+  })
+  private _storedColumnFilters: StateColumnFilters = {};
+
+  @storage({
+    key: "devToolsStatesSearch",
+    storage: "sessionStorage",
+    state: false,
+    subscribe: false,
+  })
+  private _storedSearch = "";
+
+  // What the page shows
+
+  @state() private _mode: ToolsStateFilterMode = "targets";
+
+  @state() private _search = "";
+
+  @state() private _targets: HassServiceTarget = {};
+
+  @state() private _sourceFilters: SourceFilters = {};
+
+  @state() private _columnFilters: StateColumnFilters = {};
+
+  @state() private _expanded: ReadonlySet<string> = new Set();
+
+  @state() private _searchMatches?: ReadonlySet<string>;
+
+  @state() private _showSources?: boolean;
+
+  @state() private _showColumnFilters = false;
+
+  @state() private _expandedFilter?: string;
+
+  @state() private _entitySources?: EntitySources;
+
+  private _searchRun = 0;
+
+  private _queryParams = new QueryParamsController(
+    this,
+    toolsStateQueryParamConfig,
+    {
+      enabled: () => true,
+      navigated: () => this._applyView(this._urlView()),
+    }
   );
 
-  protected render() {
-    const entities = this._filteredEntities(
-      this._entityFilter,
-      this._stateFilter,
-      this._attributeFilter,
-      this._deviceFilter,
-      this._areaFilter,
-      !this.narrow && this._showDevice,
+  protected willUpdate(changedProps: PropertyValues<this>): void {
+    super.willUpdate(changedProps);
+
+    if (!this.hasUpdated) {
+      this._applyView(this._urlView());
+    }
+  }
+
+  protected firstUpdated(changedProps: PropertyValues<this>): void {
+    super.firstUpdated(changedProps);
+    // The source filters label themselves with keys from the config panel
+    this.hass.loadFragmentTranslation("config");
+    fetchEntitySourcesWithCache(this._api.callWS, this._states).then(
+      (sources) => {
+        this._entitySources = sources;
+      }
+    );
+  }
+
+  protected updated(changedProps: PropertyValues<this>): void {
+    super.updated(changedProps);
+
+    if (!this._search.trim()) {
+      this._searchRun++;
+      this._lastSearchedRows = undefined;
+      this._lastSearch = undefined;
+
+      if (this._searchMatches) {
+        this._searchMatches = undefined;
+      }
+
+      return;
+    }
+
+    const rows = this._rows();
+
+    if (this._search !== this._lastSearch || rows !== this._lastSearchedRows) {
+      this._lastSearch = this._search;
+      this._lastSearchedRows = rows;
+      this._runQuickFind(rows, this._search);
+    }
+  }
+
+  // ── View state ────────────────────────────────────────────────────────
+
+  private _urlView(): ToolsStateView | undefined {
+    const searchParams = this._queryParams.searchParams();
+
+    return searchParams ? toolsStateViewFromUrl(searchParams) : undefined;
+  }
+
+  /** Show a linked view, or what the user picked last when there is none. */
+  private _applyView(view: ToolsStateView | undefined) {
+    const shown = view ?? {
+      search: this._storedSearch,
+      mode: this._storedMode,
+      targets: this._storedTargets,
+      sourceFilters: this._storedSourceFilters,
+      columnFilters: this._storedColumnFilters,
+    };
+
+    this._search = shown.search;
+    this._mode = shown.mode;
+    this._targets = shown.targets;
+    this._sourceFilters = shown.sourceFilters;
+    this._columnFilters = shown.columnFilters;
+    this._expanded = shown.open ? new Set([shown.open]) : new Set();
+  }
+
+  private _writeUrl(debounced = false) {
+    const [open] = this._expanded;
+
+    this._queryParams.write(
+      toolsStateParamsFromView({
+        search: this._search,
+        mode: this._mode,
+        targets: this._targets,
+        sourceFilters: this._sourceFilters,
+        columnFilters: this._columnFilters,
+        open: this._expanded.size === 1 ? open : undefined,
+      }),
+      debounced
+    );
+  }
+
+  // ── Rows ──────────────────────────────────────────────────────────────
+
+  private _rows(): StateRow[] {
+    return this._buildRows(
+      this._visibleIds(
+        this._mode,
+        this._states,
+        this._registries,
+        this._targets,
+        this._sourceFilters,
+        this._columnFilters,
+        this._entitySources,
+        this._showDevice && !this.narrow
+      ),
       this._states,
-      this._registries.entities,
-      this._registries.devices,
-      this._registries.areas
+      this._registries,
+      this._formatters,
+      this._showDevice && !this.narrow
+    );
+  }
+
+  private _visibleIds = memoizeOne(
+    (
+      mode: ToolsStateFilterMode,
+      states: HassEntityStates,
+      registries: ContextType<typeof registriesContext>,
+      targets: HassServiceTarget,
+      sourceFilters: SourceFilters,
+      columnFilters: StateColumnFilters,
+      entitySources: EntitySources | undefined,
+      deviceColumnShown: boolean
+    ): string[] => {
+      if (mode === "columns") {
+        return filterStatesByColumns(
+          states,
+          columnFilters,
+          this._formatters.formatEntityName,
+          registries,
+          deviceColumnShown
+        ).map((stateObj) => stateObj.entity_id);
+      }
+
+      const targetIds = countTargets(targets)
+        ? resolveEntityIDs(
+            this.hass,
+            targets,
+            registries.entities,
+            registries.devices,
+            registries.areas
+          ).filter((entityId) => entityId in states)
+        : Object.keys(states);
+
+      return applySourceFilters(
+        targetIds,
+        sourceFilters,
+        states,
+        registries.entities,
+        entitySources
+      ).sort();
+    }
+  );
+
+  private _buildRows = memoizeOne(
+    (
+      ids: string[],
+      states: HassEntityStates,
+      registries: ContextType<typeof registriesContext>,
+      formatters: ContextType<typeof formattersContext>,
+      deviceColumnShown: boolean
+    ): StateRow[] =>
+      ids.map((entityId) => {
+        const stateObj = states[entityId];
+        const device = entityDevice(entityId, registries);
+        const area = entityArea(entityId, registries);
+
+        return {
+          id: entityId,
+          interactive: true,
+          stateObj,
+          name: formatters.formatEntityName(
+            stateObj,
+            deviceColumnShown ? { type: "entity" } : undefined
+          ),
+          device: device ? computeDeviceName(device) : undefined,
+          area: area ? computeAreaName(area) : undefined,
+        };
+      })
+  );
+
+  private _shownRows = memoizeOne(
+    (rows: StateRow[], matches: ReadonlySet<string> | undefined) =>
+      matches ? rows.filter((row) => matches.has(row.id)) : rows
+  );
+
+  // ── Quick find ────────────────────────────────────────────────────────
+
+  private _lastSearchedRows?: StateRow[];
+
+  private _lastSearch?: string;
+
+  private _quickFindRows = memoizeOne((rows: StateRow[]): QuickFindRow[] =>
+    rows.map((row) => {
+      const { stateObj } = row;
+
+      return {
+        id: row.id,
+        name: row.name,
+        state: stateObj.state,
+        stateTranslated: this._formatters.formatEntityState(stateObj),
+        device: row.device ?? "",
+        area: row.area ?? "",
+        attributes: Object.entries(stateObj.attributes)
+          .map(
+            ([key, value]) =>
+              `${key} ${this._formatters.formatEntityAttributeName(
+                stateObj,
+                key
+              )} ${formatRawAttributeValue(value)} ${this._formatters.formatEntityAttributeValue(
+                stateObj,
+                key
+              )}`
+          )
+          .join(" "),
+      };
+    })
+  );
+
+  /** Search the rows in the data table's worker, dropping stale results. */
+  private async _runQuickFind(rows: StateRow[], search: string) {
+    const run = ++this._searchRun;
+
+    const matches = await filterData(
+      this._quickFindRows(rows),
+      QUICK_FIND_COLUMNS,
+      search
     );
 
+    if (run === this._searchRun) {
+      this._searchMatches = new Set(matches.map((match) => match.id));
+    }
+  }
+
+  private _columnFilterOptions = memoizeOne(
+    (rows: StateRow[]): StateColumnFilterOptions => {
+      const distinct = (values: (string | undefined)[]) =>
+        [...new Set(values.filter((value): value is string => !!value))].sort(
+          (a, b) => a.localeCompare(b)
+        );
+
+      return {
+        state: distinct(rows.map((row) => row.stateObj.state)),
+        device: distinct(rows.map((row) => row.device)),
+        area: distinct(rows.map((row) => row.area)),
+      };
+    }
+  );
+
+  // ── Render ────────────────────────────────────────────────────────────
+
+  protected render() {
+    const localize = this._i18n.localize;
+    const rows = this._rows();
+    const shownRows = this._shownRows(rows, this._searchMatches);
+    const total = Object.keys(this._states).length;
+    const sourcesShown = this._mode === "targets" && this._sourcesShown();
+
+    const targetCount =
+      countTargets(this._targets) + countSourceFilters(this._sourceFilters);
+
+    const columnFilterCount = countColumnFilters(this._columnFilters);
+
+    const resultCount = localize(
+      "ui.panel.config.tools.tabs.states.result_count",
+      { count: shownRows.length, total }
+    );
+
+    const columns: StateListColumns = {
+      device: this._showDevice,
+      area: this._showArea,
+      lastChanged: this._showLastChanged,
+    };
+
     return html`
-      <div class="heading">
-        <h1>
-          ${this._i18n.localize(
-            "ui.panel.config.tools.tabs.states.current_entities"
-          )}
-        </h1>
+      <div class="main">
+        ${sourcesShown ? this._renderSourcesPane(targetCount, shownRows.length) : nothing}
         ${
-          !this.narrow
-            ? html`
-                <div class="filters-toggles">
-                  <ha-checkbox
-                    .checked=${this._showDevice}
-                    @change=${this._saveDeviceCheckboxState}
-                  >
-                    ${this._i18n.localize(
-                      "ui.panel.config.entities.picker.headers.device"
-                    )}
-                  </ha-checkbox>
-                  <ha-checkbox
-                    .checked=${this._showArea}
-                    @change=${this._saveAreaCheckboxState}
-                  >
-                    ${this._i18n.localize("ui.panel.config.generic.headers.area")}
-                  </ha-checkbox>
-                </div>
-                <ha-checkbox
-                  .checked=${this._showAttributes}
-                  @change=${this._saveAttributeCheckboxState}
-                >
-                  ${this._i18n.localize(
-                    "ui.panel.config.tools.tabs.states.attributes"
-                  )}
-                </ha-checkbox>
-              `
-            : nothing
-        }
-      </div>
-      <ha-expansion-panel
-        .header=${this._i18n.localize(
-          "ui.panel.config.tools.tabs.states.set_state"
-        )}
-        outlined
-        .expanded=${this._expanded}
-        @expanded-changed=${this._expandedChanged}
-      >
-        <p>
-          ${this._i18n.localize(
-            "ui.panel.config.tools.tabs.states.description1"
-          )}<br />
-          ${this._i18n.localize(
-            "ui.panel.config.tools.tabs.states.description2"
-          )}
-        </p>
-        ${
-          this._error
-            ? html`<ha-alert alert-type="error">${this._error}</ha-alert>`
-            : nothing
-        }
-        <div class="state-wrapper flex-horizontal">
-          <div class="inputs">
-            <ha-entity-picker
-              autofocus
-              .value=${this._entityId}
-              @value-changed=${this._entityIdChanged}
-              show-entity-id
-            ></ha-entity-picker>
-            ${
-              this._entityId
-                ? html`
-                    <div class="entity-id">
-                      <span>${this._entityId}</span>
-                      <ha-icon-button
-                        .path=${mdiContentCopy}
-                        @click=${this._copyStateEntity}
-                        .label=${this._i18n.localize(
-                          "ui.panel.config.tools.tabs.states.copy_id"
-                        )}
-                      ></ha-icon-button>
-                    </div>
-                  `
-                : nothing
-            }
-            <ha-input
-              .label=${this._i18n.localize(
-                "ui.panel.config.tools.tabs.states.state"
-              )}
-              required
-              autocapitalize="none"
-              autocomplete="off"
-              .autocorrect=${false}
-              .spellcheck=${false}
-              .value=${this._state}
-              @change=${this._stateChanged}
-              class="state-input"
-            ></ha-input>
-            <p>
-              ${this._i18n.localize(
-                "ui.panel.config.tools.tabs.states.state_attributes"
-              )}
-            </p>
-            <ha-yaml-editor
-              .value=${this._stateAttributes}
-              .error=${!this._validJSON}
-              @value-changed=${this._yamlChanged}
-              dir="ltr"
-            ></ha-yaml-editor>
-            <div class="button-row">
-              <ha-button
-                @click=${this._handleSetState}
-                .disabled=${!this._validJSON}
-                raised
-                >${this._i18n.localize(
-                  "ui.panel.config.tools.tabs.states.set_state"
-                )}</ha-button
+          this._mode === "columns" && this.narrow && this._showColumnFilters
+            ? html`<ha-filter-pane
+                .narrow=${this.narrow}
+                .label=${localize("ui.panel.config.tools.tabs.states.filters")}
+                .path=${mdiViewColumnOutline}
+                .count=${columnFilterCount}
+                .resultCount=${shownRows.length}
+                @close-filter-pane=${this._closeColumnFilters}
+                @clear-filter=${this._clearColumnFilters}
               >
-              <ha-icon-button
-                @click=${this._updateEntity}
-                .label=${this._i18n.localize("ui.common.refresh")}
-                .path=${mdiRefresh}
-              ></ha-icon-button>
+                <tools-state-column-filters
+                  class="pane-filters"
+                  layout="vertical"
+                  .filters=${this._columnFilters}
+                  .options=${this._columnFilterOptions(rows)}
+                  @tools-state-column-filters-changed=${this._columnFiltersChanged}
+                ></tools-state-column-filters>
+              </ha-filter-pane>`
+            : nothing
+        }
+        <div class="content-column">
+          <div class="toolbar">
+            <ha-input-search
+              class="search"
+              .label=${localize("ui.panel.config.tools.tabs.states.search")}
+              .value=${this._search}
+              @input=${this._searchChanged}
+              @blur=${this._flushUrl}
+            ></ha-input-search>
+            <div class="toolbar-row">
+              <ha-button-toggle-group
+                .buttons=${[
+                  {
+                    label: localize(
+                      "ui.panel.config.tools.tabs.states.mode_targets"
+                    ),
+                    iconPath: mdiTarget,
+                    value: "targets",
+                  },
+                  {
+                    label: localize(
+                      "ui.panel.config.tools.tabs.states.mode_columns"
+                    ),
+                    iconPath: mdiViewColumnOutline,
+                    value: "columns",
+                  },
+                ]}
+                ?show-labels=${!this.narrow}
+                .active=${this._mode}
+                @value-changed=${this._modeChanged}
+              ></ha-button-toggle-group>
+              ${
+                this._mode === "targets" && (!sourcesShown || this.narrow)
+                  ? html`<ha-filter-pane-chip
+                      .label=${this._sourcesLabel(shownRows.length, targetCount)}
+                      .path=${mdiTuneVariant}
+                      .count=${targetCount}
+                      .active=${targetCount > 0}
+                      @click=${this._toggleSources}
+                    ></ha-filter-pane-chip>`
+                  : nothing
+              }
+              ${
+                this._mode === "columns" && this.narrow
+                  ? html`<ha-filter-pane-chip
+                      .label=${localize(
+                        "ui.panel.config.tools.tabs.states.filters"
+                      )}
+                      .path=${mdiViewColumnOutline}
+                      .count=${columnFilterCount}
+                      .active=${columnFilterCount > 0}
+                      @click=${this._openColumnFilters}
+                    ></ha-filter-pane-chip>`
+                  : nothing
+              }
+              <span class="spacer"></span>
+              <span class="count" aria-hidden="true">${resultCount}</span>
+              ${this._renderViewMenu()}
+              ${
+                this.narrow
+                  ? html`<ha-icon-button
+                      .path=${mdiPencil}
+                      .label=${localize(
+                        "ui.panel.config.tools.tabs.states.set_state"
+                      )}
+                      @click=${this._openSetStateFromToolbar}
+                    ></ha-icon-button>`
+                  : html`<ha-button
+                      appearance="outlined"
+                      @click=${this._openSetStateFromToolbar}
+                    >
+                      <ha-svg-icon
+                        slot="start"
+                        .path=${mdiPencil}
+                      ></ha-svg-icon>
+                      ${localize("ui.panel.config.tools.tabs.states.set_state")}
+                    </ha-button>`
+              }
             </div>
           </div>
-          <div class="info">
-            ${
-              this._entity
-                ? html`<p>
-                      <b
-                        >${this._i18n.localize(
-                          "ui.panel.config.tools.tabs.states.last_changed"
-                        )}:</b
-                      ><br />
-                      <a href=${this._historyFromLastChanged(this._entity)}
-                        >${this._lastChangedString(this._entity)}</a
-                      >
-                    </p>
-                    <p>
-                      <b
-                        >${this._i18n.localize(
-                          "ui.panel.config.tools.tabs.states.last_updated"
-                        )}:</b
-                      ><br />
-                      <a href=${this._historyFromLastUpdated(this._entity)}
-                        >${this._lastUpdatedString(this._entity)}</a
-                      >
-                    </p>`
-                : nothing
-            }
-          </div>
+          <tools-state-list
+            .rows=${shownRows}
+            .expanded=${this._expanded}
+            .display=${this._display}
+            .yamlMode=${this._yamlMode}
+            .columns=${columns}
+            .narrow=${this.narrow}
+            .columnFilters=${this._mode === "columns" ? this._columnFilters : undefined}
+            .columnFilterOptions=${this._columnFilterOptions(rows)}
+            @tools-state-toggle=${this._toggleRow}
+            @tools-state-set-state=${this._openSetStateFromRow}
+            @tools-state-yaml-mode=${this._yamlModeChanged}
+            @tools-state-column-filters-changed=${this._columnFiltersChanged}
+          ></tools-state-list>
+          <div class="visually-hidden" role="status">${resultCount}</div>
         </div>
-      </ha-expansion-panel>
-      <tools-state-renderer
-        .narrow=${this.narrow}
-        .entities=${entities}
-        .virtualize=${entities.length > VIRTUALIZE_THRESHOLD}
-        .showAttributes=${this._showAttributes}
-        .showDevice=${this._showDevice}
-        .showArea=${this._showArea}
-        @states-tool-entity-selected=${this._entitySelected}
-      >
-        <ha-input-search
-          slot="filter-entities"
-          .label=${this._i18n.localize(
-            "ui.panel.config.tools.tabs.states.filter_entities"
-          )}
-          .value=${this._entityFilter}
-          @input=${this._entityFilterChanged}
-        ></ha-input-search>
-        <ha-input-search
-          slot="filter-states"
-          .label=${this._i18n.localize(
-            "ui.panel.config.tools.tabs.states.filter_states"
-          )}
-          type="search"
-          .value=${this._stateFilter}
-          @input=${this._stateFilterChanged}
-        ></ha-input-search>
-        <ha-input-search
-          slot="filter-devices"
-          .label=${this._i18n.localize(
-            "ui.panel.config.entities.picker.headers.device"
-          )}
-          type="search"
-          .value=${this._deviceFilter}
-          @input=${this._deviceFilterChanged}
-        ></ha-input-search>
-        <ha-input-search
-          slot="filter-areas"
-          .label=${this._i18n.localize("ui.panel.config.generic.headers.area")}
-          type="search"
-          .value=${this._areaFilter}
-          @input=${this._areaFilterChanged}
-        ></ha-input-search>
-        <ha-input-search
-          slot="filter-attributes"
-          .label=${this._i18n.localize(
-            "ui.panel.config.tools.tabs.states.filter_attributes"
-          )}
-          type="search"
-          .value=${this._attributeFilter}
-          @input=${this._attributeFilterChanged}
-        ></ha-input-search>
-      </tools-state-renderer>
+      </div>
     `;
   }
 
-  private async _copyStateEntity(ev) {
-    ev.preventDefault();
-    await copyToClipboard(this._entityId);
-    showToast(this, {
-      message: this._i18n.localize("ui.common.copied_clipboard"),
-    });
+  private _sourcesLabel(count: number, targetCount: number) {
+    return targetCount
+      ? this._i18n.localize("ui.panel.config.tools.tabs.states.sources_count", {
+          count,
+        })
+      : this._i18n.localize("ui.panel.config.tools.tabs.states.sources");
   }
 
-  private _entitySelected(ev) {
-    const entityState: HassEntityState = ev.detail.entity;
-    this._entityId = entityState.entity_id;
-    this._entity = entityState;
-    this._state = entityState.state;
-    this._stateAttributes = entityState.attributes;
-    this._updateEditor();
-    this._expanded = true;
-    ev.preventDefault();
-    window.scrollTo({ top: 0 });
+  private _renderSourcesPane(targetCount: number, count: number) {
+    return html`<ha-filter-pane
+      .narrow=${this.narrow}
+      .label=${this._sourcesLabel(count, targetCount)}
+      .path=${mdiTuneVariant}
+      .count=${targetCount}
+      .resultCount=${targetCount ? count : undefined}
+      @close-filter-pane=${this._closeSources}
+      @clear-filter=${this._clearSources}
+    >
+      <ha-sources-picker
+        .value=${this._targets}
+        .filters=${this._sourceFilters}
+        .entitySources=${this._entitySources}
+        .description=${this._i18n.localize(
+          "ui.panel.config.tools.tabs.states.no_targets"
+        )}
+        @value-changed=${this._targetsChanged}
+      ></ha-sources-picker>
+      <div
+        class=${classMap({ filters: true, expanded: !!this._expandedFilter })}
+      >
+        <ha-filter-entity-types
+          .value=${this._sourceFilters.types}
+          .expanded=${this._expandedFilter === "ha-filter-entity-types"}
+          @data-table-filter-changed=${this._typesChanged}
+          @expanded-changed=${this._filterExpanded}
+        ></ha-filter-entity-types>
+        <ha-filter-integrations
+          .value=${this._sourceFilters.integrations}
+          .expanded=${this._expandedFilter === "ha-filter-integrations"}
+          @data-table-filter-changed=${this._integrationsChanged}
+          @expanded-changed=${this._filterExpanded}
+        ></ha-filter-integrations>
+      </div>
+    </ha-filter-pane>`;
   }
 
-  private _updateEditor() {
-    this._yamlEditor?.setValue(this._stateAttributes);
+  private _renderViewMenu() {
+    const localize = this._i18n.localize;
+
+    return html`<ha-dropdown @wa-select=${this._viewMenuSelected}>
+      ${
+        this.narrow
+          ? html`<ha-icon-button
+              slot="trigger"
+              .path=${mdiEyeOutline}
+              .label=${localize("ui.panel.config.tools.tabs.states.view")}
+            ></ha-icon-button>`
+          : html`<ha-button slot="trigger" appearance="outlined">
+              <ha-svg-icon slot="start" .path=${mdiEyeOutline}></ha-svg-icon>
+              ${localize("ui.panel.config.tools.tabs.states.view")}
+            </ha-button>`
+      }
+      ${DISPLAYS.map(
+        (display) =>
+          html`<ha-dropdown-item
+            type="checkbox"
+            .value=${`display:${display}`}
+            .checked=${this._display === display}
+          >
+            ${localize(`ui.panel.config.tools.tabs.states.show_${display}`)}
+          </ha-dropdown-item>`
+      )}
+      ${
+        this.narrow
+          ? nothing
+          : html`<wa-divider></wa-divider>
+              <ha-dropdown-item
+                type="checkbox"
+                value="column:device"
+                .checked=${this._showDevice}
+              >
+                ${localize("ui.components.entity_details.device")}
+              </ha-dropdown-item>
+              <ha-dropdown-item
+                type="checkbox"
+                value="column:area"
+                .checked=${this._showArea}
+              >
+                ${localize("ui.components.entity_details.area")}
+              </ha-dropdown-item>
+              <ha-dropdown-item
+                type="checkbox"
+                value="column:lastChanged"
+                .checked=${this._showLastChanged}
+              >
+                ${localize("ui.panel.config.tools.tabs.states.last_changed")}
+              </ha-dropdown-item>`
+      }
+      <wa-divider></wa-divider>
+      <ha-dropdown-item value="expand-all">
+        <ha-svg-icon slot="icon" .path=${mdiArrowExpandVertical}></ha-svg-icon>
+        ${localize("ui.panel.config.tools.tabs.states.expand_all")}
+      </ha-dropdown-item>
+      <ha-dropdown-item value="collapse-all">
+        <ha-svg-icon
+          slot="icon"
+          .path=${mdiArrowCollapseVertical}
+        ></ha-svg-icon>
+        ${localize("ui.panel.config.tools.tabs.states.collapse_all")}
+      </ha-dropdown-item>
+    </ha-dropdown>`;
   }
 
-  private _entityIdChanged(ev: CustomEvent) {
-    this._entityId = ev.detail.value;
-    this._updateEntity();
+  // ── Handlers ──────────────────────────────────────────────────────────
+
+  private _searchChanged(ev: HASSDomTargetEvent<HaInputSearch>) {
+    this._search = ev.target.value ?? "";
+    this._storedSearch = this._search;
+    this._writeUrl(true);
   }
 
-  private _updateEntity() {
-    const entityState = this._entityId
-      ? this._states[this._entityId]
-      : undefined;
-    if (!entityState) {
-      this._entity = undefined;
-      this._state = "";
-      this._stateAttributes = {};
-      this._updateEditor();
+  private _flushUrl() {
+    this._queryParams.flush();
+  }
+
+  private _modeChanged(ev: CustomEvent<{ value?: string }>) {
+    const mode: ToolsStateFilterMode =
+      ev.detail.value === "columns" ? "columns" : "targets";
+
+    if (mode === this._mode) {
       return;
     }
-    this._entity = entityState;
-    this._state = entityState.state;
-    this._stateAttributes = entityState.attributes;
-    this._updateEditor();
-    this._expanded = true;
+
+    this._mode = mode;
+    this._storedMode = mode;
+    this._writeUrl();
   }
 
-  private _stateChanged(ev: HASSDomTargetEvent<HaInput>) {
-    this._state = ev.target.value ?? "";
-  }
+  private _viewMenuSelected(ev: HaDropdownSelectEvent) {
+    const value = ev.detail.item.value;
 
-  private _entityFilterChanged(ev: HASSDomTargetEvent<HaInputSearch>) {
-    this._entityFilter = ev.target.value ?? "";
-  }
+    const display = DISPLAYS.find((item) => `display:${item}` === value);
 
-  private _stateFilterChanged(ev: HASSDomTargetEvent<HaInputSearch>) {
-    this._stateFilter = ev.target.value ?? "";
-  }
-
-  private _attributeFilterChanged(ev: HASSDomTargetEvent<HaInputSearch>) {
-    this._attributeFilter = ev.target.value ?? "";
-  }
-
-  private _deviceFilterChanged(ev: HASSDomTargetEvent<HaInputSearch>) {
-    this._deviceFilter = ev.target.value ?? "";
-  }
-
-  private _areaFilterChanged(ev: HASSDomTargetEvent<HaInputSearch>) {
-    this._areaFilter = ev.target.value ?? "";
-  }
-
-  private _getHistoryURL(entityId, inputDate) {
-    const date = new Date(inputDate);
-    const hourBefore = addHours(date, -1).toISOString();
-    return `/history?entity_id=${entityId}&start_date=${hourBefore}`;
-  }
-
-  private _historyFromLastChanged(entity) {
-    return this._getHistoryURL(entity.entity_id, entity.last_changed);
-  }
-
-  private _historyFromLastUpdated(entity) {
-    return this._getHistoryURL(entity.entity_id, entity.last_updated);
-  }
-
-  private _expandedChanged(ev) {
-    this._expanded = ev.detail.expanded;
-    if (!ev.detail.expanded) {
-      // lit-virtulizer in state renderer will not show items
-      // if none were in view when panel was expanded
-      // so we fire scroll event to trigger a re-render
-      setTimeout(() => {
-        window.dispatchEvent(new Event("scroll"));
-      }, 100);
-    }
-  }
-
-  private async _handleSetState() {
-    this._error = "";
-    if (!this._entityId) {
-      showAlertDialog(this, {
-        text: this._i18n.localize(
-          "ui.panel.config.tools.tabs.states.alert_entity_field"
-        ),
-      });
+    if (display) {
+      this._display = display;
       return;
     }
-    this._updateEditor();
-    try {
-      await this._api.callApi("POST", "states/" + this._entityId, {
-        state: this._state,
-        attributes: this._stateAttributes,
-      });
-    } catch (e: any) {
-      this._error = e.body?.message || "Unknown error";
-    }
-  }
 
-  private _applyFiltersOnEntities(
-    entityFilter: string,
-    stateFilter: string,
-    attributeFilter: string,
-    deviceFilter: string,
-    areaFilter: string,
-    deviceColumnShown: boolean,
-    states: HassEntityStates,
-    entities: HomeAssistantRegistries["entities"],
-    devices: HomeAssistantRegistries["devices"],
-    areas: HomeAssistantRegistries["areas"]
-  ) {
-    const entityFilterRegExp =
-      entityFilter &&
-      RegExp(escapeRegExp(entityFilter).replace(/\\\*/g, ".*"), "i");
-
-    const stateFilterRegExp =
-      stateFilter &&
-      RegExp(escapeRegExp(stateFilter).replace(/\\\*/g, ".*"), "i");
-
-    const deviceFilterRegExp =
-      deviceFilter &&
-      RegExp(escapeRegExp(deviceFilter).replace(/\\\*/g, ".*"), "i");
-
-    const areaFilterRegExp =
-      areaFilter &&
-      RegExp(escapeRegExp(areaFilter).replace(/\\\*/g, ".*"), "i");
-
-    let keyFilterRegExp;
-    let valueFilterRegExp;
-    let multiMode = false;
-
-    if (attributeFilter) {
-      const colonIndex = attributeFilter.indexOf(":");
-      multiMode = colonIndex !== -1;
-
-      const keyFilter = multiMode
-        ? attributeFilter.substring(0, colonIndex).trim()
-        : attributeFilter;
-      const valueFilter = multiMode
-        ? attributeFilter.substring(colonIndex + 1).trim()
-        : attributeFilter;
-
-      keyFilterRegExp = RegExp(
-        escapeRegExp(keyFilter).replace(/\\\*/g, ".*"),
-        "i"
-      );
-      valueFilterRegExp = multiMode
-        ? RegExp(escapeRegExp(valueFilter).replace(/\\\*/g, ".*"), "i")
-        : keyFilterRegExp;
-    }
-
-    return Object.values(states)
-      .filter((value) => {
-        // Match the entity column's name; without the device column, match
-        // the full name.
-        if (
-          entityFilterRegExp &&
-          !entityFilterRegExp.test(value.entity_id) &&
-          !entityFilterRegExp.test(
-            this.hass.formatEntityName(
-              value,
-              deviceColumnShown ? { type: "entity" } : undefined
+    if (value === "column:device") {
+      this._showDevice = !this._showDevice;
+    } else if (value === "column:area") {
+      this._showArea = !this._showArea;
+    } else if (value === "column:lastChanged") {
+      this._showLastChanged = !this._showLastChanged;
+    } else if (value === "expand-all" || value === "collapse-all") {
+      this._expanded =
+        value === "expand-all"
+          ? new Set(
+              this._shownRows(this._rows(), this._searchMatches).map(
+                (row) => row.id
+              )
             )
-          )
-        ) {
-          return false;
-        }
+          : new Set();
 
-        if (stateFilterRegExp && !stateFilterRegExp.test(value.state)) {
-          return false;
-        }
-
-        if (deviceFilterRegExp) {
-          const entry = entities[value.entity_id];
-          const device = entry?.device_id
-            ? devices[entry.device_id]
-            : undefined;
-          const deviceName = device ? computeDeviceName(device) : undefined;
-          if (!deviceName || !deviceFilterRegExp.test(deviceName)) {
-            return false;
-          }
-        }
-
-        if (areaFilterRegExp) {
-          const entry = entities[value.entity_id];
-          const device = entry?.device_id
-            ? devices[entry.device_id]
-            : undefined;
-          const areaId = entry?.area_id || device?.area_id;
-          const area = areaId ? areas[areaId] : undefined;
-          const areaName = area ? computeAreaName(area) : undefined;
-          if (!areaName || !areaFilterRegExp.test(areaName)) {
-            return false;
-          }
-        }
-
-        if (keyFilterRegExp && valueFilterRegExp) {
-          for (const [key, attributeValue] of Object.entries(
-            value.attributes
-          )) {
-            const match = keyFilterRegExp.test(key);
-            if (match && !multiMode) {
-              return true; // in single mode we're already satisfied with this match
-            }
-            if (!match && multiMode) {
-              continue;
-            }
-
-            if (
-              attributeValue !== undefined &&
-              valueFilterRegExp.test(JSON.stringify(attributeValue))
-            ) {
-              return true;
-            }
-          }
-
-          // there are no attributes where the key and/or value can be matched
-          return false;
-        }
-
-        return true;
-      })
-      .sort((entityA, entityB) => {
-        if (entityA.entity_id < entityB.entity_id) {
-          return -1;
-        }
-        if (entityA.entity_id > entityB.entity_id) {
-          return 1;
-        }
-        return 0;
-      });
+      this._writeUrl();
+    }
   }
 
-  private _lastChangedString(entity) {
-    return formatDateTimeWithSeconds(
-      new Date(entity.last_changed),
-      this._i18n.locale,
-      this._config.config
+  private _toggleRow(ev: HASSDomEvent<{ entityId: string }>) {
+    const expanded = new Set(this._expanded);
+    const { entityId } = ev.detail;
+
+    if (!expanded.delete(entityId)) {
+      expanded.add(entityId);
+    }
+
+    this._expanded = expanded;
+    this._writeUrl();
+  }
+
+  private _yamlModeChanged(ev: HASSDomEvent<{ yamlMode: boolean }>) {
+    this._yamlMode = ev.detail.yamlMode;
+  }
+
+  private _openSetStateFromRow(
+    ev: HASSDomEvent<{ entityId: string; anchor: Element }>
+  ) {
+    showToolsSetStateDialog(
+      this,
+      { entityId: ev.detail.entityId },
+      ev.detail.anchor
     );
   }
 
-  private _lastUpdatedString(entity) {
-    return formatDateTimeWithSeconds(
-      new Date(entity.last_updated),
-      this._i18n.locale,
-      this._config.config
+  private _openSetStateFromToolbar(ev: HASSDomCurrentTargetEvent<HTMLElement>) {
+    showToolsSetStateDialog(this, {}, ev.currentTarget);
+  }
+
+  // Targets mode, as History and Activity do it
+
+  private _sourcesShown(): boolean {
+    return this._showSources ?? !this.narrow;
+  }
+
+  private _toggleSources() {
+    this._showSources = !this._sourcesShown();
+  }
+
+  private _closeSources() {
+    this._showSources = false;
+  }
+
+  private _targetsChanged(ev: CustomEvent<{ value?: HassServiceTarget }>) {
+    this._targets = ev.detail.value || {};
+    this._storedTargets = this._targets;
+    this._writeUrl();
+  }
+
+  private _typesChanged(
+    ev: HASSDomEvent<HASSDomEvents["data-table-filter-changed"]>
+  ) {
+    this._setSourceFilter("types", ev);
+  }
+
+  private _integrationsChanged(
+    ev: HASSDomEvent<HASSDomEvents["data-table-filter-changed"]>
+  ) {
+    this._setSourceFilter("integrations", ev);
+  }
+
+  private _setSourceFilter(
+    key: keyof SourceFilters,
+    ev: HASSDomEvent<HASSDomEvents["data-table-filter-changed"]>
+  ) {
+    this._sourceFilters = setSourceFilter(
+      this._sourceFilters,
+      key,
+      ev.detail.value
     );
+    this._storedSourceFilters = this._sourceFilters;
+    this._writeUrl();
   }
 
-  private _saveAttributeCheckboxState(ev) {
-    this._showAttributes = ev.target.checked;
+  private _filterExpanded(
+    ev: HASSDomTargetEvent<HTMLElement> & CustomEvent<{ expanded: boolean }>
+  ) {
+    if (ev.detail.expanded) {
+      this._expandedFilter = ev.target.localName;
+    } else if (this._expandedFilter === ev.target.localName) {
+      this._expandedFilter = undefined;
+    }
   }
 
-  private _saveDeviceCheckboxState(ev) {
-    this._showDevice = ev.target.checked;
+  private _clearSources() {
+    this._targets = {};
+    this._sourceFilters = {};
+    this._storedTargets = this._targets;
+    this._storedSourceFilters = this._sourceFilters;
+    this._writeUrl();
   }
 
-  private _saveAreaCheckboxState(ev) {
-    this._showArea = ev.target.checked;
+  // Columns mode
+
+  private _columnFiltersChanged(
+    ev: HASSDomEvent<{ filters: StateColumnFilters }>
+  ) {
+    this._columnFilters = ev.detail.filters;
+    this._storedColumnFilters = this._columnFilters;
+    this._writeUrl(true);
   }
 
-  private _yamlChanged(ev) {
-    this._stateAttributes = ev.detail.value;
-    this._validJSON = ev.detail.isValid;
+  private _openColumnFilters() {
+    this._showColumnFilters = true;
+  }
+
+  private _closeColumnFilters() {
+    this._showColumnFilters = false;
+  }
+
+  private _clearColumnFilters() {
+    this._columnFilters = {};
+    this._storedColumnFilters = this._columnFilters;
+    this._writeUrl();
   }
 
   static get styles(): CSSResultGroup {
     return [
       haStyle,
+      sourceFiltersStyles,
       css`
         :host {
+          display: flex;
+          flex-direction: column;
+          height: 100%;
           user-select: initial;
-          display: block;
+          --ha-filter-pane-width: 340px;
+          --ha-generic-picker-width: min(400px, calc(100vw - 32px));
+          --ha-generic-picker-max-width: 400px;
+        }
+
+        .main {
+          display: flex;
+          flex: 1;
+          min-height: 0;
+        }
+
+        .content-column {
+          display: flex;
+          flex-direction: column;
+          flex: 1;
+          min-width: 0;
+          gap: var(--ha-space-3);
           padding: var(--ha-space-4);
+          box-sizing: border-box;
         }
 
-        :host ha-input-search {
-          width: 100%;
-          --ha-input-padding-bottom: 0;
-        }
-
-        .heading {
-          display: flex;
-          justify-content: flex-start;
-          align-items: center;
-          gap: var(--ha-space-4);
-        }
-
-        .heading h1 {
-          margin-right: auto;
-        }
-
-        .filters-toggles {
-          display: flex;
-          align-items: center;
-          gap: var(--ha-space-4);
-        }
-
-        .heading .filters-toggles ha-checkbox {
-          margin-right: 0;
-          width: max-content;
-          display: inline-flex;
-        }
-
-        .entity-id {
-          display: block;
-          font-family: var(--ha-font-family-code);
-          color: var(--secondary-text-color);
-          padding: 0 var(--ha-space-2);
-          margin-bottom: var(--ha-space-2);
-          margin-top: var(--ha-space-1);
-          font-size: var(--ha-font-size-s);
-          --mdc-icon-size: 14px;
-          --ha-icon-button-size: 24px;
-          display: flex;
-          align-items: center;
+        :host([narrow]) .content-column {
+          padding: var(--ha-space-2);
           gap: var(--ha-space-2);
         }
 
-        .entity-id ha-icon-button {
+        .toolbar {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: var(--ha-space-2);
           flex: none;
         }
 
-        .entity-id span {
+        .search {
+          flex: 1 1 320px;
           min-width: 0;
-          overflow: hidden;
-          text-overflow: ellipsis;
+          --ha-input-padding-bottom: 0;
+        }
+
+        .toolbar-row {
+          display: flex;
+          align-items: center;
+          gap: var(--ha-space-2);
+          flex: 1 1 auto;
+          min-width: 0;
+        }
+
+        .spacer {
+          flex: 1;
+        }
+
+        .count {
+          color: var(--secondary-text-color);
+          font-size: var(--ha-font-size-s);
           white-space: nowrap;
         }
 
-        .state-input {
-          margin-top: var(--ha-space-4);
+        tools-state-list {
+          flex: 1;
+          min-height: 0;
         }
 
-        ha-expansion-panel {
-          margin: 0 var(--ha-space-2) var(--ha-space-4);
+        .pane-filters {
+          padding: var(--ha-space-3) var(--ha-space-4);
         }
 
-        ha-expansion-panel p {
-          padding: 0 var(--ha-space-2);
-        }
-
-        .inputs {
-          width: 100%;
-          max-width: 800px;
-        }
-
-        .info {
-          padding: 0 var(--ha-space-4);
-        }
-
-        .button-row {
-          display: flex;
-          margin: var(--ha-space-2) 0;
-          align-items: center;
-          gap: var(--ha-space-2);
-        }
-
-        :host([narrow]) .state-wrapper {
-          flex-direction: column;
-        }
-
-        :host([narrow]) .info {
-          padding: 0;
-        }
-
-        .flex-horizontal {
-          display: flex;
-          flex-direction: row;
+        .visually-hidden {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          overflow: hidden;
+          clip: rect(0 0 0 0);
+          white-space: nowrap;
         }
       `,
     ];
