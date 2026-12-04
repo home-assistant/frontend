@@ -64,12 +64,15 @@ html`
 - Put your own skeleton in the `skeleton` slot to replace the reading altogether.
 - Call `refresh()` when the content changes without changing size.
 - It gives the skeleton the `progressbar` role and the translated label itself.
+- It hides the content straight away, but only fades the skeleton in once loading has lasted 500ms, like a spinner, so a quick load, such as on a local network, never flashes it. Don't add another delay or fade around it.
 
 ## Cards And Badges
 
 `hui-card` and `hui-badge` already wrap every card and badge in an overlay, with a `skeleton-key` from the card's config, and show a plain wave while the card's code loads. Don't add another overlay or a hand-drawn skeleton inside a card. A card that fetches data only has to say when it's loading.
 
 While a card's code loads, its wave holds the card's remembered height, else the latest height of a card of the same type (`skeleton-type-key`), else a typical height for its type from `LAZY_LOAD_HEIGHTS` in `src/panels/lovelace/create-element/create-card-element.ts`. When you add a card type that loads its own code and is taller than one row, add its height there, measured in a section column with a short config.
+
+Before any card exists, while a dashboard's config loads, `hui-dashboard-loading` draws a block where each card and badge of the view was last time at this width, which `hui-root` remembers once the view settles. Its cards' skeletons then show straight away rather than waiting, so the skeleton carries on. A view not seen before at this width shows the spinner instead.
 
 ## Checking It
 
