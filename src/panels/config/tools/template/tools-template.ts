@@ -682,6 +682,7 @@ class HaPanelDevTemplate extends LitElement {
           -webkit-font-smoothing: var(--ha-font-smoothing);
           -moz-osx-font-smoothing: var(--ha-moz-osx-font-smoothing);
           white-space: pre-wrap;
+          overflow-wrap: anywhere;
           padding: var(--ha-space-3);
           margin: 0;
           direction: ltr;
