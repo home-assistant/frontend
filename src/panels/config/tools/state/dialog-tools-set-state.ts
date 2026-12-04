@@ -1,4 +1,4 @@
-import { mdiRefresh } from "@mdi/js";
+import { mdiClose, mdiRefresh } from "@mdi/js";
 import type { ContextType } from "@lit/context";
 import type { HassEntityState } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
@@ -12,6 +12,7 @@ import "../../../../components/ha-adaptive-popover";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-button";
 import "../../../../components/ha-dialog-footer";
+import "../../../../components/ha-icon-button";
 import "../../../../components/ha-svg-icon";
 import "../../../../components/ha-yaml-editor";
 import type { HaYamlEditor } from "../../../../components/ha-yaml-editor";
@@ -95,6 +96,11 @@ export class DialogToolsSetState extends PreventUnsavedMixin(
     return super.closeDialog();
   }
 
+  // Replaces the dialog's own close button, which closes without asking
+  private _closeClicked() {
+    this.closeDialog();
+  }
+
   protected async promptDiscardChanges(): Promise<boolean> {
     return this._confirmDiscard();
   }
@@ -113,6 +119,12 @@ export class DialogToolsSetState extends PreventUnsavedMixin(
       )}
       .preventScrimClose=${this.isDirtyState}
     >
+      <ha-icon-button
+        slot="headerNavigationIcon"
+        .label=${this._i18n.localize("ui.common.close")}
+        .path=${mdiClose}
+        @click=${this._closeClicked}
+      ></ha-icon-button>
       <div class="content">
         <ha-alert alert-type="info">
           ${this._i18n.localize(
