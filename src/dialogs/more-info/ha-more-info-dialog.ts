@@ -1097,8 +1097,6 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
                                   : this._currView === "details"
                                     ? html`
                                         <ha-more-info-details
-                                          .hass=${this.hass}
-                                          .entry=${this._entry}
                                           .params=${{ entityId }}
                                           .yamlMode=${this._detailsYamlMode}
                                         ></ha-more-info-details>
