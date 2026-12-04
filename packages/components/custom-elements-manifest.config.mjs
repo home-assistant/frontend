@@ -48,6 +48,23 @@ const publicApiOnly = () => ({
   },
 });
 
+// Only elements and their base classes are documented. Module constants like
+// TAG_NAME are internal, as no entry point exports them.
+const classesOnly = () => ({
+  name: "classes-only",
+  packageLinkPhase({ customElementsManifest }) {
+    for (const module of customElementsManifest.modules) {
+      module.declarations = module.declarations?.filter(
+        (declaration) => declaration.kind === "class"
+      );
+      const names = new Set(module.declarations?.map(({ name }) => name));
+      module.exports = module.exports?.filter((entry) =>
+        names.has(entry.declaration.name)
+      );
+    }
+  },
+});
+
 const distPaths = () => {
   const toDist = (value) => value.replace(/^src\/(.+)\.ts$/, "dist/$1.js");
   const rewrite = (node) => {
@@ -83,6 +100,7 @@ export default {
     packageReadme(),
     summaryAsDescription(),
     publicApiOnly(),
+    classesOnly(),
     distPaths(),
   ],
 };

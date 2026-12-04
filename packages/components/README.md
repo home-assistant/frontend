@@ -3,7 +3,21 @@
 Home Assistant Components (`hac-*`): framework-agnostic web components built
 with [Lit](https://lit.dev).
 
-> Work in progress, not published yet.
+> [!WARNING]
+> **This package is in beta. The API of every component can still change in
+> any release, without notice or a major version bump.** This covers
+> attributes, properties, events, slots, CSS parts and CSS custom properties.
+> Pin an exact version and read the [changelog](CHANGELOG.md) before you
+> update.
+
+## Installation
+
+```bash
+npm install --save-exact @home-assistant/components@beta
+npm install lit
+```
+
+`lit` is a peer dependency.
 
 ## Registration
 
@@ -86,8 +100,6 @@ Only elements rendered inside the shadow root use the scoped registry. Light
 DOM content, such as slotted elements, uses the registry of the tree it is
 written in.
 
-`lit` is a peer dependency.
-
 ### TypeScript
 
 Each element's entry points declare its tag in `HTMLElementTagNameMap`, so
@@ -101,6 +113,12 @@ import type { HacCard } from "@home-assistant/components/card/scoped";
 
 The package has no root entry point: each element and the scoped helpers
 (`@home-assistant/components/scoped`) have their own.
+
+### Custom elements manifest
+
+`@home-assistant/components/custom-elements.json` describes every element's
+attributes, properties, events, slots, parts and CSS custom properties, for
+editors and documentation tools.
 
 ## Events
 
@@ -130,8 +148,7 @@ Each element has its own directory, named like its import path:
 
 ```
 src/components/card/   <hac-card>  -> @home-assistant/components/card
-  hac-card.ts          class, does not register itself
-  info.ts              tag name and version
+  hac-card.ts          class and tag name, does not register itself
   global.ts            registers globally
   scoped.ts            element for a scoped registry  -> …/card/scoped
 ```
@@ -141,8 +158,6 @@ Shared code lives in `src/utils/`: `registration/` for defining elements
 themselves, like slot checks, and `popup/` for the base of floating elements
 like `hac-popover`, positioned with
 [Floating UI](https://floating-ui.com).
-
-Every element has its own version in `info.ts`.
 
 Entry points are mapped with subpath patterns in `package.json`, so a new
 element directory needs no `package.json` change. Only `global.ts` files have

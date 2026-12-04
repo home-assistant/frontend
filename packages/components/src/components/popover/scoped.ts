@@ -1,6 +1,5 @@
 import type { ElementDefinition } from "../../utils/registration/definition";
-import { HacPopover } from "./hac-popover";
-import { TAG_NAME } from "./info";
+import { HacPopover, TAG_NAME } from "./hac-popover";
 
 export { HacPopover };
 
