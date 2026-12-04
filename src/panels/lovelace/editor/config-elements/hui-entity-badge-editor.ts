@@ -37,7 +37,10 @@ import {
   badgeContentSchema,
 } from "./content-schema";
 import { entityInteractionsSchema } from "./interactions-schema";
-import { stateContentHasTimestamp } from "../../../../state-display/state-display";
+import {
+  stateContentHasDate,
+  stateContentHasTimestamp,
+} from "../../../../state-display/state-display";
 import { timeFormatConfigStruct } from "../../components/types";
 
 const badgeConfigStruct = assign(
@@ -79,10 +82,10 @@ export class HuiEntityBadgeEditor
   }
 
   private _schema = memoizeOne(
-    (localize: LocalizeFunc, showTimeFormat: boolean) =>
+    (localize: LocalizeFunc, showTimeFormat: boolean, dateOnly: boolean) =>
       [
         { name: "entity", selector: { entity: {} } },
-        badgeContentSchema(localize, showTimeFormat),
+        badgeContentSchema(localize, showTimeFormat, dateOnly),
         entityInteractionsSchema(),
       ] as const satisfies readonly HaFormSchema[]
   );
@@ -103,8 +106,19 @@ export class HuiEntityBadgeEditor
         this.hass.states[entityId],
         this._config.state_content
       );
+    const hasDate =
+      !!entityId &&
+      stateContentHasDate(
+        entityId,
+        this.hass.states[entityId],
+        this._config.state_content
+      );
 
-    const schema = this._schema(this.hass!.localize, showTimeFormat);
+    const schema = this._schema(
+      this.hass!.localize,
+      showTimeFormat || hasDate,
+      hasDate && !showTimeFormat
+    );
 
     const data = this._formData(this._config);
 

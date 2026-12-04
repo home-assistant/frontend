@@ -34,6 +34,7 @@ import { entitiesConfigStruct } from "../structs/entities-struct";
 import type { EditDetailElementEvent, SubElementEditorConfig } from "../types";
 import { TIMESTAMP_STATE_DOMAINS } from "../../../../common/const";
 import { SENSOR_TIMESTAMP_DEVICE_CLASSES } from "../../../../data/sensor";
+import { stateContentHasDate } from "../../../../state-display/state-display";
 
 const cardConfigStruct = assign(
   baseLovelaceCardConfig,
@@ -101,7 +102,7 @@ export class HuiGlanceCardEditor
     this._configEntities = processEditorEntities(migratedConfig.entities);
   }
 
-  private _subForm = memoizeOne((showTimeFormat?: boolean) => ({
+  private _subForm = memoizeOne((showTimeFormat?: boolean, date = false) => ({
     schema: [
       { name: "entity", selector: { entity: {} }, required: true },
       {
@@ -142,7 +143,7 @@ export class HuiGlanceCardEditor
             {
               name: "time_format",
               selector: {
-                ui_time_format: {},
+                ui_time_format: { date_only: date },
               },
             },
           ] as const satisfies readonly HaFormSchema[])
@@ -184,7 +185,9 @@ export class HuiGlanceCardEditor
       const entity =
         this._configEntities![this._subElementEditorConfig.index!]?.entity;
       const domain = entity ? computeDomain(entity) : "";
+      const dateOnly = stateContentHasDate(entity, this.hass.states[entity]);
       const showTimeFormat =
+        dateOnly ||
         TIMESTAMP_STATE_DOMAINS.has(domain) ||
         (domain === "sensor" &&
           SENSOR_TIMESTAMP_DEVICE_CLASSES.includes(
@@ -194,7 +197,7 @@ export class HuiGlanceCardEditor
         <hui-sub-element-editor
           .hass=${this.hass}
           .config=${this._subElementEditorConfig}
-          .form=${this._subForm(showTimeFormat)}
+          .form=${this._subForm(showTimeFormat, dateOnly)}
           @go-back=${this._goBack}
           @config-changed=${this._handleSubEntityChanged}
         >

@@ -42,7 +42,10 @@ import {
 } from "./content-schema";
 import { getSupportedFeaturesType } from "./hui-card-features-editor";
 import { tileInteractionsSchema } from "./interactions-schema";
-import { stateContentHasTimestamp } from "../../../../state-display/state-display";
+import {
+  stateContentHasDate,
+  stateContentHasTimestamp,
+} from "../../../../state-display/state-display";
 import { timeFormatConfigStruct } from "../../components/types";
 
 const cardConfigStruct = assign(
@@ -91,10 +94,14 @@ export class HuiTileCardEditor
   );
 
   private _schema = memoizeOne(
-    (entityId: string | undefined, showTimeFormat: boolean) =>
+    (
+      entityId: string | undefined,
+      showTimeFormat: boolean,
+      dateOnly: boolean
+    ) =>
       [
         { name: "entity", selector: { entity: {} } },
-        tileContentSchema(showTimeFormat),
+        tileContentSchema(showTimeFormat, dateOnly),
         tileInteractionsSchema(entityId),
       ] as const satisfies readonly HaFormSchema[]
   );
@@ -147,8 +154,19 @@ export class HuiTileCardEditor
         this.hass.states[entityId],
         this._config.state_content
       );
+    const hasDate =
+      !this._config.hide_state &&
+      stateContentHasDate(
+        entityId,
+        this.hass.states[entityId],
+        this._config.state_content
+      );
 
-    const schema = this._schema(entityId, showTimeFormat);
+    const schema = this._schema(
+      entityId,
+      showTimeFormat || hasDate,
+      hasDate && !showTimeFormat
+    );
 
     const vertical = this._config.vertical ?? false;
 

@@ -16,7 +16,10 @@ import {
   formatTime,
   formatTimeWithSeconds,
 } from "../../../common/datetime/format_time";
-import { relativeTime } from "../../../common/datetime/relative_time";
+import {
+  relativeDate,
+  relativeTime,
+} from "../../../common/datetime/relative_time";
 import { capitalizeFirstLetter } from "../../../common/string/capitalize-first-letter";
 import { transform } from "../../../common/decorators/transform";
 import {
@@ -24,6 +27,7 @@ import {
   internationalizationContext,
 } from "../../../data/context";
 import type { FrontendLocaleData } from "../../../data/translation";
+import { TimeZone } from "../../../data/translation";
 import type {
   HomeAssistantConfig,
   HomeAssistantInternationalization,
@@ -60,6 +64,8 @@ class HuiTimestampDisplay extends LitElement {
   @property({ attribute: false }) public ts?: Date;
 
   @property() public format?: TimestampRenderingFormat;
+
+  @property({ type: Boolean, attribute: "date-only" }) public dateOnly = false;
 
   @property({ type: Boolean }) public capitalize = false;
 
@@ -119,6 +125,12 @@ class HuiTimestampDisplay extends LitElement {
 
     const format = this._format;
     const formatType = this._formatType;
+    const locale = this.dateOnly
+      ? { ...this._locale, time_zone: TimeZone.server }
+      : this._locale;
+    const config = this.dateOnly
+      ? { ...this._config, time_zone: "UTC" }
+      : this._config;
 
     if (INTERVAL_FORMAT.includes(formatType)) {
       if (this.tooltip) {
@@ -138,11 +150,7 @@ class HuiTimestampDisplay extends LitElement {
           : format.style && format.style in FORMATS[formatType]
             ? format.style
             : "default";
-      const formatted = FORMATS[formatType][style](
-        this.ts,
-        this._locale,
-        this._config
-      );
+      const formatted = FORMATS[formatType][style](this.ts, locale, config);
       if (this.tooltip) {
         return html`
           <ha-tooltip for=${this._uid} placement="right">
@@ -160,13 +168,24 @@ class HuiTimestampDisplay extends LitElement {
 
   protected updated(changedProperties: PropertyValues<this>): void {
     super.updated(changedProperties);
-    if (!changedProperties.has("format") || !this._connected) {
+    if (
+      (!changedProperties.has("format") &&
+        !changedProperties.has("dateOnly")) ||
+      !this._connected
+    ) {
       return;
     }
     this._startInterval();
   }
 
   private get _format(): TimestampRenderingFormat {
+    if (this.dateOnly) {
+      const type =
+        typeof this.format === "string" ? this.format : this.format?.type;
+      return type === "date" || type === "relative"
+        ? this.format!
+        : { type: "date", style: "short" };
+    }
     return this.format || "relative";
   }
 
@@ -196,7 +215,15 @@ class HuiTimestampDisplay extends LitElement {
         typeof this._format === "object" ? this._format.style : undefined;
       this._relative =
         this._formatType === "relative"
-          ? relativeTime(this.ts, this._locale, undefined, undefined, style)
+          ? this.dateOnly
+            ? relativeDate(
+                this.ts,
+                this._locale,
+                this._config,
+                undefined,
+                style
+              )
+            : relativeTime(this.ts, this._locale, undefined, undefined, style)
           : relativeTime(new Date(), this._locale, this.ts, false, style);
 
       this._relative = this.capitalize
