@@ -125,7 +125,7 @@ export class HuiTileCardEditor
   );
 
   private _translations = memoizeOne((localize: LocalizeFunc) =>
-    editorTranslations(localize, "ui.panel.lovelace.editor.card.tile.editor")
+    editorTranslations(localize, "ui.panel.lovelace.editor.card.tile")
   );
 
   private _hasCompatibleFeatures = memoizeOne(
