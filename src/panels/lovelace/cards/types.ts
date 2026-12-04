@@ -848,3 +848,9 @@ export interface UpdatesCardConfig extends LovelaceCardConfig {
   hold_action?: ActionConfig;
   double_tap_action?: ActionConfig;
 }
+
+export interface FireRiskCardConfig extends LovelaceCardConfig {
+  type: "fire-risk";
+  entity: string;
+  title?: string;
+}
