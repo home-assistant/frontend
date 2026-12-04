@@ -180,8 +180,6 @@ export class MasonryView extends LitElement implements LovelaceViewElement {
     }
 
     const root = this.shadowRoot!.getElementById("columns") as HTMLDivElement;
-    // Keep all columns at full width until every card is placed
-    root.classList.add("placing");
 
     // Remove old columns, unless only card sizes changed. Then the columns are
     // reused, so cards that keep their place are not removed from the DOM.
@@ -189,6 +187,8 @@ export class MasonryView extends LitElement implements LovelaceViewElement {
       while (root.lastChild) {
         root.removeChild(root.lastChild);
       }
+      // Keep all columns at full width until every card is placed
+      root.classList.add("placing");
     }
     this._renderedColumns = this._columns;
 
