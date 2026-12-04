@@ -52,22 +52,21 @@ const iconSchema = {
   context: { icon_entity: "entity" },
 } as const satisfies HaFormSchema;
 
-export const alertCardContentSchema = (localize: LocalizeFunc) =>
-  ({
-    name: "content",
-    type: "expandable",
-    flatten: true,
-    iconPath: mdiTextShort,
-    schema: [
-      nameSchema,
-      {
-        name: "",
-        type: "grid",
-        schema: [iconSchema, { name: "hide_state", selector: { boolean: {} } }],
-      },
-      contentLayoutSchema(localize),
-    ],
-  }) as const satisfies HaFormSchema;
+export const alertCardContentSchema = {
+  name: "content",
+  type: "expandable",
+  flatten: true,
+  iconPath: mdiTextShort,
+  schema: [
+    nameSchema,
+    {
+      name: "",
+      type: "grid",
+      schema: [iconSchema, { name: "hide_state", selector: { boolean: {} } }],
+    },
+    contentLayoutSchema,
+  ],
+} as const satisfies HaFormSchema;
 
 export const alertBadgeContentSchema = (localize: LocalizeFunc) =>
   ({
