@@ -6096,6 +6096,7 @@
             "edit_yaml": "Edit in YAML",
             "edit_ui": "Edit in visual editor",
             "sidebar_label": "Item editor",
+            "sidebar_subtitle": "{name} · {type}",
             "copy_to_clipboard": "Copy to clipboard",
             "unknown_entity": "unknown entity",
             "edit_unknown_device": "Editor not available for unknown device",

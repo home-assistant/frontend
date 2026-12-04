@@ -120,6 +120,15 @@ export default class HaAutomationSidebarCondition extends LitElement {
       : "";
 
     const alias = this.config.config.alias;
+    const subtitleText = alias
+      ? this.hass.localize(
+          "ui.panel.config.automation.editor.sidebar_subtitle",
+          {
+            name: title,
+            type: subtitle,
+          }
+        )
+      : subtitle;
 
     return html`<ha-automation-sidebar-card
       .hass=${this.hass}
@@ -131,7 +140,7 @@ export default class HaAutomationSidebarCondition extends LitElement {
     >
       <span slot="title">${alias || title}</span>
       <span slot="subtitle"
-        >${subtitle}${alias ? `: ${title}` : ""}${
+        >${subtitleText}${
           rowDisabled
             ? ` (${this.hass.localize("ui.panel.config.automation.editor.actions.disabled")})`
             : ""

@@ -79,6 +79,15 @@ export default class HaAutomationSidebarOption extends LitElement {
     );
 
     const alias = this.config.config.option?.alias;
+    const subtitleText = alias
+      ? this.hass.localize(
+          "ui.panel.config.automation.editor.sidebar_subtitle",
+          {
+            name: title,
+            type: subtitle,
+          }
+        )
+      : subtitle;
 
     return html`<ha-automation-sidebar-card
       .hass=${this.hass}
@@ -88,7 +97,7 @@ export default class HaAutomationSidebarOption extends LitElement {
       @wa-select=${this._handleDropdownSelect}
     >
       <span slot="title">${alias || title}</span>
-      <span slot="subtitle">${subtitle}${alias ? `: ${title}` : ""}</span>
+      <span slot="subtitle">${subtitleText}</span>
       ${
         this.config.defaultOption
           ? html`<span slot="overflow-menu"></span>`

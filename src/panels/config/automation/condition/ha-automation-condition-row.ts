@@ -798,6 +798,7 @@ export default class HaAutomationConditionRow extends LitElement {
       inputLabel: this.hass.localize(
         "ui.panel.config.automation.editor.conditions.alias"
       ),
+      inputWithClear: true,
       inputType: "string",
       placeholder: capitalizeFirstLetter(
         describeCondition(this.condition, this.hass, this._entityReg, {

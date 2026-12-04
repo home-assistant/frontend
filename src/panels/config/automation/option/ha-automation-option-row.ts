@@ -643,6 +643,7 @@ export default class HaAutomationOptionRow extends LitElement {
       inputLabel: this.hass.localize(
         "ui.panel.config.automation.editor.actions.type.choose.alias"
       ),
+      inputWithClear: true,
       inputType: "string",
       placeholder: capitalizeFirstLetter(this._getDescription()),
       defaultValue: this.option!.alias,

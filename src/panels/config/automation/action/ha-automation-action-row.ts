@@ -1107,6 +1107,7 @@ export default class HaAutomationActionRow extends LitElement {
       inputLabel: this.hass.localize(
         "ui.panel.config.automation.editor.actions.alias"
       ),
+      inputWithClear: true,
       inputType: "string",
       placeholder: capitalizeFirstLetter(
         describeAction(
