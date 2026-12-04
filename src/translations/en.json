@@ -11758,7 +11758,30 @@
             "button": {
               "name": "Button",
               "description": "This card allows you to add buttons to perform tasks.",
-              "default_action_help": "The default depends on the entity's capabilities, it will either be toggled or the more info dialog will be shown."
+              "default_action_help": "The default depends on the entity's capabilities, it will either be toggled or the more info dialog will be shown.",
+              "sections": {
+                "interactions": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                }
+              },
+              "data": {
+                "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
+                "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
+                "icon": "[%key:ui::panel::lovelace::editor::card::generic::icon%]",
+                "icon_height": "[%key:ui::panel::lovelace::editor::card::generic::icon_height%]",
+                "color": "[%key:ui::panel::lovelace::editor::card::tile::color%]",
+                "theme": "[%key:ui::panel::lovelace::editor::card::generic::theme%]",
+                "show_name": "[%key:ui::panel::lovelace::editor::card::generic::show_name%]",
+                "show_state": "[%key:ui::panel::lovelace::editor::card::generic::show_state%]",
+                "show_icon": "[%key:ui::panel::lovelace::editor::card::generic::show_icon%]",
+                "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
+                "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
+                "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]"
+              },
+              "data_description": {
+                "tap_action": "[%key:ui::panel::lovelace::editor::card::button::default_action_help%]",
+                "hold_action": "[%key:ui::panel::lovelace::editor::card::button::default_action_help%]"
+              }
             },
             "entity-filter": {
               "name": "Entity filter",
@@ -12352,17 +12375,46 @@
             "humidifier": {
               "name": "Humidifier",
               "description": "This card gives control of a humidifier entity for humidifying or dehumidifying, allowing you to set its mode and desired humidity.",
-              "show_current_as_primary": "Show current humidity as primary information"
+              "show_current_as_primary": "Show current humidity as primary information",
+              "data": {
+                "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
+                "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
+                "theme": "[%key:ui::panel::lovelace::editor::card::generic::theme%]",
+                "show_current_as_primary": "[%key:ui::panel::lovelace::editor::card::humidifier::show_current_as_primary%]"
+              }
             },
             "iframe": {
               "name": "Webpage",
               "description": "This card allows you to embed your favorite webpage right into Home Assistant.",
               "hide_background": "Hide background",
-              "hide_background_helper": "Useful for pages which allow a transparent background."
+              "hide_background_helper": "Useful for pages which allow a transparent background.",
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "url": "[%key:ui::panel::lovelace::editor::card::generic::url%]",
+                "aspect_ratio": "[%key:ui::panel::lovelace::editor::card::generic::aspect_ratio%]",
+                "hide_background": "[%key:ui::panel::lovelace::editor::card::iframe::hide_background%]"
+              },
+              "data_description": {
+                "hide_background": "[%key:ui::panel::lovelace::editor::card::iframe::hide_background_helper%]"
+              }
             },
             "light": {
               "name": "Light",
-              "description": "This card allows you to change the brightness of a light."
+              "description": "This card allows you to change the brightness of a light.",
+              "sections": {
+                "interactions": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                }
+              },
+              "data": {
+                "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
+                "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
+                "icon": "[%key:ui::panel::lovelace::editor::card::generic::icon%]",
+                "theme": "[%key:ui::panel::lovelace::editor::card::generic::theme%]",
+                "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
+                "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
+                "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]"
+              }
             },
             "generic": {
               "alt_text": "Alternative text",
@@ -12749,7 +12801,12 @@
             },
             "media-control": {
               "name": "Media control",
-              "description": "This card is used to display media player entities on an interface with easy to use controls."
+              "description": "This card is used to display media player entities on an interface with easy to use controls.",
+              "data": {
+                "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
+                "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
+                "theme": "[%key:ui::panel::lovelace::editor::card::generic::theme%]"
+              }
             },
             "picture": {
               "name": "Picture",
@@ -12790,7 +12847,12 @@
             },
             "plant-status": {
               "name": "Plant status",
-              "description": "This card is for all the lovely botanists out there."
+              "description": "This card is for all the lovely botanists out there.",
+              "data": {
+                "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
+                "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
+                "theme": "[%key:ui::panel::lovelace::editor::card::generic::theme%]"
+              }
             },
             "sensor": {
               "name": "Sensor",
@@ -12861,7 +12923,13 @@
             "thermostat": {
               "name": "Thermostat",
               "description": "This card gives control of a climate or water heater entity for heating or cooling, allowing you to set its mode and desired temperature.",
-              "show_current_as_primary": "Show current temperature as primary information"
+              "show_current_as_primary": "Show current temperature as primary information",
+              "data": {
+                "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
+                "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
+                "theme": "[%key:ui::panel::lovelace::editor::card::generic::theme%]",
+                "show_current_as_primary": "[%key:ui::panel::lovelace::editor::card::thermostat::show_current_as_primary%]"
+              }
             },
             "tile": {
               "name": "Tile",

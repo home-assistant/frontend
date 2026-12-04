@@ -18,10 +18,7 @@ import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-expansion-panel";
 import "../../../../components/ha-form/ha-form";
-import type {
-  HaFormSchema,
-  SchemaUnion,
-} from "../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import "../../../../components/ha-svg-icon";
 import type { HomeAssistant } from "../../../../types";
 import type {
@@ -30,6 +27,7 @@ import type {
 } from "../../card-features/types";
 import type { HumidifierCardConfig } from "../../cards/types";
 import type { LovelaceCardEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
 import { entityNameStruct } from "../structs/entity-name-struct";
 import type { EditDetailElementEvent, EditSubElementEvent } from "../types";
@@ -101,6 +99,10 @@ export class HuiHumidifierCardEditor
     })
   );
 
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(localize, "ui.panel.lovelace.editor.card.humidifier")
+  );
+
   protected render() {
     if (!this._config) {
       return nothing;
@@ -108,12 +110,15 @@ export class HuiHumidifierCardEditor
 
     const entityId = this._config.entity;
     const featureContext = this._featureContext(entityId);
+    const translations = this._translations(this._localize);
 
     return html`
       <ha-form
         .data=${this._config}
         .schema=${SCHEMA}
-        .computeLabel=${this._computeLabelCallback}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
       <ha-expansion-panel outlined>
@@ -183,18 +188,6 @@ export class HuiHumidifierCardEditor
       config: config,
     });
   }
-
-  private _computeLabelCallback = (schema: SchemaUnion<typeof SCHEMA>) => {
-    if (schema.name === "show_current_as_primary") {
-      return this._localize(
-        "ui.panel.lovelace.editor.card.humidifier.show_current_as_primary"
-      );
-    }
-
-    return this._localize(
-      `ui.panel.lovelace.editor.card.generic.${schema.name}`
-    );
-  };
 
   static get styles() {
     return [
