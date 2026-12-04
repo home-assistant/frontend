@@ -12452,7 +12452,115 @@
             "suffix": "Suffix",
             "state_image": "State image",
             "filter": "Filter",
-            "state_filter": "[%key:ui::panel::lovelace::editor::card::picture-elements::state_filter%]"
+            "state_filter": "[%key:ui::panel::lovelace::editor::card::picture-elements::state_filter%]",
+            "conditional": {
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]"
+              }
+            },
+            "icon": {
+              "sections": {
+                "interactions": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                }
+              },
+              "data": {
+                "icon": "[%key:ui::panel::lovelace::editor::card::generic::icon%]",
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
+                "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
+                "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
+                "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]",
+                "style": "[%key:ui::panel::lovelace::editor::elements::style%]"
+              }
+            },
+            "image": {
+              "sections": {
+                "interactions": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                }
+              },
+              "data": {
+                "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
+                "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
+                "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]",
+                "image": "[%key:ui::panel::lovelace::editor::card::generic::image%]",
+                "camera_image": "[%key:ui::panel::lovelace::editor::card::generic::camera_image%]",
+                "camera_view": "[%key:ui::panel::lovelace::editor::card::generic::camera_view%]",
+                "state_image": "[%key:ui::panel::lovelace::editor::elements::state_image%]",
+                "filter": "[%key:ui::panel::lovelace::editor::elements::filter%]",
+                "state_filter": "[%key:ui::panel::lovelace::editor::card::picture-elements::state_filter%]",
+                "aspect_ratio": "[%key:ui::panel::lovelace::editor::card::generic::aspect_ratio%]",
+                "style": "[%key:ui::panel::lovelace::editor::elements::style%]"
+              },
+              "selector": {
+                "camera_view": {
+                  "options": {
+                    "auto": "[%key:ui::panel::lovelace::editor::card::generic::camera_view_options::auto%]",
+                    "live": "[%key:ui::panel::lovelace::editor::card::generic::camera_view_options::live%]"
+                  }
+                }
+              }
+            },
+            "service-button": {
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "style": "[%key:ui::panel::lovelace::editor::elements::style%]"
+              }
+            },
+            "state-badge": {
+              "sections": {
+                "interactions": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                }
+              },
+              "data": {
+                "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
+                "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
+                "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
+                "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]",
+                "style": "[%key:ui::panel::lovelace::editor::elements::style%]"
+              }
+            },
+            "state-icon": {
+              "sections": {
+                "interactions": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                }
+              },
+              "data": {
+                "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
+                "icon": "[%key:ui::panel::lovelace::editor::card::generic::icon%]",
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "state_color": "[%key:ui::panel::lovelace::editor::card::generic::state_color%]",
+                "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
+                "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
+                "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]",
+                "style": "[%key:ui::panel::lovelace::editor::elements::style%]"
+              }
+            },
+            "state-label": {
+              "sections": {
+                "interactions": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                }
+              },
+              "data": {
+                "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
+                "attribute": "[%key:ui::panel::lovelace::editor::card::generic::attribute%]",
+                "prefix": "[%key:ui::panel::lovelace::editor::elements::prefix%]",
+                "suffix": "[%key:ui::panel::lovelace::editor::elements::suffix%]",
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
+                "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
+                "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]",
+                "style": "[%key:ui::panel::lovelace::editor::elements::style%]"
+              }
+            }
           },
           "badge": {
             "alert": {
