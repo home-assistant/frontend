@@ -97,6 +97,7 @@ import { showDashboardStrategyEditorDialog } from "./editor/dashboard-strategy-e
 import {
   readViewLayout,
   rememberViewLayout,
+  viewBlockElements,
 } from "./common/view-skeleton-layout";
 import { showSaveDialog } from "./editor/show-save-config-dialog";
 import { showEditViewDialog } from "./editor/view-editor/show-edit-view-dialog";
@@ -199,6 +200,9 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
   });
 
   private _rememberLayoutTimeout?: number;
+
+  /* The cards and badges `_layoutObserver` watches, besides the view */
+  private _layoutWatched = new WeakSet<Element>();
 
   private _undoRedoController = new UndoRedoController<UndoStackItem>(this, {
     apply: (config) => this._applyUndoRedo(config),
@@ -1466,6 +1470,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
 
   private _stopRememberingLayout() {
     this._layoutObserver.disconnect();
+    this._layoutWatched = new WeakSet();
     clearTimeout(this._rememberLayoutTimeout);
     this._rememberLayoutTimeout = undefined;
   }
@@ -1489,6 +1494,17 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
     ) {
       return;
     }
+
+    // A view as tall as the window keeps its size while what's inside moves,
+    // such as a card arriving late or a badge hidden, so each card and badge
+    // is watched too. Watching one again would report it again, and remember
+    // the layout again, so only new ones are watched.
+    viewBlockElements(view).forEach((element) => {
+      if (!this._layoutWatched.has(element)) {
+        this._layoutWatched.add(element);
+        this._layoutObserver.observe(element);
+      }
+    });
 
     // The view is drawn inside the container's padding, below the toolbar
     const rect = container.getBoundingClientRect();
