@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import "../../../src/components/item/ha-list-item-base";
+import "../../../src/components/item/ha-list-item-button";
 import type { HaListItemBase } from "../../../src/components/item/ha-list-item-base";
 import "../../../src/components/list/ha-list-base";
 import type { HaListBase } from "../../../src/components/list/ha-list-base";
@@ -60,5 +61,55 @@ describe("ha-list-base", () => {
     await setDisabled([items[0]], true);
     expect(items[0].hasAttribute("tabindex")).toBe(false);
     expect(items[1].tabIndex).toBe(0);
+  });
+
+  // Screen readers announce the focused element, so button rows must put
+  // focus on their inner button, not on the list item around it
+  it("puts the Tab stop and focus on the inner control of button rows", async () => {
+    const list = document.createElement("ha-list-base");
+    const rows = [0, 1].map(() => {
+      const row = document.createElement("ha-list-item-button");
+      list.appendChild(row);
+      return row;
+    });
+    document.body.appendChild(list);
+    await list.updateComplete;
+    await Promise.all(rows.map((row) => row.updateComplete));
+
+    const controls = rows.map((row) =>
+      row.shadowRoot!.querySelector<HTMLElement>("#item")!
+    );
+    expect(rows.map((row) => row.hasAttribute("tabindex"))).toEqual([
+      false,
+      false,
+    ]);
+    expect(controls.map((control) => control.tabIndex)).toEqual([0, -1]);
+
+    list.focus();
+    expect(rows[0].shadowRoot!.activeElement).toBe(controls[0]);
+
+    const click = vi.fn();
+    rows[0].addEventListener("click", click);
+    controls[0].dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Enter",
+        code: "Enter",
+        bubbles: true,
+        composed: true,
+      })
+    );
+    expect(click).toHaveBeenCalledTimes(1);
+
+    controls[0].dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "ArrowDown",
+        code: "ArrowDown",
+        bubbles: true,
+        composed: true,
+      })
+    );
+    await rows[1].updateComplete;
+    expect(rows[1].shadowRoot!.activeElement).toBe(controls[1]);
+    expect(controls.map((control) => control.tabIndex)).toEqual([-1, 0]);
   });
 });

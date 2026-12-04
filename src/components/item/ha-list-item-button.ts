@@ -1,6 +1,6 @@
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html } from "lit";
-import { customElement, property, query } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
 import { ifDefined } from "lit/directives/if-defined";
 import { keyed } from "lit/directives/keyed";
 import { isInteractiveElement } from "../../common/dom/is-interactive-element";
@@ -13,9 +13,12 @@ import { HaListItemBase } from "./ha-list-item-base";
  *
  * @summary
  * Interactive list row. Renders an inner `<a>` when `href` is set, otherwise
- * a `<button>`. The full row is the hit target. When placed in a list using
- * roving tabindex, the host is the tab stop and the inner element carries
- * `tabindex="-1"`. For a non-interactive row, use `ha-list-item-base`.
+ * a `<button>`. The full row is the hit target. The inner element takes
+ * keyboard focus, so screen readers announce it as a button or link with its
+ * state. In a list using roving tabindex, the list's tab stop is set on the
+ * inner element and the host has no `tabindex`. Calling `focus()` on the host
+ * focuses the inner element. For a non-interactive row, use
+ * `ha-list-item-base`.
  *
  * Only the headline and supporting text are rendered inside the `<a>` or
  * `<button>`, and its hit area is stretched over the whole row. The `start`
@@ -51,8 +54,24 @@ export class HaListItemButton extends HaListItemBase {
 
   @query("#item") private _item?: HTMLElement;
 
+  // The list's roving tabindex, set on the inner control
+  @state() private _rovingTabIndex?: 0 | -1;
+
   public override activate(): void {
     this._item?.click();
+  }
+
+  public override setRovingTabIndex(tabIndex: 0 | -1 | undefined): void {
+    this.removeAttribute("tabindex");
+    this._rovingTabIndex = tabIndex;
+  }
+
+  public override focus(options?: FocusOptions): void {
+    if (this._item) {
+      this._item.focus(options);
+      return;
+    }
+    this.updateComplete.then(() => this._item?.focus(options));
   }
 
   protected override render(): TemplateResult {
@@ -81,7 +100,8 @@ export class HaListItemButton extends HaListItemBase {
         target=${ifDefined(this.target)}
         rel=${ifDefined(this.rel)}
         download=${ifDefined(this.download)}
-        tabindex="-1"
+        tabindex=${this._rovingTabIndex ?? -1}
+        ha-list-item-control
         aria-disabled=${this.disabled ? "true" : "false"}
       >
         ${content}
@@ -93,7 +113,8 @@ export class HaListItemButton extends HaListItemBase {
       id="item"
       type="button"
       ?disabled=${this.disabled}
-      tabindex="-1"
+      tabindex=${this._rovingTabIndex ?? -1}
+      ha-list-item-control
     >
       ${content}
     </button>`;
@@ -168,9 +189,12 @@ export class HaListItemButton extends HaListItemBase {
       .control:focus-visible {
         outline: none;
       }
-      .control:focus-visible::before {
-        outline: var(--ha-list-item-focus-width) solid var(--ha-color-focus);
-        outline-offset: var(--ha-list-item-focus-offset);
+      /* The inner control has focus, so show the row's focus style */
+      .base:has(> .control:focus-visible) {
+        outline-color: var(--ha-color-focus);
+        background-color: var(--ha-list-item-focus-background);
+        animation: ha-list-item-focus-in var(--ha-animation-duration-normal)
+          ease-in;
       }
       /*
        * Slotted content is painted above the hit area, so it can be clicked.
