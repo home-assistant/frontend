@@ -79,9 +79,9 @@ describe("ha-list-base", () => {
     const controls = rows.map((row) =>
       row.shadowRoot!.querySelector<HTMLElement>("#item")!
     );
-    expect(rows.map((row) => row.hasAttribute("tabindex"))).toEqual([
-      false,
-      false,
+    expect(rows.map((row) => row.getAttribute("tabindex"))).toEqual([
+      "-1",
+      "-1",
     ]);
     expect(controls.map((control) => control.tabIndex)).toEqual([0, -1]);
 
@@ -111,5 +111,10 @@ describe("ha-list-base", () => {
     await rows[1].updateComplete;
     expect(rows[1].shadowRoot!.activeElement).toBe(controls[1]);
     expect(controls.map((control) => control.tabIndex)).toEqual([-1, 0]);
+
+    // Browser automation and other scripts may call the native focus(), which
+    // skips the override, so the host passes the focus on itself
+    HTMLElement.prototype.focus.call(rows[0]);
+    expect(rows[0].shadowRoot!.activeElement).toBe(controls[0]);
   });
 });

@@ -16,9 +16,10 @@ import { HaListItemBase } from "./ha-list-item-base";
  * a `<button>`. The full row is the hit target. The inner element takes
  * keyboard focus, so screen readers announce it as a button or link with its
  * state. In a list using roving tabindex, the list's tab stop is set on the
- * inner element and the host has no `tabindex`. Calling `focus()` on the host
- * focuses the inner element. For a non-interactive row, use
- * `ha-list-item-base`.
+ * inner element. The host has `tabindex="-1"`, so it is not a tab stop but can
+ * still take focus, and it passes focus that lands on it to the inner element.
+ * Calling `focus()` on the host focuses the inner element. For a
+ * non-interactive row, use `ha-list-item-base`.
  *
  * Only the headline and supporting text are rendered inside the `<a>` or
  * `<button>`, and its hit area is stretched over the whole row. The `start`
@@ -57,12 +58,23 @@ export class HaListItemButton extends HaListItemBase {
   // The list's roving tabindex, set on the inner control
   @state() private _rovingTabIndex?: 0 | -1;
 
+  constructor() {
+    super();
+    this.addEventListener("focus", this._forwardFocus);
+  }
+
   public override activate(): void {
     this._item?.click();
   }
 
   public override setRovingTabIndex(tabIndex: 0 | -1 | undefined): void {
-    this.removeAttribute("tabindex");
+    // The host stays focusable, so the native focus() still works where the
+    // override below is not used, for example from browser automation
+    if (tabIndex === undefined) {
+      this.removeAttribute("tabindex");
+    } else {
+      this.tabIndex = -1;
+    }
     this._rovingTabIndex = tabIndex;
   }
 
@@ -73,6 +85,13 @@ export class HaListItemButton extends HaListItemBase {
     }
     this.updateComplete.then(() => this._item?.focus(options));
   }
+
+  // Focus that lands on the host itself goes to the inner control
+  private _forwardFocus = (ev: FocusEvent): void => {
+    if (ev.composedPath()[0] === this) {
+      this._item?.focus();
+    }
+  };
 
   protected override render(): TemplateResult {
     return this._renderBase(this._renderContent());
