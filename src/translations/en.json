@@ -12025,7 +12025,33 @@
               "card_description": "Description",
               "text": "Text",
               "content_layout": "[%key:ui::panel::lovelace::editor::card::tile::content_layout%]",
-              "additional_interactions": "Additional interactions"
+              "additional_interactions": "Additional interactions",
+              "sections": {
+                "content": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::content%]"
+                },
+                "additional_interactions": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::shortcut::additional_interactions%]"
+                }
+              },
+              "data": {
+                "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
+                "label": "[%key:ui::panel::lovelace::editor::card::shortcut::label%]",
+                "description": "[%key:ui::panel::lovelace::editor::card::shortcut::card_description%]",
+                "icon": "[%key:ui::panel::lovelace::editor::card::generic::icon%]",
+                "color": "[%key:ui::panel::lovelace::editor::card::tile::color%]",
+                "content_layout": "[%key:ui::panel::lovelace::editor::card::tile::content_layout%]",
+                "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
+                "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]"
+              },
+              "selector": {
+                "content_layout": {
+                  "options": {
+                    "horizontal": "[%key:ui::panel::lovelace::editor::card::tile::content_layout_options::horizontal%]",
+                    "vertical": "[%key:ui::panel::lovelace::editor::card::tile::content_layout_options::vertical%]"
+                  }
+                }
+              }
             },
             "map": {
               "name": "Map",
