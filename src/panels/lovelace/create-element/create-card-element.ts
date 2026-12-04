@@ -95,6 +95,7 @@ const LAZY_LOAD_TYPES = {
   iframe: () => import("../cards/hui-iframe-card"),
   logbook: () => import("../cards/hui-logbook-card"),
   map: () => import("../cards/hui-map-card"),
+  "fire-risk": () => import("../cards/hui-fire-risk-card"),
   markdown: () => import("../cards/hui-markdown-card"),
   clock: () => import("../cards/hui-clock-card"),
   date: () => import("../cards/hui-date-card"),
