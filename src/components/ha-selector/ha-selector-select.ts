@@ -81,36 +81,11 @@ export class HaSelectSelector extends LitElement {
   }
 
   protected render() {
-    const options = this._getOptions(this.selector);
-
-    const translationKey = this.selector.select?.translation_key;
-
-    if (this.localizeValue && translationKey) {
-      options.forEach((option) => {
-        const localizedLabel = this.localizeValue!(
-          `${translationKey}.options.${option.value}`
-        );
-        if (localizedLabel) {
-          option.label = localizedLabel;
-        }
-        const localizedDescription = this.localizeValue!(
-          `${translationKey}.options_description.${option.value}`
-        );
-        if (localizedDescription) {
-          option.description = localizedDescription;
-        }
-      });
-    }
-
-    if (this.selector.select?.sort) {
-      options.sort((a, b) =>
-        caseInsensitiveStringCompare(
-          a.label,
-          b.label,
-          this._i18n.locale.language
-        )
-      );
-    }
+    const options = this._getOptions(
+      this.selector,
+      this.localizeValue,
+      this._i18n.locale.language
+    );
 
     if (
       !this.selector.select?.multiple &&
@@ -325,12 +300,45 @@ export class HaSelectSelector extends LitElement {
   }
 
   private _getOptions = memoizeOne(
-    (selector: SelectSelector) =>
-      selector.select?.options?.map((option) =>
-        typeof option === "object"
-          ? { ...option, label: option.label ?? option.value }
-          : { value: String(option), label: option }
-      ) || []
+    (
+      selector: SelectSelector,
+      localizeValue: ((key: string) => string) | undefined,
+      language: string
+    ) => {
+      const translationKey = selector.select?.translation_key;
+
+      const options = (selector.select?.options ?? []).map((option) => {
+        const baseOption =
+          typeof option === "object"
+            ? { ...option, label: option.label ?? option.value }
+            : { value: String(option), label: option };
+
+        if (!localizeValue || !translationKey) {
+          return baseOption;
+        }
+
+        const localizedLabel = localizeValue(
+          `${translationKey}.options.${baseOption.value}`
+        );
+        const localizedDescription = localizeValue(
+          `${translationKey}.options_description.${baseOption.value}`
+        );
+
+        return {
+          ...baseOption,
+          label: localizedLabel || baseOption.label,
+          description: localizedDescription || baseOption.description,
+        };
+      });
+
+      if (selector.select?.sort) {
+        options.sort((a, b) =>
+          caseInsensitiveStringCompare(a.label, b.label, language)
+        );
+      }
+
+      return options;
+    }
   );
 
   private _getItems = memoizeOne(
@@ -470,7 +478,12 @@ export class HaSelectSelector extends LitElement {
     }
 
     // Look the pick up in the current options: the open list can be older.
-    const option = findPickerOption(this._getOptions(this.selector), id);
+    const options = this._getOptions(
+      this.selector,
+      this.localizeValue,
+      this._i18n.locale.language
+    );
+    const option = findPickerOption(options, id);
 
     if (
       !option ||
