@@ -12409,7 +12409,31 @@
               },
               "description": "This card gives you a quick overview of a sensor's state with an optional graph to visualize change over time.",
               "limit_min": "Minimum value",
-              "limit_max": "Maximum value"
+              "limit_max": "Maximum value",
+              "data": {
+                "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
+                "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
+                "icon": "[%key:ui::panel::lovelace::editor::card::generic::icon%]",
+                "color": "[%key:ui::panel::lovelace::editor::card::tile::color%]",
+                "graph": "[%key:ui::panel::lovelace::editor::card::sensor::graph_type%]",
+                "unit": "[%key:ui::panel::lovelace::editor::card::generic::unit%]",
+                "detail": "[%key:ui::panel::lovelace::editor::card::sensor::show_more_detail%]",
+                "theme": "[%key:ui::panel::lovelace::editor::card::generic::theme%]",
+                "hours_to_show": "[%key:ui::panel::lovelace::editor::card::generic::hours_to_show%]",
+                "min": "[%key:ui::panel::lovelace::editor::card::sensor::limit_min%]",
+                "max": "[%key:ui::panel::lovelace::editor::card::sensor::limit_max%]"
+              },
+              "data_description": {
+                "color": "[%key:ui::panel::lovelace::editor::card::tile::color_helper%]"
+              },
+              "selector": {
+                "graph": {
+                  "options": {
+                    "none": "[%key:ui::panel::lovelace::editor::card::sensor::graph_options::none%]",
+                    "line": "[%key:ui::panel::lovelace::editor::card::sensor::graph_options::line%]"
+                  }
+                }
+              }
             },
             "timer-list": {
               "name": "Timer list",
