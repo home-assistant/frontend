@@ -56,7 +56,8 @@ const saveHeights = () => {
   }
 };
 
-const widthKey = (key: string, width: number) =>
+/* A key for something remembered at one width, shared with widths close by */
+export const widthKey = (key: string, width: number) =>
   `${key}@${Math.round(width / WIDTH_STEP)}`;
 
 export const rememberedSkeletonHeight = (
