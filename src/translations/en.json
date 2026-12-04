@@ -853,6 +853,10 @@
           "command_sent": "Command sent"
         }
       },
+      "entity_details": {
+        "device": "Device",
+        "area": "Area"
+      },
       "entity": {
         "entity-picker": {
           "choose_entity": "Choose entity",
