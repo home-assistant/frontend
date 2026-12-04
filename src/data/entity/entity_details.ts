@@ -71,7 +71,7 @@ const HOUR = 60 * 60 * 1000;
  * History for an entity from an hour before a timestamp. Undefined when the
  * timestamp can't be parsed.
  */
-const historyUrl = (
+export const entityHistoryUrl = (
   entityId: string,
   timestamp: string
 ): string | undefined => {
@@ -245,7 +245,7 @@ export const computeEntityDetails = (
       rawLabel: "last_changed",
       value: formatTimestamp(stateObj.last_changed, locale, config),
       rawValue: stateObj.last_changed,
-      href: historyUrl(entityId, stateObj.last_changed),
+      href: entityHistoryUrl(entityId, stateObj.last_changed),
     },
     {
       key: "last_updated",
@@ -253,7 +253,7 @@ export const computeEntityDetails = (
       rawLabel: "last_updated",
       value: formatTimestamp(stateObj.last_updated, locale, config),
       rawValue: stateObj.last_updated,
-      href: historyUrl(entityId, stateObj.last_updated),
+      href: entityHistoryUrl(entityId, stateObj.last_updated),
     },
   ];
 
