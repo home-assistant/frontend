@@ -21,7 +21,6 @@ import "../../../../components/ha-code-editor";
 import "../../../../components/ha-expansion-panel";
 import "../../../../components/ha-icon-button";
 import type { HaIconButtonToolbarItem } from "../../../../components/ha-icon-button-toolbar";
-import "../../../../components/ha-label";
 import "../../../../components/ha-spinner";
 import "../../../../components/ha-split-panel";
 import type { HaSplitPanel } from "../../../../components/ha-split-panel";
@@ -378,17 +377,15 @@ class HaPanelDevTemplate extends LitElement {
     }
 
     const watched = [
-      ...[...listeners.domains].sort().map((domain) => ({
+      {
         key: "ui.panel.config.tools.tabs.templates.domain" as const,
-        color: "indigo",
-        value: domain,
-      })),
-      ...[...listeners.entities].sort().map((entityId) => ({
+        values: [...listeners.domains].sort(),
+      },
+      {
         key: "ui.panel.config.tools.tabs.templates.entity" as const,
-        color: "teal",
-        value: entityId,
-      })),
-    ];
+        values: [...listeners.entities].sort(),
+      },
+    ].filter((group) => group.values.length);
 
     return html`
       <div class="listeners">
@@ -415,19 +412,18 @@ class HaPanelDevTemplate extends LitElement {
                       "ui.panel.config.tools.tabs.templates.listeners"
                     )}
                   </p>
-                  <div class="listener-list">
+                  <dl class="listener-list">
                     ${watched.map(
-                      (item) => html`
-                        <ha-label
-                          class="text-ellipsis"
-                          .color=${item.color}
-                          .description=${item.value}
-                        >
-                          ${this.hass.localize(item.key)}: ${item.value}
-                        </ha-label>
+                      (group) => html`
+                        <dt>${this.hass.localize(group.key)}</dt>
+                        <dd>
+                          ${group.values.map(
+                            (value) => html`<code>${value}</code>`
+                          )}
+                        </dd>
                       `
                     )}
-                  </div>
+                  </dl>
                 `
               : listeners.time
                 ? nothing
@@ -701,14 +697,26 @@ class HaPanelDevTemplate extends LitElement {
         }
 
         .listener-list {
-          display: flex;
-          flex-wrap: wrap;
-          gap: var(--ha-space-2);
+          display: grid;
+          grid-template-columns: auto minmax(0, 1fr);
+          gap: var(--ha-space-3) var(--ha-space-4);
+          margin: 0;
         }
 
-        .listener-list ha-label {
-          /* Lets the full ID in the tooltip wrap instead of running off screen */
-          text-wrap: wrap;
+        .listener-list dt {
+          font-weight: var(--ha-font-weight-medium);
+        }
+
+        .listener-list dd {
+          display: flex;
+          flex-direction: column;
+          gap: var(--ha-space-1);
+          margin: 0;
+        }
+
+        .listener-list code {
+          font-family: var(--ha-font-family-code);
+          color: var(--primary-text-color);
           overflow-wrap: anywhere;
         }
 
