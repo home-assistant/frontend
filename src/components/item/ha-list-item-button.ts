@@ -16,8 +16,10 @@ import { HaListItemBase } from "./ha-list-item-base";
  * a `<button>`. The full row is the hit target. The inner element takes
  * keyboard focus, so screen readers announce it as a button or link with its
  * state. In a list using roving tabindex, the list's tab stop is set on the
- * inner element and the host has no `tabindex`. The host delegates focus, so
- * focusing it, also with the native `focus()`, focuses the inner element. `aria-label`,
+ * inner element of the active row, and that host has no `tabindex`. The other
+ * rows have `tabindex="-1"` on the host, which takes them out of the Tab order
+ * with everything in them. The host delegates focus, so focusing it, also with
+ * the native `focus()`, focuses the inner element. `aria-label`,
  * `aria-current` and `aria-expanded` set on the host are also set on the inner
  * element, so they are announced when it has focus. For a non-interactive row,
  * use `ha-list-item-base`.
@@ -80,9 +82,14 @@ export class HaListItemButton extends HaListItemBase {
   }
 
   public override setRovingTabIndex(tabIndex: 0 | -1 | undefined): void {
-    // A negative tabindex on the host would take its whole shadow tree out of
-    // the Tab order, so the host gets none
-    this.removeAttribute("tabindex");
+    // A negative tabindex on the host takes the row out of the Tab order with
+    // everything in it, including slotted controls. So only the other rows get
+    // one, and the active row keeps its inner control in the Tab order.
+    if (tabIndex === -1) {
+      this.tabIndex = -1;
+    } else {
+      this.removeAttribute("tabindex");
+    }
     this._rovingTabIndex = tabIndex;
   }
 

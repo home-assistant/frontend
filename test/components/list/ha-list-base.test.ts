@@ -79,11 +79,11 @@ describe("ha-list-base", () => {
     const controls = rows.map((row) =>
       row.shadowRoot!.querySelector<HTMLElement>("#item")!
     );
-    // A negative tabindex on a host would take its inner control out of the
-    // Tab order
-    expect(rows.map((row) => row.hasAttribute("tabindex"))).toEqual([
-      false,
-      false,
+    // A negative tabindex on a host takes the row out of the Tab order with
+    // everything in it, so only the other rows have one
+    expect(rows.map((row) => row.getAttribute("tabindex"))).toEqual([
+      null,
+      "-1",
     ]);
     expect(controls.map((control) => control.tabIndex)).toEqual([0, -1]);
 
@@ -126,5 +126,9 @@ describe("ha-list-base", () => {
     await rows[1].updateComplete;
     expect(rows[1].shadowRoot!.activeElement).toBe(controls[1]);
     expect(controls.map((control) => control.tabIndex)).toEqual([-1, 0]);
+    expect(rows.map((row) => row.getAttribute("tabindex"))).toEqual([
+      "-1",
+      null,
+    ]);
   });
 });
