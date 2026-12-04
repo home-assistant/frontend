@@ -69,11 +69,10 @@ export const alertCardContentSchema = (localize: LocalizeFunc) =>
     ],
   }) as const satisfies HaFormSchema;
 
-export const alertBadgeContentSchema = (localize: LocalizeFunc) =>
-  ({
-    name: "content",
-    type: "expandable",
-    flatten: true,
-    iconPath: mdiTextShort,
-    schema: [nameSchema, iconSchema, displayedElementsSchema(localize)],
-  }) as const satisfies HaFormSchema;
+export const alertBadgeContentSchema = {
+  name: "content",
+  type: "expandable",
+  flatten: true,
+  iconPath: mdiTextShort,
+  schema: [nameSchema, iconSchema, displayedElementsSchema],
+} as const satisfies HaFormSchema;

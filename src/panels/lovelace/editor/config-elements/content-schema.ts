@@ -68,22 +68,17 @@ const tileContentLayoutSchema = {
   },
 } as const satisfies HaFormSchema;
 
-export const displayedElementsSchema = (localize: LocalizeFunc) =>
-  ({
-    name: "displayed_elements",
-    selector: {
-      select: {
-        mode: "list",
-        multiple: true,
-        options: (["name", "state", "icon"] as const).map((value) => ({
-          value,
-          label: localize(
-            `ui.panel.lovelace.editor.badge.entity.displayed_elements_options.${value}`
-          ),
-        })),
-      },
+export const displayedElementsSchema = {
+  name: "displayed_elements",
+  selector: {
+    select: {
+      mode: "list",
+      multiple: true,
+      translation_key: "displayed_elements",
+      options: ["name", "state", "icon"],
     },
-  }) as const satisfies HaFormSchema;
+  },
+} as const satisfies HaFormSchema;
 
 export const tileContentSchema = (showTimeFormat: boolean) =>
   ({
@@ -148,10 +143,7 @@ export const tileContentSchema = (showTimeFormat: boolean) =>
     ],
   }) as const satisfies HaFormSchema;
 
-export const badgeContentSchema = (
-  localize: LocalizeFunc,
-  showTimeFormat: boolean
-) =>
+export const badgeContentSchema = (showTimeFormat: boolean) =>
   ({
     name: "content",
     type: "expandable",
@@ -185,7 +177,7 @@ export const badgeContentSchema = (
           },
         ],
       },
-      displayedElementsSchema(localize),
+      displayedElementsSchema,
       {
         name: "state_content",
         selector: {
