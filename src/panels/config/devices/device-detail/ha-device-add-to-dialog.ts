@@ -1,5 +1,5 @@
 import { css, html, LitElement, nothing } from "lit";
-import type { CSSResultGroup } from "lit";
+import type { CSSResultGroup, PropertyValues } from "lit";
 import type { ContextType } from "@lit/context";
 import { customElement, state } from "lit/decorators";
 import {
@@ -14,7 +14,14 @@ import { consume } from "../../../../common/decorators/consume";
 import { computeDeviceNameDisplay } from "../../../../common/entity/compute_device_name";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import "../../../../components/ha-adaptive-dialog";
-import { internationalizationContext } from "../../../../data/context";
+import { TRIGGER_ICONS } from "../../../../components/ha-trigger-icon";
+import { showAutomationEditor } from "../../../../data/automation";
+import {
+  apiContext,
+  formattersContext,
+  internationalizationContext,
+} from "../../../../data/context";
+import type { DeviceTrigger } from "../../../../data/device/device_automation";
 import { showSceneEditor } from "../../../../data/scene";
 import "../../../../dialogs/add-to/ha-add-to-action-list";
 import type {
@@ -28,6 +35,11 @@ import {
   type AddToAutomationScriptActionKey,
 } from "../../../../dialogs/add-to/add-to";
 import { haStyle, haStyleDialog } from "../../../../resources/styles";
+import {
+  deviceTriggerConfig,
+  fetchDeviceLevelTriggers,
+  labelDeviceTriggers,
+} from "./device-triggers";
 import type { DeviceAddToDialogParams } from "./show-dialog-device-add-to";
 
 type DeviceAddToAction =
@@ -36,7 +48,9 @@ type DeviceAddToAction =
       key: AddToAutomationScriptActionKey;
     })
   | (AddToActionListItem & { kind: "scene" })
-  | (AddToActionListItem & { kind: "dashboard" });
+  | (AddToActionListItem & { kind: "dashboard" })
+  | (AddToActionListItem & { kind: "device-triggers" })
+  | (AddToActionListItem & { kind: "device-trigger"; trigger: DeviceTrigger });
 
 @customElement("dialog-device-add-to")
 export class DialogDeviceAddTo extends LitElement {
@@ -44,7 +58,15 @@ export class DialogDeviceAddTo extends LitElement {
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: ContextType<typeof internationalizationContext>;
 
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: ContextType<typeof formattersContext>;
+
   @state() private _params?: DeviceAddToDialogParams;
+
+  @state() private _triggers: DeviceTrigger[] = [];
 
   @state() private _open = false;
 
@@ -55,6 +77,18 @@ export class DialogDeviceAddTo extends LitElement {
 
   public closeDialog(): void {
     this._open = false;
+  }
+
+  protected willUpdate(changedProps: PropertyValues) {
+    super.willUpdate(changedProps);
+    // Fetch here rather than in showDialog: the dialog is only connected, and
+    // its contexts provided, once it updates.
+    if (changedProps.has("_params")) {
+      this._triggers = [];
+      if (this._params) {
+        this._fetchTriggers(this._params.device.id);
+      }
+    }
   }
 
   protected firstUpdated() {
@@ -139,6 +173,7 @@ export class DialogDeviceAddTo extends LitElement {
               "ui.dialogs.more_info_control.add_to.action_options.automation_action"
             ),
           },
+          ...this._deviceTriggersActions(),
         ],
       },
       {
@@ -165,6 +200,48 @@ export class DialogDeviceAddTo extends LitElement {
         @add-to-list-action-selected=${this._handleActionSelected}
       ></ha-add-to-action-list>
     `;
+  }
+
+  // One expandable item that lists the device's own triggers, each of which
+  // starts a new automation with that trigger.
+  private _deviceTriggersActions(): DeviceAddToAction[] {
+    if (!this._triggers.length) {
+      return [];
+    }
+    return [
+      {
+        kind: "device-triggers",
+        // The same icon the automation editor shows for a device trigger
+        iconPath: TRIGGER_ICONS.device,
+        name: this._i18n.localize(
+          "ui.panel.config.devices.device_triggers.create_from"
+        ),
+        subActions: labelDeviceTriggers(
+          this._triggers,
+          this._i18n.localize,
+          this._formatters.formatEntityName,
+          this._i18n.locale.language
+        ).map(({ trigger, label }): DeviceAddToAction => ({
+          kind: "device-trigger",
+          trigger,
+          name: label,
+        })),
+      },
+    ];
+  }
+
+  private async _fetchTriggers(deviceId: string) {
+    const triggers = await fetchDeviceLevelTriggers(this._api.callWS, deviceId);
+    if (this._params?.device.id !== deviceId) {
+      // The dialog was closed or opened for another device while fetching.
+      return;
+    }
+    this._triggers = triggers;
+  }
+
+  private _createAutomationFromTrigger(trigger: DeviceTrigger) {
+    this.closeDialog();
+    showAutomationEditor({ triggers: [deviceTriggerConfig(trigger)] });
   }
 
   private _addSceneSection(
@@ -205,6 +282,14 @@ export class DialogDeviceAddTo extends LitElement {
     if (action.kind === "dashboard") {
       this.closeDialog();
       this._params.addToDashboard();
+      return;
+    }
+    if (action.kind === "device-trigger") {
+      this._createAutomationFromTrigger(action.trigger);
+      return;
+    }
+    if (action.kind === "device-triggers") {
+      // Expands its triggers in the list and is never selected itself.
       return;
     }
 
