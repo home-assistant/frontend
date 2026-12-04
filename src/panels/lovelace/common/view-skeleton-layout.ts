@@ -143,6 +143,19 @@ const findBlockElements = (node: Element | ShadowRoot): Element[] =>
         ]
   );
 
+/* Cards and badges are inline, and browsers differ in what they measure for
+   an inline element around blocks, so the overlay inside, which holds the
+   card or badge, is measured instead */
+const measuredElement = (element: Element): Element =>
+  element.querySelector(":scope > ha-skeleton-overlay") ?? element;
+
+/**
+ * The elements whose size is a view's cards and badges, to watch for changes
+ * inside a view that leave the view's own size alone.
+ */
+export const viewBlockElements = (view: Element): Element[] =>
+  findBlockElements(view).map(measuredElement);
+
 /**
  * Read where the cards and badges in a view are, relative to `origin`, the
  * top left corner of the area the view is drawn in, down to `maxHeight`.
@@ -154,12 +167,7 @@ export const readViewLayout = (
 ): ViewSkeletonBlock[] =>
   findBlockElements(view)
     .map((element): ViewSkeletonBlock => {
-      // Cards and badges are inline, and browsers differ in what they measure
-      // for an inline element around blocks, so the overlay inside, which
-      // holds the card or badge, is measured instead
-      const rect = (
-        element.querySelector(":scope > ha-skeleton-overlay") ?? element
-      ).getBoundingClientRect();
+      const rect = measuredElement(element).getBoundingClientRect();
 
       const kind: ViewSkeletonBlockKind = !(element instanceof HuiCard)
         ? "badge"
