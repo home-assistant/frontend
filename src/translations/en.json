@@ -11556,7 +11556,24 @@
             "alarm-panel": {
               "name": "Alarm panel",
               "available_states": "Available states",
-              "description": "This card allows you to arm and disarm your alarm control panel integrations."
+              "description": "This card allows you to arm and disarm your alarm control panel integrations.",
+              "data": {
+                "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
+                "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
+                "theme": "[%key:ui::panel::lovelace::editor::card::generic::theme%]",
+                "states": "[%key:ui::panel::lovelace::editor::card::alarm-panel::available_states%]"
+              },
+              "selector": {
+                "states": {
+                  "options": {
+                    "arm_home": "[%key:ui::card::alarm_control_panel::arm_home%]",
+                    "arm_away": "[%key:ui::card::alarm_control_panel::arm_away%]",
+                    "arm_night": "[%key:ui::card::alarm_control_panel::arm_night%]",
+                    "arm_vacation": "[%key:ui::card::alarm_control_panel::arm_vacation%]",
+                    "arm_custom_bypass": "[%key:ui::card::alarm_control_panel::arm_custom_bypass%]"
+                  }
+                }
+              }
             },
             "alert": {
               "name": "Alert",
@@ -11785,6 +11802,12 @@
                 "conditional": "Conditional",
                 "cast": "Cast",
                 "button": "Button"
+              },
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "theme": "[%key:ui::panel::lovelace::editor::card::generic::theme%]",
+                "color": "[%key:ui::panel::lovelace::editor::card::tile::color%]",
+                "show_header_toggle": "[%key:ui::panel::lovelace::editor::card::entities::show_header_toggle%]"
               }
             },
             "entity": {
@@ -11928,7 +11951,16 @@
             "glance": {
               "name": "Glance",
               "columns": "Columns",
-              "description": "This card is useful to group multiple sensors in a compact overview."
+              "description": "This card is useful to group multiple sensors in a compact overview.",
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "columns": "[%key:ui::panel::lovelace::editor::card::glance::columns%]",
+                "theme": "[%key:ui::panel::lovelace::editor::card::generic::theme%]",
+                "show_name": "[%key:ui::panel::lovelace::editor::card::generic::show_name%]",
+                "show_icon": "[%key:ui::panel::lovelace::editor::card::generic::show_icon%]",
+                "show_state": "[%key:ui::panel::lovelace::editor::card::generic::show_state%]",
+                "color": "[%key:ui::panel::lovelace::editor::card::tile::color%]"
+              }
             },
             "grid": {
               "name": "Grid",
@@ -11964,7 +11996,29 @@
               "expand_legend": "Expand legend",
               "min_y_axis": "Y axis minimum",
               "max_y_axis": "Y axis maximum",
-              "fit_y_data": "Extend Y axis limits to fit data"
+              "fit_y_data": "Extend Y axis limits to fit data",
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "hours_to_show": "[%key:ui::panel::lovelace::editor::card::generic::hours_to_show%]",
+                "show_names": "[%key:ui::panel::lovelace::editor::card::history-graph::show_names%]",
+                "logarithmic_scale": "[%key:ui::panel::lovelace::editor::card::history-graph::logarithmic_scale%]",
+                "expand_legend": "[%key:ui::panel::lovelace::editor::card::history-graph::expand_legend%]",
+                "label_position": "[%key:ui::panel::lovelace::editor::card::history-graph::label_position%]",
+                "min_y_axis": "[%key:ui::panel::lovelace::editor::card::history-graph::min_y_axis%]",
+                "max_y_axis": "[%key:ui::panel::lovelace::editor::card::history-graph::max_y_axis%]",
+                "fit_y_data": "[%key:ui::panel::lovelace::editor::card::history-graph::fit_y_data%]"
+              },
+              "data_description": {
+                "label_position": "[%key:ui::panel::lovelace::editor::card::history-graph::label_position_helper%]"
+              },
+              "selector": {
+                "label_position": {
+                  "options": {
+                    "side": "[%key:ui::panel::lovelace::editor::card::history-graph::label_position_options::side%]",
+                    "below": "[%key:ui::panel::lovelace::editor::card::history-graph::label_position_options::below%]"
+                  }
+                }
+              }
             },
             "energy-date-selection": {
               "name": "Energy date picker",
@@ -12940,6 +12994,29 @@
                 "icon": "Icon",
                 "image": "Image",
                 "conditional": "Conditional"
+              },
+              "sections": {
+                "card_options": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::picture-elements::card_options%]"
+                }
+              },
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "image": "[%key:ui::panel::lovelace::editor::card::generic::image%]",
+                "dark_mode_image": "[%key:ui::panel::lovelace::editor::card::picture-elements::dark_mode_image%]",
+                "camera_image": "[%key:ui::panel::lovelace::editor::card::generic::camera_image%]",
+                "camera_view": "[%key:ui::panel::lovelace::editor::card::generic::camera_view%]",
+                "theme": "[%key:ui::panel::lovelace::editor::card::generic::theme%]",
+                "state_filter": "[%key:ui::panel::lovelace::editor::card::picture-elements::state_filter%]",
+                "dark_mode_filter": "[%key:ui::panel::lovelace::editor::card::picture-elements::dark_mode_filter%]"
+              },
+              "selector": {
+                "camera_view": {
+                  "options": {
+                    "auto": "[%key:ui::panel::lovelace::editor::card::generic::camera_view_options::auto%]",
+                    "live": "[%key:ui::panel::lovelace::editor::card::generic::camera_view_options::live%]"
+                  }
+                }
               }
             },
             "picture-entity": {
@@ -13024,6 +13101,52 @@
                 "alpha_desc": "Alphabetical (Z-A)",
                 "duedate_asc": "Due date (Soonest first)",
                 "duedate_desc": "Due date (Latest first)"
+              },
+              "sections": {
+                "interactions": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                }
+              },
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
+                "theme": "[%key:ui::panel::lovelace::editor::card::generic::theme%]",
+                "hide_completed": "[%key:ui::panel::lovelace::editor::card::todo-list::hide_completed%]",
+                "hide_create": "[%key:ui::panel::lovelace::editor::card::todo-list::hide_create%]",
+                "hide_section_headers": "[%key:ui::panel::lovelace::editor::card::todo-list::hide_section_headers%]",
+                "display_order": "[%key:ui::panel::lovelace::editor::card::todo-list::display_order%]",
+                "due_date_period": "[%key:ui::panel::lovelace::editor::card::todo-list::due_date_period%]",
+                "item_tap_action": "[%key:ui::panel::lovelace::editor::card::todo-list::item_tap_action%]"
+              },
+              "data_description": {
+                "hide_section_headers": "[%key:ui::panel::lovelace::editor::card::todo-list::hide_section_headers_helper%]",
+                "due_date_period": "[%key:ui::panel::lovelace::editor::card::todo-list::due_date_period_helper%]"
+              },
+              "selector": {
+                "display_order": {
+                  "options": {
+                    "none": "[%key:ui::panel::lovelace::editor::card::todo-list::sort_modes::none%]",
+                    "alpha_asc": "[%key:ui::panel::lovelace::editor::card::todo-list::sort_modes::alpha_asc%]",
+                    "alpha_desc": "[%key:ui::panel::lovelace::editor::card::todo-list::sort_modes::alpha_desc%]",
+                    "duedate_asc": "[%key:ui::panel::lovelace::editor::card::todo-list::sort_modes::duedate_asc%]",
+                    "duedate_desc": "[%key:ui::panel::lovelace::editor::card::todo-list::sort_modes::duedate_desc%]"
+                  }
+                },
+                "display_order_manual": {
+                  "options": {
+                    "none": "[%key:ui::panel::lovelace::editor::card::todo-list::sort_modes::manual%]",
+                    "alpha_asc": "[%key:ui::panel::lovelace::editor::card::todo-list::sort_modes::alpha_asc%]",
+                    "alpha_desc": "[%key:ui::panel::lovelace::editor::card::todo-list::sort_modes::alpha_desc%]",
+                    "duedate_asc": "[%key:ui::panel::lovelace::editor::card::todo-list::sort_modes::duedate_asc%]",
+                    "duedate_desc": "[%key:ui::panel::lovelace::editor::card::todo-list::sort_modes::duedate_desc%]"
+                  }
+                },
+                "item_tap_action": {
+                  "options": {
+                    "edit": "[%key:ui::panel::lovelace::editor::card::todo-list::actions::edit%]",
+                    "toggle": "[%key:ui::panel::lovelace::editor::card::todo-list::actions::toggle%]"
+                  }
+                }
               }
             },
             "thermostat": {
@@ -13127,7 +13250,41 @@
               "no_type": "No type",
               "daily": "Daily",
               "hourly": "Hourly",
-              "twice_daily": "Twice daily"
+              "twice_daily": "Twice daily",
+              "sections": {
+                "interactions": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                }
+              },
+              "data": {
+                "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
+                "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
+                "round_temperature": "[%key:ui::panel::lovelace::editor::card::generic::round_temperature%]",
+                "secondary_info_attribute": "[%key:ui::panel::lovelace::editor::card::generic::secondary_info_attribute%]",
+                "theme": "[%key:ui::panel::lovelace::editor::card::generic::theme%]",
+                "forecast_type": "[%key:ui::panel::lovelace::editor::card::weather-forecast::forecast_type%]",
+                "forecast": "[%key:ui::panel::lovelace::editor::card::weather-forecast::weather_to_show%]",
+                "forecast_slots": "[%key:ui::panel::lovelace::editor::card::weather-forecast::forecast_slots%]",
+                "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
+                "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
+                "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]"
+              },
+              "selector": {
+                "forecast_type": {
+                  "options": {
+                    "daily": "[%key:ui::panel::lovelace::editor::card::weather-forecast::daily%]",
+                    "hourly": "[%key:ui::panel::lovelace::editor::card::weather-forecast::hourly%]",
+                    "twice_daily": "[%key:ui::panel::lovelace::editor::card::weather-forecast::twice_daily%]"
+                  }
+                },
+                "forecast": {
+                  "options": {
+                    "show_both": "[%key:ui::panel::lovelace::editor::card::weather-forecast::show_both%]",
+                    "show_current": "[%key:ui::panel::lovelace::editor::card::weather-forecast::show_only_current%]",
+                    "show_forecast": "[%key:ui::panel::lovelace::editor::card::weather-forecast::show_only_forecast%]"
+                  }
+                }
+              }
             }
           },
           "elements": {
