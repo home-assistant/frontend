@@ -51,6 +51,8 @@ import { WaveMotion } from "./wave";
 
 type HandleMotion = "follow" | "drag" | "swipe" | "request" | "return";
 
+type DrawnMotion = "follow" | "drag" | "return";
+
 type ModeSprings = Record<CoverControlMode, PercentSpring>;
 
 type ModeMotions = Record<CoverControlMode, HandleMotion>;
@@ -138,6 +140,10 @@ export class HaStateControlCover extends LitElement {
 
   private _handleSprings = modeSprings();
 
+  private _drawnPosition = new PercentSpring();
+
+  private _drawnMotion: DrawnMotion = "follow";
+
   private _handleMotions = modeMotions();
 
   private _wave = new WaveMotion();
@@ -187,6 +193,8 @@ export class HaStateControlCover extends LitElement {
       this._coverSprings[mode].jumpTo(value);
       this._handleSprings[mode].jumpTo(value);
     }
+    this._drawnPosition.jumpTo(this._coverSprings.position.value);
+    this._drawnMotion = "follow";
     this._handleMotions = modeMotions();
     this._wave.reset(this._coverSprings.position.value);
   }
@@ -268,6 +276,7 @@ export class HaStateControlCover extends LitElement {
       changed = this._moveSpring(this._coverSprings[mode], goal, dt) || changed;
       changed = this._moveHandle(mode, dt) || changed;
     }
+    changed = this._moveDrawnPosition(dt) || changed;
     if (this._shape.usesWave) {
       changed = this._moveWave(dt) || changed;
     }
@@ -276,6 +285,34 @@ export class HaStateControlCover extends LitElement {
       this._frame = requestAnimationFrame(this._tick);
     }
   };
+
+  private _nextDrawnMotion(): DrawnMotion {
+    if (this._drag && this.mode === "position") {
+      return "drag";
+    }
+    const afterDrag = this._drawnMotion !== "follow";
+    const distance = Math.abs(
+      this._drawnPosition.value - this._coverSprings.position.value
+    );
+    if (afterDrag && distance > 0.5) {
+      return "return";
+    }
+    return "follow";
+  }
+
+  private _moveDrawnPosition(dt: number): boolean {
+    const drawn = this._drawnPosition;
+    const cover = this._coverSprings.position.value;
+    this._drawnMotion = this._nextDrawnMotion();
+    switch (this._drawnMotion) {
+      case "drag":
+        return drawn.jumpTo(this._handleSprings.position.value);
+      case "return":
+        return this._moveSpring(drawn, cover, dt, RETURN_SPRING);
+      default:
+        return drawn.jumpTo(cover);
+    }
+  }
 
   private _moveSpring(
     spring: PercentSpring,
@@ -630,11 +667,11 @@ export class HaStateControlCover extends LitElement {
     );
   }
 
-  private _renderTarget(shape: CoverShape, value: number) {
-    return svg`
-      ${shape.targetShape?.(value) ?? nothing}
-      ${shape.targetLine ? svg`<path class="target-line" d=${shape.targetLine(value)}></path>` : nothing}
-    `;
+  private _renderTargetLine(shape: CoverShape, value: number) {
+    if (!shape.targetLine) {
+      return nothing;
+    }
+    return svg`<path class="target-line" d=${shape.targetLine(value)}></path>`;
   }
 
   private _renderHandle(shape: CoverShape, value: number) {
@@ -709,7 +746,7 @@ export class HaStateControlCover extends LitElement {
     const withHandle = interactive && (!unknown || changing);
     const withTarget = changing && (unknown || Math.abs(handle - cover) > 1);
     const parts = shape.render({
-      position: this._coverSprings.position.value,
+      position: this._drawnPosition.value,
       tiltOpenness: this._drawnTiltOpenness(),
       wave: this._wave,
     });
@@ -754,8 +791,9 @@ export class HaStateControlCover extends LitElement {
           >
             <g clip-path="url(#opening-clip)">
               ${this._renderSky()} ${parts.back ?? nothing}
-              ${unknown ? nothing : parts.cover} ${parts.front ?? nothing}
-              ${withTarget ? this._renderTarget(shape, handle) : nothing}
+              ${unknown && this._drawnMotion === "follow" ? nothing : parts.cover}
+              ${parts.front ?? nothing}
+              ${withTarget ? this._renderTargetLine(shape, handle) : nothing}
             </g>
             <rect
               class="opening-edge"

@@ -1,6 +1,6 @@
 import { svg } from "lit";
 import type { CoverShape } from "./shared";
-import { FRAME, ghost, headrail, valueAxis } from "./shared";
+import { FRAME, headrail, valueAxis } from "./shared";
 
 const SCALLOPS = 8;
 const SCALLOP_WIDTH = FRAME.width / SCALLOPS;
@@ -44,5 +44,4 @@ export const awningShape: CoverShape = {
     const bottom = hemY(value);
     return `M${FRAME.right},${bottom}${scallops(bottom)}`;
   },
-  targetShape: (value) => ghost(svg`<path d=${outline(hemY(value))}></path>`),
 };

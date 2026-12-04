@@ -18,7 +18,6 @@ export const coverDrawingStyles = css`
     --cover-drawing-lift: #f5f5f5;
     --cover-drawing-stripe: #ffffff;
     --cover-drawing-slot: #cfe8fb;
-    --cover-drawing-ghost: #e1e1e1;
     --cover-drawing-metal: #6f7a84;
     --cover-drawing-grass-top: #a8d49a;
     --cover-drawing-grass-bottom: #7fb071;
@@ -39,7 +38,6 @@ export const coverDrawingStyles = css`
     --cover-drawing-lift: #6e757e;
     --cover-drawing-stripe: #676e78;
     --cover-drawing-slot: #3b5f96;
-    --cover-drawing-ghost: #9aa3ad;
     --cover-drawing-metal: #9aa5b0;
     --cover-drawing-grass-top: #3f6b45;
     --cover-drawing-grass-bottom: #2b4a31;
@@ -105,9 +103,6 @@ export const coverDrawingStyles = css`
   }
   .panel-shadow {
     fill: #000;
-  }
-  .ghost {
-    fill: var(--cover-drawing-ghost);
   }
   .target-line {
     fill: none;
