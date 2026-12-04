@@ -46,6 +46,9 @@ export class HaDeviceTriggersCard extends LitElement {
 
   @state() private _showAll = false;
 
+  // Counts fetches, so only the response of the latest one is used
+  private _fetchId = 0;
+
   private _labeledTriggers = memoizeOne(
     (
       triggers: DeviceTrigger[],
@@ -119,19 +122,21 @@ export class HaDeviceTriggersCard extends LitElement {
   }
 
   private async _fetchTriggers() {
+    // A newer fetch, also for the same device after going to another one and
+    // back, makes this one stale
+    const fetchId = ++this._fetchId;
     const deviceId = this.deviceId;
     if (!deviceId) {
       return;
     }
     const triggers = await fetchDeviceLevelTriggers(this._api.callWS, deviceId);
-    if (this.deviceId !== deviceId) {
-      // Device changed while fetching, ignore stale result.
+    if (fetchId !== this._fetchId) {
       return;
     }
     if (triggers.length) {
-      this._i18n.loadBackendTranslation("device_automation", [
-        ...new Set(triggers.map((trigger) => trigger.domain)),
-      ]);
+      // Load the whole category, so it is loaded again when the language
+      // changes
+      this._i18n.loadBackendTranslation("device_automation");
     }
     this._triggers = triggers;
   }
