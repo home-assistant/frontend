@@ -154,7 +154,12 @@ export const readViewLayout = (
 ): ViewSkeletonBlock[] =>
   findBlockElements(view)
     .map((element): ViewSkeletonBlock => {
-      const rect = element.getBoundingClientRect();
+      // Cards and badges are inline, and browsers differ in what they measure
+      // for an inline element around blocks, so the overlay inside, which
+      // holds the card or badge, is measured instead
+      const rect = (
+        element.querySelector(":scope > ha-skeleton-overlay") ?? element
+      ).getBoundingClientRect();
 
       const kind: ViewSkeletonBlockKind = !(element instanceof HuiCard)
         ? "badge"
