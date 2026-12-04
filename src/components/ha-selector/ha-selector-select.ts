@@ -84,7 +84,7 @@ export class HaSelectSelector extends LitElement {
     const options = this._getOptions(
       this.selector,
       this.localizeValue,
-      this._i18n.locale.language
+      this._i18n
     );
 
     if (
@@ -303,7 +303,7 @@ export class HaSelectSelector extends LitElement {
     (
       selector: SelectSelector,
       localizeValue: ((key: string) => string) | undefined,
-      language: string
+      i18n: HomeAssistantInternationalization
     ) => {
       const translationKey = selector.select?.translation_key;
 
@@ -333,7 +333,7 @@ export class HaSelectSelector extends LitElement {
 
       if (selector.select?.sort) {
         options.sort((a, b) =>
-          caseInsensitiveStringCompare(a.label, b.label, language)
+          caseInsensitiveStringCompare(a.label, b.label, i18n.locale.language)
         );
       }
 
@@ -481,7 +481,7 @@ export class HaSelectSelector extends LitElement {
     const options = this._getOptions(
       this.selector,
       this.localizeValue,
-      this._i18n.locale.language
+      this._i18n
     );
     const option = findPickerOption(options, id);
 
