@@ -1,5 +1,5 @@
 import type { ContextType } from "@lit/context";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
@@ -50,7 +50,7 @@ export class HuiAlarmPanelCardEditor
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState;
 
   @state()
   @consumeLocalize()
@@ -67,7 +67,7 @@ export class HuiAlarmPanelCardEditor
   private _schema = memoizeOne(
     (
       localize: LocalizeFunc,
-      stateObj: HassEntity | undefined,
+      stateObj: HassEntityState | undefined,
       config_states: AlarmPanelCardConfigState[]
     ) =>
       [

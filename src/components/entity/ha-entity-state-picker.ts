@@ -1,5 +1,8 @@
 import type { ContextType } from "@lit/context";
-import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
+import type {
+  HassEntityStates,
+  HassEntityState,
+} from "home-assistant-js-websocket";
 import { LitElement, html } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
@@ -7,7 +10,12 @@ import { ensureArray } from "../../common/array/ensure-array";
 import { consume } from "../../common/decorators/consume";
 import { consumeEntityStates } from "../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../common/dom/fire_event";
-import { getStates } from "../../common/entity/get_states";
+import { computeDomain } from "../../common/entity/compute_domain";
+import {
+  getStates,
+  hasFixedStatesOrder,
+  orderStates,
+} from "../../common/entity/get_states";
 import {
   formattersContext,
   internationalizationContext,
@@ -18,8 +26,29 @@ import "../ha-generic-picker";
 import type { PickerComboBoxItem } from "../ha-picker-combo-box";
 import type { PickerValueRenderer } from "../ha-picker-field";
 
+const computeSharedDomain = (entityIds: string[]): string | undefined => {
+  const domains = new Set(entityIds.map((id) => computeDomain(id)));
+  if (domains.size !== 1) {
+    return undefined;
+  }
+  const [domain] = domains;
+  return domain;
+};
+
+const keepsStatesOrder = (
+  entityId: string | string[] | undefined,
+  attribute: string | undefined
+): boolean => {
+  const entityIds = entityId ? ensureArray(entityId) : [];
+  const domain = computeSharedDomain(entityIds);
+  if (!domain) {
+    return false;
+  }
+  return hasFixedStatesOrder(domain, attribute);
+};
+
 export const computeEntityStateItems = (
-  states: HassEntities | null | undefined,
+  states: HassEntityStates | null | undefined,
   formatters: HomeAssistantFormatters,
   language: string,
   entityId: string | string[] | undefined,
@@ -29,44 +58,38 @@ export const computeEntityStateItems = (
 ): PickerComboBoxItem[] => {
   const entityIds = entityId ? ensureArray(entityId) : [];
 
-  const entitiesOptions = entityIds.map<PickerComboBoxItem[]>(
-    (entityIdItem) => {
-      const stateObj =
-        states?.[entityIdItem] ||
-        ({ entity_id: entityIdItem, attributes: {} } as HassEntity);
-
-      const options = getStates(
-        states ?? {},
-        language,
-        stateObj,
-        attribute
-      ).filter((s) => !hideStates?.includes(s));
-
-      return options
-        .map((s) => {
-          const primary = attribute
-            ? formatters.formatEntityAttributeValue(stateObj, attribute, s)
-            : formatters.formatEntityState(stateObj, s);
-          return {
-            id: s,
-            primary,
-            sorting_label: primary,
-          };
-        })
-        .filter((option) => option.id && option.primary);
-    }
-  );
-
-  const options: PickerComboBoxItem[] = [];
-  const optionsSet = new Set<string>();
-  for (const entityOptions of entitiesOptions) {
-    for (const option of entityOptions) {
-      if (!optionsSet.has(option.id)) {
-        optionsSet.add(option.id);
-        options.push(option);
+  const stateObjsByState = new Map<string, HassEntityState>();
+  for (const entityIdItem of entityIds) {
+    const stateObj =
+      states?.[entityIdItem] ||
+      ({ entity_id: entityIdItem, attributes: {} } as HassEntityState);
+    const entityStates = getStates(states ?? {}, language, stateObj, attribute);
+    for (const s of entityStates) {
+      if (!hideStates?.includes(s) && !stateObjsByState.has(s)) {
+        stateObjsByState.set(s, stateObj);
       }
     }
   }
+
+  const mergedStates = [...stateObjsByState.keys()];
+  const domain = computeSharedDomain(entityIds);
+  const orderedStates = domain
+    ? orderStates(domain, attribute, mergedStates)
+    : mergedStates;
+
+  const options = orderedStates
+    .map<PickerComboBoxItem>((s) => {
+      const stateObj = stateObjsByState.get(s)!;
+      const primary = attribute
+        ? formatters.formatEntityAttributeValue(stateObj, attribute, s)
+        : formatters.formatEntityState(stateObj, s);
+      return {
+        id: s,
+        primary,
+        sorting_label: primary,
+      };
+    })
+    .filter((option) => option.id && option.primary);
 
   if (extraOptions) {
     // Filter out any extraOptions with empty primary or id fields
@@ -85,7 +108,7 @@ export const computeEntityStateItems = (
 export const computeDefaultStateLabel = (
   i18n: ContextType<typeof internationalizationContext>,
   formatters: HomeAssistantFormatters,
-  stateObjs: Record<string, HassEntity> | undefined,
+  stateObjs: Record<string, HassEntityState> | undefined,
   entityId: string | string[] | undefined,
   attribute: string | undefined
 ): string => {
@@ -128,7 +151,7 @@ export class HaEntityStatePicker extends LitElement {
 
   @state()
   @consumeEntityStates({ entityIdPath: ["entityId"] })
-  private _stateObjs?: Record<string, HassEntity>;
+  private _stateObjs?: Record<string, HassEntityState>;
 
   @consume({ context: statesContext, subscribe: true })
   private _states?: ContextType<typeof statesContext>;
@@ -185,6 +208,7 @@ export class HaEntityStatePicker extends LitElement {
         .helper=${this.helper}
         .value=${this.value}
         .getItems=${this._getFilteredItems}
+        .noSort=${keepsStatesOrder(this.entityId, this.attribute)}
         .valueRenderer=${this._valueRenderer}
         .notFoundLabel=${this._i18n.localize(
           "ui.components.combo-box.no_match"

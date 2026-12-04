@@ -108,3 +108,5 @@ Panels commonly extend `SubscribeMixin(LitElement)` and receive route and narrow
 Lovelace cards should implement `LovelaceCard`, validate config in `setConfig()`, handle loading, error, unavailable, and missing-entity states, and add a configuration editor when needed.
 
 Cards are user-story surfaces. Support different households, entity types, responsive layouts, and accessible interaction states.
+
+A new card, badge, or card feature, or a change to their options, needs documentation in other repositories. Follow "Documentation Elsewhere" in `ha-frontend-review`.

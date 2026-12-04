@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
@@ -88,7 +88,7 @@ export class HuiDistributionCardEditor
 
   @state()
   @consumeEntityState({ entityIdPath: ["_configEntities", "0", "entity"] })
-  private _firstEntityStateObj?: HassEntity;
+  private _firstEntityStateObj?: HassEntityState;
 
   public setConfig(config: DistributionCardConfig): void {
     assert(config, cardConfigStruct);

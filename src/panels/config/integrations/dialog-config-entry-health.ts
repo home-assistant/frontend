@@ -5,7 +5,7 @@ import {
   mdiAlert,
 } from "@mdi/js";
 import type { ContextType } from "@lit/context";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
@@ -85,7 +85,7 @@ class DialogConfigEntryHealth extends DialogMixin<ConfigEntryHealthDialogParams>
   // Only this entry's entities, so availability stays live while open.
   @state()
   @consumeEntityStates({ entityIdPath: ["_entityIds"] })
-  private _states: HassEntities = {};
+  private _states: HassEntityStates = {};
 
   // params.entry is a snapshot; updates replace the entry object.
   @state()
@@ -108,7 +108,7 @@ class DialogConfigEntryHealth extends DialogMixin<ConfigEntryHealthDialogParams>
       entry: ConfigEntry,
       entities: ConfigEntryHealthDialogParams["entities"],
       loggers: string[] | undefined,
-      states: HassEntities,
+      states: HassEntityStates,
       data: HealthData
     ) =>
       computeConfigEntryHealth(

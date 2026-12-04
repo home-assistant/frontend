@@ -1,4 +1,4 @@
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { describe, expect, it } from "vitest";
 import type { ConfigEntry } from "../../src/data/config_entries";
 import { computeConfigEntryHealth } from "../../src/data/config_entry_health";
@@ -34,7 +34,7 @@ const ENTITIES = [
 const STATES = {
   "light.kitchen": { state: "on" },
   "light.hall": { state: "on" },
-} as unknown as HassEntities;
+} as unknown as HassEntityStates;
 
 const issue = (
   domain: string,
@@ -67,7 +67,7 @@ const flow = (entryId: string, source: string) =>
 
 const health = (overrides: {
   entry?: Partial<ConfigEntry>;
-  states?: HassEntities;
+  states?: HassEntityStates;
   issues?: RepairsIssue[];
   log?: LoggedError[];
   flows?: DataEntryFlowProgress[];
@@ -117,7 +117,7 @@ describe("computeConfigEntryHealth", () => {
     const result = health({
       states: {
         "light.kitchen": { state: "unavailable" },
-      } as unknown as HassEntities,
+      } as unknown as HassEntityStates,
     });
     expect(result.status).toBe("warning");
     expect(result.entities.unavailable.map((item) => item.entity_id)).toEqual([

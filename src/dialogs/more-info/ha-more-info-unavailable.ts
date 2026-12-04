@@ -4,7 +4,7 @@ import {
   mdiPowerPlugOffOutline,
 } from "@mdi/js";
 import type { ContextType } from "@lit/context";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -50,7 +50,7 @@ export class HaMoreInfoUnavailable extends LitElement {
   @property({ attribute: false }) public entry?: ExtEntityRegistryEntry | null;
 
   /** The `restored` state core keeps while the integration doesn't provide the entity. */
-  @property({ attribute: false }) public stateObj?: HassEntity;
+  @property({ attribute: false }) public stateObj?: HassEntityState;
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })

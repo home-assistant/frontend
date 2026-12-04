@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
 import { computeDomain } from "../../common/entity/compute_domain";
 import type { GroupEntity } from "../../data/group";
@@ -105,7 +105,7 @@ export const DOMAINS_HIDE_DEFAULT_MORE_INFO = [
 export const DOMAINS_MORE_INFO_NO_HISTORY = ["camera", "configurator"];
 
 /** Whether the info view explains why the entity isn't available instead of showing it. */
-export const computeShowUnavailableInfo = (stateObj?: HassEntity) =>
+export const computeShowUnavailableInfo = (stateObj?: HassEntityState) =>
   !stateObj || Boolean(stateObj.attributes.restored);
 
 export const computeShowHistoryComponent = (
@@ -140,7 +140,7 @@ export const computeShowLogBookComponent = (
   return true;
 };
 
-export const computeShowNewMoreInfo = (stateObj: HassEntity): boolean => {
+export const computeShowNewMoreInfo = (stateObj: HassEntityState): boolean => {
   const domain = computeDomain(stateObj.entity_id);
   if (domain === "group") {
     const groupDomain = computeGroupDomain(stateObj as GroupEntity);

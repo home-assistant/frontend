@@ -17,7 +17,10 @@ import {
   union,
 } from "superstruct";
 import { ContextProvider } from "@lit/context";
-import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
+import type {
+  HassEntityState,
+  HassEntityStates,
+} from "home-assistant-js-websocket";
 import { consume } from "../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
@@ -132,7 +135,7 @@ export class HuiMapCardEditor extends LitElement implements LovelaceCardEditor {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @consume({ context: statesContext, subscribe: true })
-  private _states?: HassEntities | null;
+  private _states?: HassEntityStates | null;
 
   private _shouldDisableOptions = (entityId: string) =>
     computeDomain(entityId) === "zone";
@@ -343,7 +346,7 @@ export class HuiMapCardEditor extends LitElement implements LovelaceCardEditor {
         );
   }
 
-  private _entityHasLocation = (stateObj: HassEntity) =>
+  private _entityHasLocation = (stateObj: HassEntityState) =>
     !!getEntityLocation(stateObj, this._states ?? {});
 
   protected render() {

@@ -206,7 +206,7 @@ export class HaSelectSelector extends LitElement {
           <ha-sortable
             slot="field"
             no-style
-            .disabled=${!this.selector.select.reorder}
+            .disabled=${!this.selector.select.reorder || this.disabled}
             @item-moved=${this._itemMoved}
             draggable-selector="ha-input-chip"
             handle-selector="button.primary.action"
@@ -225,6 +225,7 @@ export class HaSelectSelector extends LitElement {
                     <ha-input-chip
                       .idx=${idx}
                       @remove=${this._removeItem}
+                      .disabled=${this.disabled}
                       .label=${label}
                       .title=${label}
                       selected

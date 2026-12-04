@@ -8,12 +8,9 @@ const DESCRIPTOR: EntityModesCardFeatureEditorDescriptor<ClimatePresetModesCardF
     featureType: "climate-preset-modes",
     i18nFeatureId: "climate-preset-modes",
     modeField: "preset_modes",
+    stateAttribute: "preset_mode",
     defaultStyle: "dropdown",
     getAvailableModesOrdered: (s) => s?.attributes.preset_modes ?? [],
-    getModeLabel: (formatters, stateObj, mode) =>
-      stateObj
-        ? formatters.formatEntityAttributeValue(stateObj, "preset_mode", mode)
-        : mode,
   };
 
 @customElement("hui-climate-preset-modes-card-feature-editor")

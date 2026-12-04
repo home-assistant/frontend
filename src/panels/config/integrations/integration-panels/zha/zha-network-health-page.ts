@@ -8,7 +8,7 @@ import {
   mdiSignalCellular3,
   mdiSignalCellularOutline,
 } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -142,7 +142,7 @@ class ZHANetworkHealthPage extends LitElement {
 
   @state()
   @consumeEntityStates({ entityIdPath: ["_entityIds"] })
-  private _states?: Record<string, HassEntity>;
+  private _states?: Record<string, HassEntityState>;
 
   @state() private _updatedAt?: Date;
 
@@ -433,7 +433,7 @@ class ZHANetworkHealthPage extends LitElement {
   }
 
   /** The entity that best stands for the device, for its icon. */
-  private _primaryState(device: ZHADevice): HassEntity | undefined {
+  private _primaryState(device: ZHADevice): HassEntityState | undefined {
     const entityReg = this._entityRegById(this._entityReg!);
     const states = device.entities
       // Configuration and diagnostic entities, such as a child lock switch,
@@ -443,7 +443,9 @@ class ZHANetworkHealthPage extends LitElement {
           entity.entity_id && !entityReg.get(entity.entity_id)?.entity_category
       )
       .map((entity) => this._states?.[entity.entity_id!])
-      .filter((stateObj): stateObj is HassEntity => stateObj !== undefined);
+      .filter(
+        (stateObj): stateObj is HassEntityState => stateObj !== undefined
+      );
     for (const domain of PRIMARY_DOMAINS) {
       const match = states.find((stateObj) =>
         stateObj.entity_id.startsWith(`${domain}.`)

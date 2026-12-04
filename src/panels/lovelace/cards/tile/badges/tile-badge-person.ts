@@ -1,5 +1,5 @@
 import { mdiHome, mdiHomeExportOutline } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { html } from "lit";
 import { styleMap } from "lit/directives/style-map";
 import { stateColorCss } from "../../../../../common/entity/state_color";
@@ -10,7 +10,7 @@ import { computeZoneTrackerState } from "../../../../../data/zone";
 import type { HomeAssistant } from "../../../../../types";
 import type { RenderBadgeFunction } from "./tile-badge";
 
-function getZone(entity: HassEntity, hass: HomeAssistant) {
+function getZone(entity: HassEntityState, hass: HomeAssistant) {
   const state = entity.state;
   if (state === "home" || state === "not_home") return undefined;
 

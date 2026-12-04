@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import {
@@ -106,7 +106,7 @@ export class HuiGlanceCardEditor
   @consumeEntityState({
     entityIdPath: ["_subElementEditorConfig", "elementConfig", "entity"],
   })
-  private _subElementStateObj?: HassEntity;
+  private _subElementStateObj?: HassEntityState;
 
   public setConfig(config: GlanceCardConfig): void {
     const migratedConfig = migrateGlanceCardConfig(config);
