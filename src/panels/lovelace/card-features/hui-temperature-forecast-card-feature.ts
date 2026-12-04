@@ -193,6 +193,16 @@ class HuiTemperatureForecastCardFeature
     if (changedProps.has("_config")) {
       if (this._resolvedForecastType() !== this._subscribedType) return true;
     }
+
+    // Forecast support or the connection can arrive after the first update,
+    // when there was nothing to subscribe to yet
+    if (
+      !this._subscribed &&
+      !this._error &&
+      (changedProps.has("_stateObj") || changedProps.has("_connection"))
+    ) {
+      return true;
+    }
     return false;
   }
 
