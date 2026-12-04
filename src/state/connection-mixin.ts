@@ -367,26 +367,10 @@ export const connectionMixin = <T extends Constructor<HassBaseEl>>(
         );
         this._updateHass({ systemData: {} });
       });
-      clearInterval(this.__backendPingInterval);
 
       this._refreshBrandsAccessToken();
 
-      this.__backendPingInterval = setInterval(() => {
-        if (this.hass?.connected) {
-          // If the backend is busy, or the connection is latent,
-          // it can take more than 10 seconds for the ping to return.
-          // We give it a 15 second timeout to be safe.
-          promiseTimeout(15000, this.hass?.connection.ping()).catch(() => {
-            if (!this.hass?.connected) {
-              return;
-            }
-
-            // eslint-disable-next-line no-console
-            console.log("Websocket died, forcing reconnect...");
-            this.hass?.connection.reconnect(true);
-          });
-        }
-      }, 30000);
+      this._startBackendPing();
     }
 
     protected hassReconnected() {
@@ -396,6 +380,8 @@ export const connectionMixin = <T extends Constructor<HassBaseEl>>(
       broadcastConnectionStatus("connected");
 
       this._refreshBrandsAccessToken();
+
+      this._startBackendPing();
 
       // on reconnect always fetch config as we might miss an update while we were disconnected
       // @ts-ignore
@@ -415,6 +401,27 @@ export const connectionMixin = <T extends Constructor<HassBaseEl>>(
       broadcastConnectionStatus("disconnected");
       clearInterval(this.__backendPingInterval);
       clearBrandsTokenRefresh();
+    }
+
+    private _startBackendPing() {
+      clearInterval(this.__backendPingInterval);
+
+      this.__backendPingInterval = setInterval(() => {
+        if (this.hass?.connected) {
+          // If the backend is busy, or the connection is latent,
+          // it can take more than 10 seconds for the ping to return.
+          // We give it a 15 second timeout to be safe.
+          promiseTimeout(15000, this.hass?.connection.ping()).catch(() => {
+            if (!this.hass?.connected) {
+              return;
+            }
+
+            // eslint-disable-next-line no-console
+            console.log("Websocket died, forcing reconnect...");
+            this.hass?.connection.reconnect(true);
+          });
+        }
+      }, 30000);
     }
 
     private async _refreshBrandsAccessToken() {
