@@ -82,6 +82,11 @@ export class DialogToolsSetState extends PreventUnsavedMixin(
     this._loadEntity(this.params?.entityId ?? "");
   }
 
+  protected firstUpdated(): void {
+    // The editor only exists once rendered, after the form was loaded
+    this._yamlEditor?.setValue(this._attributes);
+  }
+
   public async closeDialog() {
     if (this.isDirtyState && !(await this._confirmDiscard())) {
       return false;

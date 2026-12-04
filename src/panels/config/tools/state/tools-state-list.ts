@@ -1,72 +1,29 @@
 import { ResizeController } from "@lit-labs/observers/resize-controller";
 import type { ContextType } from "@lit/context";
-import {
-  mdiChevronDown,
-  mdiChevronRight,
-  mdiCodeBraces,
-  mdiContentCopy,
-  mdiFormatListBulleted,
-  mdiHistory,
-  mdiInformationOutline,
-  mdiPencil,
-} from "@mdi/js";
-import type { HassEntityState } from "home-assistant-js-websocket";
-import { dump } from "js-yaml";
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, query } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../common/decorators/consume";
-import {
-  fireEvent,
-  type HASSDomCurrentTargetEvent,
-} from "../../../../common/dom/fire_event";
-import { isInteractiveElement } from "../../../../common/dom/is-interactive-element";
-import { copyToClipboard } from "../../../../common/util/copy-clipboard";
-import "../../../../components/entity/ha-entity-details";
+import { fireEvent } from "../../../../common/dom/fire_event";
 import type { EntityDetailsDisplay } from "../../../../components/entity/ha-entity-details";
-import "../../../../components/ha-button";
-import "../../../../components/ha-button-toggle-group";
-import "../../../../components/ha-icon-button";
-import "../../../../components/ha-relative-time";
-import "../../../../components/ha-svg-icon";
 import "../../../../components/item/ha-list-item-base";
 import "../../../../components/list/ha-list-virtualized";
 import type {
   HaListVirtualized,
   HaListVirtualizedItem,
 } from "../../../../components/list/ha-list-virtualized";
-import {
-  formattersContext,
-  internationalizationContext,
-} from "../../../../data/context";
-import { entityHistoryUrl } from "../../../../data/entity/entity_details";
-import { showToast } from "../../../../util/toast";
+import { internationalizationContext } from "../../../../data/context";
 import "./tools-state-column-filters";
 import type {
   StateColumnFilterField,
   StateColumnFilterOptions,
 } from "./tools-state-column-filters";
 import type { StateColumnFilters } from "./tools-state-filter";
+import "./tools-state-row";
+import type { StateListColumns, StateRow } from "./tools-state-row";
 
-/** One row of the States tool's list. */
-export interface StateRow extends HaListVirtualizedItem {
-  /** The entity ID, which keys the row. */
-  id: string;
-  interactive: true;
-  stateObj: HassEntityState;
-  /** The name shown in the Entity column. */
-  name: string;
-  device?: string;
-  area?: string;
-}
-
-/** Which optional columns show. */
-export interface StateListColumns {
-  device: boolean;
-  area: boolean;
-  lastChanged: boolean;
-}
+export type { StateListColumns, StateRow } from "./tools-state-row";
 
 // The list needs this much width before it shows each optional column
 const COLUMN_MIN_WIDTH: Record<keyof StateListColumns, number> = {
@@ -76,12 +33,10 @@ const COLUMN_MIN_WIDTH: Record<keyof StateListColumns, number> = {
 };
 
 /**
- * The States tool's list: one virtualised row per entity, which opens to show
- * its details.
+ * The States tool's list: a header with the column names, and one
+ * virtualised row per entity, which opens to show its details.
  *
- * @fires tools-state-toggle - A row was opened or closed.
- * @fires tools-state-set-state - Set state was pressed on a row.
- * @fires tools-state-yaml-mode - The Visual or YAML switch changed.
+ * @fires tools-state-toggle - A row was opened or closed, from Enter on a row.
  */
 @customElement("tools-state-list")
 export class ToolsStateList extends LitElement {
@@ -103,6 +58,9 @@ export class ToolsStateList extends LitElement {
 
   @property({ type: Boolean, reflect: true }) public narrow = false;
 
+  /** A row to scroll to when the list first shows, like one a link opens. */
+  @property({ attribute: false }) public pinnedId?: string;
+
   /** The Columns mode filters, shown in the header on wide screens. */
   @property({ attribute: false }) public columnFilters?: StateColumnFilters;
 
@@ -116,9 +74,6 @@ export class ToolsStateList extends LitElement {
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: ContextType<typeof internationalizationContext>;
 
-  @consume({ context: formattersContext, subscribe: true })
-  private _formatters!: ContextType<typeof formattersContext>;
-
   @query("ha-list-virtualized") private _virtualList?: HaListVirtualized;
 
   private _width = new ResizeController(this, {
@@ -126,14 +81,6 @@ export class ToolsStateList extends LitElement {
   });
 
   /** The optional columns that show, given the View menu and the width. */
-  public get shownColumns(): StateListColumns {
-    return this._shownColumns(
-      this.columns,
-      this._width.value ?? 0,
-      this.narrow
-    );
-  }
-
   private _shownColumns = memoizeOne(
     (
       columns: StateListColumns,
@@ -158,14 +105,32 @@ export class ToolsStateList extends LitElement {
             shown.device ? "minmax(0, 1.4fr)" : undefined,
             shown.area ? "minmax(0, 1fr)" : undefined,
             shown.lastChanged ? "minmax(0, 1fr)" : undefined,
-            "auto",
+            "120px",
           ]
             .filter(Boolean)
             .join(" ")
   );
 
+  private _pinIndex = memoizeOne(
+    (rows: StateRow[], pinnedId: string | undefined): number | undefined => {
+      const index = pinnedId
+        ? rows.findIndex((row) => row.id === pinnedId)
+        : -1;
+
+      return index === -1 ? undefined : index;
+    }
+  );
+
+  private _rowsById = memoizeOne(
+    (rows: StateRow[]) => new Map(rows.map((row) => [row.id, row]))
+  );
+
   protected render() {
-    const shown = this.shownColumns;
+    const shown = this._shownColumns(
+      this.columns,
+      this._width.value ?? 0,
+      this.narrow
+    );
 
     const style = styleMap({
       "--tools-state-columns": this._gridColumns(shown, this.narrow),
@@ -175,7 +140,7 @@ export class ToolsStateList extends LitElement {
 
     return html`
       <div class="header" style=${style}>
-        <div class="row-grid">
+        <div class="grid">
           <div></div>
           <div>${localize("ui.panel.config.tools.tabs.states.entity")}</div>
           <div>${localize("ui.panel.config.tools.tabs.states.state")}</div>
@@ -200,7 +165,7 @@ export class ToolsStateList extends LitElement {
                 </div>`
               : nothing
           }
-          ${this.narrow ? nothing : html`<div class="actions-spacer"></div>`}
+          ${this.narrow ? nothing : html`<div></div>`}
         </div>
         ${
           this.columnFilters && !this.narrow
@@ -212,8 +177,10 @@ export class ToolsStateList extends LitElement {
         this.rows.length
           ? html`<ha-list-virtualized
               style=${style}
+              pin-block="start"
+              .pinIndex=${this._pinIndex(this.rows, this.pinnedId)}
               .rows=${this.rows}
-              .rowRenderer=${this._renderRow}
+              .rowRenderer=${this._renderRow(shown)}
               @ha-list-activated=${this._rowActivated}
             ></ha-list-virtualized>`
           : html`<div class="empty">
@@ -221,6 +188,12 @@ export class ToolsStateList extends LitElement {
             </div>`
       }
     `;
+  }
+
+  protected updated() {
+    // Rows read `expanded`, `display` and the columns, which are not part of
+    // `rows`
+    this._virtualList?.requestRowsUpdate();
   }
 
   // Filters for shown columns sit under their headings; Attributes and the
@@ -245,7 +218,7 @@ export class ToolsStateList extends LitElement {
       ...(shown.area ? [] : (["area"] as const)),
     ];
 
-    return html`<div class="row-grid filters">
+    return html`<div class="grid filters">
         <tools-state-column-filters
           layout="grid"
           .fields=${gridFields}
@@ -262,218 +235,29 @@ export class ToolsStateList extends LitElement {
       ></tools-state-column-filters>`;
   }
 
-  protected updated() {
-    // Rows read `expanded`, `display` and the columns, which are not part of
-    // `rows`
-    this._virtualList?.requestRowsUpdate();
-  }
+  // A new function when the shown columns change, so rows render again
+  private _renderRow = memoizeOne(
+    (shown: StateListColumns) =>
+      (item: HaListVirtualizedItem): TemplateResult | typeof nothing => {
+        const row = this._rowsById(this.rows).get(item.id);
 
-  private _renderText(main: string, raw: string): TemplateResult {
-    if (this.display === "raw") {
-      return html`<code class="single">${raw}</code>`;
-    }
+        if (!row) {
+          return nothing;
+        }
 
-    return html`<div class="two">
-      <span class="main">${main}</span>
-      ${
-        this.display === "both" && main !== raw
-          ? html`<code class="raw">${raw}</code>`
-          : nothing
+        return html`<ha-list-item-base interactive data-entity-id=${row.id}>
+          <tools-state-row
+            slot="content"
+            .row=${row}
+            .open=${this.expanded.has(row.id)}
+            .display=${this.display}
+            .yamlMode=${this.yamlMode}
+            .columns=${shown}
+            .narrow=${this.narrow}
+          ></tools-state-row>
+        </ha-list-item-base>`;
       }
-    </div>`;
-  }
-
-  private _rowsById = memoizeOne(
-    (rows: StateRow[]) => new Map(rows.map((row) => [row.id, row]))
   );
-
-  private _renderRow = (
-    item: HaListVirtualizedItem
-  ): TemplateResult | typeof nothing => {
-    const row = this._rowsById(this.rows).get(item.id);
-
-    if (!row) {
-      return nothing;
-    }
-
-    const shown = this.shownColumns;
-    const open = this.expanded.has(row.id);
-    const localize = this._i18n.localize;
-    const stateObj = row.stateObj;
-
-    return html`<ha-list-item-base
-      interactive
-      class=${open ? "open" : ""}
-      data-entity-id=${row.id}
-    >
-      <div class="row-content" slot="content">
-        <div class="row-grid summary" @click=${this._summaryClicked}>
-          <ha-icon-button
-            class="chevron"
-            .path=${open ? mdiChevronDown : mdiChevronRight}
-            .label=${localize(
-              open
-                ? "ui.panel.config.tools.tabs.states.collapse_row"
-                : "ui.panel.config.tools.tabs.states.expand_row"
-            )}
-            aria-expanded=${open ? "true" : "false"}
-            @click=${this._toggleClicked}
-          ></ha-icon-button>
-          <div class="cell">${this._renderText(row.name, row.id)}</div>
-          <div class="cell">
-            ${this._renderText(
-              this._formatters.formatEntityState(stateObj),
-              stateObj.state
-            )}
-          </div>
-          ${
-            shown.device
-              ? html`<div class="cell">
-                  ${row.device || html`<span class="muted">-</span>`}
-                </div>`
-              : nothing
-          }
-          ${
-            shown.area
-              ? html`<div class="cell">
-                  ${row.area || html`<span class="muted">-</span>`}
-                </div>`
-              : nothing
-          }
-          ${
-            shown.lastChanged
-              ? html`<div class="cell secondary">
-                  <ha-relative-time
-                    .datetime=${stateObj.last_changed}
-                    capitalize
-                  ></ha-relative-time>
-                </div>`
-              : nothing
-          }
-          ${this.narrow ? nothing : this._renderActions(row.id)}
-        </div>
-        ${open ? this._renderDetails(stateObj) : nothing}
-      </div>
-    </ha-list-item-base>`;
-  };
-
-  private _renderActions(entityId: string) {
-    const localize = this._i18n.localize;
-
-    return html`<div class="actions">
-      <ha-icon-button
-        .path=${mdiPencil}
-        .label=${localize("ui.panel.config.tools.tabs.states.set_state")}
-        data-entity-id=${entityId}
-        @click=${this._setStateClicked}
-      ></ha-icon-button>
-      <ha-icon-button
-        .path=${mdiContentCopy}
-        .label=${localize("ui.panel.config.tools.tabs.states.copy_id")}
-        data-entity-id=${entityId}
-        @click=${this._copyIdClicked}
-      ></ha-icon-button>
-      <ha-icon-button
-        .path=${mdiInformationOutline}
-        .label=${localize("ui.panel.config.tools.tabs.states.more_info")}
-        data-entity-id=${entityId}
-        @click=${this._moreInfoClicked}
-      ></ha-icon-button>
-    </div>`;
-  }
-
-  private _renderDetails(stateObj: HassEntityState) {
-    const localize = this._i18n.localize;
-    const entityId = stateObj.entity_id;
-
-    return html`<div class="details">
-      <div class="details-bar">
-        <ha-button-toggle-group
-          size="s"
-          ?show-labels=${!this.narrow}
-          .buttons=${[
-            {
-              label: localize("ui.panel.config.tools.tabs.states.visual"),
-              iconPath: mdiFormatListBulleted,
-              value: "visual",
-            },
-            {
-              label: localize("ui.panel.config.tools.tabs.states.yaml"),
-              iconPath: mdiCodeBraces,
-              value: "yaml",
-            },
-          ]}
-          .active=${this.yamlMode ? "yaml" : "visual"}
-          @value-changed=${this._yamlModeChanged}
-        ></ha-button-toggle-group>
-        <span class="spacer"></span>
-        ${
-          this.narrow
-            ? html`<ha-button
-                  appearance="outlined"
-                  size="s"
-                  data-entity-id=${entityId}
-                  @click=${this._setStateClicked}
-                >
-                  <ha-svg-icon slot="start" .path=${mdiPencil}></ha-svg-icon>
-                  ${localize("ui.panel.config.tools.tabs.states.set_state")}
-                </ha-button>
-                <ha-button
-                  appearance="outlined"
-                  size="s"
-                  data-entity-id=${entityId}
-                  @click=${this._moreInfoClicked}
-                >
-                  <ha-svg-icon
-                    slot="start"
-                    .path=${mdiInformationOutline}
-                  ></ha-svg-icon>
-                  ${localize("ui.panel.config.tools.tabs.states.more_info")}
-                </ha-button>`
-            : nothing
-        }
-        <ha-button
-          appearance="outlined"
-          size="s"
-          href=${entityHistoryUrl(entityId, stateObj.last_changed)}
-        >
-          <ha-svg-icon slot="start" .path=${mdiHistory}></ha-svg-icon>
-          ${localize("ui.panel.config.tools.tabs.states.history")}
-        </ha-button>
-        ${
-          this.yamlMode
-            ? html`<ha-button
-                appearance="outlined"
-                size="s"
-                data-entity-id=${entityId}
-                @click=${this._copyYamlClicked}
-              >
-                <ha-svg-icon slot="start" .path=${mdiContentCopy}></ha-svg-icon>
-                ${localize("ui.panel.config.tools.tabs.states.copy_yaml")}
-              </ha-button>`
-            : nothing
-        }
-      </div>
-      <ha-entity-details
-        .entityId=${entityId}
-        .yamlMode=${this.yamlMode}
-        .display=${this.display}
-        copy-values
-        show-registry
-        show-links
-        layout="split"
-      ></ha-entity-details>
-    </div>`;
-  }
-
-  private _rowEntityId(ev: Event): string | undefined {
-    const row =
-      ev.currentTarget instanceof HTMLElement
-        ? ev.currentTarget.closest("ha-list-item-base")
-        : null;
-
-    return row?.dataset.entityId || undefined;
-  }
 
   private _rowActivated(ev: CustomEvent<{ item: HTMLElement }>) {
     const entityId = ev.detail.item.dataset.entityId;
@@ -481,108 +265,6 @@ export class ToolsStateList extends LitElement {
     if (entityId) {
       fireEvent(this, "tools-state-toggle", { entityId });
     }
-  }
-
-  // Pressing the summary opens the row, unless a button in it was pressed
-  private _summaryClicked(ev: MouseEvent) {
-    const summary = ev.currentTarget;
-
-    for (const node of ev.composedPath()) {
-      if (node === summary) {
-        break;
-      }
-
-      if (isInteractiveElement(node)) {
-        return;
-      }
-    }
-
-    const entityId = this._rowEntityId(ev);
-
-    if (entityId) {
-      fireEvent(this, "tools-state-toggle", { entityId });
-    }
-  }
-
-  private _toggleClicked(ev: MouseEvent) {
-    ev.stopPropagation();
-
-    const entityId = this._rowEntityId(ev);
-
-    if (entityId) {
-      fireEvent(this, "tools-state-toggle", { entityId });
-    }
-  }
-
-  private _setStateClicked(ev: HASSDomCurrentTargetEvent<HTMLElement>) {
-    ev.stopPropagation();
-
-    const entityId = ev.currentTarget.dataset.entityId;
-
-    if (entityId) {
-      fireEvent(this, "tools-state-set-state", {
-        entityId,
-        anchor: ev.currentTarget,
-      });
-    }
-  }
-
-  private async _copyIdClicked(ev: HASSDomCurrentTargetEvent<HTMLElement>) {
-    ev.stopPropagation();
-
-    const entityId = ev.currentTarget.dataset.entityId;
-
-    if (!entityId) {
-      return;
-    }
-
-    await copyToClipboard(entityId);
-
-    showToast(this, {
-      message: this._i18n.localize("ui.common.copied_clipboard"),
-    });
-  }
-
-  private _moreInfoClicked(ev: HASSDomCurrentTargetEvent<HTMLElement>) {
-    ev.stopPropagation();
-
-    const entityId = ev.currentTarget.dataset.entityId;
-
-    if (entityId) {
-      fireEvent(this, "hass-more-info", { entityId });
-    }
-  }
-
-  private async _copyYamlClicked(ev: HASSDomCurrentTargetEvent<HTMLElement>) {
-    const entityId = ev.currentTarget.dataset.entityId;
-
-    const stateObj = entityId
-      ? this._rowsById(this.rows).get(entityId)?.stateObj
-      : undefined;
-
-    if (!stateObj) {
-      return;
-    }
-
-    await copyToClipboard(
-      dump({
-        entity_id: stateObj.entity_id,
-        state: stateObj.state,
-        last_changed: stateObj.last_changed,
-        last_updated: stateObj.last_updated,
-        attributes: stateObj.attributes,
-      })
-    );
-
-    showToast(this, {
-      message: this._i18n.localize("ui.common.copied_clipboard"),
-    });
-  }
-
-  private _yamlModeChanged(ev: CustomEvent<{ value?: string }>) {
-    fireEvent(this, "tools-state-yaml-mode", {
-      yamlMode: ev.detail.value === "yaml",
-    });
   }
 
   static styles = css`
@@ -604,11 +286,20 @@ export class ToolsStateList extends LitElement {
       color: var(--secondary-text-color);
     }
 
-    .header .row-grid {
+    .grid {
+      display: grid;
+      grid-template-columns: var(--tools-state-columns);
+      align-items: center;
+      column-gap: var(--ha-space-2);
+      padding-inline: var(--ha-space-2);
       min-height: 40px;
     }
 
-    .header .filters {
+    :host([narrow]) .grid {
+      padding-inline: var(--ha-space-1) var(--ha-space-2);
+    }
+
+    .filters {
       align-items: end;
       padding-block-end: var(--ha-space-2);
     }
@@ -617,128 +308,14 @@ export class ToolsStateList extends LitElement {
       padding: 0 var(--ha-space-2) var(--ha-space-2) 48px;
     }
 
-    .row-grid {
-      display: grid;
-      grid-template-columns: var(--tools-state-columns);
-      align-items: center;
-      column-gap: var(--ha-space-2);
-      padding-inline: var(--ha-space-2);
-    }
-
-    .actions-spacer {
-      width: 120px;
-    }
-
-    :host([narrow]) .row-grid {
-      padding-inline: var(--ha-space-1) var(--ha-space-2);
-    }
-
     ha-list-virtualized {
       flex: 1;
       min-height: 0;
-    }
-
-    ha-list-item-base {
+      /* The rows lay themselves out */
       --ha-row-item-padding-block: 0;
       --ha-row-item-padding-inline: 0;
       --ha-row-item-gap: 0;
-      border-bottom: 1px solid var(--divider-color);
-    }
-
-    ha-list-item-base.open {
-      background-color: var(--ha-color-fill-neutral-quiet-resting);
-    }
-
-    .row-content {
-      display: flex;
-      flex-direction: column;
-      min-width: 0;
-      width: 100%;
-    }
-
-    .summary {
-      min-height: 56px;
-      cursor: pointer;
-    }
-
-    .cell {
-      min-width: 0;
-      padding-block: var(--ha-space-2);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .two {
-      display: flex;
-      flex-direction: column;
-      min-width: 0;
-    }
-
-    .two .main {
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    code {
-      font-family: var(--ha-font-family-code);
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    code.raw {
-      font-size: var(--ha-font-size-s);
-      color: var(--secondary-text-color);
-    }
-
-    code.single {
-      font-size: var(--ha-font-size-m);
-    }
-
-    .secondary,
-    .muted {
-      color: var(--secondary-text-color);
-    }
-
-    .muted {
-      color: var(--disabled-text-color);
-    }
-
-    .actions {
-      display: flex;
-      justify-content: flex-end;
-      --ha-icon-button-size: 40px;
-      --mdc-icon-size: 20px;
-      color: var(--secondary-text-color);
-    }
-
-    .chevron {
-      --ha-icon-button-size: 32px;
-      --mdc-icon-size: 20px;
-      color: var(--secondary-text-color);
-    }
-
-    .details {
-      display: flex;
-      flex-direction: column;
-      gap: var(--ha-space-3);
-      padding: 0 var(--ha-space-4) var(--ha-space-4) 52px;
-      cursor: auto;
-    }
-
-    :host([narrow]) .details {
-      padding: 0 var(--ha-space-3) var(--ha-space-3);
-    }
-
-    .details-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--ha-space-2);
-    }
-
-    .spacer {
-      flex: 1;
+      --ha-row-item-min-height: 0;
     }
 
     .empty {
@@ -752,11 +329,5 @@ export class ToolsStateList extends LitElement {
 declare global {
   interface HTMLElementTagNameMap {
     "tools-state-list": ToolsStateList;
-  }
-
-  interface HASSDomEvents {
-    "tools-state-toggle": { entityId: string };
-    "tools-state-set-state": { entityId: string; anchor: Element };
-    "tools-state-yaml-mode": { yamlMode: boolean };
   }
 }
