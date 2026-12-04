@@ -1,6 +1,8 @@
 import type { HassService } from "home-assistant-js-websocket";
 import { describe, expect, it } from "vitest";
 import {
+  applyServiceFieldVisibility,
+  fillServiceFieldDefaults,
   getServiceCallEntityIds,
   getServiceFieldDefaults,
   getServiceFieldVisibility,
@@ -204,5 +206,89 @@ describe("getServiceHiddenFields", () => {
     expect(
       getServiceHiddenFields(visibility, defaults, { mode: "snapshot" })
     ).toEqual(new Set(["duration"]));
+  });
+});
+
+const playbackFields = {
+  until_end: {
+    required: true,
+    default: true,
+    selector: { boolean: {} },
+  },
+  duration: {
+    default: { seconds: 10 },
+    selector: { duration: {} },
+    visible: { field: "until_end", value: false },
+  },
+  loop: {
+    required: true,
+    selector: { boolean: {} },
+    visible: { field: "until_end", value: false },
+  },
+} as unknown as HassService["fields"];
+
+describe("fillServiceFieldDefaults", () => {
+  it("adds no defaults to hidden fields", () => {
+    expect(fillServiceFieldDefaults(playbackFields, {}, true)).toEqual({
+      values: { until_end: true },
+      changed: true,
+    });
+  });
+
+  it("keeps the values of hidden fields that are already set", () => {
+    const data = { until_end: true, duration: { seconds: 5 } };
+    expect(fillServiceFieldDefaults(playbackFields, data, false)).toEqual({
+      values: data,
+      changed: false,
+    });
+  });
+});
+
+describe("applyServiceFieldVisibility", () => {
+  it("removes the values of fields that get hidden", () => {
+    expect(
+      applyServiceFieldVisibility(
+        playbackFields,
+        { until_end: false, duration: { seconds: 5 }, loop: true },
+        { until_end: true, duration: { seconds: 5 }, loop: true }
+      )
+    ).toEqual({
+      data: { until_end: true },
+      hidden: new Set(["duration", "loop"]),
+    });
+  });
+
+  it("gives required fields that show again their default", () => {
+    expect(
+      applyServiceFieldVisibility(
+        playbackFields,
+        { until_end: true },
+        { until_end: false }
+      )
+    ).toEqual({ data: { until_end: false, loop: false }, hidden: new Set() });
+  });
+
+  it("gives defaults to fields shown by a restored default", () => {
+    const fields = {
+      enabled: { selector: { boolean: {} } },
+      mode: {
+        required: true,
+        default: "clip",
+        selector: { select: { options: ["clip", "snapshot"] } },
+        visible: { field: "enabled", value: true },
+      },
+      duration: {
+        required: true,
+        default: 5,
+        selector: { number: {} },
+        visible: { field: "mode", value: "clip" },
+      },
+    } as unknown as HassService["fields"];
+    expect(
+      applyServiceFieldVisibility(fields, { enabled: false }, { enabled: true })
+    ).toEqual({
+      data: { enabled: true, mode: "clip", duration: 5 },
+      hidden: new Set(),
+    });
   });
 });

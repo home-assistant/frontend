@@ -1,9 +1,13 @@
-import type { HassService } from "home-assistant-js-websocket";
+import type { HassService, HassServices } from "home-assistant-js-websocket";
 import { ensureArray } from "../common/array/ensure-array";
-import { hasTemplate } from "../common/string/has-template";
+import { computeDomain } from "../common/entity/compute_domain";
+import { computeObjectId } from "../common/entity/compute_object_id";
 import { isValidEntityId } from "../common/entity/valid_entity_id";
+import { hasTemplate } from "../common/string/has-template";
+import { deepEqual } from "../common/util/deep-equal";
 import {
   combineVisible,
+  getConditionFields,
   getHiddenFields,
 } from "../components/ha-form/conditions";
 import type {
@@ -12,6 +16,7 @@ import type {
 } from "../components/ha-form/types";
 import type { Context, HomeAssistant, ServiceCallRequest } from "../types";
 import type { Action } from "./script";
+import { fillFieldDefaults, type Selector } from "./selector";
 
 export const callExecuteScript = (
   hass: HomeAssistant,
@@ -51,60 +56,68 @@ export const getServiceCallEntityIds = (
   ),
 ];
 
-interface ServiceFieldOrSection {
+export interface ServiceField extends Omit<
+  HassService["fields"][string],
+  "selector"
+> {
+  selector?: Selector;
   visible?: HaFormVisible;
-  default?: unknown;
-  fields?: Record<string, { visible?: HaFormVisible; default?: unknown }>;
+  collapsed?: boolean;
+  fields?: Record<string, ServiceField>;
 }
 
-// Fields inside a section are flattened, they are only shown when both the
-// section and the field are visible.
+type ServiceData = Record<string, unknown>;
+
+export const getService = (
+  services: HassServices,
+  action: string | undefined
+): HassService | undefined => {
+  if (!action?.includes(".")) {
+    return undefined;
+  }
+  return services[computeDomain(action)]?.[computeObjectId(action)];
+};
+
+const asServiceFields = (fields: HassService["fields"]) =>
+  fields as Record<string, ServiceField>;
+
+// Sections only group fields in the UI, their values are not nested.
+export const getServiceFlatFields = (
+  fields: HassService["fields"]
+): [string, ServiceField][] =>
+  Object.entries(asServiceFields(fields)).flatMap(([key, field]) =>
+    field.fields
+      ? Object.entries(field.fields)
+      : [[key, field] as [string, ServiceField]]
+  );
+
+// Fields inside a section are only shown when both the section and the field
+// are visible.
 export const getServiceFieldVisibility = (
   fields: HassService["fields"]
 ): [string, HaFormVisible | undefined][] =>
-  Object.entries(fields as Record<string, ServiceFieldOrSection>).flatMap(
-    ([key, field]) =>
-      field.fields
-        ? Object.entries(field.fields).map(
-            ([subKey, subField]) =>
-              [subKey, combineVisible(field.visible, subField.visible)] as [
-                string,
-                HaFormVisible,
-              ]
-          )
-        : [[key, field.visible] as [string, HaFormVisible | undefined]]
+  Object.entries(asServiceFields(fields)).flatMap(([key, field]) =>
+    field.fields
+      ? Object.entries(field.fields).map(
+          ([subKey, subField]): [string, HaFormVisible] => [
+            subKey,
+            combineVisible(field.visible, subField.visible),
+          ]
+        )
+      : [[key, field.visible] as [string, HaFormVisible | undefined]]
   );
 
 export const getServiceFieldDefaults = (
   fields: HassService["fields"]
 ): HaFormDataContainer => {
   const defaults: HaFormDataContainer = {};
-  for (const [key, field] of Object.entries(
-    fields as Record<string, ServiceFieldOrSection>
-  )) {
-    const entries = field.fields
-      ? Object.entries(field.fields)
-      : [[key, field]];
-    for (const [fieldKey, subField] of entries as [
-      string,
-      { default?: HaFormDataContainer[string] },
-    ][]) {
-      if (subField.default !== undefined) {
-        defaults[fieldKey] = subField.default;
-      }
+  for (const [key, field] of getServiceFlatFields(fields)) {
+    if (field.default !== undefined) {
+      defaults[key] = field.default as HaFormDataContainer[string];
     }
   }
   return defaults;
 };
-
-const getConditionFields = (visible: HaFormVisible | undefined): string[] =>
-  visible === undefined || typeof visible === "boolean"
-    ? []
-    : ensureArray(visible).flatMap((condition) =>
-        "condition" in condition
-          ? condition.conditions.flatMap((sub) => getConditionFields(sub))
-          : [condition.field]
-      );
 
 // Like in config flows and blueprints, a field without a value is evaluated
 // with its default. A template is only known when the action runs, so a
@@ -138,4 +151,64 @@ export const getServiceHiddenFields = (
     ]),
     values
   );
+};
+
+const getHidden = (fields: HassService["fields"], data: ServiceData) =>
+  getServiceHiddenFields(
+    getServiceFieldVisibility(fields),
+    getServiceFieldDefaults(fields),
+    data
+  );
+
+// Hidden fields get no default. Values already set are kept, so opening an
+// action does not change it.
+export const fillServiceFieldDefaults = (
+  fields: HassService["fields"],
+  data: ServiceData,
+  loadDefaults: boolean
+): { values: ServiceData; changed: boolean } => {
+  const filled = fillFieldDefaults(
+    data,
+    getServiceFlatFields(fields),
+    loadDefaults
+  ).values;
+  const values = { ...filled };
+  getHidden(fields, filled).forEach((key) => {
+    if (!(key in data)) {
+      delete values[key];
+    }
+  });
+  return { values, changed: !deepEqual(values, data) };
+};
+
+// Hidden fields lose their value, and required fields that show again get
+// their default back.
+export const applyServiceFieldVisibility = (
+  fields: HassService["fields"],
+  oldData: ServiceData | undefined,
+  data: ServiceData
+): { data: ServiceData; hidden: Set<string> } => {
+  const flatFields = getServiceFlatFields(fields);
+  let previous = oldData;
+  let current = data;
+  // A restored default can hide or show other fields, settle until nothing
+  // changes. The bound guards against conditions that keep flipping.
+  for (let i = 0; i <= flatFields.length; i++) {
+    const hidden = getHidden(fields, current);
+    const wasHidden = previous ? getHidden(fields, previous) : new Set();
+    const visibleData = { ...current };
+    hidden.forEach((key) => delete visibleData[key]);
+    const next = fillFieldDefaults(
+      visibleData,
+      flatFields.filter(([key]) => wasHidden.has(key) && !hidden.has(key)),
+      true,
+      (field) => !field.required
+    ).values;
+    if (deepEqual(next, current)) {
+      return { data: next, hidden };
+    }
+    previous = current;
+    current = next;
+  }
+  return { data: current, hidden: getHidden(fields, current) };
 };

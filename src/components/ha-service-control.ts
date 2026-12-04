@@ -5,7 +5,6 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { ensureArray } from "../common/array/ensure-array";
-import { deepEqual } from "../common/util/deep-equal";
 import {
   fireEvent,
   type HASSDomCurrentTargetEvent,
@@ -24,16 +23,19 @@ import {
   expandDeviceTarget,
   expandFloorTarget,
   expandLabelTarget,
-  fillFieldDefaults,
   filterTargetForSelector,
   resolveEntityIDs,
   type Selector,
   type TargetSelector,
 } from "../data/selector";
 import {
+  applyServiceFieldVisibility,
+  fillServiceFieldDefaults,
+  getService,
   getServiceFieldDefaults,
   getServiceFieldVisibility,
   getServiceHiddenFields,
+  type ServiceField,
 } from "../data/service";
 import type { HassServiceTargetWithExclude } from "../data/target";
 import type { HomeAssistant, ValueChangedEvent } from "../types";
@@ -88,22 +90,12 @@ const isFullWidthSelector = (selector?: Selector): boolean =>
 const isBooleanSelector = (selector?: Selector): boolean =>
   !!selector && "boolean" in selector;
 
-type ServiceField = Omit<HassService["fields"][string], "selector"> & {
-  visible?: HaFormVisible;
-};
-
 interface Field extends ServiceField {
   key: string;
-  selector?: Selector;
 }
 
 interface ExtHassService extends Omit<HassService, "fields"> {
-  fields: (ServiceField & {
-    key: string;
-    selector?: Selector;
-    fields?: Record<string, ServiceField>;
-    collapsed?: boolean;
-  })[];
+  fields: Field[];
   flatFields: Field[];
   hasSelector: string[];
   fieldVisibility: [string, HaFormVisible | undefined][];
@@ -221,23 +213,20 @@ export class HaServiceControl extends LitElement {
 
     if (oldValue?.action !== this.value?.action) {
       let updatedDefaultValue = false;
-      if (this._value && serviceData) {
+      const service = getService(this.hass.services, this._value?.action);
+      if (this._value && service) {
         const loadDefaults = this.value && !("data" in this.value);
         if (!this._value.data) {
           this._value.data = {};
         }
-        const filled = fillFieldDefaults(
+        const filled = fillServiceFieldDefaults(
+          service.fields,
           this._value.data,
-          serviceData.flatFields.map((field) => [field.key, field]),
           !!loadDefaults
         );
         if (filled.changed) {
           updatedDefaultValue = true;
-          this._value.data = this._withoutHiddenDefaults(
-            serviceData,
-            filled.values,
-            this._value.data
-          );
+          this._value.data = filled.values;
         }
       }
       if (updatedDefaultValue) {
@@ -329,61 +318,21 @@ export class HaServiceControl extends LitElement {
         : new Set()
   );
 
-  // Defaults are not added to hidden fields, existing values are kept so
-  // opening an action does not change it
-  private _withoutHiddenDefaults(
-    serviceData: ExtHassService,
-    filled: Record<string, any>,
-    original: Record<string, any>
-  ) {
-    const data = { ...filled };
-    this._hiddenFields(serviceData, filled).forEach((key) => {
-      if (!(key in original)) {
-        delete data[key];
-      }
-    });
-    return data;
-  }
-
-  // Hidden fields lose their value, and required fields that show again get
-  // their default back
   private _applyFieldVisibility(data: Record<string, any>) {
-    const serviceData = this._getServiceInfo(
-      this._value?.action,
-      this.hass.services
-    );
-    if (!serviceData?.fieldVisibility.length) {
+    const service = getService(this.hass.services, this._value?.action);
+    if (!service) {
       return data;
     }
-    let previous = this._value?.data;
-    let current = data;
-    // A restored default can hide or show other fields, settle until nothing
-    // changes. The bound guards against conditions that keep flipping.
-    for (let i = 0; i <= serviceData.flatFields.length; i++) {
-      const hidden = this._hiddenFields(serviceData, current);
-      const wasHidden = this._hiddenFields(serviceData, previous);
-      const visibleData = { ...current };
-      hidden.forEach((key) => {
-        delete visibleData[key];
-        delete this._stickySelector[key];
-        this._checkedKeys.delete(key);
-      });
-      const shownAgain = serviceData.flatFields.filter(
-        (field) => wasHidden.has(field.key) && !hidden.has(field.key)
-      );
-      const next = fillFieldDefaults(
-        visibleData,
-        shownAgain.map((field) => [field.key, field]),
-        true,
-        (field) => !field.required
-      ).values;
-      if (deepEqual(next, current)) {
-        return next;
-      }
-      previous = current;
-      current = next;
-    }
-    return current;
+    const result = applyServiceFieldVisibility(
+      service.fields,
+      this._value?.data,
+      data
+    );
+    result.hidden.forEach((key) => {
+      delete this._stickySelector[key];
+      this._checkedKeys.delete(key);
+    });
+    return result.data;
   }
 
   private _getTargetedEntities = memoizeOne((target, value) => {
