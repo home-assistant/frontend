@@ -151,8 +151,22 @@ export class StateHistoryCharts extends LitElement {
   })
   private _hassConfig!: HassConfig;
 
+  private _currentStates?: HassEntityStates;
+
+  /* The states only shape the placeholders shown while loading, so a change
+     rerenders then, rather than on every state change once charts are drawn */
   @consume({ context: statesContext, subscribe: true })
-  private _states?: HassEntityStates;
+  private set _states(states: HassEntityStates | undefined) {
+    this._currentStates = states;
+
+    if (this.isLoadingData && !this.historyData) {
+      this.requestUpdate();
+    }
+  }
+
+  private get _states(): HassEntityStates | undefined {
+    return this._currentStates;
+  }
 
   @queryAll("state-history-chart-line, state-history-chart-timeline")
   private _chartComponents!: NodeListOf<
