@@ -108,7 +108,7 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
     const minColumnWidth = parsePx(
       style.getPropertyValue("--column-min-width")
     );
-    const columnGap = parsePx(style.getPropertyValue("--column-gap"));
+    const columnGap = parsePx(style.columnGap);
 
     if (!totalWidth || !minColumnWidth || Number.isNaN(columnGap)) {
       return 1;
@@ -559,6 +559,7 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
         --column-min-width: var(--ha-view-sections-column-min-width, 320px);
         --narrow-column-gap: var(--ha-view-sections-narrow-column-gap, 8px);
         --top-margin: var(--ha-view-sections-extra-top-margin, 80px);
+        column-gap: var(--column-gap);
         display: block;
         flex: 1;
       }
