@@ -117,8 +117,9 @@ const leftOut = (root: Element | ShadowRoot): HTMLElement[] =>
  * The skeleton only fades in once loading has lasted 500ms, as a spinner
  * does, so a quick load shows the content without it. Where a skeleton of
  * the whole page was already showing, set `--ha-skeleton-overlay-appear` to
- * `none` around it, and it shows straight away instead, so the skeleton
- * carries on rather than leaving a gap.
+ * `none` around it, and a load that starts meanwhile shows its skeleton
+ * straight away instead, so the skeleton carries on rather than leaving a
+ * gap.
  *
  * Loading is on while `loading` is set, or while anything inside has fired
  * a `skeleton-loading` event with `{ loading: true }` and not yet
@@ -196,6 +197,10 @@ export class HaSkeletonOverlay extends LitElement {
   private _keptColor = new Map<HTMLElement, string>();
 
   private _wasLoading = false;
+
+  /* Whether this load's skeleton shows straight away rather than waiting,
+     decided as it starts, so it doesn't start over when that changes */
+  private _appearAtOnce = false;
 
   /* What to fade in once loading has ended */
   private _arriving?: ArrivingParts;
@@ -279,6 +284,10 @@ export class HaSkeletonOverlay extends LitElement {
       this._customSkeleton = [...this.children].some(
         (child) => child.slot === "skeleton"
       );
+      this._appearAtOnce =
+        getComputedStyle(this)
+          .getPropertyValue("--ha-skeleton-overlay-appear")
+          .trim() === "none";
       this._reservedForWidth = undefined;
       this._stopRemembering();
       this._observe();
@@ -354,7 +363,14 @@ export class HaSkeletonOverlay extends LitElement {
       ${
         loading
           ? html`
-              <div class="skeleton" role="progressbar" aria-label=${label}>
+              <div
+                class=${classMap({
+                  skeleton: true,
+                  "at-once": this._appearAtOnce,
+                })}
+                role="progressbar"
+                aria-label=${label}
+              >
                 <slot
                   name="skeleton"
                   @slotchange=${this._skeletonSlotChanged}
@@ -758,7 +774,9 @@ export class HaSkeletonOverlay extends LitElement {
       pointer-events: none;
       animation: skeleton-appear var(--ha-animation-duration-normal, 250ms)
         ease-in 500ms both;
-      animation-name: var(--ha-skeleton-overlay-appear, skeleton-appear);
+    }
+    .skeleton.at-once {
+      animation: none;
     }
     @keyframes skeleton-appear {
       from {
