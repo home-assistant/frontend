@@ -210,7 +210,7 @@ class HuiWeatherForecastCard extends LitElement implements LovelaceCard {
 
     const now = Date.now();
 
-    return Array.from({ length: count }, (_, index) => ({
+    return Array.from({ length: Math.min(count, 72) }, (_, index) => ({
       datetime: new Date(now + index * step).toISOString(),
       condition,
       temperature: 0,
