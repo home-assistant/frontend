@@ -86,7 +86,7 @@ export class DialogDeviceAddTo extends LitElement {
     if (changedProps.has("_params")) {
       this._triggers = [];
       if (this._params) {
-        this._fetchTriggers(this._params.device.id);
+        this._fetchTriggers(this._params);
       }
     }
   }
@@ -230,10 +230,14 @@ export class DialogDeviceAddTo extends LitElement {
     ];
   }
 
-  private async _fetchTriggers(deviceId: string) {
-    const triggers = await fetchDeviceLevelTriggers(this._api.callWS, deviceId);
-    if (this._params?.device.id !== deviceId) {
-      // The dialog was closed or opened for another device while fetching.
+  private async _fetchTriggers(params: DeviceAddToDialogParams) {
+    const triggers = await fetchDeviceLevelTriggers(
+      this._api.callWS,
+      params.device.id
+    );
+    // Each opening has its own params, so a response for an earlier opening,
+    // also of the same device, or for a closing dialog is dropped
+    if (this._params !== params || !this._open) {
       return;
     }
     this._triggers = triggers;
