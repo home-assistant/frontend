@@ -9,7 +9,6 @@ import {
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
-import type { SchemaUnion } from "../../../../components/ha-form/types";
 import { supportsFeature } from "../../../../common/entity/supports-feature";
 import { MediaPlayerEntityFeature } from "../../../../data/media-player";
 import type {
@@ -17,6 +16,7 @@ import type {
   MediaPlayerVolumeButtonsCardFeatureConfig,
 } from "../../card-features/types";
 import type { LovelaceCardFeatureEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 
 @customElement("hui-media-player-volume-buttons-card-feature-editor")
 export class HuiMediaPlayerVolumeButtonsCardFeatureEditor
@@ -62,6 +62,13 @@ export class HuiMediaPlayerVolumeButtonsCardFeatureEditor
       ] as const
   );
 
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(
+      localize,
+      "ui.panel.lovelace.editor.features.types.media-player-volume-buttons"
+    )
+  );
+
   protected render() {
     if (!this._config) {
       return nothing;
@@ -79,11 +86,15 @@ export class HuiMediaPlayerVolumeButtonsCardFeatureEditor
 
     const schema = this._schema(supportsMute);
 
+    const translations = this._translations(this._localize);
+
     return html`
       <ha-form
         .data=${data}
         .schema=${schema}
-        .computeLabel=${this._computeLabelCallback(this._localize)}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -92,14 +103,6 @@ export class HuiMediaPlayerVolumeButtonsCardFeatureEditor
   private _valueChanged(ev: CustomEvent): void {
     fireEvent(this, "config-changed", { config: ev.detail.value });
   }
-
-  private _computeLabelCallback = memoizeOne(
-    (localize: LocalizeFunc) =>
-      (schema: SchemaUnion<ReturnType<typeof this._schema>>) =>
-        localize(
-          `ui.panel.lovelace.editor.features.types.media-player-volume-buttons.${schema.name}`
-        )
-  );
 }
 
 declare global {
