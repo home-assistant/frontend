@@ -5,7 +5,9 @@ import { containsComposed, deepActiveElement } from "../../utils/element/focus";
 import { setAriaExpanded } from "../../utils/element/aria";
 import { listen } from "../../utils/element/listen";
 import { PopupBase, type PopupHideDetail } from "../../utils/popup/popup-base";
-import { TAG_NAME } from "./info";
+
+/** Tag name of the element. */
+export const TAG_NAME = "hac-popover";
 
 /**
  * Works like a disclosure: the anchor gets `aria-expanded`, and focus stays on
@@ -33,13 +35,13 @@ import { TAG_NAME } from "./info";
  *
  * @csspart body - The popover's container.
  *
- * @cssprop --hac-popover-background-color - Background of the popover.
- * @cssprop --hac-popover-max-width - Maximum width. Defaults to `280px`.
- * @cssprop --hac-popover-max-height - Maximum height. Defaults to `360px`.
+ * @cssprop {<color>} --hac-popover-background-color - Background of the popover.
+ * @cssprop {<length>} [--hac-popover-max-width=280px] - Maximum width.
+ * @cssprop {<length>} [--hac-popover-max-height=360px] - Maximum height.
  * @cssprop --hac-popover-box-shadow - Shadow of the popover.
  * @cssprop --hac-popover-border - Border shorthand. Set to `none` to remove it.
- * @cssprop --hac-popover-border-radius - Corner radius. Defaults to `24px`.
- * @cssprop --hac-popover-padding - Padding around the content. Defaults to `16px`.
+ * @cssprop {<length>} [--hac-popover-border-radius=24px] - Corner radius.
+ * @cssprop [--hac-popover-padding=16px] - Padding around the content.
  *
  * @fires hac-popover-show - The popover is about to open. Cancelable.
  * @fires hac-popover-after-show - The popover opened.
