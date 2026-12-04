@@ -86,6 +86,11 @@ describe("ha-list-base", () => {
       "-1",
     ]);
     expect(controls.map((control) => control.tabIndex)).toEqual([0, -1]);
+    // Tab follows the DOM, so the control comes before controls in the start
+    // slot, like a play button
+    expect(rows[0].shadowRoot!.querySelector(".base")!.firstElementChild).toBe(
+      controls[0]
+    );
 
     list.focus();
     expect(rows[0].shadowRoot!.activeElement).toBe(controls[0]);

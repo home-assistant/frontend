@@ -31,6 +31,8 @@ import { HaListItemBase } from "./ha-list-item-base";
  * stretched hit area, except for icons, badges, plain text and empty dividers
  * without `tabindex`, so clicks and hover on those reach the row. To keep such
  * an element clickable on its own, like a drag handle, give it `z-index: 1`.
+ * The `start` slot follows the `<a>` or `<button>` in the DOM and is shown
+ * before it, so Tab and focus reach the row before a control in that slot.
  *
  * Subclasses customize the row with `_renderStart()`, `_renderContent()` and
  * `_renderEnd()`. `_renderInner()` is not used.
@@ -106,10 +108,12 @@ export class HaListItemButton extends HaListItemBase {
   }
 
   protected _renderBase(content: TemplateResult): TemplateResult {
-    // The ripple binds to #item on connect, so render it after the control and
-    // recreate it with the control
+    // The control comes before the start slot, so Tab and focus reach it before
+    // controls placed there. CSS shows the start slot first. The ripple binds to
+    // #item on connect, so render it after the control and recreate it with the
+    // control
     return html`<div part="base" class="base" @click=${this._handleBaseClick}>
-      ${this._renderStart()}${this._renderControl(content)}${keyed(
+      ${this._renderControl(content)}${this._renderStart()}${keyed(
         `${this.href !== undefined}-${this.interactive}`,
         this._renderRipple()
       )}${this._renderEnd()}
@@ -194,6 +198,10 @@ export class HaListItemButton extends HaListItemBase {
       }
       .base {
         isolation: isolate;
+      }
+      /* The start slot follows the control in the DOM, but is shown before it */
+      .base > .start {
+        order: -1;
       }
       .control {
         display: flex;

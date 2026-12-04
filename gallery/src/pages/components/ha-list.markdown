@@ -186,6 +186,9 @@ the hit area so they can be clicked, except icons, badges, `span`s and empty
 `div`s (dividers), which let clicks and hover through to the row. A focusable
 element (with `tabindex`) is always raised. To keep another element clickable
 on its own, like a drag handle, give it `z-index: 1` in the consumer's styles.
+The `start` slot comes after the `<a>` or `<button>` in the DOM and is shown
+before it, so Tab and focus reach the row before a control in that slot, like a
+play button.
 
 Subclasses customize the row by overriding `_renderStart()`,
 `_renderContent()` and `_renderEnd()`. `_renderInner()` is not used.
