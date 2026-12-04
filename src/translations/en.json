@@ -13424,7 +13424,25 @@
                   "slider_description": "Drag to set the speed"
                 },
                 "style_helper": "Buttons switch to a slider when the card is too narrow to fit them.",
-                "style_unavailable": "This fan has too many speeds to show them as buttons."
+                "style_unavailable": "This fan has too many speeds to show them as buttons.",
+                "data": {
+                  "style": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style%]"
+                },
+                "data_description": {
+                  "style": "[%key:ui::panel::lovelace::editor::features::types::fan-speed::style_helper%]"
+                },
+                "selector": {
+                  "style": {
+                    "options": {
+                      "buttons": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style_list::buttons%]",
+                      "slider": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style_list::slider%]"
+                    },
+                    "options_description": {
+                      "buttons": "[%key:ui::panel::lovelace::editor::features::types::fan-speed::style_list::buttons_description%]",
+                      "slider": "[%key:ui::panel::lovelace::editor::features::types::fan-speed::style_list::slider_description%]"
+                    }
+                  }
+                }
               },
               "alarm-modes": {
                 "label": "Alarm modes",
@@ -13437,7 +13455,23 @@
                   "armed_custom_bypass": "[%key:ui::card::alarm_control_panel::modes::armed_custom_bypass%]",
                   "disarmed": "[%key:ui::card::alarm_control_panel::modes::disarmed%]"
                 },
-                "customize_modes": "Customize alarm modes"
+                "customize_modes": "Customize alarm modes",
+                "data": {
+                  "customize_modes": "[%key:ui::panel::lovelace::editor::features::types::alarm-modes::customize_modes%]",
+                  "modes": "[%key:ui::card::alarm_control_panel::modes_label%]"
+                },
+                "selector": {
+                  "modes": {
+                    "options": {
+                      "armed_away": "[%key:ui::card::alarm_control_panel::modes::armed_away%]",
+                      "armed_home": "[%key:ui::card::alarm_control_panel::modes::armed_home%]",
+                      "armed_night": "[%key:ui::card::alarm_control_panel::modes::armed_night%]",
+                      "armed_vacation": "[%key:ui::card::alarm_control_panel::modes::armed_vacation%]",
+                      "armed_custom_bypass": "[%key:ui::card::alarm_control_panel::modes::armed_custom_bypass%]",
+                      "disarmed": "[%key:ui::card::alarm_control_panel::modes::disarmed%]"
+                    }
+                  }
+                }
               },
               "light-brightness": {
                 "label": "Light brightness"
@@ -13461,7 +13495,11 @@
               "light-effect": {
                 "label": "Light effect",
                 "effects": "Effects",
-                "customize": "Customize effects"
+                "customize": "Customize effects",
+                "data": {
+                  "customize": "[%key:ui::panel::lovelace::editor::features::types::light-effect::customize%]",
+                  "effects": "[%key:ui::panel::lovelace::editor::features::types::light-effect::effects%]"
+                }
               },
               "lock-commands": {
                 "label": "Lock commands"
@@ -13548,12 +13586,31 @@
                   "clean_spot": "[%key:ui::dialogs::more_info_control::vacuum::clean_spot%]",
                   "locate": "[%key:ui::dialogs::more_info_control::vacuum::locate%]",
                   "return_home": "[%key:ui::dialogs::more_info_control::vacuum::return_home%]"
+                },
+                "data": {
+                  "customize": "[%key:ui::panel::lovelace::editor::features::types::vacuum-commands::customize%]",
+                  "commands": "[%key:ui::panel::lovelace::editor::features::types::vacuum-commands::commands%]"
+                },
+                "selector": {
+                  "commands": {
+                    "options": {
+                      "start_pause": "[%key:ui::dialogs::more_info_control::vacuum::start_pause%]",
+                      "stop": "[%key:ui::dialogs::more_info_control::vacuum::stop%]",
+                      "clean_spot": "[%key:ui::dialogs::more_info_control::vacuum::clean_spot%]",
+                      "locate": "[%key:ui::dialogs::more_info_control::vacuum::locate%]",
+                      "return_home": "[%key:ui::dialogs::more_info_control::vacuum::return_home%]"
+                    }
+                  }
                 }
               },
               "vacuum-fan-speed": {
                 "label": "Vacuum fan speed",
                 "fan_speeds": "Fan speeds",
-                "customize": "Customize fan speeds"
+                "customize": "Customize fan speeds",
+                "data": {
+                  "customize": "[%key:ui::panel::lovelace::editor::features::types::vacuum-fan-speed::customize%]",
+                  "fan_speeds": "[%key:ui::panel::lovelace::editor::features::types::vacuum-fan-speed::fan_speeds%]"
+                }
               },
               "valve-open-close": {
                 "label": "Valve open/close"
@@ -13573,7 +13630,20 @@
                   "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
                 },
                 "customize_modes": "Customize fan modes",
-                "fan_modes": "Fan modes"
+                "fan_modes": "Fan modes",
+                "data": {
+                  "style": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style%]",
+                  "customize_modes": "[%key:ui::panel::lovelace::editor::features::types::climate-fan-modes::customize_modes%]",
+                  "fan_modes": "[%key:ui::panel::lovelace::editor::features::types::climate-fan-modes::fan_modes%]"
+                },
+                "selector": {
+                  "style": {
+                    "options": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    }
+                  }
+                }
               },
               "climate-swing-modes": {
                 "label": "Climate swing modes",
@@ -13583,7 +13653,20 @@
                   "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                   "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
                 },
-                "customize_modes": "Customize swing modes"
+                "customize_modes": "Customize swing modes",
+                "data": {
+                  "style": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style%]",
+                  "customize_modes": "[%key:ui::panel::lovelace::editor::features::types::climate-swing-modes::customize_modes%]",
+                  "swing_modes": "[%key:ui::panel::lovelace::editor::features::types::climate-swing-modes::swing_modes%]"
+                },
+                "selector": {
+                  "style": {
+                    "options": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    }
+                  }
+                }
               },
               "climate-swing-horizontal-modes": {
                 "label": "Climate horizontal swing modes",
@@ -13593,7 +13676,20 @@
                   "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                   "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
                 },
-                "customize_modes": "Customize horizontal swing modes"
+                "customize_modes": "Customize horizontal swing modes",
+                "data": {
+                  "style": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style%]",
+                  "customize_modes": "[%key:ui::panel::lovelace::editor::features::types::climate-swing-horizontal-modes::customize_modes%]",
+                  "swing_horizontal_modes": "[%key:ui::panel::lovelace::editor::features::types::climate-swing-horizontal-modes::swing_horizontal_modes%]"
+                },
+                "selector": {
+                  "style": {
+                    "options": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    }
+                  }
+                }
               },
               "climate-hvac-modes": {
                 "label": "Climate HVAC modes",
@@ -13603,7 +13699,20 @@
                   "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                   "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
                 },
-                "customize_modes": "Customize HVAC modes"
+                "customize_modes": "Customize HVAC modes",
+                "data": {
+                  "style": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style%]",
+                  "customize_modes": "[%key:ui::panel::lovelace::editor::features::types::climate-hvac-modes::customize_modes%]",
+                  "hvac_modes": "[%key:ui::panel::lovelace::editor::features::types::climate-hvac-modes::hvac_modes%]"
+                },
+                "selector": {
+                  "style": {
+                    "options": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    }
+                  }
+                }
               },
               "climate-preset-modes": {
                 "label": "Climate preset modes",
@@ -13613,7 +13722,20 @@
                   "icons": "Icons"
                 },
                 "customize_modes": "Customize preset modes",
-                "preset_modes": "Preset modes"
+                "preset_modes": "Preset modes",
+                "data": {
+                  "style": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style%]",
+                  "customize_modes": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::customize_modes%]",
+                  "preset_modes": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::preset_modes%]"
+                },
+                "selector": {
+                  "style": {
+                    "options": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    }
+                  }
+                }
               },
               "counter-actions": {
                 "label": "Counter actions",
@@ -13663,7 +13785,20 @@
                   "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
                 },
                 "customize_modes": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::customize_modes%]",
-                "preset_modes": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::preset_modes%]"
+                "preset_modes": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::preset_modes%]",
+                "data": {
+                  "style": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style%]",
+                  "customize_modes": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::customize_modes%]",
+                  "preset_modes": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::preset_modes%]"
+                },
+                "selector": {
+                  "style": {
+                    "options": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    }
+                  }
+                }
               },
               "humidifier-toggle": {
                 "label": "Humidifier toggle"
@@ -13676,7 +13811,20 @@
                   "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
                 },
                 "customize_modes": "Customize modes",
-                "modes": "Modes"
+                "modes": "Modes",
+                "data": {
+                  "style": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style%]",
+                  "customize_modes": "[%key:ui::panel::lovelace::editor::features::types::humidifier-modes::customize_modes%]",
+                  "modes": "[%key:ui::panel::lovelace::editor::features::types::humidifier-modes::modes%]"
+                },
+                "selector": {
+                  "style": {
+                    "options": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    }
+                  }
+                }
               },
               "select-options": {
                 "label": "Select options",
@@ -13729,6 +13877,19 @@
                 "style_list": {
                   "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                   "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                },
+                "data": {
+                  "style": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style%]",
+                  "customize_modes": "[%key:ui::panel::lovelace::editor::features::types::water-heater-operation-modes::customize_modes%]",
+                  "operation_modes": "[%key:ui::panel::lovelace::editor::features::types::water-heater-operation-modes::operation_modes%]"
+                },
+                "selector": {
+                  "style": {
+                    "options": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    }
+                  }
                 }
               },
               "lawn-mower-commands": {
@@ -13739,6 +13900,19 @@
                   "start_pause": "Start Pause",
                   "stop": "[%key:ui::dialogs::more_info_control::lawn_mower::stop%]",
                   "dock": "[%key:ui::dialogs::more_info_control::lawn_mower::dock%]"
+                },
+                "data": {
+                  "customize": "[%key:ui::panel::lovelace::editor::features::types::lawn-mower-commands::customize%]",
+                  "commands": "[%key:ui::panel::lovelace::editor::features::types::lawn-mower-commands::commands%]"
+                },
+                "selector": {
+                  "commands": {
+                    "options": {
+                      "start_pause": "[%key:ui::panel::lovelace::editor::features::types::lawn-mower-commands::commands_list::start_pause%]",
+                      "stop": "[%key:ui::dialogs::more_info_control::lawn_mower::stop%]",
+                      "dock": "[%key:ui::dialogs::more_info_control::lawn_mower::dock%]"
+                    }
+                  }
                 }
               },
               "update-actions": {
@@ -13749,7 +13923,22 @@
                   "no": "[%key:ui::common::no%]",
                   "ask": "Ask"
                 },
-                "backup_not_supported": "Backup is not supported."
+                "backup_not_supported": "Backup is not supported.",
+                "data": {
+                  "backup": "[%key:ui::panel::lovelace::editor::features::types::update-actions::backup%]"
+                },
+                "data_description": {
+                  "backup": "[%key:ui::panel::lovelace::editor::features::types::update-actions::backup_not_supported%]"
+                },
+                "selector": {
+                  "backup": {
+                    "options": {
+                      "ask": "[%key:ui::panel::lovelace::editor::features::types::update-actions::backup_options::ask%]",
+                      "yes": "[%key:ui::common::yes%]",
+                      "no": "[%key:ui::common::no%]"
+                    }
+                  }
+                }
               },
               "area-controls": {
                 "label": "Area controls",
