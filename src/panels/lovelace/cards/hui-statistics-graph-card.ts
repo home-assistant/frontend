@@ -417,6 +417,7 @@ export class HuiStatisticsGraphCard extends LitElement implements LovelaceCard {
   private async _getStatisticsMetaData(statisticIds: string[] | undefined) {
     let statsMetadataArray: Awaited<ReturnType<typeof getStatisticMetadata>>;
     const request = ++this._statisticsRequest;
+    this._statisticsFailed = false;
 
     try {
       statsMetadataArray = await getStatisticMetadata(
