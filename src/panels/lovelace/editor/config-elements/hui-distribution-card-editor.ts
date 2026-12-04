@@ -21,13 +21,14 @@ import { fireEvent } from "../../../../common/dom/fire_event";
 import { computeDomain } from "../../../../common/entity/compute_domain";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
-import type { SchemaUnion } from "../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import type { HaEntityPickerEntityFilterFunc } from "../../../../data/entity/entity";
 import type { HomeAssistant } from "../../../../types";
 import type { DistributionCardConfig } from "../../cards/types";
 import "../../components/hui-entity-editor";
 import type { EntityConfig } from "../../entity-rows/types";
 import type { LovelaceCardEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import "../hui-sub-element-editor";
 import { processEditorEntities } from "../process-editor-entities";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
@@ -69,7 +70,7 @@ const SUB_FORM = {
 const SCHEMA = [
   { name: "title", selector: { text: {} } },
   { name: "expand_legend", required: false, selector: { boolean: {} } },
-] as const;
+] as const satisfies readonly HaFormSchema[];
 
 @customElement("hui-distribution-card-editor")
 export class HuiDistributionCardEditor
@@ -96,7 +97,9 @@ export class HuiDistributionCardEditor
     this._configEntities = processEditorEntities(config.entities);
   }
 
-  private _schema = memoizeOne(() => SCHEMA);
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(localize, "ui.panel.lovelace.editor.card.distribution")
+  );
 
   private _entityFilter = memoizeOne(
     (
@@ -145,7 +148,7 @@ export class HuiDistributionCardEditor
       `;
     }
 
-    const schema = this._schema();
+    const translations = this._translations(this._localize);
     // Default to "none" if no device_class (Home Assistant pattern)
     const entityFilter = this._entityFilter(
       this._configEntities,
@@ -157,8 +160,10 @@ export class HuiDistributionCardEditor
     return html`
       <ha-form
         .data=${this._config}
-        .schema=${schema}
-        .computeLabel=${this._computeLabelCallback}
+        .schema=${SCHEMA}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
       <hui-entity-editor
@@ -209,25 +214,6 @@ export class HuiDistributionCardEditor
 
     fireEvent(this, "config-changed", { config });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    switch (schema.name) {
-      case "title":
-        return `${this._localize(
-          "ui.panel.lovelace.editor.card.generic.title"
-        )} (${this._localize(
-          "ui.panel.lovelace.editor.card.config.optional"
-        )})`;
-      case "expand_legend":
-        return this._localize(
-          "ui.panel.lovelace.editor.card.generic.expand_legend"
-        );
-      default:
-        return "";
-    }
-  };
 }
 
 declare global {
