@@ -330,6 +330,12 @@ export class HaListBase extends LitElement {
       return true;
     }
     if (ev.repeat && (ev.key === "Enter" || ev.key === " ")) {
+      // A focused native control would click again on every repeat
+      if (
+        (ev.composedPath()[0] as Element).hasAttribute?.("ha-list-item-control")
+      ) {
+        ev.preventDefault();
+      }
       return true;
     }
     if (ev.isComposing) {

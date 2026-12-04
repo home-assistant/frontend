@@ -100,6 +100,19 @@ describe("ha-list-base", () => {
     );
     expect(click).toHaveBeenCalledTimes(1);
 
+    // A held key repeats, and the native button would click on every repeat
+    const repeat = new KeyboardEvent("keydown", {
+      key: "Enter",
+      code: "Enter",
+      repeat: true,
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+    controls[0].dispatchEvent(repeat);
+    expect(repeat.defaultPrevented).toBe(true);
+    expect(click).toHaveBeenCalledTimes(1);
+
     controls[0].dispatchEvent(
       new KeyboardEvent("keydown", {
         key: "ArrowDown",
