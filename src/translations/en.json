@@ -10243,6 +10243,7 @@
             "open": "Open",
             "wep": "WEP",
             "wpa": "WPA-PSK",
+            "wpa3": "WPA3-SAE",
             "wifi": "Wi-Fi",
             "wifi_password": "Wi-Fi password",
             "warning": "If you are changing the Wi-Fi, IP or gateway addresses, you might lose the connection!",
