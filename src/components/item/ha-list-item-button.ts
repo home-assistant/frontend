@@ -20,8 +20,8 @@ import { HaListItemBase } from "./ha-list-item-base";
  * rows have `tabindex="-1"` on the host, which takes them out of the Tab order
  * with everything in them. The host delegates focus, so focusing it, also with
  * the native `focus()`, focuses the inner element. `aria-label`,
- * `aria-current` and `aria-expanded` set on the host are also set on the inner
- * element, so they are announced when it has focus. For a non-interactive row,
+ * `aria-current`, `aria-expanded` and `aria-keyshortcuts` set on the host are
+ * also set on the inner element, so they are announced when it has focus. For a non-interactive row,
  * use `ha-list-item-base`.
  *
  * Only the headline and supporting text are rendered inside the `<a>` or
@@ -73,6 +73,9 @@ export class HaListItemButton extends HaListItemBase {
 
   @property({ type: String, attribute: "aria-expanded", reflect: false })
   public override ariaExpanded: string | null = null;
+
+  @property({ type: String, attribute: "aria-keyshortcuts", reflect: false })
+  public override ariaKeyShortcuts: string | null = null;
 
   @query("#item") private _item?: HTMLElement;
 
@@ -137,6 +140,7 @@ export class HaListItemButton extends HaListItemBase {
         aria-label=${ifDefined(this.ariaLabel ?? undefined)}
         aria-current=${ifDefined(this.ariaCurrent ?? undefined)}
         aria-expanded=${ifDefined(this.ariaExpanded ?? undefined)}
+        aria-keyshortcuts=${ifDefined(this.ariaKeyShortcuts ?? undefined)}
       >
         ${content}
       </a>`;
@@ -152,6 +156,7 @@ export class HaListItemButton extends HaListItemBase {
       aria-label=${ifDefined(this.ariaLabel ?? undefined)}
       aria-current=${ifDefined(this.ariaCurrent ?? undefined)}
       aria-expanded=${ifDefined(this.ariaExpanded ?? undefined)}
+      aria-keyshortcuts=${ifDefined(this.ariaKeyShortcuts ?? undefined)}
     >
       ${content}
     </button>`;

@@ -136,4 +136,25 @@ describe("ha-list-base", () => {
       null,
     ]);
   });
+
+  it("sets the ARIA of button rows on the inner control", async () => {
+    const row = document.createElement("ha-list-item-button");
+    const aria = {
+      "aria-label": "Living room",
+      "aria-current": "page",
+      "aria-expanded": "true",
+      "aria-keyshortcuts": "Alt+ArrowUp Alt+ArrowDown",
+    };
+    Object.entries(aria).forEach(([name, value]) =>
+      row.setAttribute(name, value)
+    );
+    document.body.appendChild(row);
+    await row.updateComplete;
+
+    // The inner control has focus, so screen readers announce its ARIA
+    const control = row.shadowRoot!.querySelector("#item")!;
+    Object.entries(aria).forEach(([name, value]) =>
+      expect(control.getAttribute(name)).toBe(value)
+    );
+  });
 });

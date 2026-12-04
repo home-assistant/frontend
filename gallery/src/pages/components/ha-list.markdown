@@ -175,8 +175,9 @@ the active row, and that host has no `tabindex`. The other rows have
 the Tab order. The host delegates focus, so focusing it focuses the inner
 element. Outside a list, the inner element has `tabindex="-1"`.
 
-`aria-label`, `aria-current` and `aria-expanded` set on the host are also set
-on the inner element, so they are announced when it has focus.
+`aria-label`, `aria-current`, `aria-expanded` and `aria-keyshortcuts` set on
+the host are also set on the inner element, so they are announced when it has
+focus. For example, the reorder shortcuts of sortable rows.
 
 Only the headline and supporting text are inside the `<a>` or `<button>`; its
 hit area is stretched over the whole row. The `start` and `end` slots sit next
