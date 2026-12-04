@@ -116,6 +116,7 @@ import "./device-detail/ha-device-entities-card";
 import "./device-detail/ha-device-info-card";
 import type { ESPHomeSetupController } from "./device-detail/integration-elements/esphome/esphome-setup-controller";
 import "./device-detail/ha-device-linked-devices-card";
+import "./device-detail/ha-device-triggers-card";
 import "./device-detail/ha-device-via-devices-card";
 import { showDeviceAddToDialog } from "./device-detail/show-dialog-device-add-to";
 import { addEntitiesToLovelaceView } from "../../lovelace/editor/add-entities-to-view";
@@ -860,6 +861,16 @@ export class HaConfigDevicePage extends LitElement {
             `
           : ""
       )}
+      ${
+        isComponentLoaded(this.hass.config, "automation")
+          ? html`
+              <ha-device-triggers-card
+                .deviceId=${this.deviceId}
+                .disabled=${Boolean(device.disabled_by)}
+              ></ha-device-triggers-card>
+            `
+          : nothing
+      }
       <ha-device-via-devices-card
         .hass=${this.hass}
         .deviceId=${this.deviceId}
