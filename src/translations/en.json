@@ -11411,7 +11411,13 @@
                 "label": "Entity numeric state",
                 "attribute": "[%key:ui::panel::lovelace::editor::condition-editor::condition::state::attribute%]",
                 "above": "Above",
-                "below": "Below"
+                "below": "Below",
+                "data": {
+                  "entity": "[%key:ui::components::entity::entity-picker::entity%]",
+                  "attribute": "[%key:ui::panel::lovelace::editor::card::generic::attribute%]",
+                  "above": "[%key:ui::panel::lovelace::editor::condition-editor::condition::numeric_state::above%]",
+                  "below": "[%key:ui::panel::lovelace::editor::condition-editor::condition::numeric_state::below%]"
+                }
               },
               "screen": {
                 "label": "Screen",
@@ -11422,20 +11428,54 @@
                   "desktop": "Desktop",
                   "wide": "Wide"
                 },
-                "min": "min: {size}px"
+                "min": "min: {size}px",
+                "data": {
+                  "breakpoints": "[%key:ui::panel::lovelace::editor::condition-editor::condition::screen::breakpoints%]"
+                }
               },
               "state": {
                 "label": "Entity state",
                 "attribute": "Attribute (optional)",
                 "current_entity": "Current entity",
                 "state_equal": "State is equal to",
-                "state_not_equal": "State is not equal to"
+                "state_not_equal": "State is not equal to",
+                "data": {
+                  "entity": "[%key:ui::components::entity::entity-picker::entity%]",
+                  "attribute": "[%key:ui::panel::lovelace::editor::card::generic::attribute%]",
+                  "state": "[%key:ui::components::entity::entity-state-picker::state%]"
+                },
+                "selector": {
+                  "invert": {
+                    "options": {
+                      "false": "[%key:ui::panel::lovelace::editor::condition-editor::condition::state::state_equal%]",
+                      "true": "[%key:ui::panel::lovelace::editor::condition-editor::condition::state::state_not_equal%]"
+                    }
+                  }
+                }
               },
               "time": {
                 "label": "Time",
                 "after": "After",
                 "before": "Before",
-                "weekdays": "Weekdays"
+                "weekdays": "Weekdays",
+                "data": {
+                  "after": "[%key:ui::panel::lovelace::editor::condition-editor::condition::time::after%]",
+                  "before": "[%key:ui::panel::lovelace::editor::condition-editor::condition::time::before%]",
+                  "weekdays": "[%key:ui::panel::lovelace::editor::condition-editor::condition::time::weekdays%]"
+                },
+                "selector": {
+                  "weekdays": {
+                    "options": {
+                      "mon": "[%key:ui::weekdays::monday%]",
+                      "tue": "[%key:ui::weekdays::tuesday%]",
+                      "wed": "[%key:ui::weekdays::wednesday%]",
+                      "thu": "[%key:ui::weekdays::thursday%]",
+                      "fri": "[%key:ui::weekdays::friday%]",
+                      "sat": "[%key:ui::weekdays::saturday%]",
+                      "sun": "[%key:ui::weekdays::sunday%]"
+                    }
+                  }
+                }
               },
               "location": {
                 "label": "Location",
@@ -11455,7 +11495,28 @@
                 },
                 "passive_zones": "{zones} {count, plural,\n one {is a passive zone, so it never matches}\n other {are passive zones, so they never match}\n}. Passive zones never become a person's state.",
                 "away": "Away",
-                "away_helper": "This condition will also be true if the person entity of the user viewing this dashboard is away. Passive zones don't change this, so a person who is only in passive zones is away."
+                "away_helper": "This condition will also be true if the person entity of the user viewing this dashboard is away. Passive zones don't change this, so a person who is only in passive zones is away.",
+                "data": {
+                  "target": "[%key:ui::panel::lovelace::editor::condition-editor::condition::location::target%]",
+                  "match_mode": "[%key:ui::panel::lovelace::editor::condition-editor::condition::location::match_mode%]",
+                  "away": "[%key:ui::panel::lovelace::editor::condition-editor::condition::location::away%]"
+                },
+                "data_description": {
+                  "target": "[%key:ui::panel::lovelace::editor::condition-editor::condition::location::target_helper%]",
+                  "away": "[%key:ui::panel::lovelace::editor::condition-editor::condition::location::away_helper%]"
+                },
+                "selector": {
+                  "match_mode": {
+                    "options": {
+                      "any_zone": "[%key:ui::panel::lovelace::editor::condition-editor::condition::location::match_mode_options::any_zone::label%]",
+                      "active_zone": "[%key:ui::panel::lovelace::editor::condition-editor::condition::location::match_mode_options::active_zone::label%]"
+                    },
+                    "options_description": {
+                      "any_zone": "[%key:ui::panel::lovelace::editor::condition-editor::condition::location::match_mode_options::any_zone::description%]",
+                      "active_zone": "[%key:ui::panel::lovelace::editor::condition-editor::condition::location::match_mode_options::active_zone::description%]"
+                    }
+                  }
+                }
               },
               "user": {
                 "label": "User"
