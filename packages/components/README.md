@@ -102,6 +102,12 @@ import type { HacCard } from "@home-assistant/components/card/scoped";
 The package has no root entry point: each element and the scoped helpers
 (`@home-assistant/components/scoped`) have their own.
 
+## Events
+
+Events are named after the element that fires them, like
+`hac-popover-show`, and bubble out of shadow roots. A listener further out
+can therefore tell a popover closing from a dialog closing around it.
+
 ## Theming
 
 Each component exposes its own `--hac-*` custom properties, documented in its
@@ -131,8 +137,10 @@ src/components/card/   <hac-card>  -> @home-assistant/components/card
 ```
 
 Shared code lives in `src/utils/`: `registration/` for defining elements
-(global and scoped) and `element/` for helpers that components use
-themselves, like slot checks.
+(global and scoped), `element/` for helpers that components use
+themselves, like slot checks, and `popup/` for the base of floating elements
+like `hac-popover`, positioned with
+[Floating UI](https://floating-ui.com).
 
 Every element has its own version in `info.ts`.
 
