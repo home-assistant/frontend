@@ -177,7 +177,9 @@ element. Outside a list, the inner element has `tabindex="-1"`.
 
 `aria-label`, `aria-current`, `aria-expanded` and `aria-keyshortcuts` set on
 the host are also set on the inner element, so they are announced when it has
-focus. For example, the reorder shortcuts of sortable rows.
+focus. For example, the reorder shortcuts of sortable rows. The elements that
+`aria-describedby` on the host points to, like an `ha-tooltip` with
+`association="description"`, also describe the inner element.
 
 Only the headline and supporting text are inside the `<a>` or `<button>`; its
 hit area is stretched over the whole row. The `start` and `end` slots sit next

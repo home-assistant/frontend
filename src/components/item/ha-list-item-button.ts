@@ -1,4 +1,4 @@
-import type { CSSResultGroup, TemplateResult } from "lit";
+import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { ifDefined } from "lit/directives/if-defined";
@@ -21,8 +21,11 @@ import { HaListItemBase } from "./ha-list-item-base";
  * with everything in them. The host delegates focus, so focusing it, also with
  * the native `focus()`, focuses the inner element. `aria-label`,
  * `aria-current`, `aria-expanded` and `aria-keyshortcuts` set on the host are
- * also set on the inner element, so they are announced when it has focus. For a non-interactive row,
- * use `ha-list-item-base`.
+ * also set on the inner element, so they are announced when it has focus. The
+ * elements that `aria-describedby` on the host points to, like a tooltip, are
+ * set on the inner element as `ariaDescribedByElements`, because an ID can't
+ * point out of the shadow root. For a non-interactive row, use
+ * `ha-list-item-base`.
  *
  * Only the headline and supporting text are rendered inside the `<a>` or
  * `<button>`, and its hit area is stretched over the whole row. The `start`
@@ -77,6 +80,9 @@ export class HaListItemButton extends HaListItemBase {
   @property({ type: String, attribute: "aria-keyshortcuts", reflect: false })
   public override ariaKeyShortcuts: string | null = null;
 
+  @property({ type: String, attribute: "aria-describedby", reflect: false })
+  public ariaDescribedBy: string | null = null;
+
   @query("#item") private _item?: HTMLElement;
 
   // The list's roving tabindex, set on the inner control
@@ -104,6 +110,21 @@ export class HaListItemButton extends HaListItemBase {
       return;
     }
     this.updateComplete.then(() => this._item?.focus(options));
+  }
+
+  protected override updated(changed: PropertyValues<this>): void {
+    super.updated(changed);
+    if (!this._item) {
+      return;
+    }
+    // An ID on the inner control can't point out of this shadow root, so the
+    // described elements, like a tooltip next to the row, are set as references
+    const root = this.getRootNode() as Document | ShadowRoot;
+    const described = (this.ariaDescribedBy ?? "")
+      .split(/\s+/)
+      .map((id) => (id ? root.getElementById(id) : null))
+      .filter((element): element is HTMLElement => element !== null);
+    this._item.ariaDescribedByElements = described.length ? described : null;
   }
 
   protected override render(): TemplateResult {
