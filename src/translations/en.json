@@ -12870,6 +12870,78 @@
                   "label": "Roman numerals",
                   "description": "Show Roman numerals (I-XII) around the clock face"
                 }
+              },
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "clock_style": "[%key:ui::panel::lovelace::editor::card::clock::clock_style%]",
+                "clock_size": "[%key:ui::panel::lovelace::editor::card::clock::clock_size%]",
+                "show_seconds": "[%key:ui::panel::lovelace::editor::card::clock::show_seconds%]",
+                "no_background": "[%key:ui::panel::lovelace::editor::card::clock::no_background%]",
+                "date_format": "[%key:ui::panel::lovelace::editor::card::clock::date::label%]",
+                "time_format": "[%key:ui::panel::profile::time_format::dropdown_label%]",
+                "border": "[%key:ui::panel::lovelace::editor::card::clock::border::label%]",
+                "ticks": "[%key:ui::panel::lovelace::editor::card::clock::ticks::label%]",
+                "seconds_motion": "[%key:ui::panel::lovelace::editor::card::clock::seconds_motion::label%]",
+                "face_style": "[%key:ui::panel::lovelace::editor::card::clock::face_style::label%]",
+                "time_zone": "[%key:ui::panel::profile::time_zone::dropdown_label%]"
+              },
+              "data_description": {
+                "date_format": "[%key:ui::panel::lovelace::editor::card::clock::date::description%]",
+                "border": "[%key:ui::panel::lovelace::editor::card::clock::border::description%]",
+                "ticks": "[%key:ui::panel::lovelace::editor::card::clock::ticks::description%]",
+                "seconds_motion": "[%key:ui::panel::lovelace::editor::card::clock::seconds_motion::description%]",
+                "face_style": "[%key:ui::panel::lovelace::editor::card::clock::face_style::description%]"
+              },
+              "selector": {
+                "clock_style": {
+                  "options": {
+                    "digital": "[%key:ui::panel::lovelace::editor::card::clock::clock_styles::digital%]",
+                    "analog": "[%key:ui::panel::lovelace::editor::card::clock::clock_styles::analog%]"
+                  }
+                },
+                "clock_size": {
+                  "options": {
+                    "small": "[%key:ui::panel::lovelace::editor::card::clock::clock_sizes::small%]",
+                    "medium": "[%key:ui::panel::lovelace::editor::card::clock::clock_sizes::medium%]",
+                    "large": "[%key:ui::panel::lovelace::editor::card::clock::clock_sizes::large%]"
+                  }
+                },
+                "ticks": {
+                  "options": {
+                    "none": "[%key:ui::panel::lovelace::editor::card::clock::ticks::none::label%]",
+                    "quarter": "[%key:ui::panel::lovelace::editor::card::clock::ticks::quarter::label%]",
+                    "hour": "[%key:ui::panel::lovelace::editor::card::clock::ticks::hour::label%]",
+                    "minute": "[%key:ui::panel::lovelace::editor::card::clock::ticks::minute::label%]"
+                  },
+                  "options_description": {
+                    "none": "[%key:ui::panel::lovelace::editor::card::clock::ticks::none::description%]",
+                    "quarter": "[%key:ui::panel::lovelace::editor::card::clock::ticks::quarter::description%]",
+                    "hour": "[%key:ui::panel::lovelace::editor::card::clock::ticks::hour::description%]",
+                    "minute": "[%key:ui::panel::lovelace::editor::card::clock::ticks::minute::description%]"
+                  }
+                },
+                "seconds_motion": {
+                  "options": {
+                    "continuous": "[%key:ui::panel::lovelace::editor::card::clock::seconds_motion::continuous::label%]",
+                    "tick": "[%key:ui::panel::lovelace::editor::card::clock::seconds_motion::tick::label%]"
+                  },
+                  "options_description": {
+                    "continuous": "[%key:ui::panel::lovelace::editor::card::clock::seconds_motion::continuous::description%]",
+                    "tick": "[%key:ui::panel::lovelace::editor::card::clock::seconds_motion::tick::description%]"
+                  }
+                },
+                "face_style": {
+                  "options": {
+                    "markers": "[%key:ui::panel::lovelace::editor::card::clock::face_style::markers::label%]",
+                    "numbers_upright": "[%key:ui::panel::lovelace::editor::card::clock::face_style::numbers_upright::label%]",
+                    "roman": "[%key:ui::panel::lovelace::editor::card::clock::face_style::roman::label%]"
+                  },
+                  "options_description": {
+                    "markers": "[%key:ui::panel::lovelace::editor::card::clock::face_style::markers::description%]",
+                    "numbers_upright": "[%key:ui::panel::lovelace::editor::card::clock::face_style::numbers_upright::description%]",
+                    "roman": "[%key:ui::panel::lovelace::editor::card::clock::face_style::roman::description%]"
+                  }
+                }
               }
             },
             "date": {
