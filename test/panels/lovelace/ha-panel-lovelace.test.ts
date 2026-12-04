@@ -9,6 +9,17 @@ type LovelacePanel = HTMLElement & {
   updateComplete: Promise<boolean>;
 };
 
+// The dashboard loading screen measures its width while the config loads
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe = vi.fn();
+
+    unobserve = vi.fn();
+
+    disconnect = vi.fn();
+  }
+);
 vi.mock("../../../src/panels/lovelace/hui-root", () => ({}));
 vi.mock("../../../src/layouts/hass-loading-screen", () => ({}));
 vi.mock("../../../src/layouts/hass-error-screen", () => ({}));
