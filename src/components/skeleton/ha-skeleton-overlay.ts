@@ -114,6 +114,11 @@ const leftOut = (root: Element | ShadowRoot): HTMLElement[] =>
  * Shows a skeleton of its content while that content loads, read from the
  * content itself: each line of text, icon, image, control and drawing gets
  * its own piece. When loading ends, the pieces go and each part fades in.
+ * The skeleton only fades in once loading has lasted 500ms, as a spinner
+ * does, so a quick load shows the content without it. Where a skeleton of
+ * the whole page was already showing, set `--ha-skeleton-overlay-appear` to
+ * `none` around it, and it shows straight away instead, so the skeleton
+ * carries on rather than leaving a gap.
  *
  * Loading is on while `loading` is set, or while anything inside has fired
  * a `skeleton-loading` event with `{ loading: true }` and not yet
@@ -742,12 +747,26 @@ export class HaSkeletonOverlay extends LitElement {
     slot.hidden::slotted(*) {
       opacity: 0;
     }
+    /* Shown once loading has lasted a moment, so content that loads quickly,
+       such as on a local network, never flashes its skeleton. The parts it
+       stands in for are hidden meanwhile, so nothing half loaded shows. */
     .skeleton {
       position: absolute;
       inset: 0;
       overflow: hidden;
       border-radius: inherit;
       pointer-events: none;
+      animation: skeleton-appear var(--ha-animation-duration-normal, 250ms)
+        ease-in 500ms both;
+      animation-name: var(--ha-skeleton-overlay-appear, skeleton-appear);
+    }
+    @keyframes skeleton-appear {
+      from {
+        opacity: 0;
+      }
+      to {
+        opacity: 1;
+      }
     }
     /* Rounded by the layer it fills, which follows the host */
     .fill {
