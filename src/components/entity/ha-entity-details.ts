@@ -331,7 +331,7 @@ export class HaEntityDetails extends LitElement {
 
     @container (min-width: 720px) {
       :host([layout="split"]) .groups {
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
         gap: var(--ha-space-4);
       }
     }

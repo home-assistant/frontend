@@ -201,6 +201,9 @@ class HaPanelDevState extends LitElement {
 
   @state() private _searchMatches?: ReadonlySet<string>;
 
+  /** The row a link opened, scrolled into view when the list first shows. */
+  @state() private _pinnedId?: string;
+
   @state() private _showSources?: boolean;
 
   @state() private _showColumnFilters = false;
@@ -287,6 +290,7 @@ class HaPanelDevState extends LitElement {
     this._sourceFilters = shown.sourceFilters;
     this._columnFilters = shown.columnFilters;
     this._expanded = shown.open ? new Set([shown.open]) : new Set();
+    this._pinnedId = shown.open;
   }
 
   private _writeUrl(debounced = false) {
@@ -539,6 +543,7 @@ class HaPanelDevState extends LitElement {
                   },
                 ]}
                 ?show-labels=${!this.narrow}
+                no-wrap
                 .active=${this._mode}
                 @value-changed=${this._modeChanged}
               ></ha-button-toggle-group>
@@ -567,7 +572,13 @@ class HaPanelDevState extends LitElement {
                   : nothing
               }
               <span class="spacer"></span>
-              <span class="count" aria-hidden="true">${resultCount}</span>
+              ${
+                this.narrow
+                  ? nothing
+                  : html`<span class="count" aria-hidden="true"
+                      >${resultCount}</span
+                    >`
+              }
               ${this._renderViewMenu()}
               ${
                 this.narrow
@@ -598,6 +609,7 @@ class HaPanelDevState extends LitElement {
             .yamlMode=${this._yamlMode}
             .columns=${columns}
             .narrow=${this.narrow}
+            .pinnedId=${this._pinnedId}
             .columnFilters=${this._mode === "columns" ? this._columnFilters : undefined}
             .columnFilterOptions=${this._columnFilterOptions(rows)}
             @tools-state-toggle=${this._toggleRow}
@@ -934,14 +946,13 @@ class HaPanelDevState extends LitElement {
 
         .toolbar {
           display: flex;
-          flex-wrap: wrap;
           align-items: center;
           gap: var(--ha-space-2);
           flex: none;
         }
 
         .search {
-          flex: 1 1 320px;
+          flex: 1;
           min-width: 0;
           --ha-input-padding-bottom: 0;
         }
@@ -950,8 +961,17 @@ class HaPanelDevState extends LitElement {
           display: flex;
           align-items: center;
           gap: var(--ha-space-2);
-          flex: 1 1 auto;
+          flex: none;
           min-width: 0;
+        }
+
+        :host([narrow]) .toolbar {
+          flex-wrap: wrap;
+        }
+
+        :host([narrow]) .search,
+        :host([narrow]) .toolbar-row {
+          flex: 1 1 100%;
         }
 
         .spacer {
