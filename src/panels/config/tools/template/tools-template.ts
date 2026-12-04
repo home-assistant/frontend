@@ -1,4 +1,5 @@
 import {
+  mdiContentCopy,
   mdiRestore,
   mdiTrashCanOutline,
   mdiViewSplitHorizontal,
@@ -12,11 +13,13 @@ import { customElement, property, state } from "lit/decorators";
 import type { HASSDomTargetEvent } from "../../../../common/dom/fire_event";
 import { stopPropagation } from "../../../../common/dom/stop_propagation";
 import type { LocalizeKeys } from "../../../../common/translations/localize";
+import { copyToClipboard } from "../../../../common/util/copy-clipboard";
 import { debounce } from "../../../../common/util/debounce";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-card";
 import "../../../../components/ha-code-editor";
 import "../../../../components/ha-expansion-panel";
+import "../../../../components/ha-icon-button";
 import type { HaIconButtonToolbarItem } from "../../../../components/ha-icon-button-toolbar";
 import "../../../../components/ha-label";
 import "../../../../components/ha-spinner";
@@ -24,12 +27,16 @@ import "../../../../components/ha-split-panel";
 import type { HaSplitPanel } from "../../../../components/ha-split-panel";
 import "../../../../components/ha-svg-icon";
 import "../../../../components/ha-tip";
-import type { RenderTemplateResult } from "../../../../data/ws-templates";
+import type {
+  RenderTemplateResult,
+  TemplateListeners,
+} from "../../../../data/ws-templates";
 import { subscribeRenderTemplate } from "../../../../data/ws-templates";
 import { showConfirmationDialog } from "../../../../dialogs/generic/show-dialog-box";
 import { haStyle, haStyleScrollbar } from "../../../../resources/styles";
 import type { HomeAssistant } from "../../../../types";
 import { documentationUrl } from "../../../../util/documentation-url";
+import { showToast } from "../../../../util/toast";
 
 const DEMO_TEMPLATE = `{## Imitate available variables: ##}
 {% set my_test_json = {
@@ -138,7 +145,7 @@ class HaPanelDevTemplate extends LitElement {
         : type;
 
     const editorCard = this._renderEditorCard();
-    const resultCard = this._renderResultCard(type, resultType);
+    const resultCard = this._renderResultCard(resultType);
 
     // On narrow viewports side-by-side is too cramped, so force the (still
     // resizable) stacked layout and hide the orientation toggle.
@@ -300,7 +307,7 @@ class HaPanelDevTemplate extends LitElement {
     `;
   }
 
-  private _renderResultCard(type: string, resultType: string) {
+  private _renderResultCard(resultType: string) {
     const showEmptyState =
       !this._error && !this._rendering && !this._template?.trim();
 
@@ -337,91 +344,116 @@ class HaPanelDevTemplate extends LitElement {
                 </div>`
               : this._templateResult
                 ? html`
-                    <ha-label dense>
-                      ${this.hass.localize(
-                        "ui.panel.config.tools.tabs.templates.result_type"
-                      )}:
-                      ${resultType}
-                    </ha-label>
-                    <pre class="rendered">
-${
-                        type === "object"
-                          ? JSON.stringify(this._templateResult.result, null, 2)
-                          : this._templateResult.result
-                      }</pre>
-                    ${
-                      this._templateResult.listeners.time
-                        ? html`
-                            <p>
-                              ${this.hass.localize(
-                                "ui.panel.config.tools.tabs.templates.time"
-                              )}
-                            </p>
-                          `
-                        : ""
-                    }
-                    ${
-                      !this._templateResult.listeners
-                        ? nothing
-                        : this._templateResult.listeners.all
-                          ? html`
-                              <p class="all_listeners">
-                                ${this.hass.localize(
-                                  "ui.panel.config.tools.tabs.templates.all_listeners"
-                                )}
-                              </p>
-                            `
-                          : this._templateResult.listeners.domains.length ||
-                              this._templateResult.listeners.entities.length
-                            ? html`
-                                <p>
-                                  ${this.hass.localize(
-                                    "ui.panel.config.tools.tabs.templates.listeners"
-                                  )}
-                                </p>
-                                <ul>
-                                  ${this._templateResult.listeners.domains
-                                    .sort()
-                                    .map(
-                                      (domain) => html`
-                                        <li>
-                                          <b
-                                            >${this.hass.localize(
-                                              "ui.panel.config.tools.tabs.templates.domain"
-                                            )}</b
-                                          >: ${domain}
-                                        </li>
-                                      `
-                                    )}
-                                  ${this._templateResult.listeners.entities
-                                    .sort()
-                                    .map(
-                                      (entity_id) => html`
-                                        <li>
-                                          <b
-                                            >${this.hass.localize(
-                                              "ui.panel.config.tools.tabs.templates.entity"
-                                            )}</b
-                                          >: ${entity_id}
-                                        </li>
-                                      `
-                                    )}
-                                </ul>
-                              `
-                            : !this._templateResult.listeners.time
-                              ? html`<span class="all_listeners">
-                                  ${this.hass.localize(
-                                    "ui.panel.config.tools.tabs.templates.no_listeners"
-                                  )}
-                                </span>`
-                              : nothing
-                    }
+                    <div class="result-output">
+                      <div class="result-header">
+                        <span class="result-type">
+                          ${this.hass.localize(
+                            "ui.panel.config.tools.tabs.templates.result_type"
+                          )}:
+                          ${resultType}
+                        </span>
+                        <ha-icon-button
+                          .path=${mdiContentCopy}
+                          .label=${this.hass.localize(
+                            "ui.panel.config.tools.tabs.templates.copy_result"
+                          )}
+                          @click=${this._copyResult}
+                        ></ha-icon-button>
+                      </div>
+                      <!-- prettier-ignore -->
+                      <pre class="rendered">${this._resultText()}</pre>
+                    </div>
+                    ${this._renderListeners(this._templateResult.listeners)}
                   `
                 : nothing
           }
         </div>
       </ha-card>
     `;
+  }
+
+  private _renderListeners(listeners?: TemplateListeners) {
+    if (!listeners) {
+      return nothing;
+    }
+
+    const watched = [
+      ...[...listeners.domains].sort().map((domain) => ({
+        key: "ui.panel.config.tools.tabs.templates.domain" as const,
+        color: "indigo",
+        value: domain,
+      })),
+      ...[...listeners.entities].sort().map((entityId) => ({
+        key: "ui.panel.config.tools.tabs.templates.entity" as const,
+        color: "teal",
+        value: entityId,
+      })),
+    ];
+
+    return html`
+      <div class="listeners">
+        ${
+          listeners.time
+            ? html`<p>
+                ${this.hass.localize(
+                  "ui.panel.config.tools.tabs.templates.time"
+                )}
+              </p>`
+            : nothing
+        }
+        ${
+          listeners.all
+            ? html`<ha-alert alert-type="warning">
+                ${this.hass.localize(
+                  "ui.panel.config.tools.tabs.templates.all_listeners"
+                )}
+              </ha-alert>`
+            : watched.length
+              ? html`
+                  <p>
+                    ${this.hass.localize(
+                      "ui.panel.config.tools.tabs.templates.listeners"
+                    )}
+                  </p>
+                  <div class="listener-list">
+                    ${watched.map(
+                      (item) => html`
+                        <ha-label
+                          class="text-ellipsis"
+                          .color=${item.color}
+                          .description=${item.value}
+                        >
+                          ${this.hass.localize(item.key)}: ${item.value}
+                        </ha-label>
+                      `
+                    )}
+                  </div>
+                `
+              : listeners.time
+                ? nothing
+                : html`<ha-alert alert-type="info">
+                    ${this.hass.localize(
+                      "ui.panel.config.tools.tabs.templates.no_listeners"
+                    )}
+                  </ha-alert>`
+        }
+      </div>
+    `;
+  }
+
+  private _resultText() {
+    const result: unknown = this._templateResult?.result;
+
+    return typeof result === "object"
+      ? JSON.stringify(result, null, 2)
+      : String(result);
+  }
+
+  private async _copyResult() {
+    await copyToClipboard(this._resultText());
+    showToast(this, {
+      message: this.hass.localize("ui.common.copied_clipboard"),
+    });
   }
 
   private _splitRepositioned(ev: HASSDomTargetEvent<HaSplitPanel>) {
@@ -581,7 +613,7 @@ ${
           overflow: auto;
           display: flex;
           flex-direction: column;
-          gap: var(--ha-space-2);
+          gap: var(--ha-space-4);
         }
 
         .edit-pane {
@@ -600,8 +632,38 @@ ${
           display: block;
         }
 
-        .render-pane ha-label {
-          align-self: flex-start;
+        .result-output {
+          flex: none;
+          border: 1px solid var(--divider-color);
+          border-radius: var(--ha-border-radius-sm);
+          overflow: hidden;
+          background-color: var(--ha-color-fill-neutral-quiet-resting);
+        }
+
+        .result-header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: var(--ha-space-2);
+          height: 28px;
+          padding-inline: var(--ha-space-3) var(--ha-space-1);
+          border-bottom: 1px solid var(--divider-color);
+          background-color: var(
+            --code-editor-gutter-color,
+            var(--secondary-background-color)
+          );
+        }
+
+        .result-type {
+          color: var(--secondary-text-color);
+          font-size: var(--ha-font-size-s);
+          font-weight: var(--ha-font-weight-medium);
+        }
+
+        .result-header ha-icon-button {
+          --ha-icon-button-size: 24px;
+          --mdc-icon-size: 18px;
+          color: var(--secondary-text-color);
         }
 
         .empty {
@@ -619,17 +681,36 @@ ${
           font-family: var(--ha-font-family-code);
           -webkit-font-smoothing: var(--ha-font-smoothing);
           -moz-osx-font-smoothing: var(--ha-moz-osx-font-smoothing);
-          clear: both;
           white-space: pre-wrap;
-          background-color: var(--secondary-background-color);
-          border-radius: var(--ha-border-radius-md);
-          padding: var(--ha-space-2);
-          margin-top: 0;
-          margin-bottom: 0;
+          padding: var(--ha-space-3);
+          margin: 0;
           direction: ltr;
         }
 
-        p,
+        p {
+          margin-block: 0;
+        }
+
+        .listeners {
+          display: flex;
+          flex-direction: column;
+          gap: var(--ha-space-2);
+          color: var(--secondary-text-color);
+          font-size: var(--ha-font-size-s);
+        }
+
+        .listener-list {
+          display: flex;
+          flex-wrap: wrap;
+          gap: var(--ha-space-2);
+        }
+
+        .listener-list ha-label {
+          /* Lets the full ID in the tooltip wrap instead of running off screen */
+          text-wrap: wrap;
+          overflow-wrap: anywhere;
+        }
+
         ul {
           margin-block: 0;
         }
@@ -650,10 +731,6 @@ ${
         }
         .description .link-description {
           color: var(--secondary-text-color);
-        }
-
-        .all_listeners {
-          color: var(--warning-color);
         }
 
         ha-tip {
