@@ -14,7 +14,7 @@ import {
   mdiPlayCircleOutline,
   mdiPlaylistEdit,
   mdiPlusCircleMultipleOutline,
-  mdiRenameBox,
+  mdiRename,
   mdiStopCircleOutline,
   mdiSwapHorizontal,
 } from "@mdi/js";
@@ -440,7 +440,7 @@ export default class HaAutomationTriggerRow extends LitElement {
           value="rename"
           .disabled=${this.disabled || type === "list"}
         >
-          <ha-svg-icon slot="icon" .path=${mdiRenameBox}></ha-svg-icon>
+          <ha-svg-icon slot="icon" .path=${mdiRename}></ha-svg-icon>
           ${this._renderOverflowLabel(
             this.hass.localize(
               "ui.panel.config.automation.editor.triggers.rename"
@@ -1024,6 +1024,7 @@ export default class HaAutomationTriggerRow extends LitElement {
         })
       ),
       defaultValue: this.trigger.alias,
+      inputWithClear: true,
       confirmText: this.hass.localize("ui.common.submit"),
     });
 
