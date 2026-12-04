@@ -11,6 +11,7 @@ import type {
 } from "../../common/dom/extract-skeleton";
 import { extractSkeleton } from "../../common/dom/extract-skeleton";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
+import { fireEvent } from "../../common/dom/fire_event";
 import { parseAnimationDuration } from "../../common/util/parse-animation-duration";
 import { internationalizationContext } from "../../data/context";
 import type { HaSkeleton } from "./ha-skeleton";
@@ -135,7 +136,9 @@ const leftOut = (root: Element | ShadowRoot): HTMLElement[] =>
  *
  * With a `skeleton-key`, it remembers how big the content was once loaded,
  * and next time holds that size while it loads, stretching the content to
- * fill it. Give each piece of content its own key, such as one made with
+ * fill it. It remembers again whenever an overlay inside finishes loading or
+ * settles, such as a stack card's cards whose code came later than the
+ * stack's own. Give each piece of content its own key, such as one made with
  * `skeletonKey()` from its config. While `estimating`, content without a
  * size of its own borrows one remembered under `skeleton-type-key`, or uses
  * `estimatedHeight`.
@@ -228,6 +231,7 @@ export class HaSkeletonOverlay extends LitElement {
     // On the host rather than the slot, so content that says it's loading
     // as it connects, before the first render, is heard
     this.addEventListener("skeleton-loading", this._skeletonLoading);
+    this.addEventListener("skeleton-settling", this._nestedSettling);
   }
 
   public connectedCallback() {
@@ -238,7 +242,7 @@ export class HaSkeletonOverlay extends LitElement {
       // Disconnecting stopped remembering, and content put back after
       // loading, such as a card whose code came late, settles into its size
       // again here
-      this._rememberWhenSettled();
+      this._settle();
     }
   }
 
@@ -266,7 +270,7 @@ export class HaSkeletonOverlay extends LitElement {
     if (this._isLoading) {
       this._scheduleMeasure();
     } else {
-      this._rememberWhenSettled();
+      this._settle();
     }
   }
 
@@ -313,12 +317,12 @@ export class HaSkeletonOverlay extends LitElement {
     if (!loading && this._wasLoading) {
       this._unobserve();
       this._endLoading();
-      this._rememberWhenSettled();
+      this._settle();
     } else if (!loading && keysChanged) {
       // Content that never loaded here, such as a card whose code was
       // already there, still has a size worth remembering
       this._stopRemembering();
-      this._rememberWhenSettled();
+      this._settle();
     }
 
     this._wasLoading = loading;
@@ -443,7 +447,7 @@ export class HaSkeletonOverlay extends LitElement {
     if (!this._isLoading) {
       // Loaded content put in later, such as a card a visibility condition
       // shows, settles into a size worth remembering too
-      this._rememberWhenSettled();
+      this._settle();
       return;
     }
 
@@ -590,6 +594,24 @@ export class HaSkeletonOverlay extends LitElement {
     this.removeAttribute("reserved");
     this.style.removeProperty("--ha-skeleton-overlay-reserved-height");
   }
+
+  /* The content may settle into a new size, and so may any overlay around
+     it, such as a stack's around one of its cards */
+  private _settle() {
+    this._rememberWhenSettled();
+
+    if (this.isConnected) {
+      fireEvent(this, "skeleton-settling");
+    }
+  }
+
+  /* An overlay inside is settling. One that's loading remembers once it has
+     loaded anyway. The event goes on, for any overlay further out. */
+  private _nestedSettling = (ev: Event) => {
+    if (ev.composedPath()[0] !== this && !this._isLoading) {
+      this._rememberWhenSettled();
+    }
+  };
 
   /* Remember the size the content settles into once it has loaded */
   private _rememberWhenSettled() {
@@ -845,10 +867,12 @@ declare global {
 
   interface HASSDomEvents {
     "skeleton-loading": SkeletonLoadingDetail;
+    "skeleton-settling": undefined;
   }
 
   // for add event listener
   interface HTMLElementEventMap {
     "skeleton-loading": HASSDomEvent<HASSDomEvents["skeleton-loading"]>;
+    "skeleton-settling": HASSDomEvent<HASSDomEvents["skeleton-settling"]>;
   }
 }
