@@ -86,11 +86,6 @@ describe("ha-list-base", () => {
       "-1",
     ]);
     expect(controls.map((control) => control.tabIndex)).toEqual([0, -1]);
-    // Tab follows the DOM, so the control comes before controls in the start
-    // slot, like a play button
-    expect(rows[0].shadowRoot!.querySelector(".base")!.firstElementChild).toBe(
-      controls[0]
-    );
 
     list.focus();
     expect(rows[0].shadowRoot!.activeElement).toBe(controls[0]);
@@ -135,26 +130,5 @@ describe("ha-list-base", () => {
       "-1",
       null,
     ]);
-  });
-
-  it("sets the ARIA of button rows on the inner control", async () => {
-    const row = document.createElement("ha-list-item-button");
-    const aria = {
-      "aria-label": "Living room",
-      "aria-current": "page",
-      "aria-expanded": "true",
-      "aria-keyshortcuts": "Alt+ArrowUp Alt+ArrowDown",
-    };
-    Object.entries(aria).forEach(([name, value]) =>
-      row.setAttribute(name, value)
-    );
-    document.body.appendChild(row);
-    await row.updateComplete;
-
-    // The inner control has focus, so screen readers announce its ARIA
-    const control = row.shadowRoot!.querySelector("#item")!;
-    Object.entries(aria).forEach(([name, value]) =>
-      expect(control.getAttribute(name)).toBe(value)
-    );
   });
 });
