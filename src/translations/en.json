@@ -11505,7 +11505,44 @@
               "clear_color_helper": "Used when the entity isn't in an alert state. The background doesn't pulse.",
               "pulse": "Pulse",
               "pulse_helper": "Animates the colored background while the entity is in an alert state. When reduced motion is on, the background stays tinted instead.",
-              "alert_section": "Alert"
+              "alert_section": "Alert",
+              "sections": {
+                "alert": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::alert::alert_section%]"
+                },
+                "content": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::content%]"
+                },
+                "interactions": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                }
+              },
+              "data": {
+                "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
+                "clear_color": "[%key:ui::panel::lovelace::editor::card::alert::clear_color%]",
+                "alert_color": "[%key:ui::panel::lovelace::editor::card::alert::alert_color%]",
+                "pulse": "[%key:ui::panel::lovelace::editor::card::alert::pulse%]",
+                "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
+                "icon": "[%key:ui::panel::lovelace::editor::card::generic::icon%]",
+                "hide_state": "[%key:ui::panel::lovelace::editor::card::tile::hide_state%]",
+                "content_layout": "[%key:ui::panel::lovelace::editor::card::tile::content_layout%]",
+                "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
+                "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
+                "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]"
+              },
+              "data_description": {
+                "clear_color": "[%key:ui::panel::lovelace::editor::card::alert::clear_color_helper%]",
+                "alert_color": "[%key:ui::panel::lovelace::editor::card::alert::alert_color_helper%]",
+                "pulse": "[%key:ui::panel::lovelace::editor::card::alert::pulse_helper%]"
+              },
+              "selector": {
+                "content_layout": {
+                  "options": {
+                    "horizontal": "[%key:ui::panel::lovelace::editor::card::tile::content_layout_options::horizontal%]",
+                    "vertical": "[%key:ui::panel::lovelace::editor::card::tile::content_layout_options::vertical%]"
+                  }
+                }
+              }
             },
             "area": {
               "name": "Area",
