@@ -1,4 +1,4 @@
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { describe, expect, it } from "vitest";
 import {
   createEntityFinder,
@@ -738,7 +738,7 @@ describe("createEntityFinder", () => {
     const { devices, areas, floors } = mockHass;
     const find = createEntityFinder(filters);
     const expectSameAsFindFiltered = (
-      states: HassEntities,
+      states: HassEntityStates,
       entities: HomeAssistant["entities"]
     ) =>
       expect(find(states, entities, devices, areas, floors)).toEqual(
@@ -769,7 +769,7 @@ describe("createEntityFinder", () => {
         entity_id: "switch.new",
         state: "on",
         attributes: {},
-      } as HassEntities[string],
+      } as HassEntityStates[string],
     };
     expectSameAsFindFiltered(states, entities);
 

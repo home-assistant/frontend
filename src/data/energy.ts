@@ -14,7 +14,7 @@ import {
 import type {
   Collection,
   Connection,
-  HassEntity,
+  HassEntityState,
 } from "home-assistant-js-websocket";
 import { createStore, getCollection } from "home-assistant-js-websocket";
 import memoizeOne from "memoize-one";
@@ -2551,7 +2551,7 @@ export const FLOW_RATE_TO_LMIN: Record<string, number> = {
  * @returns Flow rate in L/min, or undefined if unavailable/invalid.
  */
 export const getFlowRateFromState = (
-  stateObj?: HassEntity
+  stateObj?: HassEntityState
 ): number | undefined => {
   if (!stateObj) {
     return undefined;
@@ -2690,7 +2690,7 @@ export const getFlowRateUnit = (
 };
 
 export const getFlowRateInUnit = (
-  stateObj: HassEntity | undefined,
+  stateObj: HassEntityState | undefined,
   unit: string
 ): number | undefined => {
   const value = getFlowRateFromState(stateObj);
@@ -2703,7 +2703,9 @@ export const getFlowRateInUnit = (
  * @param stateObj - The entity state object to get power value from
  * @returns Power value in W (watts), or undefined if entity not found or invalid
  */
-export const getPowerFromState = (stateObj: HassEntity): number | undefined => {
+export const getPowerFromState = (
+  stateObj: HassEntityState
+): number | undefined => {
   if (!stateObj) {
     return undefined;
   }

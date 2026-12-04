@@ -1,5 +1,5 @@
 import type { ContextType } from "@lit/context";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { mdiFilterVariantRemove } from "@mdi/js";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
@@ -34,7 +34,7 @@ import type { HaListSelectableVirtualized } from "./list/ha-list-selectable-virt
 import type { HaListVirtualizedItem } from "./list/ha-list-virtualized";
 
 interface EntityItem extends HaListVirtualizedItem {
-  stateObj: HassEntity;
+  stateObj: HassEntityState;
   name: string;
 }
 

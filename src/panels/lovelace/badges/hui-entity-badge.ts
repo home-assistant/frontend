@@ -1,5 +1,5 @@
 import { mdiAlertCircle } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
@@ -109,7 +109,7 @@ export class HuiEntityBadge extends LitElement implements LovelaceBadge {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState;
 
   @state()
   @consumeLocalize()
@@ -149,7 +149,7 @@ export class HuiEntityBadge extends LitElement implements LovelaceBadge {
   }
 
   private _computeStateColor = memoizeOne(
-    (stateObj: HassEntity, color?: string) => {
+    (stateObj: HassEntityState, color?: string) => {
       // Use custom color if active
       if (color) {
         return stateActive(stateObj) ? computeCssColor(color) : undefined;

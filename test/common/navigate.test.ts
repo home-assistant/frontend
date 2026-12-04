@@ -17,6 +17,7 @@ import { closeAllDialogs } from "../../src/dialogs/make-dialog-manager";
 // navigate() closes open dialogs before touching history. A closed dialog
 // drops its state from the entry, which is what navigate() waits for.
 vi.mock("../../src/dialogs/make-dialog-manager", () => ({
+  DIALOG_WAIT_TIMEOUT: 500,
   closeAllDialogs: vi.fn(async () => {
     window.history.replaceState(null, "");
     return true;

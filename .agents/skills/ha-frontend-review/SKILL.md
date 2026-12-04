@@ -1,6 +1,6 @@
 ---
 name: ha-frontend-review
-description: Home Assistant frontend PR and review guidance, including implementation quality, existing review feedback, established design patterns, and the authority of UI/UX evidence. Use when reviewing frontend changes, preparing a PR, checking recurring review issues, or applying the PR template.
+description: Home Assistant frontend PR and review guidance, including implementation quality, existing review feedback, established design patterns, the authority of UI/UX evidence, and documentation needed in other repositories. Use when reviewing frontend changes, preparing a PR, checking recurring review issues, applying the PR template, or working out which docs a change needs.
 ---
 
 # HA Frontend Review
@@ -24,6 +24,19 @@ When creating a pull request, use `.github/PULL_REQUEST_TEMPLATE.md` as the body
 - Explain what the change does for users, not only implementation details.
 - Use Markdown.
 
+## Documentation Elsewhere
+
+A frontend change that adds or changes something users see or configure, or an API others build on, needs companion documentation in the user or contributor docs, or the docs miss it. Spot this while making the change, and recommend the documentation changes it needs.
+
+- home-assistant.io documents what users see and configure: a new card, badge, card feature, or heading entity; a new, changed, or removed option or default; a renamed label or menu path; and anything visible that its pages show, in screenshots or in live demos of the demo embed.
+- contributors.home-assistant.io documents the design of components and cards in its Design area, and the APIs that custom cards, badges, card features, strategies, and themes use. When a change touches something they could rely on, search its custom UI and Marketplace pages for it. Announce a removal or rename there in a blog post.
+
+To make the change:
+
+- Read the other repository's agent instructions and skills first, and follow them for where and how the change goes.
+- Docs follow what people can use. User docs can wait until a feature is usable, such as the last pull request of a stack, and an API still being tried out may stay undocumented, so recommend the docs.
+- When a documentation pull request goes with a frontend one, link them to each other, and say in the description when one needs the other merged first.
+
 ## Pre-Submission Checklist
 
 - `pnpm lint` passes when practical for the scope.
@@ -34,6 +47,7 @@ When creating a pull request, use `.github/PULL_REQUEST_TEMPLATE.md` as the body
 - Entity existence is checked before property access.
 - Event listeners and subscriptions are cleaned up.
 - UI is accessible to screen readers and keyboard users.
+- Documentation the change needs in other repositories is linked.
 
 ## Recurring Review Issues
 

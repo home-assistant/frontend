@@ -109,10 +109,11 @@
     "lit": "3.3.3",
     "lit-html": "3.3.3",
     "maplibre-gl": "6.20.0",
-    "marked": "18.3.0",
+    "marked": "18.4.0",
     "marked-footnote": "1.4.0",
     "marked-gfm-heading-id": "4.1.4",
     "memoize-one": "7.0.0",
+    "mermaid": "12.4.0",
     "nanoid": "6.0.2",
     "node-vibrant": "4.0.4",
     "object-hash": "3.0.0",
@@ -189,7 +190,7 @@
     "fancy-log": "2.0.0",
     "fs-extra": "11.4.1",
     "generate-license-file": "4.2.5",
-    "glob": "14.0.6",
+    "glob": "15.0.0",
     "globals": "17.14.0",
     "gulp": "5.0.1",
     "gulp-json-transform": "0.5.0",
@@ -211,7 +212,7 @@
     "rspack-manifest-plugin": "5.2.2",
     "serve": "14.2.8",
     "sinon": "22.1.0",
-    "tar": "8.0.2",
+    "tar": "8.0.4",
     "terser-webpack-plugin": "5.6.1",
     "ts-lit-plugin": "2.0.2",
     "typescript": "6.0.3",
@@ -223,8 +224,8 @@
     "webpackbar": "7.0.0",
     "workbox-build": "7.4.1"
   },
-  "packageManager": "pnpm@12.24.0",
+  "packageManager": "pnpm@12.25.1",
   "volta": {
-    "node": "24.22.3"
+    "node": "24.23.0"
   }
 }

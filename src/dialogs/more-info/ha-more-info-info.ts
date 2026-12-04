@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { css, html, LitElement } from "lit";
 import { customElement, property } from "lit/decorators";
 import { computeDomain } from "../../common/entity/compute_domain";
@@ -32,7 +32,7 @@ export class MoreInfoInfo extends LitElement {
 
   protected render() {
     const entityId = this.entityId;
-    const stateObj = this.hass.states[entityId] as HassEntity | undefined;
+    const stateObj = this.hass.states[entityId] as HassEntityState | undefined;
 
     if (!stateObj || computeShowUnavailableInfo(stateObj)) {
       return html`<ha-more-info-unavailable

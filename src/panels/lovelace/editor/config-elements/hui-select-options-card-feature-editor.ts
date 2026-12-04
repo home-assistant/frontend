@@ -1,23 +1,19 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
-import { consume } from "../../../../common/decorators/consume";
 import {
   consumeEntityState,
   consumeLocalize,
 } from "../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
-import type { FormatEntityStateFunc } from "../../../../common/translations/entity-state";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
 import type {
   HaFormSchema,
   SchemaUnion,
 } from "../../../../components/ha-form/types";
-import { formattersContext } from "../../../../data/context";
-import type { HomeAssistantFormatters } from "../../../../types";
+import { UNAVAILABLE, UNKNOWN } from "../../../../data/entity/entity";
 import type {
   LovelaceCardFeatureContext,
   SelectOptionsCardFeatureConfig,
@@ -37,14 +33,7 @@ export class HuiSelectOptionsCardFeatureEditor
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: HassEntity;
-
-  @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<HomeAssistantFormatters, FormatEntityStateFunc>({
-    transformer: (formatters) => formatters?.formatEntityState,
-  })
-  private _formatEntityState!: FormatEntityStateFunc;
+  private _stateObj?: HassEntityState;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
@@ -54,12 +43,12 @@ export class HuiSelectOptionsCardFeatureEditor
     this._config = config;
   }
 
+  private _formContext = memoizeOne((entityId: string | undefined) => ({
+    filter_entity: entityId,
+  }));
+
   private _schema = memoizeOne(
-    (
-      localize: LocalizeFunc,
-      formatEntityState: FormatEntityStateFunc,
-      stateObj: HassEntity | undefined
-    ) =>
+    (localize: LocalizeFunc) =>
       [
         {
           name: "style",
@@ -86,14 +75,10 @@ export class HuiSelectOptionsCardFeatureEditor
           name: "options",
           visible: { field: "customize_options", value: true },
           selector: {
-            select: {
+            state: {
               multiple: true,
               reorder: true,
-              options:
-                stateObj?.attributes.options?.map((option) => ({
-                  value: option,
-                  label: formatEntityState(stateObj, option),
-                })) || [],
+              hide_states: [UNAVAILABLE, UNKNOWN],
             },
           },
         },
@@ -111,16 +96,13 @@ export class HuiSelectOptionsCardFeatureEditor
       customize_options: this._config.options !== undefined,
     };
 
-    const schema = this._schema(
-      this._localize,
-      this._formatEntityState,
-      this._stateObj
-    );
+    const schema = this._schema(this._localize);
 
     return html`
       <ha-form
         .data=${data}
         .schema=${schema}
+        .context=${this._formContext(this.context?.entity_id)}
         .computeLabel=${this._computeLabelCallback}
         @value-changed=${this._valueChanged}
       ></ha-form>

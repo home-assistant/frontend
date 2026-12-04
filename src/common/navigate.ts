@@ -1,5 +1,6 @@
 import {
   closeAllDialogs,
+  DIALOG_WAIT_TIMEOUT,
   updateClosedDialogSearch,
 } from "../dialogs/make-dialog-manager";
 import { fireEvent } from "./dom/fire_event";
@@ -24,9 +25,6 @@ export interface NavigateOptions {
    */
   keepDialogs?: boolean;
 }
-
-// max time to wait for dialogs to close before navigating
-const DIALOG_WAIT_TIMEOUT = 500;
 
 /**
  * State of the current history entry. Always read through this, the app writes

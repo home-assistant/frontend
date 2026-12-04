@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import type { EntityRegistryDisplayEntry } from "../../../data/entity/entity_registry";
 import type { HomeAssistant } from "../../../types";
@@ -44,8 +44,8 @@ function compareEntityState(
   newHass: HomeAssistant,
   entityId: string
 ) {
-  const oldState = oldHass.states[entityId] as HassEntity | undefined;
-  const newState = newHass.states[entityId] as HassEntity | undefined;
+  const oldState = oldHass.states[entityId] as HassEntityState | undefined;
+  const newState = newHass.states[entityId] as HassEntityState | undefined;
 
   return oldState !== newState;
 }

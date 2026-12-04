@@ -5,7 +5,7 @@ import {
   ERR_INVALID_AUTH_CALLBACK,
   getAuth,
   subscribeConfig,
-  subscribeEntities,
+  subscribeEntityStates,
   subscribeServices,
 } from "home-assistant-js-websocket";
 import { loadTokens, saveTokens } from "../common/auth/token_storage";
@@ -177,7 +177,7 @@ window.hassConnection.then(({ conn }) => {
   const noop = () => {
     // do nothing
   };
-  subscribeEntities(conn, noop);
+  subscribeEntityStates(conn, noop);
   subscribeEntityRegistryDisplay(conn, noop);
   subscribeDeviceRegistry(conn, noop);
   subscribeAreaRegistry(conn, noop);

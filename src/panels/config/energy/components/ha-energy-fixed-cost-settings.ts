@@ -1,6 +1,6 @@
 import { mdiCashClock, mdiDelete, mdiPlus } from "@mdi/js";
 import type { ContextType } from "@lit/context";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -95,9 +95,9 @@ export class EnergyFixedCostSettings extends LitElement {
   // Only the amount entities, so other state changes don't render
   @state()
   @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntities, HassEntities>({
+  @transform<HassEntityStates, HassEntityStates>({
     transformer: function (this: EnergyFixedCostSettings, states) {
-      const amountStates: HassEntities = {};
+      const amountStates: HassEntityStates = {};
       for (const cost of this._costs()) {
         const entityId = cost.entity_amount;
         if (entityId && states?.[entityId]) {
@@ -111,7 +111,7 @@ export class EnergyFixedCostSettings extends LitElement {
     },
     watch: ["preferences", "type"],
   })
-  private _amountStates?: HassEntities;
+  private _amountStates?: HassEntityStates;
 
   protected render(): TemplateResult {
     if (this.listPath && this.editKey !== undefined) {

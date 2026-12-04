@@ -1,4 +1,7 @@
-import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
+import type {
+  HassEntityStates,
+  HassEntityState,
+} from "home-assistant-js-websocket";
 import { html, LitElement } from "lit";
 import { property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
@@ -59,10 +62,10 @@ export class HaCardConditionNumericState extends LitElement {
 
   @state()
   @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntities, Record<string, HassEntity>>({
+  @transform<HassEntityStates, Record<string, HassEntityState>>({
     transformer: function (this: HaCardConditionNumericState, states) {
       const ctx = this._entityContext;
-      const next: Record<string, HassEntity> = {};
+      const next: Record<string, HassEntityState> = {};
       for (const id of [
         this.condition?.entity,
         ctx?.mode === "current" ? ctx.entityId : undefined,
@@ -75,7 +78,7 @@ export class HaCardConditionNumericState extends LitElement {
     },
     watch: ["condition", "_entityContext"],
   })
-  private _stateObjs?: Record<string, HassEntity>;
+  private _stateObjs?: Record<string, HassEntityState>;
 
   @state()
   @consume({ context: formattersContext, subscribe: true })

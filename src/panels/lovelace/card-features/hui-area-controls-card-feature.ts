@@ -1,4 +1,7 @@
-import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
+import type {
+  HassEntityStates,
+  HassEntityState,
+} from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
@@ -64,7 +67,7 @@ interface ControlButtonElement extends HTMLElement {
 }
 
 const DEFAULT_AREA_CONTROLS: AreaControl[] = [...AREA_CONTROL_DOMAINS];
-const EMPTY_STATES: HassEntities = {};
+const EMPTY_STATES: HassEntityStates = {};
 
 export const supportsAreaControlsCardFeature = (
   hass: HomeAssistant,
@@ -91,17 +94,17 @@ class HuiAreaControlsCardFeature
   private _registries?: HomeAssistantRegistries;
 
   @consume({ context: statesContext, subscribe: true })
-  private _states?: HassEntities;
+  private _states?: HassEntityStates;
 
   @state()
   @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntities, Record<string, HassEntity>>({
+  @transform<HassEntityStates, Record<string, HassEntityState>>({
     transformer: function (this: HuiAreaControlsCardFeature, states) {
       return this._selectControlStates(states);
     },
     watch: ["_config", "context", "_registries"],
   })
-  private _controlStates?: Record<string, HassEntity>;
+  private _controlStates?: Record<string, HassEntityState>;
 
   @state()
   @consumeLocalize()
@@ -120,8 +123,8 @@ class HuiAreaControlsCardFeature
 
   /** The states of every entity a control can show or toggle. */
   private _selectControlStates(
-    states: HassEntities | undefined
-  ): Record<string, HassEntity> | undefined {
+    states: HassEntityStates | undefined
+  ): Record<string, HassEntityState> | undefined {
     if (!states || !this._registries || !this.context?.area_id) {
       return undefined;
     }
@@ -139,7 +142,7 @@ class HuiAreaControlsCardFeature
         entityIds.add(normalized.value);
       }
     }
-    const next: Record<string, HassEntity> = {};
+    const next: Record<string, HassEntityState> = {};
     for (const entityId of entityIds) {
       const stateObj = states[entityId];
       if (stateObj) {
@@ -221,7 +224,7 @@ class HuiAreaControlsCardFeature
 
     const entities = controlEntities[normalized.value]
       .map((entityId) => this._controlStates![entityId])
-      .filter((v): v is HassEntity => Boolean(v));
+      .filter((v): v is HassEntityState => Boolean(v));
 
     forwardHaptic(this, "light");
     toggleGroupEntities(this._api, entities);
@@ -247,7 +250,7 @@ class HuiAreaControlsCardFeature
       areaId: string,
       excludeEntities: string[] | undefined,
       registries: HomeAssistantRegistries,
-      states: HassEntities
+      states: HassEntityStates
     ) => {
       const areaEntities = this._areaEntityIds(
         registries.entities,
@@ -323,7 +326,7 @@ class HuiAreaControlsCardFeature
           let domain: string;
           let deviceClass: string | undefined;
           let entityState: string;
-          let entity: HassEntity | undefined;
+          let entity: HassEntityState | undefined;
 
           if (normalized.type === "domain") {
             const button = AREA_CONTROLS_BUTTONS[normalized.value];
@@ -331,7 +334,7 @@ class HuiAreaControlsCardFeature
 
             const entities = controlEntityIds
               .map((entityId) => controlStates[entityId])
-              .filter((v): v is HassEntity => Boolean(v));
+              .filter((v): v is HassEntityState => Boolean(v));
 
             const groupState = computeGroupEntitiesState(entities);
 

@@ -6,8 +6,8 @@ import {
 } from "@mdi/js";
 import type {
   HassConfig,
-  HassEntities,
-  HassEntity,
+  HassEntityStates,
+  HassEntityState,
 } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
@@ -86,7 +86,7 @@ class HuiPlantStatusCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState;
 
   @state()
   @consumeEntityRegistryEntry({ entityIdPath: ["_config", "entity"] })
@@ -94,13 +94,13 @@ class HuiPlantStatusCard extends LitElement implements LovelaceCard {
 
   @state()
   @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntities, Record<string, HassEntity>>({
+  @transform<HassEntityStates, Record<string, HassEntityState>>({
     transformer: function (this: HuiPlantStatusCard, states) {
       return this._selectSensorStates(states);
     },
     watch: ["_config"],
   })
-  private _sensorStates?: Record<string, HassEntity>;
+  private _sensorStates?: Record<string, HassEntityState>;
 
   @state()
   @consumeLocalize()
@@ -316,14 +316,14 @@ class HuiPlantStatusCard extends LitElement implements LovelaceCard {
   `;
 
   private _selectSensorStates(
-    states: HassEntities | undefined
-  ): Record<string, HassEntity> | undefined {
+    states: HassEntityStates | undefined
+  ): Record<string, HassEntityState> | undefined {
     const plantId = this._config?.entity;
     const sensors = plantId ? states?.[plantId]?.attributes.sensors : undefined;
     if (!states || !sensors) {
       return undefined;
     }
-    const next: Record<string, HassEntity> = {};
+    const next: Record<string, HassEntityState> = {};
     for (const entityId of Object.values(sensors) as string[]) {
       if (states[entityId]) {
         next[entityId] = states[entityId];
@@ -332,7 +332,10 @@ class HuiPlantStatusCard extends LitElement implements LovelaceCard {
     return preserveUnchangedEntityStatesRecord(this._sensorStates, next);
   }
 
-  private _formatSensorValue(stateObj: HassEntity, attribute: string): string {
+  private _formatSensorValue(
+    stateObj: HassEntityState,
+    attribute: string
+  ): string {
     const sensorEntityId = stateObj.attributes.sensors?.[attribute];
     const sensorStateObj = sensorEntityId
       ? this._sensorStates?.[sensorEntityId]
@@ -345,7 +348,7 @@ class HuiPlantStatusCard extends LitElement implements LovelaceCard {
     return stateObj.attributes[attribute] ?? "";
   }
 
-  private _computeAttributes(stateObj: HassEntity): string[] {
+  private _computeAttributes(stateObj: HassEntityState): string[] {
     return Object.keys(SENSOR_ICONS).filter(
       (key) => key in stateObj.attributes
     );

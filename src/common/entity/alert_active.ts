@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { computeCssColor } from "../color/compute-color";
 import { computeDomain } from "./compute_domain";
 import { stateColorCss } from "./state_color";
@@ -23,11 +23,11 @@ export const computeAlertActiveStates = (entityId: string): string[] => {
   }
 };
 
-export const isAlertActive = (stateObj: HassEntity): boolean =>
+export const isAlertActive = (stateObj: HassEntityState): boolean =>
   computeAlertActiveStates(stateObj.entity_id).includes(stateObj.state);
 
 export const computeAlertColor = (
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   color: string
 ): string | undefined => {
   if (color === "none") {

@@ -16,10 +16,7 @@ export class HuiDialogEditSection extends LitElement {
   render() {
     const conditions = this.config.visibility ?? [];
     return html`
-      <ha-visibility-status
-        .hass=${this.hass}
-        .conditions=${conditions}
-      ></ha-visibility-status>
+      <ha-visibility-status .conditions=${conditions}></ha-visibility-status>
       <ha-card-conditions-editor
         .hass=${this.hass}
         .conditions=${conditions}
