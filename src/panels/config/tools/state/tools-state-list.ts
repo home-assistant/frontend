@@ -80,35 +80,32 @@ export class ToolsStateList extends LitElement {
     callback: (entries) => entries[0]?.contentRect.width ?? 0,
   });
 
-  /** The optional columns that show, given the View menu and the width. */
+  /**
+   * The optional columns that show, given the View menu and the list's
+   * width, so a tablet that counts as narrow still shows what fits.
+   */
   private _shownColumns = memoizeOne(
-    (
-      columns: StateListColumns,
-      width: number,
-      narrow: boolean
-    ): StateListColumns => ({
-      device: !narrow && columns.device && width >= COLUMN_MIN_WIDTH.device,
-      area: !narrow && columns.area && width >= COLUMN_MIN_WIDTH.area,
-      lastChanged:
-        !narrow && columns.lastChanged && width >= COLUMN_MIN_WIDTH.lastChanged,
+    (columns: StateListColumns, width: number): StateListColumns => ({
+      device: columns.device && width >= COLUMN_MIN_WIDTH.device,
+      area: columns.area && width >= COLUMN_MIN_WIDTH.area,
+      lastChanged: columns.lastChanged && width >= COLUMN_MIN_WIDTH.lastChanged,
     })
   );
 
   private _gridColumns = memoizeOne(
     (shown: StateListColumns, narrow: boolean): string =>
-      narrow
-        ? "32px minmax(0, 1fr) minmax(0, 0.7fr)"
-        : [
-            "40px",
-            "minmax(0, 2.2fr)",
-            "minmax(0, 1fr)",
-            shown.device ? "minmax(0, 1.4fr)" : undefined,
-            shown.area ? "minmax(0, 1fr)" : undefined,
-            shown.lastChanged ? "minmax(0, 1fr)" : undefined,
-            "120px",
-          ]
-            .filter(Boolean)
-            .join(" ")
+      [
+        narrow ? "32px" : "40px",
+        "minmax(0, 2.2fr)",
+        "minmax(0, 1fr)",
+        shown.device ? "minmax(0, 1.4fr)" : undefined,
+        shown.area ? "minmax(0, 1fr)" : undefined,
+        shown.lastChanged ? "minmax(0, 1fr)" : undefined,
+        // Narrow screens put the row's buttons in the open row instead
+        narrow ? undefined : "120px",
+      ]
+        .filter(Boolean)
+        .join(" ")
   );
 
   private _pinIndex = memoizeOne(
@@ -117,7 +114,9 @@ export class ToolsStateList extends LitElement {
         ? rows.findIndex((row) => row.id === pinnedId)
         : -1;
 
-      return index === -1 ? undefined : index;
+      // The first row is already in view, and pinning it misplaces it once
+      // it opens
+      return index > 0 ? index : undefined;
     }
   );
 
@@ -126,11 +125,7 @@ export class ToolsStateList extends LitElement {
   );
 
   protected render() {
-    const shown = this._shownColumns(
-      this.columns,
-      this._width.value ?? 0,
-      this.narrow
-    );
+    const shown = this._shownColumns(this.columns, this._width.value ?? 0);
 
     const style = styleMap({
       "--tools-state-columns": this._gridColumns(shown, this.narrow),
