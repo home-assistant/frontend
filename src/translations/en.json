@@ -11555,6 +11555,37 @@
                   "m": "Medium",
                   "l": "Large"
                 }
+              },
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "initial_view": "[%key:ui::panel::lovelace::editor::card::calendar::initial_view%]",
+                "theme": "[%key:ui::panel::lovelace::editor::card::generic::theme%]",
+                "show_add_event": "[%key:ui::panel::lovelace::editor::card::calendar::show_add_event%]",
+                "add_event_style": "[%key:ui::panel::lovelace::editor::card::calendar::add_event_style%]",
+                "add_event_size": "[%key:ui::panel::lovelace::editor::card::calendar::add_event_size%]"
+              },
+              "selector": {
+                "initial_view": {
+                  "options": {
+                    "dayGridMonth": "[%key:ui::panel::lovelace::editor::card::calendar::views::dayGridMonth%]",
+                    "dayGridDay": "[%key:ui::panel::lovelace::editor::card::calendar::views::dayGridDay%]",
+                    "listWeek": "[%key:ui::panel::lovelace::editor::card::calendar::views::listWeek%]"
+                  }
+                },
+                "add_event_style": {
+                  "options": {
+                    "below": "[%key:ui::panel::lovelace::editor::card::calendar::add_event::style::below%]",
+                    "on_top": "[%key:ui::panel::lovelace::editor::card::calendar::add_event::style::on_top%]",
+                    "header": "[%key:ui::panel::lovelace::editor::card::calendar::add_event::style::header%]"
+                  }
+                },
+                "add_event_size": {
+                  "options": {
+                    "small": "[%key:ui::panel::lovelace::editor::card::calendar::add_event::size::s%]",
+                    "medium": "[%key:ui::panel::lovelace::editor::card::calendar::add_event::size::m%]",
+                    "large": "[%key:ui::panel::lovelace::editor::card::calendar::add_event::size::l%]"
+                  }
+                }
               }
             },
             "conditional": {
@@ -11614,7 +11645,22 @@
                 "content-only": "Content only"
               },
               "content": "Content",
-              "buttons": "Buttons"
+              "buttons": "Buttons",
+              "data": {
+                "style": "[%key:ui::panel::lovelace::editor::card::empty_state::style%]",
+                "icon": "[%key:ui::panel::lovelace::editor::card::generic::icon%]",
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "content": "[%key:ui::panel::lovelace::editor::card::empty_state::content%]",
+                "buttons": "[%key:ui::panel::lovelace::editor::card::empty_state::buttons%]"
+              },
+              "selector": {
+                "style": {
+                  "options": {
+                    "card": "[%key:ui::panel::lovelace::editor::card::empty_state::style_options::card%]",
+                    "content-only": "[%key:ui::panel::lovelace::editor::card::empty_state::style_options::content-only%]"
+                  }
+                }
+              }
             },
             "button": {
               "name": "Button",
@@ -12067,7 +12113,26 @@
                 "visibility": "Visibility",
                 "visibility_explanation": "The button will be shown when ALL conditions below are fulfilled. If no conditions are set, the button will always be shown."
               },
-              "default_heading": "Kitchen"
+              "default_heading": "Kitchen",
+              "sections": {
+                "interactions": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                }
+              },
+              "data": {
+                "heading_style": "[%key:ui::panel::lovelace::editor::card::heading::heading_style%]",
+                "heading": "[%key:ui::panel::lovelace::editor::card::heading::heading%]",
+                "icon": "[%key:ui::panel::lovelace::editor::card::generic::icon%]",
+                "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]"
+              },
+              "selector": {
+                "heading_style": {
+                  "options": {
+                    "title": "[%key:ui::panel::lovelace::editor::card::heading::heading_style_options::title%]",
+                    "subtitle": "[%key:ui::panel::lovelace::editor::card::heading::heading_style_options::subtitle%]"
+                  }
+                }
+              }
             },
             "shortcut": {
               "name": "Shortcut",
@@ -12135,7 +12200,29 @@
                 "text-only": "Text only"
               },
               "actions_warning": "Adding an action will disable links in the content.",
-              "description": "This card is used to render Markdown."
+              "description": "This card is used to render Markdown.",
+              "sections": {
+                "interactions": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                }
+              },
+              "data": {
+                "style": "[%key:ui::panel::lovelace::editor::card::markdown::style%]",
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "content": "[%key:ui::panel::lovelace::editor::card::markdown::content%]",
+                "actions_warning": "[%key:ui::panel::lovelace::editor::card::markdown::actions_warning%]",
+                "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
+                "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
+                "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]"
+              },
+              "selector": {
+                "style": {
+                  "options": {
+                    "card": "[%key:ui::panel::lovelace::editor::card::markdown::style_options::card%]",
+                    "text-only": "[%key:ui::panel::lovelace::editor::card::markdown::style_options::text-only%]"
+                  }
+                }
+              }
             },
             "clock": {
               "name": "Clock",
@@ -12259,7 +12346,26 @@
               "date_format": "Date format",
               "date_format_description": "[%key:ui::panel::lovelace::editor::card::clock::date::description%]",
               "no_background": "[%key:ui::panel::lovelace::editor::card::clock::no_background%]",
-              "time_zone": "[%key:ui::panel::profile::time_zone::dropdown_label%]"
+              "time_zone": "[%key:ui::panel::profile::time_zone::dropdown_label%]",
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "date_size": "[%key:ui::panel::lovelace::editor::card::date::date_size%]",
+                "date_format": "[%key:ui::panel::lovelace::editor::card::date::date_format%]",
+                "no_background": "[%key:ui::panel::lovelace::editor::card::clock::no_background%]",
+                "time_zone": "[%key:ui::panel::profile::time_zone::dropdown_label%]"
+              },
+              "data_description": {
+                "date_format": "[%key:ui::panel::lovelace::editor::card::clock::date::description%]"
+              },
+              "selector": {
+                "date_size": {
+                  "options": {
+                    "small": "[%key:ui::panel::lovelace::editor::card::date::date_sizes::small%]",
+                    "medium": "[%key:ui::panel::lovelace::editor::card::date::date_sizes::medium%]",
+                    "large": "[%key:ui::panel::lovelace::editor::card::date::date_sizes::large%]"
+                  }
+                }
+              }
             },
             "media-control": {
               "name": "Media control",
