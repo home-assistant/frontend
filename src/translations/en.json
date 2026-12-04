@@ -12009,7 +12009,57 @@
               "logarithmic_scale": "Logarithmic scale",
               "min_y_axis": "Y axis minimum",
               "max_y_axis": "Y axis maximum",
-              "fit_y_data": "Extend Y axis limits to fit data"
+              "fit_y_data": "Extend Y axis limits to fit data",
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "chart_type": "[%key:ui::panel::lovelace::editor::card::statistics-graph::chart_type%]",
+                "days_to_show": "[%key:ui::panel::lovelace::editor::card::generic::days_to_show%]",
+                "period": "[%key:ui::panel::lovelace::editor::card::statistics-graph::period%]",
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key%]",
+                "energy_date_selection": "[%key:ui::panel::lovelace::editor::card::generic::energy_date_selection%]",
+                "stat_types": "[%key:ui::panel::lovelace::editor::card::statistics-graph::stat_types%]",
+                "min_y_axis": "[%key:ui::panel::lovelace::editor::card::statistics-graph::min_y_axis%]",
+                "max_y_axis": "[%key:ui::panel::lovelace::editor::card::statistics-graph::max_y_axis%]",
+                "fit_y_data": "[%key:ui::panel::lovelace::editor::card::statistics-graph::fit_y_data%]",
+                "logarithmic_scale": "[%key:ui::panel::lovelace::editor::card::statistics-graph::logarithmic_scale%]",
+                "hide_legend": "[%key:ui::panel::lovelace::editor::card::statistics-graph::hide_legend%]",
+                "expand_legend": "[%key:ui::panel::lovelace::editor::card::statistics-graph::expand_legend%]",
+                "unit": "[%key:ui::panel::lovelace::editor::card::statistics-graph::unit%]"
+              },
+              "data_description": {
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key_description%]"
+              },
+              "selector": {
+                "chart_type": {
+                  "options": {
+                    "line": "[%key:ui::panel::lovelace::editor::card::statistics-graph::chart_type_labels::line%]",
+                    "line-stack": "[%key:ui::panel::lovelace::editor::card::statistics-graph::chart_type_labels::line-stack%]",
+                    "bar": "[%key:ui::panel::lovelace::editor::card::statistics-graph::chart_type_labels::bar%]",
+                    "bar-stack": "[%key:ui::panel::lovelace::editor::card::statistics-graph::chart_type_labels::bar-stack%]"
+                  }
+                },
+                "period": {
+                  "options": {
+                    "5minute": "[%key:ui::panel::lovelace::editor::card::statistics-graph::periods::5minute%]",
+                    "hour": "[%key:ui::panel::lovelace::editor::card::statistics-graph::periods::hour%]",
+                    "day": "[%key:ui::panel::lovelace::editor::card::statistics-graph::periods::day%]",
+                    "week": "[%key:ui::panel::lovelace::editor::card::statistics-graph::periods::week%]",
+                    "month": "[%key:ui::panel::lovelace::editor::card::statistics-graph::periods::month%]",
+                    "year": "[%key:ui::panel::lovelace::editor::card::statistics-graph::periods::year%]",
+                    "auto": "[%key:ui::panel::lovelace::editor::card::statistics-graph::periods::auto%]"
+                  }
+                },
+                "stat_types": {
+                  "options": {
+                    "mean": "[%key:ui::panel::lovelace::editor::card::statistics-graph::stat_type_labels::mean%]",
+                    "min": "[%key:ui::panel::lovelace::editor::card::statistics-graph::stat_type_labels::min%]",
+                    "max": "[%key:ui::panel::lovelace::editor::card::statistics-graph::stat_type_labels::max%]",
+                    "sum": "[%key:ui::panel::lovelace::editor::card::statistics-graph::stat_type_labels::sum%]",
+                    "state": "[%key:ui::panel::lovelace::editor::card::statistics-graph::stat_type_labels::state%]",
+                    "change": "[%key:ui::panel::lovelace::editor::card::statistics-graph::stat_type_labels::change%]"
+                  }
+                }
+              }
             },
             "statistic": {
               "name": "Statistic",
@@ -12031,6 +12081,29 @@
                 "last_month": "Last month",
                 "this_year": "This year",
                 "last_year": "Last year"
+              },
+              "data": {
+                "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
+                "period": "[%key:ui::panel::lovelace::editor::card::statistic::period%]",
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key%]",
+                "energy_date_selection": "[%key:ui::panel::lovelace::editor::card::generic::energy_date_selection%]",
+                "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
+                "icon": "[%key:ui::panel::lovelace::editor::card::generic::icon%]",
+                "unit": "[%key:ui::panel::lovelace::editor::card::generic::unit%]",
+                "theme": "[%key:ui::panel::lovelace::editor::card::generic::theme%]"
+              },
+              "data_description": {
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key_description%]"
+              },
+              "selector": {
+                "stat_type": {
+                  "options": {
+                    "mean": "[%key:ui::panel::lovelace::editor::card::statistic::stat_type_labels::mean%]",
+                    "min": "[%key:ui::panel::lovelace::editor::card::statistic::stat_type_labels::min%]",
+                    "max": "[%key:ui::panel::lovelace::editor::card::statistic::stat_type_labels::max%]",
+                    "change": "[%key:ui::panel::lovelace::editor::card::statistic::stat_type_labels::change%]"
+                  }
+                }
               }
             },
             "horizontal-stack": {
