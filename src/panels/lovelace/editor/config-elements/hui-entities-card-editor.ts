@@ -25,7 +25,7 @@ import { customType } from "../../../../common/structs/is-custom-type";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-card";
 import "../../../../components/ha-form/ha-form";
-import type { SchemaUnion } from "../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import "../../../../components/ha-icon";
 import { isCustomType } from "../../../../data/lovelace_custom_cards";
 import type { HomeAssistant } from "../../../../types";
@@ -39,6 +39,7 @@ import { timeFormatConfigStruct } from "../../components/types";
 import type { LovelaceRowConfig } from "../../entity-rows/types";
 import { headerFooterConfigStructs } from "../../header-footer/structs";
 import type { LovelaceCardEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import "../header-footer-editor/hui-header-footer-editor";
 import "../hui-entities-card-row-editor";
 import "../hui-sub-element-editor";
@@ -196,7 +197,7 @@ const SCHEMA = [
     },
   },
   { name: "show_header_toggle", selector: { boolean: {} } },
-] as const;
+] as const satisfies readonly HaFormSchema[];
 
 const cardConfigStruct = assign(
   baseLovelaceCardConfig,
@@ -235,6 +236,10 @@ export class HuiEntitiesCardEditor
     this._configEntities = processEditorEntities(migratedConfig.entities);
   }
 
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(localize, "ui.panel.lovelace.editor.card.entities")
+  );
+
   private _showHeaderToggle = memoizeOne((config: EntitiesCardConfig) => {
     if (config.show_header_toggle !== undefined) {
       return config.show_header_toggle;
@@ -267,12 +272,16 @@ export class HuiEntitiesCardEditor
       show_header_toggle: this._showHeaderToggle(this._config),
     };
 
+    const translations = this._translations(this._localize);
+
     return html`
       <div class="card-config">
         <ha-form
           .data=${data}
           .schema=${SCHEMA}
-          .computeLabel=${this._computeLabelCallback}
+          .computeLabel=${translations.computeLabel}
+          .computeHelper=${translations.computeHelper}
+          .localizeValue=${translations.localizeValue}
           @value-changed=${this._formChanged}
         ></ha-form>
         <hui-header-footer-editor
@@ -312,26 +321,6 @@ export class HuiEntitiesCardEditor
 
     fireEvent(this, "config-changed", { config });
   }
-
-  private _computeLabelCallback = (schema: SchemaUnion<typeof SCHEMA>) => {
-    switch (schema.name) {
-      case "title":
-      case "theme":
-        return `${this._localize(
-          `ui.panel.lovelace.editor.card.generic.${schema.name}`
-        )} (${this._localize(
-          "ui.panel.lovelace.editor.card.config.optional"
-        )})`;
-      case "show_header_toggle":
-        return this._localize(
-          "ui.panel.lovelace.editor.card.entities.show_header_toggle"
-        );
-      default:
-        return this._localize(
-          `ui.panel.lovelace.editor.card.generic.${schema.name}`
-        );
-    }
-  };
 
   private _valueChanged(ev: CustomEvent): void {
     ev.stopPropagation();
