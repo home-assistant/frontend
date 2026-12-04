@@ -1,4 +1,4 @@
-import type { HassConfig, HassEntity } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import { LitElement, html, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { ifDefined } from "lit/directives/if-defined";
@@ -48,7 +48,7 @@ export class HuiStateBadgeElement
   ): StateBadgeElementConfig {
     const includeDomains = ["light", "switch", "sensor"];
     const maxEntities = 1;
-    const entityFilter = (stateObj: HassEntity): boolean =>
+    const entityFilter = (stateObj: HassEntityState): boolean =>
       stateObj.state !== UNAVAILABLE && stateObj.state !== UNKNOWN;
     const foundEntities = findEntities(
       hass,
@@ -70,7 +70,7 @@ export class HuiStateBadgeElement
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState;
 
   @state()
   @consumeLocalize()

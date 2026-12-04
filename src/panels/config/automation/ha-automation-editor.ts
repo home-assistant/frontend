@@ -886,7 +886,7 @@ export class HaAutomationEditor extends AutomationScriptEditorMixin<AutomationCo
     this.yamlErrors = undefined;
     this.config = {
       id: this.config?.id,
-      ...normalizeAutomationConfig(ev.detail.value),
+      ...normalizeAutomationConfig(ev.detail.value ?? {}),
     };
     this._updateDirtyState({
       config: this.config!,

@@ -1,5 +1,5 @@
 import { mdiExclamationThick } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { TemplateResult } from "lit";
 import { html, nothing } from "lit";
 import { styleMap } from "lit/directives/style-map";
@@ -13,7 +13,7 @@ import { renderHumidifierBadge } from "./tile-badge-humidifier";
 import { renderPersonBadge } from "./tile-badge-person";
 
 export type RenderBadgeFunction = (
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   hass: HomeAssistant
 ) => TemplateResult | typeof nothing;
 

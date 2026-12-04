@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { mdiStateMachine } from "@mdi/js";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
@@ -238,7 +238,7 @@ class HaLogbookChain extends LitElement {
     return "";
   }
 
-  private _renderOriginIcon(origin: LogbookCause, stateObj?: HassEntity) {
+  private _renderOriginIcon(origin: LogbookCause, stateObj?: HassEntityState) {
     if (origin.type === "state") {
       return stateObj
         ? html`<ha-state-icon .stateObj=${stateObj}></ha-state-icon>`

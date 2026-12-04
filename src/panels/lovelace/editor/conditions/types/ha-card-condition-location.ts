@@ -13,7 +13,7 @@ import {
   optional,
   string,
 } from "superstruct";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { ensureArray } from "../../../../../common/array/ensure-array";
 import { consume } from "../../../../../common/decorators/consume";
 import { fireEvent } from "../../../../../common/dom/fire_event";
@@ -165,7 +165,7 @@ export class HaCardConditionLocation extends LitElement {
   // The zone states `_data` was built from, including registered zones and
   // zones it names that have no state, so state updates that change no zone
   // skip the migration.
-  private _zoneStates?: Map<string, HassEntity | undefined>;
+  private _zoneStates?: Map<string, HassEntityState | undefined>;
 
   public static get defaultConfig(): LocationCondition {
     return { condition: "location", target: {} };

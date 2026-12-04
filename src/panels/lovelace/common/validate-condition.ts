@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { ensureArray } from "../../../common/array/ensure-array";
 import {
   checkTimeInRange,
@@ -461,7 +461,7 @@ function resolveTargetZones(
       zoneStates[entityId] = {
         entity_id: entityId,
         attributes: {},
-      } as HassEntity;
+      } as HassEntityState;
     }
   }
   const zones = resolveEntityIDs(

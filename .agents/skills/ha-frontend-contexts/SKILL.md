@@ -62,7 +62,7 @@ Use entity-scoped helpers when the component watches an entity ID held on the ho
 
 ```ts
 @state() @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-private _stateObj?: HassEntity;
+private _stateObj?: HassEntityState;
 
 @state() @consumeEntityRegistryEntry({ entityIdPath: ["_config", "entity"] })
 private _entity?: EntityRegistryDisplayEntry;
@@ -75,7 +75,7 @@ Use `consumeEntityStates` when the host property contains one or more entity IDs
 
 ```ts
 @state() @consumeEntityStates({ entityIdPath: ["_config", "entities"] })
-private _stateObjs?: Record<string, HassEntity>;
+private _stateObjs?: Record<string, HassEntityState>;
 ```
 
 For a single field from a grouped context, pair `@consume` with `@transform`:

@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { describe, expect, it } from "vitest";
 import type { TimeWrite } from "../../../../../src/panels/lovelace/card-features/common/time-set";
 import {
@@ -7,7 +7,7 @@ import {
   toZonedDate,
 } from "../../../../../src/panels/lovelace/card-features/common/time-set";
 
-const entity = (entity_id: string, state: string): HassEntity => ({
+const entity = (entity_id: string, state: string): HassEntityState => ({
   entity_id,
   state,
   attributes: {},

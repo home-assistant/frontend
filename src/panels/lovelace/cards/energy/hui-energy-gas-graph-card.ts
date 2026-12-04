@@ -1,5 +1,5 @@
 import { endOfToday, isToday, startOfToday } from "date-fns";
-import type { HassConfig, HassEntities } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
@@ -97,7 +97,7 @@ export class HuiEnergyGasGraphCard extends LitElement implements LovelaceCard {
 
   @state()
   @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntities, Record<string, string>>({
+  @transform<HassEntityStates, Record<string, string>>({
     transformer: function (this: HuiEnergyGasGraphCard, states) {
       const units: Record<string, string> = {};
       this._gasStatIds?.forEach((statId) => {
@@ -134,7 +134,7 @@ export class HuiEnergyGasGraphCard extends LitElement implements LovelaceCard {
   private _gasPrecisions?: Record<string, number>;
 
   @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntities;
+  private _states!: HassEntityStates;
 
   @consume({ context: formattersContext, subscribe: true })
   private _formatters!: HomeAssistantFormatters;

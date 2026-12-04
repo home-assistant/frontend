@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -48,7 +48,7 @@ import type {
 
 type Period = "AM" | "PM";
 
-const supportsTimeSetCardFeatureFromState = (stateObj: HassEntity) => {
+const supportsTimeSetCardFeatureFromState = (stateObj: HassEntityState) => {
   const domain = computeDomain(stateObj.entity_id);
 
   return (
@@ -94,7 +94,7 @@ class HuiTimeSetCardFeature extends LitElement implements LovelaceCardFeature {
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState;
 
   @state()
   @consumeLocalize()

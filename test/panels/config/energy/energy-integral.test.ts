@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -58,8 +58,8 @@ describe("integralTotalUnit", () => {
 describe("findIntegral", () => {
   const state = (
     entityId: string,
-    attributes: HassEntity["attributes"]
-  ): HassEntity => ({
+    attributes: HassEntityState["attributes"]
+  ): HassEntityState => ({
     entity_id: entityId,
     state: "1",
     attributes,

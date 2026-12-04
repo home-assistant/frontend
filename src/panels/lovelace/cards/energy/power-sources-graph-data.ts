@@ -1,6 +1,6 @@
 import { endOfToday, isSameDay } from "date-fns";
 import type { LineSeriesOption } from "echarts/charts";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { hex2rgb } from "../../../../common/color/convert-color";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import type { CustomLegendOption } from "../../../../components/chart/ha-chart-base";
@@ -19,7 +19,7 @@ type PowerSourceType = "solar" | "grid" | "battery";
 export interface PowerSourcesGraphDataParams {
   localize: LocalizeFunc;
   formatPower: (powerWatts: number) => string;
-  states: HassEntities;
+  states: HassEntityStates;
   energyData: EnergyData;
   computedStyles: CSSStyleDeclaration;
   /** Previous chart start, used for the "showing today" current-state check. */
@@ -111,7 +111,7 @@ const getSplitTypes = (
 
 export function getPowerLegendValues(
   energyData: EnergyData,
-  states: HassEntities,
+  states: HassEntityStates,
   formatPower: (powerWatts: number) => string,
   combineSources = true
 ): Record<string, string> {

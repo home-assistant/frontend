@@ -1,7 +1,7 @@
 import type {
   HassConfig,
-  HassEntities,
-  HassEntity,
+  HassEntityStates,
+  HassEntityState,
 } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
@@ -46,7 +46,7 @@ import "../../../state-display/state-display";
 
 @customElement("hui-generic-entity-row")
 export class HuiGenericEntityRow extends LitElement {
-  @property({ attribute: false }) public stateObj?: HassEntity;
+  @property({ attribute: false }) public stateObj?: HassEntityState;
 
   @property({ attribute: false }) public config?: EntitiesCardEntityConfig;
 
@@ -78,11 +78,11 @@ export class HuiGenericEntityRow extends LitElement {
   private _formatters?: HomeAssistantFormatters;
 
   // Custom rows may pass only `config`; built-in rows pass `stateObj`.
-  @state() private _fallbackStateObj?: HassEntity;
+  @state() private _fallbackStateObj?: HassEntityState;
 
-  private _states?: HassEntities | null;
+  private _states?: HassEntityStates | null;
 
-  private _statesController?: ContextSubscriptionController<HassEntities>;
+  private _statesController?: ContextSubscriptionController<HassEntityStates>;
 
   @query(".row > slot") private _controlSlot?: HTMLSlotElement;
 
@@ -210,7 +210,7 @@ export class HuiGenericEntityRow extends LitElement {
     }
   }
 
-  private _pickFallbackStateObj(): HassEntity | undefined {
+  private _pickFallbackStateObj(): HassEntityState | undefined {
     const entityId = this.config?.entity;
     return entityId ? this._states?.[entityId] : undefined;
   }

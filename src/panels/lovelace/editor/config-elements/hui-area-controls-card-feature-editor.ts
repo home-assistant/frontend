@@ -1,6 +1,9 @@
 import type { ContextType } from "@lit/context";
 import { mdiDragHorizontalVariant } from "@mdi/js";
-import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
+import type {
+  HassEntityStates,
+  HassEntityState,
+} from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { repeat } from "lit/directives/repeat";
@@ -55,13 +58,13 @@ export class HuiAreaControlsCardFeatureEditor
   @state() private _config?: AreaControlsCardFeatureConfig;
 
   @consume({ context: statesContext, subscribe: true })
-  private _states?: HassEntities;
+  private _states?: HassEntityStates;
 
   @state() protected _controlEntityIds: string[] = [];
 
   @state()
   @consumeEntityStates({ entityIdPath: ["_controlEntityIds"] })
-  private _controlEntityStates?: Record<string, HassEntity>;
+  private _controlEntityStates?: Record<string, HassEntityState>;
 
   @state()
   @consume({ context: registriesContext, subscribe: true })

@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import memoizeOne from "memoize-one";
 import type { HomeAssistant } from "../../types";
 import { ensureArray } from "../array/ensure-array";
@@ -68,7 +68,7 @@ export const generateEntityFilter = (
     : undefined;
 
   return (entityId: string) => {
-    const stateObj = states[entityId] as HassEntity | undefined;
+    const stateObj = states[entityId] as HassEntityState | undefined;
     if (!stateObj) {
       return false;
     }

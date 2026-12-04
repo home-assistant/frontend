@@ -1,6 +1,6 @@
 import deepClone from "deep-clone-simple";
 import type {
-  HassEntity,
+  HassEntityState,
   HassServiceTarget,
 } from "home-assistant-js-websocket";
 import { ensureArray } from "../common/array/ensure-array";
@@ -972,7 +972,7 @@ export const deviceMeetsTargetSelector = (
 };
 
 export const entityMeetsTargetSelector = (
-  entity: HassEntity | undefined,
+  entity: HassEntityState | undefined,
   targetSelector: TargetSelector,
   entitySources?: EntitySources,
   entities?: HomeAssistant["entities"],
@@ -1127,7 +1127,7 @@ export const filterSelectorDevices = (
 };
 
 const matchesCapabilities = (
-  entity: HassEntity,
+  entity: HassEntityState,
   capabilities: NonNullable<EntitySelectorFilter["capabilities"]>
 ): boolean => {
   for (const [capability, alternatives] of Object.entries(capabilities)) {
@@ -1148,7 +1148,7 @@ const matchesCapabilities = (
 
 export const filterSelectorEntities = (
   filterEntity: EntitySelectorEntityFilter,
-  entity: HassEntity,
+  entity: HassEntityState,
   entitySources?: EntitySources,
   entityRegistry?: HomeAssistant["entities"],
   devices?: HomeAssistant["devices"],

@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -291,7 +291,7 @@ export class HuiHistoryGraphCardEditor
     const domain = computeDomain(entityId);
     const isNumberDomain =
       domain === "counter" || domain === "number" || domain === "input_number";
-    const stateObj = this.hass!.states[entityId] as HassEntity | undefined;
+    const stateObj = this.hass!.states[entityId] as HassEntityState | undefined;
     const attributes = stateObj?.attributes;
     const isNumeric = attributes ? isNumericFromAttributes(attributes) : false;
     return !isNumeric && !isNumberDomain;

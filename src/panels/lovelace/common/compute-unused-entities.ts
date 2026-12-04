@@ -1,4 +1,4 @@
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { ActionConfig } from "../../../data/lovelace/config/action";
 import type { LovelaceConfig } from "../../../data/lovelace/config/types";
 
@@ -84,7 +84,7 @@ export const computeUsedEntities = (config: LovelaceConfig): Set<string> => {
 };
 
 export const calcUnusedEntities = (
-  states: HassEntities,
+  states: HassEntityStates,
   usedEntities: Set<string>
 ): Set<string> => {
   const unusedEntities = new Set<string>();
@@ -102,7 +102,7 @@ export const calcUnusedEntities = (
 };
 
 export const computeUnusedEntities = (
-  states: HassEntities,
+  states: HassEntityStates,
   config: LovelaceConfig
 ): Set<string> => {
   const usedEntities = computeUsedEntities(config);
