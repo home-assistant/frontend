@@ -695,32 +695,28 @@ class HaPanelDevState extends LitElement {
             ${localize(`ui.panel.config.tools.tabs.states.show_${display}`)}
           </ha-dropdown-item>`
       )}
-      ${
-        this.narrow
-          ? nothing
-          : html`<wa-divider></wa-divider>
-              <ha-dropdown-item
-                type="checkbox"
-                value="column:device"
-                .checked=${this._showDevice}
-              >
-                ${localize("ui.components.entity_details.device")}
-              </ha-dropdown-item>
-              <ha-dropdown-item
-                type="checkbox"
-                value="column:area"
-                .checked=${this._showArea}
-              >
-                ${localize("ui.components.entity_details.area")}
-              </ha-dropdown-item>
-              <ha-dropdown-item
-                type="checkbox"
-                value="column:lastChanged"
-                .checked=${this._showLastChanged}
-              >
-                ${localize("ui.panel.config.tools.tabs.states.last_changed")}
-              </ha-dropdown-item>`
-      }
+      <wa-divider></wa-divider>
+      <ha-dropdown-item
+        type="checkbox"
+        value="column:device"
+        .checked=${this._showDevice}
+      >
+        ${localize("ui.components.entity_details.device")}
+      </ha-dropdown-item>
+      <ha-dropdown-item
+        type="checkbox"
+        value="column:area"
+        .checked=${this._showArea}
+      >
+        ${localize("ui.components.entity_details.area")}
+      </ha-dropdown-item>
+      <ha-dropdown-item
+        type="checkbox"
+        value="column:lastChanged"
+        .checked=${this._showLastChanged}
+      >
+        ${localize("ui.panel.config.tools.tabs.states.last_changed")}
+      </ha-dropdown-item>
       <wa-divider></wa-divider>
       <ha-dropdown-item value="expand-all">
         <ha-svg-icon slot="icon" .path=${mdiArrowExpandVertical}></ha-svg-icon>
@@ -965,13 +961,21 @@ class HaPanelDevState extends LitElement {
           min-width: 0;
         }
 
-        :host([narrow]) .toolbar {
-          flex-wrap: wrap;
+        .content-column {
+          container-type: inline-size;
         }
 
-        :host([narrow]) .search,
-        :host([narrow]) .toolbar-row {
-          flex: 1 1 100%;
+        /* Decided by the column's width, not the search or count text, so the
+           toolbar doesn't jump while typing */
+        @container (max-width: 760px) {
+          .toolbar {
+            flex-wrap: wrap;
+          }
+
+          .search,
+          .toolbar-row {
+            flex: 1 1 100%;
+          }
         }
 
         .spacer {
