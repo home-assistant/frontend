@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { describe, expect, it } from "vitest";
 import type { DeviceRegistryEntry } from "../../src/data/device/device_registry";
 import {
@@ -12,7 +12,7 @@ const entity = {
   entity_id: "light.living_room",
   state: "on",
   attributes: {},
-} as HassEntity;
+} as HassEntityState;
 
 const entityRegistry = {
   "light.living_room": { device_id: "device_1" },
@@ -145,11 +145,11 @@ describe("filterSelectorEntities capabilities filter", () => {
       event_types: ["single_press", "long_press_start", "long_press_end"],
       mode: "auto",
     },
-  } as unknown as HassEntity;
+  } as unknown as HassEntityState;
 
   const matches = (
     capabilities: Record<string, (string | string[])[]>,
-    stateObj: HassEntity = button
+    stateObj: HassEntityState = button
   ) => filterSelectorEntities({ capabilities }, stateObj);
 
   it("matches when the entity has one of the listed values", () => {
@@ -201,7 +201,7 @@ describe("filterSelectorEntities capabilities filter", () => {
       matches({ event_types: ["single_press"] }, {
         ...button,
         attributes: { event_types: null },
-      } as unknown as HassEntity)
+      } as unknown as HassEntityState)
     ).toBe(false);
   });
 });

@@ -12,7 +12,7 @@ import {
 } from "@mdi/js";
 
 import "@home-assistant/webawesome/dist/components/divider/divider";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { ContextType } from "@lit/context";
 import {
   css,
@@ -110,7 +110,7 @@ const FIXABLE_ISSUES: StatisticsValidationResult["type"][] = [
 
 type StatisticData = StatisticsMetaData & {
   issues?: StatisticsValidationResult[];
-  state?: HassEntity;
+  state?: HassEntityState;
   selectable?: boolean;
 };
 

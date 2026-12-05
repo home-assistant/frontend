@@ -75,11 +75,9 @@ import {
   showPromptDialog,
 } from "../../lovelace/custom-card-helpers";
 import "./ha-config-entry-device-row";
-import {
-  renderConfigEntryError,
-  type ConfigEntryData,
-} from "./ha-config-integration-page";
+import type { ConfigEntryData } from "./ha-config-integration-page";
 import "./ha-config-sub-entry-row";
+import { renderConfigEntryError } from "./render-config-entry-error";
 import { offerMarketplaceUninstall } from "./offer-marketplace-uninstall";
 
 @customElement("ha-config-entry-row")

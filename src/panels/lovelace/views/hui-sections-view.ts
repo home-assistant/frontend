@@ -87,32 +87,39 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
 
   private _sidebarScrollTop = 0;
 
-  private _columnsController = new ResizeController(this, {
-    callback: (entries) => {
-      const totalWidth = entries[0]?.contentRect.width;
+  private _measuredColumns?: number;
 
-      if (!totalWidth) return 1;
+  constructor() {
+    super();
+    new ResizeController(this, {
+      skipInitial: true,
+      callback: (entries) => {
+        const totalWidth = entries[0]?.contentRect.width;
 
-      const style = getComputedStyle(this);
-      const wrapper = this.shadowRoot!.querySelector(".wrapper")!;
-      const wrapperStyle = getComputedStyle(wrapper);
-      const container = this.shadowRoot!.querySelector(".container")!;
-      const containerStyle = getComputedStyle(container);
+        if (totalWidth) {
+          this._measuredColumns = this._computeColumnCount(totalWidth);
+        }
+      },
+    });
+  }
 
-      const paddingLeft = parsePx(wrapperStyle.paddingLeft);
-      const paddingRight = parsePx(wrapperStyle.paddingRight);
-      const padding = paddingLeft + paddingRight;
-      const minColumnWidth = parsePx(
-        style.getPropertyValue("--column-min-width")
-      );
-      const columnGap = parsePx(containerStyle.columnGap);
+  private _computeColumnCount(totalWidth: number): number {
+    const style = getComputedStyle(this);
+    const minColumnWidth = parsePx(
+      style.getPropertyValue("--column-min-width")
+    );
+    const columnGap = parsePx(style.columnGap);
 
-      const columns = Math.floor(
-        (totalWidth - padding + columnGap) / (minColumnWidth + columnGap)
-      );
-      return Math.max(columns, 1);
-    },
-  });
+    if (!totalWidth || !minColumnWidth || Number.isNaN(columnGap)) {
+      return 1;
+    }
+
+    // The wrapper's side padding is one column gap on each side
+    const columns = Math.floor(
+      (totalWidth - columnGap) / (minColumnWidth + columnGap)
+    );
+    return Math.max(columns, 1);
+  }
 
   public setConfig(config: LovelaceViewConfig): void {
     this._config = config;
@@ -152,6 +159,7 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    this._measuredColumns = undefined;
     this.removeEventListener(
       "section-visibility-changed",
       this._sectionVisibilityChanged
@@ -175,11 +183,10 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
     // The column count is clamped here instead of in the resize callback, so
     // that it follows the config of the view the element is currently used for
     const maxColumns = this._config?.max_columns ?? DEFAULT_MAX_COLUMNS;
-    const maxColumnCount = clamp(
-      this._columnsController.value ?? 1,
-      1,
-      maxColumns
-    );
+    const availableColumns =
+      this._measuredColumns ??
+      (this.isConnected ? this._computeColumnCount(this.clientWidth) : 1);
+    const maxColumnCount = clamp(availableColumns, 1, maxColumns);
 
     if (maxColumnCount !== this._maxColumns) {
       this._maxColumns = maxColumnCount;
@@ -552,6 +559,7 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
         --column-min-width: var(--ha-view-sections-column-min-width, 320px);
         --narrow-column-gap: var(--ha-view-sections-narrow-column-gap, 8px);
         --top-margin: var(--ha-view-sections-extra-top-margin, 80px);
+        column-gap: var(--column-gap);
         display: block;
         flex: 1;
       }

@@ -1,6 +1,6 @@
 import type { ContextType } from "@lit/context";
 import { initialState } from "@lit/task";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../common/decorators/consume";
@@ -20,7 +20,7 @@ class HaAttributeValue extends LitElement {
   @consume({ context: formattersContext, subscribe: true })
   private _formatters?: ContextType<typeof formattersContext>;
 
-  @property({ attribute: false }) public stateObj?: HassEntity;
+  @property({ attribute: false }) public stateObj?: HassEntityState;
 
   @property() public attribute!: string;
 

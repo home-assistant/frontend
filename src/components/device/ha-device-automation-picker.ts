@@ -1,6 +1,6 @@
 import type { RenderItemFunction } from "@lit-labs/virtualizer/virtualize";
 import type { ContextType } from "@lit/context";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { property, state } from "lit/decorators";
@@ -69,13 +69,13 @@ export abstract class HaDeviceAutomationPicker<
 
   @state()
   @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntities, HassEntities>({
+  @transform<HassEntityStates, HassEntityStates>({
     transformer: function (
       this: HaDeviceAutomationPicker<DeviceAutomation>,
       states
     ) {
       const registryById = entityRegistryById(this._entityReg ?? []);
-      const picked: HassEntities = {};
+      const picked: HassEntityStates = {};
       [...(this._automations ?? []), this.value].forEach((automation) => {
         const id = automation?.entity_id;
         const entityId = id?.includes(".")
@@ -89,7 +89,7 @@ export abstract class HaDeviceAutomationPicker<
     },
     watch: ["_automations", "value", "_entityReg"],
   })
-  private _states: HassEntities = {};
+  private _states: HassEntityStates = {};
 
   @state()
   @consume({ context: formattersContext, subscribe: true })
@@ -119,7 +119,7 @@ export abstract class HaDeviceAutomationPicker<
 
   private _localizeDeviceAutomation: (
     localize: LocalizeFunc,
-    states: HassEntities,
+    states: HassEntityStates,
     formatEntityName: HomeAssistantFormatters["formatEntityName"],
     entityRegistry: EntityRegistryEntry[],
     automation: T
@@ -214,7 +214,7 @@ export abstract class HaDeviceAutomationPicker<
       automations: T[] | undefined,
       localize: LocalizeFunc,
       language: string,
-      states: HassEntities,
+      states: HassEntityStates,
       formatEntityName: HomeAssistantFormatters["formatEntityName"],
       entityReg: EntityRegistryEntry[]
     ) => {

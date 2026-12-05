@@ -1,4 +1,4 @@
-import type { HassConfig, HassEntities } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
@@ -74,9 +74,9 @@ abstract class HuiWaterGasFlowSankeyCard
 
   @state()
   @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntities, HassEntities>({
+  @transform<HassEntityStates, HassEntityStates>({
     transformer: function (this: HuiWaterGasFlowSankeyCard, states) {
-      const tracked: HassEntities = {};
+      const tracked: HassEntityStates = {};
       const prefs = this._data?.prefs;
       if (states && prefs) {
         [
@@ -96,7 +96,7 @@ abstract class HuiWaterGasFlowSankeyCard
     },
     watch: ["_data"],
   })
-  private _states: HassEntities = {};
+  private _states: HassEntityStates = {};
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })

@@ -1,5 +1,8 @@
 import { ContextProvider } from "@lit/context";
-import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
+import type {
+  HassEntityStates,
+  HassEntityState,
+} from "home-assistant-js-websocket";
 import {
   applyThemesOnElement,
   invalidateThemeCache,
@@ -99,7 +102,7 @@ interface MockGetIconsMessage {
 export interface MockHomeAssistant extends HomeAssistant {
   mockEntities: any;
   updateHass(obj: Partial<MockHomeAssistant>);
-  updateStates(newStates: HassEntities);
+  updateStates(newStates: HassEntityStates);
   addEntities(entities: EntityInput | EntityInput[], replace?: boolean);
   // Recomputes the format functions, such as after the areas change.
   updateFormatFunctions(): Promise<void>;
@@ -129,19 +132,25 @@ export interface MockHomeAssistant extends HomeAssistant {
     theme: Record<string, unknown> | null,
     selectedTheme?: ThemeSettings
   );
-  formatEntityState(stateObj: HassEntity, state?: string): string;
-  formatEntityStateToParts(stateObj: HassEntity, state?: string): ValuePart[];
+  formatEntityState(stateObj: HassEntityState, state?: string): string;
+  formatEntityStateToParts(
+    stateObj: HassEntityState,
+    state?: string
+  ): ValuePart[];
   formatEntityAttributeValue(
-    stateObj: HassEntity,
+    stateObj: HassEntityState,
     attribute: string,
     value?: any
   ): string;
   formatEntityAttributeValueToParts(
-    stateObj: HassEntity,
+    stateObj: HassEntityState,
     attribute: string,
     value?: any
   ): ValuePart[];
-  formatEntityAttributeName(stateObj: HassEntity, attribute: string): string;
+  formatEntityAttributeName(
+    stateObj: HassEntityState,
+    attribute: string
+  ): string;
 }
 
 export const provideHass = (
@@ -294,7 +303,7 @@ export const provideHass = (
     fireEvent(window, "translations-updated");
   }
 
-  function updateStates(newStates: HassEntities) {
+  function updateStates(newStates: HassEntityStates) {
     hass().updateHass({
       states: { ...hass().states, ...newStates },
     });

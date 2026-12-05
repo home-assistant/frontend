@@ -3,12 +3,14 @@ import { shouldPolyfill as shouldPolyfillDisplayNames } from "@formatjs/intl-dis
 import { shouldPolyfill as shouldPolyfillGetCanonicalLocales } from "@formatjs/intl-getcanonicallocales/should-polyfill";
 import { shouldPolyfill as shouldPolyfillListFormat } from "@formatjs/intl-listformat/should-polyfill";
 import { shouldPolyfill as shouldPolyfillLocale } from "@formatjs/intl-locale/should-polyfill";
-import { shouldPolyfill as shouldPolyfillNumberFormat } from "@formatjs/intl-numberformat/should-polyfill";
-import { shouldPolyfill as shouldPolyfillPluralRules } from "@formatjs/intl-pluralrules/should-polyfill";
 import { shouldPolyfill as shouldPolyfillRelativeTimeFormat } from "@formatjs/intl-relativetimeformat/should-polyfill";
 import { shouldPolyfill as shouldPolyfillDurationFormat } from "@formatjs/intl-durationformat/should-polyfill";
 
 import { getLocalLanguage } from "../../util/common-translation";
+import {
+  shouldPolyfillNumberFormat,
+  shouldPolyfillPluralRules,
+} from "./intl-should-polyfill";
 import {
   polyfillLocaleData,
   polyfillTimeZoneData,

@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { describe, expect, it } from "vitest";
 import { deviceTrackerIcon } from "../../../src/common/entity/device_tracker_icon";
 
@@ -6,7 +6,7 @@ describe("deviceTrackerIcon", () => {
   const createMockStateObj = (
     source_type: string,
     state = "home"
-  ): HassEntity => ({
+  ): HassEntityState => ({
     entity_id: "device_tracker.test",
     state,
     attributes: { source_type },
@@ -93,7 +93,7 @@ describe("deviceTrackerIcon", () => {
 
   describe("edge cases", () => {
     it("should handle missing source_type attribute", () => {
-      const stateObj: HassEntity = {
+      const stateObj: HassEntityState = {
         entity_id: "device_tracker.test",
         state: "home",
         attributes: {},
@@ -105,7 +105,7 @@ describe("deviceTrackerIcon", () => {
     });
 
     it("should handle undefined state object attributes", () => {
-      const stateObj: HassEntity = {
+      const stateObj: HassEntityState = {
         entity_id: "device_tracker.test",
         state: "not_home",
         attributes: {},

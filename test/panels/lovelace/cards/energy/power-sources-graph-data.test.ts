@@ -4,7 +4,7 @@
  * pass — see test/benchmarks/README.md.
  */
 import { describe, expect, it } from "vitest";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { EnergyData, EnergySource } from "../../../../../src/data/energy";
 import {
   generatePowerSourcesGraphData,
@@ -91,7 +91,7 @@ describe("generatePowerSourcesGraphData", () => {
   const baseParams = {
     localize: mockLocalize,
     formatPower: (w: number) => `${w} W`,
-    states: {} as HassEntities,
+    states: {} as HassEntityStates,
     computedStyles,
     start: new Date(FIXED_EPOCH_MS),
     end: new Date(FIXED_EPOCH_MS + dayMs),
@@ -178,7 +178,7 @@ describe("generatePowerSourcesGraphData", () => {
       solar: true,
       battery: true,
     });
-    const states: HassEntities = {
+    const states: HassEntityStates = {
       [RATE_IDS.grid]: createMockEntityState(RATE_IDS.grid, "1500", {
         unit_of_measurement: "W",
       }),
@@ -211,7 +211,7 @@ describe("generatePowerSourcesGraphData", () => {
       solar: true,
       battery: true,
     });
-    const states: HassEntities = {
+    const states: HassEntityStates = {
       [RATE_IDS.grid]: createMockEntityState(RATE_IDS.grid, "9999", {
         unit_of_measurement: "W",
       }),
@@ -267,7 +267,7 @@ describe("getPowerLegendValues", () => {
     createMockEntityState(id, value, { unit_of_measurement: "W" });
 
   it("returns current power per source and usage", () => {
-    const states: HassEntities = {
+    const states: HassEntityStates = {
       [RATE_IDS.grid]: power(RATE_IDS.grid, "1500"),
       [RATE_IDS.solar]: power(RATE_IDS.solar, "-800"),
       [RATE_IDS.battery]: power(RATE_IDS.battery, "200"),
@@ -342,7 +342,7 @@ describe("generatePowerSourcesGraphData with a home meter", () => {
   const params = {
     localize: mockLocalize,
     formatPower: (w: number) => `${w} W`,
-    states: {} as HassEntities,
+    states: {} as HassEntityStates,
     computedStyles,
     start: new Date(FIXED_EPOCH_MS),
     end: new Date(FIXED_EPOCH_MS + dayMs),
@@ -436,7 +436,7 @@ describe("generatePowerSourcesGraphData with separate sources", () => {
     const params = {
       localize: mockLocalize,
       formatPower: (w: number) => `${w} W`,
-      states: {} as HassEntities,
+      states: {} as HassEntityStates,
       computedStyles,
       energyData,
       start: new Date(FIXED_EPOCH_MS),
@@ -484,7 +484,7 @@ describe("getPowerLegendValues with a home meter", () => {
     buildHomeEnergyData(sources, {});
 
   it("shows only usage when the home meter is the only power source", () => {
-    const states: HassEntities = {
+    const states: HassEntityStates = {
       [HOME_RATE_ID]: power(HOME_RATE_ID, "2000"),
     };
     expect(
@@ -493,7 +493,7 @@ describe("getPowerLegendValues with a home meter", () => {
   });
 
   it("uses the home reading for usage, not the sum of the sources", () => {
-    const states: HassEntities = {
+    const states: HassEntityStates = {
       [HOME_RATE_ID]: power(HOME_RATE_ID, "2000"),
       [RATE_IDS.solar]: power(RATE_IDS.solar, "-800"),
     };
@@ -507,7 +507,7 @@ describe("getPowerLegendValues with a home meter", () => {
   });
 
   it("clamps a negative home reading to zero", () => {
-    const states: HassEntities = {
+    const states: HassEntityStates = {
       [HOME_RATE_ID]: power(HOME_RATE_ID, "-300"),
     };
     expect(

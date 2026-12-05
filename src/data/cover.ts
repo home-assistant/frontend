@@ -1,6 +1,6 @@
 import type {
-  HassEntityAttributeBase,
-  HassEntityBase,
+  HassEntityStateAttributeBase,
+  HassEntityStateBase,
 } from "home-assistant-js-websocket";
 import { supportsFeature } from "../common/entity/supports-feature";
 import { UNAVAILABLE, UNKNOWN } from "./entity/entity";
@@ -234,7 +234,7 @@ export function canStopTilt(stateObj: CoverEntity): boolean {
   return stateObj.state !== UNAVAILABLE;
 }
 
-interface CoverEntityAttributes extends HassEntityAttributeBase {
+interface CoverEntityAttributes extends HassEntityStateAttributeBase {
   current_position?: number;
   current_tilt_position?: number;
   open_tilt_position?: number;
@@ -244,7 +244,7 @@ interface CoverEntityAttributes extends HassEntityAttributeBase {
   supported_speeds?: string[];
 }
 
-export interface CoverEntity extends HassEntityBase {
+export interface CoverEntity extends HassEntityStateBase {
   attributes: CoverEntityAttributes;
 }
 

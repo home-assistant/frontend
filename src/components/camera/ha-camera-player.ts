@@ -1152,6 +1152,18 @@ export class HaCameraPlayer extends LitElement {
       inset: 0;
     }
 
+    /* The picture reaches the edges of the edge to edge sheet it fills, the
+       controls keep clear of a notch, a status bar or the home indicator */
+    :host([fill]) .player:not(.fullscreen) .overlay {
+      padding-left: calc(var(--ha-space-2) + var(--safe-area-inset-left, 0px));
+      padding-right: calc(
+        var(--ha-space-2) + var(--safe-area-inset-right, 0px)
+      );
+      padding-bottom: calc(
+        var(--ha-space-2) + var(--safe-area-inset-bottom, 0px)
+      );
+    }
+
     :host([fill]) .viewport {
       height: 100%;
       max-height: none;

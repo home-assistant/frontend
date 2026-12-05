@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { html, type LitElement } from "lit";
 import {
   hasRejectedItems,
@@ -47,7 +47,7 @@ export interface FavoritesDialogContext {
   host: LitElement;
   hass: HomeAssistant;
   entry: ExtEntityRegistryEntry;
-  stateObj: HassEntity;
+  stateObj: HassEntityState;
 }
 
 interface FavoritesDialogLabels {
@@ -59,7 +59,7 @@ interface FavoritesDialogLabels {
 
 export interface FavoritesDialogHandler {
   domain: FavoritesDomain;
-  supports: (stateObj: HassEntity) => boolean;
+  supports: (stateObj: HassEntityState) => boolean;
   hasCustomFavorites: (entry: ExtEntityRegistryEntry) => boolean;
   // Omitted means there is always something to copy (domains with defaults).
   canCopy?: (entry: ExtEntityRegistryEntry) => boolean;
@@ -68,7 +68,7 @@ export interface FavoritesDialogHandler {
   copy: (ctx: FavoritesDialogContext) => Promise<void>;
 }
 
-interface NumericFavoritesSpec<TEntity extends HassEntity> {
+interface NumericFavoritesSpec<TEntity extends HassEntityState> {
   option: FavoriteOption;
   supports: (stateObj: TEntity) => boolean;
   getStoredFavorites: (entry: ExtEntityRegistryEntry) => number[] | undefined;
@@ -161,7 +161,7 @@ ${rejected
   }
 };
 
-const createNumericFavoritesDialogHandler = <TEntity extends HassEntity>({
+const createNumericFavoritesDialogHandler = <TEntity extends HassEntityState>({
   domain,
   supports,
   specs,
@@ -347,7 +347,7 @@ const FAVORITES_DIALOG_HANDLERS: Record<
 };
 
 export const getFavoritesDialogHandler = (
-  stateObj: HassEntity
+  stateObj: HassEntityState
 ): FavoritesDialogHandler | undefined => {
   const domain = computeStateDomain(stateObj);
 

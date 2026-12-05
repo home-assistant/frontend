@@ -1,9 +1,12 @@
-import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
+import type {
+  HassEntityStates,
+  HassEntityState,
+} from "home-assistant-js-websocket";
 import { beforeEach, describe, expect, it } from "vitest";
-import { getStates } from "../../../src/common/entity/get_states";
+import { getStates, orderStates } from "../../../src/common/entity/get_states";
 
 describe("getStates", () => {
-  let mockStates: HassEntities;
+  let mockStates: HassEntityStates;
 
   beforeEach(() => {
     mockStates = {
@@ -13,21 +16,21 @@ describe("getStates", () => {
         attributes: {
           friendly_name: "Home",
         },
-      } as HassEntity,
+      } as HassEntityState,
       "zone.work": {
         entity_id: "zone.work",
         state: "zoning",
         attributes: {
           friendly_name: "Work",
         },
-      } as HassEntity,
+      } as HassEntityState,
       "zone.office": {
         entity_id: "zone.office",
         state: "zoning",
         attributes: {
           friendly_name: "Office",
         },
-      } as HassEntity,
+      } as HassEntityState,
     };
   });
 
@@ -35,7 +38,7 @@ describe("getStates", () => {
     entity_id: string,
     state = "on",
     attributes: Record<string, any> = {}
-  ): HassEntity => ({
+  ): HassEntityState => ({
     entity_id,
     state,
     attributes,
@@ -583,7 +586,7 @@ describe("getStates", () => {
           entity_id: "zone.no_name",
           state: "zoning",
           attributes: {}, // No friendly_name
-        } as HassEntity,
+        } as HassEntityState,
       };
       const entity = createMockEntity("device_tracker.test");
       const result = getStates(statesWithoutFriendlyName, "en", entity);
@@ -601,5 +604,25 @@ describe("getStates", () => {
       );
       expect(result.length).toBe(7);
     });
+  });
+});
+
+describe("orderStates", () => {
+  it("should sort known climate modes and keep other states in place", () => {
+    const result = orderStates("climate", undefined, [
+      "unavailable",
+      "off",
+      "cool",
+      "custom",
+      "heat",
+    ]);
+
+    expect(result).toEqual(["unavailable", "heat", "cool", "custom", "off"]);
+  });
+
+  it("should keep states unchanged for a domain without a fixed order", () => {
+    const result = orderStates("light", undefined, ["on", "off"]);
+
+    expect(result).toEqual(["on", "off"]);
   });
 });

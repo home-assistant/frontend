@@ -1,30 +1,41 @@
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
-import type { SchemaUnion } from "../../../../components/ha-form/types";
 import type { LightEntity } from "../../../../data/light";
-import type { HomeAssistant, ValueChangedEvent } from "../../../../types";
+import type { ValueChangedEvent } from "../../../../types";
 import type {
   LightEffectCardFeatureConfig,
   LovelaceCardFeatureContext,
 } from "../../card-features/types";
 import type { LovelaceCardFeatureEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import {
   customizableListData,
-  customizableListSchema,
+  customizableStateListSchema,
   processCustomizableListValue,
 } from "./customizable-list-feature";
+
+const SCHEMA = customizableStateListSchema("effects", "effect");
 
 @customElement("hui-light-effect-card-feature-editor")
 export class HuiLightEffectCardFeatureEditor
   extends LitElement
   implements LovelaceCardFeatureEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property({ attribute: false }) public context?: LovelaceCardFeatureContext;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
+  private _stateObj?: LightEntity;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _config?: LightEffectCardFeatureConfig;
 
@@ -32,39 +43,34 @@ export class HuiLightEffectCardFeatureEditor
     this._config = config;
   }
 
-  private _schema = memoizeOne((stateObj: LightEntity | undefined) =>
-    customizableListSchema({
-      field: "effects",
-      options:
-        stateObj?.attributes.effect_list?.map((effect) => ({
-          value: effect,
-          label: this.hass!.formatEntityAttributeValue(
-            stateObj,
-            "effect",
-            effect
-          ),
-        })) ?? [],
-    })
+  private _formContext = memoizeOne((entityId: string | undefined) => ({
+    filter_entity: entityId,
+  }));
+
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(
+      localize,
+      "ui.panel.lovelace.editor.features.types.light-effect"
+    )
   );
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
-    const stateObj = this.context?.entity_id
-      ? (this.hass.states[this.context.entity_id] as LightEntity | undefined)
-      : undefined;
-
     const data = customizableListData(this._config, "effects");
-    const schema = this._schema(stateObj);
+
+    const translations = this._translations(this._localize);
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
-        .schema=${schema}
-        .computeLabel=${this._computeLabelCallback}
+        .schema=${SCHEMA}
+        .context=${this._formContext(this.context?.entity_id)}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -73,10 +79,7 @@ export class HuiLightEffectCardFeatureEditor
   private _valueChanged(
     ev: ValueChangedEvent<LightEffectCardFeatureConfig>
   ): void {
-    const stateObj = this.context?.entity_id
-      ? (this.hass!.states[this.context.entity_id] as LightEntity | undefined)
-      : undefined;
-    const defaults = stateObj?.attributes.effect_list ?? [];
+    const defaults = this._stateObj?.attributes.effect_list ?? [];
     const config = processCustomizableListValue<LightEffectCardFeatureConfig>(
       ev.detail.value,
       "effects",
@@ -84,13 +87,6 @@ export class HuiLightEffectCardFeatureEditor
     );
     fireEvent(this, "config-changed", { config });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) =>
-    this.hass!.localize(
-      `ui.panel.lovelace.editor.features.types.light-effect.${schema.name}`
-    );
 }
 
 declare global {

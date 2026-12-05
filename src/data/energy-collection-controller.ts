@@ -1,7 +1,7 @@
 import type {
   Connection,
   HassConfig,
-  HassEntities,
+  HassEntityStates,
   UnsubscribeFunc,
 } from "home-assistant-js-websocket";
 import type { ReactiveControllerHost } from "lit";
@@ -61,7 +61,7 @@ export class EnergyCollectionController extends ContextController {
   private _entities?: HomeAssistant["entities"];
 
   @consumeContext({ context: statesContext, subscribe: true })
-  private _states?: HassEntities;
+  private _states?: HassEntityStates;
 
   @consumeContext({
     context: internationalizationContext,

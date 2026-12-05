@@ -12,6 +12,7 @@ import {
   union,
 } from "superstruct";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
 import type { HaFormSchema } from "../../../../components/ha-form/types";
 import type { HomeAssistant } from "../../../../types";
@@ -22,6 +23,7 @@ import type {
   PowerSourcesGraphCardConfig,
 } from "../../cards/types";
 import type { LovelaceCardEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
 import {
   collectionKeyFromFormData,
@@ -141,12 +143,18 @@ export class HuiEnergyGraphCardEditor
 
     const data = collectionKeyToFormData(this._config);
 
+    const translations = this._translations(
+      this.hass.localize,
+      this._config.type
+    );
+
     return html` <ha-form
       .hass=${this.hass}
       .data=${data}
       .schema=${this._schema(this._config.type)}
-      .computeLabel=${this._computeLabelCallback}
-      .computeHelper=${this._computeHelperCallback}
+      .computeLabel=${translations.computeLabel}
+      .computeHelper=${translations.computeHelper}
+      .localizeValue=${translations.localizeValue}
       @value-changed=${this._valueChanged}
     ></ha-form>`;
   }
@@ -162,39 +170,15 @@ export class HuiEnergyGraphCardEditor
     )
   );
 
+  private _translations = memoizeOne((localize: LocalizeFunc, type: string) =>
+    editorTranslations(localize, `ui.panel.lovelace.editor.card.${type}`)
+  );
+
   private _valueChanged(ev: CustomEvent): void {
     fireEvent(this, "config-changed", {
       config: collectionKeyFromFormData(ev.detail.value),
     });
   }
-
-  private _computeHelperCallback = (schema) => {
-    switch (schema.name) {
-      case "collection_key":
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.generic.collection_key_description`
-        );
-      default:
-        return undefined;
-    }
-  };
-
-  private _computeLabelCallback = (schema) => {
-    switch (schema.name) {
-      case "link_dashboard":
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.energy-distribution.${schema.name}`
-        );
-      case "show_legend":
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.power-sources-graph.${schema.name}`
-        );
-      default:
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.generic.${schema.name}`
-        );
-    }
-  };
 }
 
 declare global {

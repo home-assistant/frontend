@@ -1,6 +1,6 @@
 ---
 name: ha-frontend-ux-readiness
-description: Home Assistant frontend UI/UX readiness routing for new cards, badges, screens, and interaction patterns. Use it with `ha-frontend-review` to decide whether frontend review is enough or further UI/UX input is needed. Skip it for PRs already carrying Needs UX and for fixes or technical details that preserve an established experience.
+description: Home Assistant frontend UI/UX readiness routing for new cards, badges, screens, and interaction patterns. Use it with `ha-frontend-review` to decide whether frontend review is enough or further UI/UX input is needed. Skip it for PRs already carrying Needs UX and for fixes or technical details that preserve an established experience. Also use it before building a new shared component, or a component change that its component record does not cover.
 ---
 
 # HA Frontend UI/UX Readiness
@@ -22,7 +22,23 @@ If the PR already carries the **Needs UX** label, reviewers have already decided
 3. Decide whether the evidence gathered during frontend review settles the direction.
    - Frontend maintainer guidance, explicit UI/UX approval, current guidance, an established pattern, or a task that settles the material visual and interaction choices can settle the direction.
    - Insufficient or conflicting evidence leaves the direction unresolved.
-4. Select exactly one route below and state which frontend-review evidence supports it.
+   - Component records are evidence. A record statement that covers the change settles the direction. `[open]`, a missing record, or a conflict with a statement or ruled out item leaves it unresolved.
+4. Select exactly one route below and state which evidence supports it.
+
+## Before Building
+
+When you use this skill while building instead of in review, skip the review evidence from `ha-frontend-review`. Use the component records, established patterns, and task requirements instead.
+
+For **UI/UX review recommended**, the proposed change is in the record as an `[open]` statement. Tell the contributor, and add this section to the PR description so a maintainer can add **Needs UX**:
+
+```markdown
+## UX review requested
+
+- Decision: <the open question, in one sentence>
+- Record: <record file and statement IDs>
+- Options: <the options considered, including one without a visible change if there is one>
+- Built: <what the PR already builds as a proposal, or "nothing yet">
+```
 
 ## Routes
 
@@ -32,6 +48,18 @@ If the PR already carries the **Needs UX** label, reviewers have already decided
 
 Frontend maintainer guidance, explicit UI/UX approval, established patterns, and task requirements inform the route. A task can settle requirements without settling the UI/UX. Recommend UI/UX review when important design choices remain unresolved.
 
+## New Shared Components
+
+When no existing component fits, recommend a design discussion before building. A new file that extends or wraps an existing component, such as a selector for a new data type, is not a new shared component.
+
+Draft the discussion for the contributor to post in the "Design system" category: https://github.com/OpenHomeFoundation/ux-design/discussions/new?category=design-system. Include:
+
+- the problem from the user's point of view
+- what already exists and why it doesn't fit
+- a proposal, marked as a proposal
+
+Don't post it yourself. Link the discussion in the PR description. Put the link to the discussion under the same **UX review requested** heading.
+
 ## Reporting
 
 Keep the result concise and use this structure:
@@ -40,5 +68,7 @@ Keep the result concise and use this structure:
 - **Established patterns:** relevant gallery specifications, production designs, and shared `ha-*` components for the next reviewer to compare
 - **Supporting evidence:** approval, guidance, established patterns, task requirements, direct instructions, or the evidence gap or conflict
 - **Next action:** the review action implied by the route
+
+For **UI/UX review recommended** or **UI/UX review required**: ask the author to add the **UX review requested** section if it's missing.
 
 Separate whether the UI/UX direction is settled from whether the implementation is correct.
