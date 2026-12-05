@@ -1,15 +1,18 @@
 import "@home-assistant/webawesome/dist/components/divider/divider";
 import { ResizeController } from "@lit-labs/observers/resize-controller";
-import { mdiChevronDown, mdiPlus, mdiRefresh } from "@mdi/js";
+import { mdiCalendarSync, mdiChevronDown, mdiPlus, mdiRefresh } from "@mdi/js";
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import memoizeOne from "memoize-one";
 import { arrayWith, arrayWithout } from "../../common/array/array-with";
+import { resolveTimeZone } from "../../common/datetime/resolve-time-zone";
 import { storage } from "../../common/decorators/storage";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
 import "../../components/ha-button";
 import "../../components/ha-dropdown";
+import type { HaDropdownSelectEvent } from "../../components/ha-dropdown";
 import "../../components/ha-dropdown-item";
 import type { HaDropdownItem } from "../../components/ha-dropdown-item";
 import "../../components/ha-icon-button";
@@ -21,7 +24,12 @@ import "../../components/item/ha-list-item-option";
 import type { HaListItemOption } from "../../components/item/ha-list-item-option";
 import "../../components/list/ha-list-selectable";
 import type { HaListSelectable } from "../../components/list/ha-list-selectable";
-import type { Calendar } from "../../data/calendar";
+import { AlternateDatesController } from "../../data/alternate-dates-controller";
+import type {
+  AlternateCalendar,
+  AlternateDateFormat,
+  Calendar,
+} from "../../data/calendar";
 import { getCalendars } from "../../data/calendar";
 import { CalendarEventsController } from "../../data/calendar-events-controller";
 import type { EntityRegistryEntry } from "../../data/entity/entity_registry";
@@ -52,6 +60,22 @@ class PanelCalendar extends SubscribeMixin(LitElement) {
     state: true,
   })
   private _deSelectedCalendars: string[] = [];
+
+  @state()
+  @storage({
+    key: "deSelectedAlternateCalendars",
+    state: true,
+  })
+  private _deSelectedAlternateCalendars: string[] = [];
+
+  @state()
+  @storage({
+    key: "alternateDateFormat",
+    state: true,
+  })
+  private _alternateDateFormat: AlternateDateFormat = "d/m";
+
+  private _alternateDates = new AlternateDatesController(this);
 
   private _start?: Date;
 
@@ -86,8 +110,10 @@ class PanelCalendar extends SubscribeMixin(LitElement) {
     this.mobile = ev.matches;
   };
 
-  public hassSubscribe(): UnsubscribeFunc[] {
+  public hassSubscribe(): (UnsubscribeFunc | Promise<UnsubscribeFunc>)[] {
+    this._alternateDates.setDeselected(this._deSelectedAlternateCalendars);
     return [
+      this._alternateDates.subscribe(this.hass),
       subscribeEntityRegistry(this.hass.connection!, (entities) => {
         this._entityRegistry = entities;
         // Refresh calendars when entity registry updates (includes color changes)
@@ -177,6 +203,7 @@ class PanelCalendar extends SubscribeMixin(LitElement) {
           .label=${this.hass.localize("ui.common.refresh")}
           @click=${this._handleRefresh}
         ></ha-icon-button>
+        ${this._renderAlternateCalendarMenu()}
         ${
           showPane
             ? html`<ha-list-selectable
@@ -235,10 +262,82 @@ class PanelCalendar extends SubscribeMixin(LitElement) {
           .initialView=${this.narrow ? "listWeek" : "dayGridMonth"}
           .hass=${this.hass}
           .error=${this._computeError(this._events.errorCalendars)}
+          .alternateDates=${this._alternateDates.dates}
+          .alternateDatesForDay=${this._alternateDates.datesForDay}
+          .alternateCalendarNames=${this._alternateCalendarNames(
+            this._alternateDates.calendars
+          )}
+          .alternateDateFormat=${this._alternateDateFormat}
           @view-changed=${this._handleViewChanged}
         ></ha-full-calendar>
       </ha-two-pane-top-app-bar-fixed>
     `;
+  }
+
+  private _renderAlternateCalendarMenu() {
+    const calendars = this._alternateDates.calendars;
+    if (!calendars.length) {
+      return nothing;
+    }
+    const enabled = this._alternateDates.enabledIds;
+    return html`<ha-dropdown
+      slot="actionItems"
+      @wa-select=${this._alternateCalendarMenuSelected}
+    >
+      <ha-icon-button
+        slot="trigger"
+        .path=${mdiCalendarSync}
+        .label=${this.hass.localize("ui.components.calendar.alternate_dates")}
+      ></ha-icon-button>
+      ${calendars.map(
+        (calendar) =>
+          html`<ha-dropdown-item
+            type="checkbox"
+            .value=${calendar.calendar_id}
+            .checked=${enabled.includes(calendar.calendar_id)}
+          >
+            ${calendar.name}
+          </ha-dropdown-item>`
+      )}
+      <wa-divider></wa-divider>
+      ${(["d/m", "d_month"] as const).map(
+        (format) =>
+          html`<ha-dropdown-item
+            .value=${format}
+            .selected=${this._alternateDateFormat === format}
+          >
+            ${this.hass.localize(
+              format === "d/m"
+                ? "ui.components.calendar.alternate_format_dm"
+                : "ui.components.calendar.alternate_format_dmonth"
+            )}
+          </ha-dropdown-item>`
+      )}
+    </ha-dropdown>`;
+  }
+
+  private _alternateCalendarNames = memoizeOne(
+    (calendars: AlternateCalendar[]): Record<string, string> =>
+      Object.fromEntries(
+        calendars.map((calendar) => [calendar.calendar_id, calendar.name])
+      )
+  );
+
+  // wa-select covers mouse and keyboard; click handlers miss Enter and Space
+  private _alternateCalendarMenuSelected(ev: HaDropdownSelectEvent): void {
+    const { item } = ev.detail;
+    if (item.type !== "checkbox") {
+      this._alternateDateFormat = item.value as AlternateDateFormat;
+      return;
+    }
+    // Keep the menu open to toggle several calendars
+    ev.preventDefault();
+    const id = item.value;
+    this._deSelectedAlternateCalendars =
+      this._alternateDates.enabledIds.includes(id)
+        ? arrayWith(this._deSelectedAlternateCalendars, id)
+        : arrayWithout(this._deSelectedAlternateCalendars, id);
+    this._alternateDates.setDeselected(this._deSelectedAlternateCalendars);
   }
 
   private get _selectedCalendars(): Calendar[] {
@@ -312,11 +411,17 @@ class PanelCalendar extends SubscribeMixin(LitElement) {
   ): Promise<void> {
     this._start = ev.detail.start;
     this._end = ev.detail.end;
+    this._alternateDates.setRange(
+      this._start,
+      this._end,
+      resolveTimeZone(this.hass.locale.time_zone, this.hass.config.time_zone)
+    );
     await this._events.unsubscribeAll();
     this._subscribeCalendarEvents(this._selectedCalendars);
   }
 
   private async _handleRefresh(): Promise<void> {
+    this._alternateDates.refresh();
     await this._events.unsubscribeAll();
     this._subscribeCalendarEvents(this._selectedCalendars);
   }
