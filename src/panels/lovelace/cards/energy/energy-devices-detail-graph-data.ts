@@ -404,7 +404,11 @@ export function generateEnergyDevicesDetailGraphData(
   const devices = isElectricity
     ? energyData.prefs.device_consumption
     : getWaterGasDevices(energyData.prefs, resource);
-  const unit = isElectricity ? UNIT : energyData.gasUnit;
+  const unit = isElectricity
+    ? UNIT
+    : resource === "water"
+      ? energyData.waterUnit
+      : energyData.gasUnit;
 
   const ctx: ProcessContext = {
     localize,
