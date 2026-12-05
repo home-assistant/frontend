@@ -1,22 +1,42 @@
 import type { ContextType } from "@lit/context";
 import { mdiDragHorizontalVariant, mdiPlus } from "@mdi/js";
-import type { HassEntityState } from "home-assistant-js-websocket";
+import type {
+  HassEntityState,
+  HassEntityStates,
+} from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { repeat } from "lit/directives/repeat";
 import memoizeOne from "memoize-one";
+import { is } from "superstruct";
 import { ensureArray } from "../../common/array/ensure-array";
 import { consume } from "../../common/decorators/consume";
 import {
   consumeEntityState,
   consumeLocalize,
+  preserveUnchangedEntityStatesRecord,
 } from "../../common/decorators/consume-context-entry";
 import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
+import type { HASSDomCurrentTargetEvent } from "../../common/dom/fire_event";
 import { computeDomain } from "../../common/entity/compute_domain";
 import { getEntityContext } from "../../common/entity/context/get_entity_context";
 import type { LocalizeFunc } from "../../common/translations/localize";
-import { formattersContext, registriesContext } from "../../data/context";
+import {
+  formattersContext,
+  registriesContext,
+  statesContext,
+} from "../../data/context";
+import type {
+  StateContent,
+  StateContentItem,
+} from "../../data/lovelace/state-content";
+import {
+  getStateContentEntities,
+  stateContentStruct,
+} from "../../data/lovelace/state-content";
+import { showFormDialog } from "../../dialogs/form/show-form-dialog";
+import type { HaFormSchema } from "../ha-form/types";
 import {
   STATE_DISPLAY_SPECIAL_CONTENT,
   STATE_DISPLAY_SPECIAL_CONTENT_DOMAINS,
@@ -91,6 +111,8 @@ const HIDDEN_ATTRIBUTES = [
 type FormatEntityAttributeName =
   HomeAssistantFormatters["formatEntityAttributeName"];
 
+const ADD_ENTITY_ID = "___ADD_ENTITY___";
+
 @customElement("ha-entity-state-content-picker")
 export class HaStateContentPicker extends LitElement {
   @property({ attribute: false }) public entityId?: string;
@@ -108,9 +130,12 @@ export class HaStateContentPicker extends LitElement {
   @property({ type: Boolean, attribute: "allow-context" }) public allowContext =
     false;
 
+  @property({ type: Boolean, attribute: "allow-entity" }) public allowEntity =
+    false;
+
   @property() public label?: string;
 
-  @property() public value?: string[] | string;
+  @property() public value?: StateContent;
 
   @property() public helper?: string;
 
@@ -130,6 +155,29 @@ export class HaStateContentPicker extends LitElement {
     transformer: (formatters) => formatters?.formatEntityAttributeName,
   })
   private _formatEntityAttributeName!: FormatEntityAttributeName;
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  @transform<
+    HomeAssistantFormatters,
+    HomeAssistantFormatters["formatEntityName"]
+  >({
+    transformer: (formatters) => formatters?.formatEntityName,
+  })
+  private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  @transform<HassEntityStates, HassEntityStates>({
+    transformer: function (this: HaStateContentPicker, states) {
+      return preserveUnchangedEntityStatesRecord(
+        this._contentStates,
+        getStateContentEntities(this.value, states)
+      );
+    },
+    watch: ["value"],
+  })
+  private _contentStates?: HassEntityStates;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
@@ -303,7 +351,7 @@ export class HaStateContentPicker extends LitElement {
               ${repeat(
                 this._value,
                 (item) => item,
-                (item: string, idx) => {
+                (item: StateContentItem, idx) => {
                   const label = this._getItemLabel(item);
                   const isValid = !!label;
                   return html`
@@ -311,7 +359,7 @@ export class HaStateContentPicker extends LitElement {
                       data-idx=${idx}
                       @remove=${this._removeItem}
                       @click=${this._editItem}
-                      .label=${label || item}
+                      .label=${label || (typeof item === "string" ? item : item.entity)}
                       .selected=${!this.disabled}
                       .disabled=${this.disabled}
                       class=${!isValid ? "invalid" : ""}
@@ -361,12 +409,14 @@ export class HaStateContentPicker extends LitElement {
     await this._picker?.open();
   }
 
-  private async _editItem(ev: Event) {
+  private async _editItem(ev: HASSDomCurrentTargetEvent<HTMLElement>) {
     ev.stopPropagation();
-    const idx = parseInt(
-      (ev.currentTarget as HTMLElement).dataset.idx || "",
-      10
-    );
+    const idx = parseInt(ev.currentTarget.dataset.idx || "", 10);
+    if (typeof this._value[idx] !== "string") {
+      this._editIndex = undefined;
+      await this._editEntityContent(idx);
+      return;
+    }
     this._editIndex = idx;
     await this.updateComplete;
     await this._picker?.open();
@@ -376,23 +426,36 @@ export class HaStateContentPicker extends LitElement {
     return !this.value ? [] : ensureArray(this.value);
   }
 
-  private _getItemLabel(value: string): string | undefined {
+  private _getItemLabel(value: StateContentItem): string | undefined {
+    if (typeof value !== "string") {
+      const stateObj = this._contentStates?.[value.entity];
+      const name = stateObj ? this._formatEntityName(stateObj) : value.entity;
+      const content = value.attribute
+        ? stateObj
+          ? this._formatEntityAttributeName(stateObj, value.attribute)
+          : value.attribute
+        : this._localize("ui.components.state-content-picker.state");
+      return `${name} · ${content}`;
+    }
     return this._items().find((item) => item.id === value)?.primary;
   }
 
-  private _toValue = memoizeOne((value: string[]): typeof this.value => {
-    if (value.length === 0) {
-      return undefined;
+  private _toValue = memoizeOne(
+    (value: StateContentItem[]): typeof this.value => {
+      if (value.length === 0) {
+        return undefined;
+      }
+      if (value.length === 1) {
+        return value[0];
+      }
+      return value;
     }
-    if (value.length === 1) {
-      return value[0];
-    }
-    return value;
-  });
+  );
 
   private _getPickerValue(): string | undefined {
     if (this._editIndex != null) {
-      return this._value[this._editIndex];
+      const value = this._value[this._editIndex];
+      return typeof value === "string" ? value : undefined;
     }
     return undefined;
   }
@@ -425,7 +488,10 @@ export class HaStateContentPicker extends LitElement {
     );
 
     // When editing an existing custom value, include it in the base items
-    if (currentValue && !items.find((item) => item.id === currentValue)) {
+    if (
+      typeof currentValue === "string" &&
+      !items.find((item) => item.id === currentValue)
+    ) {
       filteredItems.push(this._customValueOption(currentValue, this._localize));
     }
 
@@ -436,15 +502,28 @@ export class HaStateContentPicker extends LitElement {
     searchString?: string
   ): PickerComboBoxItem[] => {
     const items = this._items();
+    const additionalItems: PickerComboBoxItem[] = [];
 
     // If the search string does not match with the id of any of the items,
     // offer to add it as a custom attribute
     const existingItem = items.find((item) => item.id === searchString);
     if (searchString && !existingItem) {
-      return [this._customValueOption(searchString, this._localize)];
+      additionalItems.push(
+        this._customValueOption(searchString, this._localize)
+      );
     }
 
-    return [];
+    if (this.allowEntity && this._editIndex == null) {
+      additionalItems.push({
+        id: ADD_ENTITY_ID,
+        primary: this._localize(
+          "ui.components.entity.entity-state-content-picker.add_entity"
+        ),
+        icon_path: mdiPlus,
+      });
+    }
+
+    return additionalItems;
   };
 
   private _searchFn = (
@@ -486,6 +565,15 @@ export class HaStateContentPicker extends LitElement {
       return;
     }
 
+    if (this._picker) {
+      this._picker.value = undefined;
+    }
+
+    if (this.allowEntity && value === ADD_ENTITY_ID) {
+      this._editEntityContent();
+      return;
+    }
+
     const newValue = [...this._value];
 
     if (this._editIndex != null) {
@@ -496,18 +584,57 @@ export class HaStateContentPicker extends LitElement {
     }
 
     this._setValue(newValue);
-
-    if (this._picker) {
-      this._picker.value = undefined;
-    }
   }
 
-  private _setValue(value: string[]) {
+  private _setValue(value: StateContentItem[]) {
     const newValue = this._toValue(value);
     this.value = newValue;
     fireEvent(this, "value-changed", {
       value: newValue,
     });
+  }
+
+  private async _editEntityContent(index?: number): Promise<void> {
+    if (this.disabled) return;
+    const item = index === undefined ? undefined : this._value[index];
+    const schema: HaFormSchema[] = [
+      { name: "entity", required: true, selector: { entity: {} } },
+      {
+        name: "attribute",
+        selector: { attribute: {} },
+        context: { filter_entity: "entity" },
+      },
+    ];
+    const result = await showFormDialog(this, {
+      title: this._localize(
+        index === undefined
+          ? "ui.components.entity.entity-state-content-picker.add_entity"
+          : "ui.common.edit"
+      ),
+      schema,
+      data: typeof item === "object" ? { ...item } : {},
+      computeLabel: (field: HaFormSchema) =>
+        this._localize(`ui.panel.lovelace.editor.card.generic.${field.name}`),
+      computeHelper: (field: HaFormSchema) =>
+        field.name === "attribute"
+          ? this._localize(
+              "ui.components.entity.entity-state-content-picker.attribute_helper"
+            )
+          : undefined,
+      submitText: this._localize(
+        index === undefined ? "ui.common.add" : "ui.common.save"
+      ),
+    });
+    if (result === null || this.disabled) return;
+    const content = {
+      entity: result.entity,
+      ...(result.attribute ? { attribute: result.attribute } : {}),
+    };
+    if (!is(content, stateContentStruct)) return;
+    const value = [...this._value];
+    if (index === undefined) value.push(content);
+    else value[index] = content;
+    this._setValue(value);
   }
 
   static styles = css`

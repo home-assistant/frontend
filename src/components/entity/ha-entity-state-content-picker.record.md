@@ -52,6 +52,7 @@ Built on `LitElement`. Picks an ordered list of things to show for an entity's s
 - `function.1` Picks one or more items: state, last changed, last updated, special content for the entity's domain and the entity's attributes.
 - `function.2` Name and context items, such as device, area and floor name, are only offered when the caller allows them.
 - `function.3` A search that matches no item can be added as a custom attribute.
+- `function.4` `[open]` When enabled by the caller, the existing Add picker offers an Add entity action alongside the main entity's content options. The action opens the existing form dialog to select an entity and an optional attribute. Leaving the attribute empty selects the entity state.
 
 **Variants**
 
@@ -68,6 +69,7 @@ Built on `LitElement`. Picks an ordered list of things to show for an entity's s
 - `behaviour.2` Items already picked are left out of the list.
 - `behaviour.3` Chips can be dragged to reorder them.
 - `behaviour.4` Technical attributes, such as icons, limits and supported features, are left out of the list.
+- `behaviour.5` `[open]` External entity chips show the entity name and selected content. They can be edited in the form dialog, removed, and reordered together with the existing content chips.
 
 **Content** `[review]`
 

@@ -895,6 +895,8 @@
           "add_custom_state": "Add custom state"
         },
         "entity-state-content-picker": {
+          "add_entity": "Add entity",
+          "attribute_helper": "Leave empty to show the entity state.",
           "add": "Add",
           "custom_attribute": "Custom attribute"
         },

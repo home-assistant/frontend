@@ -1,12 +1,17 @@
 import memoizeOne from "memoize-one";
 import type { ContextType } from "@lit/context";
-import type { HassEntityState } from "home-assistant-js-websocket";
+import type {
+  HassEntityState,
+  HassEntityStates,
+} from "home-assistant-js-websocket";
 import type { TemplateResult } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { join } from "lit/directives/join";
 import { ensureArray } from "../common/array/ensure-array";
 import { consume } from "../common/decorators/consume";
+import { preserveUnchangedEntityStatesRecord } from "../common/decorators/consume-context-entry";
+import { transform } from "../common/decorators/transform";
 import type { EntityNameType } from "../common/entity/compute_entity_name_display";
 import { computeStateDomain } from "../common/entity/compute_state_domain";
 import {
@@ -17,7 +22,13 @@ import { UNAVAILABLE, UNKNOWN } from "../data/entity/entity";
 import {
   formattersContext,
   internationalizationContext,
+  statesContext,
 } from "../data/context";
+import type { StateContent } from "../data/lovelace/state-content";
+import {
+  getStateContentEntities,
+  resolveStateContent,
+} from "../data/lovelace/state-content";
 import {
   SENSOR_TIMESTAMP_DEVICE_CLASSES,
   SENSOR_DEVICE_CLASS_UPTIME,
@@ -53,8 +64,6 @@ export const HIDDEN_ZERO_ATTRIBUTES_DOMAINS: Record<string, string[]> = {
   fan: ["percentage"],
   light: ["brightness"],
 };
-
-type StateContent = string | string[];
 
 export const DEFAULT_STATE_CONTENT_DOMAINS: Record<string, StateContent> = {
   climate: ["state", "current_temperature"],
@@ -109,10 +118,29 @@ const findTimestampDomainContent = (
 export const stateContentHasTimestamp = (
   entityId?: string,
   stateObj?: HassEntityState,
-  content?: StateContent
+  content?: StateContent,
+  states?: HassEntityStates
 ): boolean => {
   const contentArray = ensureArray(content);
-  if (content && contentArray.some((c) => TIMESTAMP_CONTENTS.includes(c))) {
+  if (
+    contentArray?.some(
+      (item) =>
+        typeof item !== "string" &&
+        stateContentHasTimestamp(
+          item.entity,
+          states?.[item.entity],
+          item.attribute ?? "state"
+        )
+    )
+  ) {
+    return true;
+  }
+  if (
+    content &&
+    contentArray.some(
+      (c) => typeof c === "string" && TIMESTAMP_CONTENTS.includes(c)
+    )
+  ) {
     return true;
   }
   if (!entityId) {
@@ -134,7 +162,9 @@ export const stateContentHasTimestamp = (
   return (
     !!content &&
     contentArray.some(
-      (c) => findTimestampDomainContent(domain, c) !== undefined
+      (c) =>
+        typeof c === "string" &&
+        findTimestampDomainContent(domain, c) !== undefined
     )
   );
 };
@@ -147,7 +177,7 @@ class StateDisplay extends LitElement {
 
   @property({ attribute: false }) public name?: string;
 
-  @property({ attribute: false }) public timeFormat?: string;
+  @property({ attribute: false }) public timeFormat?: TimestampRenderingFormat;
 
   @property({ type: Boolean, attribute: "timestamp-tooltip" })
   public timestampTooltip = false;
@@ -162,6 +192,19 @@ class StateDisplay extends LitElement {
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n?: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  @transform<HassEntityStates, HassEntityStates>({
+    transformer: function (this: StateDisplay, states) {
+      return preserveUnchangedEntityStatesRecord(
+        this._contentStates,
+        getStateContentEntities(this.content, states)
+      );
+    },
+    watch: ["content"],
+  })
+  private _contentStates?: HassEntityStates;
 
   protected createRenderRoot() {
     return this;
@@ -190,9 +233,9 @@ class StateDisplay extends LitElement {
   private _computeContent(
     content: string,
     formatters: HomeAssistantFormatters,
-    i18n: HomeAssistantInternationalization
+    i18n: HomeAssistantInternationalization,
+    stateObj: HassEntityState
   ): TemplateResult<1> | string | undefined {
-    const stateObj = this.stateObj;
     const domain = computeStateDomain(stateObj);
 
     if (content === "state") {
@@ -203,7 +246,7 @@ class StateDisplay extends LitElement {
       }
       if (
         (SENSOR_TIMESTAMP_DEVICE_CLASSES.includes(
-          this.stateObj.attributes.device_class
+          stateObj.attributes.device_class
         ) ||
           TIMESTAMP_STATE_DOMAINS.has(domain)) &&
         !noValue
@@ -213,8 +256,7 @@ class StateDisplay extends LitElement {
             .ts=${new Date(stateObj.state)}
             .format=${
               this.timeFormat ||
-              (this.stateObj.attributes.device_class ===
-              SENSOR_DEVICE_CLASS_UPTIME
+              (stateObj.attributes.device_class === SENSOR_DEVICE_CLASS_UPTIME
                 ? "total"
                 : "relative")
             }
@@ -225,7 +267,7 @@ class StateDisplay extends LitElement {
 
       return formatters.formatEntityState(stateObj);
     }
-    if (content === "name" && this.name) {
+    if (content === "name" && stateObj === this.stateObj && this.name) {
       return html`${this.name}`;
     }
     if (content === "entity-id") {
@@ -312,7 +354,27 @@ class StateDisplay extends LitElement {
     const contents = ensureArray(this._content);
 
     const values = contents
-      .map((content) => this._computeContent(content, formatters, i18n))
+      .map((item) => {
+        const resolved = resolveStateContent(
+          item,
+          stateObj,
+          this._contentStates
+        );
+        if (!resolved.stateObj) {
+          return this.dashUnavailable
+            ? "—"
+            : i18n.localize("state.default.unavailable");
+        }
+        const value = this._computeContent(
+          resolved.content,
+          formatters,
+          i18n,
+          resolved.stateObj
+        );
+        return typeof item === "string"
+          ? value
+          : (value ?? formatters.formatEntityState(resolved.stateObj));
+      })
       .filter(Boolean);
 
     if (!values.length) {

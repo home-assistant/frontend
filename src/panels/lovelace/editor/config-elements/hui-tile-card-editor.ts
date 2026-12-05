@@ -12,7 +12,6 @@ import {
   object,
   optional,
   string,
-  union,
 } from "superstruct";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../common/dom/fire_event";
@@ -44,6 +43,7 @@ import { getSupportedFeaturesType } from "./hui-card-features-editor";
 import { tileInteractionsSchema } from "./interactions-schema";
 import { stateContentHasTimestamp } from "../../../../state-display/state-display";
 import { timeFormatConfigStruct } from "../../components/types";
+import { stateContentStruct } from "../../../../data/lovelace/state-content";
 
 const cardConfigStruct = assign(
   baseLovelaceCardConfig,
@@ -54,7 +54,7 @@ const cardConfigStruct = assign(
     color: optional(string()),
     show_entity_picture: optional(boolean()),
     hide_state: optional(boolean()),
-    state_content: optional(union([string(), array(string())])),
+    state_content: optional(stateContentStruct),
     vertical: optional(boolean()),
     tap_action: optional(actionConfigStruct),
     hold_action: optional(actionConfigStruct),
@@ -145,7 +145,8 @@ export class HuiTileCardEditor
       stateContentHasTimestamp(
         entityId,
         this.hass.states[entityId],
-        this._config.state_content
+        this._config.state_content,
+        this.hass.states
       );
 
     const schema = this._schema(entityId, showTimeFormat);

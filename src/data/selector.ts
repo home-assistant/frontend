@@ -702,6 +702,7 @@ export interface UiStateContentSelector {
     entity_id?: string;
     allow_name?: boolean;
     allow_context?: boolean;
+    allow_entity?: boolean;
   } | null;
 }
 
