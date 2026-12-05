@@ -325,6 +325,12 @@ class HuiWeatherForecastCard extends LitElement implements LovelaceCard {
     const showInlineDayLabel = compactForecast && dayNight;
     const showDayHeader = !compactForecast && dayNight;
     const todayKey = this._dayKeyFromDate(new Date());
+    // A daily forecast that starts today already shows today's high and low
+    // in its first slot, so the header only shows them otherwise.
+    const showDefaultSecondaryInfo =
+      forecastData?.type !== "daily" ||
+      forecast === undefined ||
+      this._dayKeyFromDate(new Date(forecast[0].datetime)) !== todayKey;
 
     const weatherStateIcon = getWeatherStateIcon(stateObj.state, this);
     const name = this._formatters.formatEntityName(stateObj, this._config.name);
@@ -461,13 +467,15 @@ class HuiWeatherForecastCard extends LitElement implements LovelaceCard {
                                       `
                                 }
                               `
-                            : getSecondaryWeatherAttribute(
-                                this._formatters.formatEntityAttributeValue,
-                                this._i18n.localize,
-                                stateObj,
-                                forecast!,
-                                temperatureFractionDigits
-                              )
+                            : showDefaultSecondaryInfo
+                              ? getSecondaryWeatherAttribute(
+                                  this._formatters.formatEntityAttributeValue,
+                                  this._i18n.localize,
+                                  stateObj,
+                                  forecast!,
+                                  temperatureFractionDigits
+                                )
+                              : nothing
                         }
                       </div>
                     </div>
