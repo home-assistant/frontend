@@ -17,17 +17,27 @@ import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import { storage } from "../../common/decorators/storage";
 import { deepActiveElement } from "../../common/dom/deep-active-element";
 import { fireEvent, type HASSDomEvent } from "../../common/dom/fire_event";
+import {
+  cancelEnteringFullscreen,
+  isEnteringFullscreen,
+  startEnteringFullscreen,
+} from "../../common/dom/entering-fullscreen";
 import { ctrlOrCmdLabel } from "../../common/keyboard/ctrl-or-cmd";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import { nextRender } from "../../common/util/render-status";
 import type { CameraCapabilities, CameraEntity } from "../../data/camera";
 import type { CameraStreamStatus } from "../../data/camera-streams";
-import { showCameraStreamInfoDialog } from "../../dialogs/camera/show-dialog-camera-stream-info";
+import { isExternal } from "../../data/external";
+import {
+  showCameraStreamInfoDialog,
+  type CameraStreamInfo,
+} from "../../dialogs/camera/show-dialog-camera-stream-info";
 import "../ha-camera-stream";
 import type { HaCameraStream } from "../ha-camera-stream";
 import "../ha-icon-button";
 import "../ha-spinner";
 import "../ha-svg-icon";
+import "./ha-camera-placeholder";
 import "./ha-camera-stream-badge";
 import {
   fitPicture,
@@ -97,12 +107,17 @@ export class HaCameraPlayer extends LitElement {
   @property({ type: Boolean, attribute: "keep-awake" })
   public keepAwake = false;
 
+  /** Fills the height it is given, with the picture in the middle. */
+  @property({ type: Boolean, reflect: true }) public fill = false;
+
   @state() private _status: CameraStreamStatus = {
     connecting: true,
     hasAudio: false,
   };
 
   @state() private _capabilities?: CameraCapabilities;
+
+  private _streamInfoCallbacks = new Set<(info: CameraStreamInfo) => void>();
 
   @state() private _video?: HTMLVideoElement;
 
@@ -133,6 +148,10 @@ export class HaCameraPlayer extends LitElement {
   // full screen player
   @state() private _paused = false;
 
+  // Playing when its button entered full screen, so a pause meanwhile is the
+  // companion app's
+  private _playingBeforeFullscreen = false;
+
   @query("ha-camera-stream") private _stream?: HaCameraStream;
 
   @query(".player") private _player?: HTMLElement;
@@ -158,6 +177,16 @@ export class HaCameraPlayer extends LitElement {
   });
 
   private _controlsTimeout?: number;
+
+  // A pointer type or "keyboard", as hover sticks after a tap on touch
+  // screens and focus moved by a script can look like keyboard focus
+  private _lastInput?: string;
+
+  // Captured, as dialogs stop the propagation of their key presses
+  private _inputChanged = (ev: KeyboardEvent | PointerEvent) => {
+    this._lastInput =
+      ev.type === "keydown" ? "keyboard" : (ev as PointerEvent).pointerType;
+  };
 
   private _wheelHintTimeout?: number;
 
@@ -186,7 +215,7 @@ export class HaCameraPlayer extends LitElement {
 
   public connectedCallback() {
     super.connectedCallback();
-    document.addEventListener("visibilitychange", this._requestWakeLock);
+    document.addEventListener("visibilitychange", this._visibilityChanged);
     // The first update requests it, once keep-awake is set
     if (this.hasUpdated) {
       this._requestWakeLock();
@@ -196,19 +225,28 @@ export class HaCameraPlayer extends LitElement {
       "webkitfullscreenchange",
       this._fullscreenChanged
     );
+    const inputOptions = { capture: true, passive: true };
+    document.addEventListener("keydown", this._inputChanged, inputOptions);
+    document.addEventListener("pointerdown", this._inputChanged, inputOptions);
+    if (this._controlsVisible) {
+      this._scheduleHideControls();
+    }
   }
 
   public disconnectedCallback() {
     super.disconnectedCallback();
-    document.removeEventListener("visibilitychange", this._requestWakeLock);
+    document.removeEventListener("visibilitychange", this._visibilityChanged);
     this._releaseWakeLock();
     document.removeEventListener("fullscreenchange", this._fullscreenChanged);
     document.removeEventListener(
       "webkitfullscreenchange",
       this._fullscreenChanged
     );
+    document.removeEventListener("keydown", this._inputChanged, true);
+    document.removeEventListener("pointerdown", this._inputChanged, true);
     clearTimeout(this._controlsTimeout);
     clearTimeout(this._wheelHintTimeout);
+    this._streamInfoCallbacks.clear();
     this._unbindVideo(this._video);
     this._video = undefined;
     this._pointers.clear();
@@ -248,6 +286,10 @@ export class HaCameraPlayer extends LitElement {
       this._unbindVideo(changedProps.get("_video") as HTMLVideoElement);
       this._bindVideo(this._video);
     }
+    if (changedProps.has("_status") || changedProps.has("_capabilities")) {
+      const info = this._streamInfo();
+      this._streamInfoCallbacks.forEach((callback) => callback(info));
+    }
   }
 
   protected render() {
@@ -259,11 +301,12 @@ export class HaCameraPlayer extends LitElement {
     // controls and zoom of this one can't reach, so it shows just the stream
     const inApp = Boolean(status.inApp);
     const zoomed = !inApp && isZoomed(this._zoom);
-    // Stays while the connection changes, so the user sees what happens
+    // Stays while not live, so the user sees what happens
     const badgeVisible =
       this._controlsVisible ||
       status.connecting ||
-      status.upgrading !== undefined;
+      Boolean(status.unavailable) ||
+      Boolean(status.disconnected);
 
     return html`
       <div
@@ -284,9 +327,10 @@ export class HaCameraPlayer extends LitElement {
             gesture: this._gesture,
           })}
           style=${styleMap({
-            aspectRatio: this._fullscreen
-              ? undefined
-              : String(this._aspectRatio()),
+            aspectRatio:
+              this._fullscreen || this.fill
+                ? undefined
+                : String(this._aspectRatio()),
           })}
           @pointerdown=${this._pointerDown}
           @pointerup=${this._pointerUp}
@@ -303,6 +347,9 @@ export class HaCameraPlayer extends LitElement {
             mjpeg-video
             measure-poster
             style=${styleMap({
+              "--picture-aspect-ratio": this.fill
+                ? String(this._aspectRatio())
+                : undefined,
               transform: zoomed
                 ? `translate(${this._zoom.x}px, ${this._zoom.y}px) scale(${this._zoom.scale})`
                 : undefined,
@@ -312,6 +359,11 @@ export class HaCameraPlayer extends LitElement {
             @camera-capabilities-changed=${this._capabilitiesChanged}
             @camera-poster-size-changed=${this._posterSizeChanged}
           ></ha-camera-stream>
+          ${
+            status.unavailable
+              ? html`<ha-camera-placeholder></ha-camera-placeholder>`
+              : nothing
+          }
         </div>
         ${inApp ? nothing : this._renderControls(status, zoomed, badgeVisible)}
       </div>
@@ -325,7 +377,10 @@ export class HaCameraPlayer extends LitElement {
   ) {
     return html`
       ${
-        this._paused && !status.connecting
+        this._paused &&
+        !status.connecting &&
+        !status.unavailable &&
+        !status.disconnected
           ? html`<ha-icon-button
               class="control pinned play"
               .label=${this._localize("ui.components.camera-player.play")}
@@ -458,6 +513,11 @@ export class HaCameraPlayer extends LitElement {
     </div>`;
   }
 
+  private _visibilityChanged = () => {
+    this._requestWakeLock();
+    this._resumeAfterEnteringFullscreen();
+  };
+
   /**
    * Browsers release the lock when the page is hidden, so it is requested
    * again whenever the page shows.
@@ -506,9 +566,10 @@ export class HaCameraPlayer extends LitElement {
     this._controlsTimeout = window.setTimeout(() => {
       this._controlsTimeout = undefined;
       if (
-        this._overlay?.querySelector(
-          ".control:hover, ha-camera-stream-badge:hover"
-        ) ||
+        (this._lastInput === "mouse" &&
+          this._overlay?.querySelector(
+            ".control:hover, ha-camera-stream-badge:hover"
+          )) ||
         this._hasKeyboardFocus()
       ) {
         this._scheduleHideControls();
@@ -520,6 +581,7 @@ export class HaCameraPlayer extends LitElement {
 
   private _hasKeyboardFocus(): boolean {
     return Boolean(
+      this._lastInput === "keyboard" &&
       this.shadowRoot &&
       deepActiveElement(this.shadowRoot)?.matches(":focus-visible")
     );
@@ -536,15 +598,21 @@ export class HaCameraPlayer extends LitElement {
   ) {
     const oldStatus = this._status;
     this._status = ev.detail;
-    if (ev.detail.inApp) {
+    if (ev.detail.inApp || ev.detail.unavailable) {
       this._zoom = ZOOM_PAN_IDENTITY;
+    }
+    if (
+      oldStatus.connecting !== ev.detail.connecting ||
+      oldStatus.unavailable !== ev.detail.unavailable ||
+      oldStatus.disconnected !== ev.detail.disconnected
+    ) {
+      // Shows the new state for a moment
+      this._showControls();
     }
     if (
       oldStatus.connecting !== ev.detail.connecting ||
       oldStatus.type !== ev.detail.type
     ) {
-      // Shows the new connection for a moment
-      this._showControls();
       this._updateVideo();
     }
   }
@@ -579,10 +647,26 @@ export class HaCameraPlayer extends LitElement {
     this._posterSize = ev.detail.size;
   }
 
-  private _showStreamInfo() {
-    showCameraStreamInfoDialog(this, {
+  private _streamInfo(): CameraStreamInfo {
+    return {
       status: this._status,
       supportedTypes: this._capabilities?.frontend_stream_types,
+    };
+  }
+
+  private _subscribeStreamInfo = (
+    callback: (info: CameraStreamInfo) => void
+  ) => {
+    this._streamInfoCallbacks.add(callback);
+    callback(this._streamInfo());
+    return () => {
+      this._streamInfoCallbacks.delete(callback);
+    };
+  };
+
+  private _showStreamInfo() {
+    showCameraStreamInfoDialog(this, {
+      subscribe: this._subscribeStreamInfo,
     });
   }
 
@@ -671,6 +755,7 @@ export class HaCameraPlayer extends LitElement {
     this._paused = Boolean(
       video?.paused && (video.srcObject || video.currentSrc)
     );
+    this._resumeAfterEnteringFullscreen();
   };
 
   private _toggleMute() {
@@ -722,15 +807,26 @@ export class HaCameraPlayer extends LitElement {
       ("webkitFullscreenElement" in document
         ? (document.webkitFullscreenElement as Element | null)
         : null);
-    const fullscreen = Boolean(
+    this._fullscreen = Boolean(
       this._player && fullscreenElement === this._player
     );
-    if (fullscreen !== this._fullscreen) {
-      this._fullscreen = fullscreen;
-      // The size changes, so the zoomed in area would be off
-      this._zoom = ZOOM_PAN_IDENTITY;
-    }
+    this._resumeAfterEnteringFullscreen();
   };
+
+  // The companion apps pause the video while entering full screen
+  private _resumeAfterEnteringFullscreen() {
+    if (
+      isExternal &&
+      this._playingBeforeFullscreen &&
+      this._paused &&
+      document.visibilityState === "visible" &&
+      isEnteringFullscreen()
+    ) {
+      // Only once, so a pause in the iPhone's own full screen controls stays
+      this._playingBeforeFullscreen = false;
+      this._ensurePlaying();
+    }
+  }
 
   private async _toggleFullscreen() {
     const player = this._player;
@@ -746,6 +842,10 @@ export class HaCameraPlayer extends LitElement {
         }
         return;
       }
+      this._playingBeforeFullscreen = Boolean(
+        this._video && !this._video.paused
+      );
+      startEnteringFullscreen();
       if (player.requestFullscreen) {
         await player.requestFullscreen();
       } else if ("webkitRequestFullscreen" in player) {
@@ -759,6 +859,7 @@ export class HaCameraPlayer extends LitElement {
       }
     } catch (_err: unknown) {
       // Denied by the browser
+      cancelEnteringFullscreen();
     }
   }
 
@@ -813,12 +914,17 @@ export class HaCameraPlayer extends LitElement {
     this._zoom = refitZoomPan(this._zoom, oldViewport, viewport);
   };
 
+  // The app's own player and a camera without picture can't be zoomed
+  private _canZoom(): boolean {
+    return !this._status.inApp && !this._status.unavailable;
+  }
+
   private _resetZoom() {
     this._zoom = ZOOM_PAN_IDENTITY;
   }
 
   private _wheel(ev: WheelEvent) {
-    if (!this._viewport || this._status.inApp) {
+    if (!this._viewport || !this._canZoom()) {
       return;
     }
     // A pinch on a touchpad scrolls with ctrl held
@@ -862,7 +968,7 @@ export class HaCameraPlayer extends LitElement {
   }
 
   private _doubleClick(ev: MouseEvent) {
-    if (!this._viewport || this._status.inApp) {
+    if (!this._viewport || !this._canZoom()) {
       return;
     }
     if (isZoomed(this._zoom)) {
@@ -902,10 +1008,15 @@ export class HaCameraPlayer extends LitElement {
 
   private _pointerMove(ev: PointerEvent) {
     if (ev.pointerType === "mouse" && !this._pointers.size) {
+      // A click changes it, so the control focused with the keyboard stays
+      if (!this._hasKeyboardFocus()) {
+        this._lastInput = "mouse";
+      }
       this._showControls();
     }
     const pointer = this._pointers.get(ev.pointerId);
-    if (!pointer || !this._viewport) {
+    // Taps still toggle the controls when the picture can't be zoomed
+    if (!pointer || !this._viewport || !this._canZoom()) {
       return;
     }
     const { rect, viewport } = this._measureViewport();
@@ -1030,6 +1141,50 @@ export class HaCameraPlayer extends LitElement {
       cursor: none;
     }
 
+    :host([fill]) {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+    }
+
+    :host([fill]) .player {
+      position: absolute;
+      inset: 0;
+    }
+
+    /* The picture reaches the edges of the edge to edge sheet it fills, the
+       controls keep clear of a notch, a status bar or the home indicator */
+    :host([fill]) .player:not(.fullscreen) .overlay {
+      padding-left: calc(var(--ha-space-2) + var(--safe-area-inset-left, 0px));
+      padding-right: calc(
+        var(--ha-space-2) + var(--safe-area-inset-right, 0px)
+      );
+      padding-bottom: calc(
+        var(--ha-space-2) + var(--safe-area-inset-bottom, 0px)
+      );
+    }
+
+    :host([fill]) .viewport {
+      height: 100%;
+      max-height: none;
+      container-type: size;
+      --video-max-height: 100%;
+    }
+
+    /* As large as the picture fits in the middle, zoomed from the corner of
+       the viewport like a stream that fills it */
+    :host([fill]) ha-camera-stream {
+      --picture-width: min(100cqw, 100cqh * var(--picture-aspect-ratio));
+      --picture-height: min(100cqh, 100cqw / var(--picture-aspect-ratio));
+      position: absolute;
+      top: calc((100cqh - var(--picture-height)) / 2);
+      left: calc((100cqw - var(--picture-width)) / 2);
+      width: var(--picture-width);
+      height: var(--picture-height);
+      transform-origin: calc((var(--picture-width) - 100cqw) / 2)
+        calc((var(--picture-height) - 100cqh) / 2);
+    }
+
     .viewport {
       position: relative;
       overflow: hidden;
@@ -1065,6 +1220,12 @@ export class HaCameraPlayer extends LitElement {
       height: 100%;
       transform-origin: 0 0;
       transition: transform var(--ha-animation-duration-fast) ease-out;
+    }
+
+    ha-camera-placeholder {
+      position: absolute;
+      inset: 0;
+      color: rgba(255, 255, 255, 0.5);
     }
 
     .viewport.gesture ha-camera-stream {

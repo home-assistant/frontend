@@ -270,17 +270,13 @@ export class HaTriggerCondition extends LitElement {
       ha-list-selectable {
         --ha-list-gap: var(--ha-space-2);
         --ha-list-padding: 0;
-      }
-      ha-list-item-option {
-        --ha-list-item-padding: var(--ha-space-1) var(--ha-space-2);
+        margin-inline: calc(var(--ha-space-4) * -1);
       }
       .trigger-row-leading {
         display: inline-flex;
         align-items: center;
-        gap: var(--ha-space-2);
       }
       ha-trigger-icon {
-        --mdc-icon-size: 20px;
         color: var(--ha-color-on-neutral-quiet);
       }
       .missing-trigger-badge {

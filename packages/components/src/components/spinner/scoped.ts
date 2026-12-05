@@ -1,6 +1,5 @@
 import type { ElementDefinition } from "../../utils/registration/definition";
-import { HacSpinner } from "./hac-spinner";
-import { TAG_NAME } from "./info";
+import { HacSpinner, TAG_NAME } from "./hac-spinner";
 
 export { HacSpinner };
 

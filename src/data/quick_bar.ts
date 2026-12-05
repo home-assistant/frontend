@@ -57,7 +57,7 @@ const generateNavigationPanelCommands = (
     .map(([_panelKey, panel]) => {
       const icon = getPanelIcon(panel) || "mdi:view-dashboard";
 
-      const primary = getPanelTitle({ localize }, panel) || panel.url_path;
+      const primary = getPanelTitle(localize, panel) || panel.url_path;
 
       const panelApp = apps?.find(({ slug }) => slug === panel.url_path);
 

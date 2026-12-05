@@ -1,6 +1,6 @@
 import "@home-assistant/webawesome/dist/components/divider/divider";
 import { mdiContentCopy, mdiRestore } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -358,7 +358,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
     const domain = computeDomain(this.entry.entity_id);
 
     if (domain === "camera" && isComponentLoaded(this.hass.config, "stream")) {
-      const stateObj: HassEntity | undefined =
+      const stateObj: HassEntityState | undefined =
         this.hass.states[this.entry.entity_id];
       if (stateObj && supportsFeature(stateObj, CameraEntityFeature.STREAM)) {
         this._fetchCameraPrefs();
@@ -366,7 +366,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
     }
 
     if (domain === "number" || domain === "sensor") {
-      const stateObj: HassEntity | undefined =
+      const stateObj: HassEntityState | undefined =
         this.hass.states[this.entry.entity_id];
       this._unit_of_measurement = stateObj?.attributes?.unit_of_measurement;
     }
@@ -393,7 +393,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
     }
 
     if (domain === "weather") {
-      const stateObj: HassEntity | undefined =
+      const stateObj: HassEntityState | undefined =
         this.hass.states[this.entry.entity_id];
       this._precipitation_unit = stateObj?.attributes?.precipitation_unit;
       this._pressure_unit = stateObj?.attributes?.pressure_unit;
@@ -516,7 +516,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
     if (this.entry.entity_id !== this._origEntityId) {
       return nothing;
     }
-    const stateObj: HassEntity | undefined =
+    const stateObj: HassEntityState | undefined =
       this.hass.states[this.entry.entity_id];
 
     const domain = computeDomain(this.entry.entity_id);
@@ -1336,7 +1336,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
       params.device_class = this._deviceClass;
     }
 
-    const stateObj: HassEntity | undefined =
+    const stateObj: HassEntityState | undefined =
       this.hass.states[this.entry.entity_id];
     const domain = computeDomain(this.entry.entity_id);
 
@@ -1878,9 +1878,9 @@ export class EntityRegistrySettingsEditor extends LitElement {
 
   private _previewStateObj = memoizeOne(
     (
-      stateObj: HassEntity | undefined,
+      stateObj: HassEntityState | undefined,
       deviceClass: string | undefined
-    ): HassEntity | undefined => {
+    ): HassEntityState | undefined => {
       if (!stateObj || stateObj.attributes.device_class === deviceClass) {
         return stateObj;
       }

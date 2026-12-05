@@ -7,6 +7,7 @@ import {
   mdiCogOutline,
   mdiContentDuplicate,
   mdiDevices,
+  mdiDirections,
   mdiDotsVertical,
   mdiDownload,
   mdiInformationOutline,
@@ -17,7 +18,7 @@ import {
   mdiPlusBoxMultipleOutline,
   mdiTransitConnectionVariant,
 } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
@@ -37,6 +38,8 @@ import {
   computeEntityNameParts,
   type EntityNameType,
 } from "../../common/entity/compute_entity_name_display";
+import { getEntityLocation } from "../../common/entity/get_entity_location";
+import { navigationUrl } from "../../common/map/navigation-url";
 import {
   getHistoryState,
   navigate,
@@ -84,6 +87,7 @@ import { showConfirmationDialog } from "../generic/show-dialog-box";
 import {
   computeShowHistoryComponent,
   computeShowLogBookComponent,
+  computeShowUnavailableInfo,
   DOMAINS_WITH_MORE_INFO,
   EDITABLE_DOMAINS_WITH_ID,
   EDITABLE_DOMAINS_WITH_UNIQUE_ID,
@@ -185,6 +189,8 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
 
   @state() private _entry?: ExtEntityRegistryEntry | null;
 
+  private _entryLoadFailed = false;
+
   @state() private _infoEditMode = false;
 
   @state() private _detailsYamlMode = false;
@@ -220,16 +226,26 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
   }
 
   private async _loadEntityRegistryEntry() {
-    if (!this._entityId) {
+    const entityId = this._entityId;
+    if (!entityId) {
       return;
     }
+    if (this._entry?.entity_id !== entityId) {
+      this._entry = undefined;
+    }
+    let entry: ExtEntityRegistryEntry | null | undefined;
+    let failed = false;
     try {
-      this._entry = await getExtendedEntityRegistryEntry(
-        this.hass.callWS,
-        this._entityId
-      );
-    } catch (_e) {
-      this._entry = null;
+      entry = await getExtendedEntityRegistryEntry(this.hass.callWS, entityId);
+    } catch (err: any) {
+      // Other errors, like a lost connection, don't tell whether it's
+      // registered, so it loads again on reconnect
+      failed = err?.code !== "not_found";
+      entry = failed ? undefined : null;
+    }
+    if (this._entityId === entityId) {
+      this._entry = entry;
+      this._entryLoadFailed = failed;
     }
   }
 
@@ -254,6 +270,7 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
     this._entityId = undefined;
     this._parentEntityIds = [];
     this._entry = undefined;
+    this._entryLoadFailed = false;
     this._infoEditMode = false;
     this._detailsYamlMode = false;
     this._initialView = DEFAULT_VIEW;
@@ -268,7 +285,7 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
 
   private _shouldShowEditIcon(
     domain: string,
-    stateObj: HassEntity | undefined
+    stateObj: HassEntityState | undefined
   ): boolean {
     if (__DEMO__ || !stateObj) {
       return false;
@@ -288,7 +305,8 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
 
   private _shouldShowHistory(domain: string): boolean {
     return (
-      DOMAINS_WITH_MORE_INFO.includes(domain) &&
+      (DOMAINS_WITH_MORE_INFO.includes(domain) ||
+        computeShowUnavailableInfo(this.hass.states[this._entityId!])) &&
       (computeShowHistoryComponent(this.hass, this._entityId!) ||
         computeShowLogBookComponent(this.hass, this._entityId!))
     );
@@ -457,7 +475,7 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
   private _getFavoritesContext(): FavoritesDialogContext | undefined {
     const entityId = this._entityId;
     const stateObj =
-      entityId && (this.hass.states[entityId] as HassEntity | undefined);
+      entityId && (this.hass.states[entityId] as HassEntityState | undefined);
 
     if (!this._entry || !stateObj) {
       return undefined;
@@ -504,9 +522,27 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
       case "download_snapshot":
         this._downloadSnapshot();
         break;
+      case "directions":
+        this._openDirections();
+        break;
       default:
         break;
     }
+  }
+
+  private _openDirections() {
+    const stateObj = this._entityId
+      ? (this.hass.states[this._entityId] as HassEntityState | undefined)
+      : undefined;
+    const location = stateObj && getEntityLocation(stateObj, this.hass.states);
+    if (!location) {
+      return;
+    }
+    window.open(
+      navigationUrl(location.latitude, location.longitude),
+      "_blank",
+      "noreferrer"
+    );
   }
 
   private async _resetFavorites() {
@@ -593,7 +629,7 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
       return nothing;
     }
     const entityId = this._entityId;
-    const stateObj = this.hass.states[entityId] as HassEntity | undefined;
+    const stateObj = this.hass.states[entityId] as HassEntityState | undefined;
 
     const domain = computeDomain(entityId);
 
@@ -632,6 +668,16 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
             </ha-dropdown-item>
           `
         : nothing;
+    const hasLocation =
+      !!stateObj && !!getEntityLocation(stateObj, this.hass.states);
+    const directionsMenuItem = hasLocation
+      ? html`
+          <ha-dropdown-item value="directions">
+            <ha-svg-icon slot="icon" .path=${mdiDirections}></ha-svg-icon>
+            ${this.hass.localize("ui.dialogs.more_info_control.directions")}
+          </ha-dropdown-item>
+        `
+      : nothing;
     const viewTitle = this._computeViewTitle();
     const defaultTitle = breadcrumb[breadcrumb.length - 1] || entityId;
     if (!viewTitle) {
@@ -721,6 +767,7 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
           !this._isEscapeEnabled
         }
         flexcontent
+        ?edge-to-edge=${domain === "camera" && isDefaultView}
       >
         ${
           showCloseIcon
@@ -801,9 +848,10 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
                           ></ha-icon-button>
 
                           ${
-                            domain === "camera"
+                            domain === "camera" || hasLocation
                               ? html`
                                   ${downloadSnapshotMenuItem}
+                                  ${directionsMenuItem}
                                   <wa-divider></wa-divider>
                                 `
                               : nothing
@@ -940,7 +988,7 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
                             : nothing
                         }
                         ${
-                          domain === "camera"
+                          domain === "camera" || hasLocation
                             ? html`
                                 <ha-dropdown
                                   slot="headerActionItems"
@@ -956,6 +1004,7 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
                                     .path=${mdiDotsVertical}
                                   ></ha-icon-button>
                                   ${downloadSnapshotMenuItem}
+                                  ${directionsMenuItem}
                                 </ha-dropdown>
                               `
                             : nothing
@@ -1074,6 +1123,14 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
       this._mediaAspectRatio = undefined;
       this._mediaNaturalWidth = undefined;
       this._cameraControlsHeight = undefined;
+    }
+    if (
+      this._entryLoadFailed &&
+      changedProps.has("hass") &&
+      this.hass.connected &&
+      !(changedProps.get("hass") as HomeAssistant | undefined)?.connected
+    ) {
+      this._loadEntityRegistryEntry();
     }
   }
 

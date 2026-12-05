@@ -34,6 +34,8 @@ import {
   connectionContext,
   formattersContext,
 } from "../data/context";
+import { UNAVAILABLE } from "../data/entity/entity";
+import "./camera/ha-camera-placeholder";
 import "./ha-hls-player";
 import type { HaHLSPlayer } from "./ha-hls-player";
 import "./ha-mjpeg-player";
@@ -111,6 +113,13 @@ export class HaCameraStream extends LitElement {
   // The app plays the HLS stream in its own player, over the page
   @state() private _hlsInApp = false;
 
+  // WebRTC is the only stream and failed, its player shows why
+  @state() private _webRtcFailed = false;
+
+  // The MJPEG image failed, it is tried again with the next access token or
+  // once Home Assistant reconnects
+  @state() private _mjpegImageFailed = false;
+
   @query("ha-web-rtc-player") private _webRtcPlayer?: HaWebRtcPlayer;
 
   @query("ha-mjpeg-player") private _mjpegPlayer?: HaMjpegPlayer;
@@ -153,9 +162,32 @@ export class HaCameraStream extends LitElement {
       this._config.config.state === STATE_RUNNING &&
       oldConfig.config?.state !== STATE_RUNNING;
 
-    if (entityChanged || backendStarted) {
-      this._getCapabilities();
-      this._getPosterUrl();
+    const oldStateObj = changedProps.get("stateObj") as
+      CameraEntity | undefined;
+    const becameAvailable =
+      !entityChanged &&
+      this.stateObj !== undefined &&
+      oldStateObj?.state === UNAVAILABLE &&
+      !this._unavailable;
+
+    if (entityChanged || backendStarted || becameAvailable) {
+      if (this._unavailable) {
+        // Core often doesn't know the camera then, as its integration
+        // didn't load. Its capabilities are fetched once it is back.
+        this._clearCapabilities();
+      } else {
+        this._getCapabilities();
+        this._getPosterUrl();
+      }
+    }
+
+    if (
+      oldStateObj &&
+      oldStateObj.attributes.access_token !==
+        this.stateObj?.attributes.access_token
+    ) {
+      // A new token gives a new MJPEG address, worth another try
+      this._mjpegImageFailed = false;
     }
 
     const oldConnection = changedProps.get("_connection") as
@@ -168,6 +200,10 @@ export class HaCameraStream extends LitElement {
       // An MJPEG stream doesn't come back on its own
       this._restartMjpeg();
     }
+  }
+
+  private get _unavailable(): boolean {
+    return this.stateObj?.state === UNAVAILABLE;
   }
 
   /** The microphone track sent to the camera, only on WebRTC streams. */
@@ -238,27 +274,61 @@ export class HaCameraStream extends LitElement {
       this._visibleStreamType = visibleStreamType;
       fireEvent(this, "stream-type-changed", { type: visibleStreamType });
     }
-    const status: CameraStreamStatus = {
-      ...computeCameraStreamStatus(
-        streams,
-        // Nothing plays while Home Assistant is disconnected
-        this._connection.connected ? this._loadedStreams : new Set(),
-        this._hlsStreams,
-        this._webRtcStreams
-      ),
-      inApp: visibleStreamType === STREAM_TYPE_HLS && this._hlsInApp,
-    };
+    const status = this._computeStatus(streams, visibleStreamType);
     if (
       !this._status ||
       status.type !== this._status.type ||
       status.connecting !== this._status.connecting ||
       status.upgrading !== this._status.upgrading ||
       status.hasAudio !== this._status.hasAudio ||
-      status.inApp !== this._status.inApp
+      status.inApp !== this._status.inApp ||
+      status.unavailable !== this._status.unavailable ||
+      status.disconnected !== this._status.disconnected
     ) {
       this._status = status;
       fireEvent(this, "camera-stream-status-changed", status);
     }
+  }
+
+  private _computeStatus(
+    streams: CameraStream[],
+    visibleStreamType?: CameraStreamType
+  ): CameraStreamStatus {
+    // A playing WebRTC stream can come straight from the camera or an
+    // external go2rtc, it then keeps playing without Home Assistant
+    const playsWithoutHomeAssistant =
+      visibleStreamType === STREAM_TYPE_WEB_RTC &&
+      this._loadedStreams.has(STREAM_TYPE_WEB_RTC);
+    const inApp = visibleStreamType === STREAM_TYPE_HLS && this._hlsInApp;
+    if (!this._connection.connected && !playsWithoutHomeAssistant) {
+      // Kept so the player still shows its placeholder instead of nothing
+      return {
+        connecting: false,
+        hasAudio: false,
+        inApp,
+        disconnected: "home_assistant",
+        unavailable: this._unavailable,
+      };
+    }
+    if (this._unavailable) {
+      return { connecting: false, hasAudio: false, unavailable: true };
+    }
+    if (this._webRtcFailed) {
+      return {
+        connecting: false,
+        hasAudio: false,
+        disconnected: "stream_failed",
+      };
+    }
+    return {
+      ...computeCameraStreamStatus(
+        streams,
+        this._loadedStreams,
+        this._hlsStreams,
+        this._webRtcStreams
+      ),
+      inApp,
+    };
   }
 
   protected render() {
@@ -297,6 +367,11 @@ export class HaCameraStream extends LitElement {
           @load=${this._handleMjpegLoad}
         ></ha-mjpeg-player>`;
       }
+      if (this._mjpegImageFailed) {
+        return html`<ha-camera-placeholder
+          style=${styleMap({ aspectRatio: this.aspectRatio ?? 16 / 9 })}
+        ></ha-camera-placeholder>`;
+      }
       return html`<img
         .src=${streamUrl}
         style=${styleMap({
@@ -305,6 +380,7 @@ export class HaCameraStream extends LitElement {
         })}
         alt=${`Preview of the ${this._formatters?.formatEntityName(this.stateObj) ?? ""} camera.`}
         @load=${this._handleImageLoad}
+        @error=${this._handleImageError}
       />`;
     }
 
@@ -346,6 +422,9 @@ export class HaCameraStream extends LitElement {
   }
 
   private _currentStreams() {
+    if (this._unavailable) {
+      return [];
+    }
     return this._streams(
       this._capabilities?.frontend_stream_types,
       this._hlsStreams,
@@ -353,10 +432,15 @@ export class HaCameraStream extends LitElement {
     );
   }
 
-  private async _getCapabilities() {
+  /** Returns the request number, so an older request can be dropped. */
+  private _clearCapabilities() {
     this._capabilities = undefined;
     this._resetStreams();
-    const request = ++this._capabilitiesRequest;
+    return ++this._capabilitiesRequest;
+  }
+
+  private async _getCapabilities() {
+    const request = this._clearCapabilities();
     if (!supportsFeature(this.stateObj!, CameraEntityFeature.STREAM)) {
       this._capabilities = {
         frontend_stream_types: [],
@@ -379,11 +463,14 @@ export class HaCameraStream extends LitElement {
     this._webRtcStreams = undefined;
     this._loadedStreams = new Set();
     this._hlsInApp = false;
+    this._webRtcFailed = false;
+    this._mjpegImageFailed = false;
     this._mjpegPlayer?.restart();
   }
 
   private _restartMjpeg() {
     this._setLoaded(MJPEG_STREAM, false);
+    this._mjpegImageFailed = false;
     this._mjpegPlayer?.restart();
   }
 
@@ -443,6 +530,11 @@ export class HaCameraStream extends LitElement {
     fireEvent(this, "load");
   }
 
+  private _handleImageError() {
+    this._mjpegImageFailed = true;
+    this._setLoaded(MJPEG_STREAM, false);
+  }
+
   private _handleMjpegLoad() {
     this._setLoaded(MJPEG_STREAM, true);
   }
@@ -458,6 +550,7 @@ export class HaCameraStream extends LitElement {
   }
 
   private _handleWebRtcLoad() {
+    this._webRtcFailed = false;
     this._setLoaded(STREAM_TYPE_WEB_RTC, true);
   }
 
@@ -477,6 +570,7 @@ export class HaCameraStream extends LitElement {
     ) {
       // Without another stream type, keep the player to show why it failed.
       // Only a browser without WebRTC falls back to MJPEG.
+      this._webRtcFailed = true;
       this._setLoaded(STREAM_TYPE_WEB_RTC, false);
       return;
     }
@@ -510,8 +604,13 @@ export class HaCameraStream extends LitElement {
       display: block;
     }
 
-    img {
+    img,
+    ha-camera-placeholder {
       width: 100%;
+    }
+
+    ha-camera-placeholder {
+      background-color: var(--ha-color-fill-neutral-normal-resting);
     }
 
     ha-web-rtc-player {

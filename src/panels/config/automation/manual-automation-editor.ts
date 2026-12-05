@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { load, YAML11_SCHEMA } from "js-yaml";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
@@ -74,7 +74,7 @@ const automationConfigStruct = union([
 export class HaManualAutomationEditor extends ManualEditorMixin<ManualAutomationConfig>(
   LitElement
 ) {
-  @property({ attribute: false }) public stateObj?: HassEntity;
+  @property({ attribute: false }) public stateObj?: HassEntityState;
 
   @queryAll("ha-automation-action, ha-automation-condition")
   protected collapsableElements?: NodeListOf<

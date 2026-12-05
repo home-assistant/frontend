@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -41,7 +41,7 @@ export class HuiGraphHeaderFooter
     entitiesFallback: string[]
   ): GraphHeaderFooterConfig {
     const maxEntities = 1;
-    const entityFilter = (stateObj: HassEntity): boolean =>
+    const entityFilter = (stateObj: HassEntityState): boolean =>
       !isNaN(Number(stateObj.state)) &&
       !!stateObj.attributes.unit_of_measurement;
 

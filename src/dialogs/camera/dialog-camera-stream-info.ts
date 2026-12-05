@@ -28,7 +28,10 @@ import { fetchCloudStatus } from "../../data/cloud";
 import { apiContext, configContext } from "../../data/context";
 import { haStyleDialog, haStyleDialogFixedTop } from "../../resources/styles";
 import { DialogMixin } from "../dialog-mixin";
-import type { CameraStreamInfoDialogParams } from "./show-dialog-camera-stream-info";
+import type {
+  CameraStreamInfo,
+  CameraStreamInfoDialogParams,
+} from "./show-dialog-camera-stream-info";
 
 // Ordered from the fastest to the most compatible
 const STREAM_TYPES: { type: CameraStreamType; icon: string }[] = [
@@ -53,6 +56,23 @@ class DialogCameraStreamInfo extends DialogMixin<CameraStreamInfoDialogParams>(
 
   @state() private _cloudIceServers = false;
 
+  @state() private _info?: CameraStreamInfo;
+
+  private _unsubscribe?: () => void;
+
+  public connectedCallback() {
+    super.connectedCallback();
+    this._unsubscribe = this.params?.subscribe((info) => {
+      this._info = info;
+    });
+  }
+
+  public disconnectedCallback() {
+    this._unsubscribe?.();
+    this._unsubscribe = undefined;
+    super.disconnectedCallback();
+  }
+
   protected firstUpdated() {
     this._fetchCloudIceServers();
   }
@@ -74,10 +94,10 @@ class DialogCameraStreamInfo extends DialogMixin<CameraStreamInfoDialogParams>(
   }
 
   protected render() {
-    if (!this.params) {
+    if (!this._info) {
       return nothing;
     }
-    const { status, supportedTypes } = this.params;
+    const { status, supportedTypes } = this._info;
     // Without a video stream, still images are all the camera has
     const stillImagesOnly = supportedTypes?.length === 0;
     // MJPEG is only the fallback, only worth explaining while it shows
@@ -106,6 +126,22 @@ class DialogCameraStreamInfo extends DialogMixin<CameraStreamInfoDialogParams>(
               : "ui.dialogs.camera_stream_info.intro"
           )}
         </p>
+        ${
+          status.disconnected
+            ? html`<ha-alert alert-type="error">
+                ${this._localize(
+                  `ui.dialogs.camera_stream_info.disconnected.${status.disconnected}`
+                )}
+              </ha-alert>`
+            : nothing
+        }
+        ${
+          status.unavailable
+            ? html`<ha-alert alert-type="warning">
+                ${this._localize("ui.dialogs.camera_stream_info.unavailable")}
+              </ha-alert>`
+            : nothing
+        }
         ${
           mjpegInUse && !stillImagesOnly
             ? html`<ha-alert alert-type="info">
@@ -145,7 +181,7 @@ class DialogCameraStreamInfo extends DialogMixin<CameraStreamInfoDialogParams>(
     type: CameraStreamType;
     icon: string;
   }) {
-    const { status } = this.params!;
+    const { status } = this._info!;
     const current = !status.connecting && status.type === type;
     const upgrading = status.upgrading === type;
     return html`

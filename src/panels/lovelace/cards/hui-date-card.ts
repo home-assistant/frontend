@@ -89,10 +89,10 @@ export class HuiDateCard extends LitElement implements LovelaceCard {
       case "large":
         return {
           min_rows: 2,
-          rows: 2,
+          rows: 3,
           max_rows: 4,
           min_columns: 6,
-          columns: 6,
+          columns: 12,
         };
       default:
         return {

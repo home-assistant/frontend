@@ -87,7 +87,7 @@ export class HaButtonToggleGroup extends LitElement {
       --mdc-icon-size: var(--button-toggle-icon-size, 20px);
     }
 
-    :host([no-wrap]) wa-button-group::part(base) {
+    :host([no-wrap]) wa-button-group::part(button-group) {
       flex-wrap: nowrap;
     }
 
@@ -96,7 +96,7 @@ export class HaButtonToggleGroup extends LitElement {
     }
 
     :host([full-width]) wa-button-group,
-    :host([full-width]) wa-button-group::part(base) {
+    :host([full-width]) wa-button-group::part(button-group) {
       width: 100%;
     }
 

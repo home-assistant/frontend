@@ -23,8 +23,6 @@ export class HuiServiceButtonElement
     };
   }
 
-  public hass?: HomeAssistant;
-
   @state() private _config?: ServiceButtonElementConfig;
 
   private _domain?: string;
@@ -53,7 +51,7 @@ export class HuiServiceButtonElement
   }
 
   protected render() {
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return nothing;
     }
 

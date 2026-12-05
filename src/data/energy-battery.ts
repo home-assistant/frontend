@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { BatterySourceTypeEnergyPreference } from "./energy";
 
 const capacityUnitFactors: Record<string, number> = {
@@ -11,7 +11,7 @@ export const batteryCapacityUnits = Object.keys(capacityUnitFactors);
 
 export const getBatteryCapacity = (
   source: BatterySourceTypeEnergyPreference,
-  states: Record<string, HassEntity | undefined> | undefined
+  states: Record<string, HassEntityState | undefined> | undefined
 ): number | undefined => {
   let capacity = source.capacity;
   if (source.entity_capacity) {

@@ -1,4 +1,5 @@
 import { mdiGestureTap, mdiListBox, mdiTextShort } from "@mdi/js";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
@@ -13,21 +14,29 @@ import {
   optional,
   string,
 } from "superstruct";
+import { consume } from "../../../../common/decorators/consume";
 import {
   fireEvent,
   type HASSDomEvent,
 } from "../../../../common/dom/fire_event";
 import { generateEntityFilter } from "../../../../common/entity/entity_filter";
+import { getEntityIds } from "../../../../common/entity/get_entity_ids";
 import { caseInsensitiveStringCompare } from "../../../../common/string/compare";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
-import type {
-  HaFormSchema,
-  SchemaUnion,
-} from "../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
+import {
+  internationalizationContext,
+  registriesContext,
+  statesContext,
+} from "../../../../data/context";
 import type { SelectOption } from "../../../../data/selector";
 import { SENSOR_NUMERIC_DEVICE_CLASSES } from "../../../../data/sensor_entity_constants";
-import type { HomeAssistant } from "../../../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantInternationalization,
+  HomeAssistantRegistries,
+} from "../../../../types";
 import type {
   LovelaceCardFeatureConfig,
   LovelaceCardFeatureContext,
@@ -37,14 +46,19 @@ import {
   SUM_DEVICE_CLASSES,
   type AreaCardFeatureContext,
 } from "../../cards/hui-area-card";
-import type { AreaCardConfig, AreaCardDisplayType } from "../../cards/types";
+import type { AreaCardConfig } from "../../cards/types";
 import type { LovelaceCardEditor } from "../../types";
 import { actionConfigStruct } from "../structs/action-struct";
 import { ACTION_RELATED_CONTEXT } from "../../components/hui-action-editor";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
+import { editorTranslations } from "../editor-translations";
 import type { EditDetailElementEvent, EditSubElementEvent } from "../types";
 import { configElementStyle } from "./config-elements-style";
 import { getSupportedFeaturesType } from "./hui-card-features-editor";
+
+// Device classes rarely change, so refresh only when entity ids change
+const ignoreStatesArg = (newArgs: unknown[], lastArgs: unknown[]) =>
+  newArgs.every((arg, i) => i === 0 || arg === lastArgs[i]);
 
 const cardConfigStruct = assign(
   baseLovelaceCardConfig,
@@ -79,10 +93,21 @@ export class HuiAreaCardEditor
 
   @state() private _featureContext: AreaCardFeatureContext = {};
 
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  private _states?: HassEntityStates;
+
+  @state()
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries?: HomeAssistantRegistries;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
   private _schema = memoizeOne(
     (
-      localize: LocalizeFunc,
-      displayType: AreaCardDisplayType,
+      camera: boolean,
       binaryClasses: SelectOption[],
       sensorClasses: SelectOption[]
     ) =>
@@ -105,57 +130,35 @@ export class HuiAreaCardEditor
                   required: true,
                   selector: {
                     select: {
-                      options: ["compact", "icon", "picture", "camera"].map(
-                        (value) => ({
-                          value,
-                          label: localize(
-                            `ui.panel.lovelace.editor.card.area.display_type_options.${value}`
-                          ),
-                        })
-                      ),
+                      translation_key: "display_type",
+                      options: ["compact", "icon", "picture", "camera"],
                       mode: "dropdown",
                     },
                   },
                 },
-                ...(displayType === "compact"
-                  ? ([
-                      {
-                        name: "content_layout",
-                        required: true,
-                        selector: {
-                          select: {
-                            mode: "dropdown",
-                            options: ["horizontal", "vertical"].map(
-                              (value) => ({
-                                label: localize(
-                                  `ui.panel.lovelace.editor.card.area.content_layout_options.${value}`
-                                ),
-                                value,
-                              })
-                            ),
-                          },
-                        },
-                      },
-                    ] as const satisfies readonly HaFormSchema[])
-                  : []),
-                ...(displayType === "camera"
-                  ? ([
-                      {
-                        name: "camera_view",
-                        selector: {
-                          select: {
-                            options: ["auto", "live"].map((value) => ({
-                              value,
-                              label: localize(
-                                `ui.panel.lovelace.editor.card.generic.camera_view_options.${value}`
-                              ),
-                            })),
-                            mode: "dropdown",
-                          },
-                        },
-                      },
-                    ] as const satisfies readonly HaFormSchema[])
-                  : []),
+                {
+                  name: "content_layout",
+                  required: true,
+                  visible: { field: "display_type", value: "compact" },
+                  selector: {
+                    select: {
+                      mode: "dropdown",
+                      translation_key: "content_layout",
+                      options: ["horizontal", "vertical"],
+                    },
+                  },
+                },
+                {
+                  name: "camera_view",
+                  visible: { field: "display_type", value: "camera" },
+                  selector: {
+                    select: {
+                      translation_key: "camera_view",
+                      options: ["auto", "live"],
+                      mode: "dropdown",
+                    },
+                  },
+                },
               ],
             },
             {
@@ -198,37 +201,37 @@ export class HuiAreaCardEditor
               },
               context: ACTION_RELATED_CONTEXT,
             },
-            ...(displayType !== "compact"
-              ? ([
-                  {
-                    name: "image_tap_action",
-                    selector: {
-                      ui_action: {
-                        default_action:
-                          displayType === "camera" ? "more-info" : "none",
-                        actions:
-                          displayType === "camera"
-                            ? [
-                                "more-info",
-                                "navigate",
-                                "url",
-                                "perform-action",
-                                "none",
-                              ]
-                            : ["navigate", "url", "perform-action", "none"],
-                      },
-                    },
-                    context: ACTION_RELATED_CONTEXT,
-                  },
-                ] as const satisfies readonly HaFormSchema[])
-              : []),
+            {
+              name: "image_tap_action",
+              visible: {
+                field: "display_type",
+                operator: "not_eq",
+                value: "compact",
+              },
+              selector: {
+                ui_action: {
+                  default_action: camera ? "more-info" : "none",
+                  actions: camera
+                    ? ["more-info", "navigate", "url", "perform-action", "none"]
+                    : ["navigate", "url", "perform-action", "none"],
+                },
+              },
+              context: ACTION_RELATED_CONTEXT,
+            },
           ],
         },
       ] as const satisfies readonly HaFormSchema[]
   );
 
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(localize, "ui.panel.lovelace.editor.card.area")
+  );
+
   private _binaryClassesForArea = memoizeOne(
     (
+      states: HassEntityStates,
+      _entityIds: string[],
+      registries: HomeAssistantRegistries,
       area: string | undefined,
       excludeEntities: string[] | undefined
     ): string[] => {
@@ -237,11 +240,11 @@ export class HuiAreaCardEditor
       }
 
       const binarySensorFilter = generateEntityFilter(
-        this.hass!.states,
-        this.hass!.entities,
-        this.hass!.devices,
-        this.hass!.areas,
-        this.hass!.floors,
+        states,
+        registries.entities,
+        registries.devices,
+        registries.areas,
+        registries.floors,
         {
           domain: "binary_sensor",
           area,
@@ -249,19 +252,23 @@ export class HuiAreaCardEditor
         }
       );
 
-      const classes = Object.keys(this.hass!.entities)
+      const classes = Object.keys(registries.entities)
         .filter(
           (id) => binarySensorFilter(id) && !excludeEntities?.includes(id)
         )
-        .map((id) => this.hass!.states[id]?.attributes.device_class)
+        .map((id) => states[id]?.attributes.device_class)
         .filter((c): c is string => Boolean(c));
 
       return [...new Set(classes)];
-    }
+    },
+    ignoreStatesArg
   );
 
   private _sensorClassesForArea = memoizeOne(
     (
+      states: HassEntityStates,
+      _entityIds: string[],
+      registries: HomeAssistantRegistries,
       area: string | undefined,
       excludeEntities: string[] | undefined,
       numericDeviceClasses: string[] | undefined
@@ -271,11 +278,11 @@ export class HuiAreaCardEditor
       }
 
       const sensorFilter = generateEntityFilter(
-        this.hass!.states,
-        this.hass!.entities,
-        this.hass!.devices,
-        this.hass!.areas,
-        this.hass!.floors,
+        states,
+        registries.entities,
+        registries.devices,
+        registries.areas,
+        registries.floors,
         {
           domain: "sensor",
           area,
@@ -284,26 +291,51 @@ export class HuiAreaCardEditor
         }
       );
 
-      const classes = Object.keys(this.hass!.entities)
+      const classes = Object.keys(registries.entities)
         .filter((id) => sensorFilter(id) && !excludeEntities?.includes(id))
-        .map((id) => this.hass!.states[id]?.attributes.device_class)
+        .map((id) => states[id]?.attributes.device_class)
         .filter((c): c is string => Boolean(c));
 
       return [...new Set(classes)];
-    }
+    },
+    ignoreStatesArg
   );
 
   private _buildBinaryOptions = memoizeOne(
-    (possibleClasses: string[], currentClasses: string[]): SelectOption[] =>
-      this._buildOptions("binary_sensor", possibleClasses, currentClasses)
+    (
+      localize: LocalizeFunc,
+      language: string,
+      possibleClasses: string[],
+      currentClasses: string[]
+    ): SelectOption[] =>
+      this._buildOptions(
+        localize,
+        language,
+        "binary_sensor",
+        possibleClasses,
+        currentClasses
+      )
   );
 
   private _buildSensorOptions = memoizeOne(
-    (possibleClasses: string[], currentClasses: string[]): SelectOption[] =>
-      this._buildOptions("sensor", possibleClasses, currentClasses)
+    (
+      localize: LocalizeFunc,
+      language: string,
+      possibleClasses: string[],
+      currentClasses: string[]
+    ): SelectOption[] =>
+      this._buildOptions(
+        localize,
+        language,
+        "sensor",
+        possibleClasses,
+        currentClasses
+      )
   );
 
   private _buildOptions(
+    localize: LocalizeFunc,
+    language: string,
     domain: "sensor" | "binary_sensor",
     possibleClasses: string[],
     currentClasses: string[]
@@ -314,18 +346,14 @@ export class HuiAreaCardEditor
           domain === "sensor"
             ? ` (${
                 SUM_DEVICE_CLASSES.includes(deviceClass)
-                  ? this.hass!.localize(
-                      "ui.panel.lovelace.editor.card.area.sum"
-                    )
-                  : this.hass!.localize(
-                      "ui.panel.lovelace.editor.card.area.median"
-                    )
+                  ? localize("ui.panel.lovelace.editor.card.area.sum")
+                  : localize("ui.panel.lovelace.editor.card.area.median")
               })`
             : "";
         return {
           value: deviceClass,
           label: `${
-            this.hass!.localize(
+            localize(
               `component.${domain}.entity_component.${deviceClass}.name`
             ) || deviceClass
           }${labelSuffix}`,
@@ -333,7 +361,7 @@ export class HuiAreaCardEditor
       }
     );
     options.sort((a, b) =>
-      caseInsensitiveStringCompare(a.label, b.label, this.hass!.locale.language)
+      caseInsensitiveStringCompare(a.label, b.label, language)
     );
 
     return options;
@@ -357,7 +385,7 @@ export class HuiAreaCardEditor
   }
 
   private _featuresSchema = memoizeOne(
-    (localize: LocalizeFunc, vertical: boolean) =>
+    (vertical: boolean) =>
       [
         {
           name: "features_position",
@@ -365,13 +393,8 @@ export class HuiAreaCardEditor
           selector: {
             select: {
               mode: "box",
+              translation_key: "features_position",
               options: ["bottom", "inline"].map((value) => ({
-                label: localize(
-                  `ui.panel.lovelace.editor.card.tile.features_position_options.${value}`
-                ),
-                description: localize(
-                  `ui.panel.lovelace.editor.card.tile.features_position_options.${value}_description`
-                ),
                 value,
                 image: {
                   src: `/static/images/form/tile_features_position_${value}.svg`,
@@ -392,24 +415,44 @@ export class HuiAreaCardEditor
   );
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (
+      !this.hass ||
+      !this._config ||
+      !this._states ||
+      !this._registries?.entities ||
+      !this._registries.devices ||
+      !this._registries.areas ||
+      !this._registries.floors
+    ) {
       return nothing;
     }
 
+    const { localize, locale } = this._i18n;
+
     const possibleBinaryClasses = this._binaryClassesForArea(
+      this._states,
+      getEntityIds(this._states),
+      this._registries,
       this._config.area,
       this._config.exclude_entities
     );
     const possibleSensorClasses = this._sensorClassesForArea(
+      this._states,
+      getEntityIds(this._states),
+      this._registries,
       this._config.area,
       this._config.exclude_entities,
       SENSOR_NUMERIC_DEVICE_CLASSES
     );
     const binarySelectOptions = this._buildBinaryOptions(
+      localize,
+      locale.language,
       possibleBinaryClasses,
       this._config.alert_classes || DEVICE_CLASSES.binary_sensor
     );
     const sensorSelectOptions = this._buildSensorOptions(
+      localize,
+      locale.language,
       possibleSensorClasses,
       this._config.sensor_classes || DEVICE_CLASSES.sensor
     );
@@ -419,18 +462,16 @@ export class HuiAreaCardEditor
       (this._config.show_camera ? "camera" : "picture");
 
     const schema = this._schema(
-      this.hass.localize,
-      displayType,
+      displayType === "camera",
       binarySelectOptions,
       sensorSelectOptions
     );
 
     const vertical = this._config.vertical && displayType === "compact";
 
-    const featuresSchema = this._featuresSchema(
-      this.hass.localize,
-      Boolean(vertical)
-    );
+    const featuresSchema = this._featuresSchema(Boolean(vertical));
+
+    const translations = this._translations(localize);
 
     const data = {
       camera_view: "auto",
@@ -463,16 +504,15 @@ export class HuiAreaCardEditor
         .hass=${this.hass}
         .data=${data}
         .schema=${schema}
-        .computeLabel=${this._computeLabelCallback}
-        .computeHelper=${this._computeHelperCallback}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
       <ha-expansion-panel outlined>
         <ha-svg-icon slot="leading-icon" .path=${mdiListBox}></ha-svg-icon>
         <h3 slot="header">
-          ${this.hass!.localize(
-            "ui.panel.lovelace.editor.card.generic.features"
-          )}
+          ${localize("ui.panel.lovelace.editor.card.generic.features")}
         </h3>
         <div class="content">
           ${
@@ -480,10 +520,11 @@ export class HuiAreaCardEditor
               ? html`
                   <ha-form
                     class="features-form"
-                    .hass=${this.hass}
                     .data=${data}
                     .schema=${featuresSchema}
-                    .computeLabel=${this._computeLabelCallback}
+                    .computeLabel=${translations.computeLabel}
+                    .computeHelper=${translations.computeHelper}
+                    .localizeValue=${translations.localizeValue}
                     @value-changed=${this._valueChanged}
                   ></ha-form>
                 `
@@ -540,7 +581,7 @@ export class HuiAreaCardEditor
 
   private _featuresChanged(ev: CustomEvent) {
     ev.stopPropagation();
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return;
     }
 
@@ -580,54 +621,6 @@ export class HuiAreaCardEditor
       config: config,
     });
   }
-
-  private _computeHelperCallback = (
-    schema:
-      | SchemaUnion<ReturnType<typeof this._schema>>
-      | SchemaUnion<ReturnType<typeof this._featuresSchema>>
-  ): string | undefined => {
-    switch (schema.name) {
-      case "alert_classes":
-        if (this._config?.display_type === "compact") {
-          return this.hass!.localize(
-            `ui.panel.lovelace.editor.card.area.alert_classes_helper`
-          );
-        }
-        return undefined;
-      default:
-        return undefined;
-    }
-  };
-
-  private _computeLabelCallback = (
-    schema:
-      | SchemaUnion<ReturnType<typeof this._schema>>
-      | SchemaUnion<ReturnType<typeof this._featuresSchema>>
-  ) => {
-    switch (schema.name) {
-      case "area":
-        return this.hass!.localize("ui.panel.lovelace.editor.card.area.name");
-      case "name":
-      case "camera_view":
-      case "content":
-      case "interactions":
-      case "tap_action":
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.generic.${schema.name}`
-        );
-      case "image_tap_action":
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.area.${schema.name}`
-        );
-      case "features_position":
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.tile.${schema.name}`
-        );
-    }
-    return this.hass!.localize(
-      `ui.panel.lovelace.editor.card.area.${schema.name}`
-    );
-  };
 
   static get styles() {
     return [

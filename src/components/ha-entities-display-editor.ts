@@ -1,5 +1,5 @@
 import type { ContextType } from "@lit/context";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { TemplateResult } from "lit";
 import { LitElement, html } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -26,7 +26,7 @@ export interface EntitiesDisplayValue {
 export class HaEntitiesDisplayEditor extends LitElement {
   @state()
   @consumeEntityStates({ entityIdPath: ["entitiesIds"] })
-  private _entityStates?: Record<string, HassEntity>;
+  private _entityStates?: Record<string, HassEntityState>;
 
   @consume({ context: entitiesContext, subscribe: true })
   @state()
@@ -85,7 +85,7 @@ export class HaEntitiesDisplayEditor extends LitElement {
   private _items = memoizeOne(
     (
       entitiesIds: string[],
-      entityStates: Record<string, HassEntity> | undefined,
+      entityStates: Record<string, HassEntityState> | undefined,
       entitiesReg: ContextType<typeof entitiesContext>,
       config: ContextType<typeof configContext>,
       connection: ContextType<typeof connectionContext>,
@@ -93,7 +93,7 @@ export class HaEntitiesDisplayEditor extends LitElement {
     ): DisplayItem[] => {
       const entities = entitiesIds
         .map((entityId) => entityStates?.[entityId])
-        .filter((stateObj): stateObj is HassEntity => Boolean(stateObj));
+        .filter((stateObj): stateObj is HassEntityState => Boolean(stateObj));
 
       return entities.map((entity) => ({
         value: entity.entity_id,

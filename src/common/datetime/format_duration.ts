@@ -209,6 +209,16 @@ const formatDurationMinuteMem = memoizeOne((locale: FrontendLocaleData) =>
   })
 );
 
+// Splits a value into whole units and whole sub-units, e.g. 1.15 h into 1 h
+// and 9 min. The value is converted to sub-units and rounded before flooring,
+// as floating point math puts many of them just below a whole number:
+// (1.15 - 1) * 60 is 8.999999999999995.
+const splitDuration = (value: number, subUnits: number): [number, number] => {
+  const total = Math.floor(round(value * subUnits, 6));
+  const units = Math.floor(total / subUnits);
+  return [units, total - units * subUnits];
+};
+
 export const formatDuration = (
   locale: FrontendLocaleData,
   duration: string,
@@ -222,8 +232,7 @@ export const formatDuration = (
 
   switch (unit) {
     case "d": {
-      const days = Math.floor(value);
-      const hours = Math.floor((value - days) * 24);
+      const [days, hours] = splitDuration(value, 24);
       const input = {
         days,
         hours,
@@ -231,8 +240,7 @@ export const formatDuration = (
       return formatDurationDayMem(locale)(input);
     }
     case "h": {
-      const hours = Math.floor(value);
-      const minutes = Math.floor((value - hours) * 60);
+      const [hours, minutes] = splitDuration(value, 60);
       const input = {
         hours,
         minutes,
@@ -240,8 +248,7 @@ export const formatDuration = (
       return formatDurationHourMem(locale)(input);
     }
     case "min": {
-      const minutes = Math.floor(value);
-      const seconds = Math.floor((value - minutes) * 60);
+      const [minutes, seconds] = splitDuration(value, 60);
       const input = {
         minutes,
         seconds,

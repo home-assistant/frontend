@@ -108,7 +108,6 @@ export const ConditionalListenerMixin = <
       super.updated(changedProperties);
       // After willUpdate so consumers can set `_conditionContext.entity_id`.
       if (
-        changedProperties.has("hass") ||
         changedProperties.has("config") ||
         changedProperties.has("_config") ||
         changedProperties.has("_maxColumns")
@@ -180,7 +179,6 @@ export const ConditionalListenerMixin = <
 
       this.__conditionEvaluator.observe(
         this.__observed,
-        this.hass,
         () => this._conditionContext
       );
     }

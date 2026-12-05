@@ -1,5 +1,8 @@
 import { computeDomain } from "../../../../../common/entity/compute_domain";
-import type { EntityFilterFunc } from "../../../../../common/entity/entity_filter";
+import type {
+  EntityFilter,
+  EntityFilterFunc,
+} from "../../../../../common/entity/entity_filter";
 import { generateEntityFilter } from "../../../../../common/entity/entity_filter";
 import { orderCompare } from "../../../../../common/string/compare";
 import type { AreaRegistryEntry } from "../../../../../data/area/area_registry";
@@ -53,256 +56,136 @@ type AreaGroupsDisplayOptions = Record<string, DisplayOptions>;
 
 export const getAreaGroupedEntities = (
   area: string,
-  hass: HomeAssistant,
+  states: HomeAssistant["states"],
+  entities: HomeAssistant["entities"],
+  devices: HomeAssistant["devices"],
+  areas: HomeAssistant["areas"],
+  floors: HomeAssistant["floors"],
   displayOptions?: AreaGroupsDisplayOptions
 ): AreaEntitiesByGroup => {
-  const allEntities = Object.keys(hass.states);
+  const allEntities = Object.keys(states);
+  const areaFilter = (filter: EntityFilter) =>
+    generateEntityFilter(states, entities, devices, areas, floors, filter);
 
   const groupedFilters: AreaFilteredByGroup = {
     lights: [
-      generateEntityFilter(
-        hass.states,
-        hass.entities,
-        hass.devices,
-        hass.areas,
-        hass.floors,
-        {
-          domain: "light",
-          area: area,
-          entity_category: "none",
-        }
-      ),
+      areaFilter({
+        domain: "light",
+        area: area,
+        entity_category: "none",
+      }),
     ],
     covers: [
-      generateEntityFilter(
-        hass.states,
-        hass.entities,
-        hass.devices,
-        hass.areas,
-        hass.floors,
-        {
-          domain: "cover",
-          area: area,
-          entity_category: "none",
-        }
-      ),
-      generateEntityFilter(
-        hass.states,
-        hass.entities,
-        hass.devices,
-        hass.areas,
-        hass.floors,
-        {
-          domain: "binary_sensor",
-          area: area,
-          device_class: ["door", "garage_door", "window"],
-          entity_category: "none",
-        }
-      ),
+      areaFilter({
+        domain: "cover",
+        area: area,
+        entity_category: "none",
+      }),
+      areaFilter({
+        domain: "binary_sensor",
+        area: area,
+        device_class: ["door", "garage_door", "window"],
+        entity_category: "none",
+      }),
     ],
     climate: [
-      generateEntityFilter(
-        hass.states,
-        hass.entities,
-        hass.devices,
-        hass.areas,
-        hass.floors,
-        {
-          domain: "climate",
-          area: area,
-          entity_category: "none",
-        }
-      ),
-      generateEntityFilter(
-        hass.states,
-        hass.entities,
-        hass.devices,
-        hass.areas,
-        hass.floors,
-        {
-          domain: "humidifier",
-          area: area,
-          entity_category: "none",
-        }
-      ),
-      generateEntityFilter(
-        hass.states,
-        hass.entities,
-        hass.devices,
-        hass.areas,
-        hass.floors,
-        {
-          domain: "water_heater",
-          area: area,
-          entity_category: "none",
-        }
-      ),
-      generateEntityFilter(
-        hass.states,
-        hass.entities,
-        hass.devices,
-        hass.areas,
-        hass.floors,
-        {
-          domain: "fan",
-          area: area,
-          entity_category: "none",
-        }
-      ),
+      areaFilter({
+        domain: "climate",
+        area: area,
+        entity_category: "none",
+      }),
+      areaFilter({
+        domain: "humidifier",
+        area: area,
+        entity_category: "none",
+      }),
+      areaFilter({
+        domain: "water_heater",
+        area: area,
+        entity_category: "none",
+      }),
+      areaFilter({
+        domain: "fan",
+        area: area,
+        entity_category: "none",
+      }),
     ],
     media_players: [
-      generateEntityFilter(
-        hass.states,
-        hass.entities,
-        hass.devices,
-        hass.areas,
-        hass.floors,
-        {
-          domain: "media_player",
-          area: area,
-          entity_category: "none",
-        }
-      ),
+      areaFilter({
+        domain: "media_player",
+        area: area,
+        entity_category: "none",
+      }),
     ],
     security: [
-      generateEntityFilter(
-        hass.states,
-        hass.entities,
-        hass.devices,
-        hass.areas,
-        hass.floors,
-        {
-          domain: "alarm_control_panel",
-          area: area,
-          entity_category: "none",
-        }
-      ),
-      generateEntityFilter(
-        hass.states,
-        hass.entities,
-        hass.devices,
-        hass.areas,
-        hass.floors,
-        {
-          domain: "lock",
-          area: area,
-          entity_category: "none",
-        }
-      ),
-      generateEntityFilter(
-        hass.states,
-        hass.entities,
-        hass.devices,
-        hass.areas,
-        hass.floors,
-        {
-          domain: "camera",
-          area: area,
-          entity_category: "none",
-        }
-      ),
+      areaFilter({
+        domain: "alarm_control_panel",
+        area: area,
+        entity_category: "none",
+      }),
+      areaFilter({
+        domain: "lock",
+        area: area,
+        entity_category: "none",
+      }),
+      areaFilter({
+        domain: "camera",
+        area: area,
+        entity_category: "none",
+      }),
     ],
     actions: [
-      generateEntityFilter(
-        hass.states,
-        hass.entities,
-        hass.devices,
-        hass.areas,
-        hass.floors,
-        {
-          domain: ["script", "scene"],
-          area: area,
-          entity_category: "none",
-        }
-      ),
-      generateEntityFilter(
-        hass.states,
-        hass.entities,
-        hass.devices,
-        hass.areas,
-        hass.floors,
-        {
-          domain: ["automation"],
-          area: area,
-          entity_category: "none",
-        }
-      ),
+      areaFilter({
+        domain: ["script", "scene"],
+        area: area,
+        entity_category: "none",
+      }),
+      areaFilter({
+        domain: ["automation"],
+        area: area,
+        entity_category: "none",
+      }),
     ],
     others: [
-      generateEntityFilter(
-        hass.states,
-        hass.entities,
-        hass.devices,
-        hass.areas,
-        hass.floors,
-        {
-          domain: "vacuum",
-          area: area,
-          entity_category: "none",
-        }
-      ),
-      generateEntityFilter(
-        hass.states,
-        hass.entities,
-        hass.devices,
-        hass.areas,
-        hass.floors,
-        {
-          domain: "lawn_mower",
-          area: area,
-          entity_category: "none",
-        }
-      ),
-      generateEntityFilter(
-        hass.states,
-        hass.entities,
-        hass.devices,
-        hass.areas,
-        hass.floors,
-        {
-          domain: "valve",
-          area: area,
-          entity_category: "none",
-        }
-      ),
-      generateEntityFilter(
-        hass.states,
-        hass.entities,
-        hass.devices,
-        hass.areas,
-        hass.floors,
-        {
-          domain: ["switch", "button", "input_boolean", "input_button"],
-          area: area,
-          entity_category: "none",
-        }
-      ),
-      generateEntityFilter(
-        hass.states,
-        hass.entities,
-        hass.devices,
-        hass.areas,
-        hass.floors,
-        {
-          domain: [
-            "select",
-            "number",
-            "input_select",
-            "input_number",
-            "counter",
-            "timer",
-            "timer_list",
-          ],
-          area: area,
-          entity_category: "none",
-        }
-      ),
+      areaFilter({
+        domain: "vacuum",
+        area: area,
+        entity_category: "none",
+      }),
+      areaFilter({
+        domain: "lawn_mower",
+        area: area,
+        entity_category: "none",
+      }),
+      areaFilter({
+        domain: "valve",
+        area: area,
+        entity_category: "none",
+      }),
+      areaFilter({
+        domain: ["switch", "button", "input_boolean", "input_button"],
+        area: area,
+        entity_category: "none",
+      }),
+      areaFilter({
+        domain: [
+          "select",
+          "number",
+          "input_select",
+          "input_number",
+          "counter",
+          "timer",
+          "timer_list",
+        ],
+        area: area,
+        entity_category: "none",
+      }),
     ],
   };
 
   return Object.fromEntries(
     Object.entries(groupedFilters).map(([group, filters]) => {
-      const entities = filters.reduce<string[]>(
+      const groupEntities = filters.reduce<string[]>(
         (acc, filter) => [
           ...acc,
           ...allEntities.filter((entity) => filter(entity)),
@@ -316,9 +199,9 @@ export const getAreaGroupedEntities = (
 
       const order = displayOptions?.[group]?.order;
 
-      let filteredEntities = entities;
+      let filteredEntities = groupEntities;
       if (hidden) {
-        filteredEntities = entities.filter(
+        filteredEntities = groupEntities.filter(
           (entity: string) => !hidden.has(entity)
         );
       }

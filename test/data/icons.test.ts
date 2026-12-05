@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { describe, expect, it, vi } from "vitest";
 import type { HomeAssistant } from "../../src/types";
 
@@ -71,7 +71,7 @@ const entities = {
 const groupState = {
   entity_id: "light.group",
   attributes: { entity_id: ["light.member"] },
-} as unknown as HassEntity;
+} as unknown as HassEntityState;
 
 describe("attributeIcon", () => {
   it("uses the icon of a group member for the value", async () => {
@@ -117,7 +117,7 @@ describe("attributeIcon", () => {
     const state = {
       entity_id: "light.group",
       attributes: { entity_id: ["light.failing_member", "light.member"] },
-    } as unknown as HassEntity;
+    } as unknown as HassEntityState;
 
     expect(
       await attributeIcon(
