@@ -7,6 +7,7 @@ import type { EnergySourceByType } from "../../../data/energy";
 import type { SecurityAlertEntityConfig } from "../../../data/frontend";
 import type { ActionConfig } from "../../../data/lovelace/config/action";
 import type { LovelaceCardConfig } from "../../../data/lovelace/config/card";
+import type { StateContent } from "../../../data/lovelace/state-content";
 import type {
   Statistic,
   StatisticPeriod,
@@ -752,7 +753,7 @@ export interface TileCardConfig extends LovelaceCardConfig, TileActionsConfig {
   entity: string;
   name?: string | EntityNameItem | EntityNameItem[];
   hide_state?: boolean;
-  state_content?: string | string[];
+  state_content?: StateContent;
   icon?: string;
   color?: string;
   show_entity_picture?: boolean;

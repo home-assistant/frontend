@@ -12,6 +12,10 @@ export interface ChipFocusOptions extends FocusOptions {
   trailing?: boolean;
 }
 
+/**
+ * @slot icon - The leading icon.
+ * @slot trailing-icon - The trailing icon.
+ */
 export class HaChipBase extends HaButton {
   @property() label = "";
 

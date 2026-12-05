@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import "../../../../src/panels/lovelace/cards/hui-tile-card";
+import { HuiTileCard } from "../../../../src/panels/lovelace/cards/hui-tile-card";
+import { MockBaseEntity } from "../../../../src/fake_data/entities/base-entity";
+import { stateContentHasTimestamp } from "../../../../src/state-display/state-display";
 import type { LovelaceCardFeatureConfig } from "../../../../src/panels/lovelace/card-features/types";
 import type {
   LovelaceCard,
@@ -40,6 +42,108 @@ const makeCard = (config: Partial<TileCardConfig>): LovelaceCard => {
   } as TileCardConfig);
   return card;
 };
+
+describe("hui-tile-card state content validation", () => {
+  it("accepts mixed entity content in the card and visual editor", async () => {
+    const config: TileCardConfig = {
+      type: "tile",
+      entity: "sensor.power",
+      state_content: [
+        "state",
+        { entity: "sensor.energy" },
+        { entity: "climate.room", attribute: "current_temperature" },
+      ],
+    };
+    expect(() => makeCard(config)).not.toThrow();
+    const editor = await HuiTileCard.getConfigElement();
+    expect(() => editor.setConfig(config)).not.toThrow();
+  });
+
+  it("rejects malformed YAML content before rendering", () => {
+    expect(() =>
+      makeCard({
+        state_content: [{ attribute: "current_temperature" }],
+      } as unknown as Partial<TileCardConfig>)
+    ).toThrow();
+  });
+});
+
+describe("entity state content timestamps", () => {
+  const primary = new MockBaseEntity({
+    entity_id: "sensor.power",
+    state: "1",
+    attributes: { device_class: "power" },
+  }).toState();
+  const timestamp = new MockBaseEntity({
+    entity_id: "sensor.started",
+    state: "2026-01-01T00:00:00Z",
+    attributes: { device_class: "timestamp" },
+  }).toState();
+
+  it("uses the secondary entity's device class", () => {
+    expect(
+      stateContentHasTimestamp(
+        primary.entity_id,
+        primary,
+        { entity: timestamp.entity_id },
+        { [timestamp.entity_id]: timestamp }
+      )
+    ).toBe(true);
+    expect(stateContentHasTimestamp(primary.entity_id, primary, "state")).toBe(
+      false
+    );
+  });
+
+  it("recognizes timestamp attributes and timestamp state properties", () => {
+    expect(
+      stateContentHasTimestamp(primary.entity_id, primary, {
+        entity: "calendar.family",
+        attribute: "start_time",
+      })
+    ).toBe(true);
+    expect(
+      stateContentHasTimestamp(primary.entity_id, primary, [
+        "state",
+        { entity: "sensor.other", attribute: "last_changed" },
+      ])
+    ).toBe(true);
+    expect(
+      stateContentHasTimestamp(primary.entity_id, primary, {
+        entity: "climate.room",
+        attribute: "current_temperature",
+      })
+    ).toBe(false);
+  });
+
+  it("does not treat an explicit state attribute as a timestamp state", () => {
+    const states = { [timestamp.entity_id]: timestamp };
+    expect(
+      stateContentHasTimestamp(
+        primary.entity_id,
+        primary,
+        { entity: timestamp.entity_id, attribute: "state" },
+        states
+      )
+    ).toBe(false);
+    expect(
+      stateContentHasTimestamp(primary.entity_id, primary, {
+        entity: "event.button",
+        attribute: "state",
+      })
+    ).toBe(false);
+    expect(
+      stateContentHasTimestamp(
+        primary.entity_id,
+        primary,
+        [
+          { entity: timestamp.entity_id, attribute: "state" },
+          { entity: timestamp.entity_id },
+        ],
+        states
+      )
+    ).toBe(true);
+  });
+});
 
 describe("hui-tile-card getCardSize", () => {
   it("is 1 for a bare tile", () => {
