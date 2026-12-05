@@ -3,8 +3,6 @@ import type {
   HassService,
   HassServiceTarget,
 } from "home-assistant-js-websocket";
-import { computeDomain } from "../common/entity/compute_domain";
-import { computeObjectId } from "../common/entity/compute_object_id";
 import { hasTemplate } from "../common/string/has-template";
 import { deepEqual } from "../common/util/deep-equal";
 import type { HomeAssistant } from "../types";
@@ -23,6 +21,12 @@ import {
 } from "./automation";
 import type { ConditionDescriptions } from "./condition";
 import type { Action, ServiceAction } from "./script";
+import {
+  applyServiceFieldVisibility,
+  fillServiceFieldDefaults,
+  getService,
+  getServiceFlatFields,
+} from "./service";
 import {
   fillFieldDefaults,
   filterTargetForSelector,
@@ -252,34 +256,8 @@ export const portCondition = (
   );
 };
 
-interface ServiceFieldWithSection extends Field {
-  fields?: Fields;
-}
-
-const getService = (
-  services: HomeAssistant["services"],
-  action: string | undefined
-): HassService | undefined => {
-  if (!action?.includes(".")) {
-    return undefined;
-  }
-  return services[computeDomain(action)]?.[computeObjectId(action)];
-};
-
-// Sections only group fields in the UI, their values are not nested.
-const getServiceFields = (service: HassService | undefined) => {
-  const fields: Fields = {};
-  Object.entries(
-    (service?.fields ?? {}) as Record<string, ServiceFieldWithSection>
-  ).forEach(([key, field]) => {
-    if (field.fields) {
-      Object.assign(fields, field.fields);
-    } else {
-      fields[key] = field;
-    }
-  });
-  return fields;
-};
+const getServiceFields = (service: HassService): Fields =>
+  Object.fromEntries(getServiceFlatFields(service.fields));
 
 // The target of older service actions can also be stored in `data` or at the
 // top level.
@@ -331,15 +309,17 @@ export const portAction = (
   const oldService = isServiceAction(oldAction) ? oldAction : undefined;
   const oldDescription = getService(registries.services, oldService?.action);
   const fields = getServiceFields(service);
-  const data = fillFieldDefaults(
-    portFields(
-      oldService?.data,
-      fields,
-      oldDescription ? getServiceFields(oldDescription) : undefined
-    ),
-    Object.entries(fields),
-    true
-  ).values;
+  const ported = portFields(
+    oldService?.data,
+    fields,
+    oldDescription ? getServiceFields(oldDescription) : undefined
+  );
+  const filled = fillServiceFieldDefaults(service.fields, ported, true).values;
+  const { data } = applyServiceFieldVisibility(
+    service.fields,
+    undefined,
+    filled
+  );
 
   const result: ServiceAction = {
     ...action,
