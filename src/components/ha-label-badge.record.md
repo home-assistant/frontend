@@ -67,9 +67,9 @@ Built on `LitElement`. A round badge with a value, a small label on its edge and
 
 - `content.1` The value is cut off with an ellipsis when it doesn't fit.
 - `content.2` The label is upper case by default. A label longer than five characters gets smaller text.
-- `content.3` The description is cut off with an ellipsis.
+- `content.3` Only a single word of the description that is too long to fit is cut off with an ellipsis.
 - `content.4` A label wider than the circle is cut off with an ellipsis.
-- `content.5` `[drift]` The site says a long description is cut off. The code wraps a description of several words onto more lines, and only cuts off a single word that is too wide on its own.
+- `content.5` A description of several words wraps onto more lines.
 
 **Accessibility** `[review]`
 
@@ -116,8 +116,9 @@ Built on `LitElement`. A round badge with a value, a small label on its edge and
 
 ## 5. Decision log
 
-| Date          | Decision                                               | Reason                                                                                                                   | By                |
-| ------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ | ----------------- |
-| before record | The label is wider than the circle by the border width | So it is as wide as the circle and its border                                                                            | code comment      |
-| before record | Label text gets more padding at the top                | Mostly capital letters have few descenders, so this centres the text vertically                                          | code comment      |
-| before record | Migrated from the contributors site                    | [Label badge](https://contributors.home-assistant.io/design/components/label-badge/), contributors site commit `270b5a8` | contributors site |
+| Date          | Decision                                                                     | Reason                                                                                                                   | By                        |
+| ------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------- |
+| before record | The label is wider than the circle by the border width                       | So it is as wide as the circle and its border                                                                            | code comment              |
+| before record | Label text gets more padding at the top                                      | Mostly capital letters have few descenders, so this centres the text vertically                                          | code comment              |
+| before record | Migrated from the contributors site                                          | [Label badge](https://contributors.home-assistant.io/design/components/label-badge/), contributors site commit `270b5a8` | contributors site         |
+| 2026-12-05    | A long description wraps, and only a single word that is too long is cut off | Design review of #56520: the code is the source of truth                                                                 | Matthias (matthiasdebaat) |

@@ -41,10 +41,8 @@ Extends `ha-list-item-base`. See its record. Only the differences from the paren
 
 1. **control**: an inner `<a>` when there is a link, otherwise a `<button>`, around the headline and supporting text.
 2. **ripple**: the press and hover effect.
-3. **start**: optional, an icon, image or avatar at the start of the row.
-4. **headline**: the main text of the row.
-5. **supporting text**: optional, a short detail below the headline.
-6. **end**: optional, content at the end, like a chevron, a short value or a button.
+
+The row's other parts are those of the list item (`src/components/item/ha-list-item-base.record.md`).
 
 ### Statements
 
@@ -114,8 +112,7 @@ Extends `HaListItemBase`, renders its own base with the control and `ha-ripple`,
 
 **Guidelines**
 
-- Keep the headline short, and put details in the supporting text. Don't put everything in a headline that gets cut off.
-- Start with the text, then add only what helps people recognise a row: an icon at the start, a supporting text for a short detail, like a state or a description, or something at the end, like a short value.
+- Follow the guidelines of the list item (`src/components/item/ha-list-item-base.record.md`).
 - Put a chevron at the end when the row opens something.
 
 ## 5. Decision log

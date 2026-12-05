@@ -22,7 +22,7 @@ editors: []
 
 `[review]`
 
-A control button is a square button with an icon, for a single action on a device, like **Open**, **Stop** or **Lock**. It belongs to the control family: large, touch-friendly controls for operating a device by hand, with a finger as much as with a mouse. It is the building block for rows of actions, like the open, stop and close buttons of a cover.
+A control button is a square button with an icon, for a single action on a device, like **Open**, **Stop** or **Lock**. It is the building block for rows of actions, like the open, stop and close buttons of a cover.
 
 ### Scope
 
@@ -34,7 +34,7 @@ Built on `LitElement`. Renders a native `<button>`.
 
 `[review]`
 
-- Forms and settings.
+- An action in a form or on a settings page. That is a button.
 
 ### Anatomy
 

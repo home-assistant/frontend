@@ -80,7 +80,7 @@ Built on `LitElement`. A half-circle gauge drawn in SVG, with the value as text.
 
 **Accessibility** `[review]`
 
-- `accessibility.1` Mismatch: the gauge has no role and no ARIA value attributes, so assistive technology only gets the SVG text.
+- `accessibility.1` The gauge has no role or ARIA values. Screen readers read the value and unit as text.
 - `accessibility.2` The gauge doesn't take focus and has no keyboard interaction.
 - `accessibility.3` The dial, and the severity it shows, has no text alternative. Severity is shown through colour only. The value text is the part that doesn't depend on colour.
 
@@ -126,9 +126,10 @@ Built on `LitElement`. A half-circle gauge drawn in SVG, with the value as text.
 
 ## 5. Decision log
 
-| Date          | Decision                                                         | Reason                                                                                                       | By                |
-| ------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------- |
-| before record | The text is measured again when the gauge gets a layout box      | Nothing else re-renders the gauge when a section hidden by a visibility condition is revealed                | code comment      |
-| before record | An empty text box keeps the last good view box and retries later | A view box without width or height would hide the label                                                      | code comment      |
-| before record | The host is a block element                                      | An inline element never reports a size to a resize observer                                                  | code comment      |
-| before record | Migrated from the contributors site                              | [Gauge](https://contributors.home-assistant.io/design/components/gauge/), contributors site commit `270b5a8` | contributors site |
+| Date          | Decision                                                         | Reason                                                                                                       | By                        |
+| ------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------- |
+| before record | The text is measured again when the gauge gets a layout box      | Nothing else re-renders the gauge when a section hidden by a visibility condition is revealed                | code comment              |
+| before record | An empty text box keeps the last good view box and retries later | A view box without width or height would hide the label                                                      | code comment              |
+| before record | The host is a block element                                      | An inline element never reports a size to a resize observer                                                  | code comment              |
+| before record | Migrated from the contributors site                              | [Gauge](https://contributors.home-assistant.io/design/components/gauge/), contributors site commit `270b5a8` | contributors site         |
+| 2026-12-05    | Screen readers read the gauge value and unit as text             | Design review of #56520                                                                                      | Matthias (matthiasdebaat) |

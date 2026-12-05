@@ -80,7 +80,7 @@ A `LitElement` with a card-styled pill, an `ha-ripple` and slots.
 
 - `accessibility.1` As a button it has the `button` role.
 - `accessibility.2` An icon-only button takes its accessible name from the accessible label.
-- `accessibility.3` Mismatch: as a button it is focusable with the `button` role, but it handles no Enter or Space key, so keyboard activation depends on the caller.
+- `accessibility.3` As a button, the badge is focusable with the `button` role. The page that uses it handles Enter and Space.
 - `accessibility.4` Tab moves focus to a button badge. A static badge can't be focused.
 - `accessibility.5` A screen reader reads the label and the content.
 - `accessibility.6` An icon only badge has no text of its own, so the page that uses it must give it a name.
@@ -126,10 +126,12 @@ A `LitElement` with a card-styled pill, an `ha-ripple` and slots.
 - Use the label to say what the value is about, like the area or the entity name. Leave it out when the icon and value already make that clear.
 - Only make a badge a button badge when selecting it does something. Don't make a badge look selectable when it isn't.
 - Use an icon only badge only for icons people recognise without text. Otherwise, keep the text.
+- The page that uses a button badge handles Enter and Space.
 
 ## 5. Decision log
 
-| Date          | Decision                                                                    | Reason                                                                                                       | By                |
-| ------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------- |
-| before record | The corners of a slotted picture follow the badge corners, slightly smaller | The picture sits inside the badge, so the two shapes stay concentric                                         | code comment      |
-| before record | Migrated from the contributors site                                         | [Badge](https://contributors.home-assistant.io/design/components/badge/), contributors site commit `270b5a8` | contributors site |
+| Date          | Decision                                                                    | Reason                                                                                                       | By                        |
+| ------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------- |
+| before record | The corners of a slotted picture follow the badge corners, slightly smaller | The picture sits inside the badge, so the two shapes stay concentric                                         | code comment              |
+| before record | Migrated from the contributors site                                         | [Badge](https://contributors.home-assistant.io/design/components/badge/), contributors site commit `270b5a8` | contributors site         |
+| 2026-12-05    | The page that uses a button badge handles Enter and Space                   | Design review of #56520; the entity, alert and shortcut badges do this through the action handler            | Matthias (matthiasdebaat) |

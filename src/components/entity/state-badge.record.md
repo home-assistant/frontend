@@ -61,9 +61,10 @@ Built on `LitElement`. A round badge with an entity's state icon or picture.
 - `variant.4` With colours off, nothing is coloured, lights included.
 - `variant.5` With state colours on, the colour comes from the theme. The badge uses the most specific colour the theme defines: for the domain, device class and state; for the domain and state; for the domain while active or inactive; or for any entity while active or inactive.
 - `variant.6` Whether a state counts as active depends on the domain. On, open, home and playing are active. Off, closed, not home and locked are not.
-- `variant.7` `[drift]` The site says inactive entities keep the default icon colour in a badge. The code uses the theme's colour for the state whenever the theme has one, active or not, so a locked lock gets the locked colour. Only an inactive state without a colour of its own keeps the default.
+- `variant.7` A theme colour for the state applies even when the entity is inactive, like the locked colour for a locked lock. An inactive state without a colour of its own keeps the default.
 - `variant.8` Only domains that have state colours get them. A sensor, for example, keeps the default colour. Battery sensors are the exception: their colour follows the battery level.
-- `variant.9` `[drift]` The site says that with state colours, an unavailable entity is shown in the unavailable colour, whatever its domain. In the code, an RGB colour on the entity replaces the unavailable colour, and a climate entity's current action replaces or removes it. With a custom colour, or without state colours, it keeps the default colour.
+- `variant.9` With state colours, an unavailable entity gets the unavailable colour, whatever its domain. With a custom colour, or without state colours, it keeps the default colour.
+- `variant.10` Mismatch: an RGB colour, or a climate action, overwrites the unavailable colour, so an unavailable entity can look like it is working.
 
 **States** `[review]`
 
@@ -132,11 +133,13 @@ Built on `LitElement`. A round badge with an entity's state icon or picture.
 
 ## 5. Decision log
 
-| Date          | Decision                                       | Reason                                                                                                                                  | By                |
-| ------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| before record | `stateColor` can't be a boolean attribute      | Undefined differs from false: when undefined, lights are still coloured. It is deprecated in favour of `color`.                         | code comment      |
-| before record | The picture is loaded again on connect         | To get a new auth token.                                                                                                                | code comment      |
-| before record | The picture is cleared on disconnect           | So it isn't fetched with an old token on reconnect.                                                                                     | code comment      |
-| before record | The picture updates when the theme changes     | Brand pictures have a dark variant.                                                                                                     | code comment      |
-| before record | Picture URLs are signed through the connection | Brand pictures need an access token. Without a way to sign, a brand request would be rejected, so it is skipped until it can be signed. | code comment      |
-| before record | Migrated from the contributors site            | [State icon](https://contributors.home-assistant.io/design/components/state-icon/), contributors site commit `270b5a8`                  | contributors site |
+| Date          | Decision                                                                                                             | Reason                                                                                                                                  | By                        |
+| ------------- | -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| before record | `stateColor` can't be a boolean attribute                                                                            | Undefined differs from false: when undefined, lights are still coloured. It is deprecated in favour of `color`.                         | code comment              |
+| before record | The picture is loaded again on connect                                                                               | To get a new auth token.                                                                                                                | code comment              |
+| before record | The picture is cleared on disconnect                                                                                 | So it isn't fetched with an old token on reconnect.                                                                                     | code comment              |
+| before record | The picture updates when the theme changes                                                                           | Brand pictures have a dark variant.                                                                                                     | code comment              |
+| before record | Picture URLs are signed through the connection                                                                       | Brand pictures need an access token. Without a way to sign, a brand request would be rejected, so it is skipped until it can be signed. | code comment              |
+| before record | Migrated from the contributors site                                                                                  | [State icon](https://contributors.home-assistant.io/design/components/state-icon/), contributors site commit `270b5a8`                  | contributors site         |
+| 2026-12-05    | A theme state colour applies to inactive entities too                                                                | Design review of #56520: the code is the source of truth                                                                                | Matthias (matthiasdebaat) |
+| 2026-12-05    | An unavailable entity gets the unavailable colour; the overrides by an RGB colour or a climate action are a Mismatch | Design review of #56520: the code is the source of truth                                                                                | Matthias (matthiasdebaat) |

@@ -77,7 +77,7 @@ Built on `LitElement`. A colour wheel to pick hue and saturation.
 
 **Accessibility** `[review]`
 
-- `accessibility.1` Mismatch: the wheel has no role, name or keyboard handling, so it only works with a pointer.
+- `accessibility.1` The wheel only reacts to a pointer and has no role or name. The paired input is the way in for keyboard and screen reader users.
 - `accessibility.2` The white outline and the shadow keep the marker visible on light and dark parts of the wheel.
 
 **Integration**
@@ -117,7 +117,8 @@ A `LitElement` with a canvas and an SVG layer. Uses Hammer.js for pan and tap.
 
 ## 5. Decision log
 
-| Date          | Decision                                                           | Reason                                                                                                                     | By                |
-| ------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| before record | The position is worked out from the smaller side of the canvas box | The wheel is drawn as a centred square, but the canvas box isn't always square, for example in Safari                      | code comment      |
-| before record | Migrated from the contributors site                                | [Color picker](https://contributors.home-assistant.io/design/components/color-picker/), contributors site commit `270b5a8` | contributors site |
+| Date          | Decision                                                                            | Reason                                                                                                                     | By                        |
+| ------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| before record | The position is worked out from the smaller side of the canvas box                  | The wheel is drawn as a centred square, but the canvas box isn't always square, for example in Safari                      | code comment              |
+| before record | Migrated from the contributors site                                                 | [Color picker](https://contributors.home-assistant.io/design/components/color-picker/), contributors site commit `270b5a8` | contributors site         |
+| 2026-12-05    | The wheel is pointer only; the paired input serves keyboard and screen reader users | Design review of #56520                                                                                                    | Matthias (matthiasdebaat) |

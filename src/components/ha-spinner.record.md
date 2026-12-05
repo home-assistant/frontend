@@ -61,7 +61,6 @@ Built on `HacSpinner` from the in-repo package `@home-assistant/components` (`pa
 - `state.1` With reduced motion, the spinner doesn't animate.
 - `state.2` In forced colours mode, the track and arc use system colours, so they stay apart.
 - `state.3` The spinner has one state: it keeps turning until it is removed. It has no hover, focus or pressed state.
-- `state.4` `[drift]` The site says the animation runs the same when someone asks for less motion. The code stops the animation with reduced motion.
 
 **Behaviour** `[review]`
 
@@ -121,11 +120,12 @@ Built on `HacSpinner` from the in-repo package `@home-assistant/components` (`pa
 
 ## 5. Decision log
 
-| Date          | Decision                                                                         | Reason                                                                                                           | By                |
-| ------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ----------------- |
-| before record | `aria-hidden` is passed on to the progress bar (`hac-spinner.ts`)                | In Chromium, `aria-hidden` on the host alone doesn't keep the label out of a parent's name                       | code comment      |
-| before record | The older spinner and theme variables are read as fallbacks (`hac-spinner.ts`)   | So existing themes and callers keep working                                                                      | code comment      |
-| before record | The variables inherited from `wa-spinner` are set on the host (`hac-spinner.ts`) | A rule on the element still overrides them, but a value from an ancestor doesn't leak in                         | code comment      |
-| before record | System colours for track and arc in forced colours mode (`hac-spinner.ts`)       | To keep the track and the arc apart                                                                              | code comment      |
-| before record | The `base` part is kept next to `spinner` (`hac-spinner.ts`)                     | For styles written for the old `ha-spinner`. Temporary                                                           | code comment      |
-| before record | Migrated from the contributors site                                              | [Spinner](https://contributors.home-assistant.io/design/components/spinner/), contributors site commit `270b5a8` | contributors site |
+| Date          | Decision                                                                         | Reason                                                                                                           | By                        |
+| ------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| before record | `aria-hidden` is passed on to the progress bar (`hac-spinner.ts`)                | In Chromium, `aria-hidden` on the host alone doesn't keep the label out of a parent's name                       | code comment              |
+| before record | The older spinner and theme variables are read as fallbacks (`hac-spinner.ts`)   | So existing themes and callers keep working                                                                      | code comment              |
+| before record | The variables inherited from `wa-spinner` are set on the host (`hac-spinner.ts`) | A rule on the element still overrides them, but a value from an ancestor doesn't leak in                         | code comment              |
+| before record | System colours for track and arc in forced colours mode (`hac-spinner.ts`)       | To keep the track and the arc apart                                                                              | code comment              |
+| before record | The `base` part is kept next to `spinner` (`hac-spinner.ts`)                     | For styles written for the old `ha-spinner`. Temporary                                                           | code comment              |
+| before record | Migrated from the contributors site                                              | [Spinner](https://contributors.home-assistant.io/design/components/spinner/), contributors site commit `270b5a8` | contributors site         |
+| 2026-12-05    | With reduced motion, the animation stops, as `state.1` says                      | Design review of #56520: the code is the source of truth                                                         | Matthias (matthiasdebaat) |

@@ -22,7 +22,7 @@ editors: []
 
 `[review]`
 
-A control slider is a thick slider for a value in a range, like brightness, volume or the position of a cover. It belongs to the control family: large, touch-friendly controls for operating a device by hand, with a finger as much as with a mouse. It reacts to dragging as well as tapping.
+A control slider is a thick slider for a value in a range, like brightness, volume or the position of a cover. It reacts to dragging as well as tapping.
 
 ### Scope
 
@@ -34,7 +34,7 @@ Built on `LitElement`.
 
 `[review]`
 
-- Forms and settings.
+- A setting in a form or on a settings page. That is a slider.
 
 ### Anatomy
 

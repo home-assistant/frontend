@@ -22,7 +22,7 @@ editors: []
 
 `[review]`
 
-A control circular slider is a round dial, open at the bottom, for a target value like a temperature or humidity. It can also show the current value as a small dot on the track, so people see where they are and where they are going. It belongs to the control family: large, touch-friendly controls for operating a device by hand, with a finger as much as with a mouse.
+A control circular slider is a round dial, open at the bottom, for a target value like a temperature or humidity. It can also show the current value as a small dot on the track, so people see where they are and where they are going.
 
 ### Scope
 
@@ -34,7 +34,7 @@ Built on `LitElement`. Draws an SVG arc slider.
 
 `[review]`
 
-- Forms and settings.
+- A setting in a form or on a settings page. That is a slider.
 
 ### Anatomy
 
@@ -88,7 +88,6 @@ Built on `LitElement`. Draws an SVG arc slider.
 - `accessibility.5` Mismatch: `aria-disabled` is set on the arc, but the arc is not drawn while disabled, so it is never true.
 - `accessibility.6` The arrow keys don't swap in a right-to-left language.
 - `accessibility.7` The area that reacts to a pointer reaches beyond the track.
-- `accessibility.8` `[drift]` The site says both handles of the dual slider are announced with the low label. The code names the high handle with the high label, and falls back to the label.
 
 **Integration** `[review]`
 
@@ -130,9 +129,10 @@ Built on `LitElement`. Draws an SVG arc slider.
 
 ## 5. Decision log
 
-| Date          | Decision                                                           | Reason                                                                                                             | By                |
-| ------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ | ----------------- |
-| before record | After snapping to the step, the value is clamped again             | Rounding to the step can go past min or max when they are not multiples of the step                                | code comment      |
-| before record | The handle uses a circle element for interaction, not the arc path | Safari handles pointer events on dashed strokes poorly                                                             | code comment      |
-| before record | A pushed handle remembers where it was                             | So it can return there if the drag comes back                                                                      | code comment      |
-| before record | Migrated from the contributors site                                | [Controls](https://contributors.home-assistant.io/design/components/controls/), contributors site commit `270b5a8` | contributors site |
+| Date          | Decision                                                                                         | Reason                                                                                                             | By                        |
+| ------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ | ------------------------- |
+| before record | After snapping to the step, the value is clamped again                                           | Rounding to the step can go past min or max when they are not multiples of the step                                | code comment              |
+| before record | The handle uses a circle element for interaction, not the arc path                               | Safari handles pointer events on dashed strokes poorly                                                             | code comment              |
+| before record | A pushed handle remembers where it was                                                           | So it can return there if the drag comes back                                                                      | code comment              |
+| before record | Migrated from the contributors site                                                              | [Controls](https://contributors.home-assistant.io/design/components/controls/), contributors site commit `270b5a8` | contributors site         |
+| 2026-12-05    | The high handle is named by the high label, falling back to the label, as `accessibility.3` says | Design review of #56520: the code is the source of truth                                                           | Matthias (matthiasdebaat) |

@@ -34,7 +34,7 @@ Built on `LitElement`.
 
 `[review]`
 
-- Forms and settings.
+- A setting in a form or on a settings page. That is a slider.
 
 ### Anatomy
 

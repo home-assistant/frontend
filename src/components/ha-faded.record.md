@@ -63,7 +63,7 @@ Built on `LitElement`.
 - `behaviour.1` Clicking the faded content shows all of it.
 - `behaviour.2` Content only slightly taller than the faded height is shown in full.
 - `behaviour.3` Rechecks the height when slotted content fires a content-resize event.
-- `behaviour.4` `[drift]` The site says that once open, the content stays open. In the code, a content resize measures the height again, so tall content that was opened can fade again. There is no control to collapse it.
+- `behaviour.4` Opened content fades again when a content resize measures it as too tall. Clicking it opens it again. There is no control to collapse it.
 
 **Content**
 
@@ -111,7 +111,8 @@ A `LitElement` with a mask on a container. No custom properties of its own.
 
 ## 5. Decision log
 
-| Date          | Decision                                  | Reason                                                                                                       | By                |
-| ------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------- |
-| before record | It listens for content-resize on the slot | `ha-markdown-element` fires it when rendering is complete                                                    | code comment      |
-| before record | Migrated from the contributors site       | [Faded](https://contributors.home-assistant.io/design/components/faded/), contributors site commit `270b5a8` | contributors site |
+| Date          | Decision                                                               | Reason                                                                                                       | By                        |
+| ------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------- |
+| before record | It listens for content-resize on the slot                              | `ha-markdown-element` fires it when rendering is complete                                                    | code comment              |
+| before record | Migrated from the contributors site                                    | [Faded](https://contributors.home-assistant.io/design/components/faded/), contributors site commit `270b5a8` | contributors site         |
+| 2026-12-05    | Opened content can fade again after a content resize, as the code does | Design review of #56520: the code is the source of truth                                                     | Matthias (matthiasdebaat) |

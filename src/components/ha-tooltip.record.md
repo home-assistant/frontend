@@ -80,7 +80,7 @@ Built on the Web Awesome tooltip, from the Home Assistant fork `@home-assistant/
 
 **Integration** `[review]`
 
-- `integration.1` Mismatch: the animation duration falls back to a unitless `0`. CSS times need a unit, so the fallback is invalid.
+- `integration.1` Mismatch: no animation is intended (`behaviour.2`), but the animation duration falls back to a unitless `0`. CSS times need a unit, so the fallback should be `0s`.
 
 ### Ruled out
 

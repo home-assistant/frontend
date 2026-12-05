@@ -45,15 +45,14 @@ Built on `LitElement`. Renders `ha-generic-picker` with a list of entities.
 
 `[review]`
 
-1. **field**: the button that shows the value and opens the list. It shows the picked entity with its state badge, name and context.
+1. **field**: shows the picked entity with its state badge, name and context.
 2. **option row**: state badge or icon, name, context and the integration name or the entity ID.
 3. **create options**: extra rows at the end to create a new helper.
 4. **label**: above the field.
 5. **value or placeholder**: the state icon and name of the entity, with its device and area, or **Select an entity** when empty.
-6. **clear button**: removes the value, when the field is not required.
-7. **arrow**: shows that the field opens a list.
-8. **helper**: optional text below the field.
-9. **list**: the popover with a search field and the entities.
+6. **list**: the popover with a search field and the entities.
+
+The field, clear button, arrow, helper and the keys of the list are those of the generic picker (`src/components/ha-generic-picker.record.md`).
 
 ### Statements
 
@@ -75,9 +74,6 @@ Built on `LitElement`. Renders `ha-generic-picker` with a list of entities.
 
 - `state.1` Not found: a value with no entity shows a generic shape icon and the ID.
 - `state.2` Unknown: when the value is an entity that does not exist, like one that was removed, the field turns to the quiet warning colour and shows **Unknown entity selected**. People can then pick another entity, or clear the field.
-- `state.3` Disabled: the field is dimmed and can't be opened.
-- `state.4` Hover and pressed: the field shows a ripple.
-- `state.5` Focus: the line at the bottom of the field gets thicker, in the primary colour.
 
 **Behaviour** `[review]`
 
@@ -86,10 +82,6 @@ Built on `LitElement`. Renders `ha-generic-picker` with a list of entities.
 - `behaviour.3` Values that aren't valid entity IDs or extra options are ignored.
 - `behaviour.4` Fires a change event after the value changes.
 - `behaviour.5` `open()` opens the list.
-- `behaviour.6` When the list opens, focus moves to its search field.
-- `behaviour.7` Typing filters the list as people type.
-- `behaviour.8` Picking an entity closes the list. The new value is reported once the list has closed.
-- `behaviour.9` On a small screen, the list opens as a bottom sheet instead of a popover.
 
 **Content** `[review]`
 
@@ -100,18 +92,7 @@ Built on `LitElement`. Renders `ha-generic-picker` with a list of entities.
 
 **Accessibility** `[review]`
 
-- `accessibility.1` Tab moves focus to the field, and to the clear button when there is one. A disabled field is skipped.
-- `accessibility.2` Enter or Space on the field opens the list.
-- `accessibility.3` Arrow down and Arrow up move through the entities. Home and End jump to the first or last entity. Page up and Page down move a page through the list.
-- `accessibility.4` Enter picks the highlighted entity. While searching, the top match is highlighted. With only one option in the list, Enter picks it.
-- `accessibility.5` Escape closes the list.
-- `accessibility.6` Focus on the field has no separate focus ring.
-- `accessibility.7` While the list is open as a popover, focus stays inside it.
-- `accessibility.8` In the list, focus stays in the search field while the arrow keys move the highlight.
-- `accessibility.9` The field fills the width it gets.
 - `accessibility.10` The field is announced as a button, named by its label and the entity in it.
-- `accessibility.11` The list is announced as a dialog with a list of options, and the picked entity as selected.
-- `accessibility.12` The clear button is announced as "Clear", in the language of the user.
 
 **Integration** `[review]`
 
@@ -159,8 +140,9 @@ A `LitElement` that renders `ha-generic-picker` with `state-badge` in its rows. 
 
 ## 5. Decision log
 
-| Date          | Decision                                       | Reason                                                                                                                       | By                |
-| ------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| before record | Title translations are loaded on first update  | So they are available when the list opens.                                                                                   | code comment      |
-| before record | Related items float to the top while searching | They are ranked by closeness, and search relevance is kept within each rank.                                                 | code comment      |
-| before record | Migrated from the contributors site            | [Entity picker](https://contributors.home-assistant.io/design/components/entity-picker/), contributors site commit `270b5a8` | contributors site |
+| Date          | Decision                                                                                          | Reason                                                                                                                       | By                        |
+| ------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| before record | Title translations are loaded on first update                                                     | So they are available when the list opens.                                                                                   | code comment              |
+| before record | Related items float to the top while searching                                                    | They are ranked by closeness, and search relevance is kept within each rank.                                                 | code comment              |
+| before record | Migrated from the contributors site                                                               | [Entity picker](https://contributors.home-assistant.io/design/components/entity-picker/), contributors site commit `270b5a8` | contributors site         |
+| 2026-12-05    | The field, list and keyboard statements shared with the other pickers moved to the generic picker | Design review of #56520: they come from `ha-generic-picker`                                                                  | Matthias (matthiasdebaat) |

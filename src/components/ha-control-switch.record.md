@@ -22,7 +22,7 @@ editors: []
 
 `[review]`
 
-A control switch is a big on and off switch, for the main toggle of a device. It belongs to the control family: large, touch-friendly controls for operating a device by hand, with a finger as much as with a mouse. It reacts to swiping as well as tapping.
+A control switch is a big on and off switch, for the main toggle of a device. It reacts to swiping as well as tapping.
 
 ### Scope
 
@@ -34,7 +34,7 @@ Built on `LitElement`.
 
 `[review]`
 
-- Forms and settings.
+- A setting in a form or on a settings page. That is a switch.
 
 ### Anatomy
 

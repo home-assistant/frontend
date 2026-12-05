@@ -76,7 +76,7 @@ Extends `ha-row-item`. See its record. Only the differences from the parent are 
 **Accessibility** `[review]`
 
 - `accessibility.1` Has the role `listitem`, unless a role is set or a subclass sets another.
-- `accessibility.2` A disabled row is not announced as disabled.
+- `accessibility.2` Mismatch: a disabled row is dimmed and ignores the pointer, but isn't announced as disabled. The button and option rows do announce it.
 
 **Integration**
 

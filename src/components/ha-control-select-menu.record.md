@@ -24,7 +24,7 @@ editors: []
 
 `[review]`
 
-The select menu is a button that shows a setting and its current value. Selecting it opens a menu with the options. It belongs to the control family: the same rounded, tinted look, made for operating a device rather than filling in a form.
+The select menu is a button that shows a setting and its current value. Selecting it opens a menu with the options.
 
 ### Scope
 
@@ -36,7 +36,7 @@ Built on `ha-dropdown` and `ha-dropdown-item`.
 
 `[review]`
 
-- Forms and settings.
+- A setting in a form or on a settings page. That is a select.
 - A list of actions.
 
 ### Anatomy
@@ -89,7 +89,6 @@ Built on `ha-dropdown` and `ha-dropdown-item`.
 - `accessibility.3` The menu follows the keyboard behaviour of the dropdown (`src/components/ha-dropdown.record.md`).
 - `accessibility.4` The button is announced with its label and value, as a button that opens a menu.
 - `accessibility.5` The options are announced as menu items.
-- `accessibility.6` `[drift]` The site says that without the label, only the value is announced. The code only hides the label visually, so it stays part of the accessible name.
 
 **Integration** `[review]`
 
@@ -135,7 +134,8 @@ Built on `ha-dropdown` and `ha-dropdown-item`.
 
 ## 5. Decision log
 
-| Date          | Decision                            | Reason                                                                                                                   | By                |
-| ------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------- |
-| before record | The trigger sets a stacking context | So Safari clips the background to the rounded corners                                                                    | code comment      |
-| before record | Migrated from the contributors site | [Select menu](https://contributors.home-assistant.io/design/components/select-menu/), contributors site commit `270b5a8` | contributors site |
+| Date          | Decision                                                                                                       | Reason                                                                                                                   | By                        |
+| ------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------- |
+| before record | The trigger sets a stacking context                                                                            | So Safari clips the background to the rounded corners                                                                    | code comment              |
+| before record | Migrated from the contributors site                                                                            | [Select menu](https://contributors.home-assistant.io/design/components/select-menu/), contributors site commit `270b5a8` | contributors site         |
+| 2026-12-05    | With hide label, the label is hidden visually but stays part of the accessible name, as `accessibility.1` says | Design review of #56520: the code is the source of truth                                                                 | Matthias (matthiasdebaat) |

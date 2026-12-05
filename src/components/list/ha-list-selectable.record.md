@@ -107,7 +107,7 @@ Extends `HaListBase` with `SelectableMixin`. The class adds nothing else.
 
 **Guidelines**
 
-- Pick the container by what the list means, then the row by what it does.
+- Follow the guidelines of the list (`src/components/list/ha-list-base.record.md`).
 
 ## 5. Decision log
 

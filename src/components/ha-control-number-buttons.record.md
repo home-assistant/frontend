@@ -34,7 +34,7 @@ Built on `LitElement`.
 
 `[review]`
 
-- Forms and settings.
+- A number in a form or on a settings page. That is a number input.
 
 ### Anatomy
 
@@ -82,7 +82,6 @@ Built on `LitElement`.
 - `accessibility.4` Mismatch: the value element gets a `disabled` attribute, which has no meaning on a `div`. No `aria-disabled` is set.
 - `accessibility.5` The arrow keys don't swap in a right-to-left language.
 - `accessibility.6` The value is named by the label.
-- `accessibility.7` `[drift]` The site says the minus and plus buttons are announced in English, as "decrement" and "increment". The code takes their names from the translations, so they follow the language of the user.
 
 **Integration** `[review]`
 
@@ -115,7 +114,8 @@ Built on `LitElement`.
 
 **Use something else**
 
-`[open]`
+- Jumping across the range: a control slider (`src/components/ha-control-slider.record.md`).
+- A number in a form or on a settings page: a number input, an input (`src/components/input/ha-input.record.md`) with the number type.
 
 **Guidelines**
 
@@ -123,8 +123,9 @@ Built on `LitElement`.
 
 ## 5. Decision log
 
-| Date          | Decision                                         | Reason                                                                                                             | By                |
-| ------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ | ----------------- |
-| before record | After snapping to the step, the value is clamped | When the step does not divide the range evenly, snapping alone rounds past the bounds                              | code comment      |
-| before record | The value element sets a stacking context        | So Safari clips the background to the rounded corners                                                              | code comment      |
-| before record | Migrated from the contributors site              | [Controls](https://contributors.home-assistant.io/design/components/controls/), contributors site commit `270b5a8` | contributors site |
+| Date          | Decision                                                                  | Reason                                                                                                             | By                        |
+| ------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------- |
+| before record | After snapping to the step, the value is clamped                          | When the step does not divide the range evenly, snapping alone rounds past the bounds                              | code comment              |
+| before record | The value element sets a stacking context                                 | So Safari clips the background to the rounded corners                                                              | code comment              |
+| before record | Migrated from the contributors site                                       | [Controls](https://contributors.home-assistant.io/design/components/controls/), contributors site commit `270b5a8` | contributors site         |
+| 2026-12-05    | The minus and plus button names are translated, as `accessibility.2` says | Design review of #56520: the code is the source of truth                                                           | Matthias (matthiasdebaat) |

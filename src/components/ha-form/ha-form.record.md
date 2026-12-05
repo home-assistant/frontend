@@ -57,7 +57,7 @@ Built on `LitElement`. Renders a list of fields from a schema.
 
 - `variant.1` Selector fields: almost every field is a selector, a short description of the value, like "an entity from the light domain" or "a number between 0 and 100". The selector picks the control.
 - `variant.2` Required field: the field gets a required marker.
-- `variant.3` `[drift]` The site says a default is the value when people leave a field empty. The form doesn't put the default in its data: it only shows it as the placeholder of an optional field, and an empty field stays out of the data.
+- `variant.3` Default: the form shows it only as the placeholder of an optional field, and doesn't put it in the data. In a config flow, the backend fills in the default when the field is missing.
 - `variant.4` Field on a condition: a field that only matters when another field has a certain value, like a username that only matters once authentication is turned on.
 - `variant.5` Older field types: before selectors, the form had its own field types. It still renders them. They mostly come from config flows, where the backend still sends them.
 
@@ -135,7 +135,8 @@ A `LitElement` that renders `ha-selector` or `ha-form-<type>` elements and `ha-a
 
 ## 5. Decision log
 
-| Date          | Decision                                                                 | Reason                                                                                                     | By                |
-| ------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- | ----------------- |
-| before record | The `value-changed` listener is attached when the shadow root is created | So no event from a field is missed                                                                         | code comment      |
-| before record | Migrated from the contributors site                                      | [Form](https://contributors.home-assistant.io/design/components/form/), contributors site commit `270b5a8` | contributors site |
+| Date          | Decision                                                                       | Reason                                                                                                       | By                        |
+| ------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ | ------------------------- |
+| before record | The `value-changed` listener is attached when the shadow root is created       | So no event from a field is missed                                                                           | code comment              |
+| before record | Migrated from the contributors site                                            | [Form](https://contributors.home-assistant.io/design/components/form/), contributors site commit `270b5a8`   | contributors site         |
+| 2026-12-05    | The default is only a placeholder; the backend fills it in for a missing field | Design review of #56520: the code is the source of truth; checked against the flow schema validation in core | Matthias (matthiasdebaat) |

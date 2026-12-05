@@ -43,13 +43,11 @@ A `LitElement` that renders `ha-generic-picker` with the areas.
 
 `[review]`
 
-1. **field**: the button that shows the value and opens the list.
-2. **label**: inside the field, **Area** by default.
-3. **value**: the icon and name of the area, with its floor below it.
-4. **clear button**: removes the value, when the field is not required.
-5. **arrow**: shows that the field opens a list.
-6. **helper**: optional text below the field.
-7. **list**: the popover with a search field and the areas, and at the end the option to add a new area.
+1. **label**: inside the field, **Area** by default.
+2. **value**: the icon and name of the area, with its floor below it.
+3. **list**: the popover with a search field and the areas, and at the end the option to add a new area.
+
+The field, clear button, arrow, helper and the keys of the list are those of the generic picker (`src/components/ha-generic-picker.record.md`).
 
 ### Statements
 
@@ -69,9 +67,6 @@ A `LitElement` that renders `ha-generic-picker` with the areas.
 - `state.1` When the selected area is on a floor, the label is hidden and the floor shows as supporting text.
 - `state.2` Shows a translated text when there are no areas or no matches.
 - `state.3` Unknown: when the value is an area that does not exist, the field turns to the quiet warning colour and shows **Unknown area selected**.
-- `state.4` Disabled: the field is dimmed and can't be opened.
-- `state.5` Hover and pressed: the field shows a ripple.
-- `state.6` Focus: the line at the bottom of the field gets thicker, in the primary colour.
 
 **Behaviour** `[review]`
 
@@ -79,10 +74,6 @@ A `LitElement` that renders `ha-generic-picker` with the areas.
 - `behaviour.2` Adding opens the area detail dialog. The new area is selected once it is in the area list.
 - `behaviour.3` A failed create shows an alert dialog.
 - `behaviour.4` The filters look at the entities in an area, and at the entities of the devices in it.
-- `behaviour.5` When the list opens, focus moves to its search field.
-- `behaviour.6` Typing filters the list as people type.
-- `behaviour.7` Picking an area closes the list. The new value is reported once the list has closed.
-- `behaviour.8` On a small screen, the list opens as a bottom sheet instead of a popover.
 
 **Content** `[review]`
 
@@ -90,18 +81,7 @@ A `LitElement` that renders `ha-generic-picker` with the areas.
 
 **Accessibility** `[review]`
 
-- `accessibility.1` Tab moves focus to the field, and to the clear button when there is one. A disabled field is skipped.
-- `accessibility.2` Enter or Space on the field opens the list.
-- `accessibility.3` Arrow down and Arrow up move through the areas. Home and End jump to the first or last area. Page up and Page down move a page through the list.
-- `accessibility.4` Enter picks the highlighted area. While searching, the top match is highlighted. With only one option in the list, Enter picks it.
-- `accessibility.5` Escape closes the list.
-- `accessibility.6` Focus on the field has no separate focus ring.
-- `accessibility.7` While the list is open as a popover, focus stays inside it.
-- `accessibility.8` In the list, focus stays in the search field while the arrow keys move the highlight.
-- `accessibility.9` The field fills the width it gets.
 - `accessibility.10` The field is announced as a button, named by its label and the area in it. When the picked area is on a floor, the name is the area and floor name.
-- `accessibility.11` The list is announced as a dialog with a list of options, and the picked area as selected.
-- `accessibility.12` The clear button is announced as "Clear", in the language of the user.
 
 **Integration** `[review]`
 
@@ -148,6 +128,7 @@ A `LitElement` that renders `ha-generic-picker`. No styles of its own.
 
 ## 5. Decision log
 
-| Date          | Decision                            | Reason                                                                                                                   | By                |
-| ------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------- |
-| before record | Migrated from the contributors site | [Area picker](https://contributors.home-assistant.io/design/components/area-picker/), contributors site commit `270b5a8` | contributors site |
+| Date          | Decision                                                                                          | Reason                                                                                                                   | By                        |
+| ------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------- |
+| before record | Migrated from the contributors site                                                               | [Area picker](https://contributors.home-assistant.io/design/components/area-picker/), contributors site commit `270b5a8` | contributors site         |
+| 2026-12-05    | The field, list and keyboard statements shared with the other pickers moved to the generic picker | Design review of #56520: they come from `ha-generic-picker`                                                              | Matthias (matthiasdebaat) |

@@ -44,15 +44,14 @@ Built on `LitElement`. Renders `ha-generic-picker` with a list of devices, and o
 
 `[review]`
 
-1. **field**: the button that shows the value and opens the list. An `ha-generic-picker` that shows the picked device with its integration logo, name and area.
+1. **field**: an `ha-generic-picker` that shows the picked device with its integration logo, name and area.
 2. **option row**: integration logo, device name, area and integration name. Child devices are indented with a tree line.
 3. **replaced alert**: a warning `ha-alert` with a button to replace the device, shown below the field.
 4. **label**: inside the field, above the value once a device is picked.
 5. **value or placeholder**: the device name, or **Select a device** when empty.
-6. **clear button**: removes the value, when the field is not required.
-7. **arrow**: shows that the field opens a list.
-8. **helper**: optional text below the field.
-9. **list**: the popover with a search field and the devices.
+6. **list**: the popover with a search field and the devices.
+
+The field, clear button, arrow, helper and the keys of the list are those of the generic picker (`src/components/ha-generic-picker.record.md`).
 
 ### Statements
 
@@ -71,9 +70,6 @@ Built on `LitElement`. Renders `ha-generic-picker` with a list of devices, and o
 - `state.1` Replaced: the field shows a swap icon and a device replaced text instead of the unknown state.
 - `state.2` Not found: a picked device that isn't in the registry and has no replacement shows its ID.
 - `state.3` Unknown: when the value is a device that does not exist, like one that was removed, the field turns to the quiet warning colour and shows **Unknown device selected**.
-- `state.4` Disabled: the field is dimmed and can't be opened.
-- `state.5` Hover and pressed: the field shows a ripple.
-- `state.6` Focus: the line at the bottom of the field gets thicker, in the primary colour.
 
 **Behaviour** `[review]`
 
@@ -81,10 +77,6 @@ Built on `LitElement`. Renders `ha-generic-picker` with a list of devices, and o
 - `behaviour.2` With one replacement, the button sets it straight away. With more, it opens a dialog to choose one.
 - `behaviour.3` Replacements are limited to devices that pass the picker's filters, and to the caller's list when one is given.
 - `behaviour.4` `open()` opens the list.
-- `behaviour.5` When the list opens, focus moves to its search field.
-- `behaviour.6` Typing filters the list as people type.
-- `behaviour.7` Picking a device closes the list. The new value is reported once the list has closed.
-- `behaviour.8` On a small screen, the list opens as a bottom sheet instead of a popover.
 
 **Content** `[review]`
 
@@ -96,18 +88,7 @@ Built on `LitElement`. Renders `ha-generic-picker` with a list of devices, and o
 **Accessibility** `[review]`
 
 - `accessibility.1` Integration logos have an empty `alt`, so they are skipped by screen readers.
-- `accessibility.2` Tab moves focus to the field, and to the clear button when there is one. A disabled field is skipped.
-- `accessibility.3` Enter or Space on the field opens the list.
-- `accessibility.4` Arrow down and Arrow up move through the devices. Home and End jump to the first or last device. Page up and Page down move a page through the list.
-- `accessibility.5` Enter picks the highlighted device. While searching, the top match is highlighted. With only one option in the list, Enter picks it.
-- `accessibility.6` Escape closes the list.
-- `accessibility.7` Focus on the field has no separate focus ring.
-- `accessibility.8` While the list is open as a popover, focus stays inside it.
-- `accessibility.9` In the list, focus stays in the search field while the arrow keys move the highlight.
-- `accessibility.10` The field fills the width it gets.
 - `accessibility.11` The field is announced as a button, named by its label and the device in it.
-- `accessibility.12` The list is announced as a dialog with a list of options, and the picked device as selected.
-- `accessibility.13` The clear button is announced as "Clear", in the language of the user.
 
 **Integration** `[review]`
 
@@ -155,12 +136,13 @@ Built on `LitElement`. Renders `ha-generic-picker` with a list of devices, and o
 
 ## 5. Decision log
 
-| Date          | Decision                                                                                   | Reason                                                                                                                                                                 | By                |
-| ------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| before record | Search results keep the nested order                                                       | Relevance ranking would pull a child above its parent, which often only matches through its children. The last child is worked out again so the tree lines stay right. | code comment      |
-| before record | The split map is fetched when the picked device isn't in the registry                      | It might be an old composite device that was split, so the picker can offer to replace it.                                                                             | code comment      |
-| before record | Replacement candidates are filtered by the picker's filters                                | Usually exactly one of the split devices matches.                                                                                                                      | code comment      |
-| before record | A replaced device shows a replaced text instead of a name                                  | The removed device has no name left. The alert names the replacements.                                                                                                 | code comment      |
-| before record | The replacement is only worked out when the picked device is missing and known to be split | So the full item list isn't computed on every render.                                                                                                                  | code comment      |
-| before record | The alert names the integration                                                            | Split devices all keep the old device's name, so the integration tells them apart.                                                                                     | code comment      |
-| before record | Migrated from the contributors site                                                        | [Device picker](https://contributors.home-assistant.io/design/components/device-picker/), contributors site commit `270b5a8`                                           | contributors site |
+| Date          | Decision                                                                                          | Reason                                                                                                                                                                 | By                        |
+| ------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| before record | Search results keep the nested order                                                              | Relevance ranking would pull a child above its parent, which often only matches through its children. The last child is worked out again so the tree lines stay right. | code comment              |
+| before record | The split map is fetched when the picked device isn't in the registry                             | It might be an old composite device that was split, so the picker can offer to replace it.                                                                             | code comment              |
+| before record | Replacement candidates are filtered by the picker's filters                                       | Usually exactly one of the split devices matches.                                                                                                                      | code comment              |
+| before record | A replaced device shows a replaced text instead of a name                                         | The removed device has no name left. The alert names the replacements.                                                                                                 | code comment              |
+| before record | The replacement is only worked out when the picked device is missing and known to be split        | So the full item list isn't computed on every render.                                                                                                                  | code comment              |
+| before record | The alert names the integration                                                                   | Split devices all keep the old device's name, so the integration tells them apart.                                                                                     | code comment              |
+| before record | Migrated from the contributors site                                                               | [Device picker](https://contributors.home-assistant.io/design/components/device-picker/), contributors site commit `270b5a8`                                           | contributors site         |
+| 2026-12-05    | The field, list and keyboard statements shared with the other pickers moved to the generic picker | Design review of #56520: they come from `ha-generic-picker`                                                                                                            | Matthias (matthiasdebaat) |

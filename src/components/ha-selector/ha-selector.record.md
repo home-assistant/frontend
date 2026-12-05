@@ -56,7 +56,7 @@ Built on `LitElement`. The dispatcher: it loads and renders the `ha-selector-<ty
 - `variant.4` Select: one option out of a list, each with a value and a label people see. A short list shows as radio buttons, a longer one in a dropdown, unless the selector is told which to use.
 - `variant.5` Select as a select box: the options show as large tiles, with a description and optionally an image.
 - `variant.6` Select with several options picked: as a list, the options show as checkboxes. The selector can let people type their own value, and sort the options by label.
-- `variant.7` `[drift]` The site says that as a dropdown, the picked options of a select with several options show as chips above the dropdown. The code shows the picked options as chips followed by an add button that opens the list of options, with no dropdown field.
+- `variant.7` Select with several options picked, as a dropdown: the picked options show as chips, followed by an add button that opens the list of options.
 - `variant.8` Entity: the entity picker. It can offer only the entities that fit, by their domain, device class, integration, supported features or unit. People pick one entity or several. It gives an entity, or a list of entities.
 - `variant.9` Device: the device picker. It can filter on the device itself, like its integration or manufacturer, or only offer devices with matching entities. People pick one device or several. It gives a device, or a list of devices.
 - `variant.10` Area: the area picker. It can filter on the entities and devices in an area. People pick one area or several. It gives an area, or a list of areas.
@@ -137,6 +137,7 @@ A `LitElement` with a map from selector type to a lazy import. It renders the el
 
 ## 5. Decision log
 
-| Date          | Decision                            | Reason                                                                                                             | By                |
-| ------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ----------------- |
-| before record | Migrated from the contributors site | [Selector](https://contributors.home-assistant.io/design/components/selector/), contributors site commit `270b5a8` | contributors site |
+| Date          | Decision                                                                      | Reason                                                                                                             | By                        |
+| ------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------- |
+| before record | Migrated from the contributors site                                           | [Selector](https://contributors.home-assistant.io/design/components/selector/), contributors site commit `270b5a8` | contributors site         |
+| 2026-12-05    | A select with several options shows chips and an add button, as the code does | Design review of #56520: follows the code, see #55416                                                              | Matthias (matthiasdebaat) |

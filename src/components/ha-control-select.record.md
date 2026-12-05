@@ -22,7 +22,7 @@ editors: []
 
 `[review]`
 
-A control select is a row, or a column, of options where one is selected, like the speed of a fan or the mode of an alarm panel. It belongs to the control family: large, touch-friendly controls for operating a device by hand, with a finger as much as with a mouse.
+A control select is a row, or a column, of options where one is selected, like the speed of a fan or the mode of an alarm panel.
 
 ### Scope
 
