@@ -34,9 +34,36 @@ export const maintenanceEntityFilters: EntityFilter[] = [
   },
 ];
 
+const isBatterySensor = (
+  states: HomeAssistant["states"],
+  entityId: string,
+  domain: "sensor" | "binary_sensor"
+): boolean =>
+  computeDomain(entityId) === domain &&
+  states[entityId]?.attributes?.device_class === "battery";
+
 export const findMaintenanceEntities = (
   sources: EntityFilterSources
-): string[] => findFilteredEntities(sources, maintenanceEntityFilters);
+): string[] => {
+  const entityIds = findFilteredEntities(sources, maintenanceEntityFilters);
+
+  // A device with a battery level doesn't need its battery binary sensor
+  // listed too: both describe the same battery.
+  const devicesWithBatteryLevel = new Set(
+    entityIds
+      .filter((entityId) => isBatterySensor(sources.states, entityId, "sensor"))
+      .map((entityId) => sources.entities[entityId]?.device_id)
+      .filter(Boolean)
+  );
+
+  return entityIds.filter((entityId) => {
+    if (!isBatterySensor(sources.states, entityId, "binary_sensor")) {
+      return true;
+    }
+    const deviceId = sources.entities[entityId]?.device_id;
+    return !deviceId || !devicesWithBatteryLevel.has(deviceId);
+  });
+};
 
 const LOW_BATTERY_THRESHOLD = 20;
 
