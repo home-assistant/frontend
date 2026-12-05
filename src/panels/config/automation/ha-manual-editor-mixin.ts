@@ -87,6 +87,8 @@ export const ManualEditorMixin = <TConfig>(
 
     @state() protected sidebarKey = 0;
 
+    @state() private _sidebarRefreshKey = 0;
+
     @state() private _bottomSheetHeight?: number;
 
     @storage({
@@ -254,6 +256,7 @@ export const ManualEditorMixin = <TConfig>(
               .config=${this.sidebarConfig}
               .disabled=${this.disabled}
               .sidebarKey=${this.sidebarKey}
+              .refreshKey=${this._sidebarRefreshKey}
               @value-changed=${this.sidebarConfigChanged}
               @sidebar-resized=${this.resizeSidebar}
               @sidebar-resizing-stopped=${this.stopResizeSidebar}
@@ -327,7 +330,7 @@ export const ManualEditorMixin = <TConfig>(
         ("yamlMode" in this.sidebarConfig && this.sidebarConfig.yamlMode) ||
         ("uiSupported" in this.sidebarConfig && !this.sidebarConfig.uiSupported)
       ) {
-        this.sidebarKey++;
+        this._sidebarRefreshKey++;
       }
     }
 
