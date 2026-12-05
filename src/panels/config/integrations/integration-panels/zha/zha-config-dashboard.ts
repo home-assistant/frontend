@@ -92,6 +92,8 @@ class ZHAConfigDashboard extends LitElement {
 
   @state() private _error?: string;
 
+  @state() private _configEntryFetched = false;
+
   @state() private _generatingBackup = false;
 
   protected firstUpdated(changedProperties: PropertyValues<this>) {
@@ -126,9 +128,34 @@ class ZHAConfigDashboard extends LitElement {
           .header=${this.hass.localize("ui.panel.config.zha.network.caption")}
           back-path="/config/connectivity"
         >
-          <div class="loading">
-            <ha-spinner></ha-spinner>
-          </div>
+          ${
+            this._configEntryFetched
+              ? html`
+                  <div class="container">
+                    <ha-card class="content">
+                      <ha-alert alert-type="info">
+                        ${this.hass.localize(
+                          "ui.panel.config.zha.configuration_page.not_set_up_text"
+                        )}
+                        <ha-button
+                          slot="action"
+                          appearance="plain"
+                          href="/config/integrations/dashboard/add?domain=zha"
+                        >
+                          ${this.hass.localize(
+                            "ui.panel.config.zha.configuration_page.not_set_up_action"
+                          )}
+                        </ha-button>
+                      </ha-alert>
+                    </ha-card>
+                  </div>
+                `
+              : html`
+                  <div class="loading">
+                    <ha-spinner></ha-spinner>
+                  </div>
+                `
+          }
         </hass-subpage>
       `;
     }
@@ -482,12 +509,17 @@ class ZHAConfigDashboard extends LitElement {
   }
 
   private async _fetchConfigEntry(): Promise<void> {
-    const configEntries = await getConfigEntries(this.hass, {
-      domain: "zha",
-    });
-    this._configEntry = configEntries.find(
-      (entry) => entry.disabled_by === null && entry.source !== "ignore"
-    );
+    try {
+      const configEntries = await getConfigEntries(this.hass, {
+        domain: "zha",
+      });
+      this._configEntry = configEntries.find(
+        (entry) => entry.disabled_by === null && entry.source !== "ignore"
+      );
+    } finally {
+      // Without a config entry the page would otherwise load forever
+      this._configEntryFetched = true;
+    }
   }
 
   private async _fetchConfiguration(): Promise<void> {
