@@ -34,7 +34,7 @@ Built on `LitElement`.
 
 `[review]`
 
-- Forms and settings.
+- A setting in a form or on a settings page. That is a select box, or a select for more options.
 
 ### Anatomy
 
@@ -114,6 +114,8 @@ Built on `LitElement`.
 **Use something else**
 
 - Secondary settings of a device with more options, like the preset or swing mode of a thermostat: a select menu (`src/components/ha-control-select-menu.record.md`).
+- A setting in a form or on a settings page, with a few options that need explaining: a select box (`src/components/ha-select-box.record.md`).
+- A setting in a form or on a settings page, with more options: a select (`src/components/ha-select.record.md`).
 
 **Guidelines**
 
