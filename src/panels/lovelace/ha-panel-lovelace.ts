@@ -2,7 +2,8 @@ import deepFreeze from "deep-freeze";
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { PropertyValues, TemplateResult } from "lit";
 import { html, LitElement } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
+import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
 import { navigate, replaceCurrentUrl } from "../../common/navigate";
 import type { LocalizeFunc } from "../../common/translations/localize";
@@ -29,12 +30,13 @@ import { fetchResources } from "../../data/lovelace/resource";
 import { LOVELACE_PANEL } from "../../data/panel";
 import type { WindowWithPreloads } from "../../data/preloads";
 import "../../layouts/hass-error-screen";
-import "../../layouts/hass-loading-screen";
 import type { ShowToastParams } from "../../managers/notification-manager";
 import type { HomeAssistant, PanelInfo, Route } from "../../types";
 import { showToast } from "../../util/toast";
 import { loadLovelaceResources } from "./common/load-resources";
 import { showSaveDialog } from "./editor/show-save-config-dialog";
+import "./components/hui-dashboard-loading";
+import type { HuiDashboardLoading } from "./components/hui-dashboard-loading";
 import "./hui-root";
 import {
   checkStrategyShouldRegenerate,
@@ -51,6 +53,10 @@ interface LovelacePanelConfig {
 }
 
 const EXTERNALLY_UPDATED_TOAST_ID = "lovelace-externally-updated";
+
+/* How long the cards' skeletons show straight away after the dashboard's
+   skeleton, long enough for the cards to have been made */
+const SKELETON_CARRY_ON_TIME = 2000;
 
 let editorLoaded = false;
 let resourcesLoaded = false;
@@ -81,6 +87,14 @@ export class LovelacePanel extends LitElement {
   private _unsubUpdates?: Promise<UnsubscribeFunc>;
 
   private _loading = false;
+
+  @query("hui-dashboard-loading")
+  private _loadingScreen?: HuiDashboardLoading;
+
+  /* Set for a moment after the dashboard's skeleton gave way to its cards */
+  @state() private _skeletonCarriesOn = false;
+
+  private _skeletonCarryOnTimeout?: number;
 
   public connectedCallback(): void {
     super.connectedCallback();
@@ -129,6 +143,11 @@ export class LovelacePanel extends LitElement {
           .lovelace=${this.lovelace}
           .route=${this.route}
           .narrow=${this.narrow}
+          style=${styleMap({
+            "--ha-skeleton-overlay-appear": this._skeletonCarriesOn
+              ? "none"
+              : undefined,
+          })}
           @config-refresh=${this._forceFetchConfig}
         ></hui-root>
       `;
@@ -160,11 +179,11 @@ export class LovelacePanel extends LitElement {
     }
 
     return html`
-      <hass-loading-screen
-        rootnav
+      <hui-dashboard-loading
         .hass=${this.hass}
         .narrow=${this.narrow}
-      ></hass-loading-screen>
+        .layoutKey=${`${this.urlPath}/${this.route?.path.split("/")[1] ?? ""}`}
+      ></hui-dashboard-loading>
     `;
   }
 
@@ -381,6 +400,16 @@ export class LovelacePanel extends LitElement {
           this._ignoreNextUpdateEvent = false;
         }, 2000);
       }
+    }
+
+    if (this._loadingScreen?.skeletonShowing) {
+      // The cards' skeletons take over from the dashboard's own straight away
+      // rather than waiting as they usually do, which would leave a gap
+      clearTimeout(this._skeletonCarryOnTimeout);
+      this._skeletonCarriesOn = true;
+      this._skeletonCarryOnTimeout = window.setTimeout(() => {
+        this._skeletonCarriesOn = false;
+      }, SKELETON_CARRY_ON_TIME);
     }
 
     this._panelState =
