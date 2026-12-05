@@ -1,7 +1,7 @@
 import type {
-  HassEntities,
-  HassEntityAttributeBase,
-  HassEntityBase,
+  HassEntityStates,
+  HassEntityStateAttributeBase,
+  HassEntityStateBase,
   HassEvent,
 } from "home-assistant-js-websocket";
 import { html } from "lit";
@@ -47,7 +47,7 @@ export interface UpdateManualAction {
   translation_placeholders: Record<string, string>;
 }
 
-interface UpdateEntityAttributes extends HassEntityAttributeBase {
+interface UpdateEntityAttributes extends HassEntityStateAttributeBase {
   auto_update: boolean | null;
   display_precision: number;
   installed_version: string | null;
@@ -62,7 +62,7 @@ interface UpdateEntityAttributes extends HassEntityAttributeBase {
   update_percentage: number | null;
 }
 
-export interface UpdateEntity extends HassEntityBase {
+export interface UpdateEntity extends HassEntityStateBase {
   attributes: UpdateEntityAttributes;
 }
 
@@ -199,7 +199,7 @@ export const isSystemUpdate = (entity: UpdateEntity): boolean => {
 };
 
 export const filterUpdateEntities = (
-  entities: HassEntities,
+  entities: HassEntityStates,
   formatEntityName: HomeAssistant["formatEntityName"],
   language?: string
 ) =>
@@ -237,13 +237,18 @@ const findUpdateEntityIds = memoizeOne((entityIds: string[]) =>
   entityIds.filter((entityId) => computeDomain(entityId) === "update")
 );
 
-export const countInstallableUpdates = (states: HassEntities): number =>
-  findUpdateEntityIds(getEntityIds(states)).filter((entityId) =>
-    updateCanInstall(states[entityId] as UpdateEntity)
+export const countInstallableUpdates = (
+  states: HassEntityStates,
+  entities?: HomeAssistant["entities"]
+): number =>
+  findUpdateEntityIds(getEntityIds(states)).filter(
+    (entityId) =>
+      !entities?.[entityId]?.hidden &&
+      updateCanInstall(states[entityId] as UpdateEntity)
   ).length;
 
 export const filterUpdateEntitiesParameterized = (
-  entities: HassEntities,
+  entities: HassEntityStates,
   formatEntityName: HomeAssistant["formatEntityName"],
   showSkipped = false,
   showNotInstallable = false

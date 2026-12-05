@@ -1,4 +1,4 @@
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { computeEntityNameDisplayWithoutContext } from "../../../src/common/entity/compute_entity_name_display";
 import "../../../src/components/map/ha-map";
@@ -48,7 +48,7 @@ const STATES = {
     last_changed: "2026-01-01T00:00:00Z",
     last_updated: "2026-01-01T00:00:00Z",
   },
-} as unknown as HassEntities;
+} as unknown as HassEntityStates;
 
 // jsdom has no WebGL2, so ha-map runs its Leaflet fallback engine here; the
 // Leaflet map underneath is what the fit assertions read.
@@ -57,7 +57,7 @@ const leafletMap = (el: HaMap) => (el as any)._engine?.leafletMap;
 const createMap = async (
   options: {
     clusterMarkers?: boolean;
-    states?: HassEntities;
+    states?: HassEntityStates;
     entities?: string[];
   } = {}
 ): Promise<HaMap> => {
@@ -148,7 +148,7 @@ describe("ha-map", () => {
           last_changed: "2026-01-01T00:00:00Z",
           last_updated: "2026-01-01T00:00:00Z",
         },
-      } as unknown as HassEntities,
+      } as unknown as HassEntityStates,
       entities: ["zone.work"],
     });
     setMapSize(el, 800, 500);
@@ -203,7 +203,7 @@ describe("ha-map", () => {
           longitude: 4.8902,
         },
       },
-    } as unknown as HassEntities;
+    } as unknown as HassEntityStates;
 
     const withSize = async (create: () => Promise<HaMap>) => {
       const originalWidth = Object.getOwnPropertyDescriptor(

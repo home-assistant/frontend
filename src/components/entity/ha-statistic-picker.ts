@@ -6,7 +6,7 @@ import {
   mdiPencil,
   mdiShape,
 } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
@@ -54,7 +54,7 @@ type StatisticItemType = "entity" | "external" | "no_state";
 
 interface StatisticComboBoxItem extends PickerComboBoxItem {
   statistic_id?: string;
-  stateObj?: HassEntity;
+  stateObj?: HassEntityState;
   domainName?: string;
   type?: StatisticItemType;
 }

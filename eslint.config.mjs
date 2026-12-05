@@ -266,6 +266,7 @@ export default tseslint.config(
     files: [
       "src/common/navigate.ts",
       "src/dialogs/make-dialog-manager.ts",
+      "src/dialogs/dialog-history-mixin.ts",
       "src/state/url-sync-mixin.ts",
       "src/panels/config/automation/add-automation-element-dialog.ts",
       "src/entrypoints/core.ts",

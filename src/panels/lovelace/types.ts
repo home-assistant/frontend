@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import type { HaFormSchema } from "../../components/ha-form/types";
 import type { LovelaceBadgeConfig } from "../../data/lovelace/config/badge";
@@ -183,7 +183,7 @@ export interface LovelaceGenericElementEditor<C = any> extends HTMLElement {
 export interface LovelaceCardFeature extends HTMLElement {
   hass?: HomeAssistant;
   /** @deprecated Use `context` instead */
-  stateObj?: HassEntity;
+  stateObj?: HassEntityState;
   context?: LovelaceCardFeatureContext;
   setConfig(config: LovelaceCardFeatureConfig);
   color?: string;
@@ -200,7 +200,7 @@ export interface LovelaceCardFeatureConstructor extends Constructor<LovelaceCard
     schema: HaFormSchema[];
     assertConfig?: (config: LovelaceCardConfig) => void;
   };
-  isSupported?: (stateObj?: HassEntity) => boolean;
+  isSupported?: (stateObj?: HassEntityState) => boolean;
 }
 
 export interface LovelaceCardFeatureEditor extends LovelaceGenericElementEditor {
@@ -216,7 +216,7 @@ export interface LovelaceHeadingBadge extends HTMLElement {
 export interface LovelaceHeadingBadgeConstructor extends Constructor<LovelaceHeadingBadge> {
   getStubConfig?: (
     hass: HomeAssistant,
-    stateObj?: HassEntity
+    stateObj?: HassEntityState
   ) => LovelaceHeadingBadgeConfig;
   getConfigElement?: () => LovelaceHeadingBadgeEditor;
   getConfigForm?: () => {

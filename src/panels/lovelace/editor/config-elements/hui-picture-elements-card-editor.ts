@@ -33,6 +33,7 @@ import {
 } from "../../cards/picture-elements/movable-element";
 import type { PictureElementsCardConfig } from "../../cards/types";
 import type { LovelaceCardEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import "../hui-sub-element-editor";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
 import type { EditDetailElementEvent, SubElementEditorConfig } from "../types";
@@ -41,6 +42,7 @@ import { configElementStyle } from "./config-elements-style";
 import "../hui-picture-elements-card-row-editor";
 import type { LovelaceElementConfig } from "../../elements/types";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 
 const genericElementConfigStruct = type({
   type: string(),
@@ -163,14 +165,12 @@ export class HuiPictureElementsCardEditor
   }
 
   private _schema = memoizeOne(
-    (localize: LocalizeFunc) =>
+    (contentIdHelper: string) =>
       [
         {
-          name: "",
+          name: "card_options",
           type: "expandable",
-          title: localize(
-            "ui.panel.lovelace.editor.card.picture-elements.card_options"
-          ),
+          flatten: true,
           schema: [
             { name: "title", selector: { text: {} } },
             {
@@ -180,9 +180,7 @@ export class HuiPictureElementsCardEditor
                   accept: ["image/*"] as string[],
                   image_upload: true,
                   hide_content_type: true,
-                  content_id_helper: localize(
-                    "ui.panel.lovelace.editor.card.picture.content_id_helper"
-                  ),
+                  content_id_helper: contentIdHelper,
                 },
               },
             },
@@ -193,9 +191,7 @@ export class HuiPictureElementsCardEditor
                   accept: ["image/*"] as string[],
                   image_upload: true,
                   hide_content_type: true,
-                  content_id_helper: localize(
-                    "ui.panel.lovelace.editor.card.picture.content_id_helper"
-                  ),
+                  content_id_helper: contentIdHelper,
                 },
               },
             },
@@ -207,12 +203,8 @@ export class HuiPictureElementsCardEditor
               name: "camera_view",
               selector: {
                 select: {
-                  options: ["auto", "live"].map((value) => ({
-                    value,
-                    label: localize(
-                      `ui.panel.lovelace.editor.card.generic.camera_view_options.${value}`
-                    ),
-                  })),
+                  translation_key: "camera_view",
+                  options: ["auto", "live"],
                   mode: "dropdown",
                 },
               },
@@ -222,7 +214,14 @@ export class HuiPictureElementsCardEditor
             { name: "dark_mode_filter", selector: { object: {} } },
           ],
         },
-      ] as const
+      ] as const satisfies readonly HaFormSchema[]
+  );
+
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(
+      localize,
+      "ui.panel.lovelace.editor.card.picture-elements"
+    )
   );
 
   protected render() {
@@ -262,12 +261,20 @@ export class HuiPictureElementsCardEditor
       `;
     }
 
+    const translations = this._translations(this.hass.localize);
+
     return html`
       <ha-form
         .hass=${this.hass}
         .data=${this._processData(this._config)}
-        .schema=${this._schema(this.hass.localize)}
-        .computeLabel=${this._computeLabelCallback}
+        .schema=${this._schema(
+          this.hass.localize(
+            "ui.panel.lovelace.editor.card.picture.content_id_helper"
+          )
+        )}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._formChanged}
       ></ha-form>
       ${
@@ -369,25 +376,6 @@ export class HuiPictureElementsCardEditor
   private _goBack(): void {
     this._subElementEditorConfig = undefined;
   }
-
-  private _computeLabelCallback = (schema) => {
-    switch (schema.name) {
-      case "dark_mode_image":
-      case "state_filter":
-      case "dark_mode_filter":
-        return (
-          this.hass!.localize(
-            `ui.panel.lovelace.editor.card.picture-elements.${schema.name}`
-          ) || schema.name
-        );
-      default:
-        return (
-          this.hass!.localize(
-            `ui.panel.lovelace.editor.card.generic.${schema.name}`
-          ) || schema.name
-        );
-    }
-  };
 
   static get styles(): CSSResultGroup {
     return [configElementStyle];

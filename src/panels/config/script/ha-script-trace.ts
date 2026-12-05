@@ -360,7 +360,6 @@ export class HaScriptTrace extends LitElement {
                 : this._view === "logbook"
                   ? html`
                       <ha-trace-logbook
-                        .hass=${this.hass}
                         .narrow=${this.narrow}
                         .trace=${this._trace}
                         .logbookEntries=${this._logbookEntries}

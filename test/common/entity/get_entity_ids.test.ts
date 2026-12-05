@@ -1,4 +1,4 @@
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { describe, expect, it } from "vitest";
 import { getEntityIds } from "../../../src/common/entity/get_entity_ids";
 
@@ -13,7 +13,7 @@ describe("getEntityIds", () => {
     const states = {
       "light.a": state("light.a"),
       "light.b": state("light.b"),
-    } as unknown as HassEntities;
+    } as unknown as HassEntityStates;
     const entityIds = getEntityIds(states);
 
     expect(getEntityIds({ ...states })).toBe(entityIds);

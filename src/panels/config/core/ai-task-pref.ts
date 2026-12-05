@@ -1,5 +1,5 @@
 import { mdiCog, mdiHelpCircleOutline, mdiStarFourPoints } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -33,14 +33,14 @@ type EntityPreferenceKey = Exclude<
   "allow_automatic_evaluation"
 >;
 
-const filterGenData = (entity: HassEntity) =>
+const filterGenData = (entity: HassEntityState) =>
   computeDomain(entity.entity_id) === "ai_task" &&
   supportsFeature(entity, AITaskEntityFeature.GENERATE_DATA);
-const filterGenImage = (entity: HassEntity) =>
+const filterGenImage = (entity: HassEntityState) =>
   computeDomain(entity.entity_id) === "ai_task" &&
   supportsFeature(entity, AITaskEntityFeature.GENERATE_IMAGE);
 
-const filterEvaluate = (entity: HassEntity) =>
+const filterEvaluate = (entity: HassEntityState) =>
   computeDomain(entity.entity_id) === "ai_task" &&
   supportsFeature(entity, AITaskEntityFeature.EVALUATE);
 
@@ -173,7 +173,7 @@ export class AITaskPref extends LitElement {
 
   private _renderPicker(
     key: EntityPreferenceKey,
-    entityFilter: (entity: HassEntity) => boolean,
+    entityFilter: (entity: HassEntityState) => boolean,
     label: string,
     settingsLabel: string
   ) {

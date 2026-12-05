@@ -4,7 +4,7 @@ import { consume } from "../../common/decorators/consume";
 import { fireEvent } from "../../common/dom/fire_event";
 import { transform } from "../../common/decorators/transform";
 import { caseInsensitiveStringCompare } from "../../common/string/compare";
-import type { ButtonToggleSelector, SelectOption } from "../../data/selector";
+import type { ButtonToggleSelector } from "../../data/selector";
 import { internationalizationContext } from "../../data/context";
 import type { FrontendLocaleData } from "../../data/translation";
 import type {
@@ -41,8 +41,8 @@ export class HaButtonToggleSelector extends LitElement {
     const options =
       this.selector.button_toggle?.options?.map((option) =>
         typeof option === "object"
-          ? (option as SelectOption)
-          : ({ value: option, label: option } as SelectOption)
+          ? { ...option, label: option.label ?? option.value }
+          : { value: option, label: option }
       ) || [];
 
     const translationKey = this.selector.button_toggle?.translation_key;
@@ -64,7 +64,7 @@ export class HaButtonToggleSelector extends LitElement {
       );
     }
 
-    const toggleButtons: ToggleButton[] = options.map((item: SelectOption) => ({
+    const toggleButtons: ToggleButton[] = options.map((item) => ({
       label: item.label,
       value: item.value,
     }));

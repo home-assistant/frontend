@@ -5,6 +5,7 @@ import type { UpdateEntity, UpdateManualAction } from "../../src/data/update";
 import {
   checkForEntityUpdates,
   computeUpdateStateDisplay,
+  countInstallableUpdates,
   confirmUpdateManualActions,
   localizeUpdateManualAction,
   UpdateEntityFeature,
@@ -225,4 +226,27 @@ describe("confirmUpdateManualActions", () => {
       expect(container.textContent).toBe(expectedText);
     }
   );
+});
+
+describe("countInstallableUpdates", () => {
+  it("counts installable update entities and skips hidden ones when registry is provided", () => {
+    const states = {
+      "update.installable": createMockEntityState("update.installable", "on", {
+        supported_features: UpdateEntityFeature.INSTALL,
+      }),
+      "update.hidden": createMockEntityState("update.hidden", "on", {
+        supported_features: UpdateEntityFeature.INSTALL,
+      }),
+      "update.up_to_date": createMockEntityState("update.up_to_date", "off", {
+        supported_features: UpdateEntityFeature.INSTALL,
+      }),
+      "sensor.other": createMockEntityState("sensor.other", "on"),
+    };
+    const entities = {
+      "update.hidden": { entity_id: "update.hidden", hidden: true, labels: [] },
+    } as unknown as HomeAssistant["entities"];
+
+    expect(countInstallableUpdates(states)).toBe(2);
+    expect(countInstallableUpdates(states, entities)).toBe(1);
+  });
 });

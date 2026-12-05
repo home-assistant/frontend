@@ -6,7 +6,7 @@ import {
   mdiRefresh,
 } from "@mdi/js";
 import type {
-  HassEntities,
+  HassEntityStates,
   UnsubscribeFunc,
 } from "home-assistant-js-websocket";
 import type { TemplateResult, PropertyValues } from "lit";
@@ -114,7 +114,7 @@ class HaConfigSectionUpdates extends SubscribeMixin(LitElement) {
   }
 
   private _collectUpdateDomains = memoizeOne(
-    (states: HassEntities, entities: HomeAssistant["entities"]) => {
+    (states: HassEntityStates, entities: HomeAssistant["entities"]) => {
       const domains = new Set<string>();
       for (const entity of Object.values(states)) {
         if (!entity.entity_id.startsWith("update.")) continue;
@@ -498,7 +498,7 @@ class HaConfigSectionUpdates extends SubscribeMixin(LitElement) {
 
   private _filterInstallableUpdateEntities = memoizeOne(
     (
-      entities: HassEntities,
+      entities: HassEntityStates,
       formatEntityName: HomeAssistant["formatEntityName"]
     ) =>
       filterUpdateEntitiesParameterized(
@@ -511,7 +511,7 @@ class HaConfigSectionUpdates extends SubscribeMixin(LitElement) {
 
   private _filterNotInstallableUpdateEntities = memoizeOne(
     (
-      entities: HassEntities,
+      entities: HassEntityStates,
       formatEntityName: HomeAssistant["formatEntityName"],
       showSkipped: boolean
     ) =>
@@ -525,7 +525,7 @@ class HaConfigSectionUpdates extends SubscribeMixin(LitElement) {
 
   private _filterSkippedUpdateEntities = memoizeOne(
     (
-      entities: HassEntities,
+      entities: HassEntityStates,
       formatEntityName: HomeAssistant["formatEntityName"],
       showSkipped: boolean
     ): UpdateEntity[] => {

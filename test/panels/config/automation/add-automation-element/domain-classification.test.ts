@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { describe, expect, it } from "vitest";
 import { getTriggerDomain } from "../../../../../src/data/trigger";
 import type { TriggerDescriptions } from "../../../../../src/data/trigger";
@@ -11,7 +11,7 @@ const manifest = (integration_type: string) =>
   ({ domain: "x", integration_type, is_built_in: true }) as any;
 
 const entity = (entity_id: string, attributes = {}) =>
-  ({ entity_id, state: "on", attributes }) as unknown as HassEntity;
+  ({ entity_id, state: "on", attributes }) as unknown as HassEntityState;
 
 describe("classifyDomain", () => {
   it("groups helpers under helpers", () => {

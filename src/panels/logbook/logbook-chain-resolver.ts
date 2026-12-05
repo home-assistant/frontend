@@ -110,6 +110,8 @@ export const resolveLogbookChain = async (
 ): Promise<LogbookChain> => {
   const userIdToName = options.userIdToName ?? {};
   const { systemUserIds } = options;
+  const { entities, devices, areas, floors } = hass;
+  const registries = { entities, devices, areas, floors };
 
   let rows: LogbookEntry[] = [];
   if (entry.context_id) {
@@ -137,7 +139,9 @@ export const resolveLogbookChain = async (
   let syntheticRun: LogbookCause | undefined;
   if (runRow) {
     const runCause = computeLogbookCause(
-      hass,
+      hass.states,
+      registries,
+      hass.localize,
       runRow,
       userIdToName,
       systemUserIds
@@ -155,7 +159,12 @@ export const resolveLogbookChain = async (
     }
   } else {
     const userCause = computeUserCause(entry, userIdToName, systemUserIds);
-    const contextCause = computeContextCause(hass, entry);
+    const contextCause = computeContextCause(
+      hass.states,
+      registries,
+      hass.localize,
+      entry
+    );
     if (isRunCause(contextCause)) {
       syntheticRun = contextCause;
       if (userCause) {

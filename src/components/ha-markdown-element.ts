@@ -1,11 +1,20 @@
 import type { PropertyValues } from "lit";
 import { ReactiveElement, render, html } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import hash from "object-hash";
+import { consume } from "../common/decorators/consume";
+import { transform } from "../common/decorators/transform";
 import { fireEvent } from "../common/dom/fire_event";
 import { rewriteHtmlUrls } from "../common/dom/rewrite-html-urls";
+import { internationalizationContext } from "../data/context";
+import type { FootnoteLabels } from "../resources/markdown-worker";
+import {
+  USER_CONTENT_PREFIX,
+  userContentId,
+} from "../resources/markdown-user-content";
 import { renderMarkdown } from "../resources/render-markdown";
+import type { HomeAssistantInternationalization } from "../types";
 import { CacheManager } from "../util/cache-manager";
 
 const h = (template: ReturnType<typeof unsafeHTML>) => html`${template}`;
@@ -43,8 +52,35 @@ class HaMarkdownElement extends ReactiveElement {
   // For content whose relative addresses belong elsewhere, like a README
   @property({ attribute: false }) public rewriteUrl?: (url: string) => string;
 
+  // Without translations, like on the auth pages, the worker uses English
+  @state({
+    hasChanged: (value?: FootnoteLabels, oldValue?: FootnoteLabels) =>
+      value?.heading !== oldValue?.heading ||
+      value?.backReference !== oldValue?.backReference,
+  })
+  @consume({ context: internationalizationContext, subscribe: true })
+  @transform<HomeAssistantInternationalization, FootnoteLabels>({
+    transformer: ({ localize }) => {
+      const heading = localize("ui.components.markdown.footnotes");
+
+      const backReference = localize(
+        "ui.components.markdown.footnote_back_reference",
+        { reference: "{0}" }
+      );
+
+      return heading && backReference ? { heading, backReference } : undefined;
+    },
+  })
+  private _footnoteLabels?: FootnoteLabels;
+
+  public connectedCallback() {
+    super.connectedCallback();
+    this.addEventListener("click", this._handleAnchorClick);
+  }
+
   public disconnectedCallback() {
     super.disconnectedCallback();
+    this.removeEventListener("click", this._handleAnchorClick);
     if (this.cache) {
       const key = this._computeCacheKey();
       markdownCache.set(key, this.innerHTML);
@@ -87,6 +123,7 @@ class HaMarkdownElement extends ReactiveElement {
       allowDataUrl: this.allowDataUrl,
       breaks: this.breaks,
       rewriteUrl: Boolean(this.rewriteUrl),
+      footnoteLabels: this._footnoteLabels,
     });
   }
 
@@ -101,6 +138,7 @@ class HaMarkdownElement extends ReactiveElement {
         allowSvg: this.allowSvg,
         allowDataUrl: this.allowDataUrl,
         allowRelativeUrls: Boolean(this.rewriteUrl),
+        footnoteLabels: this._footnoteLabels,
       }
     );
 
@@ -191,18 +229,119 @@ class HaMarkdownElement extends ReactiveElement {
         }
       } else if (
         node instanceof HTMLElement &&
-        ["ha-alert", "ha-qr-code", "ha-icon", "ha-svg-icon"].includes(
-          node.localName
-        )
+        [
+          "ha-alert",
+          "ha-qr-code",
+          "ha-icon",
+          "ha-svg-icon",
+          "ha-mermaid-diagram",
+        ].includes(node.localName)
       ) {
         import(
-          /* webpackInclude: /(ha-alert)|(ha-qr-code)|(ha-icon)|(ha-svg-icon)/ */ `./${node.localName}`
+          /* webpackInclude: /(ha-alert|ha-qr-code|ha-icon|ha-svg-icon|ha-mermaid-diagram)\.ts$/ */ `./${node.localName}`
         );
       }
     }
   }
 
   private _resize = () => fireEvent(this, "content-resize");
+
+  // The content is in a shadow root, so the browser can't scroll to a `#` link
+  // in it, and the app would navigate to it instead
+  private _handleAnchorClick = (ev: MouseEvent) => {
+    // Leave opening the link in a new tab or window to the browser
+    if (
+      ev.defaultPrevented ||
+      ev.button !== 0 ||
+      ev.metaKey ||
+      ev.ctrlKey ||
+      ev.shiftKey
+    ) {
+      return;
+    }
+
+    const anchor = ev
+      .composedPath()
+      .find((node) => node instanceof HTMLAnchorElement);
+
+    // Or one the author set to open somewhere else
+    if (anchor?.target && anchor.target !== "_self") {
+      return;
+    }
+
+    const href = anchor?.getAttribute("href");
+
+    // An anchor that isn't in the content does what it did before
+    if (href && this.scrollToAnchor(href)) {
+      ev.preventDefault();
+    }
+  };
+
+  /**
+   * Scrolls to what a `#` link points at in the content, for links the click
+   * handler doesn't see, like the SVG ones in a diagram
+   * @param href - The link's address, such as `#setup`
+   * @returns Whether it's in the content, so the link shouldn't do more
+   */
+  public scrollToAnchor(href: string): boolean {
+    if (!href.startsWith("#") || href.length === 1) {
+      return false;
+    }
+
+    const fragment = href.slice(1);
+
+    // Browsers take #top as the top of the page, READMEs use it for the top
+    const target =
+      this._findAnchorTarget(fragment) ??
+      (fragment.toLowerCase() === "top" ? this : undefined);
+
+    if (!target) {
+      return false;
+    }
+
+    target.scrollIntoView({ block: "start" });
+
+    // Move focus there too, like the browser does, so Tab carries on from
+    // the target. -1 makes a heading focusable without adding it to Tab.
+    if (target instanceof HTMLElement) {
+      if (!target.hasAttribute("tabindex") && target.tabIndex < 0) {
+        target.tabIndex = -1;
+      }
+
+      target.focus({ preventScroll: true });
+    }
+
+    return true;
+  }
+
+  // Links like `#Setup` and `#%C3%BCber` still find `user-content-setup` and
+  // `user-content-über`, like on GitHub
+  private _findAnchorTarget(fragment: string) {
+    let decoded = fragment;
+
+    try {
+      decoded = decodeURIComponent(fragment);
+    } catch {
+      // Not encoded, look for it as written
+    }
+
+    const ids = [fragment, decoded, decoded.toLowerCase()].flatMap((id) => [
+      userContentId(id),
+      // Heading ids always get the prefix, so `## user-content-setup` has
+      // `user-content-user-content-setup`
+      `${USER_CONTENT_PREFIX}${id}`,
+    ]);
+
+    for (const id of new Set(ids)) {
+      const target = this.querySelector(`[id="${CSS.escape(id)}"]`);
+
+      if (target) {
+        return target;
+      }
+    }
+
+    return undefined;
+  }
 }
 
 declare global {

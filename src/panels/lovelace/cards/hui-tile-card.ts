@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -196,7 +196,7 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
   }
 
   private _computeStateColor = memoizeOne(
-    (entity: HassEntity, color?: string) => {
+    (entity: HassEntityState, color?: string) => {
       // Use custom color if active
       if (color) {
         return stateActive(entity) ? computeCssColor(color) : undefined;
@@ -286,7 +286,7 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
     };
 
     const imageUrl = this._config.show_entity_picture
-      ? getTileImageUrl(this.hass, stateObj)
+      ? getTileImageUrl(this.hass.hassUrl, stateObj)
       : undefined;
 
     const featurePosition = this._featurePosition(this._config);

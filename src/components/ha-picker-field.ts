@@ -243,6 +243,20 @@ export class HaPickerField extends PickerMixin(LitElement) {
           color: var(--secondary-text-color);
         }
 
+        .value-with-icon {
+          display: flex;
+          align-items: center;
+          gap: var(--ha-space-2);
+        }
+        .value-with-icon ha-svg-icon {
+          flex: none;
+          --mdc-icon-size: 20px;
+        }
+        .value-with-icon span {
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+
         .placeholder {
           color: var(--secondary-text-color);
         }
