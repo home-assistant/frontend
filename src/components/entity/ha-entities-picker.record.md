@@ -65,7 +65,7 @@ Built on `LitElement`. Picks several entities with a stack of `ha-entity-picker`
 
 **Content** `[review]`
 
-- `content.1` Mismatch: the JSDoc for the include domains filter gives the type as a string. The property is an array.
+- `content.1` The include domains filter is a list of domains.
 
 **Accessibility** `[review]`
 
@@ -97,5 +97,6 @@ A `LitElement` that renders `ha-entity-picker` fields inside `ha-sortable`. No c
 
 ## 5. Decision log
 
-| Date | Decision | Reason | By  |
-| ---- | -------- | ------ | --- |
+| Date       | Decision                          | Reason                                             | By             |
+| ---------- | --------------------------------- | -------------------------------------------------- | -------------- |
+| 2026-12-05 | JSDoc corrected to match the code | Mismatch fixed in the JSDoc: `content.1` rewritten | matthiasdebaat |

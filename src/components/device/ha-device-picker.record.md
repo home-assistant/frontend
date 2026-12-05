@@ -8,10 +8,10 @@ related:
   - src/components/ha-generic-picker.record.md
 lifecycle: built
 status:
-  requirements: stub
+  requirements: draft
   design: stub
   implementation: stub
-  usage: stub
+  usage: draft
 editors: []
 ---
 
@@ -21,7 +21,9 @@ editors: []
 
 ### Purpose
 
-`[open]`
+`[review]`
+
+The device picker is a field for choosing one device, with search, from all devices in the home. A device is a physical device, or a service that Home Assistant shows as a device. Think of the device a device trigger or action works on, or the device a card is about.
 
 ### Scope
 
@@ -31,7 +33,12 @@ Built on `LitElement`. Renders `ha-generic-picker` with a list of devices, and o
 
 ### Out of scope
 
-`[open]`
+`[review]`
+
+- A single value or control, like a temperature or a light.
+- Picking several devices.
+- Picking what an action works on.
+- A field in a form built from a schema.
 
 ### Anatomy
 
@@ -40,6 +47,11 @@ Built on `LitElement`. Renders `ha-generic-picker` with a list of devices, and o
 1. **field**: an `ha-generic-picker` that shows the picked device with its integration logo, name and area.
 2. **option row**: integration logo, device name, area and integration name. Child devices are indented with a tree line.
 3. **replaced alert**: a warning `ha-alert` with a button to replace the device, shown below the field.
+4. **label**: inside the field, above the value once a device is picked.
+5. **value or placeholder**: the device name, or **Select a device** when empty.
+6. **list**: the popover with a search field and the devices.
+
+The field, clear button, arrow, helper and the keys of the list are those of the generic picker (`src/components/ha-generic-picker.record.md`).
 
 ### Statements
 
@@ -47,15 +59,17 @@ Built on `LitElement`. Renders `ha-generic-picker` with a list of devices, and o
 
 - `function.1` Picks one device. The list can be filtered by domain, device class, device and entity.
 - `function.2` When the picked device no longer exists because it was split into several devices, it offers to replace it.
+- `function.3` Selecting the field opens a searchable list of devices.
 
-**Variants**
+**Variants** `[review]`
 
-`[open]`
+- `variant.1` With a helper: a helper below the field explains the choice.
 
 **States** `[review]`
 
 - `state.1` Replaced: the field shows a swap icon and a device replaced text instead of the unknown state.
 - `state.2` Not found: a picked device that isn't in the registry and has no replacement shows its ID.
+- `state.3` Unknown: when the value is a device that does not exist, like one that was removed, the field turns to the quiet warning colour and shows **Unknown device selected**.
 
 **Behaviour** `[review]`
 
@@ -68,10 +82,13 @@ Built on `LitElement`. Renders `ha-generic-picker` with a list of devices, and o
 
 - `content.1` The placeholder, empty, no match, unknown and replacement texts are localised.
 - `content.2` The alert names the replacement device and its integration when there is only one.
+- `content.3` The empty field shows **Select a device**.
+- `content.4` When nothing matches, the list says **No devices found for** the search term. When there are no devices, it says **No devices available**.
 
 **Accessibility** `[review]`
 
 - `accessibility.1` Integration logos have an empty `alt`, so they are skipped by screen readers.
+- `accessibility.11` The field is announced as a button, named by its label and the device in it.
 
 **Integration** `[review]`
 
@@ -95,15 +112,37 @@ Built on `LitElement`. Renders `ha-generic-picker` with a list of devices, and o
 
 ## 4. Usage
 
-`[open]`
+`[review]`
+
+**When to use**
+
+- Choosing exactly one device.
+- Fields where the device itself matters, not one of its values or controls.
+
+**Use something else**
+
+- A single value or control, like a temperature or a light: the entity picker (`src/components/entity/ha-entity-picker.record.md`). Most automations and cards work on entities, not devices.
+- Picking several devices: the device selector (`src/components/ha-selector/ha-selector-device.record.md`), which can allow more than one.
+- Picking what an action works on: the target selector (`src/components/ha-selector/ha-selector-target.record.md`). It accepts devices, but also entities, areas, floors and labels.
+- A field in a form: the device selector in a form (`src/components/ha-form/ha-form.record.md`). The form renders the picker.
+- Picking one area: the area picker (`src/components/ha-area-picker.record.md`).
+
+**Guidelines**
+
+- Only offer devices that make sense for the field. A field for a speaker should not list thermostats.
+- Say in the label what the device is for. Don't offer every device in the home under a generic label.
+- Add a helper below the field when the choice needs explaining.
+- Prefer an entity over a device when people care about a single value or control.
 
 ## 5. Decision log
 
-| Date          | Decision                                                                                   | Reason                                                                                                                                                                 | By           |
-| ------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| before record | Search results keep the nested order                                                       | Relevance ranking would pull a child above its parent, which often only matches through its children. The last child is worked out again so the tree lines stay right. | code comment |
-| before record | The split map is fetched when the picked device isn't in the registry                      | It might be an old composite device that was split, so the picker can offer to replace it.                                                                             | code comment |
-| before record | Replacement candidates are filtered by the picker's filters                                | Usually exactly one of the split devices matches.                                                                                                                      | code comment |
-| before record | A replaced device shows a replaced text instead of a name                                  | The removed device has no name left. The alert names the replacements.                                                                                                 | code comment |
-| before record | The replacement is only worked out when the picked device is missing and known to be split | So the full item list isn't computed on every render.                                                                                                                  | code comment |
-| before record | The alert names the integration                                                            | Split devices all keep the old device's name, so the integration tells them apart.                                                                                     | code comment |
+| Date          | Decision                                                                                          | Reason                                                                                                                                                                 | By                        |
+| ------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| before record | Search results keep the nested order                                                              | Relevance ranking would pull a child above its parent, which often only matches through its children. The last child is worked out again so the tree lines stay right. | code comment              |
+| before record | The split map is fetched when the picked device isn't in the registry                             | It might be an old composite device that was split, so the picker can offer to replace it.                                                                             | code comment              |
+| before record | Replacement candidates are filtered by the picker's filters                                       | Usually exactly one of the split devices matches.                                                                                                                      | code comment              |
+| before record | A replaced device shows a replaced text instead of a name                                         | The removed device has no name left. The alert names the replacements.                                                                                                 | code comment              |
+| before record | The replacement is only worked out when the picked device is missing and known to be split        | So the full item list isn't computed on every render.                                                                                                                  | code comment              |
+| before record | The alert names the integration                                                                   | Split devices all keep the old device's name, so the integration tells them apart.                                                                                     | code comment              |
+| before record | Migrated from the contributors site                                                               | [Device picker](https://contributors.home-assistant.io/design/components/device-picker/), contributors site commit `270b5a8`                                           | contributors site         |
+| 2026-12-05    | The field, list and keyboard statements shared with the other pickers moved to the generic picker | Design review of #56520: they come from `ha-generic-picker`                                                                                                            | Matthias (matthiasdebaat) |

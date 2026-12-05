@@ -65,7 +65,7 @@ Removing `[open]` and changing a status happen in a PR approved by an editor.
 2. Follow its statements, usage notes and ruled out items.
 3. If your change fits the record, update the record in the same PR. Mark new facts `[review]`.
 4. The Implementation section may be updated to match the code without flagging it. Statements under Requirements may not.
-5. When you fix a Mismatch or a `[drift]` that users won't notice, remove that statement in the same PR. A fix that changes what users see is a design decision: follow step 6, and keep the Mismatch statement until the fix is decided.
+5. When you fix a Mismatch, rewrite the statement to the new behaviour, remove the Mismatch tag and add a decision log row. Do the same for a `[drift]` that users won't notice. A fix that changes what users see is a design decision: follow step 6, and keep the Mismatch statement until the fix is decided.
 6. If the change needs a design decision, add the proposed change to the record as a new statement marked `[open]`, then load `ha-frontend-ux-readiness` and follow its route, and add the **UX review requested** section to the PR description. That is the case when:
    - the change adds a variant or state that is not in the record
    - the change goes against a statement

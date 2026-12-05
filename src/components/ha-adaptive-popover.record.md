@@ -8,10 +8,10 @@ related:
   - src/components/ha-adaptive-dialog.record.md
 lifecycle: built
 status:
-  requirements: stub
+  requirements: draft
   design: stub
   implementation: stub
-  usage: stub
+  usage: draft
 editors: []
 ---
 
@@ -21,7 +21,9 @@ editors: []
 
 ### Purpose
 
-`[open]`
+`[review]`
+
+The adaptive popover is a close relative of the adaptive dialog. On a large screen, it opens as a popover next to the element that opened it, instead of in the middle of the window. On a small screen, or when there is no element to anchor to, it behaves like the adaptive dialog.
 
 ### Scope
 
@@ -95,9 +97,18 @@ Extends `ha-adaptive-dialog`. See its record. Only the differences from the pare
 
 ## 4. Usage
 
-`[open]`
+`[review]`
+
+**When to use**
+
+- A dialog that belongs next to the element that opened it, like the date picker.
+
+**Use something else**
+
+- A dialog with no element to open next to: an adaptive dialog (`src/components/ha-adaptive-dialog.record.md`).
 
 ## 5. Decision log
 
-| Date | Decision | Reason | By  |
-| ---- | -------- | ------ | --- |
+| Date          | Decision                            | Reason                                                                                                                           | By                |
+| ------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| before record | Migrated from the contributors site | [Adaptive dialog](https://contributors.home-assistant.io/design/components/adaptive-dialog/), contributors site commit `270b5a8` | contributors site |

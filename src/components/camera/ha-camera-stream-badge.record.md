@@ -45,7 +45,7 @@ Built on `LitElement`. Only rendered by `ha-camera-player`, over the stream.
 
 **Function** `[review]`
 
-- `function.1` Mismatch: the JSDoc says selecting the badge shows how the stream is connected. The badge has no click handling. `ha-camera-player` opens the stream info dialog on click.
+- `function.1` Shows over a camera stream whether it is live. It has no click handling of its own: `ha-camera-player` opens the stream info dialog when it is selected.
 
 **Variants**
 
@@ -94,7 +94,8 @@ A `LitElement` with a native `<button>`. No theme-facing custom properties.
 
 ## 5. Decision log
 
-| Date          | Decision                                              | Reason                                                 | By           |
-| ------------- | ----------------------------------------------------- | ------------------------------------------------------ | ------------ |
-| before record | The badge has a dark, blurred backing with white text | So it stays readable on a dark and on a bright picture | code comment |
-| before record | Protocol names are not localised                      | They are the same in every language                    | code comment |
+| Date          | Decision                                              | Reason                                                 | By             |
+| ------------- | ----------------------------------------------------- | ------------------------------------------------------ | -------------- |
+| before record | The badge has a dark, blurred backing with white text | So it stays readable on a dark and on a bright picture | code comment   |
+| before record | Protocol names are not localised                      | They are the same in every language                    | code comment   |
+| 2026-12-05    | JSDoc corrected to match the code                     | Mismatch fixed in the JSDoc: `function.1` rewritten    | matthiasdebaat |

@@ -8,10 +8,10 @@ related:
   - src/components/item/ha-list-item-base.record.md
 lifecycle: built
 status:
-  requirements: stub
+  requirements: draft
   design: stub
   implementation: stub
-  usage: stub
+  usage: draft
 editors: []
 ---
 
@@ -21,7 +21,9 @@ editors: []
 
 ### Purpose
 
-`[open]`
+`[review]`
+
+A list row that opens something or runs an action. With a link it goes somewhere, otherwise it is a button. The whole row is the target.
 
 ### Scope
 
@@ -39,6 +41,8 @@ Extends `ha-list-item-base`. See its record. Only the differences from the paren
 
 1. **control**: an inner `<a>` when there is a link, otherwise a `<button>`, around the headline and supporting text.
 2. **ripple**: the press and hover effect.
+
+The row's other parts are those of the list item (`src/components/item/ha-list-item-base.record.md`).
 
 ### Statements
 
@@ -92,14 +96,32 @@ Extends `HaListItemBase`, renders its own base with the control and `ha-ripple`,
 
 ## 4. Usage
 
-`[open]`
+`[review]`
+
+**When to use**
+
+- A row that opens the next level, with a chevron at the end.
+- A row that runs an action.
+- The rows of a navigation list (`src/components/list/ha-list-nav.record.md`), with a link.
+
+**Use something else**
+
+- A row that only shows information: a list item (`src/components/item/ha-list-item-base.record.md`).
+- A row people pick: a list item option (`src/components/item/ha-list-item-option.record.md`).
+- Actions on one item: a dropdown (`src/components/ha-dropdown.record.md`).
+
+**Guidelines**
+
+- Follow the guidelines of the list item (`src/components/item/ha-list-item-base.record.md`).
+- Put a chevron at the end when the row opens something.
 
 ## 5. Decision log
 
-| Date          | Decision                                                         | Reason                                                                    | By           |
-| ------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------ |
-| before record | The ripple is rendered after the control and recreated with it   | The ripple binds to the control when it connects                          | code comment |
-| before record | Raised slot content that isn't a control still activates the row | So wrappers without controls behave like the row                          | code comment |
-| before record | The click is passed on as a copy of the event                    | So modifier keys are kept and links can open in a new tab                 | code comment |
-| before record | The hover uses a fast ripple duration                            | To smooth the hover when moving between controls in the row               | code comment |
-| before record | Icons and similar content get a negative z-index                 | Some icons are positioned, so they would otherwise sit above the hit area | code comment |
+| Date          | Decision                                                         | Reason                                                                                                     | By                |
+| ------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------- |
+| before record | The ripple is rendered after the control and recreated with it   | The ripple binds to the control when it connects                                                           | code comment      |
+| before record | Raised slot content that isn't a control still activates the row | So wrappers without controls behave like the row                                                           | code comment      |
+| before record | The click is passed on as a copy of the event                    | So modifier keys are kept and links can open in a new tab                                                  | code comment      |
+| before record | The hover uses a fast ripple duration                            | To smooth the hover when moving between controls in the row                                                | code comment      |
+| before record | Icons and similar content get a negative z-index                 | Some icons are positioned, so they would otherwise sit above the hit area                                  | code comment      |
+| before record | Migrated from the contributors site                              | [List](https://contributors.home-assistant.io/design/components/list/), contributors site commit `270b5a8` | contributors site |
