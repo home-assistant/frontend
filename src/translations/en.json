@@ -15732,7 +15732,14 @@
           "custom_repositories": "Custom repositories",
           "dismiss": "Dismiss new repositories",
           "documentation": "Documentation",
-          "download_source": "Download source"
+          "download_source": "Download source",
+          "refresh_installed": "Refresh installed repositories"
+        },
+        "refresh_installed": {
+          "started": "Refreshing the information of installed repositories…",
+          "done": "The information of installed repositories is up to date.",
+          "failed_title": "Some repositories were not refreshed",
+          "failed": "{count, plural,\n  one {Could not refresh {repositories}. Check the Home Assistant logs for details.}\n  other {Could not refresh {count} repositories: {repositories}. Check the Home Assistant logs for details.}\n}"
         },
         "dialog": {
           "error": {
