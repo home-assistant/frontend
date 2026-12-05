@@ -44,7 +44,7 @@ Built on `ha-dropdown` and `ha-dropdown-item`.
 `[review]`
 
 1. **container** (the trigger): the rounded button with a tinted background. A native button with the icon, label, value and optional arrow.
-2. **icon**: the selected option's icon, a custom icon or the icon slot. Otherwise a default icon for the setting.
+2. **icon**: the selected option's icon, or a custom icon. Otherwise the icon the caller puts in the icon slot, as a default icon for the setting. The component has no default icon of its own: without one, there is no icon.
 3. **label**: the name of the setting, in small text, above the value.
 4. **value**: the selected option's label.
 5. **arrow**: optional menu-down icon.

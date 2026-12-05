@@ -61,9 +61,9 @@ Built on `LitElement`. A round badge with an entity's state icon or picture.
 - `variant.4` With colours off, nothing is coloured, lights included.
 - `variant.5` With state colours on, the colour comes from the theme. The badge uses the most specific colour the theme defines: for the domain, device class and state; for the domain and state; for the domain while active or inactive; or for any entity while active or inactive.
 - `variant.6` Whether a state counts as active depends on the domain. On, open, home and playing are active. Off, closed, not home and locked are not.
-- `variant.7` Inactive entities keep the default icon colour in a badge.
+- `variant.7` `[drift]` The site says inactive entities keep the default icon colour in a badge. The code uses the theme's colour for the state whenever the theme has one, active or not, so a locked lock gets the locked colour. Only an inactive state without a colour of its own keeps the default.
 - `variant.8` Only domains that have state colours get them. A sensor, for example, keeps the default colour. Battery sensors are the exception: their colour follows the battery level.
-- `variant.9` With state colours, an unavailable entity is shown in the unavailable colour, whatever its domain. With a custom colour, or without state colours, it keeps the default colour.
+- `variant.9` `[drift]` The site says that with state colours, an unavailable entity is shown in the unavailable colour, whatever its domain. In the code, an RGB colour on the entity replaces the unavailable colour, and a climate entity's current action replaces or removes it. With a custom colour, or without state colours, it keeps the default colour.
 
 **States** `[review]`
 

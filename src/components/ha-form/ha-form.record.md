@@ -57,7 +57,7 @@ Built on `LitElement`. Renders a list of fields from a schema.
 
 - `variant.1` Selector fields: almost every field is a selector, a short description of the value, like "an entity from the light domain" or "a number between 0 and 100". The selector picks the control.
 - `variant.2` Required field: the field gets a required marker.
-- `variant.3` Default: the value used when people leave a field empty.
+- `variant.3` `[drift]` The site says a default is the value when people leave a field empty. The form doesn't put the default in its data: it only shows it as the placeholder of an optional field, and an empty field stays out of the data.
 - `variant.4` Field on a condition: a field that only matters when another field has a certain value, like a username that only matters once authentication is turned on.
 - `variant.5` Older field types: before selectors, the form had its own field types. It still renders them. They mostly come from config flows, where the backend still sends them.
 

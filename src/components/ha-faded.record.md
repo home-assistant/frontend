@@ -63,7 +63,7 @@ Built on `LitElement`.
 - `behaviour.1` Clicking the faded content shows all of it.
 - `behaviour.2` Content only slightly taller than the faded height is shown in full.
 - `behaviour.3` Rechecks the height when slotted content fires a content-resize event.
-- `behaviour.4` Once open, the content stays open. There is no way to collapse it again.
+- `behaviour.4` `[drift]` The site says that once open, the content stays open. In the code, a content resize measures the height again, so tall content that was opened can fade again. There is no control to collapse it.
 
 **Content**
 

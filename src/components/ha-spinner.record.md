@@ -104,7 +104,7 @@ Built on `HacSpinner` from the in-repo package `@home-assistant/components` (`pa
 **When to use**
 
 - Waiting for something without a known duration.
-- A whole page, panel or card that is loading.
+- Prefer a skeleton when the layout of what's loading is known. A spinner is fine when the shape is unknown, or when a skeleton isn't practical.
 
 **Use something else**
 
