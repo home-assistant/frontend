@@ -69,8 +69,11 @@ Extends `ha-list-item-base`. See its record. Only the differences from the paren
 **Accessibility** `[review]`
 
 - `accessibility.1` Controls in the start and end slots stay separate controls for assistive technology.
-- `accessibility.2` In a list, the host is the tab stop and the inner control has `tabindex="-1"`.
-- `accessibility.3` Mismatch: the inner control always has `tabindex="-1"`, and only a parent list gives the host a tabindex, so outside a list the row can't be reached with Tab.
+- `accessibility.2` `[open]` The inner control takes keyboard focus, so screen readers announce it as a button or link with its state. In a list, the tab stop is set on the inner control of the active row, and that host has no `tabindex`. The other rows have `tabindex="-1"` on the host, so they and the controls in their slots are not in the Tab order. Focusing the host, also with the native `focus()`, focuses the inner control.
+- `accessibility.3` Mismatch: the inner control has `tabindex="-1"` unless a parent list makes it the tab stop, so outside a list the row can't be reached with Tab.
+- `accessibility.4` `[open]` `aria-label`, `aria-current`, `aria-expanded` and `aria-keyshortcuts` set on the host are also set on the inner control, so they are announced when it has focus. The host keeps them too.
+- `accessibility.5` `[open]` The inner control comes before the start content in the DOM, and the start content is shown before it. So Tab and focus reach the row before a control in the start slot, like a play button. A screen reader reads the start content after the headline.
+- `accessibility.6` `[open]` The elements that `aria-describedby` on the host points to, like a tooltip with the reorder shortcuts, also describe the inner control, so they are announced when it has focus. The host keeps the attribute too.
 
 **Integration**
 
@@ -88,7 +91,7 @@ Extends `ha-list-item-base`. See its record. Only the differences from the paren
 
 `[review]`
 
-Extends `HaListItemBase`, renders its own base with the control and `ha-ripple`, and sets `interactive` to true.
+Extends `HaListItemBase`, renders its own base with the control, the start content after it with CSS `order: -1`, and `ha-ripple`, and sets `interactive` to true. It overrides `setRovingTabIndex()` to set the list's tab stop on the control, marks the control `ha-list-item-control` so the list handles Enter and Space from it, and overrides `focus()` to focus the control. The shadow root delegates focus, so the native `focus()` on the host also reaches the control. Only the hosts of the other rows get `tabindex="-1"`: a negative tabindex on a host takes everything in it out of the Tab order, so the active row has none. It declares `ariaLabel`, `ariaCurrent`, `ariaExpanded` and `ariaKeyShortcuts` as properties for the host attributes and renders them on the control. It also reads `aria-describedby` from the host, looks up those IDs in the host's tree after each update and sets the elements as `ariaDescribedByElements` on the control, because an ID on the control can't point out of its shadow root.
 
 ## 4. Usage
 
