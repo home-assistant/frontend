@@ -7885,6 +7885,10 @@
             "heading": "Child devices",
             "show_more": "+{count} devices not shown"
           },
+          "device_triggers": {
+            "heading": "Device triggers",
+            "show_more": "+{count} {count, plural, one {trigger} other {triggers}} not shown"
+          },
           "linked_devices": {
             "heading": "Linked devices",
             "description": "These devices share hardware with this device and are managed by other integrations."
