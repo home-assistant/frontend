@@ -7885,6 +7885,9 @@
             "heading": "Child devices",
             "show_more": "+{count} devices not shown"
           },
+          "device_triggers": {
+            "create_from": "Create from a device trigger"
+          },
           "linked_devices": {
             "heading": "Linked devices",
             "description": "These devices share hardware with this device and are managed by other integrations."
