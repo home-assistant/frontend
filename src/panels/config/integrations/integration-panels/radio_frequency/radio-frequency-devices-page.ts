@@ -14,14 +14,14 @@ import "../../../../../components/ha-relative-time";
 import { UNAVAILABLE, UNKNOWN } from "../../../../../data/entity/entity";
 import {
   formatFrequencyRanges,
-  type RadioFrequencyTransmitter,
+  type RadioFrequencyDevice,
 } from "../../../../../data/radio_frequency";
 import "../../../../../layouts/hass-tabs-subpage-data-table";
 import type { PageNavigation } from "../../../../../layouts/hass-tabs-subpage";
 import { haStyle } from "../../../../../resources/styles";
 import type { HomeAssistant, Route } from "../../../../../types";
 
-interface RadioFrequencyTransmitterRow {
+interface RadioFrequencyDeviceRow {
   id: string;
   name: string;
   type: string;
@@ -41,7 +41,7 @@ export class RadioFrequencyDevicesPage extends LitElement {
   @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
 
   @property({ attribute: false })
-  public transmitters: RadioFrequencyTransmitter[] = [];
+  public devices: RadioFrequencyDevice[] = [];
 
   private _tabs: PageNavigation[] = [
     {
@@ -54,7 +54,7 @@ export class RadioFrequencyDevicesPage extends LitElement {
 
   private _columns = memoizeOne(
     (localize: LocalizeFunc): DataTableColumnContainer => {
-      const columns: DataTableColumnContainer<RadioFrequencyTransmitterRow> = {
+      const columns: DataTableColumnContainer<RadioFrequencyDeviceRow> = {
         name: {
           title: localize("ui.panel.config.radio_frequency.name"),
           sortable: true,
@@ -76,15 +76,15 @@ export class RadioFrequencyDevicesPage extends LitElement {
           sortable: true,
           filterable: true,
           flex: 2,
-          template: (transmitter) => transmitter.frequencies || "—",
+          template: (device) => device.frequencies || "—",
         },
         last_used: {
           title: localize("ui.panel.config.radio_frequency.last_used"),
           sortable: true,
-          template: (transmitter) =>
-            transmitter.last_used
+          template: (device) =>
+            device.last_used
               ? html`<ha-relative-time
-                  .datetime=${transmitter.last_used}
+                  .datetime=${device.last_used}
                   capitalize
                 ></ha-relative-time>`
               : "—",
@@ -97,15 +97,15 @@ export class RadioFrequencyDevicesPage extends LitElement {
 
   private _data = memoizeOne(
     (
-      transmitters: RadioFrequencyTransmitter[],
+      devices: RadioFrequencyDevice[],
       states: HomeAssistant["states"],
       formatEntityName: HomeAssistant["formatEntityName"],
       localize: LocalizeFunc,
       locale: HomeAssistant["locale"]
-    ): RadioFrequencyTransmitterRow[] =>
-      transmitters.map((transmitter) => {
-        const stateObj = states[transmitter.entity_id];
-        // The entity state holds the timestamp the transmitter was last used
+    ): RadioFrequencyDeviceRow[] =>
+      devices.map((device) => {
+        const stateObj = states[device.entity_id];
+        // The entity state holds the timestamp the entity was last used
         // (or unknown/unavailable when it never has been).
         const state = stateObj?.state;
         const last_used =
@@ -116,17 +116,17 @@ export class RadioFrequencyDevicesPage extends LitElement {
             ? state
             : undefined;
         return {
-          id: transmitter.entity_id,
-          name: stateObj ? formatEntityName(stateObj) : transmitter.entity_id,
+          id: device.entity_id,
+          name: stateObj ? formatEntityName(stateObj) : device.entity_id,
           type: localize(
-            "component.radio_frequency.entity_component.transmitter.name"
+            `component.radio_frequency.entity_component.${device.type}.name`
           ),
           frequencies: formatFrequencyRanges(
-            transmitter.supported_frequency_ranges,
+            device.supported_frequency_ranges,
             locale
           ),
           last_used,
-          device_id: transmitter.device_id,
+          device_id: device.device_id,
         };
       })
   );
@@ -141,7 +141,7 @@ export class RadioFrequencyDevicesPage extends LitElement {
         back-path="/config/radio-frequency/dashboard"
         .columns=${this._columns(this.hass.localize)}
         .data=${this._data(
-          this.transmitters,
+          this.devices,
           this.hass.states,
           this.hass.formatEntityName,
           this.hass.localize,
@@ -160,11 +160,9 @@ export class RadioFrequencyDevicesPage extends LitElement {
   }
 
   private _handleRowClicked(ev: HASSDomEvent<RowClickedEvent>) {
-    const transmitter = this.transmitters.find(
-      (t) => t.entity_id === ev.detail.id
-    );
-    if (transmitter?.device_id) {
-      navigate(`/config/devices/device/${transmitter.device_id}`);
+    const device = this.devices.find((d) => d.entity_id === ev.detail.id);
+    if (device?.device_id) {
+      navigate(`/config/devices/device/${device.device_id}`);
     }
   }
 
