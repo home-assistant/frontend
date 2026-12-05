@@ -128,6 +128,16 @@ test.describe("Component interactions", () => {
       .getByRole("button")
       .first()
       .click();
+    await expect(
+      dialog
+        .locator("ha-selector-attribute")
+        .getByRole("option", { name: /current.temperature/i })
+    ).toBeVisible();
+    await expect(
+      dialog.locator("ha-selector-attribute").getByRole("option", {
+        name: /friendly.name|hvac.modes|min.temp|max.temp/i,
+      })
+    ).toHaveCount(0);
     await page.getByRole("textbox").fill("current_temperature");
     await dialog
       .locator("ha-selector-attribute")
@@ -227,6 +237,52 @@ test.describe("Component interactions", () => {
     });
     await expect(preview.locator('span[slot="secondary"]')).toHaveText(
       "Energy meter"
+    );
+  });
+
+  test("tile-card treats explicitly selected attributes as attributes", async ({
+    page,
+  }) => {
+    const demo = await getGalleryDemo(page, "lovelace/tile-card");
+    const preview = demo.locator(".editor demo-card");
+    await preview.evaluate((element: HTMLElementTagNameMap["demo-card"]) => {
+      const mock = element.hass as MockHomeAssistant;
+      const source = mock.states["sensor.house_energy_today"];
+      mock.updateStates({
+        [source.entity_id]: {
+          ...source,
+          attributes: {
+            ...source.attributes,
+            state: "Meter state attribute",
+            name: "Energy meter",
+            "entity-id": "Meter ID attribute",
+          },
+        },
+      });
+    });
+    await demo.locator("hui-tile-card-editor").evaluate((editor) => {
+      editor.dispatchEvent(
+        new CustomEvent("config-changed", {
+          bubbles: true,
+          composed: true,
+          detail: {
+            config: {
+              type: "tile",
+              entity: "sensor.house_energy_today",
+              name: "House electricity override",
+              state_content: [
+                "state",
+                { entity: "sensor.house_energy_today", attribute: "state" },
+                { entity: "sensor.house_energy_today", attribute: "name" },
+                { entity: "sensor.house_energy_today", attribute: "entity-id" },
+              ],
+            },
+          },
+        })
+      );
+    });
+    await expect(preview.locator('span[slot="secondary"]')).toHaveText(
+      "8.6 kWh · Meter state attribute · Energy meter · Meter ID attribute"
     );
   });
 

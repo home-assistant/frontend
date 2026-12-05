@@ -601,7 +601,7 @@ export class HaStateContentPicker extends LitElement {
       { name: "entity", required: true, selector: { entity: {} } },
       {
         name: "attribute",
-        selector: { attribute: {} },
+        selector: { attribute: { hide_attributes: HIDDEN_ATTRIBUTES } },
         context: { filter_entity: "entity" },
       },
     ];

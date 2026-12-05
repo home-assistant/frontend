@@ -234,11 +234,12 @@ class StateDisplay extends LitElement {
     content: string,
     formatters: HomeAssistantFormatters,
     i18n: HomeAssistantInternationalization,
-    stateObj: HassEntityState
+    stateObj: HassEntityState,
+    attributeOnly: boolean
   ): TemplateResult<1> | string | undefined {
     const domain = computeStateDomain(stateObj);
 
-    if (content === "state") {
+    if (!attributeOnly && content === "state") {
       const noValue =
         stateObj.state === UNAVAILABLE || stateObj.state === UNKNOWN;
       if (this.dashUnavailable && noValue) {
@@ -267,13 +268,18 @@ class StateDisplay extends LitElement {
 
       return formatters.formatEntityState(stateObj);
     }
-    if (content === "name" && stateObj === this.stateObj && this.name) {
+    if (
+      !attributeOnly &&
+      content === "name" &&
+      stateObj === this.stateObj &&
+      this.name
+    ) {
       return html`${this.name}`;
     }
-    if (content === "entity-id") {
+    if (!attributeOnly && content === "entity-id") {
       return stateObj.entity_id;
     }
-    const nameType = NAME_CONTENT_TYPES.get(content);
+    const nameType = !attributeOnly && NAME_CONTENT_TYPES.get(content);
     if (nameType) {
       return (
         formatters.formatEntityName(stateObj, { type: nameType }) || undefined
@@ -283,7 +289,7 @@ class StateDisplay extends LitElement {
     let relativeDateTime: string | number | undefined;
     const domainContent = findTimestampDomainContent(domain, content);
 
-    if (TIMESTAMP_STATE_PROPS.includes(content)) {
+    if (!attributeOnly && TIMESTAMP_STATE_PROPS.includes(content)) {
       relativeDateTime = stateObj[content];
     } else if (domain === "input_datetime" && content === "timestamp") {
       relativeDateTime = stateObj.attributes.timestamp * 1000;
@@ -309,7 +315,7 @@ class StateDisplay extends LitElement {
     const specialContent = (STATE_DISPLAY_SPECIAL_CONTENT_DOMAINS[domain] ??
       []) as string[];
 
-    if (specialContent.includes(content)) {
+    if (!attributeOnly && specialContent.includes(content)) {
       if (content === "install_status") {
         return html`
           ${computeUpdateStateDisplay(
@@ -369,7 +375,8 @@ class StateDisplay extends LitElement {
           resolved.content,
           formatters,
           i18n,
-          resolved.stateObj
+          resolved.stateObj,
+          typeof item !== "string" && item.attribute !== undefined
         );
         return typeof item === "string"
           ? value

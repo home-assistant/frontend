@@ -68,7 +68,7 @@ Built on `LitElement`. Picks an ordered list of things to show for an entity's s
 - `behaviour.1` Clicking a chip opens the list to replace that item.
 - `behaviour.2` Items already picked are left out of the list.
 - `behaviour.3` Chips can be dragged to reorder them.
-- `behaviour.4` Technical attributes, such as icons, limits and supported features, are left out of the list.
+- `behaviour.4` Technical attributes, such as icons, limits and supported features, are left out of the main picker and the entity dialog's attribute suggestions.
 - `behaviour.5` `[open]` External entity chips show the entity name and selected content. They can be edited in the form dialog, removed, and reordered together with the existing content chips.
 
 **Content** `[review]`
