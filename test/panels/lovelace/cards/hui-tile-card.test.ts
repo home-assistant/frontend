@@ -114,6 +114,35 @@ describe("entity state content timestamps", () => {
       })
     ).toBe(false);
   });
+
+  it("does not treat an explicit state attribute as a timestamp state", () => {
+    const states = { [timestamp.entity_id]: timestamp };
+    expect(
+      stateContentHasTimestamp(
+        primary.entity_id,
+        primary,
+        { entity: timestamp.entity_id, attribute: "state" },
+        states
+      )
+    ).toBe(false);
+    expect(
+      stateContentHasTimestamp(primary.entity_id, primary, {
+        entity: "event.button",
+        attribute: "state",
+      })
+    ).toBe(false);
+    expect(
+      stateContentHasTimestamp(
+        primary.entity_id,
+        primary,
+        [
+          { entity: timestamp.entity_id, attribute: "state" },
+          { entity: timestamp.entity_id },
+        ],
+        states
+      )
+    ).toBe(true);
+  });
 });
 
 describe("hui-tile-card getCardSize", () => {

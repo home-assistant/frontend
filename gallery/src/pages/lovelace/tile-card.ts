@@ -733,8 +733,8 @@ class DemoTile extends LitElement {
 
   @query("hui-tile-card-editor") private _editor?: HuiTileCardEditor;
 
-  public provideHass(el: { hass?: HomeAssistant }) {
-    el.hass = this.hass;
+  public provideHass(el: HTMLElement) {
+    Object.assign(el, { hass: this.hass });
   }
 
   public connectedCallback() {

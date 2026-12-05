@@ -123,15 +123,23 @@ export const stateContentHasTimestamp = (
 ): boolean => {
   const contentArray = ensureArray(content);
   if (
-    contentArray?.some(
-      (item) =>
-        typeof item !== "string" &&
-        stateContentHasTimestamp(
-          item.entity,
-          states?.[item.entity],
-          item.attribute ?? "state"
-        )
-    )
+    contentArray?.some((item) => {
+      if (typeof item === "string") return false;
+      if (item.attribute !== undefined) {
+        return (
+          TIMESTAMP_CONTENTS.includes(item.attribute) ||
+          findTimestampDomainContent(
+            computeDomain(item.entity),
+            item.attribute
+          ) !== undefined
+        );
+      }
+      return stateContentHasTimestamp(
+        item.entity,
+        states?.[item.entity],
+        "state"
+      );
+    })
   ) {
     return true;
   }
