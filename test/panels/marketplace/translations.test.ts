@@ -50,6 +50,16 @@ describe("Marketplace strings", () => {
       { number: 1, count: "1" },
       "1 open issue or pull request on GitHub",
     ],
+    [
+      "refresh_installed.failed",
+      { count: 1, repositories: "owner/card" },
+      "Could not refresh owner/card. Check the Home Assistant logs for details.",
+    ],
+    [
+      "refresh_installed.failed",
+      { count: 2, repositories: "owner/card, owner/integration" },
+      "Could not refresh 2 repositories: owner/card, owner/integration. Check the Home Assistant logs for details.",
+    ],
   ])("formats %s with %o", (key, values, expected) => {
     expect(format(key, values)).toBe(expected);
   });

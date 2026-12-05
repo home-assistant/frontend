@@ -4,11 +4,15 @@ import type { HassEntityStates } from "home-assistant-js-websocket";
 import {
   mdiCheckAll,
   mdiCheckCircleOutline,
+  mdiCloudDownloadOutline,
   mdiCompassOutline,
   mdiDotsVertical,
   mdiDownloadMultiple,
+  mdiHelpCircleOutline,
   mdiLinkPlus,
   mdiOpenInNew,
+  mdiRefresh,
+  mdiSourceRepositoryMultiple,
   mdiStar,
   mdiStore,
   mdiViewGridOutline,
@@ -90,6 +94,7 @@ import type {
 import { marketplaceErrorMessage } from "../../../data/marketplace/websocket";
 import {
   dismissNewMarketplaceRepositories,
+  refreshInstalledMarketplaceRepositories,
   uninstallMarketplaceRepository,
 } from "../../../data/marketplace/repository";
 import { haStyle } from "../../../resources/styles";
@@ -116,6 +121,8 @@ import type {
   RepositoryFilters,
 } from "./dashboard-repositories";
 import { documentationUrl } from "../../../util/documentation-url";
+import { showToast } from "../../../util/toast";
+import { handleGitHubRateLimited } from "../tools/connect-github";
 import { renderRepositoryIcon } from "../tools/repository-icon";
 import type {
   IntegrationCategoryIcons,
@@ -182,6 +189,9 @@ const repositoriesOfTab = (
   tab === "installed"
     ? repositories.filter((repository) => repository.installed)
     : repositories;
+
+// Each tab has its own dashboard, so a refresh started on one is shared here
+let refreshingInstalled = false;
 
 @customElement("ha-marketplace-dashboard")
 export class HaMarketplaceDashboard extends LitElement {
@@ -564,6 +574,9 @@ export class HaMarketplaceDashboard extends LitElement {
   }
 
   private _renderToolbar() {
+    const repositoriesContainsInstalled = this.marketplace.repositories.some(
+      (repository) => repository.installed
+    );
     // Dismissing clears all of them, not only the ones the filters show
     const repositoriesContainsNew = this.marketplace.repositories.some(
       (repository) => repository.new
@@ -599,22 +612,52 @@ export class HaMarketplaceDashboard extends LitElement {
           .label=${this._i18n.localize("ui.common.menu")}
           .path=${mdiDotsVertical}
         ></ha-icon-button>
-        <ha-dropdown-item value="documentation">
-          ${this._i18n.localize("ui.panel.marketplace.menu.documentation")}
-        </ha-dropdown-item>
-        <ha-dropdown-item value="custom_repositories">
-          ${this._i18n.localize("ui.panel.marketplace.menu.custom_repositories")}
-        </ha-dropdown-item>
-        <ha-dropdown-item value="download_source">
-          ${this._i18n.localize("ui.panel.marketplace.menu.download_source")}
-        </ha-dropdown-item>
+        ${
+          repositoriesContainsInstalled
+            ? html`<ha-dropdown-item
+                value="refresh_installed"
+                .disabled=${refreshingInstalled}
+              >
+                <ha-svg-icon slot="icon" .path=${mdiRefresh}></ha-svg-icon>
+                ${this._i18n.localize(
+                  "ui.panel.marketplace.menu.refresh_installed"
+                )}
+              </ha-dropdown-item>`
+            : nothing
+        }
         ${
           repositoriesContainsNew
             ? html`<ha-dropdown-item value="dismiss_new">
+                <ha-svg-icon slot="icon" .path=${mdiCheckAll}></ha-svg-icon>
                 ${this._i18n.localize("ui.panel.marketplace.menu.dismiss")}
               </ha-dropdown-item>`
             : nothing
         }
+        ${
+          repositoriesContainsInstalled || repositoriesContainsNew
+            ? html`<wa-divider></wa-divider>`
+            : nothing
+        }
+        <ha-dropdown-item value="custom_repositories">
+          <ha-svg-icon
+            slot="icon"
+            .path=${mdiSourceRepositoryMultiple}
+          ></ha-svg-icon>
+          ${this._i18n.localize("ui.panel.marketplace.menu.custom_repositories")}
+        </ha-dropdown-item>
+        <ha-dropdown-item value="download_source">
+          <ha-svg-icon
+            slot="icon"
+            .path=${mdiCloudDownloadOutline}
+          ></ha-svg-icon>
+          ${this._i18n.localize("ui.panel.marketplace.menu.download_source")}
+        </ha-dropdown-item>
+        <wa-divider></wa-divider>
+        <ha-dropdown-item value="documentation">
+          <ha-svg-icon slot="icon" .path=${mdiHelpCircleOutline}></ha-svg-icon>
+          ${this._i18n.localize("ui.panel.marketplace.menu.documentation")}
+          <ha-svg-icon slot="details" .path=${mdiOpenInNew}></ha-svg-icon>
+        </ha-dropdown-item>
       </ha-dropdown>
     </div>`;
   }
@@ -1014,11 +1057,69 @@ export class HaMarketplaceDashboard extends LitElement {
       case "download_source":
         this._openDownloadSource();
         break;
+      case "refresh_installed":
+        this._refreshInstalled();
+        break;
       case "dismiss_new":
         this._dismissNew();
         break;
     }
   };
+
+  private async _refreshInstalled() {
+    const localize = this._i18n.localize;
+    showToast(this, {
+      message: localize("ui.panel.marketplace.refresh_installed.started"),
+    });
+
+    let failed: string[] | undefined;
+    let error: unknown;
+    refreshingInstalled = true;
+    this.requestUpdate();
+    try {
+      ({ failed } = await refreshInstalledMarketplaceRepositories(this._api));
+    } catch (err: unknown) {
+      error = err;
+    } finally {
+      refreshingInstalled = false;
+      this.requestUpdate();
+    }
+
+    // Switching tabs swaps this dashboard out while the refresh runs, the app
+    // itself can still show how it went.
+    const host = this.isConnected
+      ? this
+      : (document.querySelector("home-assistant") as HTMLElement | null);
+    if (!host) {
+      return;
+    }
+
+    if (failed === undefined) {
+      if (!handleGitHubRateLimited(host, this._api, localize, error)) {
+        showAlertDialog(host, {
+          title: localize("ui.panel.marketplace.dialog.error.title"),
+          text: marketplaceErrorMessage(error, localize),
+        });
+      }
+      return;
+    }
+
+    if (failed.length) {
+      // The log has why, the dialog names which ones
+      showAlertDialog(host, {
+        title: localize("ui.panel.marketplace.refresh_installed.failed_title"),
+        text: localize("ui.panel.marketplace.refresh_installed.failed", {
+          count: failed.length,
+          repositories: failed.join(", "),
+        }),
+      });
+      return;
+    }
+
+    showToast(host, {
+      message: localize("ui.panel.marketplace.refresh_installed.done"),
+    });
+  }
 
   private _handleOverflowAction = (ev: HaDropdownSelectEvent) => {
     if (!this._overflowMenuRepository) {
