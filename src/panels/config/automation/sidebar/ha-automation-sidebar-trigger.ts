@@ -9,7 +9,7 @@ import {
   mdiPlayCircleOutline,
   mdiPlaylistEdit,
   mdiPlusCircleMultipleOutline,
-  mdiRenameBox,
+  mdiRename,
   mdiStopCircleOutline,
   mdiSwapHorizontal,
 } from "@mdi/js";
@@ -100,11 +100,25 @@ export default class HaAutomationSidebarTrigger extends LitElement {
     const domain = platform && getTriggerDomain(platform);
     const triggerName = platform && getTriggerObjectId(platform);
 
-    const title =
+    const typeTitle =
       this.hass.localize(
         `ui.panel.config.automation.editor.triggers.type.${type as LegacyTrigger["trigger"]}.label`
       ) ||
       this.hass.localize(`component.${domain}.triggers.${triggerName}.name`);
+
+    const alias = !isTriggerList(this.config.config)
+      ? this.config.config.alias
+      : undefined;
+    const title = alias || typeTitle;
+    const subtitleText = alias
+      ? this.hass.localize(
+          "ui.panel.config.automation.editor.sidebar_subtitle",
+          {
+            name: typeTitle,
+            type: subtitle,
+          }
+        )
+      : subtitle;
 
     return html`
       <ha-automation-sidebar-card
@@ -117,7 +131,7 @@ export default class HaAutomationSidebarTrigger extends LitElement {
       >
         <span slot="title">${title}</span>
         <span slot="subtitle"
-          >${subtitle}${
+          >${subtitleText}${
             rowDisabled
               ? ` (${this.hass.localize("ui.panel.config.automation.editor.actions.disabled")})`
               : ""
@@ -150,7 +164,7 @@ export default class HaAutomationSidebarTrigger extends LitElement {
           value="rename"
           .disabled=${this.disabled || type === "list"}
         >
-          <ha-svg-icon slot="icon" .path=${mdiRenameBox}></ha-svg-icon>
+          <ha-svg-icon slot="icon" .path=${mdiRename}></ha-svg-icon>
           <div class="overflow-label">
             ${this.hass.localize(
               "ui.panel.config.automation.editor.triggers.rename"

@@ -14,10 +14,10 @@ import {
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import "../../../../../components/ha-form/ha-form";
-import type { SchemaUnion } from "../../../../../components/ha-form/types";
 import type { HomeAssistant, ValueChangedEvent } from "../../../../../types";
 import type { ImageElementConfig } from "../../../elements/types";
 import type { LovelacePictureElementEditor } from "../../../types";
+import { editorTranslations } from "../../editor-translations";
 import { ACTION_RELATED_CONTEXT } from "../../../components/hui-action-editor";
 import { actionConfigStruct } from "../../structs/action-struct";
 
@@ -117,12 +117,8 @@ export class HuiImageElementEditor
           name: "camera_view",
           selector: {
             select: {
-              options: ["auto", "live"].map((value) => ({
-                value,
-                label: localize(
-                  `ui.panel.lovelace.editor.card.generic.camera_view_options.${value}`
-                ),
-              })),
+              translation_key: "camera_view",
+              options: ["auto", "live"],
               mode: "dropdown",
             },
           },
@@ -135,17 +131,25 @@ export class HuiImageElementEditor
       ] as const
   );
 
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(localize, "ui.panel.lovelace.editor.elements.image")
+  );
+
   protected render() {
     if (!this.hass || !this._config) {
       return nothing;
     }
+
+    const translations = this._translations(this.hass.localize);
 
     return html`
       <ha-form
         .hass=${this.hass}
         .data=${this._processData(this._config)}
         .schema=${this._schema(this.hass.localize)}
-        .computeLabel=${this._computeLabelCallback}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -161,15 +165,6 @@ export class HuiImageElementEditor
   private _valueChanged(ev: ValueChangedEvent<ImageElementConfig>): void {
     fireEvent(this, "config-changed", { config: ev.detail.value });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) =>
-    this.hass!.localize(
-      `ui.panel.lovelace.editor.card.generic.${schema.name}`
-    ) ||
-    this.hass!.localize(`ui.panel.lovelace.editor.elements.${schema.name}`) ||
-    schema.name;
 }
 
 declare global {

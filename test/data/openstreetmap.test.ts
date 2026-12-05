@@ -4,9 +4,6 @@ import {
   searchPlaces,
   type OpenStreetMapPlace,
 } from "../../src/data/openstreetmap";
-import type { HomeAssistant } from "../../src/types";
-
-const hass = { locale: { language: "en" } } as HomeAssistant;
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -19,7 +16,7 @@ describe("searchPlaces", () => {
       .mockResolvedValue(new Response("[]"));
     vi.stubGlobal("fetch", fetchMock);
 
-    await searchPlaces("10 Downing Street & London", hass, true, 3);
+    await searchPlaces("10 Downing Street & London", "en", true, 3);
 
     const url = new URL(String(fetchMock.mock.calls[0][0]));
     expect(url.searchParams.get("q")).toBe("10 Downing Street & London");

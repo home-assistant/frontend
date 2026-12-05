@@ -162,4 +162,31 @@ describe("finalizeMapStyle", () => {
       "atmosphere-blend": 0.5,
     });
   });
+
+  it("flattens the globe into mercator between zoom 5 and 6", () => {
+    const globe = style();
+    globe.projection = { type: "globe" };
+
+    expect(finalizeMapStyle("colorful", globe).projection).toEqual({
+      type: [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        5,
+        "vertical-perspective",
+        6,
+        "mercator",
+      ],
+    });
+  });
+
+  it("leaves a style that is not a globe alone", () => {
+    const mercator = style();
+    mercator.projection = { type: "mercator" };
+
+    expect(finalizeMapStyle("colorful", mercator).projection).toEqual({
+      type: "mercator",
+    });
+    expect(finalizeMapStyle("colorful", style()).projection).toBeUndefined();
+  });
 });

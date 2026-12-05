@@ -1,15 +1,12 @@
 import { html, LitElement, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators";
 import type { MediaSelector, MediaSelectorValue } from "../../data/selector";
-import type { HomeAssistant } from "../../types";
 import "../ha-media-item-picker";
 import { ensureArray } from "../../common/array/ensure-array";
 import { fireEvent } from "../../common/dom/fire_event";
 
 @customElement("ha-selector-media")
 export class HaMediaSelector extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public selector!: MediaSelector;
 
   @property({ attribute: false }) public value?:
@@ -34,7 +31,6 @@ export class HaMediaSelector extends LitElement {
     changeCallback?
   ): TemplateResult {
     return html`<ha-media-item-picker
-      .hass=${this.hass}
       .context=${this.context}
       .selector=${this.selector}
       .value=${value}

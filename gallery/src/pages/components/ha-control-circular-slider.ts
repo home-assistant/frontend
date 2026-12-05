@@ -22,20 +22,27 @@ export class DemoHaCircularSlider extends LitElement {
   @state()
   private changingHigh?: number;
 
+  // A handle that passes the other one pushes it along, like the slider does
   private _lowChanged(ev) {
     this.low = ev.detail.value;
+    this.high = Math.max(this.high, this.low);
   }
 
   private _lowChanging(ev) {
-    this.changingLow = ev.detail.value;
+    const value = ev.detail.value;
+    this.changingLow = value;
+    this.changingHigh = value != null && value > this.high ? value : undefined;
   }
 
   private _highChanged(ev) {
     this.high = ev.detail.value;
+    this.low = Math.min(this.low, this.high);
   }
 
   private _highChanging(ev) {
-    this.changingHigh = ev.detail.value;
+    const value = ev.detail.value;
+    this.changingHigh = value;
+    this.changingLow = value != null && value < this.low ? value : undefined;
   }
 
   private _currentChanged(ev) {

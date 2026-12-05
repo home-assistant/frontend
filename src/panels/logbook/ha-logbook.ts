@@ -149,7 +149,6 @@ export class HaLogbook extends LitElement {
 
     return html`
       <ha-logbook-renderer
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .virtualize=${this.virtualize}
         .noIcon=${this.noIcon}
@@ -192,11 +191,20 @@ export class HaLogbook extends LitElement {
         return entries;
       }
       const causes = new Set(causeFilter);
+      const { states, entities, devices, areas, floors, localize } = this.hass;
+      const registries = { entities, devices, areas, floors };
       return entries.filter((entry) =>
         causes.has(
           computeLogbookCauseKey(
             entry,
-            computeRowCause(this.hass, entry, userIdToName, systemUserIds),
+            computeRowCause(
+              states,
+              registries,
+              localize,
+              entry,
+              userIdToName,
+              systemUserIds
+            ),
             personUserIds
           )
         )

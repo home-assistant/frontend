@@ -1,7 +1,7 @@
 import type { RenderItemFunction } from "@lit-labs/virtualizer/virtualize";
 import type { ContextType } from "@lit/context";
 import { mdiMonitor } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
@@ -169,7 +169,7 @@ export class HaMediaPlayerPicker extends LitElement {
   };
 
   private _filterPlayerEntities = (
-    entity: HassEntity
+    entity: HassEntityState
   ): entity is MediaPlayerEntity =>
     computeStateDomain(entity) === "media_player" &&
     supportsFeature(entity, MediaPlayerEntityFeature.BROWSE_MEDIA) &&

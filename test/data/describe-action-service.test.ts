@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest";
+import type { Action } from "../../src/data/script";
+import { describeAction } from "../../src/data/script_i18n";
+import type { AutomationTraceExtended } from "../../src/data/trace";
+import { buildTraceLabels } from "../../src/data/trace-labels";
+import type { HomeAssistant } from "../../src/types";
+
+const DESCRIPTION_KEY =
+  "ui.panel.config.automation.editor.actions.type.service.description";
+
+const TRANSLATIONS: Record<string, string> = {
+  "component.light.title": "Light",
+  "component.light.services.turn_on.name": "Turn on",
+};
+
+/** Echoes the key for UI strings, so assertions skip English copy. */
+const hass = {
+  localize: (key: string, params?: Record<string, unknown>) => {
+    if (key.startsWith("component.")) {
+      return TRANSLATIONS[key] ?? "";
+    }
+    return params ? `${key}(${Object.values(params).join("|")})` : key;
+  },
+  locale: { language: "en" },
+  states: {},
+  services: { light: { turn_on: {} } },
+  entities: {},
+  config: {},
+} as unknown as HomeAssistant;
+
+// A trace holds the config as it was written, so a service call can use
+// either the `action` key or the legacy `service` key.
+describe.each(["action", "service"])(
+  "describing a service call written with `%s`",
+  (key) => {
+    const serviceCall = (service: string) => ({ [key]: service }) as Action;
+
+    it("names a known action", () => {
+      expect(describeAction(hass, [], serviceCall("light.turn_on"))).toBe(
+        "Light: Turn on"
+      );
+    });
+
+    it("falls back to the ID of an unknown action", () => {
+      expect(describeAction(hass, [], serviceCall("light.unknown"))).toBe(
+        "light.unknown"
+      );
+    });
+
+    it("says a templated action is templated", () => {
+      expect(
+        describeAction(hass, [], serviceCall("light.turn_{{ 'on' }}"))
+      ).toBe(`${DESCRIPTION_KEY}.service_based_on_template_no_targets()`);
+    });
+
+    it("labels the step of a trace", () => {
+      const timestamp = "2026-09-17T00:00:00Z";
+      const trace = {
+        domain: "automation",
+        item_id: "test",
+        run_id: "test",
+        state: "stopped",
+        script_execution: "finished",
+        last_step: null,
+        timestamp: { start: timestamp, finish: timestamp },
+        context: { id: "test", user_id: null },
+        trigger: "manual",
+        config: {
+          alias: "Test",
+          triggers: [],
+          conditions: [],
+          actions: [serviceCall("light.turn_on")],
+        },
+        trace: { "action/0": [{ path: "action/0", timestamp }] },
+      } as unknown as AutomationTraceExtended;
+
+      expect(buildTraceLabels(trace, hass, undefined)["action/0"]).toContain(
+        "Light: Turn on"
+      );
+    });
+  }
+);

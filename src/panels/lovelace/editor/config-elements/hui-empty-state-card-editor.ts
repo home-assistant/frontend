@@ -14,13 +14,11 @@ import {
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
-import type {
-  HaFormSchema,
-  SchemaUnion,
-} from "../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import type { HomeAssistant } from "../../../../types";
 import type { EmptyStateCardConfig } from "../../cards/types";
 import type { LovelaceCardEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import { actionConfigStruct } from "../structs/action-struct";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
 
@@ -46,6 +44,93 @@ const cardConfigStruct = assign(
   })
 );
 
+const SCHEMA = [
+  {
+    name: "style",
+    selector: {
+      select: {
+        mode: "box",
+        translation_key: "style",
+        options: (
+          [
+            { value: "card", image: "card" },
+            { value: "content-only", image: "text_only" },
+          ] as const
+        ).map((style) => ({
+          image: {
+            src: `/static/images/form/markdown_${style.image}.svg`,
+            src_dark: `/static/images/form/markdown_${style.image}_dark.svg`,
+            flip_rtl: true,
+          },
+          value: style.value,
+        })),
+      },
+    },
+  },
+  { name: "icon", selector: { icon: {} } },
+  {
+    name: "icon_color",
+    selector: {
+      ui_color: {},
+    },
+  },
+  { name: "title", selector: { text: {} } },
+  { name: "content", selector: { text: { multiline: true } } },
+  {
+    name: "buttons",
+    selector: {
+      object: {
+        multiple: true,
+        label_field: "text",
+        fields: {
+          text: {
+            selector: { text: {} },
+            required: true,
+          },
+          icon: {
+            selector: { icon: {} },
+          },
+          appearance: {
+            selector: {
+              select: {
+                options: [
+                  { value: "accent", label: "Accent" },
+                  { value: "filled", label: "Filled" },
+                  { value: "outlined", label: "Outlined" },
+                  { value: "plain", label: "Plain" },
+                ],
+                mode: "dropdown",
+              },
+            },
+          },
+          variant: {
+            selector: {
+              select: {
+                options: [
+                  { value: "brand", label: "Brand" },
+                  { value: "neutral", label: "Neutral" },
+                  { value: "success", label: "Success" },
+                  { value: "warning", label: "Warning" },
+                  { value: "danger", label: "Danger" },
+                ],
+                mode: "dropdown",
+              },
+            },
+          },
+          tap_action: {
+            selector: {
+              ui_action: {
+                default_action: "none",
+              },
+            },
+            required: true,
+          },
+        },
+      },
+    },
+  },
+] as const satisfies readonly HaFormSchema[];
+
 @customElement("hui-empty-state-card-editor")
 export class HuiEmptyStateCardEditor
   extends LitElement
@@ -60,96 +145,8 @@ export class HuiEmptyStateCardEditor
     this._config = config;
   }
 
-  private _schema = memoizeOne(
-    (localize: LocalizeFunc) =>
-      [
-        {
-          name: "style",
-          selector: {
-            select: {
-              mode: "box",
-              options: (
-                [
-                  { value: "card", image: "card" },
-                  { value: "content-only", image: "text_only" },
-                ] as const
-              ).map((style) => ({
-                label: localize(
-                  `ui.panel.lovelace.editor.card.empty_state.style_options.${style.value}`
-                ),
-                image: {
-                  src: `/static/images/form/markdown_${style.image}.svg`,
-                  src_dark: `/static/images/form/markdown_${style.image}_dark.svg`,
-                  flip_rtl: true,
-                },
-                value: style.value,
-              })),
-            },
-          },
-        },
-        { name: "icon", selector: { icon: {} } },
-        {
-          name: "icon_color",
-          selector: {
-            ui_color: {},
-          },
-        },
-        { name: "title", selector: { text: {} } },
-        { name: "content", selector: { text: { multiline: true } } },
-        {
-          name: "buttons",
-          selector: {
-            object: {
-              multiple: true,
-              label_field: "text",
-              fields: {
-                text: {
-                  selector: { text: {} },
-                  required: true,
-                },
-                icon: {
-                  selector: { icon: {} },
-                },
-                appearance: {
-                  selector: {
-                    select: {
-                      options: [
-                        { value: "accent", label: "Accent" },
-                        { value: "filled", label: "Filled" },
-                        { value: "outlined", label: "Outlined" },
-                        { value: "plain", label: "Plain" },
-                      ],
-                      mode: "dropdown",
-                    },
-                  },
-                },
-                variant: {
-                  selector: {
-                    select: {
-                      options: [
-                        { value: "brand", label: "Brand" },
-                        { value: "neutral", label: "Neutral" },
-                        { value: "success", label: "Success" },
-                        { value: "warning", label: "Warning" },
-                        { value: "danger", label: "Danger" },
-                      ],
-                      mode: "dropdown",
-                    },
-                  },
-                },
-                tap_action: {
-                  selector: {
-                    ui_action: {
-                      default_action: "none",
-                    },
-                  },
-                  required: true,
-                },
-              },
-            },
-          },
-        },
-      ] as const satisfies readonly HaFormSchema[]
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(localize, "ui.panel.lovelace.editor.card.empty_state")
   );
 
   protected render() {
@@ -162,14 +159,16 @@ export class HuiEmptyStateCardEditor
       style: this._config.content_only ? "content-only" : "card",
     };
 
-    const schema = this._schema(this.hass.localize);
+    const translations = this._translations(this.hass.localize);
 
     return html`
       <ha-form
         .hass=${this.hass}
         .data=${data}
-        .schema=${schema}
-        .computeLabel=${this._computeLabelCallback}
+        .schema=${SCHEMA}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -187,23 +186,6 @@ export class HuiEmptyStateCardEditor
 
     fireEvent(this, "config-changed", { config });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    switch (schema.name) {
-      case "style":
-      case "content":
-      case "buttons":
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.empty_state.${schema.name}`
-        );
-      default:
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.generic.${schema.name}`
-        );
-    }
-  };
 }
 
 declare global {

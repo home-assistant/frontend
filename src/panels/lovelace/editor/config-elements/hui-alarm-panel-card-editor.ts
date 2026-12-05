@@ -1,15 +1,21 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { ContextType } from "@lit/context";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { array, assert, assign, object, optional, string } from "superstruct";
+import { consume } from "../../../../common/decorators/consume";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { supportsFeature } from "../../../../common/entity/supports-feature";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
-import type { SchemaUnion } from "../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import { ALARM_MODES } from "../../../../data/alarm_control_panel";
-import type { HomeAssistant } from "../../../../types";
+import { statesContext } from "../../../../data/context";
 import {
   ALARM_MODE_STATE_MAP,
   DEFAULT_STATES,
@@ -20,6 +26,7 @@ import type {
   AlarmPanelCardConfigState,
 } from "../../cards/types";
 import type { LovelaceCardEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
 import { entityNameStruct } from "../structs/entity-name-struct";
 
@@ -40,9 +47,18 @@ export class HuiAlarmPanelCardEditor
   extends LitElement
   implements LovelaceCardEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @state() private _config?: AlarmPanelCardConfig;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["_config", "entity"] })
+  private _stateObj?: HassEntityState;
+
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states?: ContextType<typeof statesContext>;
 
   public setConfig(config: AlarmPanelCardConfig): void {
     assert(config, cardConfigStruct);
@@ -51,8 +67,7 @@ export class HuiAlarmPanelCardEditor
 
   private _schema = memoizeOne(
     (
-      localize: LocalizeFunc,
-      stateObj: HassEntity | undefined,
+      stateObj: HassEntityState | undefined,
       config_states: AlarmPanelCardConfigState[]
     ) =>
       [
@@ -75,9 +90,9 @@ export class HuiAlarmPanelCardEditor
             select: {
               multiple: true,
               mode: "list",
+              translation_key: "states",
               options: states.map((s) => ({
                 value: s,
-                label: localize(`ui.card.alarm_control_panel.${s}`),
                 disabled:
                   !config_states.includes(s) &&
                   (!stateObj ||
@@ -89,27 +104,33 @@ export class HuiAlarmPanelCardEditor
             },
           },
         },
-      ] as const
+      ] as const satisfies readonly HaFormSchema[]
+  );
+
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(localize, "ui.panel.lovelace.editor.card.alarm-panel")
   );
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
-    const stateObj = this.hass.states[this._config.entity];
     const defaultFilteredStates = filterSupportedAlarmStates(
-      stateObj,
+      this._stateObj,
       DEFAULT_STATES
     );
     const config = { states: defaultFilteredStates, ...this._config };
 
+    const translations = this._translations(this._localize);
+
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${config}
-        .schema=${this._schema(this.hass.localize, stateObj, config.states)}
-        .computeLabel=${this._computeLabelCallback}
+        .schema=${this._schema(this._stateObj, config.states)}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -126,7 +147,7 @@ export class HuiAlarmPanelCardEditor
 
     // When changing entities, clear any states that the new entity does not support
     if (newConfig.states && newConfig.entity !== this._config?.entity) {
-      const newStateObj = this.hass?.states[newConfig.entity];
+      const newStateObj = this._states?.[newConfig.entity];
       if (newStateObj) {
         newConfig.states = filterSupportedAlarmStates(
           newStateObj,
@@ -137,32 +158,6 @@ export class HuiAlarmPanelCardEditor
 
     fireEvent(this, "config-changed", { config: newConfig });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    switch (schema.name) {
-      case "entity":
-        return this.hass!.localize(
-          "ui.panel.lovelace.editor.card.generic.entity"
-        );
-      case "name":
-        return this.hass!.localize(
-          "ui.panel.lovelace.editor.card.generic.name"
-        );
-      case "theme":
-        return `${this.hass!.localize(
-          "ui.panel.lovelace.editor.card.generic.theme"
-        )} (${this.hass!.localize(
-          "ui.panel.lovelace.editor.card.config.optional"
-        )})`;
-      default:
-        // "states"
-        return this.hass!.localize(
-          "ui.panel.lovelace.editor.card.alarm-panel.available_states"
-        );
-    }
-  };
 }
 
 declare global {

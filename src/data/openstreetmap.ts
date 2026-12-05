@@ -62,14 +62,14 @@ export const formatOpenStreetMapPlace = (
 
 export const searchPlaces = (
   address: string,
-  hass: HomeAssistant,
+  language: string,
   addressdetails?: boolean,
   limit?: number
 ): Promise<OpenStreetMapPlace[]> => {
   const params = new URLSearchParams({
     q: address,
     format: "jsonv2",
-    "accept-language": hass.locale.language,
+    "accept-language": language,
     email: "abuse@home-assistant.io",
   });
   if (limit) {

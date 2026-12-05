@@ -34,7 +34,7 @@ const FETCH_DELAYS_MS = [0, 500, 1000, 2000, 5000, 10000, 15000];
 // Returns true if the cached token changed as a result of this call, so
 // callers can decide whether they need to trigger a re-render.
 export const fetchAndScheduleBrandsAccessToken = async (
-  hass: HomeAssistant
+  callWS: HomeAssistant["callWS"]
 ): Promise<boolean> => {
   const previousToken = _brandsAccessToken;
   /* eslint-disable no-await-in-loop -- retries are intentionally sequential */
@@ -43,8 +43,8 @@ export const fetchAndScheduleBrandsAccessToken = async (
       await waitForMs(delay);
     }
     try {
-      await fetchBrandsAccessToken(hass);
-      scheduleBrandsTokenRefresh(hass);
+      await fetchBrandsAccessToken(callWS);
+      scheduleBrandsTokenRefresh(callWS);
       return _brandsAccessToken !== previousToken;
     } catch {
       // try next delay
@@ -55,9 +55,9 @@ export const fetchAndScheduleBrandsAccessToken = async (
 };
 
 export const fetchBrandsAccessToken = async (
-  hass: HomeAssistant
+  callWS: HomeAssistant["callWS"]
 ): Promise<void> => {
-  const result = await hass.callWS<{ token: string }>({
+  const result = await callWS<{ token: string }>({
     type: "brands/access_token",
   });
   if (result.token === _brandsAccessToken) {
@@ -79,10 +79,12 @@ export const subscribeBrandsAccessToken = (
   };
 };
 
-export const scheduleBrandsTokenRefresh = (hass: HomeAssistant): void => {
+export const scheduleBrandsTokenRefresh = (
+  callWS: HomeAssistant["callWS"]
+): void => {
   clearBrandsTokenRefresh();
   _brandsRefreshInterval = setInterval(() => {
-    fetchBrandsAccessToken(hass).catch(() => {
+    fetchBrandsAccessToken(callWS).catch(() => {
       // Ignore failures; older backends may not support this command
     });
   }, TOKEN_REFRESH_MS);

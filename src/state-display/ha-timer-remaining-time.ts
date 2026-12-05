@@ -1,5 +1,5 @@
 import type { ContextType } from "@lit/context";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { ReactiveElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -10,7 +10,7 @@ import { computeDisplayTimer } from "../data/timer";
 
 @customElement("ha-timer-remaining-time")
 class HaTimerRemainingTime extends ReactiveElement {
-  @property({ attribute: false }) public stateObj!: HassEntity;
+  @property({ attribute: false }) public stateObj!: HassEntityState;
 
   @state()
   @consume({ context: formattersContext, subscribe: true })

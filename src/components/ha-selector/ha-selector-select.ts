@@ -26,6 +26,20 @@ import "../ha-svg-icon";
 import "../radio/ha-radio-group";
 import "../radio/ha-radio-option";
 
+const SEARCH_MIN_OPTIONS = 12;
+
+const SEARCH_KEYS = [{ name: "primary", weight: 1 }];
+
+// Every value gets the prefix, so "" has a non-empty ID and no value can
+// collide with another value's ID.
+const PICKER_ID_PREFIX = "option:";
+
+export const toPickerId = (value: string | number) =>
+  `${PICKER_ID_PREFIX}${value}`;
+
+export const findPickerOption = (options: SelectOption[], id?: string) =>
+  options.find((option) => toPickerId(option.value) === id);
+
 @customElement("ha-selector-select")
 export class HaSelectSelector extends LitElement {
   @state()
@@ -67,30 +81,11 @@ export class HaSelectSelector extends LitElement {
   }
 
   protected render() {
-    const options = this._getOptions(this.selector);
-
-    const translationKey = this.selector.select?.translation_key;
-
-    if (this.localizeValue && translationKey) {
-      options.forEach((option) => {
-        const localizedLabel = this.localizeValue!(
-          `${translationKey}.options.${option.value}`
-        );
-        if (localizedLabel) {
-          option.label = localizedLabel;
-        }
-      });
-    }
-
-    if (this.selector.select?.sort) {
-      options.sort((a, b) =>
-        caseInsensitiveStringCompare(
-          a.label,
-          b.label,
-          this._i18n.locale.language
-        )
-      );
-    }
+    const options = this._getOptions(
+      this.selector,
+      this.localizeValue,
+      this._i18n
+    );
 
     if (
       !this.selector.select?.multiple &&
@@ -186,7 +181,7 @@ export class HaSelectSelector extends LitElement {
           <ha-sortable
             slot="field"
             no-style
-            .disabled=${!this.selector.select.reorder}
+            .disabled=${!this.selector.select.reorder || this.disabled}
             @item-moved=${this._itemMoved}
             draggable-selector="ha-input-chip"
             handle-selector="button.primary.action"
@@ -205,6 +200,7 @@ export class HaSelectSelector extends LitElement {
                     <ha-input-chip
                       .idx=${idx}
                       @remove=${this._removeItem}
+                      .disabled=${this.disabled}
                       .label=${label}
                       .title=${label}
                       selected
@@ -256,6 +252,23 @@ export class HaSelectSelector extends LitElement {
       `;
     }
 
+    if (options.length > SEARCH_MIN_OPTIONS) {
+      return html`
+        <ha-generic-picker
+          no-sort
+          .label=${this.label}
+          .helper=${this.helper}
+          .disabled=${this.disabled}
+          .required=${this.required}
+          .getItems=${this._getSearchItems(options)}
+          .value=${this._pickerValue(options)}
+          .valueRenderer=${this._valueRenderer(options)}
+          .searchKeys=${SEARCH_KEYS}
+          @value-changed=${this._searchPickerChanged}
+        ></ha-generic-picker>
+      `;
+    }
+
     return html`
       <ha-select
         .label=${this.label ?? ""}
@@ -287,12 +300,45 @@ export class HaSelectSelector extends LitElement {
   }
 
   private _getOptions = memoizeOne(
-    (selector: SelectSelector) =>
-      selector.select?.options?.map((option) =>
-        typeof option === "object"
-          ? (option as SelectOption)
-          : ({ value: String(option), label: option } as SelectOption)
-      ) || []
+    (
+      selector: SelectSelector,
+      localizeValue: ((key: string) => string) | undefined,
+      i18n: HomeAssistantInternationalization
+    ) => {
+      const translationKey = selector.select?.translation_key;
+
+      const options = (selector.select?.options ?? []).map((option) => {
+        const baseOption =
+          typeof option === "object"
+            ? { ...option, label: option.label ?? option.value }
+            : { value: String(option), label: option };
+
+        if (!localizeValue || !translationKey) {
+          return baseOption;
+        }
+
+        const localizedLabel = localizeValue(
+          `${translationKey}.options.${baseOption.value}`
+        );
+        const localizedDescription = localizeValue(
+          `${translationKey}.options_description.${baseOption.value}`
+        );
+
+        return {
+          ...baseOption,
+          label: localizedLabel || baseOption.label,
+          description: localizedDescription || baseOption.description,
+        };
+      });
+
+      if (selector.select?.sort) {
+        options.sort((a, b) =>
+          caseInsensitiveStringCompare(a.label, b.label, i18n.locale.language)
+        );
+      }
+
+      return options;
+    }
   );
 
   private _getItems = memoizeOne(
@@ -308,6 +354,37 @@ export class HaSelectSelector extends LitElement {
           sorting_label: option.label,
         }));
     }
+  );
+
+  private _getSearchItems = memoizeOne(
+    (options: SelectOption[]) => () =>
+      options.map((option) => ({
+        id: toPickerId(option.value),
+        primary: option.label,
+        sorting_label: option.label,
+        disabled: option.disabled,
+      }))
+  );
+
+  private _pickerValue(options: SelectOption[]): string | undefined {
+    const value = this.value as string | number | undefined;
+    if (typeof value !== "string" && typeof value !== "number") {
+      return undefined;
+    }
+    if (value === "" && !options.some((option) => option.value === "")) {
+      return undefined;
+    }
+    return toPickerId(value);
+  }
+
+  private _valueRenderer = memoizeOne(
+    (options: SelectOption[]) => (id: string) =>
+      html`<span slot="headline"
+        >${
+          findPickerOption(options, id)?.label ??
+          id.slice(PICKER_ID_PREFIX.length)
+        }</span
+      >`
   );
 
   private get _mode(): "list" | "dropdown" | "box" {
@@ -382,6 +459,41 @@ export class HaSelectSelector extends LitElement {
     fireEvent(this, "value-changed", {
       value,
     });
+  }
+
+  private _searchPickerChanged(ev: CustomEvent): void {
+    ev.stopPropagation();
+
+    if (this.disabled) {
+      return;
+    }
+
+    const id: string | undefined = ev.detail.value;
+
+    if (id === undefined) {
+      if (this.value !== undefined) {
+        fireEvent(this, "value-changed", { value: undefined });
+      }
+      return;
+    }
+
+    // Look the pick up in the current options: the open list can be older.
+    const options = this._getOptions(
+      this.selector,
+      this.localizeValue,
+      this._i18n
+    );
+    const option = findPickerOption(options, id);
+
+    if (
+      !option ||
+      option.disabled ||
+      (this.value != null && String(option.value) === String(this.value))
+    ) {
+      return;
+    }
+
+    fireEvent(this, "value-changed", { value: option.value });
   }
 
   private _comboBoxValueChanged(ev: CustomEvent): void {

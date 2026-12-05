@@ -19,6 +19,14 @@ const NUMERIC_INPUT_VARIANTS: TileVariant[] = [TILE_VARIANT, ["numeric-input"]];
 
 const DATE_VARIANTS: TileVariant[] = [TILE_VARIANT, ["date-set"]];
 
+const TIME_VARIANTS: TileVariant[] = [TILE_VARIANT, ["time-set"]];
+
+const DATETIME_VARIANTS: TileVariant[] = [
+  TILE_VARIANT,
+  ["date-set"],
+  ["time-set"],
+];
+
 const BUTTON_VARIANTS: TileVariant[] = [TILE_VARIANT, ["button"]];
 
 const DOMAIN_VARIANTS: Record<string, TileVariant[]> = {
@@ -89,15 +97,16 @@ const DOMAIN_VARIANTS: Record<string, TileVariant[]> = {
   select: SELECT_VARIANTS,
   input_number: NUMERIC_INPUT_VARIANTS,
   number: NUMERIC_INPUT_VARIANTS,
-  input_datetime: DATE_VARIANTS,
+  input_datetime: DATETIME_VARIANTS,
   date: DATE_VARIANTS,
+  time: TIME_VARIANTS,
   update: [TILE_VARIANT, ["update-actions"]],
   water_heater: [
     TILE_VARIANT,
     ["water-heater-operation-modes"],
     ["target-temperature"],
   ],
-  datetime: DATE_VARIANTS,
+  datetime: DATETIME_VARIANTS,
   button: BUTTON_VARIANTS,
   input_button: BUTTON_VARIANTS,
   scene: BUTTON_VARIANTS,
