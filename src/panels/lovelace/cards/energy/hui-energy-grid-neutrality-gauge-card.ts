@@ -195,7 +195,7 @@ class HuiEnergyGridGaugeCard extends LitElement implements LovelaceCard {
       color: var(--secondary-text-color);
     }
 
-    ha-tooltip::part(base__popup) {
+    ha-tooltip::part(tooltip__popup) {
       margin-top: 4px;
     }
   `;

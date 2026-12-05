@@ -20,6 +20,13 @@ import type { HaECOption } from "../../resources/echarts/echarts";
 import "./ha-chart-base";
 import type { HaChartBase } from "./ha-chart-base";
 import { deepEqual } from "../../common/util/deep-equal";
+import type { FollowRoam, ViewNeighbor } from "./network-graph-view";
+import { labelReach, selectedNodeRoam } from "./network-graph-view";
+import {
+  graphSeries,
+  graphView,
+  NetworkLayoutController,
+} from "./network-layout-controller";
 
 export interface NetworkNode {
   id: string;
@@ -90,11 +97,6 @@ const LEGEND_SELECT_EVENTS = [
   "legendinverseselect",
 ];
 
-const SELECTED_NODE_MAX_ZOOM = 2;
-
-// Keeps neighbors clear of the search field, buttons and legend
-const SELECTED_NODE_FIT_MARGIN = 72;
-
 const FOLLOW_ROAM = "follow-selected-node";
 
 type Displayable = ReturnType<
@@ -149,6 +151,13 @@ export class HaNetworkGraph extends LitElement {
    */
   @property({ attribute: false }) public hiddenCategories?: string[];
 
+  /**
+   * Lay the nodes out as a tree that grows from left to right: each node at
+   * the x and y of the data, without the force layout or positions saved from
+   * it. The selected node is kept left with room for its label and children.
+   */
+  @property({ attribute: false }) public treeLayout = false;
+
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _highlightedNodes?: Set<string>;
@@ -187,6 +196,21 @@ export class HaNetworkGraph extends LitElement {
 
   @query("ha-chart-base") private _baseChart?: HaChartBase;
 
+  private _layout = new NetworkLayoutController(this, {
+    chart: () => this._baseChart,
+    treeLayout: () => this.treeLayout,
+    reducedMotion: () => this._reducedMotion,
+    selectedNode: () => this.selectedNode,
+    selectedNodeRoam: (chart) => this._selectedNodeRoam(chart),
+    saveNodePositions: () => this._saveNodePositions(),
+    // A drag or zoom while the view moves still stops following
+    moveStarted: () => {
+      this._followSelectedNode = !!this.selectedNode;
+      this._updateFollowing();
+    },
+    moveEnded: () => this._centerOnSelectedNode(),
+  });
+
   constructor() {
     super();
     if (!GraphChart) {
@@ -224,13 +248,16 @@ export class HaNetworkGraph extends LitElement {
     return html`<ha-chart-base
       .data=${this._getSeries(
         this.data,
-        this._physicsEnabled ?? false,
+        !this.treeLayout &&
+          !this._layout.settling &&
+          (this._physicsEnabled ?? false),
         this._reducedMotion,
         this._showLabels,
         isMobile,
         hasHighlightedNodes,
         this.selectedNode,
         this.hoverFocus,
+        this.treeLayout,
         this._nodePositions,
         this._pinnedNodes,
         this._fewVisibleNodes()
@@ -246,14 +273,20 @@ export class HaNetworkGraph extends LitElement {
     >
       <slot name="search" slot="search"></slot>
       <slot name="button" slot="button"></slot>
-      <ha-icon-button
-        slot="button"
-        class=${this._physicsEnabled ? "active" : "inactive"}
-        .ariaPressed=${this._physicsEnabled ? "true" : "false"}
-        .path=${mdiGoogleCirclesGroup}
-        @click=${this._togglePhysics}
-        label=${this._localize("ui.panel.config.common.graph.toggle_physics")}
-      ></ha-icon-button>
+      ${
+        this.treeLayout
+          ? nothing
+          : html`<ha-icon-button
+              slot="button"
+              class=${this._physicsEnabled ? "active" : "inactive"}
+              .ariaPressed=${this._physicsEnabled ? "true" : "false"}
+              .path=${mdiGoogleCirclesGroup}
+              @click=${this._togglePhysics}
+              label=${this._localize(
+                "ui.panel.config.common.graph.toggle_physics"
+              )}
+            ></ha-icon-button>`
+      }
       <ha-icon-button
         slot="button"
         class=${this._showLabels ? "active" : "inactive"}
@@ -320,8 +353,7 @@ export class HaNetworkGraph extends LitElement {
       this._updateMouseoverHandler();
     }
     if (changedProperties.has("selectedNode")) {
-      this._followSelectedNode = !!this.selectedNode;
-      this._updateFollowing();
+      this._layout.moveToSelectedNode();
     }
   }
 
@@ -356,6 +388,7 @@ export class HaNetworkGraph extends LitElement {
       hasHighlightedNodes?: boolean,
       selectedNode?: string,
       hoverFocus = true,
+      treeLayout = false,
       nodePositions: Record<string, { x: number; y: number }> = {},
       pinnedNodes: string[] = [],
       fewVisibleNodes = true
@@ -363,6 +396,10 @@ export class HaNetworkGraph extends LitElement {
       id: "network",
       type: "graph",
       layout: physicsEnabled ? "force" : "none",
+      // Nodes of a tree keep their size, like the labels, so a zoom spreads
+      // the rows instead of growing the nodes into each other. ECharts reads
+      // 0 as 1.
+      nodeScaleRatio: treeLayout ? Number.EPSILON : 0.6,
       draggable: true,
       roam: true,
       roamTrigger: "global",
@@ -407,7 +444,7 @@ export class HaNetworkGraph extends LitElement {
       data: this._getSeriesData(
         data.nodes,
         data.links,
-        nodePositions,
+        treeLayout ? {} : nodePositions,
         pinnedNodes,
         selectedNode
       ),
@@ -636,6 +673,9 @@ export class HaNetworkGraph extends LitElement {
     chart?.getZr().on("drag", this._handleDrag);
     chart?.getZr().on("dragend", this._handleDragEnd);
     chart?.on("rendered", this._handleRendered);
+    if (chart) {
+      this._layout.chartSetup(chart);
+    }
     for (const event of LEGEND_SELECT_EVENTS) {
       chart?.on(event, this._handleLegendChange);
     }
@@ -657,8 +697,11 @@ export class HaNetworkGraph extends LitElement {
     const fewVisibleNodes = this._fewVisibleNodes();
     this._setHiddenCategories(selected);
     if (this._fewVisibleNodes() !== fewVisibleNodes) {
-      // The new series option lays out again from where the nodes are now
-      this._saveNodePositions();
+      // The new series option lays out again from where the nodes are now.
+      // The positions of a tree would overwrite those of the force layout.
+      if (!this.treeLayout) {
+        this._saveNodePositions();
+      }
       this.requestUpdate();
     }
     fireEvent(this, "network-legend-changed", {
@@ -799,8 +842,9 @@ export class HaNetworkGraph extends LitElement {
     this._dragMoved = false;
     this._dragTarget?.off("drag", this._handleNodeDrag);
     this._dragTarget = undefined;
+    // The positions of a tree come from the data, not from the force layout.
     // A click also ends a drag, which releases a pinned node in ECharts
-    if (!id || (!moved && !this._pinnedNodes.includes(id))) {
+    if (this.treeLayout || !id || (!moved && !this._pinnedNodes.includes(id))) {
       return;
     }
     this._pinNodeInChart(id);
@@ -916,58 +960,68 @@ export class HaNetworkGraph extends LitElement {
 
   private _centerOnSelectedNode = () => {
     const chart = this._followedChart;
-    if (!chart) {
+    if (!chart || this._layout.moving) {
       return;
     }
+    const roam = this._selectedNodeRoam(chart);
+    if (roam) {
+      chart.dispatchAction({
+        type: "graphRoam",
+        from: FOLLOW_ROAM,
+        seriesId: "network",
+        ...roam,
+      });
+    }
+  };
+
+  private _selectedNodeRoam(chart: EChartsType): FollowRoam | undefined {
     const series = this._getGraphSeries(chart);
     const node = series?.getGraph().getNodeById(this.selectedNode);
     const position: number[] | undefined = node?.getLayout();
     if (!position) {
-      return;
+      return undefined;
     }
     const toPixel = (point: number[]) =>
       chart.convertToPixel({ seriesId: "network" }, point);
     const [x, y] = toPixel(position);
-    const zoom = series.coordinateSystem.getRoamTransform()[0];
-    const centerX = chart.getWidth() / 2;
-    const centerY = chart.getHeight() / 2;
-    // Zoom so the neighbors stay in view
-    const fitX = Math.max(centerX - SELECTED_NODE_FIT_MARGIN, centerX / 2);
-    const fitY = Math.max(centerY - SELECTED_NODE_FIT_MARGIN, centerY / 2);
-    let targetZoom = SELECTED_NODE_MAX_ZOOM;
+    const neighbors: ViewNeighbor[] = [];
     for (const edge of node.edges) {
-      const neighbor: number[] | undefined = (
-        edge.node1 === node ? edge.node2 : edge.node1
-      ).getLayout();
+      const neighborNode = edge.node1 === node ? edge.node2 : edge.node1;
+      const neighbor: number[] | undefined = neighborNode.getLayout();
       if (neighbor) {
         const [neighborX, neighborY] = toPixel(neighbor);
-        targetZoom = Math.min(
-          targetZoom,
-          (zoom * fitX) / Math.abs(neighborX - x),
-          (zoom * fitY) / Math.abs(neighborY - y)
-        );
+        const size = neighborNode.getVisual("symbolSize");
+        neighbors.push({
+          x: neighborX,
+          y: neighborY,
+          size: Array.isArray(size) ? size[1] : (size ?? 0),
+        });
       }
     }
-    const zoomChanged = Math.abs(zoom - targetZoom) >= 1e-3;
-    if (
-      !zoomChanged &&
-      Math.abs(centerX - x) < 0.5 &&
-      Math.abs(centerY - y) < 0.5
-    ) {
-      return;
+    return selectedNodeRoam(
+      graphView(chart, series, this.treeLayout),
+      { x, y },
+      neighbors,
+      this.treeLayout ? this._labelReach(series, node) : undefined
+    );
+  }
+
+  // How far the shown label of a node reaches to the right of its center in
+  // pixels, which does not change with a zoom
+  private _labelReach(series: any, node: any): number | undefined {
+    const symbolPath = series
+      .getData()
+      .getItemGraphicEl(node.dataIndex)
+      ?.getSymbolPath?.();
+    const label = symbolPath?.getTextContent?.();
+    const center = symbolPath?.getComputedTransform?.();
+    if (!label || label.ignore || !center) {
+      return undefined;
     }
-    chart.dispatchAction({
-      type: "graphRoam",
-      from: FOLLOW_ROAM,
-      seriesId: "network",
-      dx: centerX - x,
-      dy: centerY - y,
-      // Any zoom, even 1, rescales every node and edge
-      zoom: zoomChanged ? targetZoom / zoom : undefined,
-      originX: centerX,
-      originY: centerY,
-    });
-  };
+    const rect = label.getBoundingRect().clone();
+    rect.applyTransform(label.getComputedTransform());
+    return labelReach(rect, center[4]);
+  }
 
   public disconnectedCallback(): void {
     super.disconnectedCallback();
@@ -1006,11 +1060,7 @@ export class HaNetworkGraph extends LitElement {
   }
 
   private _getGraphSeries(chart = this._baseChart?.chart): any {
-    if (!chart || chart.isDisposed()) {
-      return undefined;
-    }
-    // @ts-ignore private method but no other way to get the graph
-    return chart.getModel().getSeriesByIndex(0);
+    return graphSeries(chart);
   }
 
   static styles = css`

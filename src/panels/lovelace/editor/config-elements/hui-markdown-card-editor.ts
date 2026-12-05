@@ -6,13 +6,11 @@ import { assert, assign, boolean, object, optional, string } from "superstruct";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
-import type {
-  HaFormSchema,
-  SchemaUnion,
-} from "../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import type { HomeAssistant } from "../../../../types";
 import type { MarkdownCardConfig } from "../../cards/types";
 import type { LovelaceCardEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import { actionConfigStruct } from "../structs/action-struct";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
 import {
@@ -36,6 +34,74 @@ const cardConfigStruct = assign(
   })
 );
 
+const SCHEMA = [
+  {
+    name: "style",
+    required: true,
+    selector: {
+      select: {
+        mode: "box",
+        translation_key: "style",
+        options: ["card", "text-only"].map((style) => ({
+          image: {
+            src: `/static/images/form/markdown_${style.replace("-", "_")}.svg`,
+            src_dark: `/static/images/form/markdown_${style.replace("-", "_")}_dark.svg`,
+            flip_rtl: true,
+          },
+          value: style,
+        })),
+      },
+    },
+  },
+  {
+    name: "title",
+    visible: { field: "style", operator: "not_eq", value: "text-only" },
+    selector: { text: {} },
+  },
+  {
+    name: "content",
+    required: true,
+    selector: { template: { preview: false } },
+  },
+  {
+    name: "interactions",
+    type: "expandable",
+    flatten: true,
+    iconPath: mdiGestureTap,
+    schema: [
+      {
+        name: "actions_warning",
+        type: "constant",
+      },
+      {
+        name: "tap_action",
+        selector: {
+          ui_action: {
+            actions: TAP_ACTIONS,
+            default_action: "none",
+          },
+        },
+      },
+      {
+        name: "",
+        type: "optional_actions",
+        flatten: true,
+        schema: (["hold_action", "double_tap_action"] as const).map(
+          (action) => ({
+            name: action,
+            selector: {
+              ui_action: {
+                actions: TAP_ACTIONS,
+                default_action: "none" as const,
+              },
+            },
+          })
+        ),
+      },
+    ],
+  },
+] as const satisfies readonly HaFormSchema[];
+
 @customElement("hui-markdown-card-editor")
 export class HuiMarkdownCardEditor
   extends LitElement
@@ -50,77 +116,8 @@ export class HuiMarkdownCardEditor
     this._config = config;
   }
 
-  private _schema = memoizeOne(
-    (localize: LocalizeFunc) =>
-      [
-        {
-          name: "style",
-          required: true,
-          selector: {
-            select: {
-              mode: "box",
-              options: ["card", "text-only"].map((style) => ({
-                label: localize(
-                  `ui.panel.lovelace.editor.card.markdown.style_options.${style}`
-                ),
-                image: {
-                  src: `/static/images/form/markdown_${style.replace("-", "_")}.svg`,
-                  src_dark: `/static/images/form/markdown_${style.replace("-", "_")}_dark.svg`,
-                  flip_rtl: true,
-                },
-                value: style,
-              })),
-            },
-          },
-        },
-        {
-          name: "title",
-          visible: { field: "style", operator: "not_eq", value: "text-only" },
-          selector: { text: {} },
-        },
-        {
-          name: "content",
-          required: true,
-          selector: { template: { preview: false } },
-        },
-        {
-          name: "interactions",
-          type: "expandable",
-          flatten: true,
-          iconPath: mdiGestureTap,
-          schema: [
-            {
-              name: "actions_warning",
-              type: "constant",
-            },
-            {
-              name: "tap_action",
-              selector: {
-                ui_action: {
-                  actions: TAP_ACTIONS,
-                  default_action: "none",
-                },
-              },
-            },
-            {
-              name: "",
-              type: "optional_actions",
-              flatten: true,
-              schema: (["hold_action", "double_tap_action"] as const).map(
-                (action) => ({
-                  name: action,
-                  selector: {
-                    ui_action: {
-                      actions: TAP_ACTIONS,
-                      default_action: "none" as const,
-                    },
-                  },
-                })
-              ),
-            },
-          ],
-        },
-      ] as const satisfies HaFormSchema[]
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(localize, "ui.panel.lovelace.editor.card.markdown")
   );
 
   protected render() {
@@ -133,14 +130,16 @@ export class HuiMarkdownCardEditor
       style: this._config.text_only ? "text-only" : "card",
     };
 
-    const schema = this._schema(this.hass.localize);
+    const translations = this._translations(this.hass.localize);
 
     return html`
       <ha-form
         .hass=${this.hass}
         .data=${data}
-        .schema=${schema}
-        .computeLabel=${this._computeLabelCallback}
+        .schema=${SCHEMA}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -158,36 +157,6 @@ export class HuiMarkdownCardEditor
 
     fireEvent(this, "config-changed", { config });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    switch (schema.name) {
-      case "style":
-      case "content":
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.markdown.${schema.name}`
-        );
-      case "interactions":
-        return this.hass!.localize(
-          "ui.panel.lovelace.editor.card.generic.interactions"
-        );
-      case "actions_warning":
-        return this.hass!.localize(
-          "ui.panel.lovelace.editor.card.markdown.actions_warning"
-        );
-      case "tap_action":
-      case "hold_action":
-      case "double_tap_action":
-        return `${this.hass!.localize(
-          `ui.panel.lovelace.editor.card.generic.${schema.name}`
-        )} (${this.hass!.localize("ui.panel.lovelace.editor.card.config.optional")})`;
-      default:
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.generic.${schema.name}`
-        );
-    }
-  };
 }
 
 declare global {

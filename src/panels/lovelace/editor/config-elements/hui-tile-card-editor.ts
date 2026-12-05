@@ -20,10 +20,7 @@ import type { LocalizeFunc } from "../../../../common/translations/localize";
 import { orderProperties } from "../../../../common/util/order-properties";
 import "../../../../components/ha-expansion-panel";
 import "../../../../components/ha-form/ha-form";
-import type {
-  HaFormSchema,
-  SchemaUnion,
-} from "../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import "../../../../components/ha-svg-icon";
 import type { HomeAssistant } from "../../../../types";
 import type {
@@ -35,6 +32,7 @@ import type { LovelaceCardEditor } from "../../types";
 import { actionConfigStruct } from "../structs/action-struct";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
 import { entityNameStruct } from "../structs/entity-name-struct";
+import { editorTranslations } from "../editor-translations";
 import type { EditDetailElementEvent, EditSubElementEvent } from "../types";
 import { configElementStyle } from "./config-elements-style";
 import {
@@ -93,20 +91,16 @@ export class HuiTileCardEditor
   );
 
   private _schema = memoizeOne(
-    (
-      localize: LocalizeFunc,
-      entityId: string | undefined,
-      showTimeFormat: boolean
-    ) =>
+    (entityId: string | undefined, showTimeFormat: boolean) =>
       [
         { name: "entity", selector: { entity: {} } },
-        tileContentSchema(localize, showTimeFormat),
+        tileContentSchema(showTimeFormat),
         tileInteractionsSchema(entityId),
       ] as const satisfies readonly HaFormSchema[]
   );
 
   private _featuresSchema = memoizeOne(
-    (localize: LocalizeFunc, vertical: boolean) =>
+    (vertical: boolean) =>
       [
         {
           name: "features_position",
@@ -114,13 +108,8 @@ export class HuiTileCardEditor
           selector: {
             select: {
               mode: "box",
+              translation_key: "features_position",
               options: ["bottom", "inline"].map((value) => ({
-                label: localize(
-                  `ui.panel.lovelace.editor.card.tile.features_position_options.${value}`
-                ),
-                description: localize(
-                  `ui.panel.lovelace.editor.card.tile.features_position_options.${value}_description`
-                ),
                 value,
                 image: {
                   src: `/static/images/form/tile_features_position_${value}.svg`,
@@ -133,6 +122,10 @@ export class HuiTileCardEditor
           },
         },
       ] as const satisfies readonly HaFormSchema[]
+  );
+
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(localize, "ui.panel.lovelace.editor.card.tile")
   );
 
   private _hasCompatibleFeatures = memoizeOne(
@@ -155,11 +148,13 @@ export class HuiTileCardEditor
         this._config.state_content
       );
 
-    const schema = this._schema(this.hass.localize, entityId, showTimeFormat);
+    const schema = this._schema(entityId, showTimeFormat);
 
     const vertical = this._config.vertical ?? false;
 
-    const featuresSchema = this._featuresSchema(this.hass.localize, vertical);
+    const featuresSchema = this._featuresSchema(vertical);
+
+    const translations = this._translations(this.hass.localize);
 
     const data = tileContentFormData(this._config);
 
@@ -177,8 +172,9 @@ export class HuiTileCardEditor
         .hass=${this.hass}
         .data=${data}
         .schema=${schema}
-        .computeLabel=${this._computeLabelCallback}
-        .computeHelper=${this._computeHelperCallback}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
       <ha-expansion-panel outlined>
@@ -204,8 +200,9 @@ export class HuiTileCardEditor
                     .hass=${this.hass}
                     .data=${data}
                     .schema=${featuresSchema}
-                    .computeLabel=${this._computeLabelCallback}
-                    .computeHelper=${this._computeHelperCallback}
+                    .computeLabel=${translations.computeLabel}
+                    .computeHelper=${translations.computeHelper}
+                    .localizeValue=${translations.localizeValue}
                     @value-changed=${this._valueChanged}
                   ></ha-form>
                 `
@@ -278,53 +275,6 @@ export class HuiTileCardEditor
 
     fireEvent(this, "config-changed", { config });
   }
-
-  private _computeLabelCallback = (
-    schema:
-      | SchemaUnion<ReturnType<typeof this._schema>>
-      | SchemaUnion<ReturnType<typeof this._featuresSchema>>
-  ) => {
-    switch (schema.name) {
-      case "color":
-      case "icon_tap_action":
-      case "icon_hold_action":
-      case "icon_double_tap_action":
-      case "show_entity_picture":
-      case "hide_state":
-      case "state_content":
-      case "content_layout":
-      case "features_position":
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.tile.${schema.name}`
-        );
-      default:
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.generic.${schema.name}`
-        );
-    }
-  };
-
-  private _computeHelperCallback = (
-    schema:
-      | SchemaUnion<ReturnType<typeof this._schema>>
-      | SchemaUnion<ReturnType<typeof this._featuresSchema>>
-  ) => {
-    switch (schema.name) {
-      case "color":
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.tile.${schema.name}_helper`
-        );
-      case "features_position":
-        if (this._config?.vertical) {
-          return this.hass!.localize(
-            `ui.panel.lovelace.editor.card.tile.${schema.name}_helper_vertical`
-          );
-        }
-        return undefined;
-      default:
-        return undefined;
-    }
-  };
 
   static get styles() {
     return [

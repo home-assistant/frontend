@@ -105,4 +105,46 @@ describe("YAML editor dirty state", () => {
     editYaml(el, { ...yaml, sequence: [reorderAction(yaml.sequence[0])] });
     expect(el.isDirtyState).toBe(true);
   });
+
+  // ha-yaml-editor reports comment-only YAML as undefined and `~` as null
+  test.each([
+    {
+      name: "automation editor, comment-only YAML",
+      tag: "ha-automation-editor" as const,
+      config: AUTOMATION,
+      value: undefined,
+      expected: { id: "kitchen" },
+    },
+    {
+      name: "automation editor, null YAML",
+      tag: "ha-automation-editor" as const,
+      config: AUTOMATION,
+      value: null,
+      expected: { id: "kitchen" },
+    },
+    {
+      name: "script editor, comment-only YAML",
+      tag: "ha-script-editor" as const,
+      config: SCRIPT,
+      value: undefined,
+      expected: {},
+    },
+    {
+      name: "script editor, null YAML",
+      tag: "ha-script-editor" as const,
+      config: SCRIPT,
+      value: null,
+      expected: {},
+    },
+  ])(
+    "$name becomes an empty config",
+    async ({ tag, config, value, expected }) => {
+      const el = await loadEditor(tag, config);
+
+      expect(() => editYaml(el, value)).not.toThrow();
+
+      expect((el as any).config).toEqual(expected);
+      expect(el.isDirtyState).toBe(true);
+    }
+  );
 });

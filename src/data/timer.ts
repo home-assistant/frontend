@@ -1,7 +1,7 @@
 import type {
-  HassEntity,
-  HassEntityAttributeBase,
-  HassEntityBase,
+  HassEntityState,
+  HassEntityStateAttributeBase,
+  HassEntityStateBase,
 } from "home-assistant-js-websocket";
 import { createDurationData } from "../common/datetime/create_duration_data";
 import durationToSeconds, {
@@ -14,8 +14,8 @@ import type { HaDurationData } from "../components/ha-duration-input";
 import type { HomeAssistant, HomeAssistantApi } from "../types";
 import type { FrontendLocaleData } from "./translation";
 
-export type TimerEntity = HassEntityBase & {
-  attributes: HassEntityAttributeBase & {
+export type TimerEntity = HassEntityStateBase & {
+  attributes: HassEntityStateAttributeBase & {
     duration: string;
     remaining: string;
     restore: boolean;
@@ -78,8 +78,8 @@ export const deleteTimer = (hass: HomeAssistant, id: string) =>
 // timer.finish was called. Cancel also ends in "idle" but sets
 // last_transition to "cancelled", so it does not match.
 export const timerJustFinished = (
-  oldStateObj: HassEntity | undefined,
-  stateObj: HassEntity
+  oldStateObj: HassEntityState | undefined,
+  stateObj: HassEntityState
 ): boolean =>
   oldStateObj !== undefined &&
   oldStateObj.state !== "idle" &&
@@ -87,7 +87,7 @@ export const timerJustFinished = (
   stateObj.attributes.last_transition === "finished";
 
 export const timerTimeRemaining = (
-  stateObj: HassEntity
+  stateObj: HassEntityState
 ): undefined | number => {
   if (!stateObj.attributes.remaining) {
     return undefined;
@@ -105,7 +105,7 @@ export const timerTimeRemaining = (
 
 export const computeDisplayTimer = (
   formatEntityState: FormatEntityStateFunc,
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   timeRemaining?: number
 ): string | null => {
   if (!stateObj) {
@@ -151,7 +151,7 @@ export const durationDataToTimerString = (data: HaDurationData): string => {
 // of the live countdown. The field is meant to be edited, not to mirror the
 // remaining time.
 export const timerDurationData = (
-  stateObj: HassEntity
+  stateObj: HassEntityState
 ): HaDurationData | undefined =>
   createDurationData(stateObj.attributes.duration);
 

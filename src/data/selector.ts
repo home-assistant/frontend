@@ -1,6 +1,6 @@
 import deepClone from "deep-clone-simple";
 import type {
-  HassEntity,
+  HassEntityState,
   HassServiceTarget,
 } from "home-assistant-js-websocket";
 import { ensureArray } from "../common/array/ensure-array";
@@ -88,6 +88,7 @@ export type Selector =
   | SerialPortSelector
   | UiActionSelector
   | UiClockDateFormatSelector
+  | UiClockTimeFormatSelector
   | UiColorSelector
   | UiConditionSelector
   | UiStateContentSelector
@@ -520,7 +521,7 @@ interface SelectBoxOptionImage {
 
 export interface SelectOption {
   value: string;
-  label: string;
+  label?: string;
   description?: string;
   image?: string | SelectBoxOptionImage;
   disabled?: boolean;
@@ -576,6 +577,7 @@ export interface StateSelector {
     attribute?: string;
     hide_states?: string[];
     multiple?: boolean;
+    reorder?: boolean;
   } | null;
 }
 
@@ -669,6 +671,11 @@ export interface UiClockDateFormatSelector {
   ui_clock_date_format: {} | null;
 }
 
+// 12 or 24 hour clock, as a TimeFormat. Undefined follows the user's setting.
+export interface UiClockTimeFormatSelector {
+  ui_clock_time_format: {} | null;
+}
+
 export interface UiColorExtraOption {
   value: string;
   label: string;
@@ -676,12 +683,17 @@ export interface UiColorExtraOption {
   display_color?: string;
 }
 
+export type UiColorSelectorExtraOption = Omit<UiColorExtraOption, "label"> & {
+  label?: string;
+};
+
 export interface UiColorSelector {
   ui_color: {
     default_color?: string;
     include_none?: boolean;
     include_state?: boolean;
-    extra_options?: UiColorExtraOption[];
+    extra_options?: readonly UiColorSelectorExtraOption[];
+    translation_key?: string;
   } | null;
 }
 
@@ -965,7 +977,7 @@ export const deviceMeetsTargetSelector = (
 };
 
 export const entityMeetsTargetSelector = (
-  entity: HassEntity | undefined,
+  entity: HassEntityState | undefined,
   targetSelector: TargetSelector,
   entitySources?: EntitySources,
   entities?: HomeAssistant["entities"],
@@ -1120,7 +1132,7 @@ export const filterSelectorDevices = (
 };
 
 const matchesCapabilities = (
-  entity: HassEntity,
+  entity: HassEntityState,
   capabilities: NonNullable<EntitySelectorFilter["capabilities"]>
 ): boolean => {
   for (const [capability, alternatives] of Object.entries(capabilities)) {
@@ -1141,7 +1153,7 @@ const matchesCapabilities = (
 
 export const filterSelectorEntities = (
   filterEntity: EntitySelectorEntityFilter,
-  entity: HassEntity,
+  entity: HassEntityState,
   entitySources?: EntitySources,
   entityRegistry?: HomeAssistant["entities"],
   devices?: HomeAssistant["devices"],

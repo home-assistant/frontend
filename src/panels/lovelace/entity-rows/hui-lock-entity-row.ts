@@ -1,21 +1,38 @@
-import type { PropertyValues } from "lit";
+import type { ContextType } from "@lit/context";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-button";
+import { apiContext, configContext } from "../../../data/context";
 import { UNAVAILABLE } from "../../../data/entity/entity";
+import type { LockEntity } from "../../../data/lock";
 import { callProtectedLockService } from "../../../data/lock";
-import type { HomeAssistant } from "../../../types";
 import { confirmAction } from "../common/confirm-action";
-import { hasConfigOrEntityChanged } from "../common/has-changed";
 import "../components/hui-generic-entity-row";
 import { createEntityNotFoundWarning } from "../components/hui-warning";
 import type { ConfirmableRowConfig, LovelaceRow } from "./types";
 
 @customElement("hui-lock-entity-row")
 class HuiLockEntityRow extends LitElement implements LovelaceRow {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @state() private _config?: ConfirmableRowConfig;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["_config", "entity"] })
+  private _stateObj?: LockEntity;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: ContextType<typeof configContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   public setConfig(config: ConfirmableRowConfig): void {
     if (!config) {
@@ -24,21 +41,17 @@ class HuiLockEntityRow extends LitElement implements LovelaceRow {
     this._config = config;
   }
 
-  protected shouldUpdate(changedProps: PropertyValues<this>): boolean {
-    return hasConfigOrEntityChanged(this, changedProps);
-  }
-
   protected render() {
-    if (!this._config || !this.hass) {
+    if (!this._config || !this._localize || !this._hassConfig) {
       return nothing;
     }
 
-    const stateObj = this.hass.states[this._config.entity];
+    const stateObj = this._stateObj;
 
     if (!stateObj) {
       return html`
         <hui-warning>
-          ${createEntityNotFoundWarning(this.hass.localize, this.hass.config)}
+          ${createEntityNotFoundWarning(this._localize, this._hassConfig.config)}
         </hui-warning>
       `;
     }
@@ -54,8 +67,8 @@ class HuiLockEntityRow extends LitElement implements LovelaceRow {
         >
           ${
             stateObj.state === "locked"
-              ? this.hass!.localize("ui.card.lock.unlock")
-              : this.hass!.localize("ui.card.lock.lock")
+              ? this._localize("ui.card.lock.unlock")
+              : this._localize("ui.card.lock.lock")
           }
         </ha-button>
       </hui-generic-entity-row>
@@ -72,22 +85,23 @@ class HuiLockEntityRow extends LitElement implements LovelaceRow {
 
   private async _callService(ev): Promise<void> {
     ev.stopPropagation();
-    const stateObj = this.hass!.states[this._config!.entity];
+    const stateObj = this._stateObj!;
     const action = stateObj.state === "locked" ? "unlock" : "lock";
     if (
       !this._config?.confirmation ||
       (await confirmAction(
         this,
-        this.hass!,
+        this._hassConfig.user?.id,
+        this._localize,
         this._config.confirmation,
-        this.hass!.localize(`ui.card.lock.${action}`)
+        this._localize(`ui.card.lock.${action}`)
       ))
     ) {
       callProtectedLockService(
         this,
-        this.hass!.callService,
-        this.hass!.callWS,
-        this.hass!.localize,
+        this._api.callService,
+        this._api.callWS,
+        this._localize,
         stateObj,
         action
       );

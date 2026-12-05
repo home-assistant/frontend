@@ -1059,12 +1059,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
         this.chart!.dispatchAction({ type: "downplay" });
       });
 
-      this.chart.on("graphroam", () => {
-        this._isGraphRoamed = this._getGraphRoams().some(
-          ({ zoom, x, y }) =>
-            Math.abs(zoom - 1) > 1e-6 || Math.abs(x) > 0.5 || Math.abs(y) > 0.5
-        );
-      });
+      this.chart.on("graphroam", this._updateGraphRoamed);
 
       if (!this.options?.dataZoom) {
         this.chart.getZr().on("dblclick", this._handleClickZoom);
@@ -2383,7 +2378,16 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
   }
 
   private _handleChartRenderFinished = () => {
+    // Also after a center or zoom in the options, which ends without graphroam
+    this._updateGraphRoamed();
     this._resizeChartIfNeeded();
+  };
+
+  private _updateGraphRoamed = () => {
+    this._isGraphRoamed = this._getGraphRoams().some(
+      ({ zoom, x, y }) =>
+        Math.abs(zoom - 1) > 1e-6 || Math.abs(x) > 0.5 || Math.abs(y) > 0.5
+    );
   };
 
   private _resizeChartIfNeeded() {

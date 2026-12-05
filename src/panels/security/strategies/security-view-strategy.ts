@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { ReactiveElement } from "lit";
 import { customElement } from "lit/decorators";
 import { getAreasFloorHierarchy } from "../../../common/areas/areas-floor-hierarchy";
@@ -88,7 +88,7 @@ export const isSecurityPanelEntity = (
   devices: HomeAssistant["devices"],
   areas: HomeAssistant["areas"],
   floors: HomeAssistant["floors"],
-  stateObj: HassEntity
+  stateObj: HassEntityState
 ): boolean =>
   securityEntityFilters.some((filter) =>
     generateEntityFilter(

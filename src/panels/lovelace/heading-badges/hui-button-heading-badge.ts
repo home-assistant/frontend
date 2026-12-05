@@ -3,12 +3,11 @@ import { customElement, property, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
 import { classMap } from "lit/directives/class-map";
 import { computeCssColor } from "../../../common/color/compute-color";
+import { fireEvent } from "../../../common/dom/fire_event";
 import "../../../components/ha-control-button";
 import "../../../components/ha-icon";
 import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
-import type { HomeAssistant } from "../../../types";
 import { actionHandler } from "../common/directives/action-handler-directive";
-import { handleAction } from "../common/handle-action";
 import { hasAction } from "../common/has-action";
 import type {
   LovelaceHeadingBadge,
@@ -42,8 +41,6 @@ export class HuiButtonHeadingBadge
     };
   }
 
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @state() private _config?: ButtonHeadingBadgeConfig;
 
   @property({ type: Boolean }) public preview = false;
@@ -64,11 +61,14 @@ export class HuiButtonHeadingBadge
   }
 
   private _handleAction(ev: ActionHandlerEvent) {
-    handleAction(this, this.hass!, this._config!, ev.detail.action!);
+    fireEvent(this, "hass-action", {
+      config: this._config!,
+      action: ev.detail.action,
+    });
   }
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 

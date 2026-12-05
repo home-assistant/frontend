@@ -16,6 +16,7 @@ export interface AreaRegistryEntry extends RegistryEntry {
   icon: string | null;
   labels: string[];
   name: string;
+  occupancy_entity_id: string | null;
   picture: string | null;
   temperature_entity_id: string | null;
 }
@@ -34,6 +35,7 @@ export interface AreaRegistryEntryMutableParams {
   icon?: string | null;
   labels?: string[];
   name: string;
+  occupancy_entity_id?: string | null;
   picture?: string | null;
   temperature_entity_id?: string | null;
 }

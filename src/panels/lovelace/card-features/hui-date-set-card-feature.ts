@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
@@ -34,7 +34,7 @@ import type {
 const loadDatePickerDialog = () =>
   import("../../../components/date-picker/ha-dialog-date-picker");
 
-const supportsDateSetCardFeatureFromState = (stateObj: HassEntity) => {
+const supportsDateSetCardFeatureFromState = (stateObj: HassEntityState) => {
   const domain = computeDomain(stateObj.entity_id);
   return (
     (domain === "input_datetime" && stateObj.attributes.has_date) ||
@@ -61,7 +61,7 @@ class HuiDateSetCardFeature extends LitElement implements LovelaceCardFeature {
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState;
 
   @state()
   @consumeLocalize()

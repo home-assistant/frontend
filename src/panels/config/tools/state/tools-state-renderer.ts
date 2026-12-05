@@ -4,7 +4,7 @@ import {
   mdiInformationOutline,
 } from "@mdi/js";
 import type { ContextType } from "@lit/context";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { dump } from "js-yaml";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
@@ -30,7 +30,7 @@ import type { HomeAssistantFormatters } from "../../../../types";
 
 @customElement("tools-state-renderer")
 class HaPanelDevStateRenderer extends LitElement {
-  @property({ attribute: false }) public entities: HassEntity[] = [];
+  @property({ attribute: false }) public entities: HassEntityState[] = [];
 
   @property({ type: Boolean, attribute: "narrow" })
   public narrow = false;
@@ -166,8 +166,8 @@ class HaPanelDevStateRenderer extends LitElement {
     `;
   }
 
-  private _renderStateItem: RenderItemFunction<HassEntity> = (
-    item: HassEntity,
+  private _renderStateItem: RenderItemFunction<HassEntityState> = (
+    item: HassEntityState,
     index: number
   ): TemplateResult | any => {
     if (!item || index === undefined) {
@@ -272,11 +272,12 @@ class HaPanelDevStateRenderer extends LitElement {
   }
 
   private _copyEntity = async (
-    ev: HASSDomCurrentTargetEvent<HTMLElement & { entity: HassEntity }>
+    ev: HASSDomCurrentTargetEvent<HTMLElement & { entity: HassEntityState }>
   ) => {
     ev.preventDefault();
-    const entity = (ev.currentTarget as HTMLElement & { entity: HassEntity })
-      .entity;
+    const entity = (
+      ev.currentTarget as HTMLElement & { entity: HassEntityState }
+    ).entity;
     await copyToClipboard(entity.entity_id, document.body);
     showToast(this, {
       message: this._i18n.localize("ui.common.copied_clipboard"),
@@ -284,20 +285,22 @@ class HaPanelDevStateRenderer extends LitElement {
   };
 
   private _entityMoreInfo(
-    ev: HASSDomCurrentTargetEvent<HTMLElement & { entity: HassEntity }>
+    ev: HASSDomCurrentTargetEvent<HTMLElement & { entity: HassEntityState }>
   ) {
     ev.preventDefault();
-    const entity = (ev.currentTarget as HTMLElement & { entity: HassEntity })
-      .entity;
+    const entity = (
+      ev.currentTarget as HTMLElement & { entity: HassEntityState }
+    ).entity;
     fireEvent(this, "hass-more-info", { entityId: entity.entity_id });
   }
 
   private _entitySelected(
-    ev: HASSDomCurrentTargetEvent<HTMLElement & { entity: HassEntity }>
+    ev: HASSDomCurrentTargetEvent<HTMLElement & { entity: HassEntityState }>
   ) {
     ev.preventDefault();
-    const entity = (ev.currentTarget as HTMLElement & { entity: HassEntity })
-      .entity;
+    const entity = (
+      ev.currentTarget as HTMLElement & { entity: HassEntityState }
+    ).entity;
     fireEvent(this, "states-tool-entity-selected", {
       entity,
     });
@@ -456,7 +459,7 @@ declare global {
 
   interface HASSDomEvents {
     "states-tool-entity-selected": {
-      entity: Partial<HassEntity>;
+      entity: Partial<HassEntityState>;
     };
   }
 }

@@ -1,11 +1,14 @@
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
-import type { SchemaUnion } from "../../../../components/ha-form/types";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
 import type { MediaPlayerEntity } from "../../../../data/media-player";
-import type { HomeAssistant } from "../../../../types";
 import {
   getDefaultMediaPlayerControls,
   supportsMediaPlayerPlaybackControl,
@@ -16,6 +19,7 @@ import type {
 } from "../../card-features/types";
 import { MEDIA_PLAYER_PLAYBACK_CONTROLS } from "../../card-features/types";
 import type { LovelaceCardFeatureEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import {
   customizableListData,
   customizableListSchema,
@@ -27,9 +31,15 @@ export class HuiMediaPlayerPlaybackCardFeatureEditor
   extends LitElement
   implements LovelaceCardFeatureEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property({ attribute: false }) public context?: LovelaceCardFeatureContext;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
+  private _stateObj?: MediaPlayerEntity;
+
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
 
   @state() private _config?: MediaPlayerPlaybackCardFeatureConfig;
 
@@ -42,13 +52,11 @@ export class HuiMediaPlayerPlaybackCardFeatureEditor
       [
         ...customizableListSchema({
           field: "controls",
+          translationKey: "controls",
           options: MEDIA_PLAYER_PLAYBACK_CONTROLS.filter(
             (control) =>
               stateObj && supportsMediaPlayerPlaybackControl(stateObj, control)
-          ).map((control) => ({
-            value: control,
-            label: this.hass!.localize(`ui.card.media_player.${control}`),
-          })),
+          ),
         }),
         {
           name: "hide_disabled_controls",
@@ -57,36 +65,37 @@ export class HuiMediaPlayerPlaybackCardFeatureEditor
       ] as const
   );
 
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(
+      localize,
+      "ui.panel.lovelace.editor.features.types.media-player-playback"
+    )
+  );
+
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
-    const stateObj = this.context?.entity_id
-      ? (this.hass.states[this.context.entity_id] as
-          MediaPlayerEntity | undefined)
-      : undefined;
-
     const data = customizableListData(this._config, "controls");
-    const schema = this._schema(stateObj);
+    const schema = this._schema(this._stateObj);
+
+    const translations = this._translations(this._localize);
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
         .schema=${schema}
-        .computeLabel=${this._computeLabelCallback}
-        .computeHelper=${this._computeHelperCallback}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
   }
 
   private _valueChanged(ev: CustomEvent): void {
-    const stateObj = this.context?.entity_id
-      ? (this.hass!.states[this.context.entity_id] as
-          MediaPlayerEntity | undefined)
-      : undefined;
+    const stateObj = this._stateObj;
     const defaults = getDefaultMediaPlayerControls(stateObj).filter(
       (control) =>
         stateObj && supportsMediaPlayerPlaybackControl(stateObj, control)
@@ -99,22 +108,6 @@ export class HuiMediaPlayerPlaybackCardFeatureEditor
       );
     fireEvent(this, "config-changed", { config });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) =>
-    this.hass!.localize(
-      `ui.panel.lovelace.editor.features.types.media-player-playback.${schema.name}`
-    );
-
-  private _computeHelperCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) =>
-    schema.name === "hide_disabled_controls"
-      ? this.hass!.localize(
-          "ui.panel.lovelace.editor.features.types.media-player-playback.hide_disabled_controls_helper"
-        )
-      : undefined;
 }
 
 declare global {

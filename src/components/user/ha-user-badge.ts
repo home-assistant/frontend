@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { ContextType } from "@lit/context";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -34,7 +34,7 @@ class UserBadge extends LitElement {
 
   @state()
   @consumeEntityStates({ entityIdPath: ["_personEntityIds"] })
-  private _personStates?: Record<string, HassEntity>;
+  private _personStates?: Record<string, HassEntityState>;
 
   protected render() {
     if (!this.user) {
