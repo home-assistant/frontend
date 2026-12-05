@@ -41,6 +41,7 @@ const cardConfigStruct = assign(
           literal("battery"),
           literal("home"),
           literal("gas"),
+          literal("heat"),
           literal("water"),
         ])
       )
@@ -64,7 +65,15 @@ const SCHEMA = [
             multiple: true,
             mode: "list",
             translation_key: "types",
-            options: ["grid", "solar", "battery", "home", "gas", "water"],
+            options: [
+              "grid",
+              "solar",
+              "battery",
+              "home",
+              "gas",
+              "heat",
+              "water",
+            ],
           },
         },
       },
