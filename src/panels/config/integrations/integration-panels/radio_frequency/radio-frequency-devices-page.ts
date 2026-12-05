@@ -118,7 +118,9 @@ export class RadioFrequencyDevicesPage extends LitElement {
         return {
           id: transmitter.entity_id,
           name: stateObj ? formatEntityName(stateObj) : transmitter.entity_id,
-          type: localize("component.radio_frequency.entity_component._.name"),
+          type: localize(
+            "component.radio_frequency.entity_component.transmitter.name"
+          ),
           frequencies: formatFrequencyRanges(
             transmitter.supported_frequency_ranges,
             locale
