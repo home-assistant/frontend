@@ -780,13 +780,32 @@ export const isTimelineEntity = (
 
 export const mergeHistoryResults = (
   historyResult: HistoryResult,
-  ltsResult?: HistoryResult,
+  ltsResult: HistoryResult | undefined,
+  hass: HomeAssistant,
   splitDeviceClasses = true
 ): HistoryResult => {
   if (!ltsResult) {
     return historyResult;
   }
   const result: HistoryResult = { ...historyResult, line: [] };
+
+  const entityIds = [
+    ...historyResult.line.flatMap((item) =>
+      item.data.map((data) => data.entity_id)
+    ),
+    ...ltsResult.line.flatMap((item) =>
+      item.data.map((data) => data.entity_id)
+    ),
+  ];
+
+  const entityName = getHistoryEntityName(entityIds, hass);
+
+  const nameSeparator = computeRTL(
+    hass.language,
+    hass.translationMetadata.translations
+  )
+    ? " ◂ "
+    : " ▸ ";
 
   const lookup: Record<
     string,
@@ -894,5 +913,19 @@ export const mergeHistoryResults = (
     }
     result.line.push(newLineItem);
   }
+
+  result.line.forEach((item) => {
+    item.data.forEach((data) => {
+      const state = hass.states[data.entity_id];
+
+      if (state) {
+        data.name =
+          hass.formatEntityName(state, entityName, {
+            separator: nameSeparator,
+          }) || data.entity_id;
+      }
+    });
+  });
+
   return result;
 };

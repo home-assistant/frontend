@@ -661,8 +661,9 @@ describe("mergeHistoryResults", () => {
     };
     const statisticIds = ["sensor.soc_a", "sensor.soc_b", "sensor.temperature"];
     // Statistics fetched before the entities were loaded have no unit
+    const hass = createMockHass(states);
     const ltsResult = convertStatisticsToHistory(
-      createMockHass(),
+      hass,
       Object.fromEntries(
         statisticIds.map((id) => [
           id,
@@ -672,8 +673,9 @@ describe("mergeHistoryResults", () => {
       statisticIds,
       true
     );
+
     const historyResult = computeHistory(
-      createMockHass(states),
+      hass,
       Object.fromEntries(
         Object.values(states).map((stateObj) => [
           stateObj.entity_id,
@@ -686,7 +688,7 @@ describe("mergeHistoryResults", () => {
     );
 
     expect(
-      mergeHistoryResults(historyResult, ltsResult).line.map(
+      mergeHistoryResults(historyResult, ltsResult, hass).line.map(
         ({ unit, data }) => ({
           unit,
           withStatistics: data
@@ -697,6 +699,91 @@ describe("mergeHistoryResults", () => {
     ).toEqual([
       { unit: "%", withStatistics: ["sensor.soc_a", "sensor.soc_b"] },
       { unit: "°C", withStatistics: ["sensor.temperature"] },
+    ]);
+  });
+  it("includes areas across history and statistics entities", () => {
+    const firstEntityId = "sensor.living_room_humidity";
+    const secondEntityId = "sensor.bedroom_humidity";
+
+    const states = {
+      [firstEntityId]: createMockEntityState(firstEntityId, "50", {
+        unit_of_measurement: "%",
+      }),
+      [secondEntityId]: createMockEntityState(secondEntityId, "60", {
+        unit_of_measurement: "%",
+      }),
+    };
+
+    const hass = createMockHass(states, {
+      entities: {
+        [firstEntityId]: mockEntity({
+          entity_id: firstEntityId,
+          name: "Humidity",
+          device_id: "device_1",
+        }),
+        [secondEntityId]: mockEntity({
+          entity_id: secondEntityId,
+          name: "Humidity",
+          device_id: "device_2",
+        }),
+      },
+      devices: {
+        device_1: mockDevice({
+          id: "device_1",
+          name: "Climate sensor",
+          area_id: "living_room",
+        }),
+        device_2: mockDevice({
+          id: "device_2",
+          name: "Climate sensor",
+          area_id: "bedroom",
+        }),
+      },
+      areas: {
+        living_room: mockArea({
+          area_id: "living_room",
+          name: "Living Room",
+        }),
+        bedroom: mockArea({
+          area_id: "bedroom",
+          name: "Bedroom",
+        }),
+      },
+    });
+
+    const historyResult = computeHistory(
+      hass,
+      {
+        [firstEntityId]: [
+          { s: "50", a: { unit_of_measurement: "%" }, lu: 1_700_000_000 },
+        ],
+      },
+      [],
+      mockLocalize
+    );
+
+    const ltsResult = convertStatisticsToHistory(
+      hass,
+      {
+        [secondEntityId]: [
+          {
+            start: 1_700_000_000_000,
+            end: 1_700_003_600_000,
+            mean: 60,
+          },
+        ],
+      },
+      [secondEntityId],
+      true
+    );
+
+    const merged = mergeHistoryResults(historyResult, ltsResult, hass);
+
+    expect(
+      merged.line.flatMap((item) => item.data.map(({ name }) => name)).sort()
+    ).toEqual([
+      "Bedroom ▸ Climate sensor ▸ Humidity",
+      "Living Room ▸ Climate sensor ▸ Humidity",
     ]);
   });
 });
@@ -743,6 +830,7 @@ describe("convertStatisticsToHistory without an entity", () => {
       unit_of_measurement: "°C",
       device_class: "temperature",
     };
+
     const historyResult = computeHistory(
       createMockHass(),
       { [entityId]: [{ s: "21", a: temperature, lu: 1_700_010_000 }] },
@@ -772,7 +860,12 @@ describe("convertStatisticsToHistory without an entity", () => {
       }
     );
 
-    const merged = mergeHistoryResults(historyResult, ltsResult, true);
+    const merged = mergeHistoryResults(
+      historyResult,
+      ltsResult,
+      createMockHass(),
+      true
+    );
 
     expect(merged.line).toHaveLength(1);
     expect(merged.line[0].unit).toBe("°C");
