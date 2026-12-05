@@ -1,4 +1,4 @@
-import { mdiPlus } from "@mdi/js";
+import { mdiChevronDown, mdiChevronUp, mdiPlus } from "@mdi/js";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -26,6 +26,11 @@ export interface AddToActionListItem {
   icon?: string;
   iconPath?: string;
   enabled?: boolean;
+  /**
+   * Actions shown below this item when it is expanded. An item with sub
+   * actions expands and collapses instead of being selected.
+   */
+  subActions?: readonly AddToActionListItem[];
 }
 
 export interface AddToActionListSection<
@@ -56,6 +61,8 @@ class HaAddToActionList extends LitElement {
 
   @property({ attribute: false })
   public sections: readonly AddToActionListSection[] = [];
+
+  @state() private _expanded = new Set<string>();
 
   protected render(): TemplateResult | typeof nothing {
     if (!this.sections.length) {
@@ -97,6 +104,9 @@ class HaAddToActionList extends LitElement {
     sectionIndex: number,
     actionIndex: number
   ): TemplateResult {
+    if (action.subActions?.length) {
+      return this._renderExpandableItem(action, sectionIndex, actionIndex);
+    }
     return html`
       <ha-list-item-button
         .disabled=${action.enabled === false}
@@ -109,24 +119,96 @@ class HaAddToActionList extends LitElement {
         )}
         @click=${this._actionSelected}
       >
-        ${
-          action.icon
-            ? html`<ha-icon
-                class="start-icon"
-                slot="start"
-                .icon=${action.icon}
-              ></ha-icon>`
-            : action.iconPath
-              ? html`<ha-svg-icon
-                  class="start-icon"
-                  slot="start"
-                  .path=${action.iconPath}
-                ></ha-svg-icon>`
-              : nothing
-        }
+        ${this._renderStartIcon(action)}
         <ha-svg-icon class="plus" slot="end" .path=${mdiPlus}></ha-svg-icon>
       </ha-list-item-button>
     `;
+  }
+
+  private _renderExpandableItem(
+    action: AddToActionListItem,
+    sectionIndex: number,
+    actionIndex: number
+  ): TemplateResult {
+    const key = `${sectionIndex}-${actionIndex}`;
+    const expanded = this._expanded.has(key);
+    return html`
+      <ha-list-item-button
+        .disabled=${action.enabled === false}
+        data-key=${key}
+        aria-expanded=${expanded ? "true" : "false"}
+        .headline=${this._localizeValue(action.name, action.nameKey)}
+        .supportingText=${this._localizeValue(
+          action.description,
+          action.descriptionKey
+        )}
+        @click=${this._toggleExpanded}
+      >
+        ${this._renderStartIcon(action)}
+        <ha-svg-icon
+          class="plus"
+          slot="end"
+          .path=${expanded ? mdiChevronUp : mdiChevronDown}
+        ></ha-svg-icon>
+      </ha-list-item-button>
+      ${
+        expanded
+          ? action.subActions!.map(
+              (subAction, subIndex) => html`
+                <ha-list-item-button
+                  .disabled=${subAction.enabled === false}
+                  data-section-index=${sectionIndex}
+                  data-action-index=${actionIndex}
+                  data-sub-index=${subIndex}
+                  .headline=${this._localizeValue(
+                    subAction.name,
+                    subAction.nameKey
+                  )}
+                  .supportingText=${this._localizeValue(
+                    subAction.description,
+                    subAction.descriptionKey
+                  )}
+                  @click=${this._actionSelected}
+                >
+                  <span class="indent" slot="start"></span>
+                  <ha-svg-icon
+                    class="plus"
+                    slot="end"
+                    .path=${mdiPlus}
+                  ></ha-svg-icon>
+                </ha-list-item-button>
+              `
+            )
+          : nothing
+      }
+    `;
+  }
+
+  private _renderStartIcon(action: AddToActionListItem) {
+    return action.icon
+      ? html`<ha-icon
+          class="start-icon"
+          slot="start"
+          .icon=${action.icon}
+        ></ha-icon>`
+      : action.iconPath
+        ? html`<ha-svg-icon
+            class="start-icon"
+            slot="start"
+            .path=${action.iconPath}
+          ></ha-svg-icon>`
+        : nothing;
+  }
+
+  private _toggleExpanded(
+    ev: HASSDomCurrentTargetEvent<HaListItemButton>
+  ): void {
+    const key = ev.currentTarget.dataset.key!;
+    const expanded = new Set(this._expanded);
+    if (!expanded.delete(key)) {
+      expanded.add(key);
+    }
+    this._expanded = expanded;
   }
 
   private _localizeValue(
@@ -139,10 +221,11 @@ class HaAddToActionList extends LitElement {
   private _actionSelected(
     ev: HASSDomCurrentTargetEvent<HaListItemButton>
   ): void {
+    const { sectionIndex, actionIndex, subIndex } = ev.currentTarget.dataset;
+    const parent =
+      this.sections[Number(sectionIndex)]?.actions[Number(actionIndex)];
     const action =
-      this.sections[Number(ev.currentTarget.dataset.sectionIndex)]?.actions[
-        Number(ev.currentTarget.dataset.actionIndex)
-      ];
+      subIndex === undefined ? parent : parent?.subActions?.[Number(subIndex)];
 
     if (!action) {
       return;
@@ -185,6 +268,10 @@ class HaAddToActionList extends LitElement {
 
     .plus {
       color: var(--secondary-text-color);
+    }
+
+    .indent {
+      width: 24px;
     }
 
     ha-list-item-button[disabled] .start-icon,
