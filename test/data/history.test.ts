@@ -663,7 +663,7 @@ describe("mergeHistoryResults", () => {
     // Statistics fetched before the entities were loaded have no unit
     const hass = createMockHass(states);
     const ltsResult = convertStatisticsToHistory(
-      hass,
+      createMockHass(),
       Object.fromEntries(
         statisticIds.map((id) => [
           id,
@@ -786,8 +786,170 @@ describe("mergeHistoryResults", () => {
       "Living Room ▸ Climate sensor ▸ Humidity",
     ]);
   });
-});
 
+  it("keeps area prefixes across merged history and timeline entities", () => {
+    const lineEntityId = "sensor.living_room_humidity";
+    const timelineEntityId = "binary_sensor.bedroom_door";
+
+    const hass = createMockHass(
+      {
+        [lineEntityId]: createMockEntityState(lineEntityId, "50", {
+          unit_of_measurement: "%",
+        }),
+        [timelineEntityId]: createMockEntityState(timelineEntityId, "on"),
+      },
+      {
+        entities: {
+          [lineEntityId]: mockEntity({
+            entity_id: lineEntityId,
+            name: "Humidity",
+            device_id: "device_1",
+          }),
+          [timelineEntityId]: mockEntity({
+            entity_id: timelineEntityId,
+            name: "Door",
+            device_id: "device_2",
+          }),
+        },
+        devices: {
+          device_1: mockDevice({
+            id: "device_1",
+            name: "Climate sensor",
+            area_id: "living_room",
+          }),
+          device_2: mockDevice({
+            id: "device_2",
+            name: "Door sensor",
+            area_id: "bedroom",
+          }),
+        },
+        areas: {
+          living_room: mockArea({
+            area_id: "living_room",
+            name: "Living Room",
+          }),
+          bedroom: mockArea({
+            area_id: "bedroom",
+            name: "Bedroom",
+          }),
+        },
+      }
+    );
+
+    const historyResult = computeHistory(
+      hass,
+      {
+        [lineEntityId]: [
+          { s: "50", a: { unit_of_measurement: "%" }, lu: 1_700_000_000 },
+        ],
+        [timelineEntityId]: binaryHistory(timelineEntityId)[timelineEntityId],
+      },
+      [],
+      mockLocalize
+    );
+
+    const ltsResult = convertStatisticsToHistory(
+      createMockHass(),
+      {},
+      [],
+      true
+    );
+
+    const merged = mergeHistoryResults(historyResult, ltsResult, hass);
+
+    expect(merged.line[0].data[0].name).toBe(
+      "Living Room ▸ Climate sensor ▸ Humidity"
+    );
+    expect(merged.timeline[0].name).toBe("Bedroom ▸ Door sensor ▸ Door");
+  });
+
+  it("does not mutate the original history result when renaming series", () => {
+    const firstEntityId = "sensor.living_room_humidity";
+    const secondEntityId = "sensor.bedroom_temperature";
+
+    const hass = createMockHass(
+      {
+        [firstEntityId]: createMockEntityState(firstEntityId, "50", {
+          unit_of_measurement: "%",
+        }),
+        [secondEntityId]: createMockEntityState(secondEntityId, "21", {
+          unit_of_measurement: "°C",
+        }),
+      },
+      {
+        entities: {
+          [firstEntityId]: mockEntity({
+            entity_id: firstEntityId,
+            name: "Humidity",
+            device_id: "device_1",
+          }),
+          [secondEntityId]: mockEntity({
+            entity_id: secondEntityId,
+            name: "Temperature",
+            device_id: "device_2",
+          }),
+        },
+        devices: {
+          device_1: mockDevice({
+            id: "device_1",
+            name: "Climate sensor",
+            area_id: "living_room",
+          }),
+          device_2: mockDevice({
+            id: "device_2",
+            name: "Climate sensor",
+            area_id: "bedroom",
+          }),
+        },
+        areas: {
+          living_room: mockArea({
+            area_id: "living_room",
+            name: "Living Room",
+          }),
+          bedroom: mockArea({
+            area_id: "bedroom",
+            name: "Bedroom",
+          }),
+        },
+      }
+    );
+
+    const historyResult = computeHistory(
+      hass,
+      {
+        [firstEntityId]: [
+          { s: "50", a: { unit_of_measurement: "%" }, lu: 1_700_000_000 },
+        ],
+      },
+      [],
+      mockLocalize
+    );
+
+    const originalName = historyResult.line[0].data[0].name;
+
+    const ltsResult = convertStatisticsToHistory(
+      hass,
+      {
+        [secondEntityId]: [
+          {
+            start: 1_700_000_000_000,
+            end: 1_700_003_600_000,
+            mean: 21,
+          },
+        ],
+      },
+      [secondEntityId],
+      true
+    );
+
+    const merged = mergeHistoryResults(historyResult, ltsResult, hass);
+
+    expect(historyResult.line[0].data[0].name).toBe(originalName);
+    expect(merged.line.find((item) => item.unit === "%")?.data[0].name).toBe(
+      "Living Room ▸ Climate sensor ▸ Humidity"
+    );
+  });
+});
 describe("convertStatisticsToHistory without an entity", () => {
   const statisticId = "example:outdoor_temperature";
   const statistics = {

@@ -796,6 +796,8 @@ export const mergeHistoryResults = (
     ...ltsResult.line.flatMap((item) =>
       item.data.map((data) => data.entity_id)
     ),
+    ...historyResult.timeline.map((item) => item.entity_id),
+    ...ltsResult.timeline.map((item) => item.entity_id),
   ];
 
   const entityName = getHistoryEntityName(entityIds, hass);
@@ -914,17 +916,35 @@ export const mergeHistoryResults = (
     result.line.push(newLineItem);
   }
 
-  result.line.forEach((item) => {
-    item.data.forEach((data) => {
+  result.line = result.line.map((item) => ({
+    ...item,
+    data: item.data.map((data) => {
       const state = hass.states[data.entity_id];
 
-      if (state) {
-        data.name =
+      return {
+        ...data,
+        ...(state && {
+          name:
+            hass.formatEntityName(state, entityName, {
+              separator: nameSeparator,
+            }) || data.entity_id,
+        }),
+      };
+    }),
+  }));
+
+  result.timeline = result.timeline.map((item) => {
+    const state = hass.states[item.entity_id];
+
+    return {
+      ...item,
+      ...(state && {
+        name:
           hass.formatEntityName(state, entityName, {
             separator: nameSeparator,
-          }) || data.entity_id;
-      }
-    });
+          }) || item.entity_id,
+      }),
+    };
   });
 
   return result;
