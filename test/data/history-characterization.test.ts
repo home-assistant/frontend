@@ -312,7 +312,11 @@ describe("mergeHistoryResults characterization", () => {
       mockLocalize
     );
 
-    expect(mergeHistoryResults(historyResult, ltsResult)).toMatchSnapshot();
-    expect(mergeHistoryResults(historyResult, undefined)).toBe(historyResult);
+    expect(
+      mergeHistoryResults(historyResult, ltsResult, hass)
+    ).toMatchSnapshot();
+    expect(mergeHistoryResults(historyResult, undefined, hass)).toBe(
+      historyResult
+    );
   });
 });

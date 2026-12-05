@@ -446,7 +446,8 @@ class HaPanelHistory extends LitElement {
       if (this._statisticsHistory && this._stateHistory) {
         this._mungedStateHistory = mergeHistoryResults(
           this._stateHistory,
-          this._statisticsHistory
+          this._statisticsHistory,
+          this.hass
         );
       } else {
         this._mungedStateHistory =
