@@ -1,14 +1,19 @@
+import { STATE_RUNNING } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { navigate } from "../../../common/navigate";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import type { ConfigEntry } from "../../../data/config_entries";
-import { subscribeConfigEntries } from "../../../data/config_entries";
+import {
+  getConfigEntries,
+  subscribeConfigEntries,
+} from "../../../data/config_entries";
 import {
   localizeConfigFlowTitle,
   subscribeConfigFlowInProgress,
 } from "../../../data/config_flow";
 import type { DataEntryFlowProgress } from "../../../data/data_entry_flow";
+import type { IntegrationType } from "../../../data/integration";
 import { domainToName } from "../../../data/integration";
 import { ChildPanelReady } from "../../../layouts/panel-ready";
 import type { RouterOptions } from "../../../layouts/hass-router-page";
@@ -42,6 +47,13 @@ declare global {
 export interface ConfigEntryExtended extends ConfigEntry {
   localized_domain_name?: string;
 }
+
+const CONFIG_ENTRY_TYPES: IntegrationType[] = [
+  "device",
+  "hub",
+  "service",
+  "hardware",
+];
 
 @customElement("ha-config-integrations")
 class HaConfigIntegrations extends SubscribeMixin(HassRouterPage) {
@@ -82,6 +94,12 @@ class HaConfigIntegrations extends SubscribeMixin(HassRouterPage) {
         this.hass,
         async (messages) => {
           if (messages.length === 0) {
+            // While Home Assistant is starting, an empty list is not final.
+            // Keep showing the loading screen instead of a partial list, the
+            // entries are fetched again once Home Assistant is running.
+            if (this.hass.config.state !== STATE_RUNNING) {
+              return;
+            }
             this._configEntries = [];
             return;
           }
@@ -125,7 +143,7 @@ class HaConfigIntegrations extends SubscribeMixin(HassRouterPage) {
           const existingEntries = fullUpdate ? [] : this._configEntries;
           this._configEntries = [...existingEntries!, ...newEntries];
         },
-        { type: ["device", "hub", "service", "hardware"] }
+        { type: CONFIG_ENTRY_TYPES }
       ),
       subscribeConfigFlowInProgress(this.hass, async (messages) => {
         if (messages.length === 0) {
@@ -182,6 +200,16 @@ class HaConfigIntegrations extends SubscribeMixin(HassRouterPage) {
 
   protected willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed);
+    if (changed.has("hass")) {
+      const oldHass = changed.get("hass") as HomeAssistant | undefined;
+      if (
+        oldHass &&
+        oldHass.config.state !== STATE_RUNNING &&
+        this.hass.config.state === STATE_RUNNING
+      ) {
+        this._refreshConfigEntries();
+      }
+    }
     if (this.hasUpdated) {
       return;
     }
@@ -189,6 +217,24 @@ class HaConfigIntegrations extends SubscribeMixin(HassRouterPage) {
       "title",
       this.hass.config.components.map((comp) => comp.split(".")[0])
     );
+  }
+
+  // The list received while Home Assistant was starting can be incomplete,
+  // so fetch it again once Home Assistant is running.
+  private async _refreshConfigEntries() {
+    let entries: ConfigEntry[];
+    try {
+      entries = await getConfigEntries(this.hass, {
+        type: CONFIG_ENTRY_TYPES,
+      });
+    } catch (_err) {
+      // Keep the list from the subscription, it is kept up to date
+      return;
+    }
+    this._configEntries = entries.map((entry) => ({
+      ...entry,
+      localized_domain_name: domainToName(this.hass.localize, entry.domain),
+    }));
   }
 
   protected updatePageEl(pageEl) {

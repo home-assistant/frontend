@@ -1,6 +1,7 @@
 import { mdiFilterVariant, mdiPlus } from "@mdi/js";
 import type { IFuseOptions } from "fuse.js";
 import Fuse from "fuse.js";
+import { STATE_RUNNING } from "home-assistant-js-websocket";
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
@@ -26,6 +27,7 @@ import {
 } from "../../../common/url/integrations-query-params";
 import { extractSearchParam } from "../../../common/url/search-params";
 import { nextRender } from "../../../common/util/render-status";
+import "../../../components/ha-alert";
 import "../../../components/ha-button";
 import "../../../components/ha-dropdown";
 import type { HaDropdownSelectEvent } from "../../../components/ha-dropdown";
@@ -634,6 +636,13 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
               `
         }
         ${
+          this.hass.config.state !== STATE_RUNNING
+            ? html`<ha-alert alert-type="info" class="starting">
+                ${this.hass.localize("ui.panel.config.integrations.starting")}
+              </ha-alert>`
+            : nothing
+        }
+        ${
           this._showIgnored
             ? html`<h2 class="section-header">
                   ${this.hass.localize(
@@ -1171,6 +1180,10 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
           gap: var(--ha-space-4);
           padding: var(--ha-space-6) var(--ha-space-4) 0;
           margin: 0;
+        }
+        ha-alert.starting {
+          display: block;
+          margin: var(--ha-space-4) var(--ha-space-4) 0;
         }
         .empty-message {
           margin: auto;
