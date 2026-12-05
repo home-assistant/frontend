@@ -358,6 +358,8 @@ export class HuiEnergyDevicesGraphCard
   private async _getStatistics(energyData: EnergyData): Promise<void> {
     const data = energyData.stats;
     const compareData = energyData.statsCompare;
+    const unit = this._getUnit();
+    const isElectricity = this.resource === "electricity";
 
     const chartData: NonNullable<(BarSeriesOption | PieSeriesOption)["data"]> =
       [];
@@ -371,7 +373,9 @@ export class HuiEnergyDevicesGraphCard
         radius: [compareData ? "50%" : "40%", "70%"],
         universalTransition: true,
         name: this._i18n.localize(
-          "ui.panel.lovelace.cards.energy.energy_devices_graph.energy_usage"
+          isElectricity
+            ? "ui.panel.lovelace.cards.energy.energy_devices_graph.energy_usage"
+            : "ui.panel.lovelace.cards.energy.energy_devices_graph.consumption"
         ),
         itemStyle: {
           borderRadius: this._chartType === "bar" ? [0, 4, 4, 0] : 4,
@@ -401,7 +405,9 @@ export class HuiEnergyDevicesGraphCard
         radius: ["30%", "50%"],
         universalTransition: true,
         name: this._i18n.localize(
-          "ui.panel.lovelace.cards.energy.energy_devices_graph.previous_energy_usage"
+          isElectricity
+            ? "ui.panel.lovelace.cards.energy.energy_devices_graph.previous_energy_usage"
+            : "ui.panel.lovelace.cards.energy.energy_devices_graph.previous_consumption"
         ),
         itemStyle: {
           borderRadius: this._chartType === "bar" ? [0, 4, 4, 0] : 4,
@@ -422,7 +428,6 @@ export class HuiEnergyDevicesGraphCard
 
     const computedStyle = getComputedStyle(this);
 
-    const unit = this._getUnit();
     const devices =
       this.resource === "electricity"
         ? energyData.prefs.device_consumption

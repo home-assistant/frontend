@@ -10849,6 +10849,8 @@
             "energy_devices_graph": {
               "energy_usage": "Energy",
               "previous_energy_usage": "Previous energy",
+              "consumption": "Consumption",
+              "previous_consumption": "Previous consumption",
               "total_energy_usage": "Total",
               "change_chart_type": "Change chart type",
               "untracked_consumption": "Untracked consumption",
