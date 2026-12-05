@@ -2361,6 +2361,11 @@
           "type": "Type",
           "type_default": "Default ({type})",
           "switch_as_x": "Show switch as",
+          "opening_direction": {
+            "label": "Opening direction",
+            "left": "Left",
+            "right": "Right"
+          },
           "invert": {
             "label": "Invert state",
             "descriptions": {
