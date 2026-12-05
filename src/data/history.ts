@@ -649,7 +649,12 @@ export const computeHistory = (
     }
   });
 
-  const entityName = getHistoryEntityName(Object.keys(localStateHistory), hass);
+  const entityName = getHistoryEntityName(
+    Object.keys(localStateHistory).filter(
+      (entityId) => localStateHistory[entityId].length > 0
+    ),
+    hass
+  );
 
   if (!localStateHistory) {
     return { line: [], timeline: [] };

@@ -336,6 +336,72 @@ describe("computeHistory entity names", () => {
     ]);
   });
 
+  it("does not include areas from entities with empty history", () => {
+    const firstEntityId = "sensor.living_room_humidity";
+    const secondEntityId = "sensor.bedroom_humidity";
+
+    const result = computeHistory(
+      createMockHass(
+        {
+          [firstEntityId]: createMockEntityState(firstEntityId, "50", {
+            unit_of_measurement: "%",
+          }),
+          [secondEntityId]: createMockEntityState(secondEntityId, "60", {
+            unit_of_measurement: "%",
+          }),
+        },
+        {
+          entities: {
+            [firstEntityId]: mockEntity({
+              entity_id: firstEntityId,
+              name: "Humidity",
+              device_id: "device_1",
+            }),
+            [secondEntityId]: mockEntity({
+              entity_id: secondEntityId,
+              name: "Humidity",
+              device_id: "device_2",
+            }),
+          },
+          devices: {
+            device_1: mockDevice({
+              id: "device_1",
+              name: "Climate sensor",
+              area_id: "living_room",
+            }),
+            device_2: mockDevice({
+              id: "device_2",
+              name: "Climate sensor",
+              area_id: "bedroom",
+            }),
+          },
+          areas: {
+            living_room: mockArea({
+              area_id: "living_room",
+              name: "Living Room",
+            }),
+            bedroom: mockArea({
+              area_id: "bedroom",
+              name: "Bedroom",
+            }),
+          },
+        }
+      ),
+      {
+        [firstEntityId]: [
+          { s: "50", a: { unit_of_measurement: "%" }, lu: 1_700_000_000 },
+        ],
+        [secondEntityId]: [],
+      },
+      [],
+      mockLocalize
+    );
+
+    expect(result.line[0]?.data.map(({ name }) => name)).toEqual([
+      "Climate sensor ▸ Humidity",
+    ]);
+  });
+
   it("includes areas across different unit groups", () => {
     const firstEntityId = "sensor.living_room_humidity";
     const secondEntityId = "sensor.bedroom_humidity";
