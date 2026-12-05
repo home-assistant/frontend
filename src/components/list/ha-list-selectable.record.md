@@ -6,12 +6,13 @@ code:
 figma: "[open]"
 related:
   - src/components/list/ha-list-base.record.md
+  - src/components/item/ha-list-item-option.record.md
 lifecycle: built
 status:
-  requirements: stub
+  requirements: draft
   design: stub
   implementation: stub
-  usage: stub
+  usage: draft
 editors: []
 ---
 
@@ -21,7 +22,9 @@ editors: []
 
 ### Purpose
 
-`[open]`
+`[review]`
+
+A list people pick from: one option, or several. The list owns the selection.
 
 ### Scope
 
@@ -35,7 +38,10 @@ Extends `ha-list-base`. See its record. Adds selection from `SelectableMixin` in
 
 ### Anatomy
 
-`[open]`
+`[review]`
+
+1. **list**: the container, which owns the selection.
+2. **option**: one row people pick, an `ha-list-item-option`.
 
 ### Statements
 
@@ -87,9 +93,24 @@ Extends `HaListBase` with `SelectableMixin`. The class adds nothing else.
 
 ## 4. Usage
 
-`[open]`
+`[review]`
+
+**When to use**
+
+- A set of similar options that people pick one or several from, like the days of the week or the view to show.
+
+**Use something else**
+
+- A list that people scan or open, but don't pick from: a list (`src/components/list/ha-list-base.record.md`).
+- Picking one option from a few that need explaining: a select box (`src/components/ha-select-box.record.md`).
+- Actions on one item: a dropdown (`src/components/ha-dropdown.record.md`).
+
+**Guidelines**
+
+- Pick the container by what the list means, then the row by what it does.
 
 ## 5. Decision log
 
-| Date | Decision | Reason | By  |
-| ---- | -------- | ------ | --- |
+| Date          | Decision                            | Reason                                                                                                     | By                |
+| ------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------- |
+| before record | Migrated from the contributors site | [List](https://contributors.home-assistant.io/design/components/list/), contributors site commit `270b5a8` | contributors site |
