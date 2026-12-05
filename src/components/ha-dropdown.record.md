@@ -89,7 +89,7 @@ Built on the Web Awesome dropdown, from the Home Assistant fork `@home-assistant
 
 **Integration** `[review]`
 
-- `integration.1` Mismatch: the JSDoc mentions variants and appearances, but this file adds none.
+- `integration.1` Adds no variants or appearances of its own.
 - `integration.2` Mismatch: the surface colour fallback ends with a stray comma inside `var()`, which makes the fallback invalid.
 
 ### Ruled out
@@ -138,3 +138,4 @@ Built on the Web Awesome dropdown, from the Home Assistant fork `@home-assistant
 | before record | The menu flips away from the safe areas           | Opening into them would squeeze the menu with the height limit                                                     | code comment      |
 | before record | The menu height is reduced by the safe-area inset | The auto size ignores safe areas, so a long menu could end up behind the Android navigation bar or the notch       | code comment      |
 | before record | Migrated from the contributors site               | [Dropdown](https://contributors.home-assistant.io/design/components/dropdown/), contributors site commit `270b5a8` | contributors site |
+| 2026-12-05    | JSDoc corrected to match the code                 | Mismatch fixed in the JSDoc: `integration.1` rewritten                                                             | matthiasdebaat    |
