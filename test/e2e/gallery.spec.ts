@@ -8,6 +8,8 @@
  *   pnpm test:e2e:gallery
  */
 import { test, expect } from "@playwright/test";
+import type {} from "../../gallery/src/components/demo-card";
+import type { HaStateContentPicker } from "../../src/components/entity/ha-entity-state-content-picker";
 import type { MockHomeAssistant } from "../../src/fake_data/provide_hass";
 import {
   expectNoPageErrors,
@@ -85,7 +87,8 @@ test.describe("Component interactions", () => {
     const editor = demo.locator("hui-tile-card-editor");
     await editor.getByRole("button", { name: "Content", exact: true }).click();
     const picker = editor.locator("ha-entity-state-content-picker");
-    const values = () => picker.evaluate((element) => element.value);
+    const values = () =>
+      picker.evaluate((element: HaStateContentPicker) => element.value);
     const initial = ["state", { entity: "sensor.kitchen_light_power" }];
     await expect(picker.locator("ha-assist-chip")).toHaveCount(1);
     await picker.getByRole("button", { name: "Add", exact: true }).click();
@@ -178,7 +181,7 @@ test.describe("Component interactions", () => {
     });
     const content = card.locator('span[slot="secondary"]');
     await expect(content).toContainText("8.6");
-    await card.evaluate((element) => {
+    await card.evaluate((element: HTMLElementTagNameMap["demo-card"]) => {
       const state = element.hass.states["sensor.house_energy_today"];
       // Only the source entity changes; the primary power state is untouched.
       const mock = element.hass as MockHomeAssistant;
