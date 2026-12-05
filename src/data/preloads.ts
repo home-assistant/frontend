@@ -7,6 +7,7 @@ export interface WindowWithPreloads extends Window {
   llConfUrlPath?: string;
   llResProm?: Promise<LovelaceResource[]>;
   recorderInfoProm?: Promise<RecorderInfo>;
+  entityStateThrottleMs?: () => number;
 }
 
 const HYPHENATED_NON_DASHBOARD_PATHS = ["developer-tools", "media-browser"];
