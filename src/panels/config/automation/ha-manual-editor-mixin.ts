@@ -227,7 +227,7 @@ export const ManualEditorMixin = <TConfig>(
                   : `${this._bottomSheetHeight}px`,
             })}
           >
-            <div class="content">
+            <div class="content" @refresh-sidebar=${this.refreshSidebar}>
               <slot name="alerts"></slot>
               ${this._renderUnownedErrors()} ${this.renderContent()}
             </div>
@@ -306,6 +306,29 @@ export const ManualEditorMixin = <TConfig>(
 
       await this.sidebarElement?.updateComplete;
       this.sidebarElement?.focus();
+    }
+
+    protected refreshSidebar(ev: HASSDomEvent<SidebarConfig>) {
+      ev.stopPropagation();
+      if (!this.sidebarConfig) {
+        return;
+      }
+      this.sidebarConfig = ev.detail;
+      this.dispatchEvent(
+        new CustomEvent("sidebar-config-changed", {
+          detail: { value: this.sidebarConfig },
+          bubbles: true,
+          composed: true,
+        })
+      );
+
+      // The YAML editor only reads its value when created, so recreate it in YAML mode
+      if (
+        ("yamlMode" in this.sidebarConfig && this.sidebarConfig.yamlMode) ||
+        ("uiSupported" in this.sidebarConfig && !this.sidebarConfig.uiSupported)
+      ) {
+        this.sidebarKey++;
+      }
     }
 
     protected sidebarConfigChanged(ev: ValueChangedEvent<SidebarConfig>) {
