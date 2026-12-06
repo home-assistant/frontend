@@ -80,6 +80,8 @@ class PanelMediaBrowser extends LitElement {
 
   @state() private _loadingCollection = false;
 
+  private _collectionRequestPending = false;
+
   @state() private _collectionCreationAvailable?: boolean;
 
   @state()
@@ -280,10 +282,13 @@ class PanelMediaBrowser extends LitElement {
 
   private async _manageCollection() {
     const entryId = this._collectionEntryId;
-    if (!entryId || this._loadingCollection) {
+    if (!entryId || this._collectionRequestPending) {
       return;
     }
-    this._loadingCollection = true;
+    this._collectionRequestPending = true;
+    const loadingTimeout = window.setTimeout(() => {
+      this._loadingCollection = true;
+    }, 500);
     try {
       const { config_entry } = await getConfigEntry(this.hass.callWS, entryId);
       if (this.isConnected && this._collectionEntryId === entryId) {
@@ -296,12 +301,16 @@ class PanelMediaBrowser extends LitElement {
         });
       }
     } catch {
-      showAlertDialog(this, {
-        text: this.hass.localize(
-          "ui.panel.media-browser.collection.open_failed"
-        ),
-      });
+      if (this.isConnected && this._collectionEntryId === entryId) {
+        showAlertDialog(this, {
+          text: this.hass.localize(
+            "ui.panel.media-browser.collection.open_failed"
+          ),
+        });
+      }
     } finally {
+      window.clearTimeout(loadingTimeout);
+      this._collectionRequestPending = false;
       this._loadingCollection = false;
     }
   }
@@ -328,6 +337,9 @@ class PanelMediaBrowser extends LitElement {
     }
     try {
       await deleteConfigEntry(this.hass, entryId);
+      if (!this.isConnected) {
+        return;
+      }
       if (this._collectionEntryId === entryId) {
         const collectionsUrl = createMediaPanelUrl(
           this._entityId,
@@ -351,11 +363,13 @@ class PanelMediaBrowser extends LitElement {
         this._refreshMedia();
       }
     } catch {
-      showAlertDialog(this, {
-        text: this.hass.localize(
-          "ui.panel.media-browser.collection.delete_failed"
-        ),
-      });
+      if (this.isConnected) {
+        showAlertDialog(this, {
+          text: this.hass.localize(
+            "ui.panel.media-browser.collection.delete_failed"
+          ),
+        });
+      }
     }
   }
 
