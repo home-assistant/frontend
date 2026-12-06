@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   checkForEntityUpdates,
   countInstallableUpdates,
+  filterUpdateEntitiesParameterized,
   UpdateEntityFeature,
 } from "../../src/data/update";
 import { showAlertDialog } from "../../src/dialogs/generic/show-dialog-box";
@@ -77,5 +78,61 @@ describe("countInstallableUpdates", () => {
 
     expect(countInstallableUpdates(states)).toBe(2);
     expect(countInstallableUpdates(states, entities)).toBe(1);
+  });
+});
+
+describe("read-only Core updates", () => {
+  it("includes Container Core in update notifications without treating other read-only updates as installable", () => {
+    const states = {
+      "update.core": createMockEntityState("update.core", "on", {
+        title: "Home Assistant Core",
+        supported_features: 0,
+      }),
+      "update.firmware": createMockEntityState("update.firmware", "on", {
+        title: "Device Firmware",
+        supported_features: 0,
+      }),
+      "update.installable": createMockEntityState("update.installable", "on", {
+        title: "Installable",
+        supported_features: UpdateEntityFeature.INSTALL,
+      }),
+    };
+    const formatEntityName = createMockHass(states).formatEntityName;
+
+    expect(countInstallableUpdates(states)).toBe(2);
+    expect(
+      filterUpdateEntitiesParameterized(states, formatEntityName).map(
+        (entity) => entity.entity_id
+      )
+    ).toEqual(["update.core", "update.installable"]);
+    expect(
+      filterUpdateEntitiesParameterized(
+        states,
+        formatEntityName,
+        false,
+        true
+      ).map((entity) => entity.entity_id)
+    ).toEqual(["update.firmware"]);
+  });
+
+  it("includes skipped Core updates only when skipped updates are requested", () => {
+    const states = {
+      "update.core": createMockEntityState("update.core", "off", {
+        title: "Home Assistant Core",
+        supported_features: 0,
+        skipped_version: "2027.1.0",
+      }),
+    };
+    const formatEntityName = createMockHass(states).formatEntityName;
+
+    expect(countInstallableUpdates(states)).toBe(0);
+    expect(filterUpdateEntitiesParameterized(states, formatEntityName)).toEqual(
+      []
+    );
+    expect(
+      filterUpdateEntitiesParameterized(states, formatEntityName, true).map(
+        (entity) => entity.entity_id
+      )
+    ).toEqual(["update.core"]);
   });
 });
