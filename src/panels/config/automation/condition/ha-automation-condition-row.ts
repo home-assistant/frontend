@@ -617,7 +617,7 @@ export default class HaAutomationConditionRow extends LitElement {
       this.optionsInSidebar &&
       this.condition !== this._sidebarCondition
     ) {
-      this.openSidebar();
+      this._refreshSidebar();
     }
   }
 
@@ -989,10 +989,10 @@ export default class HaAutomationConditionRow extends LitElement {
     }
   }
 
-  public openSidebar(condition?: Condition): void {
-    const sidebarCondition = condition || this.condition;
-    this._sidebarCondition = sidebarCondition;
-    fireEvent(this, "open-sidebar", {
+  private _buildSidebarConfig(
+    sidebarCondition: Condition
+  ): ConditionSidebarConfig {
+    return {
       type: "condition",
       save: (value) => {
         this._sidebarCondition = value;
@@ -1034,7 +1034,23 @@ export default class HaAutomationConditionRow extends LitElement {
       ),
       description: this.conditionDescriptions[sidebarCondition.condition],
       yamlMode: this._yamlMode,
-    } satisfies ConditionSidebarConfig);
+    };
+  }
+
+  private _refreshSidebar(condition?: Condition): void {
+    const sidebarCondition = condition || this.condition;
+    this._sidebarCondition = sidebarCondition;
+    fireEvent(
+      this,
+      "refresh-sidebar",
+      this._buildSidebarConfig(sidebarCondition)
+    );
+  }
+
+  public openSidebar(condition?: Condition): void {
+    const sidebarCondition = condition || this.condition;
+    this._sidebarCondition = sidebarCondition;
+    fireEvent(this, "open-sidebar", this._buildSidebarConfig(sidebarCondition));
     this._selected = true;
     this._collapsed = false;
 

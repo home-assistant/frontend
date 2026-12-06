@@ -303,7 +303,7 @@ export default class HaAutomationActionRow extends LitElement {
       this.optionsInSidebar &&
       this.action !== this._sidebarAction
     ) {
-      this.openSidebar();
+      this._refreshSidebar();
     }
   }
 
@@ -1276,12 +1276,10 @@ export default class HaAutomationActionRow extends LitElement {
     this._isNew = true;
   }
 
-  public openSidebar(action?: Action): void {
-    const sidebarAction = action ?? this.action;
-    this._sidebarAction = sidebarAction;
+  private _buildSidebarConfig(sidebarAction: Action): ActionSidebarConfig {
     const actionType = getAutomationActionType(sidebarAction);
 
-    fireEvent(this, "open-sidebar", {
+    return {
       type: "action",
       save: (value) => {
         this._sidebarAction = value;
@@ -1323,7 +1321,19 @@ export default class HaAutomationActionRow extends LitElement {
       },
       uiSupported: actionType ? this._uiSupported(actionType) : false,
       yamlMode: this._yamlMode,
-    } satisfies ActionSidebarConfig);
+    };
+  }
+
+  private _refreshSidebar(action?: Action): void {
+    const sidebarAction = action ?? this.action;
+    this._sidebarAction = sidebarAction;
+    fireEvent(this, "refresh-sidebar", this._buildSidebarConfig(sidebarAction));
+  }
+
+  public openSidebar(action?: Action): void {
+    const sidebarAction = action ?? this.action;
+    this._sidebarAction = sidebarAction;
+    fireEvent(this, "open-sidebar", this._buildSidebarConfig(sidebarAction));
     this._selected = true;
     this._collapsed = false;
 
