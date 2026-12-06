@@ -12,15 +12,14 @@ import {
   optional,
   string,
 } from "superstruct";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { computeDomain } from "../../../../common/entity/compute_domain";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-expansion-panel";
 import "../../../../components/ha-form/ha-form";
-import type {
-  HaFormSchema,
-  SchemaUnion,
-} from "../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import "../../../../components/ha-svg-icon";
 import type { HomeAssistant } from "../../../../types";
 import type {
@@ -29,6 +28,7 @@ import type {
 } from "../../card-features/types";
 import type { ThermostatCardConfig } from "../../cards/types";
 import type { LovelaceCardEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
 import { entityNameStruct } from "../structs/entity-name-struct";
 import type { EditDetailElementEvent, EditSubElementEvent } from "../types";
@@ -66,6 +66,8 @@ export class HuiThermostatCardEditor
   @property({ attribute: false }) public hass?: HomeAssistant;
 
   @state() private _config?: ThermostatCardConfig;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   public setConfig(config: ThermostatCardConfig): void {
     assert(config, cardConfigStruct);
@@ -110,29 +112,33 @@ export class HuiThermostatCardEditor
       ] as const satisfies readonly HaFormSchema[]
   );
 
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(localize, "ui.panel.lovelace.editor.card.thermostat")
+  );
+
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
     const entityId = this._config.entity;
     const domain = computeDomain(entityId);
     const featureContext = this._featureContext(entityId);
+    const translations = this._translations(this._localize);
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${this._config}
         .schema=${this._schema(domain)}
-        .computeLabel=${this._computeLabelCallback}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
       <ha-expansion-panel outlined>
         <ha-svg-icon slot="leading-icon" .path=${mdiListBox}></ha-svg-icon>
         <h3 slot="header">
-          ${this.hass!.localize(
-            "ui.panel.lovelace.editor.card.generic.features"
-          )}
+          ${this._localize("ui.panel.lovelace.editor.card.generic.features")}
         </h3>
         <div class="content">
           <hui-card-features-editor
@@ -154,7 +160,7 @@ export class HuiThermostatCardEditor
 
   private _featuresChanged(ev: CustomEvent) {
     ev.stopPropagation();
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return;
     }
 
@@ -196,20 +202,6 @@ export class HuiThermostatCardEditor
       config: config,
     });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    if (schema.name === "show_current_as_primary") {
-      return this.hass!.localize(
-        "ui.panel.lovelace.editor.card.thermostat.show_current_as_primary"
-      );
-    }
-
-    return this.hass!.localize(
-      `ui.panel.lovelace.editor.card.generic.${schema.name}`
-    );
-  };
 
   static get styles() {
     return [

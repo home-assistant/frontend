@@ -29,7 +29,7 @@ import {
   mdiShield,
   mdiStop,
 } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -167,7 +167,7 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
   @consumeEntityState({
     entityIdPath: ["_updateEntityId"],
   })
-  private _updateState?: HassEntity;
+  private _updateState?: HassEntityState;
 
   // Supervisor sends an event each time a field of its events changes, so
   // the fields from the last events are never older than those of a response

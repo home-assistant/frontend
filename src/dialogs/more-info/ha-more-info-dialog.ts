@@ -18,7 +18,7 @@ import {
   mdiPlusBoxMultipleOutline,
   mdiTransitConnectionVariant,
 } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
@@ -285,7 +285,7 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
 
   private _shouldShowEditIcon(
     domain: string,
-    stateObj: HassEntity | undefined
+    stateObj: HassEntityState | undefined
   ): boolean {
     if (__DEMO__ || !stateObj) {
       return false;
@@ -475,7 +475,7 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
   private _getFavoritesContext(): FavoritesDialogContext | undefined {
     const entityId = this._entityId;
     const stateObj =
-      entityId && (this.hass.states[entityId] as HassEntity | undefined);
+      entityId && (this.hass.states[entityId] as HassEntityState | undefined);
 
     if (!this._entry || !stateObj) {
       return undefined;
@@ -532,7 +532,7 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
 
   private _openDirections() {
     const stateObj = this._entityId
-      ? (this.hass.states[this._entityId] as HassEntity | undefined)
+      ? (this.hass.states[this._entityId] as HassEntityState | undefined)
       : undefined;
     const location = stateObj && getEntityLocation(stateObj, this.hass.states);
     if (!location) {
@@ -629,7 +629,7 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
       return nothing;
     }
     const entityId = this._entityId;
-    const stateObj = this.hass.states[entityId] as HassEntity | undefined;
+    const stateObj = this.hass.states[entityId] as HassEntityState | undefined;
 
     const domain = computeDomain(entityId);
 
@@ -767,6 +767,7 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
           !this._isEscapeEnabled
         }
         flexcontent
+        ?edge-to-edge=${domain === "camera" && isDefaultView}
       >
         ${
           showCloseIcon

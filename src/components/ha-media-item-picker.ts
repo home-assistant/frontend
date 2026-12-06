@@ -1,5 +1,5 @@
 import { mdiDelete, mdiPlayBox, mdiPlus } from "@mdi/js";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -59,7 +59,7 @@ export class HaMediaItemPicker extends LitElement {
 
   @state()
   @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntities | null, boolean>({
+  @transform<HassEntityStates | null, boolean>({
     transformer: function (this: HaMediaItemPicker, states) {
       const entityId = this._getActiveEntityId();
       if (!entityId) {

@@ -31,8 +31,8 @@ import {
   mdiWeb,
 } from "@mdi/js";
 import type {
-  HassEntityAttributeBase,
-  HassEntityBase,
+  HassEntityStateAttributeBase,
+  HassEntityStateBase,
 } from "home-assistant-js-websocket";
 import { stateActive } from "../common/entity/state_active";
 import { supportsFeature } from "../common/entity/supports-feature";
@@ -44,7 +44,7 @@ import { MediaPlayerEntityFeature } from "./feature/media-player_entity_feature"
 
 export { MediaPlayerEntityFeature };
 
-interface MediaPlayerEntityAttributes extends HassEntityAttributeBase {
+interface MediaPlayerEntityAttributes extends HassEntityStateAttributeBase {
   media_content_id?: string;
   media_content_type?: string;
   media_artist?: string;
@@ -75,7 +75,7 @@ interface MediaPlayerEntityAttributes extends HassEntityAttributeBase {
   group_members?: string[];
 }
 
-export interface MediaPlayerEntity extends HassEntityBase {
+export interface MediaPlayerEntity extends HassEntityStateBase {
   attributes: MediaPlayerEntityAttributes;
   state:
     | "playing"

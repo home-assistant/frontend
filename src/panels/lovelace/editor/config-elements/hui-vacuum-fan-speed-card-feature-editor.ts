@@ -1,33 +1,28 @@
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
-import { consume } from "../../../../common/decorators/consume";
 import {
   consumeEntityState,
   consumeLocalize,
 } from "../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
-import type { FormatEntityAttributeValueFunc } from "../../../../common/translations/entity-state";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
-import type { SchemaUnion } from "../../../../components/ha-form/types";
-import { formattersContext } from "../../../../data/context";
 import type { VacuumEntity } from "../../../../data/vacuum";
-import type {
-  HomeAssistantFormatters,
-  ValueChangedEvent,
-} from "../../../../types";
+import type { ValueChangedEvent } from "../../../../types";
 import type {
   LovelaceCardFeatureContext,
   VacuumFanSpeedCardFeatureConfig,
 } from "../../card-features/types";
 import type { LovelaceCardFeatureEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import {
   customizableListData,
-  customizableListSchema,
+  customizableStateListSchema,
   processCustomizableListValue,
 } from "./customizable-list-feature";
+
+const SCHEMA = customizableStateListSchema("fan_speeds", "fan_speed");
 
 @customElement("hui-vacuum-fan-speed-card-feature-editor")
 export class HuiVacuumFanSpeedCardFeatureEditor
@@ -40,13 +35,6 @@ export class HuiVacuumFanSpeedCardFeatureEditor
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
   private _stateObj?: VacuumEntity;
 
-  @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<HomeAssistantFormatters, FormatEntityAttributeValueFunc>({
-    transformer: (formatters) => formatters?.formatEntityAttributeValue,
-  })
-  private _formatEntityAttributeValue!: FormatEntityAttributeValueFunc;
-
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _config?: VacuumFanSpeedCardFeatureConfig;
@@ -55,19 +43,15 @@ export class HuiVacuumFanSpeedCardFeatureEditor
     this._config = config;
   }
 
-  private _schema = memoizeOne(
-    (
-      formatEntityAttributeValue: FormatEntityAttributeValueFunc,
-      stateObj: VacuumEntity | undefined
-    ) =>
-      customizableListSchema({
-        field: "fan_speeds",
-        options:
-          stateObj?.attributes.fan_speed_list?.map((speed) => ({
-            value: speed,
-            label: formatEntityAttributeValue(stateObj, "fan_speed", speed),
-          })) ?? [],
-      })
+  private _formContext = memoizeOne((entityId: string | undefined) => ({
+    filter_entity: entityId,
+  }));
+
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(
+      localize,
+      "ui.panel.lovelace.editor.features.types.vacuum-fan-speed"
+    )
   );
 
   protected render() {
@@ -76,16 +60,17 @@ export class HuiVacuumFanSpeedCardFeatureEditor
     }
 
     const data = customizableListData(this._config, "fan_speeds");
-    const schema = this._schema(
-      this._formatEntityAttributeValue,
-      this._stateObj
-    );
+
+    const translations = this._translations(this._localize);
 
     return html`
       <ha-form
         .data=${data}
-        .schema=${schema}
-        .computeLabel=${this._computeLabelCallback}
+        .schema=${SCHEMA}
+        .context=${this._formContext(this.context?.entity_id)}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -103,13 +88,6 @@ export class HuiVacuumFanSpeedCardFeatureEditor
       );
     fireEvent(this, "config-changed", { config });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) =>
-    this._localize(
-      `ui.panel.lovelace.editor.features.types.vacuum-fan-speed.${schema.name}`
-    );
 }
 
 declare global {

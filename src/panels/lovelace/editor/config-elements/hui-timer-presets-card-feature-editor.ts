@@ -6,12 +6,27 @@ import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-form/ha-form";
-import type { SchemaUnion } from "../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import type {
   LovelaceCardFeatureContext,
   TimerPresetsCardFeatureConfig,
 } from "../../card-features/types";
 import type { LovelaceCardFeatureEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
+
+const SCHEMA = [
+  {
+    name: "style",
+    selector: {
+      select: {
+        multiple: false,
+        mode: "list",
+        translation_key: "style",
+        options: ["buttons", "dropdown"],
+      },
+    },
+  },
+] as const satisfies readonly HaFormSchema[];
 
 @customElement("hui-timer-presets-card-feature-editor")
 export class HuiTimerPresetsCardFeatureEditor
@@ -30,25 +45,11 @@ export class HuiTimerPresetsCardFeatureEditor
     this._config = config;
   }
 
-  private _schema = memoizeOne(
-    (localize: LocalizeFunc) =>
-      [
-        {
-          name: "style",
-          selector: {
-            select: {
-              multiple: false,
-              mode: "list",
-              options: ["buttons", "dropdown"].map((mode) => ({
-                value: mode,
-                label: localize(
-                  `ui.panel.lovelace.editor.features.types.timer-presets.style_list.${mode}`
-                ),
-              })),
-            },
-          },
-        },
-      ] as const
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(
+      localize,
+      "ui.panel.lovelace.editor.features.types.timer-presets"
+    )
   );
 
   protected render() {
@@ -61,11 +62,15 @@ export class HuiTimerPresetsCardFeatureEditor
       ...this._config,
     };
 
+    const translations = this._translations(this._localize);
+
     return html`
       <ha-form
         .data=${data}
-        .schema=${this._schema(this._localize)}
-        .computeLabel=${this._computeLabelCallback}
+        .schema=${SCHEMA}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._formChanged}
       ></ha-form>
       <ha-alert alert-type="info">
@@ -80,13 +85,6 @@ export class HuiTimerPresetsCardFeatureEditor
     ev.stopPropagation();
     fireEvent(this, "config-changed", { config: ev.detail.value });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) =>
-    this._localize(
-      `ui.panel.lovelace.editor.features.types.timer-presets.${schema.name}`
-    );
 
   static styles = css`
     ha-form {

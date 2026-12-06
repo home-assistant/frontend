@@ -1,33 +1,28 @@
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
-import { consume } from "../../../../common/decorators/consume";
 import {
   consumeEntityState,
   consumeLocalize,
 } from "../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
-import type { FormatEntityAttributeValueFunc } from "../../../../common/translations/entity-state";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
-import type { SchemaUnion } from "../../../../components/ha-form/types";
-import { formattersContext } from "../../../../data/context";
 import type { LightEntity } from "../../../../data/light";
-import type {
-  HomeAssistantFormatters,
-  ValueChangedEvent,
-} from "../../../../types";
+import type { ValueChangedEvent } from "../../../../types";
 import type {
   LightEffectCardFeatureConfig,
   LovelaceCardFeatureContext,
 } from "../../card-features/types";
 import type { LovelaceCardFeatureEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import {
   customizableListData,
-  customizableListSchema,
+  customizableStateListSchema,
   processCustomizableListValue,
 } from "./customizable-list-feature";
+
+const SCHEMA = customizableStateListSchema("effects", "effect");
 
 @customElement("hui-light-effect-card-feature-editor")
 export class HuiLightEffectCardFeatureEditor
@@ -40,13 +35,6 @@ export class HuiLightEffectCardFeatureEditor
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
   private _stateObj?: LightEntity;
 
-  @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<HomeAssistantFormatters, FormatEntityAttributeValueFunc>({
-    transformer: (formatters) => formatters?.formatEntityAttributeValue,
-  })
-  private _formatEntityAttributeValue!: FormatEntityAttributeValueFunc;
-
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _config?: LightEffectCardFeatureConfig;
@@ -55,19 +43,15 @@ export class HuiLightEffectCardFeatureEditor
     this._config = config;
   }
 
-  private _schema = memoizeOne(
-    (
-      formatEntityAttributeValue: FormatEntityAttributeValueFunc,
-      stateObj: LightEntity | undefined
-    ) =>
-      customizableListSchema({
-        field: "effects",
-        options:
-          stateObj?.attributes.effect_list?.map((effect) => ({
-            value: effect,
-            label: formatEntityAttributeValue(stateObj, "effect", effect),
-          })) ?? [],
-      })
+  private _formContext = memoizeOne((entityId: string | undefined) => ({
+    filter_entity: entityId,
+  }));
+
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(
+      localize,
+      "ui.panel.lovelace.editor.features.types.light-effect"
+    )
   );
 
   protected render() {
@@ -76,16 +60,17 @@ export class HuiLightEffectCardFeatureEditor
     }
 
     const data = customizableListData(this._config, "effects");
-    const schema = this._schema(
-      this._formatEntityAttributeValue,
-      this._stateObj
-    );
+
+    const translations = this._translations(this._localize);
 
     return html`
       <ha-form
         .data=${data}
-        .schema=${schema}
-        .computeLabel=${this._computeLabelCallback}
+        .schema=${SCHEMA}
+        .context=${this._formContext(this.context?.entity_id)}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -102,13 +87,6 @@ export class HuiLightEffectCardFeatureEditor
     );
     fireEvent(this, "config-changed", { config });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) =>
-    this._localize(
-      `ui.panel.lovelace.editor.features.types.light-effect.${schema.name}`
-    );
 }
 
 declare global {

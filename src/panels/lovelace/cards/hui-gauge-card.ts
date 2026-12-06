@@ -1,4 +1,4 @@
-import type { HassConfig, HassEntity } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -70,7 +70,7 @@ class HuiGaugeCard extends LitElement implements LovelaceCard {
   ): GaugeCardConfig {
     const includeDomains = ["counter", "input_number", "number", "sensor"];
     const maxEntities = 1;
-    const entityFilter = (stateObj: HassEntity): boolean =>
+    const entityFilter = (stateObj: HassEntityState): boolean =>
       !isNaN(Number(stateObj.state));
 
     const foundEntities = findEntities(
@@ -91,7 +91,7 @@ class HuiGaugeCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState;
 
   @state()
   @consumeEntityRegistryEntry({ entityIdPath: ["_config", "entity"] })

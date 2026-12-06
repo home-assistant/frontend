@@ -1,5 +1,5 @@
 import { endOfDay, startOfDay } from "date-fns";
-import type { HassConfig, HassEntities } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
@@ -94,7 +94,7 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
 
   @state()
   @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntities, string>({
+  @transform<HassEntityStates, string>({
     transformer: function (this: HuiHomeSummaryCard, states) {
       return this._computeSummaryState(states);
     },
@@ -168,7 +168,7 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
       summary === "energy" && !energyData
   );
 
-  private _computeSummaryState(states: HassEntities | undefined): string {
+  private _computeSummaryState(states: HassEntityStates | undefined): string {
     if (!this._config || !states || !this._registries || !this._i18n) {
       return "";
     }
@@ -206,8 +206,8 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
           .filter(Boolean);
 
         const sensorsValues = areaSensors
-          .map((entityId) => parseFloat(states[entityId!]?.state) || NaN)
-          .filter((value) => !isNaN(value));
+          .map((entityId) => parseFloat(states[entityId!]?.state))
+          .filter((value) => Number.isFinite(value));
 
         if (sensorsValues.length === 0) {
           return "";

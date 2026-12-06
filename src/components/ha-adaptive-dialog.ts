@@ -129,6 +129,14 @@ export class HaAdaptiveDialog extends LitElement {
   @property({ type: Boolean, reflect: true, attribute: "flexcontent" })
   public flexContent = false;
 
+  /**
+   * As a bottom sheet, the content reaches the sides and the bottom of the
+   * screen, under a notch, a status bar or the home indicator there, and
+   * keeps clear of them itself.
+   */
+  @property({ type: Boolean, reflect: true, attribute: "edge-to-edge" })
+  public edgeToEdge = false;
+
   @provide({ context: adaptiveDialogModeContext })
   @state()
   public mode: DialogSheetMode = "dialog";
@@ -273,6 +281,13 @@ export class HaAdaptiveDialog extends LitElement {
             --dialog-content-padding,
             0 var(--ha-space-6) var(--ha-space-6) var(--ha-space-6)
           );
+        }
+        :host([edge-to-edge]) ha-bottom-sheet {
+          --ha-bottom-sheet-padding: 0;
+        }
+        :host([edge-to-edge]) ha-dialog-header {
+          padding-left: var(--safe-area-inset-left);
+          padding-right: var(--safe-area-inset-right);
         }
       `,
     ];

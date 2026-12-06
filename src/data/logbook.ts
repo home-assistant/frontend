@@ -1,4 +1,7 @@
-import type { HassEntity, UnsubscribeFunc } from "home-assistant-js-websocket";
+import type {
+  HassEntityState,
+  UnsubscribeFunc,
+} from "home-assistant-js-websocket";
 import { DOMAINS_WITH_DYNAMIC_PICTURE } from "../common/const";
 import type { TimestampStateDomain } from "../common/const";
 import { computeDomain } from "../common/entity/compute_domain";
@@ -187,9 +190,9 @@ export const subscribeLogbook = (
 };
 
 export const createHistoricState = (
-  currentStateObj: HassEntity,
+  currentStateObj: HassEntityState,
   state?: string
-): HassEntity =>
+): HassEntityState =>
   ({
     entity_id: currentStateObj.entity_id,
     state: state,
@@ -215,7 +218,7 @@ export const createHistoricState = (
         ? undefined
         : currentStateObj.attributes.entity_picture,
     },
-  }) as unknown as HassEntity;
+  }) as unknown as HassEntityState;
 
 // Localize a backend trigger `source` phrase (e.g. "state of sensor.x") by
 // translating the leading phrase while keeping the entity id. The automation
@@ -325,7 +328,7 @@ export const localizeStateMessage = (
   localize: LocalizeFunc,
   formatters: LogbookStateFormatters,
   state: string,
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   domain: string,
   entry?: LogbookEntry
 ): string => {

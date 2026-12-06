@@ -1,8 +1,7 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { html, LitElement, nothing } from "lit";
 import { property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
-import { consume } from "../../../../common/decorators/consume";
 import {
   consumeEntityState,
   consumeLocalize,
@@ -10,17 +9,14 @@ import {
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
-import type {
-  HaFormSchema,
-  SchemaUnion,
-} from "../../../../components/ha-form/types";
-import { formattersContext } from "../../../../data/context";
-import type { HomeAssistantFormatters } from "../../../../types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
+import { UNAVAILABLE, UNKNOWN } from "../../../../data/entity/entity";
 import type {
   LovelaceCardFeatureConfig,
   LovelaceCardFeatureContext,
 } from "../../card-features/types";
 import type { LovelaceCardFeatureEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 
 export interface EntityModesCardFeatureEditorDescriptor<
   TConfig extends LovelaceCardFeatureConfig,
@@ -29,21 +25,13 @@ export interface EntityModesCardFeatureEditorDescriptor<
   featureType: TConfig["type"];
   /** Used for `ui.panel.lovelace.editor.features.types.<id>.*` label keys. */
   i18nFeatureId: string;
-  /**
-   * Optional override for style list keys only (defaults to `i18nFeatureId`).
-   * climate-hvac-modes intentionally uses climate-preset-modes for style_list.
-   */
-  styleListI18nFeatureId?: string;
   /** Config key for the reorderable multiselect (for example `fan_modes`). */
   modeField: keyof TConfig & string;
   defaultStyle: "dropdown" | "icons";
-  /** Modes shown in the multiselect and used when enabling customize without a prior selection. */
-  getAvailableModesOrdered: (stateObj: HassEntity | undefined) => string[];
-  getModeLabel: (
-    formatters: HomeAssistantFormatters,
-    stateObj: HassEntity | undefined,
-    mode: string
-  ) => string;
+  /** Attribute holding the current mode, or undefined when the mode is the state of the entity. */
+  stateAttribute?: string;
+  /** Modes used when enabling customize without a prior selection. */
+  getAvailableModesOrdered: (stateObj: HassEntityState | undefined) => string[];
 }
 
 type EntityModesFormData<TConfig extends LovelaceCardFeatureConfig> =
@@ -70,11 +58,7 @@ export abstract class HuiEntityModesCardFeatureEditorBase<
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: HassEntity;
-
-  @state()
-  @consume({ context: formattersContext, subscribe: true })
-  private _formatters!: HomeAssistantFormatters;
+  private _stateObj?: HassEntityState;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
@@ -87,27 +71,21 @@ export abstract class HuiEntityModesCardFeatureEditorBase<
     this._config = config as TConfig;
   }
 
+  private _formContext = memoizeOne((entityId: string | undefined) => ({
+    filter_entity: entityId,
+  }));
+
   private _schema = memoizeOne(
-    (
-      localize: LocalizeFunc,
-      formatters: HomeAssistantFormatters,
-      stateObj: HassEntity | undefined
-    ) => {
-      const d = this.descriptor;
-      const styleListId = d.styleListI18nFeatureId ?? d.i18nFeatureId;
-      return [
+    (modeField: string, stateAttribute: string | undefined) =>
+      [
         {
           name: "style",
           selector: {
             select: {
               multiple: false,
               mode: "list",
-              options: ["dropdown", "icons"].map((mode) => ({
-                value: mode,
-                label: localize(
-                  `ui.panel.lovelace.editor.features.types.${styleListId}.style_list.${mode}`
-                ),
-              })),
+              translation_key: "style",
+              options: ["dropdown", "icons"],
             },
           },
         },
@@ -118,21 +96,26 @@ export abstract class HuiEntityModesCardFeatureEditorBase<
           },
         },
         {
-          name: d.modeField,
+          name: modeField,
           visible: { field: "customize_modes", value: true },
           selector: {
-            select: {
-              reorder: true,
+            state: {
+              attribute: stateAttribute,
               multiple: true,
-              options: d.getAvailableModesOrdered(stateObj).map((mode) => ({
-                value: mode,
-                label: d.getModeLabel(formatters, stateObj, mode),
-              })),
+              reorder: true,
+              hide_states: [UNAVAILABLE, UNKNOWN],
             },
           },
         },
-      ] as const satisfies readonly HaFormSchema[];
-    }
+      ] as const satisfies readonly HaFormSchema[]
+  );
+
+  private _translations = memoizeOne(
+    (localize: LocalizeFunc, featureId: string) =>
+      editorTranslations(
+        localize,
+        `ui.panel.lovelace.editor.features.types.${featureId}`
+      )
   );
 
   protected render() {
@@ -140,7 +123,8 @@ export abstract class HuiEntityModesCardFeatureEditorBase<
       return nothing;
     }
 
-    const { modeField, defaultStyle } = this.descriptor;
+    const { modeField, defaultStyle, i18nFeatureId, stateAttribute } =
+      this.descriptor;
 
     const data: EntityModesFormData<TConfig> = {
       style: defaultStyle,
@@ -148,17 +132,18 @@ export abstract class HuiEntityModesCardFeatureEditorBase<
       customize_modes: this._config[modeField as keyof TConfig] !== undefined,
     };
 
-    const schema = this._schema(
-      this._localize,
-      this._formatters,
-      this._stateObj
-    );
+    const schema = this._schema(modeField, stateAttribute);
+
+    const translations = this._translations(this._localize, i18nFeatureId);
 
     return html`
       <ha-form
         .data=${data}
         .schema=${schema}
-        .computeLabel=${this._computeLabelCallback}
+        .context=${this._formContext(this.context?.entity_id)}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -184,21 +169,4 @@ export abstract class HuiEntityModesCardFeatureEditorBase<
 
     fireEvent(this, "config-changed", { config: cfg });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    const id = this.descriptor.i18nFeatureId;
-    const { modeField } = this.descriptor;
-    if (
-      schema.name === "style" ||
-      schema.name === "customize_modes" ||
-      schema.name === modeField
-    ) {
-      return this._localize(
-        `ui.panel.lovelace.editor.features.types.${id}.${schema.name}`
-      );
-    }
-    return "";
-  };
 }

@@ -421,6 +421,34 @@ describe("renderMarkdown", () => {
     );
   });
 
+  describe("mermaid", () => {
+    // The element reads its source back as text, so raw HTML in the source
+    // must stay text and the source must come back exactly as written
+    it("turns a mermaid block into a diagram with its source as text", async () => {
+      const source = 'flowchart LR\n  A["<b onclick=alert(1)>&amp;</b>"] --> B';
+
+      const content = parse(
+        await render(`\`\`\`mermaid title\n${source}\n\`\`\``)
+      );
+
+      const diagram = content.querySelector("ha-mermaid-diagram");
+
+      expect(diagram?.getAttributeNames()).toEqual([]);
+      expect(diagram?.children).toHaveLength(0);
+      expect(diagram?.textContent).toBe(source);
+      expect(content.querySelector("pre")).toBeNull();
+    });
+
+    it("leaves other code blocks alone", async () => {
+      const content = parse(await render("```js\nconst a = 1;\n```"));
+
+      expect(content.querySelector("ha-mermaid-diagram")).toBeNull();
+      expect(content.querySelector("pre code")?.textContent).toBe(
+        "const a = 1;\n"
+      );
+    });
+  });
+
   describe("data URLs", () => {
     const renderLink = async (
       content: string,

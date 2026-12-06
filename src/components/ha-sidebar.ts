@@ -6,7 +6,7 @@ import {
   mdiMenuOpen,
 } from "@mdi/js";
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
-import type { PropertyValues } from "lit";
+import type { PropertyDeclaration, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
@@ -28,8 +28,7 @@ import {
 import type { PersistentNotification } from "../data/persistent_notification";
 import { subscribeNotifications } from "../data/persistent_notification";
 import { subscribeRepairsIssueRegistry } from "../data/repairs";
-import type { UpdateEntity } from "../data/update";
-import { updateCanInstall } from "../data/update";
+import { countInstallableUpdates } from "../data/update";
 import { showEditSidebarDialog } from "../dialogs/sidebar/show-dialog-edit-sidebar";
 import { ScrollableFadeMixin } from "../mixins/scrollable-fade-mixin";
 import { SubscribeMixin } from "../mixins/subscribe-mixin";
@@ -223,8 +222,34 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
     ];
   }
 
+  public connectedCallback() {
+    super.connectedCallback();
+    if (this.hass) {
+      this._calculateCounts();
+    }
+  }
+
   public disconnectedCallback() {
     super.disconnectedCallback();
+    this._calculateCounts.cancel();
+  }
+
+  public override requestUpdate(
+    name?: PropertyKey,
+    oldValue?: unknown,
+    options?: PropertyDeclaration
+  ) {
+    if (name === "hass" && this.hass && this.isConnected) {
+      const oldHass = oldValue as HomeAssistant | undefined;
+      if (
+        !oldHass ||
+        this.hass.states !== oldHass.states ||
+        this.hass.entities !== oldHass.entities
+      ) {
+        this._calculateCounts();
+      }
+    }
+    super.requestUpdate(name, oldValue, options);
   }
 
   protected render() {
@@ -306,7 +331,6 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
       hass.user !== oldHass.user ||
       hass.localize !== oldHass.localize ||
       hass.locale !== oldHass.locale ||
-      hass.states !== oldHass.states ||
       hass.userData !== oldHass.userData ||
       hass.systemData !== oldHass.systemData ||
       hass.connected !== oldHass.connected
@@ -348,24 +372,16 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
     ) {
       this._subscribePersistentNotifications();
     }
-
-    this._calculateCounts();
   }
 
   private _calculateCounts = throttle(() => {
-    let updateCount = 0;
-
-    for (const entityId of Object.keys(this.hass.states)) {
-      if (
-        entityId.startsWith("update.") &&
-        !this.hass.entities[entityId]?.hidden &&
-        updateCanInstall(this.hass.states[entityId] as UpdateEntity)
-      ) {
-        updateCount++;
-      }
+    if (!this.hass?.states) {
+      return;
     }
-
-    this._updatesCount = updateCount;
+    this._updatesCount = countInstallableUpdates(
+      this.hass.states,
+      this.hass.entities
+    );
   }, 5000);
 
   private _renderHeader() {

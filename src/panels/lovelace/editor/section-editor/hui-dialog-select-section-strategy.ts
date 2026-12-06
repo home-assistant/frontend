@@ -1,15 +1,22 @@
+import type { HassConfig } from "home-assistant-js-websocket";
+import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { isComponentLoaded } from "../../../../common/config/is_component_loaded";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-adaptive-dialog";
 import "../../../../components/ha-icon-button-arrow-prev";
 import "../../../../components/ha-ripple";
+import { configContext } from "../../../../data/context";
 import type { LovelaceStrategySectionConfig } from "../../../../data/lovelace/config/section";
 import { CUSTOM_TYPE_PREFIX } from "../../../../data/lovelace_custom_cards";
 import { getCustomStrategiesForType } from "../../../../data/lovelace_custom_strategies";
 import type { HassDialog } from "../../../../dialogs/make-dialog-manager";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistant, HomeAssistantConfig } from "../../../../types";
 import "../../sections/hui-section";
 import { getLovelaceStrategy } from "../../strategies/get-strategy";
 import type { LovelaceSectionStrategy } from "../../strategies/types";
@@ -20,13 +27,13 @@ import { showEditSectionDialog } from "./show-edit-section-dialog";
 
 interface BuiltInSectionStrategy {
   type: "common-controls" | "device" | "entities";
-  isAvailable?: (hass: HomeAssistant) => boolean;
+  isAvailable?: (config: HassConfig) => boolean;
 }
 
 const BUILT_IN_SECTION_STRATEGIES: BuiltInSectionStrategy[] = [
   {
     type: "common-controls",
-    isAvailable: (hass) => isComponentLoaded(hass.config, "usage_prediction"),
+    isAvailable: (config) => isComponentLoaded(config, "usage_prediction"),
   },
   {
     type: "device",
@@ -56,11 +63,26 @@ export class HuiDialogSelectSectionStrategy
   @state() private _previews: Record<string, LovelaceStrategySectionConfig> =
     {};
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig>({
+    transformer: (value) => value?.config,
+  })
+  private _config?: HassConfig;
+
   public showDialog(params: CreateSectionDialogParams): void {
     this._params = params;
     this._open = true;
     this._previews = {};
-    this._loadPreviews(params);
+  }
+
+  protected willUpdate(changedProps: PropertyValues): void {
+    super.willUpdate(changedProps);
+    if (changedProps.has("_params") && this._params) {
+      this._loadPreviews(this._params);
+    }
   }
 
   public closeDialog(): boolean {
@@ -76,17 +98,19 @@ export class HuiDialogSelectSectionStrategy
 
   private _availableBuiltInTypes() {
     return BUILT_IN_SECTION_STRATEGIES.filter(
-      (strategy) => strategy.isAvailable?.(this.hass) ?? true
+      (strategy) =>
+        !strategy.isAvailable ||
+        (!!this._config && strategy.isAvailable(this._config))
     ).map((strategy) => strategy.type);
   }
 
   private _builtInOptions(): StrategyOption[] {
     return this._availableBuiltInTypes().map((type) => ({
       type,
-      name: this.hass.localize(
+      name: this._localize(
         `ui.panel.lovelace.editor.section_strategy.${type}.name`
       ),
-      description: this.hass.localize(
+      description: this._localize(
         `ui.panel.lovelace.editor.section_strategy.${type}.description`
       ),
     }));
@@ -141,7 +165,7 @@ export class HuiDialogSelectSectionStrategy
         .open=${this._open}
         width="large"
         @closed=${this._dialogClosed}
-        header-title=${this.hass.localize(
+        header-title=${this._localize(
           "ui.panel.lovelace.editor.select_section_strategy.header"
         )}
       >
@@ -153,7 +177,7 @@ export class HuiDialogSelectSectionStrategy
           customOptions.length
             ? html`
                 <h3>
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.lovelace.editor.select_section_strategy.built_in"
                   )}
                 </h3>
@@ -167,7 +191,7 @@ export class HuiDialogSelectSectionStrategy
           customOptions.length
             ? html`
                 <h3>
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.lovelace.editor.select_section_strategy.custom"
                   )}
                 </h3>

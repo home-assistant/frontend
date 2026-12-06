@@ -4,6 +4,7 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { ifDefined } from "lit/directives/if-defined";
+import { keyed } from "lit/directives/keyed";
 import hash from "object-hash";
 import { consume } from "../../../common/decorators/consume";
 import { transform } from "../../../common/decorators/transform";
@@ -196,11 +197,18 @@ export class HuiMarkdownCard extends LitElement implements LovelaceCard {
               </div>`
             : nothing
         }
-        <ha-markdown
-          cache
-          breaks
-          .content=${this._templateResult?.result}
-        ></ha-markdown>
+        ${
+          // Diagrams take their colours from the card's theme when they're
+          // drawn, so build the markdown again when the theme changes
+          keyed(
+            this._config.theme,
+            html`<ha-markdown
+              cache
+              breaks
+              .content=${this._templateResult?.result}
+            ></ha-markdown>`
+          )
+        }
       </ha-card>
     `;
   }

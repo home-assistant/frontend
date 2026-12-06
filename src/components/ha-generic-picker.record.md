@@ -1,0 +1,124 @@
+---
+component: Generic picker
+element: ha-generic-picker
+code:
+  - src/components/ha-generic-picker.ts
+figma: "[open]"
+related: []
+lifecycle: built
+status:
+  requirements: stub
+  design: stub
+  implementation: stub
+  usage: stub
+editors: []
+---
+
+# Generic picker
+
+## 1. Requirements
+
+### Purpose
+
+`[open]`
+
+### Scope
+
+`[review]`
+
+Built on `LitElement` with `PickerMixin`. A field that opens a searchable list in a popover, or in a bottom sheet on small screens. Other pickers are built on it.
+
+### Out of scope
+
+`[open]`
+
+### Anatomy
+
+`[review]`
+
+1. **top label**: optional label above the field.
+2. **field**: an `ha-picker-field`, or an add button when it has an add label and no value. Can be replaced through a slot.
+3. **skeleton**: an `ha-skeleton` over the field while items load.
+4. **load error**: an `ha-alert` with a retry button in place of the field.
+5. **popover**: a Web Awesome popover with an `ha-picker-combo-box`.
+6. **bottom sheet**: an `ha-bottom-sheet` with the combo box, on small screens.
+7. **helper text**: an `ha-input-helper-text` with the error and the helper.
+
+### Statements
+
+**Function**
+
+`[open]`
+
+**Variants** `[review]`
+
+- `variant.1` Field (default) or add button.
+- `variant.2` Label in the field (default) or above it.
+- `variant.3` The popover placement can be set. Default: below.
+
+**States** `[review]`
+
+- `state.1` Disabled: doesn't open.
+- `state.2` Loading: a skeleton covers the field, the field is inert and the picker doesn't open. The skeleton fades out when loading ends.
+- `state.3` Load error: an error with a retry button covers the field.
+- `state.4` Invalid: the error message shows above the helper text.
+- `state.5` Unknown value: a value that isn't in the list is flagged, unless custom values are allowed or the unknown state is turned off.
+- `state.6` Opened: the field shows its opened style.
+
+**Behaviour** `[review]`
+
+- `behaviour.1` Clicking the field opens the list. On a small screen it opens a bottom sheet, otherwise a popover as wide as the field.
+- `behaviour.2` Picking an item closes the list. The new value is sent after it has closed.
+- `behaviour.3` Clearing the field sends an empty value.
+- `behaviour.4` Focus moves to the combo box when the list has opened. In the iOS app, the app is asked to focus it.
+- `behaviour.5` Filtering doesn't make the popover smaller than it opened.
+- `behaviour.6` Escape is kept from reaching parent elements while the list is open.
+
+**Content** `[review]`
+
+- `content.1` The loading label includes the picker's label when it has one, and is localised.
+
+**Accessibility** `[review]`
+
+- `accessibility.1` The popover and the bottom sheet have the dialog role, are modal and take the picker's label as name.
+- `accessibility.2` The popover traps focus. The host delegates focus.
+- `accessibility.3` While loading, the skeleton has the progressbar role and a localised name.
+- `accessibility.4` Mismatch: without a label, the dialog name falls back to the English text "Select option".
+
+**Integration** `[review]`
+
+- `integration.1` Floor, label and icon pickers, among others, are built on it.
+- `integration.2` Talks to the iOS companion app to focus the search field.
+
+### Ruled out
+
+`[open]`
+
+## 2. Design
+
+`[open]`
+
+## 3. Implementation
+
+`[review]`
+
+- A `LitElement` with `PickerMixin`. Uses the Web Awesome popover from `@home-assistant/webawesome`, `ha-bottom-sheet` and `ha-picker-combo-box`.
+- Theme-facing custom properties are public API.
+
+## 4. Usage
+
+`[open]`
+
+## 5. Decision log
+
+| Date          | Decision                                                               | Reason                                                                          | By           |
+| ------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ------------ |
+| before record | The item getter must be memoised by the caller                         | To prevent lags                                                                 | code comment |
+| before record | The skeleton stays rendered once loading starts and is hidden with CSS | So it can fade out over the field                                               | code comment |
+| before record | The field keeps its place under the skeleton                           | So nothing moves and the two cross-fade when loading ends                       | code comment |
+| before record | The new value is sent after the list has closed                        | To avoid flicker                                                                | code comment |
+| before record | The combo box is rendered as the list opens, not once it is shown      | The list sets the size of the popover                                           | code comment |
+| before record | The popover keeps the height it opened with                            | Filtering must not shrink it                                                    | code comment |
+| before record | The load error shares the field's grid cell                            | So a wrapping error grows the picker instead of covering what follows           | code comment |
+| before record | The unknown state can be turned off                                    | For a value that isn't in the list but that the value renderer shows on its own | code comment |
+| before record | The popover uses the radius of a dropdown menu                         | It is a menu surface, not a dialog                                              | code comment |

@@ -4,7 +4,7 @@ import "@home-assistant/webawesome/dist/components/tree/tree";
 import type { WaSelectionChangeEvent } from "@home-assistant/webawesome/dist/events/selection-change";
 import type { ContextType } from "@lit/context";
 import { mdiAccountMultiple, mdiTextureBox } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import {
   css,
   html,
@@ -992,7 +992,7 @@ export default class HaAutomationAddFromTarget extends LitElement {
           label += ` (${this._i18n.localize("ui.panel.config.automation.editor.entity_hidden")})`;
         }
 
-        return [entityId, label, stateObj] as [string, string, HassEntity];
+        return [entityId, label, stateObj] as [string, string, HassEntityState];
       })
       .sort(([, labelA], [, labelB]) =>
         stringCompare(labelA, labelB, this._i18n.locale.language)
@@ -1067,7 +1067,7 @@ export default class HaAutomationAddFromTarget extends LitElement {
     `;
 
   private _renderEntityIcon =
-    (stateObj: HassEntity) => (slot: string | undefined) =>
+    (stateObj: HassEntityState) => (slot: string | undefined) =>
       stateObj.attributes.entity_picture ||
       stateObj.attributes.entity_picture_local
         ? html`<state-badge

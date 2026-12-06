@@ -1,7 +1,7 @@
-import type { HassEntityBase } from "home-assistant-js-websocket";
+import type { HassEntityStateBase } from "home-assistant-js-websocket";
 import type { HomeAssistantApi } from "../types";
 
-export const stateToIsoDateString = (entityState: HassEntityBase) =>
+export const stateToIsoDateString = (entityState: HassEntityStateBase) =>
   `${entityState}T00:00:00`;
 
 export const setDateValue = (

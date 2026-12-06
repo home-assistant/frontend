@@ -9,8 +9,8 @@ import {
   mdiWaterPercent,
 } from "@mdi/js";
 import type {
-  HassEntityAttributeBase,
-  HassEntityBase,
+  HassEntityStateAttributeBase,
+  HassEntityStateBase,
 } from "home-assistant-js-websocket";
 
 export const HVAC_MODES = [
@@ -37,8 +37,8 @@ export type HvacAction =
   | "off"
   | "preheating";
 
-export type ClimateEntity = HassEntityBase & {
-  attributes: HassEntityAttributeBase & {
+export type ClimateEntity = HassEntityStateBase & {
+  attributes: HassEntityStateAttributeBase & {
     hvac_modes: HvacMode[];
     hvac_action?: HvacAction;
     current_temperature?: number;

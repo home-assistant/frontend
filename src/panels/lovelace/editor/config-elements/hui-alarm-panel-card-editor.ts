@@ -1,5 +1,5 @@
 import type { ContextType } from "@lit/context";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
@@ -13,7 +13,7 @@ import { fireEvent } from "../../../../common/dom/fire_event";
 import { supportsFeature } from "../../../../common/entity/supports-feature";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
-import type { SchemaUnion } from "../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import { ALARM_MODES } from "../../../../data/alarm_control_panel";
 import { statesContext } from "../../../../data/context";
 import {
@@ -26,6 +26,7 @@ import type {
   AlarmPanelCardConfigState,
 } from "../../cards/types";
 import type { LovelaceCardEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
 import { entityNameStruct } from "../structs/entity-name-struct";
 
@@ -50,7 +51,7 @@ export class HuiAlarmPanelCardEditor
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState;
 
   @state()
   @consumeLocalize()
@@ -66,8 +67,7 @@ export class HuiAlarmPanelCardEditor
 
   private _schema = memoizeOne(
     (
-      localize: LocalizeFunc,
-      stateObj: HassEntity | undefined,
+      stateObj: HassEntityState | undefined,
       config_states: AlarmPanelCardConfigState[]
     ) =>
       [
@@ -90,9 +90,9 @@ export class HuiAlarmPanelCardEditor
             select: {
               multiple: true,
               mode: "list",
+              translation_key: "states",
               options: states.map((s) => ({
                 value: s,
-                label: localize(`ui.card.alarm_control_panel.${s}`),
                 disabled:
                   !config_states.includes(s) &&
                   (!stateObj ||
@@ -104,7 +104,11 @@ export class HuiAlarmPanelCardEditor
             },
           },
         },
-      ] as const
+      ] as const satisfies readonly HaFormSchema[]
+  );
+
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(localize, "ui.panel.lovelace.editor.card.alarm-panel")
   );
 
   protected render() {
@@ -118,11 +122,15 @@ export class HuiAlarmPanelCardEditor
     );
     const config = { states: defaultFilteredStates, ...this._config };
 
+    const translations = this._translations(this._localize);
+
     return html`
       <ha-form
         .data=${config}
-        .schema=${this._schema(this._localize, this._stateObj, config.states)}
-        .computeLabel=${this._computeLabelCallback}
+        .schema=${this._schema(this._stateObj, config.states)}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -150,28 +158,6 @@ export class HuiAlarmPanelCardEditor
 
     fireEvent(this, "config-changed", { config: newConfig });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    switch (schema.name) {
-      case "entity":
-        return this._localize("ui.panel.lovelace.editor.card.generic.entity");
-      case "name":
-        return this._localize("ui.panel.lovelace.editor.card.generic.name");
-      case "theme":
-        return `${this._localize(
-          "ui.panel.lovelace.editor.card.generic.theme"
-        )} (${this._localize(
-          "ui.panel.lovelace.editor.card.config.optional"
-        )})`;
-      default:
-        // "states"
-        return this._localize(
-          "ui.panel.lovelace.editor.card.alarm-panel.available_states"
-        );
-    }
-  };
 }
 
 declare global {
