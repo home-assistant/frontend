@@ -92,6 +92,7 @@ Built on `LitElement`. The base list with roving-tabindex keyboard navigation fo
 `[review]`
 
 - A `LitElement` that tracks registered rows and binds keys with `tinykeys`. Subclasses change the host role and the render.
+- It sets the tab order through each row's `setRovingTabIndex()`. Enter and Space are handled when they come from a row or from an inner control marked `ha-list-item-control`. Repeated Enter and Space from such a control are cancelled, so a held key doesn't click it again.
 - Theme-facing custom properties are public API.
 
 ## 4. Usage
