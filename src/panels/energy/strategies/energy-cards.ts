@@ -266,6 +266,12 @@ export const ENERGY_CARD_CATALOG: readonly EnergyCardCatalogEntry[] = [
     "ui.panel.energy.cards.energy_devices_detail_graph_title",
     (p) => hasGasDevices(p)
   ),
+  entry(
+    "gas",
+    "gas-devices-graph",
+    "ui.panel.energy.cards.energy_devices_graph_title",
+    (p) => hasGasDevices(p)
+  ),
   entry("gas", "gas-sankey", "ui.panel.energy.cards.gas_sankey_title", (p) =>
     hasGasDevices(p)
   ),
@@ -282,6 +288,18 @@ export const ENERGY_CARD_CATALOG: readonly EnergyCardCatalogEntry[] = [
     "energy-sources-table",
     "ui.panel.energy.cards.energy_sources_table_title",
     (p) => hasWaterSource(p)
+  ),
+  entry(
+    "water",
+    "water-devices-detail-graph",
+    "ui.panel.energy.cards.energy_devices_detail_graph_title",
+    (p) => hasWaterDevices(p)
+  ),
+  entry(
+    "water",
+    "water-devices-graph",
+    "ui.panel.energy.cards.energy_devices_graph_title",
+    (p) => hasWaterDevices(p)
   ),
   entry(
     "water",
