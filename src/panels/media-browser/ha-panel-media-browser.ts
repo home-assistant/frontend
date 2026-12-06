@@ -1,8 +1,11 @@
 import {
   mdiAlphaABoxOutline,
+  mdiDelete,
   mdiDotsVertical,
+  mdiFolderEdit,
   mdiGrid,
   mdiListBoxOutline,
+  mdiPlus,
 } from "@mdi/js";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
@@ -11,10 +14,13 @@ import { storage } from "../../common/decorators/storage";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
 import { fireEvent } from "../../common/dom/fire_event";
 import { navigate } from "../../common/navigate";
+import { afterNextRender } from "../../common/util/render-status";
+import "../../components/ha-button";
 import "../../components/ha-dropdown";
 import "../../components/ha-dropdown-item";
 import "../../components/ha-icon-button";
 import "../../components/ha-icon-button-arrow-prev";
+import "../../components/ha-svg-icon";
 import "../../components/ha-top-app-bar-fixed";
 import "../../components/media-player/ha-media-manage-button";
 import "../../components/media-player/ha-media-player-browse";
@@ -26,6 +32,8 @@ import {
   getEntityIdFromCameraMediaSource,
   isCameraMediaSource,
 } from "../../data/camera";
+import { deleteConfigEntry, getConfigEntry } from "../../data/config_entries";
+import { getConfigFlowHandlers } from "../../data/config_flow";
 import type {
   MediaPickedEvent,
   MediaPlayerItem,
@@ -34,13 +42,21 @@ import type {
 import { BROWSER_PLAYER, mediaPlayerPlayMedia } from "../../data/media-player";
 import type { ResolvedMediaSource } from "../../data/media_source";
 import { resolveMediaSource } from "../../data/media_source";
-import { showAlertDialog } from "../../dialogs/generic/show-dialog-box";
+import { showConfigFlowDialog } from "../../dialogs/config-flow/show-dialog-config-flow";
+import { showOptionsFlowDialog } from "../../dialogs/config-flow/show-dialog-options-flow";
+import {
+  showAlertDialog,
+  showConfirmationDialog,
+} from "../../dialogs/generic/show-dialog-box";
 import { haStyle } from "../../resources/styles";
 import type { HomeAssistant, Route } from "../../types";
 import "./ha-bar-media-player";
 import type { BarMediaPlayer } from "./ha-bar-media-player";
 import { showWebBrowserPlayMediaDialog } from "./show-media-player-dialog";
 import type { HaDropdownSelectEvent } from "../../components/ha-dropdown";
+
+const COLLECTION_IMAGE_DOMAIN = "collection_image";
+const COLLECTIONS_MEDIA_SOURCE = `media-source://${COLLECTION_IMAGE_DOMAIN}`;
 
 const createMediaPanelUrl = (entityId: string, items: MediaPlayerItemId[]) => {
   let path = `/media-browser/${entityId}`;
@@ -61,6 +77,10 @@ class PanelMediaBrowser extends LitElement {
   @property({ attribute: false }) public route!: Route;
 
   @state() _currentItem?: MediaPlayerItem;
+
+  @state() private _loadingCollection = false;
+
+  @state() private _collectionCreationAvailable?: boolean;
 
   @state()
   @storage({
@@ -89,7 +109,33 @@ class PanelMediaBrowser extends LitElement {
 
   @query("ha-bar-media-player") private _player!: BarMediaPlayer;
 
+  private get _collectionEntryId(): string | undefined {
+    const id = this._currentItem?.media_content_id;
+    if (id?.startsWith(`${COLLECTIONS_MEDIA_SOURCE}/`)) {
+      return id.slice(COLLECTIONS_MEDIA_SOURCE.length + 1) || undefined;
+    }
+    return undefined;
+  }
+
+  private get _isBrowserRootWithoutCollections(): boolean {
+    return (
+      this._entityId === BROWSER_PLAYER &&
+      this._navigateIds.length === 1 &&
+      !!this._currentItem &&
+      !this._currentItem.children?.some(
+        (item) => item.media_content_id === COLLECTIONS_MEDIA_SOURCE
+      )
+    );
+  }
+
   protected render(): TemplateResult {
+    const isAdmin = this.hass.user?.is_admin;
+    const isCollection = isAdmin && this._collectionEntryId;
+    const canCreateCollection =
+      isAdmin &&
+      (this._currentItem?.media_content_id === COLLECTIONS_MEDIA_SOURCE ||
+        (this._isBrowserRootWithoutCollections &&
+          this._collectionCreationAvailable));
     return html`
       <ha-top-app-bar-fixed .narrow=${this.narrow}>
         ${
@@ -116,6 +162,40 @@ class PanelMediaBrowser extends LitElement {
           .currentItem=${this._currentItem}
           @media-refresh=${this._refreshMedia}
         ></ha-media-manage-button>
+        ${
+          canCreateCollection
+            ? html`
+                <ha-button
+                  slot="actionItems"
+                  appearance="filled"
+                  size="s"
+                  @click=${this._createCollection}
+                >
+                  <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
+                  ${this.hass.localize("ui.panel.media-browser.collection.create")}
+                </ha-button>
+              `
+            : nothing
+        }
+        ${
+          isCollection
+            ? html`
+                <ha-button
+                  slot="actionItems"
+                  appearance="filled"
+                  size="s"
+                  .loading=${this._loadingCollection}
+                  @click=${this._manageCollection}
+                >
+                  <ha-svg-icon
+                    slot="start"
+                    .path=${mdiFolderEdit}
+                  ></ha-svg-icon>
+                  ${this.hass.localize("ui.components.media-browser.file_management.manage")}
+                </ha-button>
+              `
+            : nothing
+        }
         <ha-dropdown slot="actionItems" @wa-select=${this._handleMenuAction}>
           <ha-icon-button
             slot="trigger"
@@ -149,6 +229,16 @@ class PanelMediaBrowser extends LitElement {
             ${this.hass.localize("ui.components.media-browser.list")}
             <ha-svg-icon slot="icon" .path=${mdiListBoxOutline}></ha-svg-icon>
           </ha-dropdown-item>
+          ${
+            isCollection
+              ? html`
+                  <ha-dropdown-item value="delete-collection" variant="danger">
+                    ${this.hass.localize("ui.panel.media-browser.collection.delete")}
+                    <ha-svg-icon slot="icon" .path=${mdiDelete}></ha-svg-icon>
+                  </ha-dropdown-item>
+                `
+              : nothing
+          }
         </ha-dropdown>
         <ha-media-player-browse
           .entityId=${this._entityId}
@@ -170,8 +260,102 @@ class PanelMediaBrowser extends LitElement {
   private _handleMenuAction(ev: HaDropdownSelectEvent) {
     const value = ev.detail.item.value;
 
-    if (["auto", "grid", "list"].includes(value)) {
+    if (value === "delete-collection") {
+      this._deleteCollection();
+    } else if (["auto", "grid", "list"].includes(value)) {
       this._preferredLayout = value as MediaPlayerLayoutType;
+    }
+  }
+
+  private _createCollection() {
+    showConfigFlowDialog(this, {
+      startFlowHandler: COLLECTION_IMAGE_DOMAIN,
+      dialogClosedCallback: ({ flowFinished }) => {
+        if (flowFinished) {
+          this._refreshMedia();
+        }
+      },
+    });
+  }
+
+  private async _manageCollection() {
+    const entryId = this._collectionEntryId;
+    if (!entryId || this._loadingCollection) {
+      return;
+    }
+    this._loadingCollection = true;
+    try {
+      const { config_entry } = await getConfigEntry(this.hass.callWS, entryId);
+      if (this.isConnected && this._collectionEntryId === entryId) {
+        showOptionsFlowDialog(this, config_entry, {
+          dialogClosedCallback: ({ flowFinished }) => {
+            if (flowFinished) {
+              this._refreshMedia();
+            }
+          },
+        });
+      }
+    } catch {
+      showAlertDialog(this, {
+        text: this.hass.localize(
+          "ui.panel.media-browser.collection.open_failed"
+        ),
+      });
+    } finally {
+      this._loadingCollection = false;
+    }
+  }
+
+  private async _deleteCollection() {
+    const entryId = this._collectionEntryId;
+    const item = this._currentItem;
+    if (
+      !entryId ||
+      !item ||
+      !(await showConfirmationDialog(this, {
+        title: this.hass.localize(
+          "ui.panel.media-browser.collection.delete_confirm_title"
+        ),
+        text: this.hass.localize(
+          "ui.panel.media-browser.collection.delete_confirm_text",
+          { name: item.title }
+        ),
+        confirmText: this.hass.localize("ui.common.delete"),
+        destructive: true,
+      }))
+    ) {
+      return;
+    }
+    try {
+      await deleteConfigEntry(this.hass, entryId);
+      if (this._collectionEntryId === entryId) {
+        const collectionsUrl = createMediaPanelUrl(
+          this._entityId,
+          this._navigateIds.slice(0, -1)
+        );
+        if (await navigate(collectionsUrl, { replace: true })) {
+          // The browser can reuse the cached parent when navigating up.
+          afterNextRender(() => {
+            if (
+              this.isConnected &&
+              this._navigateIds[this._navigateIds.length - 1]
+                ?.media_content_id === COLLECTIONS_MEDIA_SOURCE
+            ) {
+              this._refreshMedia();
+            }
+          });
+        }
+      } else if (
+        this._currentItem?.media_content_id === COLLECTIONS_MEDIA_SOURCE
+      ) {
+        this._refreshMedia();
+      }
+    } catch {
+      showAlertDialog(this, {
+        text: this.hass.localize(
+          "ui.panel.media-browser.collection.delete_failed"
+        ),
+      });
     }
   }
 
@@ -250,6 +434,23 @@ class PanelMediaBrowser extends LitElement {
   private _mediaBrowsed(ev: { detail: HASSDomEvents["media-browsed"] }) {
     if (ev.detail.ids === this._navigateIds) {
       this._currentItem = ev.detail.current;
+      if (
+        this.hass.user?.is_admin &&
+        this._isBrowserRootWithoutCollections &&
+        this._collectionCreationAvailable === undefined
+      ) {
+        this._collectionCreationAvailable = false;
+        getConfigFlowHandlers(this.hass.callApi, "helper").then(
+          (handlers) => {
+            this._collectionCreationAvailable = handlers.includes(
+              COLLECTION_IMAGE_DOMAIN
+            );
+          },
+          () => {
+            this._collectionCreationAvailable = undefined;
+          }
+        );
+      }
       return;
     }
 
