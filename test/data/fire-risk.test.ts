@@ -9,6 +9,7 @@ import {
   getFireRiskLocation,
   isFireRiskAvailable,
   getFireWeatherIndex,
+  isFireRiskEntity,
 } from "../../src/data/fire-risk";
 
 const createEntity = (
@@ -194,5 +195,118 @@ describe("getFireWeatherIndex", () => {
 
   it("handles a missing entity", () => {
     expect(getFireWeatherIndex(undefined)).toBeUndefined();
+  });
+});
+
+describe("isFireRiskEntity", () => {
+  const validOptions = [
+    "very_low",
+    "low",
+    "moderate",
+    "high",
+    "very_high",
+    "extreme",
+  ];
+
+  const validAttributes = {
+    device_class: "enum",
+    options: validOptions,
+  };
+
+  it("accepts a valid fire risk sensor", () => {
+    expect(isFireRiskEntity(createEntity("high", validAttributes))).toBe(true);
+  });
+
+  it("accepts an unavailable fire risk sensor", () => {
+    expect(isFireRiskEntity(createEntity("unavailable", validAttributes))).toBe(
+      true
+    );
+  });
+
+  it("accepts an unknown fire risk sensor", () => {
+    expect(isFireRiskEntity(createEntity("unknown", validAttributes))).toBe(
+      true
+    );
+  });
+
+  it("accepts risk options in a different order", () => {
+    expect(
+      isFireRiskEntity(
+        createEntity("high", {
+          ...validAttributes,
+          options: [...validOptions].reverse(),
+        })
+      )
+    ).toBe(true);
+  });
+
+  it("rejects entities outside the sensor domain", () => {
+    const entity = {
+      ...createEntity("high", validAttributes),
+      entity_id: "input_select.fire_risk",
+    };
+
+    expect(isFireRiskEntity(entity)).toBe(false);
+  });
+
+  it("rejects sensors with another device class", () => {
+    expect(
+      isFireRiskEntity(
+        createEntity("high", {
+          ...validAttributes,
+          device_class: "temperature",
+        })
+      )
+    ).toBe(false);
+  });
+
+  it("rejects sensors without options", () => {
+    expect(
+      isFireRiskEntity(createEntity("high", { device_class: "enum" }))
+    ).toBe(false);
+  });
+
+  it("rejects sensors with missing risk options", () => {
+    expect(
+      isFireRiskEntity(
+        createEntity("high", {
+          ...validAttributes,
+          options: validOptions.slice(0, -1),
+        })
+      )
+    ).toBe(false);
+  });
+
+  it("rejects sensors with additional risk options", () => {
+    expect(
+      isFireRiskEntity(
+        createEntity("high", {
+          ...validAttributes,
+          options: [...validOptions, "invalid"],
+        })
+      )
+    ).toBe(false);
+  });
+
+  it("rejects sensors with duplicate risk options", () => {
+    expect(
+      isFireRiskEntity(
+        createEntity("high", {
+          ...validAttributes,
+          options: [...validOptions.slice(0, -1), "high"],
+        })
+      )
+    ).toBe(false);
+  });
+
+  it("rejects sensors with invalid risk options", () => {
+    expect(
+      isFireRiskEntity(
+        createEntity("high", {
+          ...validAttributes,
+          options: [...validOptions.slice(0, -1), "invalid"],
+        })
+      )
+    ).toBe(false);
   });
 });

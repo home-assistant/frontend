@@ -12197,6 +12197,24 @@
                 }
               }
             },
+            "fire-risk": {
+              "name": "Fire risk",
+              "description": "Display fire risk information on a map.",
+              "risk_level": "Risk level",
+              "fire_weather_index": "Fire Weather Index",
+              "unavailable": "Unavailable",
+              "unknown": "Unknown",
+              "data_unavailable": "Fire risk data unavailable",
+              "location_unavailable": "Location unavailable",
+              "risk_levels": {
+                "very_low": "Very low",
+                "low": "Low",
+                "moderate": "Moderate",
+                "high": "High",
+                "very_high": "Very high",
+                "extreme": "Extreme"
+              }
+            },
             "map": {
               "name": "Map",
               "geo_location_sources": "Geolocation sources",

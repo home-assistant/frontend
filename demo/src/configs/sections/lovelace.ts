@@ -26,6 +26,21 @@ export const demoLovelaceSections: DemoConfig["lovelace"] = (localize) => ({
         },
       ],
       sections: [
+        {
+          type: "grid",
+          cards: [
+            {
+              type: "heading",
+              heading: "Fire Risk",
+              icon: "mdi:fire",
+            },
+            {
+              type: "fire-risk",
+              entity: "sensor.smhi_fire_risk",
+              title: "Fire risk",
+            },
+          ],
+        },
         ...(isFrontpageEmbed
           ? []
           : [

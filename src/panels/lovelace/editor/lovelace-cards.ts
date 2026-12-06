@@ -66,6 +66,10 @@ export const coreCards: Card[] = [
     showElement: true,
   },
   {
+    type: "fire-risk",
+    showElement: true,
+  },
+  {
     type: "markdown",
     showElement: true,
   },

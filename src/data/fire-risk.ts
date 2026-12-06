@@ -10,6 +10,7 @@ export interface FireRiskEntityAttributes extends HassEntityStateAttributeBase {
   latitude?: number;
   longitude?: number;
   fire_weather_index?: number | null;
+  options?: string[];
 }
 
 export interface FireRiskEntity extends HassEntityStateBase {
@@ -83,3 +84,13 @@ export const getFireWeatherIndex = (
 
   return index;
 };
+
+// sensor filtering
+export const isFireRiskEntity = (entity: FireRiskEntity): boolean =>
+  entity.entity_id.startsWith("sensor.") &&
+  entity.attributes.device_class === "enum" &&
+  Array.isArray(entity.attributes.options) &&
+  entity.attributes.options.length === Object.keys(FIRE_RISK_COLORS).length &&
+  new Set(entity.attributes.options).size ===
+    Object.keys(FIRE_RISK_COLORS).length &&
+  entity.attributes.options.every(isFireRiskLevel);

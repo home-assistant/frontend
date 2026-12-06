@@ -1,10 +1,22 @@
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { styleMap } from "lit/directives/style-map";
+import { findEntities } from "../common/find-entities";
+import {
+  getFireRiskColor,
+  getFireRiskLocation,
+  getFireWeatherIndex,
+  isFireRiskAvailable,
+  isFireRiskLevel,
+  isFireRiskEntity,
+} from "../../../data/fire-risk";
+import { formatNumber } from "../../../common/number/format_number";
 import "../../../components/ha-card";
 import "../../../components/map/ha-map";
 import type { HomeAssistant } from "../../../types";
 import type { LovelaceCard } from "../types";
 import type { FireRiskCardConfig } from "./types";
+import type { FireRiskEntity } from "../../../data/fire-risk";
 
 @customElement("hui-fire-risk-card")
 export class HuiFireRiskCard extends LitElement implements LovelaceCard {
@@ -13,6 +25,31 @@ export class HuiFireRiskCard extends LitElement implements LovelaceCard {
 
   @state()
   private _config?: FireRiskCardConfig;
+
+  public static async getConfigElement() {
+    await import("../editor/config-elements/hui-fire-risk-card-editor");
+
+    return document.createElement("hui-fire-risk-card-editor");
+  }
+  public static getStubConfig(
+    hass: HomeAssistant,
+    entities: string[],
+    entitiesFallback: string[]
+  ): FireRiskCardConfig {
+    const foundEntities = findEntities(
+      hass,
+      1,
+      entities,
+      entitiesFallback,
+      ["sensor"],
+      isFireRiskEntity
+    );
+
+    return {
+      type: "fire-risk",
+      entity: foundEntities[0] || "",
+    };
+  }
 
   public setConfig(config: FireRiskCardConfig): void {
     if (!config.entity) {
@@ -30,44 +67,72 @@ export class HuiFireRiskCard extends LitElement implements LovelaceCard {
     if (!this._config || !this.hass) {
       return nothing;
     }
+    const entity: FireRiskEntity | undefined =
+      this.hass.states[this._config.entity];
 
-    const entity = this.hass.states[this._config.entity];
+    const location = getFireRiskLocation(entity);
+    const available = isFireRiskAvailable(entity);
+    const riskColor = getFireRiskColor(entity?.state);
+    const fireWeatherIndex = getFireWeatherIndex(entity);
+    const translationPrefix = "ui.panel.lovelace.editor.card.fire-risk";
 
-    const latitude = entity?.attributes.latitude;
-    const longitude = entity?.attributes.longitude;
+    const riskLevel = entity?.state;
 
-    const hasLocation =
-      typeof latitude === "number" &&
-      typeof longitude === "number" &&
-      Number.isFinite(latitude) &&
-      Number.isFinite(longitude);
+    let riskLabel = "Unavailable";
+
+    if (riskLevel === "unknown") {
+      riskLabel = "Unknown";
+    } else if (available && isFireRiskLevel(riskLevel)) {
+      riskLabel =
+        riskLevel.charAt(0).toUpperCase() +
+        riskLevel.slice(1).replace(/_/g, " ");
+    }
+
+    const showMap =
+      location !== undefined && available && isFireRiskLevel(riskLevel);
 
     return html`
       <ha-card .header=${this._config.title ?? "Fire risk"}>
         <div class="risk-information">
           <div class="risk-item">
             <span class="label">Risk level</span>
-            <span class="value"> ${entity?.state ?? "Unavailable"} </span>
+            <span class="value" style=${styleMap({ color: riskColor })}>
+              ${riskLabel}
+            </span>
           </div>
 
           <div class="risk-item">
-            <span class="label">Fire Weather Index</span>
+            <span class="label">
+              ${this.hass.localize(`${translationPrefix}.fire_weather_index`)}
+            </span>
             <span class="value">
-              ${entity?.attributes.fire_weather_index ?? "Unavailable"}
+              ${
+                fireWeatherIndex !== undefined
+                  ? formatNumber(fireWeatherIndex, this.hass.locale)
+                  : this.hass.localize(`${translationPrefix}.unavailable`)
+              }
             </span>
           </div>
         </div>
 
         ${
-          hasLocation
+          showMap
             ? html`
                 <ha-map
+                  style=${styleMap({
+                    "--ha-marker-color": riskColor,
+                    "--ha-marker-background": riskColor,
+                  })}
                   .entities=${[
                     {
                       entity_id: this._config.entity,
-                      color: "red",
-                      label_mode: "attribute",
-                      attribute: "fire_weather_index",
+                      color: riskColor,
+                      label_mode:
+                        fireWeatherIndex !== undefined ? "attribute" : "name",
+                      attribute:
+                        fireWeatherIndex !== undefined
+                          ? "fire_weather_index"
+                          : undefined,
                     },
                   ]}
                   .zoom=${14}
@@ -75,7 +140,15 @@ export class HuiFireRiskCard extends LitElement implements LovelaceCard {
                   .fitZones=${false}
                 ></ha-map>
               `
-            : html` <div class="card-content">Location unavailable</div> `
+            : html`
+                <div class="card-content">
+                  ${
+                    !available || !isFireRiskLevel(riskLevel)
+                      ? "Fire risk data unavailable"
+                      : "Location unavailable"
+                  }
+                </div>
+              `
         }
       </ha-card>
     `;
@@ -114,8 +187,11 @@ export class HuiFireRiskCard extends LitElement implements LovelaceCard {
     ha-map {
       display: block;
       height: 300px;
-      --ha-marker-color: #ef4444;
-      --ha-marker-background: #ef4444;
+    }
+    .card-content {
+      padding: 16px;
+      color: var(--secondary-text-color);
+      text-align: center;
     }
   `;
 }
