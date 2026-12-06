@@ -230,6 +230,7 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
     if (!entityId) {
       return;
     }
+    // Don't show the previous entity's entry while the new one loads.
     if (this._entry?.entity_id !== entityId) {
       this._entry = undefined;
     }
@@ -243,6 +244,7 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
       failed = err?.code !== "not_found";
       entry = failed ? undefined : null;
     }
+    // Ignore a late response for an entity that is no longer shown.
     if (this._entityId === entityId) {
       this._entry = entry;
       this._entryLoadFailed = failed;
@@ -556,7 +558,7 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
       favoritesContext.stateObj
     );
 
-    if (!favoritesHandler) {
+    if (!favoritesHandler?.getResetOptions) {
       return;
     }
 
@@ -582,7 +584,10 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
         options: favoritesHandler.getResetOptions(favoritesContext.stateObj),
       }
     );
-    this._entry = result.entity_entry;
+    // The dialog may have switched entity during the confirmation or request.
+    if (result.entity_entry.entity_id === this._entityId) {
+      this._entry = result.entity_entry;
+    }
   }
 
   private async _copyFavorites() {
@@ -891,16 +896,22 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
                                         : favoritesLabels?.editMode
                                     }
                                   </ha-dropdown-item>
-                                  <ha-dropdown-item
-                                    value="reset_favorites"
-                                    .disabled=${resetFavoritesDisabled}
-                                  >
-                                    <ha-svg-icon
-                                      slot="icon"
-                                      .path=${mdiBackupRestore}
-                                    ></ha-svg-icon>
-                                    ${favoritesLabels?.reset}
-                                  </ha-dropdown-item>
+                                  ${
+                                    favoritesHandler?.getResetOptions
+                                      ? html`
+                                          <ha-dropdown-item
+                                            value="reset_favorites"
+                                            .disabled=${resetFavoritesDisabled}
+                                          >
+                                            <ha-svg-icon
+                                              slot="icon"
+                                              .path=${mdiBackupRestore}
+                                            ></ha-svg-icon>
+                                            ${favoritesLabels?.reset}
+                                          </ha-dropdown-item>
+                                        `
+                                      : nothing
+                                  }
                                   <ha-dropdown-item
                                     value="copy_favorites"
                                     .disabled=${copyFavoritesDisabled}
@@ -1199,7 +1210,13 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
     }
   }
 
-  private _entryUpdated(ev: CustomEvent<ExtEntityRegistryEntry>) {
+  private _entryUpdated(
+    ev: HASSDomEvent<HASSDomEvents["entity-entry-updated"]>
+  ) {
+    // A late save response can bubble from the subtree of a previous entity.
+    if (ev.detail.entity_id !== this._entityId) {
+      return;
+    }
     this._entry = ev.detail;
   }
 
