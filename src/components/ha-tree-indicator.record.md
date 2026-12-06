@@ -78,7 +78,7 @@ A `LitElement` that draws a dashed tree connector for a nested list row.
 
 `[review]`
 
-A `LitElement` that renders an inline SVG. No custom properties of its own.
+A `LitElement` that renders an SVG with `display: block`, so it fills the host without overflowing it. No custom properties of its own.
 
 ## 4. Usage
 
