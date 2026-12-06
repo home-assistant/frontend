@@ -1581,12 +1581,13 @@ ${rejected
   };
 
   private _copyEntityIdsSelected = async () => {
+    const count = this._selected.length;
     await copyToClipboard(this._selected.join("\n"));
 
     showToast(this, {
       message: this.hass.localize(
         "ui.panel.config.entities.picker.copy_entity_ids_selected.toast",
-        { count: this._selected.length }
+        { count }
       ),
     });
   };
