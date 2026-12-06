@@ -1581,7 +1581,7 @@ ${rejected
   };
 
   private _copyEntityIdsSelected = async () => {
-    await copyToClipboard(this._selected.join("\n"), this);
+    await copyToClipboard(this._selected.join("\n"));
 
     showToast(this, {
       message: this.hass.localize(
