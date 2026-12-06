@@ -54,6 +54,7 @@ Extends `ha-list-item-base`. See its record. Only the differences from the paren
 
 - `state.1` Interactive by default.
 - `state.2` Disabled: the button is disabled, or the link loses its address and is marked `aria-disabled`. The ripple is off.
+- `state.3` `[open]` Expanded or collapsed: a row that shows or hides rows below it sets `aria-expanded` on the host. The row itself looks the same; the parent shows the state, for example with a chevron in the end slot. Mismatch: the host has the `listitem` role, which doesn't support `aria-expanded`, so screen readers may not announce the state while the host has focus.
 
 **Behaviour** `[review]`
 
