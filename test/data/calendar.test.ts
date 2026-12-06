@@ -1,5 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { AlternateDate } from "../../src/data/calendar";
 import {
+  alternateDateRange,
+  calendarDateKey,
+  formatAlternateDate,
   getCalendarColors,
   normalizeSubscriptionEventData,
 } from "../../src/data/calendar";
@@ -67,5 +71,92 @@ describe("normalizeSubscriptionEventData", () => {
       { entity_id: "calendar.home", backgroundColor: "rgba(0, 0, 0, 0.1)" }
     );
     expect(event?.contrastColor).toBe("");
+  });
+});
+
+describe("calendarDateKey", () => {
+  it("uses the calendar time zone, not the browser's", () => {
+    expect(
+      calendarDateKey(new Date("2026-02-17T22:00:00Z"), "Asia/Beirut")
+    ).toBe("2026-02-18");
+    expect(calendarDateKey(new Date("2026-02-17T22:00:00Z"), "UTC")).toBe(
+      "2026-02-17"
+    );
+  });
+
+  it("keeps midnight on its own day across a DST change", () => {
+    expect(
+      calendarDateKey(new Date("2026-03-08T05:00:00Z"), "America/New_York")
+    ).toBe("2026-03-08");
+    expect(
+      calendarDateKey(new Date("2026-03-09T04:00:00Z"), "America/New_York")
+    ).toBe("2026-03-09");
+  });
+});
+
+describe("calendarDateKey without en-CA locale data", () => {
+  // The Intl polyfill can lack en-CA and fall back to another locale's format
+  const fallBackTo = (locale: string) => {
+    const realDateTimeFormat = Intl.DateTimeFormat;
+    return vi.spyOn(Intl, "DateTimeFormat").mockImplementation(function (
+      _locales,
+      options
+    ) {
+      return new realDateTimeFormat(locale, options);
+    } as typeof Intl.DateTimeFormat);
+  };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("keeps the YYYY-MM-DD order", () => {
+    fallBackTo("en-US");
+    expect(
+      calendarDateKey(new Date("2026-02-18T12:00:00Z"), "Europe/Paris")
+    ).toBe("2026-02-18");
+  });
+
+  it("keeps Latin digits", () => {
+    fallBackTo("ar-EG");
+    expect(
+      calendarDateKey(new Date("2026-02-18T12:00:00Z"), "Asia/Dubai")
+    ).toBe("2026-02-18");
+  });
+});
+
+describe("alternateDateRange", () => {
+  it("covers every visible day of a six-week month grid", () => {
+    expect(
+      alternateDateRange(
+        new Date("2026-01-31T22:00:00Z"),
+        new Date("2026-03-14T22:00:00Z"),
+        "Asia/Beirut"
+      )
+    ).toEqual({ start: "2026-02-01", end: "2026-03-14" });
+  });
+});
+
+describe("formatAlternateDate", () => {
+  const ramadan9: AlternateDate = {
+    calendar_id: "hijri",
+    year: 1447,
+    month: 9,
+    day: 1,
+    month_code: "M09",
+    month_name: "Ramadan",
+    text: "1 Ramadan 1447 AH",
+  };
+
+  it("formats day and month numbers", () => {
+    expect(formatAlternateDate(ramadan9, "d/m", "en")).toBe("(1/9)");
+  });
+
+  it("formats day and month name", () => {
+    expect(formatAlternateDate(ramadan9, "d_month", "en")).toBe("(1 Ramadan)");
+  });
+
+  it("uses the digits of the locale", () => {
+    expect(formatAlternateDate(ramadan9, "d/m", "ar-EG")).toBe("(١/٩)");
   });
 });
