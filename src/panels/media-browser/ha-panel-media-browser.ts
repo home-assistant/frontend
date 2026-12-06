@@ -7,6 +7,7 @@ import {
   mdiListBoxOutline,
   mdiPlus,
 } from "@mdi/js";
+import type { UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
@@ -32,7 +33,11 @@ import {
   getEntityIdFromCameraMediaSource,
   isCameraMediaSource,
 } from "../../data/camera";
-import { deleteConfigEntry, getConfigEntry } from "../../data/config_entries";
+import {
+  deleteConfigEntry,
+  getConfigEntry,
+  subscribeConfigEntries,
+} from "../../data/config_entries";
 import { getConfigFlowHandlers } from "../../data/config_flow";
 import type {
   MediaPickedEvent,
@@ -82,6 +87,8 @@ class PanelMediaBrowser extends LitElement {
 
   private _collectionRequestPending = false;
 
+  private _collectionUpdates?: Promise<UnsubscribeFunc>;
+
   @state() private _collectionCreationAvailable?: boolean;
 
   @state()
@@ -110,6 +117,15 @@ class PanelMediaBrowser extends LitElement {
   @query("ha-media-player-browse") private _browser!: HaMediaPlayerBrowse;
 
   @query("ha-bar-media-player") private _player!: BarMediaPlayer;
+
+  public disconnectedCallback() {
+    super.disconnectedCallback();
+    this._collectionUpdates?.then(
+      (unsubscribe) => unsubscribe(),
+      () => undefined
+    );
+    this._collectionUpdates = undefined;
+  }
 
   private get _collectionEntryId(): string | undefined {
     const id = this._currentItem?.media_content_id;
@@ -280,6 +296,35 @@ class PanelMediaBrowser extends LitElement {
     });
   }
 
+  private _subscribeCollectionReloads(): Promise<UnsubscribeFunc> {
+    const reloadingEntries = new Set<string>();
+    return subscribeConfigEntries(
+      this.hass,
+      (updates) => {
+        for (const { type, entry } of updates) {
+          if (entry.domain !== COLLECTION_IMAGE_DOMAIN) {
+            continue;
+          }
+          if (type === "removed" || entry.state === "failed_unload") {
+            reloadingEntries.delete(entry.entry_id);
+          } else if (entry.state === "unload_in_progress") {
+            reloadingEntries.add(entry.entry_id);
+          } else if (
+            entry.state === "loaded" &&
+            reloadingEntries.delete(entry.entry_id) &&
+            this.isConnected &&
+            this._navigateIds[this._navigateIds.length - 1]
+              ?.media_content_id ===
+              `${COLLECTIONS_MEDIA_SOURCE}/${entry.entry_id}`
+          ) {
+            this._refreshMedia();
+          }
+        }
+      },
+      { type: ["helper"] }
+    );
+  }
+
   private async _manageCollection() {
     const entryId = this._collectionEntryId;
     if (!entryId || this._collectionRequestPending) {
@@ -290,15 +335,19 @@ class PanelMediaBrowser extends LitElement {
       this._loadingCollection = true;
     }, 500);
     try {
-      const { config_entry } = await getConfigEntry(this.hass.callWS, entryId);
+      // A successful options flow can return before the entry reloads.
+      this._collectionUpdates ??= this._subscribeCollectionReloads().catch(
+        (err) => {
+          this._collectionUpdates = undefined;
+          throw err;
+        }
+      );
+      const [{ config_entry }] = await Promise.all([
+        getConfigEntry(this.hass.callWS, entryId),
+        this._collectionUpdates,
+      ]);
       if (this.isConnected && this._collectionEntryId === entryId) {
-        showOptionsFlowDialog(this, config_entry, {
-          dialogClosedCallback: ({ flowFinished }) => {
-            if (flowFinished) {
-              this._refreshMedia();
-            }
-          },
-        });
+        showOptionsFlowDialog(this, config_entry);
       }
     } catch {
       if (this.isConnected && this._collectionEntryId === entryId) {
