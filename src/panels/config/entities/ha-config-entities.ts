@@ -3,6 +3,7 @@ import {
   mdiAlertCircle,
   mdiCancel,
   mdiCheckCircle,
+  mdiContentCopy,
   mdiDelete,
   mdiDotsVertical,
   mdiEye,
@@ -52,6 +53,7 @@ import {
   entitiesFilterQueryString,
   entitiesLinkFromUrl,
 } from "../../../common/url/entities-query-params";
+import { copyToClipboard } from "../../../common/util/copy-clipboard";
 import {
   hasRejectedItems,
   rejectedItems,
@@ -1054,6 +1056,15 @@ export class HaConfigEntities extends LitElement {
               : nothing
           }
 
+          <ha-dropdown-item value="copy_entity_ids_selected">
+            <ha-svg-icon slot="icon" .path=${mdiContentCopy}></ha-svg-icon>
+            ${this.hass.localize(
+              "ui.panel.config.entities.picker.copy_entity_ids_selected.button"
+            )}
+          </ha-dropdown-item>
+
+          <wa-divider></wa-divider>
+
           <ha-dropdown-item value="restore_entity_id_selected">
             <ha-svg-icon slot="icon" .path=${mdiRestore}></ha-svg-icon>
             ${this.hass.localize(
@@ -1569,6 +1580,17 @@ ${rejected
     });
   };
 
+  private _copyEntityIdsSelected = async () => {
+    await copyToClipboard(this._selected.join("\n"), this);
+
+    showToast(this, {
+      message: this.hass.localize(
+        "ui.panel.config.entities.picker.copy_entity_ids_selected.toast",
+        { count: this._selected.length }
+      ),
+    });
+  };
+
   private _restoreEntityIdSelected = () => {
     regenerateEntityIds(this, this.hass, this._selected);
 
@@ -1739,6 +1761,9 @@ ${rejected
         return;
       case "hide_selected":
         this._hideSelected();
+        return;
+      case "copy_entity_ids_selected":
+        this._copyEntityIdsSelected();
         return;
       case "restore_entity_id_selected":
         this._restoreEntityIdSelected();

@@ -8121,6 +8121,10 @@
               "button": "Stop exposing to voice assistant",
               "toast": "Stopped exposing {count} {count, plural,\n  one {entity}\n  other {entities}\n} to {assistants}"
             },
+            "copy_entity_ids_selected": {
+              "button": "Copy entity IDs of selected",
+              "toast": "Copied {count} entity {count, plural,\n  one {ID}\n  other {IDs}\n} to clipboard"
+            },
             "restore_entity_id_selected": {
               "button": "Recreate entity IDs of selected",
               "confirm_title": "Recreate entity IDs?",
