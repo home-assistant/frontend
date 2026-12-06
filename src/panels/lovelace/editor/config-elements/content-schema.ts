@@ -1,9 +1,10 @@
 import { mdiTextShort } from "@mdi/js";
 import type { HaFormSchema } from "../../../../components/ha-form/types";
+import type { StateContent } from "../../../../data/lovelace/state-content";
 
 export interface TileContentFormConfig {
   hide_state?: boolean;
-  state_content?: string | string[];
+  state_content?: StateContent;
   vertical?: boolean;
   content_layout?: string;
 }
@@ -103,6 +104,7 @@ export const tileContentSchema = (showTimeFormat: boolean) =>
         selector: {
           ui_state_content: {
             allow_context: true,
+            allow_entity: true,
           },
         },
         context: {

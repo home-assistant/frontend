@@ -697,11 +697,13 @@ export interface UiColorSelector {
   } | null;
 }
 
+/** Frontend-only Lovelace selector, not a Core selector definition. */
 export interface UiStateContentSelector {
   ui_state_content: {
     entity_id?: string;
     allow_name?: boolean;
     allow_context?: boolean;
+    allow_entity?: boolean;
   } | null;
 }
 

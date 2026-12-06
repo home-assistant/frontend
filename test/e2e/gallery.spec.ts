@@ -8,6 +8,9 @@
  *   pnpm test:e2e:gallery
  */
 import { test, expect } from "@playwright/test";
+import type {} from "../../gallery/src/components/demo-card";
+import type { HaStateContentPicker } from "../../src/components/entity/ha-entity-state-content-picker";
+import type { MockHomeAssistant } from "../../src/fake_data/provide_hass";
 import {
   expectNoPageErrors,
   QUICK_TIMEOUT,
@@ -77,6 +80,210 @@ test.describe("Component interactions", () => {
     const demo = await getGalleryDemo(page, "lovelace/tile-card");
 
     await expectGalleryDemoElement(demo, "hui-tile-card");
+  });
+
+  test("tile-card edits entity state content", async ({ page }) => {
+    const demo = await getGalleryDemo(page, "lovelace/tile-card");
+    const editor = demo.locator("hui-tile-card-editor");
+    await editor.getByRole("button", { name: "Content", exact: true }).click();
+    const picker = editor.locator("ha-entity-state-content-picker");
+    const values = () =>
+      picker.evaluate((element: HaStateContentPicker) => element.value);
+    const initial = ["state", { entity: "sensor.kitchen_light_power" }];
+    await expect(picker.locator("ha-assist-chip")).toHaveCount(1);
+    await picker.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(picker.locator("ha-picker-combo-box")).toHaveJSProperty(
+      "shown",
+      true
+    );
+    await page.getByRole("textbox").fill("unit_of_measurement");
+    await expect(
+      picker.getByRole("option", { name: /Custom attribute/ })
+    ).toBeVisible();
+    await page.getByRole("textbox").press("Enter");
+    await expect.poll(values).toEqual([...initial, "unit_of_measurement"]);
+    await picker
+      .locator("ha-input-chip")
+      .last()
+      .getByRole("button", { name: /Remove/ })
+      .click();
+    await expect.poll(values).toEqual(initial);
+    await picker.getByRole("button", { name: "Add", exact: true }).click();
+    await picker
+      .getByRole("option", { name: "Add entity", exact: true })
+      .click();
+    const dialog = demo.locator("dialog-form");
+    await dialog
+      .locator("ha-selector-entity")
+      .getByRole("button")
+      .first()
+      .click();
+    await page.getByRole("textbox").fill("climate.thermostat");
+    await dialog
+      .locator("ha-selector-entity")
+      .getByText("Thermostat", { exact: true })
+      .click();
+    await dialog
+      .locator("ha-selector-attribute")
+      .getByRole("button")
+      .first()
+      .click();
+    await expect(
+      dialog
+        .locator("ha-selector-attribute")
+        .getByRole("option", { name: /current.temperature/i })
+    ).toBeVisible();
+    await expect(
+      dialog.locator("ha-selector-attribute").getByRole("option", {
+        name: /friendly.name|hvac.modes|min.temp|max.temp/i,
+      })
+    ).toHaveCount(0);
+    await page.getByRole("textbox").fill("current_temperature");
+    await dialog
+      .locator("ha-selector-attribute")
+      .getByRole("option")
+      .first()
+      .click();
+    await dialog.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(dialog).toBeHidden();
+
+    await expect
+      .poll(values)
+      .toEqual([
+        ...initial,
+        { entity: "climate.thermostat", attribute: "current_temperature" },
+      ]);
+
+    await picker
+      .locator("ha-input-chip")
+      .last()
+      .getByRole("button", {
+        name: "Thermostat · Current temperature",
+        exact: true,
+      })
+      .click();
+    await dialog
+      .locator("ha-selector-attribute")
+      .getByRole("button", { name: "Clear", exact: true })
+      .click();
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect
+      .poll(values)
+      .toEqual([...initial, { entity: "climate.thermostat" }]);
+
+    await picker
+      .locator("ha-input-chip")
+      .last()
+      .getByRole("button", { name: /Remove/ })
+      .click();
+    await expect.poll(values).toEqual(initial);
+  });
+
+  test("tile-card updates when only secondary content changes", async ({
+    page,
+  }) => {
+    const demo = await getGalleryDemo(page, "lovelace/tile-card");
+    const card = demo.locator("demo-card").filter({
+      has: page.getByRole("heading", {
+        name: /^House electricity: power and energy today/,
+      }),
+    });
+    const content = card.locator('span[slot="secondary"]');
+    await expect(content).toContainText("8.6");
+    await card.evaluate((element: HTMLElementTagNameMap["demo-card"]) => {
+      const state = element.hass.states["sensor.house_energy_today"];
+      // Only the source entity changes; the primary power state is untouched.
+      const mock = element.hass as MockHomeAssistant;
+      mock.updateStates({ [state.entity_id]: { ...state, state: "12.5" } });
+    });
+    await expect(content).toContainText("12.5");
+    await expect(content).toContainText("1,250");
+    await expect(content).toContainText("kWh");
+  });
+
+  test("tile-card keeps secondary name attributes separate from its name", async ({
+    page,
+  }) => {
+    const demo = await getGalleryDemo(page, "lovelace/tile-card");
+    const preview = demo.locator(".editor demo-card");
+    await preview.evaluate((element: HTMLElementTagNameMap["demo-card"]) => {
+      const mock = element.hass as MockHomeAssistant;
+      const source = mock.states["sensor.house_energy_today"];
+      mock.updateStates({
+        [source.entity_id]: {
+          ...source,
+          attributes: { ...source.attributes, name: "Energy meter" },
+        },
+      });
+    });
+    await demo.locator("hui-tile-card-editor").evaluate((editor) => {
+      editor.dispatchEvent(
+        new CustomEvent("config-changed", {
+          bubbles: true,
+          composed: true,
+          detail: {
+            config: {
+              type: "tile",
+              entity: "sensor.house_power",
+              name: "House electricity override",
+              state_content: [
+                { entity: "sensor.house_energy_today", attribute: "name" },
+              ],
+            },
+          },
+        })
+      );
+    });
+    await expect(preview.locator('span[slot="secondary"]')).toHaveText(
+      "Energy meter"
+    );
+  });
+
+  test("tile-card treats explicitly selected attributes as attributes", async ({
+    page,
+  }) => {
+    const demo = await getGalleryDemo(page, "lovelace/tile-card");
+    const preview = demo.locator(".editor demo-card");
+    await preview.evaluate((element: HTMLElementTagNameMap["demo-card"]) => {
+      const mock = element.hass as MockHomeAssistant;
+      const source = mock.states["sensor.house_energy_today"];
+      mock.updateStates({
+        [source.entity_id]: {
+          ...source,
+          attributes: {
+            ...source.attributes,
+            state: "Meter state attribute",
+            name: "Energy meter",
+            "entity-id": "Meter ID attribute",
+          },
+        },
+      });
+    });
+    await demo.locator("hui-tile-card-editor").evaluate((editor) => {
+      editor.dispatchEvent(
+        new CustomEvent("config-changed", {
+          bubbles: true,
+          composed: true,
+          detail: {
+            config: {
+              type: "tile",
+              entity: "sensor.house_energy_today",
+              name: "House electricity override",
+              state_content: [
+                "state",
+                { entity: "sensor.house_energy_today", attribute: "state" },
+                { entity: "sensor.house_energy_today", attribute: "name" },
+                { entity: "sensor.house_energy_today", attribute: "entity-id" },
+              ],
+            },
+          },
+        })
+      );
+    });
+    await expect(preview.locator('span[slot="secondary"]')).toHaveText(
+      "8.6 kWh · Meter state attribute · Energy meter · Meter ID attribute"
+    );
   });
 
   test("more-info light renders controls", async ({ page }) => {

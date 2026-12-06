@@ -1,6 +1,12 @@
 import type { PropertyValues, TemplateResult } from "lit";
-import { html, LitElement } from "lit";
-import { customElement, query } from "lit/decorators";
+import { css, html, LitElement, nothing } from "lit";
+import { customElement, query, state } from "lit/decorators";
+import type { HASSDomEvent } from "../../../../src/common/dom/fire_event";
+import type { ShowDialogParams } from "../../../../src/dialogs/make-dialog-manager";
+import { showDialog } from "../../../../src/dialogs/make-dialog-manager";
+import type { HomeAssistant } from "../../../../src/types";
+import "../../../../src/panels/lovelace/editor/config-elements/hui-tile-card-editor";
+import type { HuiTileCardEditor } from "../../../../src/panels/lovelace/editor/config-elements/hui-tile-card-editor";
 import type { DemoCardConfig } from "../../components/demo-card";
 import { CoverEntityFeature } from "../../../../src/data/cover";
 import { LightColorMode } from "../../../../src/data/light";
@@ -9,6 +15,7 @@ import { MediaPlayerEntityFeature } from "../../../../src/data/media-player";
 import { VacuumEntityFeature } from "../../../../src/data/vacuum";
 import { provideHass } from "../../../../src/fake_data/provide_hass";
 import "../../components/demo-cards";
+import "../../components/demo-card";
 import { mockIcons } from "../../../../demo/src/stubs/icons";
 import { ClimateEntityFeature } from "../../../../src/data/climate";
 import { FanEntityFeature } from "../../../../src/data/fan";
@@ -18,6 +25,52 @@ import type {
 } from "../../../../src/panels/lovelace/cards/types";
 
 const ENTITIES = [
+  {
+    entity_id: "light.kitchen",
+    state: "on",
+    attributes: {
+      friendly_name: "Kitchen light",
+      supported_color_modes: [LightColorMode.ONOFF],
+      color_mode: LightColorMode.ONOFF,
+    },
+  },
+  {
+    entity_id: "sensor.kitchen_light_power",
+    state: "8.4",
+    attributes: {
+      friendly_name: "Kitchen light power",
+      device_class: "power",
+      unit_of_measurement: "W",
+    },
+  },
+  {
+    entity_id: "sensor.house_power",
+    state: "1250",
+    attributes: {
+      friendly_name: "House power",
+      device_class: "power",
+      unit_of_measurement: "W",
+    },
+  },
+  {
+    entity_id: "sensor.house_energy_today",
+    state: "8.6",
+    attributes: {
+      friendly_name: "House energy today",
+      device_class: "energy",
+      unit_of_measurement: "kWh",
+    },
+  },
+  {
+    entity_id: "climate.bedroom",
+    state: "off",
+    attributes: {
+      friendly_name: "Bedroom thermostat",
+      current_temperature: 24,
+      temperature: 22,
+      hvac_modes: ["heat", "off"],
+    },
+  },
   {
     entity_id: "switch.tv_outlet",
     state: "on",
@@ -248,6 +301,42 @@ const ENTITIES = [
 ];
 
 const CONFIGS = [
+  {
+    heading: "Light with power consumption",
+    config: {
+      type: "tile",
+      entity: "light.kitchen",
+      state_content: ["state", { entity: "sensor.kitchen_light_power" }],
+    },
+  },
+  {
+    heading: "House electricity: power and energy today",
+    config: {
+      type: "tile",
+      entity: "sensor.house_power",
+      name: "House electricity",
+      state_content: ["state", { entity: "sensor.house_energy_today" }],
+    },
+  },
+  {
+    heading: "Bedroom fan with room temperature",
+    config: {
+      type: "tile",
+      entity: "fan.four_speed_fan",
+      state_content: [
+        "state",
+        { entity: "climate.bedroom", attribute: "current_temperature" },
+      ],
+    },
+  },
+  {
+    heading: "Missing secondary entity",
+    config: {
+      type: "tile",
+      entity: "light.kitchen",
+      state_content: ["state", { entity: "sensor.missing" }],
+    },
+  },
   {
     heading: "Basic example",
     config: {
@@ -634,20 +723,103 @@ const CONFIGS = [
 
 @customElement("demo-lovelace-tile-card")
 class DemoTile extends LitElement {
-  @query("#demos") private _demoRoot!: HTMLElement;
+  @state() private hass?: HomeAssistant;
+
+  @state() private _editorConfig: TileCardConfig = {
+    type: "tile",
+    entity: "light.kitchen",
+    state_content: ["state", { entity: "sensor.kitchen_light_power" }],
+  };
+
+  @query("hui-tile-card-editor") private _editor?: HuiTileCardEditor;
+
+  public provideHass(el: HTMLElement) {
+    Object.assign(el, { hass: this.hass });
+  }
+
+  public connectedCallback() {
+    super.connectedCallback();
+    this.addEventListener("show-dialog", this._dialogManager);
+  }
+
+  public disconnectedCallback() {
+    super.disconnectedCallback();
+    this.removeEventListener("show-dialog", this._dialogManager);
+  }
+
+  private _dialogManager = (ev: HASSDomEvent<ShowDialogParams<unknown>>) => {
+    ev.stopPropagation();
+    const { dialogTag, dialogImport, dialogParams, parentElement, addHistory } =
+      ev.detail;
+    showDialog(
+      this,
+      dialogTag,
+      dialogParams,
+      dialogImport,
+      parentElement,
+      addHistory
+    );
+  };
+
+  private _configChanged(ev: HASSDomEvent<{ config: TileCardConfig }>) {
+    ev.stopPropagation();
+    this._editorConfig = ev.detail.config;
+  }
 
   protected render(): TemplateResult {
-    return html`<demo-cards id="demos" .configs=${CONFIGS}></demo-cards>`;
+    if (!this.hass) return html`${nothing}`;
+    return html`
+      <h2>State content editor</h2>
+      <div class="editor">
+        <hui-tile-card-editor
+          .hass=${this.hass}
+          @config-changed=${this._configChanged}
+        ></hui-tile-card-editor>
+        <demo-card
+          .hass=${this.hass}
+          .config=${{ heading: "Preview", config: this._editorConfig }}
+        ></demo-card>
+      </div>
+      <demo-cards .hass=${this.hass} .configs=${CONFIGS}></demo-cards>
+    `;
   }
 
   protected firstUpdated(changedProperties: PropertyValues<this>) {
     super.firstUpdated(changedProperties);
-    const hass = provideHass(this._demoRoot);
+    const hass = provideHass(this);
     hass.updateTranslations(null, "en");
     hass.updateTranslations("lovelace", "en");
+    hass
+      .addTranslations(
+        {
+          "component.light.entity_component._.state.on": "On",
+          "component.light.entity_component._.state.off": "Off",
+          "component.fan.entity_component._.state.on": "On",
+          "component.fan.entity_component._.state.off": "Off",
+        },
+        "en"
+      )
+      .then(() => hass.updateFormatFunctions());
     hass.addEntities(ENTITIES);
     mockIcons(hass);
   }
+
+  protected updated(changedProperties: PropertyValues) {
+    super.updated(changedProperties);
+    if (
+      changedProperties.has("hass") ||
+      changedProperties.has("_editorConfig")
+    ) {
+      this._editor?.setConfig(this._editorConfig);
+    }
+  }
+
+  static styles = css`
+    .editor {
+      max-inline-size: 600px;
+      margin-block-end: var(--ha-space-6);
+    }
+  `;
 }
 
 declare global {

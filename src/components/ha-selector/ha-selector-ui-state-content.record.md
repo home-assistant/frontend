@@ -55,6 +55,7 @@ Wraps `ha-entity-state-content-picker`.
 
 - `behaviour.1` The entity comes from the selector, else from the filter entity in the context.
 - `behaviour.2` The selector can allow the name and context options.
+- `behaviour.3` `[open]` The selector can allow choosing other entities and their attributes. This option is enabled by the tile card editor and defaults to off for other callers.
 
 **Content**
 

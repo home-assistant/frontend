@@ -6,6 +6,7 @@ import { classMap } from "lit/directives/class-map";
 import { ifDefined } from "lit/directives/if-defined";
 import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
+import { assert } from "superstruct";
 import { computeCssColor } from "../../../common/color/compute-color";
 import { hsv2rgb, rgb2hex, rgb2hsv } from "../../../common/color/convert-color";
 import { computeDomain } from "../../../common/entity/compute_domain";
@@ -18,6 +19,7 @@ import "../../../components/tile/ha-tile-container";
 import "../../../components/tile/ha-tile-icon";
 import "../../../components/tile/ha-tile-info";
 import { timerJustFinished } from "../../../data/timer";
+import { stateContentStruct } from "../../../data/lovelace/state-content";
 import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
 import "../../../state-display/state-display";
 import type { HomeAssistant } from "../../../types";
@@ -117,6 +119,10 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
   public setConfig(config: TileCardConfig): void {
     if (!config.entity) {
       throw new Error("Specify an entity");
+    }
+
+    if (config.state_content !== undefined) {
+      assert(config.state_content, stateContentStruct);
     }
 
     this._config = {
