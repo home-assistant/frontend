@@ -21,6 +21,7 @@ import "../../components/ha-svg-icon";
 import "../../components/ha-dialog";
 import {
   fetchFrontendUserData,
+  getLegacySidebarSetting,
   saveFrontendUserData,
 } from "../../data/frontend";
 import {
@@ -70,14 +71,14 @@ class DialogEditSidebar extends DirtyStateProviderMixin<SidebarState>()(
 
       // fallback to old localStorage values
       if (!this._order) {
-        const storedOrder = localStorage.getItem("sidebarPanelOrder");
+        const storedOrder = getLegacySidebarSetting("sidebarPanelOrder");
         this._migrateToUserData = !!storedOrder;
-        this._order = storedOrder ? JSON.parse(storedOrder) : [];
+        this._order = storedOrder ?? [];
       }
       if (!this._hidden) {
-        const storedHidden = localStorage.getItem("sidebarHiddenPanels");
+        const storedHidden = getLegacySidebarSetting("sidebarHiddenPanels");
         this._migrateToUserData = this._migrateToUserData || !!storedHidden;
-        this._hidden = storedHidden ? JSON.parse(storedHidden) : [];
+        this._hidden = storedHidden ?? [];
       }
       const order = this._order ?? [];
       this._initDirtyTracking(
