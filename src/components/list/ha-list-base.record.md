@@ -4,13 +4,14 @@ element: ha-list-base
 code:
   - src/components/list/ha-list-base.ts
 figma: "[open]"
-related: []
+related:
+  - src/components/item/ha-list-item-base.record.md
 lifecycle: built
 status:
-  requirements: stub
+  requirements: draft
   design: stub
   implementation: stub
-  usage: stub
+  usage: draft
 editors: []
 ---
 
@@ -20,7 +21,9 @@ editors: []
 
 ### Purpose
 
-`[open]`
+`[review]`
+
+A list shows a set of similar rows that people scan or open, like the devices in an area. Every row has the same structure, so the eye can run down the rows and find what it needs. This is the plain list container: the rows go inside it.
 
 ### Scope
 
@@ -36,7 +39,8 @@ Built on `LitElement`. The base list with roving-tabindex keyboard navigation fo
 
 `[review]`
 
-1. **base**: the scrollable column of rows.
+1. **list**: the container, the scrollable column of rows. It has no padding of its own.
+2. **row**: one item of the list, an `ha-list-item-*` row.
 
 ### Statements
 
@@ -65,6 +69,7 @@ Built on `LitElement`. The base list with roving-tabindex keyboard navigation fo
 - `behaviour.8` Rows register through events, so they can be nested at any depth and across shadow roots. They are sorted in document order.
 - `behaviour.9` With virtual focus, the list ignores keys, and the element that has focus moves the active row.
 - `behaviour.10` Key presses from text fields, from controls inside a row, while composing text, and held Enter or Space are ignored.
+- `behaviour.11` With virtual focus, the row the keyboard points at is scrolled into view.
 
 **Content**
 
@@ -96,15 +101,33 @@ Built on `LitElement`. The base list with roving-tabindex keyboard navigation fo
 
 ## 4. Usage
 
-`[open]`
+`[review]`
+
+**When to use**
+
+- A set of similar items that people scan or open.
+- Rows that only show information, like a value or a message.
+
+**Use something else**
+
+- A list people pick from: a selectable list (`src/components/list/ha-list-selectable.record.md`).
+- A list of places people go to: a navigation list (`src/components/list/ha-list-nav.record.md`).
+- Actions on one item: a dropdown (`src/components/ha-dropdown.record.md`).
+- Picking one option from a few that need explaining: a select box (`src/components/ha-select-box.record.md`).
+- Content that people show and hide: an expansion panel (`src/components/ha-expansion-panel.record.md`).
+
+**Guidelines**
+
+- Pick the container by what the list means, then the row by what it does.
 
 ## 5. Decision log
 
-| Date          | Decision                                                    | Reason                                                                                                                           | By           |
-| ------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| before record | Page up and down move 10 rows by default                    | The WAI-ARIA Authoring Practices suggest a manageable number, typically 10. Lists with a known viewport can use the visible page | code comment |
-| before record | Row updates are batched to once per task                    | So rows that change focusability together cause one update                                                                       | code comment |
-| before record | An active row that gets disabled is left                    | So the list keeps a tab stop                                                                                                     | code comment |
-| before record | A removed active row is only dropped after the current task | A moved row registers again in the same task, a removed row does not                                                             | code comment |
-| before record | Enter and Space from controls nested in a row are ignored   | So those controls handle their own keys                                                                                          | code comment |
-| before record | Held arrow, Home and End keys are not ignored               | So navigation repeats while the key is held                                                                                      | code comment |
+| Date          | Decision                                                    | Reason                                                                                                                           | By                |
+| ------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| before record | Page up and down move 10 rows by default                    | The WAI-ARIA Authoring Practices suggest a manageable number, typically 10. Lists with a known viewport can use the visible page | code comment      |
+| before record | Row updates are batched to once per task                    | So rows that change focusability together cause one update                                                                       | code comment      |
+| before record | An active row that gets disabled is left                    | So the list keeps a tab stop                                                                                                     | code comment      |
+| before record | A removed active row is only dropped after the current task | A moved row registers again in the same task, a removed row does not                                                             | code comment      |
+| before record | Enter and Space from controls nested in a row are ignored   | So those controls handle their own keys                                                                                          | code comment      |
+| before record | Held arrow, Home and End keys are not ignored               | So navigation repeats while the key is held                                                                                      | code comment      |
+| before record | Migrated from the contributors site                         | [List](https://contributors.home-assistant.io/design/components/list/), contributors site commit `270b5a8`                       | contributors site |
