@@ -260,11 +260,11 @@ importers:
         specifier: 5.5.2
         version: 5.5.2
       '@formatjs/intl-numberformat':
-        specifier: 10.1.2
-        version: 10.1.2
+        specifier: 10.2.0
+        version: 10.2.0
       '@formatjs/intl-pluralrules':
-        specifier: 7.1.2
-        version: 7.1.2
+        specifier: 7.2.0
+        version: 7.2.0
       '@formatjs/intl-relativetimeformat':
         specifier: 13.0.5
         version: 13.0.5
@@ -2040,11 +2040,11 @@ packages:
   '@formatjs/intl-localematcher@0.6.1':
     resolution: {integrity: sha512-ePEgLgVCqi2BBFnTMWPfIghu6FkbZnnBVhO2sSxvLfrdFw7wCHAHiDoM2h4NRgjbaY7+B7HgOLZGkK187pZTZg==}
 
-  '@formatjs/intl-numberformat@10.1.2':
-    resolution: {integrity: sha512-lBLFsZYJTTvh2oRs+vExpd4Yy+kVe4zPZRwlMohpMQihLLboXicIa2MgN68FwQYqQseeJTBkEWh6dyN1PR4zYA==}
+  '@formatjs/intl-numberformat@10.2.0':
+    resolution: {integrity: sha512-e75KSzUMx/qgBAdKbj/SHLK0qnWxRW91Ar2gagSuM7Yvi02FLjNKHwG1zRUSuvkE/jmvj5XjdyDVDAozjqdE7A==}
 
-  '@formatjs/intl-pluralrules@7.1.2':
-    resolution: {integrity: sha512-ZsLZvUmRH1eZWqiYEj5/e7rtlIBUddSo4u73itGeetxFqbxYCE7nOBcHMH49HgGfmoMSXHW5NWQ7eGfFoM2hhg==}
+  '@formatjs/intl-pluralrules@7.2.0':
+    resolution: {integrity: sha512-GZcmEVLT+UGBC6WUr1Ns1aR0ag7s7qqZpPcabWAMH+pS1b1gtURB/3/WsK/V92xw3oXh6N/HkSrrwLey0oawPg==}
 
   '@formatjs/intl-relativetimeformat@13.0.5':
     resolution: {integrity: sha512-mqtN0lrWIUkSZu4bluWqCWZ7v5umpWN2JFMv2M3PkqTNqz7h57m3o9lHcAd1yK6gjF+Zs2+RQWaxKQqJ8EN1Mg==}
@@ -10264,12 +10264,12 @@ snapshots:
     dependencies:
       tslib: 2.9.1
 
-  '@formatjs/intl-numberformat@10.1.2':
+  '@formatjs/intl-numberformat@10.2.0':
     dependencies:
       '@formatjs/bigdecimal': 0.2.12
       '@formatjs/intl-localematcher': 0.10.3
 
-  '@formatjs/intl-pluralrules@7.1.2':
+  '@formatjs/intl-pluralrules@7.2.0':
     dependencies:
       '@formatjs/bigdecimal': 0.2.12
       '@formatjs/intl-localematcher': 0.10.3
