@@ -602,6 +602,7 @@
           "pick_media_player": "Select media player",
           "browse_not_supported": "Media player does not support browsing media.",
           "pick_media": "Pick media",
+          "reorder": "Reorder {name}",
           "browse_media": "Browse media",
           "manual": "Manually enter media ID",
           "media_content_id": "Media content ID",
