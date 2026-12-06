@@ -122,6 +122,20 @@ export const demoEntitiesHome: DemoConfig["entities"] = () => [
     },
   },
   {
+    entity_id: "sensor.smhi_fire_risk",
+    state: "high",
+    attributes: {
+      friendly_name: "SMHI Fire Risk",
+      device_class: "enum",
+      latitude: 57.7089,
+      longitude: 11.9746,
+      options: ["very_low", "low", "moderate", "high", "very_high", "extreme"],
+      fire_weather_index: 25.4,
+      forecast: null,
+      hourly_forecast: null,
+    },
+  },
+  {
     entity_id: "light.kitchen_spotlights",
     state: "on",
     area_id: "kitchen",
