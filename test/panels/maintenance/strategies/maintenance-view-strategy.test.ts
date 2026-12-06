@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   filterLowBatteryEntities,
   filterProblemEntities,
+  findMaintenanceEntities,
   MaintenanceViewStrategy,
 } from "../../../../src/panels/maintenance/strategies/maintenance-view-strategy";
 import {
@@ -278,6 +279,74 @@ describe("MaintenanceViewStrategy.generate", () => {
         entity: "binary_sensor.standalone_problem",
         name: { type: "entity" },
       },
+    ]);
+  });
+});
+
+describe("findMaintenanceEntities", () => {
+  it("lists a battery binary sensor only when its device has no battery level", () => {
+    const hass = createMockHass(
+      {
+        "sensor.lock_battery": createMockEntityState(
+          "sensor.lock_battery",
+          "80",
+          { device_class: "battery" }
+        ),
+        "binary_sensor.lock_battery": createMockEntityState(
+          "binary_sensor.lock_battery",
+          "off",
+          { device_class: "battery" }
+        ),
+        "binary_sensor.lock_problem": createMockEntityState(
+          "binary_sensor.lock_problem",
+          "off",
+          { device_class: "problem" }
+        ),
+        "binary_sensor.leak_battery": createMockEntityState(
+          "binary_sensor.leak_battery",
+          "off",
+          { device_class: "battery" }
+        ),
+        "binary_sensor.standalone_battery": createMockEntityState(
+          "binary_sensor.standalone_battery",
+          "off",
+          { device_class: "battery" }
+        ),
+      },
+      {
+        devices: {
+          lock: mockDevice({ id: "lock", name: "Lock" }),
+          leak: mockDevice({ id: "leak", name: "Leak sensor" }),
+        },
+        entities: {
+          "sensor.lock_battery": mockEntity({
+            entity_id: "sensor.lock_battery",
+            device_id: "lock",
+          }),
+          "binary_sensor.lock_battery": mockEntity({
+            entity_id: "binary_sensor.lock_battery",
+            device_id: "lock",
+          }),
+          "binary_sensor.lock_problem": mockEntity({
+            entity_id: "binary_sensor.lock_problem",
+            device_id: "lock",
+          }),
+          "binary_sensor.leak_battery": mockEntity({
+            entity_id: "binary_sensor.leak_battery",
+            device_id: "leak",
+          }),
+          "binary_sensor.standalone_battery": mockEntity({
+            entity_id: "binary_sensor.standalone_battery",
+          }),
+        },
+      }
+    );
+
+    expect(findMaintenanceEntities(hass).sort()).toEqual([
+      "binary_sensor.leak_battery",
+      "binary_sensor.lock_problem",
+      "binary_sensor.standalone_battery",
+      "sensor.lock_battery",
     ]);
   });
 });
