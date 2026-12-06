@@ -153,9 +153,6 @@ export const AutomationSortableListMixin = <T extends object>(
     protected async itemAdded(ev: CustomEvent): Promise<void> {
       ev.stopPropagation();
       const { index, data } = ev.detail;
-      if (!ev.detail.item) {
-        return;
-      }
       const selected = (ev.detail.item as any).selected;
 
       let items = [
@@ -235,7 +232,7 @@ export const AutomationSortableListMixin = <T extends object>(
 
     protected pasteItem(ev: CustomEvent) {
       ev.stopPropagation();
-      if (!ev.detail.item) return;
+      if (!ev.detail?.item) return;
 
       const index = (ev.target as any).index;
       const clonedItem = deepClone(ev.detail.item);
