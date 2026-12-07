@@ -115,6 +115,21 @@ export function isPowerConfigValid(
 }
 
 /**
+ * Checks whether the power type or power sensors differ from the saved ones.
+ */
+export function isPowerChanged(
+  powerType: PowerType,
+  powerConfig: PowerConfig,
+  savedConfig?: PowerConfig,
+  savedStatRate?: string
+): boolean {
+  return (
+    powerType !== getPowerTypeFromConfig(savedConfig, savedStatRate) ||
+    !deepEqual(powerConfig, getInitialPowerConfig(savedConfig, savedStatRate))
+  );
+}
+
+/**
  * Builds an exclude list for power statistics from existing sources.
  */
 export function buildPowerExcludeList(

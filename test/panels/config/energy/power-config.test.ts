@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { BatterySourceTypeEnergyPreference } from "../../../../src/data/energy";
 import {
   buildBatteryExcludeList,
+  isPowerChanged,
   isPowerConfigValid,
 } from "../../../../src/panels/config/energy/dialogs/power-config";
 
@@ -55,6 +56,50 @@ describe("isPowerConfigValid", () => {
     expect(
       isPowerConfigValid("unexpected" as never, { stat_rate: "sensor.power" })
     ).toBe(false);
+  });
+});
+
+describe("isPowerChanged", () => {
+  it("treats the saved power sensor as unchanged", () => {
+    expect(
+      isPowerChanged(
+        "standard",
+        { stat_rate: "sensor.grid_power" },
+        {
+          stat_rate: "sensor.grid_power",
+        }
+      )
+    ).toBe(false);
+    expect(
+      isPowerChanged(
+        "standard",
+        { stat_rate: "sensor.grid_power" },
+        undefined,
+        "sensor.grid_power"
+      )
+    ).toBe(false);
+  });
+
+  it("detects a new source, another sensor or another sign", () => {
+    expect(isPowerChanged("standard", { stat_rate: "sensor.grid_power" })).toBe(
+      true
+    );
+    expect(
+      isPowerChanged(
+        "standard",
+        { stat_rate: "sensor.other_power" },
+        {
+          stat_rate: "sensor.grid_power",
+        }
+      )
+    ).toBe(true);
+    expect(
+      isPowerChanged(
+        "inverted",
+        { stat_rate_inverted: "sensor.grid_power" },
+        { stat_rate: "sensor.grid_power" }
+      )
+    ).toBe(true);
   });
 });
 

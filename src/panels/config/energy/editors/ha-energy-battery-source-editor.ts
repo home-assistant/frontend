@@ -72,6 +72,7 @@ import {
   buildBatteryExcludeList,
   getBatteryMode,
   getInitialPowerConfig,
+  isPowerChanged,
   getPowerHelperEntityId,
   getPowerTypeFromConfig,
   isPowerConfigValid,
@@ -281,12 +282,23 @@ export class HaEnergyBatterySourceEditor extends EnergyEditorMixin(
       let pending: PowerIntegral<BatteryEnergyKey>[] = [];
       if (states && this._source && this._energy_units) {
         if (this._mode === "total") {
+          const saved = this.params.source;
+          const totals =
+            saved && !isBatteryDirections(saved) ? saved : undefined;
           pending = pendingPowerIntegrals(
             states,
             this._source,
             this._powerType,
             this._powerConfig,
-            this._energy_units
+            this._energy_units,
+            // A saved signed sensor gets the offer only after its power
+            // settings change, so power-only batteries still save without it
+            isPowerChanged(
+              this._powerType,
+              this._powerConfig,
+              totals?.power_config,
+              totals?.stat_rate
+            )
           );
         } else if (this._mode === "directions") {
           pending = pendingIntegrals(
@@ -1051,19 +1063,29 @@ export class HaEnergyBatterySourceEditor extends EnergyEditorMixin(
       deviceClass: "energy",
       states: this._states,
       entities: this._entities,
-      requests: pending.map(({ energy, rate, units }) => ({
-        rate,
-        units,
-        name: this._localize(ENERGY_NAME_KEYS[energy], {
-          name: computeEnergyLabel(
-            this._states,
-            this._formatEntityName,
-            rate,
-            this.params.statsMetadata?.[rate],
-            draft.name
-          ),
-        }),
-      })),
+      requests: pending.map(({ energy, rate, units, sign }) => {
+        const name = computeEnergyLabel(
+          this._states,
+          this._formatEntityName,
+          rate,
+          this.params.statsMetadata?.[rate],
+          draft.name
+        );
+        return {
+          rate,
+          units,
+          name: this._localize(ENERGY_NAME_KEYS[energy], { name }),
+          split: sign && {
+            sign,
+            name: this._localize(
+              energy === "stat_energy_from"
+                ? "ui.panel.config.energy.battery.dialog.discharged_power_name"
+                : "ui.panel.config.energy.battery.dialog.charged_power_name",
+              { name }
+            ),
+          },
+        };
+      }),
       intro: this._localize(
         mode === "total"
           ? "ui.panel.config.energy.battery.dialog.energy_sensors_needed"
