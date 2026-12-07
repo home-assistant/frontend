@@ -32,7 +32,7 @@ import "../../../../components/ha-button";
 import "../../../../components/ha-button-toggle-group";
 import "../../../../components/ha-dialog-footer";
 import "../../../../components/ha-icon-button";
-import "../../../../components/ha-icon-button-arrow-prev";
+import "../../../../components/ha-icon-button-prev";
 import "../../../../components/ha-svg-icon";
 import "../../../../components/ha-yaml-editor";
 import type { HaYamlEditor } from "../../../../components/ha-yaml-editor";
@@ -94,7 +94,6 @@ export class DialogToolsStateEntity extends PreventUnsavedMixin(
   @consume({ context: apiContext, subscribe: true })
   private _api!: ContextType<typeof apiContext>;
 
-  // Shared with the page's View menu, so the details read the same way
   @storage({ key: "devToolsStatesDisplay", state: true, subscribe: false })
   private _display: EntityDetailsDisplay = "both";
 
@@ -162,10 +161,10 @@ export class DialogToolsStateEntity extends PreventUnsavedMixin(
     >
       ${
         setState && stateObj
-          ? html`<ha-icon-button-arrow-prev
+          ? html`<ha-icon-button-prev
               slot="headerNavigationIcon"
               @click=${this._backClicked}
-            ></ha-icon-button-arrow-prev>`
+            ></ha-icon-button-prev>`
           : html`<ha-icon-button
               slot="headerNavigationIcon"
               .label=${localize("ui.common.close")}
@@ -355,8 +354,6 @@ export class DialogToolsStateEntity extends PreventUnsavedMixin(
     `;
   }
 
-  // Details view
-
   // The YAML editor is created with the view and starts from `defaultValue`
   private _showSetState() {
     this._loadForm(this._entityId);
@@ -367,7 +364,6 @@ export class DialogToolsStateEntity extends PreventUnsavedMixin(
     fireEvent(this, "hass-more-info", { entityId: this._entityId });
   }
 
-  // Crossfades between Visual and YAML, as between the views
   private _yamlModeChanged(ev: CustomEvent<{ value?: string }>) {
     const yamlMode = ev.detail.value === "yaml";
 
@@ -402,8 +398,6 @@ export class DialogToolsStateEntity extends PreventUnsavedMixin(
     });
   }
 
-  // Set state view
-
   private async _backClicked() {
     if (this.isDirtyState && !(await this._confirmDiscard())) {
       return;
@@ -413,7 +407,6 @@ export class DialogToolsStateEntity extends PreventUnsavedMixin(
     this._setView("details");
   }
 
-  // Crossfades between the views, as More info does
   private _setView(view: ToolsStateEntityView) {
     withViewTransition(() => {
       this._view = view;
@@ -433,7 +426,7 @@ export class DialogToolsStateEntity extends PreventUnsavedMixin(
     };
   }
 
-  /** Load an entity's current state into the form, as the new baseline. */
+  // Also the baseline the dirty check compares against
   private _loadForm(entityId: string) {
     const stateObj = entityId ? this._states?.[entityId] : undefined;
 
@@ -464,7 +457,6 @@ export class DialogToolsStateEntity extends PreventUnsavedMixin(
     }
 
     if (this.isDirtyState && !(await this._confirmDiscard())) {
-      // Put the picker back on the entity being edited
       picker.value = this._entityId;
 
       return;
