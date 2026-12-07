@@ -94,6 +94,20 @@ describe("computeEntityDetails", () => {
     );
   });
 
+  it("leaves out the History link for a timestamp that can't be parsed", () => {
+    const details = computeEntityDetails(
+      { ...stateObj, last_changed: "", last_updated: "nope" },
+      formatters,
+      (key: string) => key,
+      { language: "en" } as any,
+      { time_zone: "UTC" } as any,
+      { entities: {}, devices: {}, areas: {} } as any
+    );
+
+    expect(find(details.entity, "last_changed").href).toBeUndefined();
+    expect(find(details.entity, "last_updated").value).toBe("nope");
+  });
+
   it("keeps an attribute named entity_id apart from the entity row", () => {
     const details = compute({ entities: {}, devices: {}, areas: {} });
 

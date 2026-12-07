@@ -63,15 +63,28 @@ const historyQueryParamConfig = {
 
 const HOUR = 60 * 60 * 1000;
 
-/** History for an entity from an hour before a timestamp. */
-const historyUrl = (entityId: string, timestamp: string): string =>
-  `/history?${createQueryString(
+/**
+ * History for an entity from an hour before a timestamp. Undefined when the
+ * timestamp can't be parsed.
+ */
+const historyUrl = (
+  entityId: string,
+  timestamp: string
+): string | undefined => {
+  const date = new Date(timestamp);
+
+  if (!checkValidDate(date)) {
+    return undefined;
+  }
+
+  return `/history?${createQueryString(
     {
       entity_id: [entityId],
-      start_date: new Date(new Date(timestamp).getTime() - HOUR),
+      start_date: new Date(date.getTime() - HOUR),
     },
     historyQueryParamConfig
   )}`;
+};
 
 const formatTimestamp = (
   value: string,
