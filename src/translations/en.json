@@ -855,8 +855,8 @@
         }
       },
       "entity_details": {
-        "device": "Device",
-        "area": "Area"
+        "device": "[%key:ui::components::device-picker::device%]",
+        "area": "[%key:ui::components::area-picker::area%]"
       },
       "entity": {
         "entity-picker": {

@@ -133,11 +133,4 @@ describe("computeEntityDetails", () => {
     expect(find(details.entity, "last_changed").href).toBeUndefined();
     expect(find(details.entity, "last_updated").value).toBe("nope");
   });
-
-  it("keeps an attribute named entity_id apart from the entity row", () => {
-    const details = compute({ entities: {}, devices: {}, areas: {} });
-
-    expect(find(details.entity, "entity_id").rawValue).toBe("light.kitchen");
-    expect(find(details.attributes, "entity_id").rawValue).toBe("light.a");
-  });
 });

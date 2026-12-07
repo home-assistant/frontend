@@ -42,6 +42,8 @@ export interface EntityDetailItem {
   value?: string;
   /** The value as stored. */
   rawValue: string;
+  /** An object or list of objects, shown as YAML. */
+  structured?: boolean;
   /** Where the value links to: a device, an area or History. */
   href?: string;
 }
@@ -264,6 +266,7 @@ export const computeEntityDetails = (
         name === "supported_features"
           ? formatSupportedFeatures(stateObj, localize)
           : undefined,
+      structured: isStructuredAttributeValue(stateObj.attributes[name]),
       // Read on demand: structured values are serialised to YAML
       get rawValue() {
         return formatRawAttributeValue(stateObj.attributes[name]);

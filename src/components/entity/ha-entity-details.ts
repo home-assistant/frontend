@@ -8,7 +8,6 @@ import memoizeOne from "memoize-one";
 import { consume } from "../../common/decorators/consume";
 import { consumeEntityState } from "../../common/decorators/consume-context-entry";
 import type { HASSDomCurrentTargetEvent } from "../../common/dom/fire_event";
-import { isStructuredAttributeValue } from "../../common/entity/attribute_value";
 import { copyToClipboard } from "../../common/util/copy-clipboard";
 import {
   configContext,
@@ -182,24 +181,15 @@ export class HaEntityDetails extends LitElement {
   }
 
   /** The text a copy puts on the clipboard. */
-  private _copyText(
-    item: EntityDetailItem,
-    stateObj: HassEntityState,
-    isAttribute: boolean
-  ): string {
-    if (this.display !== "translated") {
+  private _copyText(item: EntityDetailItem, stateObj: HassEntityState): string {
+    if (this.display !== "translated" || item.structured) {
       return item.rawValue;
     }
 
-    if (item.value !== undefined) {
-      return item.value;
-    }
-
-    // Structured values show as YAML, which is also their stored text
-    return isAttribute &&
-      !isStructuredAttributeValue(stateObj.attributes[item.key])
-      ? formatDisplayAttributeValue(stateObj, item.key, this._formatters)
-      : item.rawValue;
+    return (
+      item.value ??
+      formatDisplayAttributeValue(stateObj, item.key, this._formatters)
+    );
   }
 
   /** Entity fields and attributes can share a key, so rows are told apart by group. */
@@ -213,7 +203,7 @@ export class HaEntityDetails extends LitElement {
     isAttribute: boolean
   ) {
     const content = html`<div class="row" slot="content">
-      ${this._renderLabel(item)}${this._renderValue(item, stateObj, isAttribute)}
+      ${this._renderLabel(item)}${this._renderValue(item, stateObj)}
     </div>`;
 
     const itemId = this._itemId(item, isAttribute);
@@ -221,18 +211,14 @@ export class HaEntityDetails extends LitElement {
     const copied = this._copiedKey === itemId;
 
     // Structured values can be large, so their copy label leaves the value out
-    // and the row is never checked for an empty value
-    const structured =
-      isAttribute && isStructuredAttributeValue(stateObj.attributes[item.key]);
-
     const copyLabel = () =>
-      structured
+      item.structured
         ? this._i18n.localize("ui.dialogs.more_info_control.copy_label", {
             label: item.label,
           })
         : this._i18n.localize("ui.dialogs.more_info_control.copy_value", {
             label: item.label,
-            value: this._copyText(item, stateObj, isAttribute),
+            value: this._copyText(item, stateObj),
           });
 
     if (this.copyValues) {
@@ -240,7 +226,7 @@ export class HaEntityDetails extends LitElement {
       return html`<ha-list-item-base>
         ${content}
         ${
-          !structured && item.rawValue === ""
+          !item.structured && item.rawValue === ""
             ? nothing
             : html`<ha-icon-button
                 slot="end"
@@ -290,8 +276,7 @@ export class HaEntityDetails extends LitElement {
 
   private _renderValue(
     item: EntityDetailItem,
-    stateObj: HassEntityState,
-    isAttribute: boolean
+    stateObj: HassEntityState
   ): TemplateResult {
     const link = (content: TemplateResult | string) =>
       this.showLinks && item.href
@@ -317,9 +302,7 @@ export class HaEntityDetails extends LitElement {
     // them
     const showRaw =
       this.display === "both" &&
-      !(
-        isAttribute && isStructuredAttributeValue(stateObj.attributes[item.key])
-      ) &&
+      !item.structured &&
       item.rawValue !==
         (item.value ??
           formatDisplayAttributeValue(stateObj, item.key, this._formatters));
@@ -349,7 +332,7 @@ export class HaEntityDetails extends LitElement {
       return;
     }
 
-    await copyToClipboard(this._copyText(item, stateObj, isAttribute));
+    await copyToClipboard(this._copyText(item, stateObj));
 
     // The details can switch to another entity while the clipboard is written
     if (this._stateObj?.entity_id === stateObj.entity_id) {
