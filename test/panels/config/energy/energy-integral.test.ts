@@ -7,6 +7,7 @@ import {
   integralUnits,
   pendingIntegrals,
   pendingPowerIntegrals,
+  splitFlowInput,
 } from "../../../../src/panels/config/energy/dialogs/energy-integral";
 import type { HomeAssistant } from "../../../../src/types";
 
@@ -140,7 +141,7 @@ describe("pendingPowerIntegrals", () => {
     ]);
   });
 
-  it("skips a signed power sensor", () => {
+  it("splits a standard sensor, positive is import", () => {
     expect(
       pendingPowerIntegrals(
         states,
@@ -149,7 +150,77 @@ describe("pendingPowerIntegrals", () => {
         { stat_rate: "sensor.import_power" },
         ENERGY_UNITS
       )
+    ).toEqual([
+      {
+        energy: "stat_energy_from",
+        rate: "sensor.import_power",
+        units: { unit_time: "h", unit_prefix: "k" },
+        sign: "positive",
+      },
+      {
+        energy: "stat_energy_to",
+        rate: "sensor.import_power",
+        units: { unit_time: "h", unit_prefix: "k" },
+        sign: "negative",
+      },
+    ]);
+  });
+
+  it("splits an inverted sensor, positive is export", () => {
+    expect(
+      pendingPowerIntegrals(
+        states,
+        { stat_energy_from: null, stat_energy_to: null },
+        "inverted",
+        { stat_rate_inverted: "sensor.export_power" },
+        ENERGY_UNITS
+      ).map(({ energy, sign }) => [energy, sign])
+    ).toEqual([
+      ["stat_energy_from", "negative"],
+      ["stat_energy_to", "positive"],
+    ]);
+  });
+
+  it("skips a signed sensor once an energy statistic is set", () => {
+    expect(
+      pendingPowerIntegrals(
+        states,
+        { stat_energy_from: "sensor.import_energy", stat_energy_to: null },
+        "standard",
+        { stat_rate: "sensor.import_power" },
+        ENERGY_UNITS
+      )
     ).toEqual([]);
+  });
+});
+
+describe("splitFlowInput", () => {
+  it("keeps the negative values as positive power", () => {
+    expect(
+      splitFlowInput(
+        "Grid export power",
+        "sensor.grid_power",
+        "negative",
+        "W",
+        "device_1"
+      )
+    ).toEqual({
+      name: "Grid export power",
+      state: "{{ [0, -(states('sensor.grid_power') | float)] | max }}",
+      device_class: "power",
+      state_class: "measurement",
+      unit_of_measurement: "W",
+      device_id: "device_1",
+      additional_options: {
+        availability: "{{ has_value('sensor.grid_power') }}",
+      },
+    });
+  });
+
+  it("leaves out a missing device", () => {
+    expect(
+      splitFlowInput("Grid import power", "sensor.grid_power", "positive", "kW")
+    ).not.toHaveProperty("device_id");
   });
 });
 

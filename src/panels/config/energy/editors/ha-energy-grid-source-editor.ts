@@ -823,24 +823,35 @@ export class HaEnergyGridSourceEditor extends EnergyEditorMixin(
       deviceClass: "energy",
       states: this._states,
       entities: this._entities,
-      requests: pending.map(({ energy, rate, units }) => ({
-        rate,
-        units,
-        name: this._localize(
-          energy === "stat_energy_from"
-            ? "ui.panel.config.energy.grid.dialog.imported_energy_name"
-            : "ui.panel.config.energy.grid.dialog.exported_energy_name",
-          {
-            name: computeEnergyLabel(
-              this._states,
-              this._formatEntityName,
-              rate,
-              this.params.statsMetadata?.[rate],
-              draft.name
+      requests: pending.map(({ energy, rate, units, sign }) => {
+        const name = computeEnergyLabel(
+          this._states,
+          this._formatEntityName,
+          rate,
+          this.params.statsMetadata?.[rate],
+          draft.name
+        );
+        const imported = energy === "stat_energy_from";
+        return {
+          rate,
+          units,
+          name: this._localize(
+            imported
+              ? "ui.panel.config.energy.grid.dialog.imported_energy_name"
+              : "ui.panel.config.energy.grid.dialog.exported_energy_name",
+            { name }
+          ),
+          split: sign && {
+            sign,
+            name: this._localize(
+              imported
+                ? "ui.panel.config.energy.grid.dialog.imported_power_name"
+                : "ui.panel.config.energy.grid.dialog.exported_power_name",
+              { name }
             ),
-          }
-        ),
-      })),
+          },
+        };
+      }),
       intro: this._localize(
         "ui.panel.config.energy.grid.dialog.energy_sensors_needed"
       ),
