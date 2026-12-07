@@ -72,6 +72,6 @@
     "prettier": "3.10.1",
     "storybook": "10.6.10",
     "typescript": "6.0.3",
-    "vite": "8.4.0"
+    "vite": "8.4.1"
   }
 }
