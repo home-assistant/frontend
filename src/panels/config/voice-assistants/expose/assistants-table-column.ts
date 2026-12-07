@@ -9,9 +9,11 @@ export function getAssistantsTableColumn<T>(
   hass: HomeAssistant,
   availableAssistants: string[],
   entitiesToCheck?: any[],
-  supportedEntities?: Record<
-    "cloud.google_assistant" | "cloud.alexa" | "conversation",
-    string[] | undefined
+  supportedEntities?: Partial<
+    Record<
+      "cloud.google_assistant" | "cloud.alexa" | "conversation" | "homekit",
+      string[] | undefined
+    >
   >,
   visible?: boolean
 ): DataTableColumnData<T> {
@@ -85,6 +87,7 @@ export const getAssistantsSortableKey = (
     "conversation",
     "cloud.alexa",
     "cloud.google_assistant",
+    "homekit",
   ];
   assistantsOrdered.forEach((vaId, index) => {
     if (entityAssistants.includes(vaId)) {

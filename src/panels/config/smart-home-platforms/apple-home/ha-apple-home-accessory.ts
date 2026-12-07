@@ -1,0 +1,198 @@
+import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
+import { html, LitElement, nothing } from "lit";
+import { customElement, property, state } from "lit/decorators";
+import type { HASSDomEvent } from "../../../../common/dom/fire_event";
+import { computeDomain } from "../../../../common/entity/compute_domain";
+import "../../../../components/ha-alert";
+import "../../../../components/ha-card";
+import "../../../../components/ha-icon-next";
+import "../../../../components/ha-svg-icon";
+import "../../../../components/item/ha-list-item-button";
+import type {
+  HomeKitAccessory,
+  HomeKitEntityOptions,
+  HomeKitOverview,
+} from "../../../../data/homekit";
+import { fetchHomeKitEntityOptions } from "../../../../data/homekit";
+import "../../../../layouts/hass-loading-screen";
+import "../../../../layouts/hass-subpage";
+import { haStyle } from "../../../../resources/styles";
+import type { HomeAssistant } from "../../../../types";
+import {
+  accessoryIcon,
+  APPLE_HOME_PATH,
+  entityName,
+  pairingStatus,
+} from "./apple-home-helpers";
+import { appleHomePageStyles } from "./apple-home-styles";
+import "./ha-apple-home-cards";
+import "./ha-apple-home-option-rows";
+import "./ha-apple-home-pairing";
+
+const KINDS = {
+  camera: "ui.panel.config.apple_home.accessory.kind_camera",
+  lock: "ui.panel.config.apple_home.accessory.kind_lock",
+  media_player: "ui.panel.config.apple_home.accessory.kind_tv",
+  remote: "ui.panel.config.apple_home.accessory.kind_remote",
+} as const;
+
+/** A TV, camera, lock or remote, paired on its own. */
+@customElement("ha-apple-home-accessory")
+class HaAppleHomeAccessory extends LitElement {
+  @property({ attribute: false }) public hass!: HomeAssistant;
+
+  @property({ attribute: false }) public overview?: HomeKitOverview;
+
+  @property({ attribute: false }) public itemId = "";
+
+  @property({ type: Boolean }) public narrow = false;
+
+  @state() private _options?: HomeKitEntityOptions;
+
+  @state() private _error?: string;
+
+  /** The entity whose options were fetched */
+  private _optionsEntityId?: string;
+
+  private get _accessory(): HomeKitAccessory | undefined {
+    return this.overview?.accessories.find((a) => a.entry_id === this.itemId);
+  }
+
+  protected willUpdate(changedProps: PropertyValues<this>) {
+    if (!changedProps.has("overview") && !changedProps.has("itemId")) {
+      return;
+    }
+    const entityId = this._accessory?.entity_id;
+    if (entityId && entityId !== this._optionsEntityId) {
+      this._optionsEntityId = entityId;
+      this._fetchOptions(entityId);
+    }
+  }
+
+  private async _fetchOptions(entityId: string) {
+    this._options = undefined;
+    this._error = undefined;
+    try {
+      this._options = await fetchHomeKitEntityOptions(this.hass, entityId);
+    } catch (err: any) {
+      this._error = err.message;
+    }
+  }
+
+  private _optionsChanged(ev: HASSDomEvent<{ options: HomeKitEntityOptions }>) {
+    this._options = ev.detail.options;
+  }
+
+  protected render(): TemplateResult {
+    const accessory = this._accessory;
+    if (!accessory) {
+      return html`<hass-loading-screen></hass-loading-screen>`;
+    }
+    const localize = this.hass.localize;
+    const name = entityName(this.hass, accessory.entity_id);
+    const domain = computeDomain(accessory.entity_id);
+    const kind = KINDS[domain] as
+      (typeof KINDS)[keyof typeof KINDS] | undefined;
+    return html`
+      <hass-subpage
+        .hass=${this.hass}
+        back-path=${APPLE_HOME_PATH}
+        .header=${name}
+        .narrow=${this.narrow}
+      >
+        <div class="content">
+          ${
+            this._error
+              ? html`<ha-alert alert-type="error">${this._error}</ha-alert>`
+              : nothing
+          }
+          <ha-card>
+            <div class="status">
+              <ha-svg-icon
+                class="status-icon"
+                .path=${accessoryIcon(accessory.entity_id)}
+              ></ha-svg-icon>
+              <div class="grow">
+                <h2>${name}</h2>
+                <p class="secondary">
+                  <span class="dot ${accessory.paired ? "on" : "off"}"></span>
+                  ${pairingStatus(localize, accessory)}
+                </p>
+              </div>
+            </div>
+            ${
+              !accessory.paired && accessory.setup_code
+                ? html`<div class="pairing">
+                    <ha-apple-home-pairing
+                      .entry=${accessory}
+                    ></ha-apple-home-pairing>
+                  </div>`
+                : nothing
+            }
+          </ha-card>
+
+          ${
+            kind
+              ? html`<ha-card>
+                  <div class="card-header">${localize(kind)}</div>
+                  <div class="card-content list">
+                    <ha-apple-home-option-rows
+                      .hass=${this.hass}
+                      .entityId=${accessory.entity_id}
+                      .options=${this._options}
+                      .groups=${["options"]}
+                      .exclude=${["name"]}
+                      @apple-home-options-changed=${this._optionsChanged}
+                    ></ha-apple-home-option-rows>
+                    ${
+                      domain === "camera"
+                        ? html`<ha-list-item-button
+                            href=${`${APPLE_HOME_PATH}/entity/${accessory.entity_id}?group=video_stream`}
+                          >
+                            <span slot="headline"
+                              >${localize(
+                                "ui.panel.config.apple_home.options.video_stream"
+                              )}</span
+                            >
+                            <span slot="supporting-text"
+                              >${localize(
+                                "ui.panel.config.apple_home.options.video_stream_text"
+                              )}</span
+                            >
+                            <ha-icon-next slot="end"></ha-icon-next>
+                          </ha-list-item-button>`
+                        : nothing
+                    }
+                  </div>
+                </ha-card>`
+              : nothing
+          }
+
+          <ha-apple-home-entry-settings
+            .hass=${this.hass}
+            .overview=${this.overview}
+            .entry=${accessory}
+          >
+            <ha-apple-home-option-rows
+              .hass=${this.hass}
+              .entityId=${accessory.entity_id}
+              .options=${this._options}
+              .groups=${["linked"]}
+              @apple-home-options-changed=${this._optionsChanged}
+            ></ha-apple-home-option-rows>
+          </ha-apple-home-entry-settings>
+        </div>
+      </hass-subpage>
+    `;
+  }
+
+  static get styles(): CSSResultGroup {
+    return [haStyle, appleHomePageStyles];
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "ha-apple-home-accessory": HaAppleHomeAccessory;
+  }
+}

@@ -9,7 +9,7 @@ import {
   configContext,
   uiContext,
 } from "../data/context";
-import { voiceAssistants } from "../data/expose";
+import { sharingPlatforms } from "../data/expose";
 import { brandsUrl } from "../util/brands-url";
 
 @customElement("voice-assistant-brand-icon")
@@ -33,10 +33,10 @@ export class VoiceAssistantBrandicon extends LitElement {
     return html`
       <img
         class="logo"
-        alt=${voiceAssistants[this.voiceAssistantId].name}
+        alt=${sharingPlatforms[this.voiceAssistantId].name}
         src=${brandsUrl(
           {
-            domain: voiceAssistants[this.voiceAssistantId].domain,
+            domain: sharingPlatforms[this.voiceAssistantId].domain,
             type: "icon",
             darkOptimized: this._ui.themes?.darkMode,
           },

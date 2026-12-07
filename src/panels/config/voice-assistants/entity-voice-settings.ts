@@ -36,14 +36,33 @@ import {
   updateEntityRegistryEntry,
 } from "../../../data/entity/entity_registry";
 import type { ExposeEntitySettings } from "../../../data/expose";
-import { exposeEntities, voiceAssistants } from "../../../data/expose";
+import {
+  exposeEntities,
+  sharingPlatforms,
+  voiceAssistants,
+} from "../../../data/expose";
 import type { GoogleEntity } from "../../../data/google_assistant";
 import { fetchCloudGoogleEntity } from "../../../data/google_assistant";
+import type { HomeKitEntityInfo } from "../../../data/homekit";
+import {
+  fetchHomeKitEntities,
+  shareHomeKitEntity,
+} from "../../../data/homekit";
 import { SubscribeMixin } from "../../../mixins/subscribe-mixin";
 import { haStyle } from "../../../resources/styles";
 import type { HomeAssistant } from "../../../types";
 import { documentationUrl } from "../../../util/documentation-url";
 import type { EntityRegistrySettings } from "../entities/entity-registry-settings";
+
+const appleHomeStatus = (info: HomeKitEntityInfo | null) => {
+  if (info === null) {
+    return "not_shared";
+  }
+  if (info.kind === "bridge" && info.show_as) {
+    return "bridge_show_as";
+  }
+  return info.kind;
+};
 
 @customElement("entity-voice-settings")
 export class EntityVoiceSettings extends SubscribeMixin(LitElement) {
@@ -65,7 +84,17 @@ export class EntityVoiceSettings extends SubscribeMixin(LitElement) {
     Record<"cloud.google_assistant" | "cloud.alexa" | "conversation", boolean>
   > = {};
 
+  /** `null` when Apple Home does not share the entity */
+  @state() private _homekit?: HomeKitEntityInfo | null;
+
   protected willUpdate(changedProps: PropertyValues<this>) {
+    if (
+      changedProps.has("entityId") &&
+      this.entityId &&
+      isComponentLoaded(this.hass.config, "homekit")
+    ) {
+      this._fetchHomeKit();
+    }
     if (!isComponentLoaded(this.hass.config, "cloud")) {
       return;
     }
@@ -77,6 +106,11 @@ export class EntityVoiceSettings extends SubscribeMixin(LitElement) {
         this._cloudStatus = status;
       });
     }
+  }
+
+  private async _fetchHomeKit() {
+    const entities = await fetchHomeKitEntities(this.hass, [this.entityId]);
+    this._homekit = entities[this.entityId] ?? null;
   }
 
   private async _fetchEntities() {
@@ -130,7 +164,7 @@ export class EntityVoiceSettings extends SubscribeMixin(LitElement) {
       this._cloudStatus?.logged_in === true &&
       this._cloudStatus.prefs.alexa_enabled === true;
 
-    const showAssistants = [...Object.keys(voiceAssistants)];
+    const showAssistants = Object.keys(voiceAssistants);
     const uiAssistants = [...showAssistants];
 
     const alexaManual =
@@ -287,6 +321,7 @@ export class EntityVoiceSettings extends SubscribeMixin(LitElement) {
             })
           : nothing
       }
+      ${this._renderAppleHome()}
 
       <h3 class="header">
         ${this.hass.localize("ui.dialogs.voice-settings.aliases_header")}
@@ -352,6 +387,50 @@ export class EntityVoiceSettings extends SubscribeMixin(LitElement) {
             `
       }
     `;
+  }
+
+  private _renderAppleHome() {
+    if (this._homekit === undefined) {
+      return nothing;
+    }
+    const info = this._homekit;
+    const shared = info !== null && info.kind !== "waiting";
+    const link =
+      shared && info.entry_id
+        ? `/config/apple-home/${info.kind}/${info.entry_id}`
+        : "/config/apple-home";
+    return html`
+      <ha-row-item wrap-headline wrap-supporting-text>
+        <voice-assistant-brand-icon slot="start" .voiceAssistantId=${"homekit"}>
+        </voice-assistant-brand-icon>
+        <span slot="headline">${sharingPlatforms.homekit.name}</span>
+        <a slot="supporting-text" href=${link}>
+          ${this.hass.localize(
+            `ui.dialogs.voice-settings.apple_home.${appleHomeStatus(info)}`
+          )}
+        </a>
+        <ha-switch
+          slot="end"
+          .accessibleLabel=${sharingPlatforms.homekit.name}
+          .checked=${shared}
+          @change=${this._toggleAppleHome}
+        ></ha-switch>
+      </ha-row-item>
+    `;
+  }
+
+  private async _toggleAppleHome(ev) {
+    const share: boolean = ev.target.checked;
+    try {
+      this._homekit = await shareHomeKitEntity(this.hass, this.entityId, share);
+    } catch (_err) {
+      ev.target.checked = !share;
+      return;
+    }
+    if (!share) {
+      this._homekit = null;
+    }
+    fireEvent(this, "exposed-entities-changed");
   }
 
   // Same composition as the backend's computed name alias

@@ -54,6 +54,7 @@ A `LitElement` that lists floors with their areas as a tree of checkbox options,
 
 - `variant.1` Default: floors and areas only.
 - `variant.2` No area: adds the no area option at the top.
+- `variant.3` Supporting text: a line below each floor and area that the element that uses it provides, like how many items it holds.
 
 **States** `[review]`
 
@@ -96,7 +97,7 @@ A `LitElement` that lists floors with their areas as a tree of checkbox options,
 
 `[review]`
 
-A `LitElement` that renders an `ha-list-selectable` with `ha-list-item-option` rows and `ha-tree-indicator` for nested areas. The floors with their areas come from `getFloorsWithAreas` in `data/floor_registry.ts`, and the selection logic from `floorSelection` and `toggleFloorArea` in `data/data_table_filters.ts`. Used by `ha-filter-floor-areas`.
+A `LitElement` that renders an `ha-list-selectable` with `ha-list-item-option` rows and `ha-tree-indicator` for nested areas. The floors with their areas come from `getFloorsWithAreas` in `data/floor_registry.ts`, and the selection logic from `floorSelection` and `toggleFloorArea` in `data/data_table_filters.ts`. Used by `ha-filter-floor-areas`, and by the Where page of Apple Home, which shows how many entities each floor and area has.
 
 ## 4. Usage
 
