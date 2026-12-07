@@ -2154,7 +2154,9 @@ class AddIntegrationDialog extends DialogHistoryMixin<
       isComponentLoaded(this._hassConfig, "cloud")
     ) {
       await this.closeDialog();
-      navigate("/config/voice-assistants/assistants");
+      navigate(
+        `/config/smart-home-platforms/${integration.domain === "alexa" ? "alexa" : "google"}`
+      );
       return;
     }
 

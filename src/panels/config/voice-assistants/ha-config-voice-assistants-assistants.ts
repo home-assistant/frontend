@@ -3,15 +3,12 @@ import { customElement, property } from "lit/decorators";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import type { CloudStatus } from "../../../data/cloud";
 import type { ExposeEntitySettings } from "../../../data/expose";
-
+import "../../../components/ha-tip";
 import "../../../layouts/hass-loading-screen";
 import "../../../layouts/hass-tabs-subpage";
 import type { HomeAssistant, Route } from "../../../types";
 import "./assist-current-device-pref";
 import "./assist-pref";
-import "./cloud-alexa-pref";
-import "./cloud-discover";
-import "./cloud-google-pref";
 import { voiceAssistantTabs } from "./ha-config-voice-assistants";
 
 @customElement("ha-config-voice-assistants-assistants")
@@ -62,22 +59,18 @@ export class HaConfigVoiceAssistantsAssistants extends LitElement {
                 `
               : nothing
           }
-          ${
-            this.cloudStatus?.logged_in
-              ? html`
-                  <cloud-alexa-pref
-                    .hass=${this.hass}
-                    .exposedEntities=${this.exposedEntities}
-                    .cloudStatus=${this.cloudStatus}
-                  ></cloud-alexa-pref>
-                  <cloud-google-pref
-                    .hass=${this.hass}
-                    .exposedEntities=${this.exposedEntities}
-                    .cloudStatus=${this.cloudStatus}
-                  ></cloud-google-pref>
-                `
-              : html`<cloud-discover .hass=${this.hass}></cloud-discover>`
-          }
+          <ha-tip>
+            ${this.hass.localize(
+              "ui.panel.config.voice_assistants.assistants.moved_platforms",
+              {
+                link: html`<a href="/config/smart-home-platforms"
+                  >${this.hass.localize(
+                    "ui.panel.config.dashboard.smart_home_platforms.main"
+                  )}</a
+                >`,
+              }
+            )}
+          </ha-tip>
         </div>
       </hass-tabs-subpage>
     `;
@@ -96,6 +89,9 @@ export class HaConfigVoiceAssistantsAssistants extends LitElement {
     a {
       text-decoration: none;
       color: inherit;
+    }
+    ha-tip a {
+      color: var(--primary-color);
     }
   `;
 }

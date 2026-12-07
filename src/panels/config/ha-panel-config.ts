@@ -70,6 +70,11 @@ class HaPanelConfig extends HassRouterPage {
         tag: "ha-config-cloud",
         load: () => import("./cloud/ha-config-cloud"),
       },
+      "smart-home-platforms": {
+        tag: "ha-config-smart-home-platforms",
+        load: () =>
+          import("./smart-home-platforms/ha-config-smart-home-platforms"),
+      },
       connectivity: {
         tag: "ha-config-connectivity",
         load: () => import("./connectivity/ha-config-connectivity"),
