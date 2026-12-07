@@ -5270,7 +5270,6 @@
             "title": "Heat consumption",
             "sub": "Let Home Assistant monitor the heat supplied to your home, for example by a district heating network.",
             "learn_more": "More information on how to get started",
-            "heat_consumption": "Heat consumption",
             "delete_heat_source": "Remove heat source",
             "add_heat_source": "Add heat source",
             "dialog": {
