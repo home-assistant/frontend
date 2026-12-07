@@ -8,8 +8,10 @@ import { listenMediaQuery } from "../common/dom/media_query";
 import { storage } from "../common/decorators/storage";
 import { DEBUG_SAFE_AREA_TOOL_STORAGE_KEY } from "../common/util/debug-safe-area";
 import { computeRTLDirection } from "../common/util/compute_rtl";
+import "../components/ha-button";
 import "../components/ha-drawer";
 import { narrowViewportContext } from "../data/context";
+import { stopImpersonation } from "../data/impersonation";
 import { showNotificationDrawer } from "../dialogs/notifications/show-notification-drawer";
 import type { HomeAssistant, Route } from "../types";
 import "./partial-panel-resolver";
@@ -91,6 +93,23 @@ export class HomeAssistantMain extends LitElement {
         }
       </ha-drawer>
       ${
+        this.hass.user?.impersonator_user_id
+          ? html`<div class="impersonation" role="status">
+              <span
+                >${this.hass.localize(
+                  "ui.panel.config.users.impersonation.viewing_as",
+                  { name: this.hass.user.name }
+                )}</span
+              >
+              <ha-button size="s" @click=${this._stopImpersonation}>
+                ${this.hass.localize(
+                  "ui.panel.config.users.impersonation.exit"
+                )}
+              </ha-button>
+            </div>`
+          : nothing
+      }
+      ${
         this._debugSafeAreaTool
           ? html`<ha-debug-safe-area-tool></ha-debug-safe-area-tool>`
           : nothing
@@ -171,6 +190,10 @@ export class HomeAssistantMain extends LitElement {
     return this.narrow || this.hass.dockedSidebar === "always_hidden";
   }
 
+  private _stopImpersonation() {
+    stopImpersonation(this.hass);
+  }
+
   private _drawerClosed() {
     this._drawerOpen = false;
     this._sidebarEditMode = false;
@@ -218,6 +241,25 @@ export class HomeAssistantMain extends LitElement {
       pointer-events: none;
       background: var(--ha-panel-background, var(--primary-background-color));
       background-attachment: scroll !important;
+    }
+    .impersonation {
+      position: fixed;
+      inset-block-end: calc(
+        var(--ha-space-4) + var(--safe-area-inset-bottom, 0px)
+      );
+      inset-inline: 0;
+      width: fit-content;
+      margin-inline: auto;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: var(--ha-space-3);
+      padding-block: var(--ha-space-2);
+      padding-inline: var(--ha-space-4) var(--ha-space-2);
+      border-radius: var(--ha-border-radius-pill);
+      background-color: var(--primary-color);
+      color: var(--text-primary-color);
+      box-shadow: var(--ha-box-shadow-m);
     }
   `;
 }

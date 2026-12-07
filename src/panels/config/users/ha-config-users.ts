@@ -1,4 +1,4 @@
-import { mdiCheck, mdiPlus } from "@mdi/js";
+import { mdiCheck, mdiEyeOutline, mdiPlus } from "@mdi/js";
 import type { PropertyValues } from "lit";
 import { LitElement, html } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -12,7 +12,9 @@ import type {
 } from "../../../components/data-table/ha-data-table";
 import "../../../components/data-table/ha-data-table-icon";
 import "../../../components/ha-button";
+import "../../../components/ha-icon-button";
 import "../../../components/ha-svg-icon";
+import { impersonateUser } from "../../../data/impersonation";
 import type { User } from "../../../data/user";
 import {
   computeUserBadges,
@@ -20,7 +22,10 @@ import {
   fetchUsers,
   updateUser,
 } from "../../../data/user";
-import { showConfirmationDialog } from "../../../dialogs/generic/show-dialog-box";
+import {
+  showAlertDialog,
+  showConfirmationDialog,
+} from "../../../dialogs/generic/show-dialog-box";
 import "../../../layouts/hass-tabs-subpage-data-table";
 import type { HomeAssistant, Route } from "../../../types";
 import { configSections } from "../config-sections";
@@ -156,6 +161,26 @@ export class HaConfigUsers extends LitElement {
             )}`;
           },
         },
+        impersonate: {
+          title: "",
+          label: localize("ui.panel.config.users.picker.impersonate"),
+          type: "icon-button",
+          showNarrow: true,
+          template: (user) =>
+            user.id === this.hass.user?.id ||
+            user.is_owner ||
+            user.system_generated ||
+            !user.is_active ||
+            this.hass.user?.impersonator_user_id ||
+            this.hass.auth.external
+              ? ""
+              : html`<ha-icon-button
+                  .user=${user}
+                  @click=${this._impersonateUser}
+                  .label=${localize("ui.panel.config.users.picker.impersonate")}
+                  .path=${mdiEyeOutline}
+                ></ha-icon-button>`,
+        },
       };
 
       return columns;
@@ -234,6 +259,20 @@ export class HaConfigUsers extends LitElement {
       }
     });
   }
+
+  private _impersonateUser = async (ev: Event) => {
+    const user = (ev.currentTarget as HTMLElement & { user: User }).user;
+    try {
+      await impersonateUser(this.hass, user.id);
+    } catch (err: any) {
+      showAlertDialog(this, {
+        title: this.hass.localize(
+          "ui.panel.config.users.picker.impersonate_failed"
+        ),
+        text: err.message,
+      });
+    }
+  };
 
   private _retryFetchUsers() {
     this._loading = true;

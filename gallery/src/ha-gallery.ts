@@ -678,6 +678,7 @@ class HaGallery extends LitElement {
         name: "Settings",
         credentials: [],
         mfa_modules: [],
+        impersonator_user_id: null,
       },
       userData: {},
       vibrate: false,

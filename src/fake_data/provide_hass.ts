@@ -524,6 +524,7 @@ export const provideHass = (
       is_admin: true,
       is_owner: true,
       mfa_modules: [],
+      impersonator_user_id: null,
       name: "Demo User",
     },
     panelUrl: "lovelace",

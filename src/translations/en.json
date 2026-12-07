@@ -8521,7 +8521,13 @@
               "icon": "Icon"
             },
             "add_user": "Add user",
-            "load_failed": "An unknown error occurred while loading users."
+            "load_failed": "An unknown error occurred while loading users.",
+            "impersonate": "View as this user",
+            "impersonate_failed": "Unable to view as this user"
+          },
+          "impersonation": {
+            "viewing_as": "Viewing as {name}",
+            "exit": "Exit"
           },
           "editor": {
             "caption": "View user",
