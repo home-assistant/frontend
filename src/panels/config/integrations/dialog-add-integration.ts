@@ -355,6 +355,8 @@ class AddIntegrationDialog extends DialogHistoryMixin<
     // Wide, the subcategory is picked in the browse pane, not a level
     if (this._narrow) {
       this._subcategory = level.subcategory;
+      // The category may have changed on wide since
+      this._dropEmptySelection();
     }
     this._pickedBrand = level.pickedBrand;
     this._discoveredDomain = level.discoveredDomain;
