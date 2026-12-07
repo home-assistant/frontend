@@ -2039,6 +2039,7 @@
         "parent_device": "[%key:ui::components::device-picker::parent_device%]",
         "entity_id": "ID",
         "copy_value": "Copy {label}: {value}",
+        "copy_label": "Copy {label}",
         "labels": "Labels",
         "toggle_yaml_mode": "Toggle YAML mode",
         "back_to_info": "Back to info",

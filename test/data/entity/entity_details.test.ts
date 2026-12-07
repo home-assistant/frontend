@@ -2,6 +2,7 @@ import type { HassEntityState } from "home-assistant-js-websocket";
 import { describe, expect, it, vi } from "vitest";
 import {
   computeEntityDetails,
+  formatDisplayAttributeValue,
   formatRawAttributeValue,
 } from "../../../src/data/entity/entity_details";
 
@@ -21,6 +22,31 @@ describe("formatRawAttributeValue", () => {
   it("dumps objects and lists of objects as YAML", () => {
     expect(formatRawAttributeValue({ a: 1 })).toBe("a: 1");
     expect(formatRawAttributeValue([{ a: 1 }])).toBe("- a: 1");
+  });
+});
+
+describe("formatDisplayAttributeValue", () => {
+  const climate = {
+    entity_id: "climate.hall",
+    state: "heat",
+    attributes: { hvac_modes: ["heat", "off"], temperature: 21 },
+  } as unknown as HassEntityState;
+
+  const formatters = {
+    formatEntityState: vi.fn((_s, value: string) => `state:${value}`),
+    formatEntityAttributeValue: vi.fn(() => "21 °C"),
+  } as any;
+
+  it("translates each option of an options list", () => {
+    expect(formatDisplayAttributeValue(climate, "hvac_modes", formatters)).toBe(
+      "state:heat, state:off"
+    );
+  });
+
+  it("uses the attribute formatter for everything else", () => {
+    expect(
+      formatDisplayAttributeValue(climate, "temperature", formatters)
+    ).toBe("21 °C");
   });
 });
 

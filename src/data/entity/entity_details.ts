@@ -2,13 +2,15 @@ import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import { dump } from "js-yaml";
 import checkValidDate from "../../common/datetime/check_valid_date";
 import { formatDateTimeWithSeconds } from "../../common/datetime/format_date_time";
+import {
+  formatAttributeOptionList,
+  isStructuredAttributeValue,
+} from "../../common/entity/attribute_value";
 import { computeAreaName } from "../../common/entity/compute_area_name";
 import { computeDeviceNameDisplay } from "../../common/entity/compute_device_name";
 import { computeDomain } from "../../common/entity/compute_domain";
-import { computeStateDomain } from "../../common/entity/compute_state_domain";
 import { getEntityAreaId } from "../../common/entity/context/get_entity_context";
 import { getFeatures } from "../../common/entity/get_domain_features";
-import { getValueAttribute } from "../../common/entity/get_states";
 import { supportsFeature } from "../../common/entity/supports-feature";
 import { stringCompare } from "../../common/string/compare";
 import { titleCase } from "../../common/string/title-case";
@@ -111,15 +113,12 @@ export const formatRawAttributeValue = (
     return String(value);
   }
 
-  if (
-    (Array.isArray(value) && value.some((item) => item instanceof Object)) ||
-    (!Array.isArray(value) && value instanceof Object)
-  ) {
-    let text = rawStructuredCache.get(value);
+  if (isStructuredAttributeValue(value)) {
+    let text = rawStructuredCache.get(value as object);
 
     if (text === undefined) {
       text = dump(value).trimEnd();
-      rawStructuredCache.set(value, text);
+      rawStructuredCache.set(value as object, text);
     }
 
     return text;
@@ -139,32 +138,9 @@ export const formatDisplayAttributeValue = (
   stateObj: HassEntityState,
   name: string,
   formatters: HomeAssistantFormatters
-): string => {
-  const value = stateObj.attributes[name];
-
-  if (Array.isArray(value)) {
-    const valueAttribute = getValueAttribute(
-      computeStateDomain(stateObj),
-      name
-    );
-
-    if (valueAttribute) {
-      return value
-        .map((option) =>
-          valueAttribute === "_"
-            ? formatters.formatEntityState(stateObj, option)
-            : formatters.formatEntityAttributeValue(
-                stateObj,
-                valueAttribute,
-                option
-              )
-        )
-        .join(", ");
-    }
-  }
-
-  return formatters.formatEntityAttributeValue(stateObj, name);
-};
+): string =>
+  formatAttributeOptionList(stateObj, name, formatters) ??
+  formatters.formatEntityAttributeValue(stateObj, name);
 
 /** The supported features an entity has, spelled out. */
 export const formatSupportedFeatures = (

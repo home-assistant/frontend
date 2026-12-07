@@ -83,7 +83,7 @@ The entity's ID, state, timestamps, device, area and attributes, as a list or as
 
 **Accessibility** `[review]`
 
-- `accessibility.1` Each copy control is labelled "Copy {label}: {value}".
+- `accessibility.1` Each copy control is labelled "Copy {label}: {value}". Objects and lists of objects are labelled "Copy {label}" so a large value doesn't fill the label.
 - `accessibility.2` The entity ID row without copy values is one button for the whole row.
 
 **Integration** `[review]`

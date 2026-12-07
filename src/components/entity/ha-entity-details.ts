@@ -8,6 +8,7 @@ import memoizeOne from "memoize-one";
 import { consume } from "../../common/decorators/consume";
 import { consumeEntityState } from "../../common/decorators/consume-context-entry";
 import type { HASSDomCurrentTargetEvent } from "../../common/dom/fire_event";
+import { isStructuredAttributeValue } from "../../common/entity/attribute_value";
 import { copyToClipboard } from "../../common/util/copy-clipboard";
 import {
   configContext,
@@ -18,7 +19,6 @@ import {
 import {
   computeEntityDetails,
   formatDisplayAttributeValue,
-  type EntityAttributeValue,
   type EntityDetailItem,
   type EntityDetails,
 } from "../../data/entity/entity_details";
@@ -34,12 +34,6 @@ import "../list/ha-grouped-list";
 export type EntityDetailsDisplay = "translated" | "raw" | "both";
 
 const COPY_FEEDBACK_DURATION = 4000;
-
-/** Objects and lists of objects, which `ha-attribute-value` shows as YAML. */
-const isStructured = (value: EntityAttributeValue): boolean =>
-  Array.isArray(value)
-    ? value.some((entry) => entry instanceof Object)
-    : value instanceof Object;
 
 /**
  * @element ha-entity-details
@@ -198,7 +192,8 @@ export class HaEntityDetails extends LitElement {
     }
 
     // Structured values show as YAML, which is also their stored text
-    return isAttribute && !isStructured(stateObj.attributes[item.key])
+    return isAttribute &&
+      !isStructuredAttributeValue(stateObj.attributes[item.key])
       ? formatDisplayAttributeValue(stateObj, item.key, this._formatters)
       : item.rawValue;
   }
@@ -221,18 +216,27 @@ export class HaEntityDetails extends LitElement {
 
     const copied = this._copiedKey === itemId;
 
+    // Structured values can be large, so their copy label leaves the value out
+    // and the row is never checked for an empty value
+    const structured =
+      isAttribute && isStructuredAttributeValue(stateObj.attributes[item.key]);
+
     const copyLabel = () =>
-      this._i18n.localize("ui.dialogs.more_info_control.copy_value", {
-        label: item.label,
-        value: this._copyText(item, stateObj, isAttribute),
-      });
+      structured
+        ? this._i18n.localize("ui.dialogs.more_info_control.copy_label", {
+            label: item.label,
+          })
+        : this._i18n.localize("ui.dialogs.more_info_control.copy_value", {
+            label: item.label,
+            value: this._copyText(item, stateObj, isAttribute),
+          });
 
     if (this.copyValues) {
       // Each value copies with its own button, so links in values still work
       return html`<ha-list-item-base>
         ${content}
         ${
-          item.rawValue === ""
+          !structured && item.rawValue === ""
             ? nothing
             : html`<ha-icon-button
                 slot="end"
@@ -309,7 +313,9 @@ export class HaEntityDetails extends LitElement {
     // them
     const showRaw =
       this.display === "both" &&
-      !(isAttribute && isStructured(stateObj.attributes[item.key])) &&
+      !(
+        isAttribute && isStructuredAttributeValue(stateObj.attributes[item.key])
+      ) &&
       item.rawValue !==
         (item.value ??
           formatDisplayAttributeValue(stateObj, item.key, this._formatters));
