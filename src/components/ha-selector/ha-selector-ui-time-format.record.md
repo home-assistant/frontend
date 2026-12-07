@@ -58,7 +58,7 @@ Wraps `ha-time-format-picker`.
 **Content** `[review]`
 
 - `content.1` `[drift]` It has no required setting and doesn't use the selector options.
-- `content.2` The `date_only` option is passed to the picker as `date-only`.
+- `content.2` `[open]` The `date_only` option is passed to the picker as `date-only`.
 
 **Accessibility**
 
