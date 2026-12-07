@@ -87,14 +87,24 @@ class HuiHistoryChartCardFeature
   @consumeLocalize()
   private _localize!: LocalizeFunc;
 
+  @state()
   @consume({ context: connectionContext, subscribe: true })
   @transform<HomeAssistantConnection, Connection>({
     transformer: ({ connection }) => connection,
   })
   private _connection?: Connection;
 
+  // Read live, so states changing don't rerender the feature
   @consume({ context: statesContext, subscribe: true })
   private _states?: HassEntityStates;
+
+  // Only to retry the subscription once the states exist
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  @transform<HassEntityStates, boolean>({
+    transformer: (states) => !!states,
+  })
+  private _hasStates = false;
 
   @state() private _coordinates?: [number, number][];
 
@@ -282,15 +292,24 @@ class HuiHistoryChartCardFeature
       !this._subscribed &&
       !this._error &&
       this._config &&
-      this.context?.entity_id &&
-      changedProps.has("_hassConfig")
+      this.context?.entity_id
     ) {
-      const oldConfig = changedProps.get("_hassConfig") as
-        HassConfig | undefined;
-      if (!oldConfig || oldConfig.components !== this._hassConfig?.components) {
-        // Retry subscription when the config first arrives, or when components
-        // become available after backend restart
+      if (changedProps.has("_connection") || changedProps.has("_hasStates")) {
+        // Retry when what the subscription needs arrives after the first update
         this._subscribeHistory();
+        return;
+      }
+      if (changedProps.has("_hassConfig")) {
+        const oldConfig = changedProps.get("_hassConfig") as
+          HassConfig | undefined;
+        if (
+          !oldConfig ||
+          oldConfig.components !== this._hassConfig?.components
+        ) {
+          // Retry subscription when the config first arrives, or when
+          // components become available after backend restart
+          this._subscribeHistory();
+        }
       }
     }
   }
@@ -300,7 +319,7 @@ class HuiHistoryChartCardFeature
       !this._hassConfig ||
       !isComponentLoaded(this._hassConfig, "history") ||
       !this._connection ||
-      !this._states ||
+      !this._hasStates ||
       !this.context?.entity_id ||
       !this._config ||
       this._subscribed

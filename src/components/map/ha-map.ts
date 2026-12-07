@@ -795,6 +795,9 @@ export class HaMap extends ReactiveElement {
     this._loading = true;
     this._mapDrawn = false;
     this._mapFailed = false;
+    // The skeleton controller reads loading after an update, and a map
+    // reattached with unchanged inputs would otherwise not have one
+    this.requestUpdate();
     clearTimeout(this._drawnFallback);
     const attempt = ++this._setupAttempt;
     let engine: MapEngine | undefined;
