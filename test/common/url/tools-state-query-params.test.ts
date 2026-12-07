@@ -22,6 +22,7 @@ describe("tools state query params", () => {
       filters: {
         "ha-filter-floor-areas": { floors: ["ground"], areas: ["kitchen"] },
         "ha-filter-devices": { ids: ["d1"], none: true },
+        "ha-filter-entities": ["light.kitchen_ceiling"],
         "ha-filter-domains": ["light"],
         "ha-filter-integrations": ["hue"],
         "ha-filter-labels": ["lighting"],

@@ -39,6 +39,7 @@ import "../../../../components/ha-dropdown-item";
 import "../../../../components/ha-filter-device-classes";
 import "../../../../components/ha-filter-devices";
 import "../../../../components/ha-filter-domains";
+import "../../../../components/ha-filter-entities";
 import "../../../../components/ha-filter-floor-areas";
 import "../../../../components/ha-filter-integrations";
 import "../../../../components/ha-filter-labels";
@@ -538,6 +539,13 @@ class HaPanelDevState extends LitElement {
         @data-table-filter-changed=${this._filterChanged}
         @expanded-changed=${this._filterExpanded}
       ></ha-filter-devices>
+      <ha-filter-entities
+        .value=${this._filters["ha-filter-entities"]}
+        .narrow=${this.narrow}
+        .expanded=${this._expandedFilter === "ha-filter-entities"}
+        @data-table-filter-changed=${this._filterChanged}
+        @expanded-changed=${this._filterExpanded}
+      ></ha-filter-entities>
       <ha-filter-device-classes
         .label=${localize("ui.panel.config.entities.picker.headers.device_class")}
         .value=${this._filters["ha-filter-device-classes"]}

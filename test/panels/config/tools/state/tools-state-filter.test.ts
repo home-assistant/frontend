@@ -67,6 +67,9 @@ describe("filterStates", () => {
   });
 
   it("matches states, domains, device classes, integrations and labels", () => {
+    expect(ids({ "ha-filter-entities": ["light.lamp"] })).toEqual([
+      "light.lamp",
+    ]);
     expect(ids({ "ha-filter-states": ["off"] })).toEqual(["light.lamp"]);
     expect(ids({ "ha-filter-domains": ["sensor"] })).toEqual([
       "sensor.temperature",

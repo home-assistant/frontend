@@ -82,6 +82,7 @@ export const filterStates = (
   entities: HomeAssistantRegistries["entities"],
   entitySources?: EntitySources
 ): string[] => {
+  const picked = filters["ha-filter-entities"];
   const domains = filters["ha-filter-domains"];
   const integrations = filters["ha-filter-integrations"];
   const attribute = attributeFilterText(filters[ATTRIBUTE_FILTER]);
@@ -99,6 +100,14 @@ export const filterStates = (
       const entityId = stateObj.entity_id;
 
       if (items.some((set) => !set.has(entityId))) {
+        return false;
+      }
+
+      if (
+        Array.isArray(picked) &&
+        picked.length &&
+        !picked.includes(entityId)
+      ) {
         return false;
       }
 

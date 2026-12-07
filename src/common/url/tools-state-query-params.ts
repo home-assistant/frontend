@@ -26,6 +26,7 @@ export const toolsStateQueryParamConfig = {
     "floor",
     "area",
     "device",
+    "entity",
     "device_class",
     "domain",
     "entity_domain",
@@ -63,6 +64,7 @@ export const toolsStateParamsFromView = (
     ...floorAreasFilterParams(filters["ha-filter-floor-areas"]),
     device: listFilterIds(filters["ha-filter-devices"]),
     no_device: listFilterNone(filters["ha-filter-devices"]),
+    entity: list(filters["ha-filter-entities"]),
     device_class: listFilterIds(filters["ha-filter-device-classes"]),
     no_device_class: listFilterNone(filters["ha-filter-device-classes"]),
     domain: list(filters["ha-filter-integrations"]),
@@ -101,6 +103,7 @@ export const toolsStateViewFromUrl = (
         values("device"),
         params.no_device
       ),
+      "ha-filter-entities": list(values("entity")),
       "ha-filter-device-classes": listFilterFromParams(
         values("device_class"),
         params.no_device_class
