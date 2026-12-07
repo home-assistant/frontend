@@ -87,6 +87,7 @@ export type Selector =
   | TTSVoiceSelector
   | SerialPortSelector
   | UiActionSelector
+  | UiCardFeaturesSelector
   | UiClockDateFormatSelector
   | UiClockTimeFormatSelector
   | UiColorSelector
@@ -664,6 +665,12 @@ export interface UiActionSelector {
   ui_action: {
     actions?: UiAction[];
     default_action?: UiAction;
+  } | null;
+}
+
+export interface UiCardFeaturesSelector {
+  ui_card_features: {
+    types?: string[];
   } | null;
 }
 

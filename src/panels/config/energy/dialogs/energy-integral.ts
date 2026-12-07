@@ -1,5 +1,6 @@
 import { html, nothing } from "lit";
 import { computeDomain } from "../../../../common/entity/compute_domain";
+import type { DataEntryFlowStep } from "../../../../data/data_entry_flow";
 import {
   createConfigFlow,
   deleteConfigFlow,
@@ -27,12 +28,17 @@ export interface IntegralUnits {
   unit_prefix?: "k";
 }
 
+/** Sign of the values a split sensor keeps from a signed power sensor. */
+export type PowerSign = "positive" | "negative";
+
 export interface IntegralRequest {
-  /** Rate statistic to integrate. */
+  /** Rate statistic to integrate, or the signed sensor to split first. */
   rate: string;
   units: IntegralUnits;
   /** Name of the helper, if one is created. */
   name: string;
+  /** Template sensor that keeps one sign of the rate, created before the helper. */
+  split?: { sign: PowerSign; name: string };
 }
 
 /**
@@ -66,9 +72,11 @@ export function integralUnits(
 
 export interface PowerIntegral<
   Energy extends string = "stat_energy_from" | "stat_energy_to",
-> extends Omit<IntegralRequest, "name"> {
+> extends Omit<IntegralRequest, "name" | "split"> {
   /** Energy statistic the helper provides. */
   energy: Energy;
+  /** Sign of the rate values that flow into this statistic. */
+  sign?: PowerSign;
 }
 
 /**
@@ -95,16 +103,44 @@ export function pendingIntegrals<Energy extends string>(
 
 /**
  * Returns the energy statistics of a source that are not set yet and can be
- * calculated from its power sensors. Only a source with two power sensors
- * qualifies, as an Integral helper can't split a signed sensor.
+ * calculated from its power sensors. A signed sensor qualifies only with
+ * splitSigned and while both energy statistics are unset. Its integrals carry
+ * the sign they keep.
  */
 export function pendingPowerIntegrals(
   states: HomeAssistant["states"],
   source: Partial<Record<PowerIntegral["energy"], string | null>>,
   powerType: PowerType,
   powerConfig: PowerConfig,
-  totalUnits: string[]
+  totalUnits: string[],
+  splitSigned: boolean
 ): PowerIntegral[] {
+  if (powerType === "standard" || powerType === "inverted") {
+    // A grid that only imports keeps a signed sensor next to its import energy
+    if (!splitSigned || source.stat_energy_from || source.stat_energy_to) {
+      return [];
+    }
+    const rate =
+      powerType === "standard"
+        ? powerConfig.stat_rate
+        : powerConfig.stat_rate_inverted;
+    // A standard sensor is positive while importing from the grid or
+    // discharging the battery
+    const positiveEnergy =
+      powerType === "standard" ? "stat_energy_from" : "stat_energy_to";
+    return pendingIntegrals(
+      states,
+      source,
+      [
+        ["stat_energy_from", rate],
+        ["stat_energy_to", rate],
+      ],
+      totalUnits
+    ).map((integral): PowerIntegral => ({
+      ...integral,
+      sign: integral.energy === positiveEnergy ? "positive" : "negative",
+    }));
+  }
   if (powerType !== "two_sensors") {
     return [];
   }
@@ -176,22 +212,69 @@ export function integralFlowInput(
   };
 }
 
-async function createIntegral(
+/**
+ * Builds the input for the sensor step of the template helper config flow. The
+ * sensor keeps the values of one sign as positive power and reports 0 otherwise.
+ */
+export function splitFlowInput(
+  name: string,
+  source: string,
+  sign: PowerSign,
+  unit: string,
+  deviceId?: string | null
+) {
+  const value =
+    sign === "positive"
+      ? `states('${source}') | float`
+      : `-(states('${source}') | float)`;
+  return {
+    name,
+    state: `{{ [0, ${value}] | max }}`,
+    device_class: "power",
+    state_class: "measurement",
+    unit_of_measurement: unit,
+    ...(deviceId ? { device_id: deviceId } : {}),
+    additional_options: {
+      availability: `{{ has_value('${source}') }}`,
+    },
+  };
+}
+
+// Split sensors created by this frontend session, keyed by source and sign.
+// A retry after a failed Integral helper reuses them.
+const createdSplits = new Map<string, string>();
+
+const splitKey = (source: string, sign: PowerSign) => `${source}|${sign}`;
+
+function findSplit(
+  entities: HomeAssistant["entities"],
+  source: string,
+  sign: PowerSign
+): string | undefined {
+  const entityId = createdSplits.get(splitKey(source, sign));
+  return entityId && entities[entityId] ? entityId : undefined;
+}
+
+/**
+ * Runs a helper config flow through the steps and returns the sensor of the
+ * created entry.
+ */
+async function createHelper(
   api: HomeAssistantApi,
   localize: LocalizeFunc,
-  request: IntegralRequest,
-  deviceClass: IntegralDeviceClass
+  domain: string,
+  steps: Record<string, unknown>[]
 ): Promise<string> {
   let flowId: string | undefined;
   let entityId: string | undefined;
   try {
-    flowId = (await createConfigFlow(api.callApi, "integration")).flow_id;
-    const step = await handleConfigFlowStep(
-      api.callApi,
-      flowId,
-      integralFlowInput(request.name, request.rate, request.units, deviceClass)
-    );
-    if (step.type === "create_entry" && step.result) {
+    flowId = (await createConfigFlow(api.callApi, domain)).flow_id;
+    let step: DataEntryFlowStep | undefined;
+    for (const input of steps) {
+      // eslint-disable-next-line no-await-in-loop
+      step = await handleConfigFlowStep(api.callApi, flowId, input);
+    }
+    if (step?.type === "create_entry" && step.result) {
       flowId = undefined;
       const related = await findRelated(
         api,
@@ -210,6 +293,39 @@ async function createIntegral(
   if (!entityId) {
     throw new Error(localize("ui.panel.config.energy.integral.create_failed"));
   }
+  return entityId;
+}
+
+const createIntegral = (
+  api: HomeAssistantApi,
+  localize: LocalizeFunc,
+  request: IntegralRequest,
+  deviceClass: IntegralDeviceClass
+): Promise<string> =>
+  createHelper(api, localize, "integration", [
+    integralFlowInput(request.name, request.rate, request.units, deviceClass),
+  ]);
+
+async function createSplit(
+  api: HomeAssistantApi,
+  localize: LocalizeFunc,
+  states: HomeAssistant["states"],
+  entities: HomeAssistant["entities"],
+  source: string,
+  split: NonNullable<IntegralRequest["split"]>
+): Promise<string> {
+  const entityId = await createHelper(api, localize, "template", [
+    { next_step_id: "sensor" },
+    splitFlowInput(
+      split.name,
+      source,
+      split.sign,
+      // The integral units were derived from this unit
+      states[source].attributes.unit_of_measurement!,
+      entities[source]?.device_id
+    ),
+  ]);
+  createdSplits.set(splitKey(source, split.sign), entityId);
   return entityId;
 }
 
@@ -248,32 +364,60 @@ export async function confirmIntegrals(
       options.statsMetadata?.[statisticId]
     );
 
-  const plan = options.requests.map((request) => ({
-    request,
-    existing: findIntegral(
-      states,
-      entities,
-      request.rate,
-      deviceClass,
-      options.exclude
-    ),
-  }));
-  const createCount = plan.filter(({ existing }) => !existing).length;
+  const plan = options.requests.map((request) => {
+    const split =
+      request.split && findSplit(entities, request.rate, request.split.sign);
+    const rate = request.split ? split : request.rate;
+    return {
+      request,
+      split,
+      existing:
+        rate &&
+        findIntegral(states, entities, rate, deviceClass, options.exclude),
+    };
+  });
+  const createCount = plan.reduce(
+    (count, { request, split, existing }) =>
+      count + (existing ? 0 : 1) + (request.split && !split ? 1 : 0),
+    0
+  );
+  const items: { names: string[]; rate: string; existing?: string }[] = [];
+  for (const { request, split, existing } of plan) {
+    const rate = split ?? request.rate;
+    const previous = items.length ? items[items.length - 1] : undefined;
+    // Both directions of a signed sensor share one sentence
+    if (
+      request.split &&
+      !split &&
+      previous?.rate === rate &&
+      previous.names.length === 1
+    ) {
+      previous.names.push(request.name);
+    } else {
+      items.push({ names: [request.name], rate, existing });
+    }
+  }
   const paragraphs = [
     options.intro,
-    ...plan.map(({ request, existing }) =>
+    ...items.map(({ names, rate, existing }) =>
       existing
         ? localize(`ui.panel.config.energy.integral.${deviceClass}.use_item`, {
             total: label(existing),
-            rate: label(request.rate),
+            rate: label(rate),
           })
-        : localize(
-            `ui.panel.config.energy.integral.${deviceClass}.create_item`,
-            {
-              name: request.name,
-              rate: label(request.rate),
-            }
-          )
+        : names.length === 2
+          ? localize("ui.panel.config.energy.integral.energy.create_items", {
+              first: names[0],
+              second: names[1],
+              rate: label(rate),
+            })
+          : localize(
+              `ui.panel.config.energy.integral.${deviceClass}.create_item`,
+              {
+                name: names[0],
+                rate: label(rate),
+              }
+            )
     ),
     createCount
       ? localize("ui.panel.config.energy.integral.counting_note")
@@ -306,10 +450,28 @@ export async function confirmIntegrals(
     // all of them, so a retry after a failure reuses the ones that were created
     action: async () => {
       const settled = await Promise.allSettled(
-        plan.map(
-          ({ request, existing }) =>
-            existing ?? createIntegral(api, localize, request, deviceClass)
-        )
+        plan.map(async ({ request, split, existing }) => {
+          if (existing) {
+            return existing;
+          }
+          const rate = request.split
+            ? (split ??
+              (await createSplit(
+                api,
+                localize,
+                states,
+                entities,
+                request.rate,
+                request.split
+              )))
+            : request.rate;
+          return createIntegral(
+            api,
+            localize,
+            { ...request, rate },
+            deviceClass
+          );
+        })
       );
       const failure = settled.find(
         (item): item is PromiseRejectedResult => item.status === "rejected"

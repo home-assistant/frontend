@@ -4948,7 +4948,9 @@
               "helper_sensor_in_use": "[%key:ui::panel::config::energy::battery::dialog::helper_sensor_in_use%]",
               "energy_sensors_needed": "To track the energy you import and export, you need energy sensors.",
               "imported_energy_name": "{name} imported energy",
-              "exported_energy_name": "{name} exported energy"
+              "exported_energy_name": "{name} exported energy",
+              "imported_power_name": "{name} import power",
+              "exported_power_name": "{name} export power"
             },
             "flow_dialog": {
               "from": {
@@ -5045,6 +5047,8 @@
               "energy_sensors_needed": "To track your battery, you need sensors for the energy charged into and discharged from it.",
               "discharged_energy_name": "{name} discharged energy",
               "charged_energy_name": "{name} charged energy",
+              "discharged_power_name": "{name} discharge power",
+              "charged_power_name": "{name} charge power",
               "measurement_intro": "Some batteries only measure the electricity that goes in and comes out. Others also measure where it comes from (grid or solar) and where it goes (home or grid). Check your battery's sensors and pick what they measure.",
               "measurement": "What does your battery measure?",
               "measurement_total": "Only total in and out",
@@ -5245,6 +5249,7 @@
               "create_title": "{count, plural,\n one {Create energy sensor?}\n other {Create energy sensors?}\n}",
               "use_title": "{count, plural,\n one {Use existing energy sensor?}\n other {Use existing energy sensors?}\n}",
               "create_item": "Home Assistant can create {name}, which calculates the energy from {rate}.",
+              "create_items": "Home Assistant can create {first} and {second}, which calculate the energy from {rate}.",
               "use_item": "{total} already calculates the energy from {rate}.",
               "sensor_name": "{name} energy"
             },
@@ -5270,7 +5275,6 @@
             "title": "Heat consumption",
             "sub": "Let Home Assistant monitor the heat supplied to your home, for example by a district heating network.",
             "learn_more": "More information on how to get started",
-            "heat_consumption": "Heat consumption",
             "delete_heat_source": "Remove heat source",
             "add_heat_source": "Add heat source",
             "dialog": {
@@ -11568,7 +11572,7 @@
               "not": {
                 "label": "Not",
                 "description": {
-                  "full": "If not all of {count} {count, plural,\n one {condition matches}\n other {conditions match}\n}"
+                  "full": "{count, plural,\n one {If the condition does not match}\n other {If not all of {count} conditions match}\n}"
                 }
               },
               "and": {
@@ -11691,6 +11695,9 @@
               "sections": {
                 "content": {
                   "name": "[%key:ui::panel::lovelace::editor::card::generic::content%]"
+                },
+                "features": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::features%]"
                 },
                 "interactions": {
                   "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
@@ -12574,6 +12581,11 @@
               "name": "Humidifier",
               "description": "This card gives control of a humidifier entity for humidifying or dehumidifying, allowing you to set its mode and desired humidity.",
               "show_current_as_primary": "Show current humidity as primary information",
+              "sections": {
+                "features": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::features%]"
+                }
+              },
               "data": {
                 "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
                 "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
@@ -13442,6 +13454,11 @@
               "name": "Thermostat",
               "description": "This card gives control of a climate or water heater entity for heating or cooling, allowing you to set its mode and desired temperature.",
               "show_current_as_primary": "Show current temperature as primary information",
+              "sections": {
+                "features": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::features%]"
+                }
+              },
               "data": {
                 "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
                 "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
@@ -13476,6 +13493,9 @@
               "sections": {
                 "content": {
                   "name": "[%key:ui::panel::lovelace::editor::card::generic::content%]"
+                },
+                "features": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::features%]"
                 },
                 "interactions": {
                   "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"

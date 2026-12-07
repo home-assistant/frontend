@@ -85,7 +85,7 @@ const TABS: PageNavigation[] = [
     path: "/config/energy/heat",
     translationKey: "ui.panel.config.energy.tabs.heat",
     iconPath: mdiRadiator,
-    iconColor: "var(--energy-heat-color)",
+    iconColor: "#F1C447",
   },
 ];
 
