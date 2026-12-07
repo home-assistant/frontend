@@ -232,7 +232,7 @@ export const AutomationSortableListMixin = <T extends object>(
 
     protected pasteItem(ev: CustomEvent) {
       ev.stopPropagation();
-      if (!ev.detail.item) return;
+      if (!ev.detail?.item) return;
 
       const index = (ev.target as any).index;
       const clonedItem = deepClone(ev.detail.item);
