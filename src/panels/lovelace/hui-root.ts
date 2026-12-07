@@ -191,15 +191,28 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
 
   /* Remembers where the view's cards are once they settle, for the skeleton
      the dashboard shows while it loads next time */
-  private _layoutObserver = new ResizeObserver(() => {
+  private _layoutObserver = new ResizeObserver(() =>
+    this._scheduleRememberLayout()
+  );
+
+  private _rememberLayoutTimeout?: number;
+
+  private _scheduleRememberLayout() {
     clearTimeout(this._rememberLayoutTimeout);
     this._rememberLayoutTimeout = window.setTimeout(
       () => this._rememberLayout(),
       LAYOUT_SETTLE_TIME
     );
-  });
+  }
 
-  private _rememberLayoutTimeout?: number;
+  /* A card or badge that arrives after the last scan has nothing watching it
+     yet, and in a view as tall as the window it moves nothing the view's own
+     size shows, so what it says about settling starts the next scan */
+  private _viewSettling = () => {
+    if (!this.embedded) {
+      this._scheduleRememberLayout();
+    }
+  };
 
   /* The cards and badges `_layoutObserver` watches, besides the view */
   private _layoutWatched = new WeakSet<Element>();
@@ -732,6 +745,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
           class=${this._editMode ? "has-tab-bar" : ""}
           .theme=${curViewConfig?.theme}
           id="view"
+          @skeleton-settling=${this._viewSettling}
         >
           <hui-view-background .background=${background}> </hui-view-background>
         </hui-view-container>
