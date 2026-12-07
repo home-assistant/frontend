@@ -1,8 +1,6 @@
 import "@home-assistant/webawesome/dist/components/divider/divider";
 import type { ContextType } from "@lit/context";
 import {
-  mdiArrowCollapseVertical,
-  mdiArrowExpandVertical,
   mdiEyeOutline,
   mdiPencil,
   mdiTarget,
@@ -22,7 +20,6 @@ import { QueryParamsController } from "../../../../common/controllers/query-para
 import { consume } from "../../../../common/decorators/consume";
 import { storage } from "../../../../common/decorators/storage";
 import type {
-  HASSDomCurrentTargetEvent,
   HASSDomEvent,
   HASSDomTargetEvent,
 } from "../../../../common/dom/fire_event";
@@ -73,8 +70,7 @@ import {
 import { formatRawAttributeValue } from "../../../../data/entity/entity_details";
 import { resolveEntityIDs } from "../../../../data/selector";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
-import { showToolsSetStateDialog } from "./show-dialog-tools-set-state";
+import { showToolsStateEntityDialog } from "./show-dialog-tools-state-entity";
 import "./tools-state-column-filters";
 import type { StateColumnFilterOptions } from "./tools-state-column-filters";
 import {
@@ -114,8 +110,6 @@ interface QuickFindRow {
 
 @customElement("tools-state")
 class HaPanelDevState extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean, reflect: true }) public narrow = false;
 
   @state()
@@ -150,9 +144,6 @@ class HaPanelDevState extends LitElement {
 
   @storage({ key: "devToolsStatesDisplay", state: true })
   private _display: EntityDetailsDisplay = "both";
-
-  @storage({ key: "devToolsStatesYaml", state: true })
-  private _yamlMode = false;
 
   // What the user last picked; a link shows its own values without storing
   // them
@@ -197,12 +188,7 @@ class HaPanelDevState extends LitElement {
 
   @state() private _columnFilters: StateColumnFilters = {};
 
-  @state() private _expanded: ReadonlySet<string> = new Set();
-
   @state() private _searchMatches?: ReadonlySet<string>;
-
-  /** The row a link opened, scrolled into view when the list first shows. */
-  @state() private _pinnedId?: string;
 
   @state() private _showSources?: boolean;
 
@@ -234,7 +220,7 @@ class HaPanelDevState extends LitElement {
   protected firstUpdated(changedProps: PropertyValues<this>): void {
     super.firstUpdated(changedProps);
     // The source filters label themselves with keys from the config panel
-    this.hass.loadFragmentTranslation("config");
+    this._i18n.loadFragmentTranslation("config");
     fetchEntitySourcesWithCache(this._api.callWS, this._states).then(
       (sources) => {
         this._entitySources = sources;
@@ -289,13 +275,25 @@ class HaPanelDevState extends LitElement {
     this._targets = shown.targets;
     this._sourceFilters = shown.sourceFilters;
     this._columnFilters = shown.columnFilters;
-    this._expanded = shown.open ? new Set([shown.open]) : new Set();
-    this._pinnedId = shown.open;
+
+    if (shown.open) {
+      this._openLinkedDetails(shown.open);
+    }
+  }
+
+  /**
+   * Open the details a link asks for. The URL drops `open` first, so closing
+   * the dialog, which goes back in history, doesn't land on it and open it
+   * again.
+   */
+  private async _openLinkedDetails(entityId: string) {
+    await this.updateComplete;
+    this._writeUrl();
+    this._queryParams.flush();
+    showToolsStateEntityDialog(this, { entityId });
   }
 
   private _writeUrl(debounced = false) {
-    const [open] = this._expanded;
-
     this._queryParams.write(
       toolsStateParamsFromView({
         search: this._search,
@@ -303,7 +301,6 @@ class HaPanelDevState extends LitElement {
         targets: this._targets,
         sourceFilters: this._sourceFilters,
         columnFilters: this._columnFilters,
-        open: this._expanded.size === 1 ? open : undefined,
       }),
       debounced
     );
@@ -353,7 +350,11 @@ class HaPanelDevState extends LitElement {
 
       const targetIds = countTargets(targets)
         ? resolveEntityIDs(
-            this.hass,
+            {
+              states,
+              entities: registries.entities,
+              devices: registries.devices,
+            },
             targets,
             registries.entities,
             registries.devices,
@@ -604,17 +605,13 @@ class HaPanelDevState extends LitElement {
           </div>
           <tools-state-list
             .rows=${shownRows}
-            .expanded=${this._expanded}
             .display=${this._display}
-            .yamlMode=${this._yamlMode}
             .columns=${columns}
             .narrow=${this.narrow}
-            .pinnedId=${this._pinnedId}
             .columnFilters=${this._mode === "columns" ? this._columnFilters : undefined}
             .columnFilterOptions=${this._columnFilterOptions(rows)}
-            @tools-state-toggle=${this._toggleRow}
+            @tools-state-open=${this._openDetailsFromRow}
             @tools-state-set-state=${this._openSetStateFromRow}
-            @tools-state-yaml-mode=${this._yamlModeChanged}
             @tools-state-column-filters-changed=${this._columnFiltersChanged}
           ></tools-state-list>
           <div class="visually-hidden" role="status">${resultCount}</div>
@@ -717,18 +714,6 @@ class HaPanelDevState extends LitElement {
       >
         ${localize("ui.panel.config.tools.tabs.states.last_changed")}
       </ha-dropdown-item>
-      <wa-divider></wa-divider>
-      <ha-dropdown-item value="expand-all">
-        <ha-svg-icon slot="icon" .path=${mdiArrowExpandVertical}></ha-svg-icon>
-        ${localize("ui.panel.config.tools.tabs.states.expand_all")}
-      </ha-dropdown-item>
-      <ha-dropdown-item value="collapse-all">
-        <ha-svg-icon
-          slot="icon"
-          .path=${mdiArrowCollapseVertical}
-        ></ha-svg-icon>
-        ${localize("ui.panel.config.tools.tabs.states.collapse_all")}
-      </ha-dropdown-item>
     </ha-dropdown>`;
   }
 
@@ -773,48 +758,22 @@ class HaPanelDevState extends LitElement {
       this._showArea = !this._showArea;
     } else if (value === "column:lastChanged") {
       this._showLastChanged = !this._showLastChanged;
-    } else if (value === "expand-all" || value === "collapse-all") {
-      this._expanded =
-        value === "expand-all"
-          ? new Set(
-              this._shownRows(this._rows(), this._searchMatches).map(
-                (row) => row.id
-              )
-            )
-          : new Set();
-
-      this._writeUrl();
     }
   }
 
-  private _toggleRow(ev: HASSDomEvent<{ entityId: string }>) {
-    const expanded = new Set(this._expanded);
-    const { entityId } = ev.detail;
-
-    if (!expanded.delete(entityId)) {
-      expanded.add(entityId);
-    }
-
-    this._expanded = expanded;
-    this._writeUrl();
+  private _openDetailsFromRow(ev: HASSDomEvent<{ entityId: string }>) {
+    showToolsStateEntityDialog(this, { entityId: ev.detail.entityId });
   }
 
-  private _yamlModeChanged(ev: HASSDomEvent<{ yamlMode: boolean }>) {
-    this._yamlMode = ev.detail.yamlMode;
+  private _openSetStateFromRow(ev: HASSDomEvent<{ entityId: string }>) {
+    showToolsStateEntityDialog(this, {
+      entityId: ev.detail.entityId,
+      view: "set-state",
+    });
   }
 
-  private _openSetStateFromRow(
-    ev: HASSDomEvent<{ entityId: string; anchor: Element }>
-  ) {
-    showToolsSetStateDialog(
-      this,
-      { entityId: ev.detail.entityId },
-      ev.detail.anchor
-    );
-  }
-
-  private _openSetStateFromToolbar(ev: HASSDomCurrentTargetEvent<HTMLElement>) {
-    showToolsSetStateDialog(this, {}, ev.currentTarget);
+  private _openSetStateFromToolbar() {
+    showToolsStateEntityDialog(this, { view: "set-state" });
   }
 
   // Targets mode, as History and Activity do it

@@ -1,18 +1,37 @@
-import { mdiClose, mdiRefresh } from "@mdi/js";
 import type { ContextType } from "@lit/context";
+import {
+  mdiClose,
+  mdiCodeBraces,
+  mdiContentCopy,
+  mdiFormatListBulleted,
+  mdiHistory,
+  mdiInformationOutline,
+  mdiPencil,
+  mdiRefresh,
+} from "@mdi/js";
 import type { HassEntityState } from "home-assistant-js-websocket";
+import { dump } from "js-yaml";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, query, state } from "lit/decorators";
 import { formatDateTimeWithSeconds } from "../../../../common/datetime/format_date_time";
 import { consume } from "../../../../common/decorators/consume";
-import type { HASSDomTargetEvent } from "../../../../common/dom/fire_event";
+import { storage } from "../../../../common/decorators/storage";
+import {
+  fireEvent,
+  type HASSDomTargetEvent,
+} from "../../../../common/dom/fire_event";
+import { copyToClipboard } from "../../../../common/util/copy-clipboard";
+import "../../../../components/entity/ha-entity-details";
+import type { EntityDetailsDisplay } from "../../../../components/entity/ha-entity-details";
 import "../../../../components/entity/ha-entity-picker";
 import type { HaEntityPicker } from "../../../../components/entity/ha-entity-picker";
-import "../../../../components/ha-adaptive-popover";
+import "../../../../components/ha-adaptive-dialog";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-button";
+import "../../../../components/ha-button-toggle-group";
 import "../../../../components/ha-dialog-footer";
 import "../../../../components/ha-icon-button";
+import "../../../../components/ha-icon-button-arrow-prev";
 import "../../../../components/ha-svg-icon";
 import "../../../../components/ha-yaml-editor";
 import type { HaYamlEditor } from "../../../../components/ha-yaml-editor";
@@ -21,6 +40,7 @@ import type { HaInput } from "../../../../components/input/ha-input";
 import {
   apiContext,
   configContext,
+  formattersContext,
   internationalizationContext,
   statesContext,
 } from "../../../../data/context";
@@ -29,7 +49,11 @@ import { DialogMixin } from "../../../../dialogs/dialog-mixin";
 import { showConfirmationDialog } from "../../../../dialogs/generic/show-dialog-box";
 import { DirtyStateProviderMixin } from "../../../../mixins/dirty-state-provider-mixin";
 import { PreventUnsavedMixin } from "../../../../mixins/prevent-unsaved-mixin";
-import type { ToolsSetStateDialogParams } from "./show-dialog-tools-set-state";
+import { showToast } from "../../../../util/toast";
+import type {
+  ToolsStateEntityDialogParams,
+  ToolsStateEntityView,
+} from "./show-dialog-tools-state-entity";
 
 type StateAttributes = HassEntityState["attributes"];
 
@@ -40,13 +64,14 @@ interface SetStateForm {
 }
 
 /**
- * Sets the state Home Assistant holds for an entity, without telling the
- * device. Opened from the States tool, anchored to the button that opened it.
+ * One entity from the States tool, in an adaptive dialog: its details, and
+ * Set state as a subview. Set state only changes what Home Assistant has
+ * recorded; the device isn't told.
  */
-@customElement("dialog-tools-set-state")
-export class DialogToolsSetState extends PreventUnsavedMixin(
+@customElement("dialog-tools-state-entity")
+export class DialogToolsStateEntity extends PreventUnsavedMixin(
   DirtyStateProviderMixin<SetStateForm>()(
-    DialogMixin<ToolsSetStateDialogParams>(LitElement)
+    DialogMixin<ToolsStateEntityDialogParams>(LitElement)
   )
 ) {
   @state()
@@ -61,8 +86,21 @@ export class DialogToolsSetState extends PreventUnsavedMixin(
   @consume({ context: statesContext, subscribe: true })
   private _states!: ContextType<typeof statesContext>;
 
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: ContextType<typeof formattersContext>;
+
   @consume({ context: apiContext, subscribe: true })
   private _api!: ContextType<typeof apiContext>;
+
+  // Shared with the page's View menu, so the details read the same way
+  @storage({ key: "devToolsStatesDisplay", state: true, subscribe: false })
+  private _display: EntityDetailsDisplay = "both";
+
+  @storage({ key: "devToolsStatesYaml", state: true, subscribe: false })
+  private _yamlMode = false;
+
+  @state() private _view: ToolsStateEntityView = "details";
 
   @state() private _entityId = "";
 
@@ -80,12 +118,11 @@ export class DialogToolsSetState extends PreventUnsavedMixin(
 
   public connectedCallback() {
     super.connectedCallback();
-    this._loadEntity(this.params?.entityId ?? "");
-  }
-
-  protected firstUpdated(): void {
-    // The editor only exists once rendered, after the form was loaded
-    this._yamlEditor?.setValue(this._attributes);
+    this._entityId = this.params?.entityId ?? "";
+    this._view = this._entityId
+      ? (this.params?.view ?? "details")
+      : "set-state";
+    this._loadForm(this._entityId);
   }
 
   public async closeDialog() {
@@ -94,11 +131,6 @@ export class DialogToolsSetState extends PreventUnsavedMixin(
     }
 
     return super.closeDialog();
-  }
-
-  // Replaces the dialog's own close button, which closes without asking
-  private _closeClicked() {
-    this.closeDialog();
   }
 
   protected async promptDiscardChanges(): Promise<boolean> {
@@ -110,29 +142,132 @@ export class DialogToolsSetState extends PreventUnsavedMixin(
       ? this._states[this._entityId]
       : undefined;
 
-    return html`<ha-adaptive-popover
-      .dialogAnchor=${this.dialogAnchor}
+    const setState = this._view === "set-state";
+
+    const localize = this._i18n.localize;
+
+    return html`<ha-adaptive-dialog
       open
-      width="medium"
-      .headerTitle=${this._i18n.localize(
-        "ui.panel.config.tools.tabs.states.set_state"
-      )}
+      width="large"
+      .headerTitle=${
+        setState
+          ? localize("ui.panel.config.tools.tabs.states.set_state")
+          : stateObj
+            ? this._formatters.formatEntityName(stateObj)
+            : this._entityId
+      }
+      .headerSubtitle=${setState ? undefined : this._entityId}
       .preventScrimClose=${this.isDirtyState}
     >
+      ${
+        setState && stateObj
+          ? html`<ha-icon-button-arrow-prev
+              slot="headerNavigationIcon"
+              @click=${this._backClicked}
+            ></ha-icon-button-arrow-prev>`
+          : html`<ha-icon-button
+              slot="headerNavigationIcon"
+              .label=${localize("ui.common.close")}
+              .path=${mdiClose}
+              @click=${this._closeClicked}
+            ></ha-icon-button>`
+      }
+      ${
+        setState
+          ? this._renderSetState(stateObj)
+          : this._renderDetails(stateObj)
+      }
+    </ha-adaptive-dialog>`;
+  }
+
+  private _renderDetails(stateObj: HassEntityState | undefined) {
+    const localize = this._i18n.localize;
+
+    if (!stateObj) {
+      return html`<ha-alert alert-type="warning">
+        ${localize("ui.panel.config.tools.tabs.states.no_matches")}
+      </ha-alert>`;
+    }
+
+    return html`
       <ha-icon-button
-        slot="headerNavigationIcon"
-        .label=${this._i18n.localize("ui.common.close")}
-        .path=${mdiClose}
-        @click=${this._closeClicked}
+        slot="headerActionItems"
+        .label=${localize("ui.panel.config.tools.tabs.states.set_state")}
+        .path=${mdiPencil}
+        @click=${this._showSetState}
+      ></ha-icon-button>
+      <ha-icon-button
+        slot="headerActionItems"
+        .label=${localize("ui.panel.config.tools.tabs.states.history")}
+        .path=${mdiHistory}
+        .href=${entityHistoryUrl(stateObj.entity_id, stateObj.last_changed)}
+      ></ha-icon-button>
+      <ha-icon-button
+        slot="headerActionItems"
+        .label=${localize("ui.panel.config.tools.tabs.states.more_info")}
+        .path=${mdiInformationOutline}
+        @click=${this._moreInfoClicked}
       ></ha-icon-button>
       <div class="content">
+        <div class="bar">
+          <ha-button-toggle-group
+            size="s"
+            show-labels
+            no-wrap
+            .buttons=${[
+              {
+                label: localize("ui.panel.config.tools.tabs.states.visual"),
+                iconPath: mdiFormatListBulleted,
+                value: "visual",
+              },
+              {
+                label: localize("ui.panel.config.tools.tabs.states.yaml"),
+                iconPath: mdiCodeBraces,
+                value: "yaml",
+              },
+            ]}
+            .active=${this._yamlMode ? "yaml" : "visual"}
+            @value-changed=${this._yamlModeChanged}
+          ></ha-button-toggle-group>
+          <span class="spacer"></span>
+          ${
+            this._yamlMode
+              ? html`<ha-button
+                  appearance="plain"
+                  size="s"
+                  @click=${this._copyYamlClicked}
+                >
+                  <ha-svg-icon
+                    slot="start"
+                    .path=${mdiContentCopy}
+                  ></ha-svg-icon>
+                  ${localize("ui.panel.config.tools.tabs.states.copy_yaml")}
+                </ha-button>`
+              : nothing
+          }
+        </div>
+        <ha-entity-details
+          .entityId=${stateObj.entity_id}
+          .yamlMode=${this._yamlMode}
+          .display=${this._display}
+          copy-values
+          show-registry
+          show-links
+          in-dialog
+          layout="split"
+        ></ha-entity-details>
+      </div>
+    `;
+  }
+
+  private _renderSetState(stateObj: HassEntityState | undefined) {
+    const localize = this._i18n.localize;
+
+    return html`
+      <div class="content">
         <ha-alert alert-type="info">
-          ${this._i18n.localize(
-            "ui.panel.config.tools.tabs.states.description1"
-          )}
-          ${this._i18n.localize(
-            "ui.panel.config.tools.tabs.states.description2"
-          )}
+          ${localize("ui.panel.config.tools.tabs.states.description1")}
+          ${localize("ui.panel.config.tools.tabs.states.description2")}
         </ha-alert>
         ${
           this._error
@@ -148,15 +283,11 @@ export class DialogToolsSetState extends PreventUnsavedMixin(
           stateObj
             ? html`<dl class="current">
                 <dt>
-                  ${this._i18n.localize(
-                    "ui.panel.config.tools.tabs.states.current_state"
-                  )}
+                  ${localize("ui.panel.config.tools.tabs.states.current_state")}
                 </dt>
                 <dd><code>${stateObj.state}</code></dd>
                 <dt>
-                  ${this._i18n.localize(
-                    "ui.panel.config.tools.tabs.states.last_changed"
-                  )}
+                  ${localize("ui.panel.config.tools.tabs.states.last_changed")}
                 </dt>
                 <dd>
                   <a
@@ -168,9 +299,7 @@ export class DialogToolsSetState extends PreventUnsavedMixin(
                   >
                 </dd>
                 <dt>
-                  ${this._i18n.localize(
-                    "ui.panel.config.tools.tabs.states.last_updated"
-                  )}
+                  ${localize("ui.panel.config.tools.tabs.states.last_updated")}
                 </dt>
                 <dd>
                   <a
@@ -185,9 +314,7 @@ export class DialogToolsSetState extends PreventUnsavedMixin(
             : nothing
         }
         <ha-input
-          .label=${this._i18n.localize(
-            "ui.panel.config.tools.tabs.states.state"
-          )}
+          .label=${localize("ui.panel.config.tools.tabs.states.state")}
           required
           autocapitalize="none"
           autocomplete="off"
@@ -197,9 +324,7 @@ export class DialogToolsSetState extends PreventUnsavedMixin(
           @input=${this._stateChanged}
         ></ha-input>
         <p class="label">
-          ${this._i18n.localize(
-            "ui.panel.config.tools.tabs.states.state_attributes"
-          )}
+          ${localize("ui.panel.config.tools.tabs.states.state_attributes")}
         </p>
         <ha-yaml-editor
           .value=${this._attributes}
@@ -215,7 +340,7 @@ export class DialogToolsSetState extends PreventUnsavedMixin(
           @click=${this._refresh}
         >
           <ha-svg-icon slot="start" .path=${mdiRefresh}></ha-svg-icon>
-          ${this._i18n.localize("ui.common.refresh")}
+          ${localize("ui.common.refresh")}
         </ha-button>
         <ha-button
           slot="primaryAction"
@@ -223,10 +348,66 @@ export class DialogToolsSetState extends PreventUnsavedMixin(
           .loading=${this._saving}
           @click=${this._setState}
         >
-          ${this._i18n.localize("ui.panel.config.tools.tabs.states.set_state")}
+          ${localize("ui.panel.config.tools.tabs.states.set_state")}
         </ha-button>
       </ha-dialog-footer>
-    </ha-adaptive-popover>`;
+    `;
+  }
+
+  // Details view
+
+  private async _showSetState() {
+    this._loadForm(this._entityId);
+    this._view = "set-state";
+    await this.updateComplete;
+    // The editor only exists once the view is shown
+    this._yamlEditor?.setValue(this._attributes);
+  }
+
+  private _moreInfoClicked() {
+    fireEvent(this, "hass-more-info", { entityId: this._entityId });
+  }
+
+  private _yamlModeChanged(ev: CustomEvent<{ value?: string }>) {
+    this._yamlMode = ev.detail.value === "yaml";
+  }
+
+  private async _copyYamlClicked() {
+    const stateObj = this._states[this._entityId];
+
+    if (!stateObj) {
+      return;
+    }
+
+    await copyToClipboard(
+      dump({
+        entity_id: stateObj.entity_id,
+        state: stateObj.state,
+        last_changed: stateObj.last_changed,
+        last_updated: stateObj.last_updated,
+        attributes: stateObj.attributes,
+      })
+    );
+
+    showToast(this, {
+      message: this._i18n.localize("ui.common.copied_clipboard"),
+    });
+  }
+
+  // Set state view
+
+  private async _backClicked() {
+    if (this.isDirtyState && !(await this._confirmDiscard())) {
+      return;
+    }
+
+    this._loadForm(this._entityId);
+    this._view = "details";
+  }
+
+  // Replaces the dialog's own close button, which closes without asking
+  private _closeClicked() {
+    this.closeDialog();
   }
 
   private _form(): SetStateForm {
@@ -238,7 +419,7 @@ export class DialogToolsSetState extends PreventUnsavedMixin(
   }
 
   /** Load an entity's current state into the form, as the new baseline. */
-  private _loadEntity(entityId: string) {
+  private _loadForm(entityId: string) {
     const stateObj = entityId ? this._states?.[entityId] : undefined;
 
     this._entityId = entityId;
@@ -248,6 +429,11 @@ export class DialogToolsSetState extends PreventUnsavedMixin(
     this._error = undefined;
     this._yamlEditor?.setValue(this._attributes);
     this._initDirtyTracking({ type: "deep" }, this._form());
+  }
+
+  protected firstUpdated(): void {
+    // The editor only exists once rendered, after the form was loaded
+    this._yamlEditor?.setValue(this._attributes);
   }
 
   private _formatTimestamp(value: string) {
@@ -274,11 +460,11 @@ export class DialogToolsSetState extends PreventUnsavedMixin(
       return;
     }
 
-    this._loadEntity(entityId);
+    this._loadForm(entityId);
   }
 
   private _refresh() {
-    this._loadEntity(this._entityId);
+    this._loadForm(this._entityId);
   }
 
   private _stateChanged(ev: HASSDomTargetEvent<HaInput>) {
@@ -338,6 +524,16 @@ export class DialogToolsSetState extends PreventUnsavedMixin(
       gap: var(--ha-space-3);
     }
 
+    .bar {
+      display: flex;
+      align-items: center;
+      gap: var(--ha-space-2);
+    }
+
+    .spacer {
+      flex: 1;
+    }
+
     .current {
       display: grid;
       grid-template-columns: auto minmax(0, 1fr);
@@ -378,6 +574,6 @@ export class DialogToolsSetState extends PreventUnsavedMixin(
 
 declare global {
   interface HTMLElementTagNameMap {
-    "dialog-tools-set-state": DialogToolsSetState;
+    "dialog-tools-state-entity": DialogToolsStateEntity;
   }
 }

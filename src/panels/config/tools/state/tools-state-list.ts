@@ -34,20 +34,15 @@ const COLUMN_MIN_WIDTH: Record<keyof StateListColumns, number> = {
 
 /**
  * The States tool's list: a header with the column names, and one
- * virtualised row per entity, which opens to show its details.
+ * virtualised row per entity. Pressing a row opens its details.
  *
- * @fires tools-state-toggle - A row was opened or closed, from Enter on a row.
+ * @fires tools-state-open - Enter was pressed on a row, to show its details.
  */
 @customElement("tools-state-list")
 export class ToolsStateList extends LitElement {
   @property({ attribute: false }) public rows: StateRow[] = [];
 
-  @property({ attribute: false }) public expanded: ReadonlySet<string> =
-    new Set();
-
   @property() public display: EntityDetailsDisplay = "both";
-
-  @property({ type: Boolean, attribute: "yaml-mode" }) public yamlMode = false;
 
   /** The columns turned on in the View menu. */
   @property({ attribute: false }) public columns: StateListColumns = {
@@ -57,9 +52,6 @@ export class ToolsStateList extends LitElement {
   };
 
   @property({ type: Boolean, reflect: true }) public narrow = false;
-
-  /** A row to scroll to when the list first shows, like one a link opens. */
-  @property({ attribute: false }) public pinnedId?: string;
 
   /** The Columns mode filters, shown in the header on wide screens. */
   @property({ attribute: false }) public columnFilters?: StateColumnFilters;
@@ -95,29 +87,16 @@ export class ToolsStateList extends LitElement {
   private _gridColumns = memoizeOne(
     (shown: StateListColumns, narrow: boolean): string =>
       [
-        narrow ? "32px" : "40px",
         "minmax(0, 2.2fr)",
         "minmax(0, 1fr)",
         shown.device ? "minmax(0, 1.4fr)" : undefined,
         shown.area ? "minmax(0, 1fr)" : undefined,
         shown.lastChanged ? "minmax(0, 1fr)" : undefined,
-        // Narrow screens put the row's buttons in the open row instead
+        // Narrow screens leave the row's buttons to its details
         narrow ? undefined : "120px",
       ]
         .filter(Boolean)
         .join(" ")
-  );
-
-  private _pinIndex = memoizeOne(
-    (rows: StateRow[], pinnedId: string | undefined): number | undefined => {
-      const index = pinnedId
-        ? rows.findIndex((row) => row.id === pinnedId)
-        : -1;
-
-      // The first row is already in view, and pinning it misplaces it once
-      // it opens
-      return index > 0 ? index : undefined;
-    }
   );
 
   private _rowsById = memoizeOne(
@@ -136,7 +115,6 @@ export class ToolsStateList extends LitElement {
     return html`
       <div class="header" style=${style}>
         <div class="grid">
-          <div></div>
           <div>${localize("ui.panel.config.tools.tabs.states.entity")}</div>
           <div>${localize("ui.panel.config.tools.tabs.states.state")}</div>
           ${
@@ -172,8 +150,6 @@ export class ToolsStateList extends LitElement {
         this.rows.length
           ? html`<ha-list-virtualized
               style=${style}
-              pin-block="start"
-              .pinIndex=${this._pinIndex(this.rows, this.pinnedId)}
               .rows=${this.rows}
               .rowRenderer=${this._renderRow(shown)}
               @ha-list-activated=${this._rowActivated}
@@ -186,8 +162,7 @@ export class ToolsStateList extends LitElement {
   }
 
   protected updated() {
-    // Rows read `expanded`, `display` and the columns, which are not part of
-    // `rows`
+    // Rows read `display` and the columns, which are not part of `rows`
     this._virtualList?.requestRowsUpdate();
   }
 
@@ -198,7 +173,6 @@ export class ToolsStateList extends LitElement {
     filters: StateColumnFilters
   ) {
     const gridFields: StateColumnFilterField[] = [
-      "spacer",
       "entity",
       "state",
       ...(shown.device ? (["device"] as const) : []),
@@ -244,9 +218,7 @@ export class ToolsStateList extends LitElement {
           <tools-state-row
             slot="content"
             .row=${row}
-            .open=${this.expanded.has(row.id)}
             .display=${this.display}
-            .yamlMode=${this.yamlMode}
             .columns=${shown}
             .narrow=${this.narrow}
           ></tools-state-row>
@@ -258,7 +230,7 @@ export class ToolsStateList extends LitElement {
     const entityId = ev.detail.item.dataset.entityId;
 
     if (entityId) {
-      fireEvent(this, "tools-state-toggle", { entityId });
+      fireEvent(this, "tools-state-open", { entityId });
     }
   }
 
@@ -286,12 +258,12 @@ export class ToolsStateList extends LitElement {
       grid-template-columns: var(--tools-state-columns);
       align-items: center;
       column-gap: var(--ha-space-2);
-      padding-inline: var(--ha-space-2);
+      padding-inline: var(--ha-space-4) var(--ha-space-2);
       min-height: 40px;
     }
 
     :host([narrow]) .grid {
-      padding-inline: var(--ha-space-1) var(--ha-space-2);
+      padding-inline: var(--ha-space-3);
     }
 
     .filters {
@@ -300,7 +272,7 @@ export class ToolsStateList extends LitElement {
     }
 
     .filter-line {
-      padding: 0 var(--ha-space-2) var(--ha-space-2) 48px;
+      padding: 0 var(--ha-space-2) var(--ha-space-2) var(--ha-space-4);
     }
 
     ha-list-virtualized {
