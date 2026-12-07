@@ -12306,63 +12306,11 @@
             },
             "water-devices-graph": {
               "name": "Device water graph",
-              "description": "This card shows the water usage per device, it is sorted by usage.",
-              "max_devices": "Maximum devices allowed",
-              "hide_compound_stats": "Hide upstream devices",
-              "modes": "Chart types",
-              "mode_options": {
-                "bar": "Bar",
-                "pie": "Pie"
-              },
-              "data": {
-                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
-                "modes": "[%key:ui::panel::lovelace::editor::card::water-devices-graph::modes%]",
-                "hide_compound_stats": "[%key:ui::panel::lovelace::editor::card::water-devices-graph::hide_compound_stats%]",
-                "expand_legend": "[%key:ui::panel::lovelace::editor::card::generic::expand_legend%]",
-                "max_devices": "[%key:ui::panel::lovelace::editor::card::water-devices-graph::max_devices%]",
-                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key%]"
-              },
-              "data_description": {
-                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key_description%]"
-              },
-              "selector": {
-                "modes": {
-                  "options": {
-                    "bar": "[%key:ui::panel::lovelace::editor::card::water-devices-graph::mode_options::bar%]",
-                    "pie": "[%key:ui::panel::lovelace::editor::card::water-devices-graph::mode_options::pie%]"
-                  }
-                }
-              }
+              "description": "This card shows the water usage per device, it is sorted by usage."
             },
             "gas-devices-graph": {
               "name": "Device gas graph",
-              "description": "This card shows the gas usage per device, it is sorted by usage.",
-              "max_devices": "Maximum devices allowed",
-              "hide_compound_stats": "Hide upstream devices",
-              "modes": "Chart types",
-              "mode_options": {
-                "bar": "Bar",
-                "pie": "Pie"
-              },
-              "data": {
-                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
-                "modes": "[%key:ui::panel::lovelace::editor::card::gas-devices-graph::modes%]",
-                "hide_compound_stats": "[%key:ui::panel::lovelace::editor::card::gas-devices-graph::hide_compound_stats%]",
-                "expand_legend": "[%key:ui::panel::lovelace::editor::card::generic::expand_legend%]",
-                "max_devices": "[%key:ui::panel::lovelace::editor::card::gas-devices-graph::max_devices%]",
-                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key%]"
-              },
-              "data_description": {
-                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key_description%]"
-              },
-              "selector": {
-                "modes": {
-                  "options": {
-                    "bar": "[%key:ui::panel::lovelace::editor::card::gas-devices-graph::mode_options::bar%]",
-                    "pie": "[%key:ui::panel::lovelace::editor::card::gas-devices-graph::mode_options::pie%]"
-                  }
-                }
-              }
+              "description": "This card shows the gas usage per device, it is sorted by usage."
             },
             "gas-devices-detail-graph": {
               "name": "Device gas detail graph",
