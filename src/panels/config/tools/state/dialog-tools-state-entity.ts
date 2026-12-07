@@ -210,6 +210,22 @@ export class DialogToolsStateEntity extends PreventUnsavedMixin(
       ></ha-icon-button>
       <div class="content">
         <div class="bar">
+          ${
+            this._yamlMode
+              ? html`<ha-button
+                  appearance="plain"
+                  size="s"
+                  @click=${this._copyYamlClicked}
+                >
+                  <ha-svg-icon
+                    slot="start"
+                    .path=${mdiContentCopy}
+                  ></ha-svg-icon>
+                  ${localize("ui.panel.config.tools.tabs.states.copy_yaml")}
+                </ha-button>`
+              : nothing
+          }
+          <span class="spacer"></span>
           <ha-button-toggle-group
             size="s"
             show-labels
@@ -229,22 +245,6 @@ export class DialogToolsStateEntity extends PreventUnsavedMixin(
             .active=${this._yamlMode ? "yaml" : "visual"}
             @value-changed=${this._yamlModeChanged}
           ></ha-button-toggle-group>
-          <span class="spacer"></span>
-          ${
-            this._yamlMode
-              ? html`<ha-button
-                  appearance="plain"
-                  size="s"
-                  @click=${this._copyYamlClicked}
-                >
-                  <ha-svg-icon
-                    slot="start"
-                    .path=${mdiContentCopy}
-                  ></ha-svg-icon>
-                  ${localize("ui.panel.config.tools.tabs.states.copy_yaml")}
-                </ha-button>`
-              : nothing
-          }
         </div>
         <ha-entity-details
           .entityId=${stateObj.entity_id}
