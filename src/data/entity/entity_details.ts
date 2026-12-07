@@ -3,9 +3,12 @@ import { dump } from "js-yaml";
 import checkValidDate from "../../common/datetime/check_valid_date";
 import { formatDateTimeWithSeconds } from "../../common/datetime/format_date_time";
 import { computeAreaName } from "../../common/entity/compute_area_name";
-import { computeDeviceName } from "../../common/entity/compute_device_name";
+import { computeDeviceNameDisplay } from "../../common/entity/compute_device_name";
 import { computeDomain } from "../../common/entity/compute_domain";
+import { computeStateDomain } from "../../common/entity/compute_state_domain";
+import { getEntityAreaId } from "../../common/entity/context/get_entity_context";
 import { getFeatures } from "../../common/entity/get_domain_features";
+import { getValueAttribute } from "../../common/entity/get_states";
 import { supportsFeature } from "../../common/entity/supports-feature";
 import { stringCompare } from "../../common/string/compare";
 import { titleCase } from "../../common/string/title-case";
@@ -103,6 +106,42 @@ export const formatRawAttributeValue = (
   return Array.isArray(value) ? value.join(", ") : String(value);
 };
 
+/**
+ * An attribute value as `ha-attribute-value` shows it as text: option lists
+ * go through the state or attribute translations, everything else through the
+ * attribute formatter.
+ */
+export const formatDisplayAttributeValue = (
+  stateObj: HassEntityState,
+  name: string,
+  formatters: HomeAssistantFormatters
+): string => {
+  const value = stateObj.attributes[name];
+
+  if (Array.isArray(value)) {
+    const valueAttribute = getValueAttribute(
+      computeStateDomain(stateObj),
+      name
+    );
+
+    if (valueAttribute) {
+      return value
+        .map((option) =>
+          valueAttribute === "_"
+            ? formatters.formatEntityState(stateObj, option)
+            : formatters.formatEntityAttributeValue(
+                stateObj,
+                valueAttribute,
+                option
+              )
+        )
+        .join(", ");
+    }
+  }
+
+  return formatters.formatEntityAttributeValue(stateObj, name);
+};
+
 /** The supported features an entity has, spelled out. */
 export const formatSupportedFeatures = (
   stateObj: HassEntityState,
@@ -153,11 +192,17 @@ export const computeEntityDetails = (
     ? registries.devices[entry.device_id]
     : undefined;
 
-  const areaId = entry?.area_id ?? device?.area_id ?? undefined;
+  const areaId = getEntityAreaId(
+    entityId,
+    registries.entities,
+    registries.devices
+  );
 
   const area = areaId ? registries.areas[areaId] : undefined;
 
-  const deviceName = device ? computeDeviceName(device) : undefined;
+  const deviceName = device
+    ? computeDeviceNameDisplay(device, localize)
+    : undefined;
 
   const areaName = area ? computeAreaName(area) : undefined;
 

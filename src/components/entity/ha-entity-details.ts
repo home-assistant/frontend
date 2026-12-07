@@ -17,6 +17,7 @@ import {
 } from "../../data/context";
 import {
   computeEntityDetails,
+  formatDisplayAttributeValue,
   type EntityAttributeValue,
   type EntityDetailItem,
   type EntityDetails,
@@ -173,10 +174,28 @@ export class HaEntityDetails extends LitElement {
   }
 
   /** The text a copy puts on the clipboard. */
-  private _copyText(item: EntityDetailItem): string {
-    return this.display === "translated" && item.value !== undefined
-      ? item.value
+  private _copyText(
+    item: EntityDetailItem,
+    stateObj: HassEntityState,
+    isAttribute: boolean
+  ): string {
+    if (this.display !== "translated") {
+      return item.rawValue;
+    }
+
+    if (item.value !== undefined) {
+      return item.value;
+    }
+
+    // Structured values show as YAML, which is also their stored text
+    return isAttribute && !isStructured(stateObj.attributes[item.key])
+      ? formatDisplayAttributeValue(stateObj, item.key, this._formatters)
       : item.rawValue;
+  }
+
+  /** Entity fields and attributes can share a key, so rows are told apart by group. */
+  private _itemId(item: EntityDetailItem, isAttribute: boolean): string {
+    return `${isAttribute ? "attribute" : "entity"}:${item.key}`;
   }
 
   private _renderItem(
@@ -188,11 +207,16 @@ export class HaEntityDetails extends LitElement {
       ${this._renderLabel(item)}${this._renderValue(item, stateObj, isAttribute)}
     </div>`;
 
-    const copied = this._copiedKey === item.key;
+    const itemId = this._itemId(item, isAttribute);
+
+    const copied = this._copiedKey === itemId;
 
     const copyLabel = this._i18n.localize(
       "ui.dialogs.more_info_control.copy_value",
-      { label: item.label, value: this._copyText(item) }
+      {
+        label: item.label,
+        value: this._copyText(item, stateObj, isAttribute),
+      }
     );
 
     if (this.copyValues) {
@@ -207,21 +231,21 @@ export class HaEntityDetails extends LitElement {
                 class=${copied ? "copy-success" : ""}
                 .label=${copyLabel}
                 .path=${copied ? mdiCheck : mdiContentCopy}
-                data-key=${item.key}
+                data-key=${itemId}
                 @click=${this._copyItem}
               ></ha-icon-button>`
         }
       </ha-list-item-base>`;
     }
 
-    if (item.key !== "entity_id") {
+    if (isAttribute || item.key !== "entity_id") {
       return html`<ha-list-item-base>${content}</ha-list-item-base>`;
     }
 
     // The entity ID row copies when the whole row is pressed
     return html`<ha-list-item-button
       aria-label=${copyLabel}
-      data-key=${item.key}
+      data-key=${itemId}
       @click=${this._copyItem}
     >
       ${content}
@@ -276,7 +300,7 @@ export class HaEntityDetails extends LitElement {
       !(isAttribute && isStructured(stateObj.attributes[item.key])) &&
       item.rawValue !==
         (item.value ??
-          this._formatters.formatEntityAttributeValue(stateObj, item.key));
+          formatDisplayAttributeValue(stateObj, item.key, this._formatters));
 
     return html`<div class="value">
       <span>${main}</span>
@@ -285,25 +309,27 @@ export class HaEntityDetails extends LitElement {
   }
 
   private async _copyItem(ev: HASSDomCurrentTargetEvent<HTMLElement>) {
-    const key = ev.currentTarget.dataset.key;
+    const itemId = ev.currentTarget.dataset.key;
 
-    const details = this._stateObj
-      ? this._getDetails(this._stateObj)
-      : undefined;
+    const stateObj = this._stateObj;
+
+    const details = stateObj ? this._getDetails(stateObj) : undefined;
+
+    const isAttribute = itemId?.startsWith("attribute:") ?? false;
 
     const item = details
-      ? [...details.entity, ...details.attributes].find(
-          (entry) => entry.key === key
+      ? (isAttribute ? details.attributes : details.entity).find(
+          (entry) => this._itemId(entry, isAttribute) === itemId
         )
       : undefined;
 
-    if (!key || !item) {
+    if (!itemId || !stateObj || !item) {
       return;
     }
 
-    await copyToClipboard(this._copyText(item));
+    await copyToClipboard(this._copyText(item, stateObj, isAttribute));
 
-    this._copiedKey = key;
+    this._copiedKey = itemId;
     window.clearTimeout(this._copyFeedbackTimeout);
     this._copyFeedbackTimeout = window.setTimeout(() => {
       this._copiedKey = undefined;
