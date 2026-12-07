@@ -1,8 +1,11 @@
-import "@home-assistant/webawesome/dist/components/divider/divider";
 import type { ContextType } from "@lit/context";
 import {
+  mdiArrowDown,
+  mdiArrowUp,
   mdiEyeOutline,
+  mdiMenuDown,
   mdiPencil,
+  mdiTableCog,
   mdiTarget,
   mdiTuneVariant,
   mdiViewColumnOutline,
@@ -13,7 +16,7 @@ import type {
 } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import memoizeOne from "memoize-one";
 import { QueryParamsController } from "../../../../common/controllers/query-params-controller";
@@ -32,9 +35,10 @@ import {
   type ToolsStateFilterMode,
   type ToolsStateView,
 } from "../../../../common/url/tools-state-query-params";
+import "../../../../components/chips/ha-assist-chip";
+import type { SortingChangedEvent } from "../../../../components/data-table/ha-data-table";
 import { filterData } from "../../../../components/data-table/sort-filter";
 import type { EntityDetailsDisplay } from "../../../../components/entity/ha-entity-details";
-import "../../../../components/ha-button";
 import "../../../../components/ha-button-toggle-group";
 import "../../../../components/ha-dropdown";
 import type { HaDropdownSelectEvent } from "../../../../components/ha-dropdown";
@@ -43,7 +47,6 @@ import "../../../../components/ha-filter-entity-types";
 import "../../../../components/ha-filter-integrations";
 import "../../../../components/ha-filter-pane";
 import "../../../../components/ha-filter-pane-chip";
-import "../../../../components/ha-icon-button";
 import "../../../../components/ha-sources-picker";
 import {
   applySourceFilters,
@@ -80,8 +83,13 @@ import {
   filterStatesByColumns,
   type StateColumnFilters,
 } from "./tools-state-filter";
-import "./tools-state-list";
-import type { StateListColumns, StateRow } from "./tools-state-list";
+import {
+  STATE_LIST_NARROW_COLUMNS,
+  STATE_LIST_SORT_COLUMNS,
+  type StateListSort,
+  type StateRow,
+  type ToolsStateList,
+} from "./tools-state-list";
 
 const DISPLAYS: EntityDetailsDisplay[] = ["both", "translated", "raw"];
 
@@ -133,14 +141,14 @@ class HaPanelDevState extends LitElement {
 
   // View settings, kept across sessions
 
-  @storage({ key: "devToolsShowDevice", state: true })
-  private _showDevice = true;
+  @storage({ key: "devToolsStatesHiddenColumns", state: true })
+  private _hiddenColumns?: string[];
 
-  @storage({ key: "devToolsShowArea", state: true })
-  private _showArea = true;
+  @storage({ key: "devToolsStatesColumnOrder", state: true })
+  private _columnOrder?: string[];
 
-  @storage({ key: "devToolsShowLastChanged", state: true })
-  private _showLastChanged = false;
+  @storage({ key: "devToolsStatesSort", state: true })
+  private _sort: StateListSort = { direction: null };
 
   @storage({ key: "devToolsStatesDisplay", state: true })
   private _display: EntityDetailsDisplay = "both";
@@ -197,6 +205,8 @@ class HaPanelDevState extends LitElement {
   @state() private _expandedFilter?: string;
 
   @state() private _entitySources?: EntitySources;
+
+  @query("tools-state-list") private _list?: ToolsStateList;
 
   private _searchRun = 0;
 
@@ -309,6 +319,8 @@ class HaPanelDevState extends LitElement {
   // ── Rows ──────────────────────────────────────────────────────────────
 
   private _rows(): StateRow[] {
+    const deviceShown = this._deviceColumnShown();
+
     return this._buildRows(
       this._visibleIds(
         this._mode,
@@ -318,13 +330,27 @@ class HaPanelDevState extends LitElement {
         this._sourceFilters,
         this._columnFilters,
         this._entitySources,
-        this._showDevice && !this.narrow
+        deviceShown
       ),
       this._states,
       this._registries,
       this._formatters,
-      this._showDevice && !this.narrow
+      deviceShown
     );
+  }
+
+  /**
+   * Whether the Device column shows, as the data table decides it, so names
+   * leave out the device only when it's beside them.
+   */
+  private _deviceColumnShown(): boolean {
+    if (this.narrow) {
+      return false;
+    }
+
+    return this._columnOrder?.includes("device")
+      ? !this._hiddenColumns?.includes("device")
+      : true;
   }
 
   private _visibleIds = memoizeOne(
@@ -488,11 +514,76 @@ class HaPanelDevState extends LitElement {
       { count: shownRows.length, total }
     );
 
-    const columns: StateListColumns = {
-      device: this._showDevice,
-      area: this._showArea,
-      lastChanged: this._showLastChanged,
-    };
+    const filterChip =
+      this._mode === "targets"
+        ? !sourcesShown || this.narrow
+          ? html`<ha-filter-pane-chip
+              .label=${this._sourcesLabel(shownRows.length, targetCount)}
+              .path=${mdiTuneVariant}
+              .count=${targetCount}
+              .active=${targetCount > 0}
+              @click=${this._toggleSources}
+            ></ha-filter-pane-chip>`
+          : nothing
+        : this.narrow
+          ? html`<ha-filter-pane-chip
+              .label=${localize("ui.panel.config.tools.tabs.states.filters")}
+              .path=${mdiViewColumnOutline}
+              .count=${columnFilterCount}
+              .active=${columnFilterCount > 0}
+              @click=${this._openColumnFilters}
+            ></ha-filter-pane-chip>`
+          : nothing;
+
+    const modeToggle = html`<ha-button-toggle-group
+      .buttons=${[
+        {
+          label: localize("ui.panel.config.tools.tabs.states.mode_targets"),
+          iconPath: mdiTarget,
+          value: "targets",
+        },
+        {
+          label: localize("ui.panel.config.tools.tabs.states.mode_columns"),
+          iconPath: mdiViewColumnOutline,
+          value: "columns",
+        },
+      ]}
+      ?show-labels=${!this.narrow}
+      no-wrap
+      size="s"
+      .active=${this._mode}
+      @value-changed=${this._modeChanged}
+    ></ha-button-toggle-group>`;
+
+    const searchBar = html`<ha-input-search
+      appearance="outlined"
+      .placeholder=${localize("ui.panel.config.tools.tabs.states.search")}
+      .value=${this._search}
+      @input=${this._searchChanged}
+      @blur=${this._flushUrl}
+    ></ha-input-search>`;
+
+    // Phones show the icon alone, to fit the row
+    const setStateChip = html`<ha-assist-chip
+      class=${this.narrow ? "icon-chip" : ""}
+      .label=${
+        this.narrow
+          ? ""
+          : localize("ui.panel.config.tools.tabs.states.set_state")
+      }
+      .title=${localize("ui.panel.config.tools.tabs.states.set_state")}
+      @click=${this._openSetStateFromToolbar}
+    >
+      <ha-svg-icon slot="icon" .path=${mdiPencil}></ha-svg-icon>
+    </ha-assist-chip>`;
+
+    const settingsChip = html`<ha-assist-chip
+      class="icon-chip"
+      .title=${localize("ui.components.subpage-data-table.settings")}
+      @click=${this._openSettings}
+    >
+      <ha-svg-icon slot="icon" .path=${mdiTableCog}></ha-svg-icon>
+    </ha-assist-chip>`;
 
     return html`
       <div class="main">
@@ -519,103 +610,39 @@ class HaPanelDevState extends LitElement {
             : nothing
         }
         <div class="content-column">
-          <div class="toolbar">
-            <ha-input-search
-              class="search"
-              .label=${localize("ui.panel.config.tools.tabs.states.search")}
-              .value=${this._search}
-              @input=${this._searchChanged}
-              @blur=${this._flushUrl}
-            ></ha-input-search>
-            <div class="toolbar-row">
-              <ha-button-toggle-group
-                .buttons=${[
-                  {
-                    label: localize(
-                      "ui.panel.config.tools.tabs.states.mode_targets"
-                    ),
-                    iconPath: mdiTarget,
-                    value: "targets",
-                  },
-                  {
-                    label: localize(
-                      "ui.panel.config.tools.tabs.states.mode_columns"
-                    ),
-                    iconPath: mdiViewColumnOutline,
-                    value: "columns",
-                  },
-                ]}
-                ?show-labels=${!this.narrow}
-                no-wrap
-                .active=${this._mode}
-                @value-changed=${this._modeChanged}
-              ></ha-button-toggle-group>
-              ${
-                this._mode === "targets" && (!sourcesShown || this.narrow)
-                  ? html`<ha-filter-pane-chip
-                      .label=${this._sourcesLabel(shownRows.length, targetCount)}
-                      .path=${mdiTuneVariant}
-                      .count=${targetCount}
-                      .active=${targetCount > 0}
-                      @click=${this._toggleSources}
-                    ></ha-filter-pane-chip>`
-                  : nothing
-              }
-              ${
-                this._mode === "columns" && this.narrow
-                  ? html`<ha-filter-pane-chip
-                      .label=${localize(
-                        "ui.panel.config.tools.tabs.states.filters"
-                      )}
-                      .path=${mdiViewColumnOutline}
-                      .count=${columnFilterCount}
-                      .active=${columnFilterCount > 0}
-                      @click=${this._openColumnFilters}
-                    ></ha-filter-pane-chip>`
-                  : nothing
-              }
-              <span class="spacer"></span>
-              ${
-                this.narrow
-                  ? nothing
-                  : html`<span class="count" aria-hidden="true"
-                      >${resultCount}</span
-                    >`
-              }
-              ${this._renderViewMenu()}
-              ${
-                this.narrow
-                  ? html`<ha-icon-button
-                      .path=${mdiPencil}
-                      .label=${localize(
-                        "ui.panel.config.tools.tabs.states.set_state"
-                      )}
-                      @click=${this._openSetStateFromToolbar}
-                    ></ha-icon-button>`
-                  : html`<ha-button
-                      appearance="outlined"
-                      @click=${this._openSetStateFromToolbar}
-                    >
-                      <ha-svg-icon
-                        slot="start"
-                        .path=${mdiPencil}
-                      ></ha-svg-icon>
-                      ${localize("ui.panel.config.tools.tabs.states.set_state")}
-                    </ha-button>`
-              }
-            </div>
-          </div>
+          ${
+            this.narrow
+              ? html`<div class="search-toolbar">${searchBar}</div>`
+              : html`<div class="table-header">
+                  ${filterChip}${modeToggle}${searchBar}${this._renderSortMenu()}${this._renderViewMenu()}${settingsChip}${setStateChip}
+                </div>`
+          }
           <tools-state-list
             .rows=${shownRows}
             .display=${this._display}
-            .columns=${columns}
             .narrow=${this.narrow}
+            .hiddenColumns=${this._hiddenColumns}
+            .columnOrder=${this._columnOrder}
+            .sortColumn=${this._sort.column}
+            .sortDirection=${this._sort.direction}
             .columnFilters=${this._mode === "columns" ? this._columnFilters : undefined}
             .columnFilterOptions=${this._columnFilterOptions(rows)}
             @tools-state-open=${this._openDetailsFromRow}
             @tools-state-set-state=${this._openSetStateFromRow}
             @tools-state-column-filters-changed=${this._columnFiltersChanged}
-          ></tools-state-list>
+            @tools-state-columns-changed=${this._columnsChanged}
+            @sorting-changed=${this._sortingChanged}
+          >
+            ${
+              this.narrow
+                ? html`<div slot="narrow-toolbar" class="narrow-toolbar">
+                    ${filterChip}${modeToggle}
+                    <span class="spacer"></span>
+                    ${this._renderSortMenu()}${this._renderViewMenu()}${settingsChip}${setStateChip}
+                  </div>`
+                : nothing
+            }
+          </tools-state-list>
           <div class="visually-hidden" role="status">${resultCount}</div>
         </div>
       </div>
@@ -672,50 +699,71 @@ class HaPanelDevState extends LitElement {
     const localize = this._i18n.localize;
 
     return html`<ha-dropdown @wa-select=${this._viewMenuSelected}>
-      ${
-        this.narrow
-          ? html`<ha-icon-button
-              slot="trigger"
-              .path=${mdiEyeOutline}
-              .label=${localize("ui.panel.config.tools.tabs.states.view")}
-            ></ha-icon-button>`
-          : html`<ha-button slot="trigger" appearance="outlined">
-              <ha-svg-icon slot="start" .path=${mdiEyeOutline}></ha-svg-icon>
-              ${localize("ui.panel.config.tools.tabs.states.view")}
-            </ha-button>`
-      }
+      <ha-assist-chip
+        slot="trigger"
+        .label=${localize("ui.panel.config.tools.tabs.states.view")}
+      >
+        <ha-svg-icon slot="icon" .path=${mdiEyeOutline}></ha-svg-icon>
+        <ha-svg-icon slot="trailing-icon" .path=${mdiMenuDown}></ha-svg-icon>
+      </ha-assist-chip>
       ${DISPLAYS.map(
         (display) =>
           html`<ha-dropdown-item
             type="checkbox"
-            .value=${`display:${display}`}
+            .value=${display}
             .checked=${this._display === display}
           >
             ${localize(`ui.panel.config.tools.tabs.states.show_${display}`)}
           </ha-dropdown-item>`
       )}
-      <wa-divider></wa-divider>
-      <ha-dropdown-item
-        type="checkbox"
-        value="column:device"
-        .checked=${this._showDevice}
+    </ha-dropdown>`;
+  }
+
+  // The data table's Sort by menu, as data table pages show it
+  private _renderSortMenu() {
+    const localize = this._i18n.localize;
+    const sortColumn = this._sort.column;
+
+    const columns = STATE_LIST_SORT_COLUMNS.filter(
+      (column) => !this.narrow || STATE_LIST_NARROW_COLUMNS.includes(column.id)
+    );
+
+    const sorted = STATE_LIST_SORT_COLUMNS.find(
+      (column) => column.id === sortColumn
+    );
+
+    const sortLabel = sorted ? ` ${localize(sorted.label)}` : "";
+
+    return html`<ha-dropdown @wa-select=${this._sortBySelected}>
+      <ha-assist-chip
+        slot="trigger"
+        .label=${localize("ui.components.subpage-data-table.sort_by", {
+          sortColumn: sortLabel,
+        })}
       >
-        ${localize("ui.components.entity_details.device")}
-      </ha-dropdown-item>
-      <ha-dropdown-item
-        type="checkbox"
-        value="column:area"
-        .checked=${this._showArea}
-      >
-        ${localize("ui.components.entity_details.area")}
-      </ha-dropdown-item>
-      <ha-dropdown-item
-        type="checkbox"
-        value="column:lastChanged"
-        .checked=${this._showLastChanged}
-      >
-        ${localize("ui.panel.config.tools.tabs.states.last_changed")}
-      </ha-dropdown-item>
+        <ha-svg-icon slot="trailing-icon" .path=${mdiMenuDown}></ha-svg-icon>
+      </ha-assist-chip>
+      ${columns.map(
+        (column) =>
+          html`<ha-dropdown-item
+            .value=${column.id}
+            .selected=${column.id === sortColumn}
+          >
+            ${
+              column.id === sortColumn
+                ? html`<ha-svg-icon
+                    slot="details"
+                    .path=${
+                      this._sort.direction === "desc"
+                        ? mdiArrowDown
+                        : mdiArrowUp
+                    }
+                  ></ha-svg-icon>`
+                : nothing
+            }
+            ${localize(column.label)}
+          </ha-dropdown-item>`
+      )}
     </ha-dropdown>`;
   }
 
@@ -745,22 +793,41 @@ class HaPanelDevState extends LitElement {
   }
 
   private _viewMenuSelected(ev: HaDropdownSelectEvent) {
-    const value = ev.detail.item.value;
-
-    const display = DISPLAYS.find((item) => `display:${item}` === value);
+    const display = DISPLAYS.find((item) => item === ev.detail.item.value);
 
     if (display) {
       this._display = display;
-      return;
     }
+  }
 
-    if (value === "column:device") {
-      this._showDevice = !this._showDevice;
-    } else if (value === "column:area") {
-      this._showArea = !this._showArea;
-    } else if (value === "column:lastChanged") {
-      this._showLastChanged = !this._showLastChanged;
-    }
+  private _sortBySelected(ev: HaDropdownSelectEvent) {
+    // Keep the menu open, so pressing again flips the direction
+    ev.preventDefault();
+
+    const column = String(ev.detail.item.value);
+
+    this._sort = {
+      column,
+      direction:
+        this._sort.column === column && this._sort.direction === "asc"
+          ? "desc"
+          : "asc",
+    };
+  }
+
+  private _sortingChanged(ev: HASSDomEvent<SortingChangedEvent>) {
+    this._sort = { column: ev.detail.column, direction: ev.detail.direction };
+  }
+
+  private _openSettings() {
+    this._list?.openSettings();
+  }
+
+  private _columnsChanged(
+    ev: HASSDomEvent<HASSDomEvents["tools-state-columns-changed"]>
+  ) {
+    this._columnOrder = ev.detail.columnOrder;
+    this._hiddenColumns = ev.detail.hiddenColumns;
   }
 
   private _openDetailsFromRow(ev: HASSDomEvent<{ entityId: string }>) {
@@ -891,62 +958,79 @@ class HaPanelDevState extends LitElement {
           flex-direction: column;
           flex: 1;
           min-width: 0;
-          gap: var(--ha-space-3);
-          padding: var(--ha-space-4);
-          box-sizing: border-box;
         }
 
-        :host([narrow]) .content-column {
-          padding: var(--ha-space-2);
-          gap: var(--ha-space-2);
-        }
-
-        .toolbar {
+        /* The header of data table pages, as Statistics has it */
+        .table-header {
           display: flex;
           align-items: center;
-          gap: var(--ha-space-2);
           flex: none;
+          height: 56px;
+          gap: var(--ha-space-4);
+          padding-inline: calc(
+              var(--ha-space-4) + var(--safe-area-inset-left, 0px)
+            )
+            calc(var(--ha-space-4) + var(--safe-area-inset-right, 0px));
+          box-sizing: border-box;
+          border-bottom: 1px solid var(--divider-color);
+          overflow-x: auto;
+          scrollbar-width: none;
+          background: var(
+            --ha-panel-toolbar-background,
+            var(--ha-panel-background, var(--primary-background-color))
+          );
         }
 
-        .search {
+        .table-header ha-input-search {
+          flex: 1;
+          min-width: 160px;
+          --ha-input-search-height: 32px;
+          --ha-input-search-border-radius: 10px;
+        }
+
+        .search-toolbar {
+          display: flex;
+          align-items: center;
+          flex: none;
+          padding: 0 var(--ha-space-4);
+        }
+
+        .search-toolbar ha-input-search {
           flex: 1;
           min-width: 0;
-          --ha-input-padding-bottom: 0;
         }
 
-        .toolbar-row {
+        .narrow-toolbar {
           display: flex;
           align-items: center;
           gap: var(--ha-space-2);
-          flex: none;
-          min-width: 0;
-        }
-
-        .content-column {
-          container-type: inline-size;
-        }
-
-        /* Decided by the column's width, not the search or count text, so the
-           toolbar doesn't jump while typing */
-        @container (max-width: 760px) {
-          .toolbar {
-            flex-wrap: wrap;
-          }
-
-          .search,
-          .toolbar-row {
-            flex: 1 1 100%;
-          }
+          width: 100%;
+          padding-inline: var(--ha-space-4);
+          box-sizing: border-box;
+          overflow-x: auto;
+          scrollbar-width: none;
         }
 
         .spacer {
           flex: 1;
         }
 
-        .count {
-          color: var(--secondary-text-color);
-          font-size: var(--ha-font-size-s);
-          white-space: nowrap;
+        ha-assist-chip {
+          --ha-assist-chip-container-shape: 10px;
+          --ha-assist-chip-container-color: var(--card-background-color);
+        }
+
+        ha-dropdown ha-assist-chip {
+          --ha-assist-chip-trailing-space: 8px;
+        }
+
+        .icon-chip {
+          --ha-assist-chip-icon-label-space: 0;
+          --ha-assist-chip-trailing-space: 8px;
+        }
+
+        ha-button-toggle-group {
+          flex: none;
         }
 
         tools-state-list {

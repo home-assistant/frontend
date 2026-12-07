@@ -1,39 +1,29 @@
-import { ResizeController } from "@lit-labs/observers/resize-controller";
 import type { ContextType } from "@lit/context";
-import {
-  mdiArrowDown,
-  mdiArrowUp,
-  mdiInformationOutline,
-  mdiMenuDown,
-  mdiPencil,
-} from "@mdi/js";
+import { mdiInformationOutline, mdiPencil } from "@mdi/js";
 import type { HassEntityState } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../common/decorators/consume";
-import { storage } from "../../../../common/decorators/storage";
 import {
   fireEvent,
   type HASSDomCurrentTargetEvent,
   type HASSDomEvent,
 } from "../../../../common/dom/fire_event";
-import type { LocalizeFunc } from "../../../../common/translations/localize";
+import type {
+  LocalizeFunc,
+  LocalizeKeys,
+} from "../../../../common/translations/localize";
 import "../../../../components/data-table/ha-data-table";
 import type {
   DataTableColumnContainer,
   RowClickedEvent,
-  SortingChangedEvent,
   SortingDirection,
 } from "../../../../components/data-table/ha-data-table";
+import { showDataTableSettingsDialog } from "../../../../components/data-table/show-dialog-data-table-settings";
 import type { EntityDetailsDisplay } from "../../../../components/entity/ha-entity-details";
-import "../../../../components/chips/ha-assist-chip";
-import "../../../../components/ha-dropdown";
-import type { HaDropdownSelectEvent } from "../../../../components/ha-dropdown";
-import "../../../../components/ha-dropdown-item";
 import "../../../../components/ha-icon-button";
 import "../../../../components/ha-relative-time";
-import "../../../../components/ha-svg-icon";
 import { internationalizationContext } from "../../../../data/context";
 import "./tools-state-column-filters";
 import type { StateColumnFilterOptions } from "./tools-state-column-filters";
@@ -53,24 +43,27 @@ export interface StateRow {
   lastChanged: string;
 }
 
-/** Which optional columns show. */
-export interface StateListColumns {
-  device: boolean;
-  area: boolean;
-  lastChanged: boolean;
-}
-
-interface StateListSort {
+/** How the table is sorted, kept by the page. */
+export interface StateListSort {
   column?: string;
   direction: SortingDirection;
 }
 
-// The table needs this much width before it shows each optional column
-const COLUMN_MIN_WIDTH: Record<keyof StateListColumns, number> = {
-  area: 600,
-  device: 900,
-  lastChanged: 1100,
-};
+const COLUMN_LABELS = {
+  name: "ui.panel.config.tools.tabs.states.entity",
+  state: "ui.panel.config.tools.tabs.states.state",
+  device: "ui.components.entity_details.device",
+  area: "ui.components.entity_details.area",
+  lastChanged: "ui.panel.config.tools.tabs.states.last_changed",
+} as const satisfies Record<string, LocalizeKeys>;
+
+/** The columns that sort, with their headings, in their default order. */
+export const STATE_LIST_SORT_COLUMNS = Object.entries(COLUMN_LABELS).map(
+  ([id, label]) => ({ id, label })
+);
+
+/** The columns phones show, and so the only ones they sort by. */
+export const STATE_LIST_NARROW_COLUMNS = ["name", "state"];
 
 const renderText = (
   main: string,
@@ -94,11 +87,14 @@ const renderText = (
 };
 
 /**
- * The States tool's table, with the Columns mode filters in a row above it.
+ * The States tool's table, with the Columns mode filters above it.
  * Pressing a row opens its details.
  *
+ * @slot narrow-toolbar - Controls that replace the column headings on phones.
  * @fires tools-state-open - A row was pressed, to show its details.
  * @fires tools-state-set-state - A row's Set state button was pressed.
+ * @fires tools-state-columns-changed - The column settings changed.
+ * @fires sorting-changed - A heading was pressed, from the data table.
  */
 @customElement("tools-state-list")
 export class ToolsStateList extends LitElement {
@@ -106,14 +102,15 @@ export class ToolsStateList extends LitElement {
 
   @property() public display: EntityDetailsDisplay = "both";
 
-  /** The columns turned on in the View menu. */
-  @property({ attribute: false }) public columns: StateListColumns = {
-    device: true,
-    area: true,
-    lastChanged: false,
-  };
-
   @property({ type: Boolean, reflect: true }) public narrow = false;
+
+  @property({ attribute: false }) public hiddenColumns?: string[];
+
+  @property({ attribute: false }) public columnOrder?: string[];
+
+  @property({ attribute: false }) public sortColumn?: string;
+
+  @property({ attribute: false }) public sortDirection: SortingDirection = null;
 
   /** The Columns mode filters, shown above the table on wide screens. */
   @property({ attribute: false }) public columnFilters?: StateColumnFilters;
@@ -128,33 +125,28 @@ export class ToolsStateList extends LitElement {
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: ContextType<typeof internationalizationContext>;
 
-  @storage({ key: "devToolsStatesSort", state: true })
-  private _sort: StateListSort = { direction: null };
+  /** Open the data table's settings, to show, hide and order the columns. */
+  public openSettings() {
+    showDataTableSettingsDialog(this, {
+      columns: this._columns(this._i18n.localize, this.display),
+      hiddenColumns: this.hiddenColumns,
+      columnOrder: this.columnOrder,
+      onUpdate: (columnOrder, hiddenColumns) => {
+        fireEvent(this, "tools-state-columns-changed", {
+          columnOrder,
+          hiddenColumns,
+        });
+      },
+    });
+  }
 
-  private _width = new ResizeController(this, {
-    callback: (entries) => entries[0]?.contentRect.width ?? 0,
-  });
-
-  /**
-   * The optional columns that show, given the View menu and the table's
-   * width, so a tablet that counts as narrow still shows what fits.
-   */
-  private _shownColumns = memoizeOne(
-    (columns: StateListColumns, width: number): StateListColumns => ({
-      device: columns.device && width >= COLUMN_MIN_WIDTH.device,
-      area: columns.area && width >= COLUMN_MIN_WIDTH.area,
-      lastChanged: columns.lastChanged && width >= COLUMN_MIN_WIDTH.lastChanged,
-    })
-  );
-
-  private _tableColumns = memoizeOne(
+  private _columns = memoizeOne(
     (
       localize: LocalizeFunc,
-      display: EntityDetailsDisplay,
-      shown: StateListColumns
+      display: EntityDetailsDisplay
     ): DataTableColumnContainer<StateRow> => ({
       name: {
-        title: localize("ui.panel.config.tools.tabs.states.entity"),
+        title: localize(COLUMN_LABELS.name),
         main: true,
         sortable: true,
         valueColumn: display === "raw" ? "id" : "name",
@@ -162,27 +154,25 @@ export class ToolsStateList extends LitElement {
         template: (row) => renderText(row.name, row.id, display),
       },
       state: {
-        title: localize("ui.panel.config.tools.tabs.states.state"),
+        title: localize(COLUMN_LABELS.state),
         sortable: true,
         showNarrow: true,
         valueColumn: display === "raw" ? "state" : "stateTranslated",
         template: (row) => renderText(row.stateTranslated, row.state, display),
       },
       device: {
-        title: localize("ui.components.entity_details.device"),
+        title: localize(COLUMN_LABELS.device),
         sortable: true,
-        hidden: !shown.device,
         flex: 1.4,
       },
       area: {
-        title: localize("ui.components.entity_details.area"),
+        title: localize(COLUMN_LABELS.area),
         sortable: true,
-        hidden: !shown.area,
       },
       lastChanged: {
-        title: localize("ui.panel.config.tools.tabs.states.last_changed"),
+        title: localize(COLUMN_LABELS.lastChanged),
         sortable: true,
-        hidden: !shown.lastChanged,
+        defaultHidden: true,
         template: (row) =>
           html`<ha-relative-time
             .datetime=${row.lastChanged}
@@ -193,6 +183,7 @@ export class ToolsStateList extends LitElement {
         title: "",
         label: localize("ui.panel.config.tools.tabs.states.set_state"),
         type: "icon-button",
+        lastFixed: true,
         template: (row) =>
           html`<ha-icon-button
             .path=${mdiPencil}
@@ -205,6 +196,7 @@ export class ToolsStateList extends LitElement {
         title: "",
         label: localize("ui.panel.config.tools.tabs.states.more_info"),
         type: "icon-button",
+        lastFixed: true,
         template: (row) =>
           html`<ha-icon-button
             .path=${mdiInformationOutline}
@@ -218,8 +210,6 @@ export class ToolsStateList extends LitElement {
 
   protected render() {
     const localize = this._i18n.localize;
-    const shown = this._shownColumns(this.columns, this._width.value ?? 0);
-    const columns = this._tableColumns(localize, this.display, shown);
 
     return html`
       ${
@@ -235,82 +225,28 @@ export class ToolsStateList extends LitElement {
       <ha-data-table
         clickable
         .narrow=${this.narrow}
-        .columns=${columns}
+        .columns=${this._columns(localize, this.display)}
         .data=${this.rows}
         .noDataText=${localize("ui.panel.config.tools.tabs.states.no_matches")}
-        .sortColumn=${this._sort.column}
-        .sortDirection=${this._sort.direction}
+        .hiddenColumns=${this.hiddenColumns}
+        .columnOrder=${this.columnOrder}
+        .sortColumn=${this.sortColumn}
+        .sortDirection=${this.sortDirection}
         @row-click=${this._rowClicked}
-        @sorting-changed=${this._sortingChanged}
       >
-        ${this.narrow ? this._renderNarrowHeaderRow(columns) : nothing}
+        ${
+          this.narrow
+            ? html`<div slot="header-row" class="narrow-header-row">
+                <slot name="narrow-toolbar"></slot>
+              </div>`
+            : nothing
+        }
       </ha-data-table>
     `;
   }
 
-  // Phones get a Sort by menu instead of column headings, as data table pages
-  // do
-  private _renderNarrowHeaderRow(columns: DataTableColumnContainer<StateRow>) {
-    const sortColumn = this._sort.column
-      ? columns[this._sort.column]
-      : undefined;
-
-    return html`<div slot="header-row" class="narrow-header-row">
-      <ha-dropdown @wa-select=${this._sortBySelected}>
-        <ha-assist-chip
-          slot="trigger"
-          .label=${this._i18n.localize(
-            "ui.components.subpage-data-table.sort_by",
-            { sortColumn: sortColumn ? ` ${sortColumn.title}` : "" }
-          )}
-        >
-          <ha-svg-icon slot="trailing-icon" .path=${mdiMenuDown}></ha-svg-icon>
-        </ha-assist-chip>
-        ${Object.entries(columns).map(([id, column]) =>
-          // Only the columns phones show
-          column.sortable && (column.main || column.showNarrow)
-            ? html`<ha-dropdown-item .value=${id}>
-                ${
-                  this._sort.column === id
-                    ? html`<ha-svg-icon
-                        slot="end"
-                        .path=${
-                          this._sort.direction === "desc"
-                            ? mdiArrowDown
-                            : mdiArrowUp
-                        }
-                      ></ha-svg-icon>`
-                    : nothing
-                }
-                ${column.title}
-              </ha-dropdown-item>`
-            : nothing
-        )}
-      </ha-dropdown>
-    </div>`;
-  }
-
-  private _sortBySelected(ev: HaDropdownSelectEvent) {
-    // Keep the menu open, so pressing again flips the direction
-    ev.preventDefault();
-
-    const column = String(ev.detail.item.value);
-
-    this._sort = {
-      column,
-      direction:
-        this._sort.column === column && this._sort.direction === "asc"
-          ? "desc"
-          : "asc",
-    };
-  }
-
   private _rowClicked(ev: HASSDomEvent<RowClickedEvent>) {
     fireEvent(this, "tools-state-open", { entityId: ev.detail.id });
-  }
-
-  private _sortingChanged(ev: HASSDomEvent<SortingChangedEvent>) {
-    this._sort = { column: ev.detail.column, direction: ev.detail.direction };
   }
 
   private _setStateClicked(
@@ -332,10 +268,6 @@ export class ToolsStateList extends LitElement {
       display: flex;
       flex-direction: column;
       min-height: 0;
-      background-color: var(--card-background-color);
-      border: 1px solid var(--divider-color);
-      border-radius: var(--ha-border-radius-lg);
-      overflow: hidden;
     }
 
     .filters {
@@ -349,15 +281,17 @@ export class ToolsStateList extends LitElement {
       min-height: 0;
       height: auto;
       --data-table-border-width: 0;
+      /* Same insets as the content padding of ha-top-app-bar-fixed */
+      --data-table-inset-right: var(--safe-area-inset-right, 0px);
+    }
+
+    :host([narrow]) ha-data-table {
+      --data-table-inset-left: var(--safe-area-inset-left, 0px);
     }
 
     .narrow-header-row {
       display: flex;
-      align-items: center;
-      justify-content: flex-end;
       width: 100%;
-      padding-inline: var(--ha-space-2);
-      box-sizing: border-box;
     }
   `;
 }
@@ -370,5 +304,9 @@ declare global {
   interface HASSDomEvents {
     "tools-state-open": { entityId: string };
     "tools-state-set-state": { entityId: string };
+    "tools-state-columns-changed": {
+      columnOrder?: string[];
+      hiddenColumns?: string[];
+    };
   }
 }
