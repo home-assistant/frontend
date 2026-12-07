@@ -121,8 +121,10 @@ export class HuiZigbeeHealthBadge extends LitElement implements LovelaceBadge {
       this._devices = devices;
       this._entityIds = deviceEntityIds(devices);
     } catch (_err: unknown) {
-      // Not an admin, or ZHA is not running: keep the last snapshot, or
-      // render nothing when there is none.
+      // Not an admin, or ZHA is not running. Drop the last snapshot rather
+      // than keep showing it: a stale "Healthy" would hide that ZHA is down.
+      this._devices = undefined;
+      this._entityIds = [];
     }
   }
 
