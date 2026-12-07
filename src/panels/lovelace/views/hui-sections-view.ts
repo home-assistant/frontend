@@ -752,6 +752,7 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
           var(--ha-border-radius-xl)
         );
         border: 2px dashed var(--primary-color);
+        color: var(--primary-text-color);
         order: 1;
         height: calc(var(--row-height) + 2 * (var(--row-gap) + 2px));
         padding: 8px;
