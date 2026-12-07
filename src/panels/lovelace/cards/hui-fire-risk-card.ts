@@ -13,6 +13,7 @@ import {
 import { formatNumber } from "../../../common/number/format_number";
 import "../../../components/ha-card";
 import "../../../components/map/ha-map";
+import type { HaMapEntity } from "../../../components/map/ha-map";
 import type { HomeAssistant } from "../../../types";
 import type { LovelaceCard } from "../types";
 import type { FireRiskCardConfig } from "./types";
@@ -122,18 +123,20 @@ export class HuiFireRiskCard extends LitElement implements LovelaceCard {
                     "--ha-marker-color": riskColor,
                     "--ha-marker-background": riskColor,
                   })}
-                  .entities=${[
-                    {
-                      entity_id: this._config.entity,
-                      color: riskColor,
-                      label_mode:
-                        fireWeatherIndex !== undefined ? "attribute" : "name",
-                      attribute:
-                        fireWeatherIndex !== undefined
-                          ? "fire_weather_index"
-                          : undefined,
-                    },
-                  ]}
+                  .entities=${
+                    [
+                      {
+                        entity_id: this._config.entity,
+                        color: riskColor,
+                        label_mode:
+                          fireWeatherIndex !== undefined ? "attribute" : "name",
+                        attribute:
+                          fireWeatherIndex !== undefined
+                            ? "fire_weather_index"
+                            : undefined,
+                      },
+                    ] satisfies HaMapEntity[]
+                  }
                   .zoom=${14}
                   .autoFit=${true}
                   .fitZones=${false}
