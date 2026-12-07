@@ -1,10 +1,12 @@
 import { tz } from "@date-fns/tz";
 import {
+  addDays,
   differenceInCalendarDays,
   differenceInCalendarWeeks,
   differenceInCalendarMonths,
   differenceInCalendarYears,
   parseISO,
+  startOfDay,
 } from "date-fns";
 import type { HassConfig } from "home-assistant-js-websocket";
 import memoizeOne from "memoize-one";
@@ -12,6 +14,7 @@ import type { FrontendLocaleData } from "../../data/translation";
 import { DEFAULT_THRESHOLDS, selectUnit } from "../util/select-unit";
 import { firstWeekdayIndex } from "./first_weekday";
 import { formatISODateOnly } from "./format_date";
+import { resolveTimeZone } from "./resolve-time-zone";
 
 const formatRelTimeMem = memoizeOne(
   (locale: FrontendLocaleData, style: Intl.RelativeTimeFormatStyle) =>
@@ -69,4 +72,19 @@ export const relativeDate = (
   return Math.abs(months) < DEFAULT_THRESHOLDS.month || years === 0
     ? formatter.format(months, "month")
     : formatter.format(years, "year");
+};
+
+/**
+ * The next moment the result of `relativeDate` can change: the start of the
+ * next calendar day in the time zone of the profile.
+ */
+export const nextRelativeDateChange = (
+  locale: FrontendLocaleData,
+  config: HassConfig,
+  now = new Date()
+): Date => {
+  const options = {
+    in: tz(resolveTimeZone(locale.time_zone, config.time_zone)),
+  };
+  return new Date(startOfDay(addDays(now, 1, options), options).getTime());
 };

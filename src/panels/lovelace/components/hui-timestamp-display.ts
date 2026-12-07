@@ -17,6 +17,7 @@ import {
   formatTimeWithSeconds,
 } from "../../../common/datetime/format_time";
 import {
+  nextRelativeDateChange,
   relativeDate,
   relativeTime,
 } from "../../../common/datetime/relative_time";
@@ -58,6 +59,9 @@ const FORMATS: Record<
   },
 };
 const INTERVAL_FORMAT = ["relative", "total"];
+// Longest wait before a relative date is checked again, so a change of the
+// system clock is noticed
+const MAX_DATE_TIMEOUT = 60 * 60 * 1000;
 
 @customElement("hui-timestamp-display")
 class HuiTimestampDisplay extends LitElement {
@@ -98,6 +102,8 @@ class HuiTimestampDisplay extends LitElement {
 
   private _interval?: number;
 
+  private _timeout?: number;
+
   private _uid = "timestamp-display-" + uid();
 
   public connectedCallback(): void {
@@ -133,15 +139,18 @@ class HuiTimestampDisplay extends LitElement {
       : this._config;
 
     if (INTERVAL_FORMAT.includes(formatType)) {
+      const relative = this._isRelativeDate
+        ? this._computeRelative()
+        : this._relative;
       if (this.tooltip) {
         return html`
           <ha-tooltip for=${this._uid} placement="right">
             ${formatDateTimeWithSeconds(this.ts, this._locale, this._config)}
           </ha-tooltip>
-          <span id=${this._uid}> ${this._relative} </span>
+          <span id=${this._uid}> ${relative} </span>
         `;
       }
-      return html` ${this._relative} `;
+      return html` ${relative} `;
     }
     if (formatType in FORMATS) {
       const style =
@@ -168,14 +177,18 @@ class HuiTimestampDisplay extends LitElement {
 
   protected updated(changedProperties: PropertyValues<this>): void {
     super.updated(changedProperties);
-    if (
-      (!changedProperties.has("format") &&
-        !changedProperties.has("dateOnly")) ||
-      !this._connected
-    ) {
+    if (!this._connected) {
       return;
     }
-    this._startInterval();
+    // A relative date is computed while rendering, so only its timeout has to
+    // follow: the next midnight moves with the time zone of the profile.
+    if (
+      this._isRelativeDate ||
+      changedProperties.has("format") ||
+      changedProperties.has("dateOnly")
+    ) {
+      this._startInterval();
+    }
   }
 
   private get _format(): TimestampRenderingFormat {
@@ -194,12 +207,31 @@ class HuiTimestampDisplay extends LitElement {
     return typeof format === "string" ? format : format.type;
   }
 
+  private get _isRelativeDate(): boolean {
+    return this.dateOnly && this._formatType === "relative";
+  }
+
   private _startInterval(): void {
     this._clearInterval();
-    if (this._connected && INTERVAL_FORMAT.includes(this._formatType)) {
-      this._updateRelative();
-      this._interval = window.setInterval(() => this._updateRelative(), 1000);
+    if (!this._connected || !INTERVAL_FORMAT.includes(this._formatType)) {
+      return;
     }
+    if (this._isRelativeDate) {
+      // A relative date only changes at midnight. Rendering computes it, and
+      // the update that follows sets the next timeout.
+      if (this._locale && this._config) {
+        const delay =
+          nextRelativeDateChange(this._locale, this._config).getTime() -
+          Date.now();
+        this._timeout = window.setTimeout(
+          () => this.requestUpdate(),
+          Math.min(delay, MAX_DATE_TIMEOUT)
+        );
+      }
+      return;
+    }
+    this._updateRelative();
+    this._interval = window.setInterval(() => this._updateRelative(), 1000);
   }
 
   private _clearInterval(): void {
@@ -207,29 +239,30 @@ class HuiTimestampDisplay extends LitElement {
       clearInterval(this._interval);
       this._interval = undefined;
     }
+    if (this._timeout) {
+      clearTimeout(this._timeout);
+      this._timeout = undefined;
+    }
   }
 
   private _updateRelative(): void {
-    if (this.ts && this._locale) {
-      const style =
-        typeof this._format === "object" ? this._format.style : undefined;
-      this._relative =
-        this._formatType === "relative"
-          ? this.dateOnly
-            ? relativeDate(
-                this.ts,
-                this._locale,
-                this._config,
-                undefined,
-                style
-              )
-            : relativeTime(this.ts, this._locale, undefined, undefined, style)
-          : relativeTime(new Date(), this._locale, this.ts, false, style);
+    this._relative = this._computeRelative() ?? this._relative;
+  }
 
-      this._relative = this.capitalize
-        ? capitalizeFirstLetter(this._relative)
-        : this._relative;
+  private _computeRelative(): string | undefined {
+    if (!this.ts || !this._locale) {
+      return undefined;
     }
+    const style =
+      typeof this._format === "object" ? this._format.style : undefined;
+    const relative =
+      this._formatType === "relative"
+        ? this.dateOnly
+          ? relativeDate(this.ts, this._locale, this._config, undefined, style)
+          : relativeTime(this.ts, this._locale, undefined, undefined, style)
+        : relativeTime(new Date(), this._locale, this.ts, false, style);
+
+    return this.capitalize ? capitalizeFirstLetter(relative) : relative;
   }
 }
 

@@ -67,9 +67,11 @@ describe("formatDate", () => {
               time_zone: TimeZone.server,
               first_weekday: FirstWeekday.language,
             },
-            demoConfig
+            // The formatter is cached per time zone, so use one of its own
+            { ...demoConfig, time_zone: "Asia/Dhaka" }
           )
         ).toBe("2026-11-15");
+        expect(spy).toHaveBeenCalledOnce();
       } finally {
         spy.mockRestore();
       }

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { relativeDate } from "../../../src/common/datetime/relative_time";
+import {
+  nextRelativeDateChange,
+  relativeDate,
+} from "../../../src/common/datetime/relative_time";
 import { LOCAL_TIME_ZONE } from "../../../src/common/datetime/resolve-time-zone";
 import type { FrontendLocaleData } from "../../../src/data/translation";
 import {
@@ -113,5 +116,27 @@ describe("relativeDate", () => {
         new Date("2026-12-03T23:59:00Z")
       )
     ).toBe(expected);
+  });
+});
+
+// The dashboard waits until this moment before it computes a relative date
+// again. If it is late, "tomorrow" stays on screen after midnight.
+describe("nextRelativeDateChange", () => {
+  it.each([
+    ["2026-12-03T12:00:00Z", "UTC", "2026-12-04T00:00:00Z"],
+    ["2026-12-03T22:30:00Z", "Europe/Berlin", "2026-12-03T23:00:00Z"],
+    ["2026-12-03T23:30:00Z", "Europe/Berlin", "2026-12-04T23:00:00Z"],
+    ["2026-12-03T12:00:00Z", "Asia/Tokyo", "2026-12-03T15:00:00Z"],
+    // Days with a daylight saving time change are 23 or 25 hours long
+    ["2026-03-29T10:00:00Z", "Europe/Berlin", "2026-03-29T22:00:00Z"],
+    ["2026-10-25T10:00:00Z", "Europe/Berlin", "2026-10-25T23:00:00Z"],
+  ])("after %s in %s is %s", (now, timeZone, expected) => {
+    expect(
+      nextRelativeDateChange(
+        locale,
+        { ...demoConfig, time_zone: timeZone },
+        new Date(now)
+      ).toISOString()
+    ).toBe(new Date(expected).toISOString());
   });
 });

@@ -276,21 +276,27 @@ export const formatISODateOnly = (
   locale: FrontendLocaleData,
   config: HassConfig
 ) => {
-  const timeZone = resolveTimeZone(locale.time_zone, config.time_zone);
-  const formatter = new Intl.DateTimeFormat("en-CA", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    numberingSystem: "latn",
-    calendar: "gregory",
-    timeZone,
-  });
+  const formatter = formatISODateOnlyMem(
+    resolveTimeZone(locale.time_zone, config.time_zone)
+  );
   const parts: Partial<Record<Intl.DateTimeFormatPartTypes, string>> = {};
   for (const part of formatter.formatToParts(dateObj)) {
     parts[part.type] = part.value;
   }
   return `${parts.year}-${parts.month}-${parts.day}`;
 };
+
+const formatISODateOnlyMem = memoizeOne(
+  (timeZone: string) =>
+    new Intl.DateTimeFormat("en-CA", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      numberingSystem: "latn",
+      calendar: "gregory",
+      timeZone,
+    })
+);
 
 // 2026-08-10/2026-08-15
 export const formatCallyDateRange = (

@@ -58,6 +58,7 @@ Built on two `ha-select`s. Picks how a timestamp is shown.
 
 - `behaviour.1` Picking auto for the format clears the value.
 - `behaviour.2` Picking auto for the style keeps only the format.
+- `behaviour.3` With `date-only`, the format list only offers auto, relative and date.
 
 **Content** `[review]`
 
