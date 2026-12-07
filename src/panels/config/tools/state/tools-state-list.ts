@@ -1,42 +1,104 @@
 import { ResizeController } from "@lit-labs/observers/resize-controller";
 import type { ContextType } from "@lit/context";
+import {
+  mdiArrowDown,
+  mdiArrowUp,
+  mdiInformationOutline,
+  mdiMenuDown,
+  mdiPencil,
+} from "@mdi/js";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
-import { customElement, property, query } from "lit/decorators";
-import { styleMap } from "lit/directives/style-map";
+import { customElement, property } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../common/decorators/consume";
-import { fireEvent } from "../../../../common/dom/fire_event";
-import type { EntityDetailsDisplay } from "../../../../components/entity/ha-entity-details";
-import "../../../../components/item/ha-list-item-base";
-import "../../../../components/list/ha-list-virtualized";
+import { storage } from "../../../../common/decorators/storage";
+import {
+  fireEvent,
+  type HASSDomCurrentTargetEvent,
+  type HASSDomEvent,
+} from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
+import "../../../../components/data-table/ha-data-table";
 import type {
-  HaListVirtualized,
-  HaListVirtualizedItem,
-} from "../../../../components/list/ha-list-virtualized";
+  DataTableColumnContainer,
+  RowClickedEvent,
+  SortingChangedEvent,
+  SortingDirection,
+} from "../../../../components/data-table/ha-data-table";
+import type { EntityDetailsDisplay } from "../../../../components/entity/ha-entity-details";
+import "../../../../components/chips/ha-assist-chip";
+import "../../../../components/ha-dropdown";
+import type { HaDropdownSelectEvent } from "../../../../components/ha-dropdown";
+import "../../../../components/ha-dropdown-item";
+import "../../../../components/ha-icon-button";
+import "../../../../components/ha-relative-time";
+import "../../../../components/ha-svg-icon";
 import { internationalizationContext } from "../../../../data/context";
 import "./tools-state-column-filters";
-import type {
-  StateColumnFilterField,
-  StateColumnFilterOptions,
-} from "./tools-state-column-filters";
+import type { StateColumnFilterOptions } from "./tools-state-column-filters";
 import type { StateColumnFilters } from "./tools-state-filter";
-import "./tools-state-row";
-import type { StateListColumns, StateRow } from "./tools-state-row";
 
-export type { StateListColumns, StateRow } from "./tools-state-row";
+/** One row of the States tool's table. */
+export interface StateRow {
+  /** The entity ID, which keys the row. */
+  id: string;
+  stateObj: HassEntityState;
+  /** The name shown in the Entity column. */
+  name: string;
+  state: string;
+  stateTranslated: string;
+  device?: string;
+  area?: string;
+  lastChanged: string;
+}
 
-// The list needs this much width before it shows each optional column
+/** Which optional columns show. */
+export interface StateListColumns {
+  device: boolean;
+  area: boolean;
+  lastChanged: boolean;
+}
+
+interface StateListSort {
+  column?: string;
+  direction: SortingDirection;
+}
+
+// The table needs this much width before it shows each optional column
 const COLUMN_MIN_WIDTH: Record<keyof StateListColumns, number> = {
   area: 600,
   device: 900,
   lastChanged: 1100,
 };
 
+const renderText = (
+  main: string,
+  raw: string,
+  display: EntityDetailsDisplay
+): TemplateResult => {
+  if (display === "raw") {
+    return html`<div class="primary">
+      <code style="font-family: var(--ha-font-family-code)">${raw}</code>
+    </div>`;
+  }
+
+  return html`<div class="primary">${main}</div>
+    ${
+      display === "both" && main !== raw
+        ? html`<div class="secondary">
+            <code style="font-family: var(--ha-font-family-code)">${raw}</code>
+          </div>`
+        : nothing
+    }`;
+};
+
 /**
- * The States tool's list: a header with the column names, and one
- * virtualised row per entity. Pressing a row opens its details.
+ * The States tool's table, with the Columns mode filters in a row above it.
+ * Pressing a row opens its details.
  *
- * @fires tools-state-open - Enter was pressed on a row, to show its details.
+ * @fires tools-state-open - A row was pressed, to show its details.
+ * @fires tools-state-set-state - A row's Set state button was pressed.
  */
 @customElement("tools-state-list")
 export class ToolsStateList extends LitElement {
@@ -53,7 +115,7 @@ export class ToolsStateList extends LitElement {
 
   @property({ type: Boolean, reflect: true }) public narrow = false;
 
-  /** The Columns mode filters, shown in the header on wide screens. */
+  /** The Columns mode filters, shown above the table on wide screens. */
   @property({ attribute: false }) public columnFilters?: StateColumnFilters;
 
   @property({ attribute: false })
@@ -66,14 +128,15 @@ export class ToolsStateList extends LitElement {
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: ContextType<typeof internationalizationContext>;
 
-  @query("ha-list-virtualized") private _virtualList?: HaListVirtualized;
+  @storage({ key: "devToolsStatesSort", state: true })
+  private _sort: StateListSort = { direction: null };
 
   private _width = new ResizeController(this, {
     callback: (entries) => entries[0]?.contentRect.width ?? 0,
   });
 
   /**
-   * The optional columns that show, given the View menu and the list's
+   * The optional columns that show, given the View menu and the table's
    * width, so a tablet that counts as narrow still shows what fits.
    */
   private _shownColumns = memoizeOne(
@@ -84,154 +147,184 @@ export class ToolsStateList extends LitElement {
     })
   );
 
-  private _gridColumns = memoizeOne(
-    (shown: StateListColumns, narrow: boolean): string =>
-      [
-        "minmax(0, 2.2fr)",
-        "minmax(0, 1fr)",
-        shown.device ? "minmax(0, 1.4fr)" : undefined,
-        shown.area ? "minmax(0, 1fr)" : undefined,
-        shown.lastChanged ? "minmax(0, 1fr)" : undefined,
-        // Narrow screens leave the row's buttons to its details
-        narrow ? undefined : "80px",
-      ]
-        .filter(Boolean)
-        .join(" ")
-  );
-
-  private _rowsById = memoizeOne(
-    (rows: StateRow[]) => new Map(rows.map((row) => [row.id, row]))
+  private _tableColumns = memoizeOne(
+    (
+      localize: LocalizeFunc,
+      display: EntityDetailsDisplay,
+      shown: StateListColumns
+    ): DataTableColumnContainer<StateRow> => ({
+      name: {
+        title: localize("ui.panel.config.tools.tabs.states.entity"),
+        main: true,
+        sortable: true,
+        valueColumn: display === "raw" ? "id" : "name",
+        flex: 2,
+        template: (row) => renderText(row.name, row.id, display),
+      },
+      state: {
+        title: localize("ui.panel.config.tools.tabs.states.state"),
+        sortable: true,
+        showNarrow: true,
+        valueColumn: display === "raw" ? "state" : "stateTranslated",
+        template: (row) => renderText(row.stateTranslated, row.state, display),
+      },
+      device: {
+        title: localize("ui.components.entity_details.device"),
+        sortable: true,
+        hidden: !shown.device,
+        flex: 1.4,
+      },
+      area: {
+        title: localize("ui.components.entity_details.area"),
+        sortable: true,
+        hidden: !shown.area,
+      },
+      lastChanged: {
+        title: localize("ui.panel.config.tools.tabs.states.last_changed"),
+        sortable: true,
+        hidden: !shown.lastChanged,
+        template: (row) =>
+          html`<ha-relative-time
+            .datetime=${row.lastChanged}
+            capitalize
+          ></ha-relative-time>`,
+      },
+      setState: {
+        title: "",
+        label: localize("ui.panel.config.tools.tabs.states.set_state"),
+        type: "icon-button",
+        template: (row) =>
+          html`<ha-icon-button
+            .path=${mdiPencil}
+            .label=${localize("ui.panel.config.tools.tabs.states.set_state")}
+            .entityId=${row.id}
+            @click=${this._setStateClicked}
+          ></ha-icon-button>`,
+      },
+      moreInfo: {
+        title: "",
+        label: localize("ui.panel.config.tools.tabs.states.more_info"),
+        type: "icon-button",
+        template: (row) =>
+          html`<ha-icon-button
+            .path=${mdiInformationOutline}
+            .label=${localize("ui.panel.config.tools.tabs.states.more_info")}
+            .entityId=${row.id}
+            @click=${this._moreInfoClicked}
+          ></ha-icon-button>`,
+      },
+    })
   );
 
   protected render() {
-    const shown = this._shownColumns(this.columns, this._width.value ?? 0);
-
-    const style = styleMap({
-      "--tools-state-columns": this._gridColumns(shown, this.narrow),
-    });
-
     const localize = this._i18n.localize;
+    const shown = this._shownColumns(this.columns, this._width.value ?? 0);
+    const columns = this._tableColumns(localize, this.display, shown);
 
     return html`
-      <div class="header" style=${style}>
-        <div class="grid">
-          <div>${localize("ui.panel.config.tools.tabs.states.entity")}</div>
-          <div>${localize("ui.panel.config.tools.tabs.states.state")}</div>
-          ${
-            shown.device
-              ? html`<div>
-                  ${localize("ui.components.entity_details.device")}
-                </div>`
-              : nothing
-          }
-          ${
-            shown.area
-              ? html`<div>
-                  ${localize("ui.components.entity_details.area")}
-                </div>`
-              : nothing
-          }
-          ${
-            shown.lastChanged
-              ? html`<div>
-                  ${localize("ui.panel.config.tools.tabs.states.last_changed")}
-                </div>`
-              : nothing
-          }
-          ${this.narrow ? nothing : html`<div></div>`}
-        </div>
-        ${
-          this.columnFilters && !this.narrow
-            ? this._renderColumnFilters(shown, this.columnFilters)
-            : nothing
-        }
-      </div>
       ${
-        this.rows.length
-          ? html`<ha-list-virtualized
-              style=${style}
-              .rows=${this.rows}
-              .rowRenderer=${this._renderRow(shown)}
-              @ha-list-activated=${this._rowActivated}
-            ></ha-list-virtualized>`
-          : html`<div class="empty">
-              ${localize("ui.panel.config.tools.tabs.states.no_matches")}
-            </div>`
+        this.columnFilters && !this.narrow
+          ? html`<tools-state-column-filters
+              class="filters"
+              layout="line"
+              .filters=${this.columnFilters}
+              .options=${this.columnFilterOptions}
+            ></tools-state-column-filters>`
+          : nothing
       }
+      <ha-data-table
+        clickable
+        .narrow=${this.narrow}
+        .columns=${columns}
+        .data=${this.rows}
+        .noDataText=${localize("ui.panel.config.tools.tabs.states.no_matches")}
+        .sortColumn=${this._sort.column}
+        .sortDirection=${this._sort.direction}
+        @row-click=${this._rowClicked}
+        @sorting-changed=${this._sortingChanged}
+      >
+        ${this.narrow ? this._renderNarrowHeaderRow(columns) : nothing}
+      </ha-data-table>
     `;
   }
 
-  protected updated() {
-    // Rows read `display` and the columns, which are not part of `rows`
-    this._virtualList?.requestRowsUpdate();
+  // Phones get a Sort by menu instead of column headings, as data table pages
+  // do
+  private _renderNarrowHeaderRow(columns: DataTableColumnContainer<StateRow>) {
+    const sortColumn = this._sort.column
+      ? columns[this._sort.column]
+      : undefined;
+
+    return html`<div slot="header-row" class="narrow-header-row">
+      <ha-dropdown @wa-select=${this._sortBySelected}>
+        <ha-assist-chip
+          slot="trigger"
+          .label=${this._i18n.localize(
+            "ui.components.subpage-data-table.sort_by",
+            { sortColumn: sortColumn ? ` ${sortColumn.title}` : "" }
+          )}
+        >
+          <ha-svg-icon slot="trailing-icon" .path=${mdiMenuDown}></ha-svg-icon>
+        </ha-assist-chip>
+        ${Object.entries(columns).map(([id, column]) =>
+          // Only the columns phones show
+          column.sortable && (column.main || column.showNarrow)
+            ? html`<ha-dropdown-item .value=${id}>
+                ${
+                  this._sort.column === id
+                    ? html`<ha-svg-icon
+                        slot="end"
+                        .path=${
+                          this._sort.direction === "desc"
+                            ? mdiArrowDown
+                            : mdiArrowUp
+                        }
+                      ></ha-svg-icon>`
+                    : nothing
+                }
+                ${column.title}
+              </ha-dropdown-item>`
+            : nothing
+        )}
+      </ha-dropdown>
+    </div>`;
   }
 
-  // Filters for shown columns sit under their headings; Attributes and the
-  // filters of hidden columns go on a line below
-  private _renderColumnFilters(
-    shown: StateListColumns,
-    filters: StateColumnFilters
+  private _sortBySelected(ev: HaDropdownSelectEvent) {
+    // Keep the menu open, so pressing again flips the direction
+    ev.preventDefault();
+
+    const column = String(ev.detail.item.value);
+
+    this._sort = {
+      column,
+      direction:
+        this._sort.column === column && this._sort.direction === "asc"
+          ? "desc"
+          : "asc",
+    };
+  }
+
+  private _rowClicked(ev: HASSDomEvent<RowClickedEvent>) {
+    fireEvent(this, "tools-state-open", { entityId: ev.detail.id });
+  }
+
+  private _sortingChanged(ev: HASSDomEvent<SortingChangedEvent>) {
+    this._sort = { column: ev.detail.column, direction: ev.detail.direction };
+  }
+
+  private _setStateClicked(
+    ev: HASSDomCurrentTargetEvent<HTMLElement & { entityId: string }>
   ) {
-    const gridFields: StateColumnFilterField[] = [
-      "entity",
-      "state",
-      ...(shown.device ? (["device"] as const) : []),
-      ...(shown.area ? (["area"] as const) : []),
-      ...(shown.lastChanged ? (["spacer"] as const) : []),
-      "spacer",
-    ];
-
-    const lineFields: StateColumnFilterField[] = [
-      "attribute",
-      ...(shown.device ? [] : (["device"] as const)),
-      ...(shown.area ? [] : (["area"] as const)),
-    ];
-
-    return html`<div class="grid filters">
-        <tools-state-column-filters
-          layout="grid"
-          .fields=${gridFields}
-          .filters=${filters}
-          .options=${this.columnFilterOptions}
-        ></tools-state-column-filters>
-      </div>
-      <tools-state-column-filters
-        class="filter-line"
-        layout="line"
-        .fields=${lineFields}
-        .filters=${filters}
-        .options=${this.columnFilterOptions}
-      ></tools-state-column-filters>`;
+    fireEvent(this, "tools-state-set-state", {
+      entityId: ev.currentTarget.entityId,
+    });
   }
 
-  // A new function when the shown columns change, so rows render again
-  private _renderRow = memoizeOne(
-    (shown: StateListColumns) =>
-      (item: HaListVirtualizedItem): TemplateResult | typeof nothing => {
-        const row = this._rowsById(this.rows).get(item.id);
-
-        if (!row) {
-          return nothing;
-        }
-
-        return html`<ha-list-item-base interactive data-entity-id=${row.id}>
-          <tools-state-row
-            slot="content"
-            .row=${row}
-            .display=${this.display}
-            .columns=${shown}
-            .narrow=${this.narrow}
-          ></tools-state-row>
-        </ha-list-item-base>`;
-      }
-  );
-
-  private _rowActivated(ev: CustomEvent<{ item: HTMLElement }>) {
-    const entityId = ev.detail.item.dataset.entityId;
-
-    if (entityId) {
-      fireEvent(this, "tools-state-open", { entityId });
-    }
+  private _moreInfoClicked(
+    ev: HASSDomCurrentTargetEvent<HTMLElement & { entityId: string }>
+  ) {
+    fireEvent(this, "hass-more-info", { entityId: ev.currentTarget.entityId });
   }
 
   static styles = css`
@@ -245,50 +338,26 @@ export class ToolsStateList extends LitElement {
       overflow: hidden;
     }
 
-    .header {
-      flex: none;
-      border-bottom: 1px solid var(--divider-color);
-      font-size: var(--ha-font-size-s);
-      font-weight: var(--ha-font-weight-medium);
-      color: var(--secondary-text-color);
-    }
-
-    .grid {
-      display: grid;
-      grid-template-columns: var(--tools-state-columns);
-      align-items: center;
-      column-gap: var(--ha-space-2);
-      padding-inline: var(--ha-space-4) var(--ha-space-2);
-      min-height: 40px;
-    }
-
-    :host([narrow]) .grid {
-      padding-inline: var(--ha-space-3);
-    }
-
     .filters {
-      align-items: end;
-      padding-block-end: var(--ha-space-2);
+      flex: none;
+      padding: var(--ha-space-3) var(--ha-space-4);
+      border-bottom: 1px solid var(--divider-color);
     }
 
-    .filter-line {
-      padding: 0 var(--ha-space-2) var(--ha-space-2) var(--ha-space-4);
-    }
-
-    ha-list-virtualized {
+    ha-data-table {
       flex: 1;
       min-height: 0;
-      /* The rows lay themselves out */
-      --ha-row-item-padding-block: 0;
-      --ha-row-item-padding-inline: 0;
-      --ha-row-item-gap: 0;
-      --ha-row-item-min-height: 0;
+      height: auto;
+      --data-table-border-width: 0;
     }
 
-    .empty {
-      padding: var(--ha-space-6) var(--ha-space-4);
-      text-align: center;
-      color: var(--secondary-text-color);
+    .narrow-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      width: 100%;
+      padding-inline: var(--ha-space-2);
+      box-sizing: border-box;
     }
   `;
 }
@@ -296,5 +365,10 @@ export class ToolsStateList extends LitElement {
 declare global {
   interface HTMLElementTagNameMap {
     "tools-state-list": ToolsStateList;
+  }
+
+  interface HASSDomEvents {
+    "tools-state-open": { entityId: string };
+    "tools-state-set-state": { entityId: string };
   }
 }

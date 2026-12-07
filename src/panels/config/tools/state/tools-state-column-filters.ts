@@ -25,7 +25,7 @@ export interface StateColumnFilterOptions {
   area: string[];
 }
 
-export type StateColumnFilterField = keyof StateColumnFilters | "spacer";
+export type StateColumnFilterField = keyof StateColumnFilters;
 
 const PICKER_FIELDS = ["state", "device", "area"] as const;
 
@@ -51,7 +51,7 @@ export class ToolsStateColumnFilters extends LitElement {
     area: [],
   };
 
-  /** The fields to show, in order. `spacer` leaves an empty grid cell. */
+  /** The fields to show, in order. */
   @property({ attribute: false }) public fields: StateColumnFilterField[] = [
     "entity",
     "state",
@@ -60,12 +60,8 @@ export class ToolsStateColumnFilters extends LitElement {
     "attribute",
   ];
 
-  /**
-   * `grid` places each field in the parent's grid, `line` puts them in a row,
-   * and `vertical` stacks them.
-   */
-  @property({ reflect: true }) public layout: "grid" | "line" | "vertical" =
-    "vertical";
+  /** `line` puts the fields in a row, and `vertical` stacks them. */
+  @property({ reflect: true }) public layout: "line" | "vertical" = "vertical";
 
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: ContextType<typeof internationalizationContext>;
@@ -103,10 +99,6 @@ export class ToolsStateColumnFilters extends LitElement {
 
   protected render() {
     return this.fields.map((field) => {
-      if (field === "spacer") {
-        return html`<div></div>`;
-      }
-
       if (isPickerField(field)) {
         return html`<ha-generic-picker
           allow-custom-value
@@ -154,18 +146,17 @@ export class ToolsStateColumnFilters extends LitElement {
   }
 
   static styles = css`
-    :host([layout="grid"]) {
-      display: contents;
-    }
-
     :host([layout="line"]) {
       display: flex;
       flex-wrap: wrap;
       gap: var(--ha-space-2);
     }
 
+    /* Shrinks past their content, so a clear button doesn't push a field to
+       the next line */
     :host([layout="line"]) > * {
-      flex: 1 1 200px;
+      flex: 1 1 160px;
+      min-width: 0;
     }
 
     :host([layout="vertical"]) {

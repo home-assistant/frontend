@@ -387,14 +387,16 @@ class HaPanelDevState extends LitElement {
 
         return {
           id: entityId,
-          interactive: true,
           stateObj,
           name: formatters.formatEntityName(
             stateObj,
             deviceColumnShown ? { type: "entity" } : undefined
           ),
+          state: stateObj.state,
+          stateTranslated: formatters.formatEntityState(stateObj),
           device: device ? computeDeviceName(device) : undefined,
           area: area ? computeAreaName(area) : undefined,
+          lastChanged: stateObj.last_changed,
         };
       })
   );
@@ -417,8 +419,8 @@ class HaPanelDevState extends LitElement {
       return {
         id: row.id,
         name: row.name,
-        state: stateObj.state,
-        stateTranslated: this._formatters.formatEntityState(stateObj),
+        state: row.state,
+        stateTranslated: row.stateTranslated,
         device: row.device ?? "",
         area: row.area ?? "",
         attributes: Object.entries(stateObj.attributes)
