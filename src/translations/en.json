@@ -3066,7 +3066,7 @@
       }
     },
     "impersonation": {
-      "viewing_as": "Viewing as {name} · {minutes} min left",
+"viewing_as": "Viewing as {name} · {minutes, plural, one {# minute left} other {# minutes left}}",
       "renew": "Renew",
       "exit": "Exit"
     },
