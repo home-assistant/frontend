@@ -97,6 +97,7 @@ export class HuiTileCardEditor
       [
         { name: "entity", selector: { entity: {} } },
         tileContentSchema(showTimeFormat, dateOnly),
+        tileInteractionsSchema(entityId),
         {
           name: "features",
           type: "expandable",
@@ -133,7 +134,6 @@ export class HuiTileCardEditor
             },
           ],
         },
-        tileInteractionsSchema(entityId),
       ] as const satisfies readonly HaFormSchema[]
   );
 
@@ -185,6 +185,10 @@ export class HuiTileCardEditor
     const translations = this._translations(this.hass.localize);
 
     const data = tileContentFormData(this._config);
+
+    if (!data.features?.length) {
+      delete data.features;
+    }
 
     // Default features position to bottom and force it to bottom in vertical mode
     if (!data.features_position || vertical) {
