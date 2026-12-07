@@ -8527,7 +8527,8 @@
             "add_user": "Add user",
             "load_failed": "An unknown error occurred while loading users.",
             "impersonate": "View as this user",
-            "impersonate_failed": "Unable to view as this user"
+            "impersonate_failed": "Unable to view as this user",
+            "impersonate_popup_blocked": "Your browser blocked the new window. Allow pop-ups for Home Assistant and try again."
           },
           "editor": {
             "caption": "View user",

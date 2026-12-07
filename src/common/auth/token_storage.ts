@@ -15,15 +15,19 @@ declare global {
 
 export const IMPERSONATION_KEY = "hassImpersonation";
 
-// An impersonation window keeps its browser storage to itself.
-try {
-  if (window.sessionStorage.getItem(IMPERSONATION_KEY) !== null) {
-    Object.defineProperty(window, "localStorage", {
-      value: window.sessionStorage,
-    });
+export const isImpersonating = () => {
+  try {
+    return window.sessionStorage.getItem(IMPERSONATION_KEY) !== null;
+  } catch (_err: any) {
+    return false;
   }
-} catch (_err: any) {
-  // Storage is not available.
+};
+
+// An impersonation window keeps its browser storage to itself.
+if (isImpersonating()) {
+  Object.defineProperty(window, "localStorage", {
+    value: window.sessionStorage,
+  });
 }
 
 // So that core.js and main app hit same shared object.

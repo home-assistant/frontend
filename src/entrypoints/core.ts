@@ -8,9 +8,14 @@ import {
   subscribeEntityStates,
   subscribeServices,
 } from "home-assistant-js-websocket";
-import { loadTokens, saveTokens } from "../common/auth/token_storage";
+import {
+  isImpersonating,
+  loadTokens,
+  saveTokens,
+} from "../common/auth/token_storage";
 import { hassUrl } from "../data/auth";
 import { isExternal } from "../data/external";
+import { closeImpersonation } from "../data/impersonation";
 import { fetchConfig } from "../data/lovelace/config/types";
 import { fetchResources } from "../data/lovelace/resource";
 import { MAIN_WINDOW_NAME } from "../data/main_window";
@@ -149,6 +154,9 @@ const connProm = async (auth) => {
       // Tell the external app to force refresh the access tokens.
       // This should trigger their unauthorized handling.
       await auth.refreshAccessToken(true);
+    } else if (isImpersonating()) {
+      closeImpersonation();
+      throw err;
     } else {
       // Clear stored tokens.
       saveTokens(null);

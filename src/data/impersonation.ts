@@ -20,7 +20,9 @@ export const canImpersonate = (hass: HomeAssistant, user: User) =>
 export const impersonateUser = async (hass: HomeAssistant, userId: string) => {
   const win = window.open("", "_blank");
   if (!win) {
-    return;
+    throw new Error(
+      hass.localize("ui.panel.config.users.picker.impersonate_popup_blocked")
+    );
   }
   let tokens: ImpersonationTokens;
   try {
@@ -46,12 +48,16 @@ export const impersonateUser = async (hass: HomeAssistant, userId: string) => {
   win.location.href = "/";
 };
 
-export const stopImpersonation = async (hass: HomeAssistant) => {
-  await hass.auth.revoke();
+export const closeImpersonation = () => {
   window.sessionStorage.clear();
   if (window.opener) {
     window.close();
   } else {
     window.location.assign("/");
   }
+};
+
+export const stopImpersonation = async (hass: HomeAssistant) => {
+  await hass.auth.revoke();
+  closeImpersonation();
 };
