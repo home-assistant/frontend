@@ -54,6 +54,7 @@ export class HaFloorAreaTree extends LitElement {
   /** Adds a choice for items without an area */
   @property({ type: Boolean, attribute: "no-area" }) public noArea = false;
 
+  /** Accessible name of the list */
   @property() public label?: string;
 
   @query("ha-list-selectable") private _list?: HaListSelectable;
