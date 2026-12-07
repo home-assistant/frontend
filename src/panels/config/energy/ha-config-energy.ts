@@ -14,6 +14,7 @@ import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { cache } from "lit/directives/cache";
+import { keyed } from "lit/directives/keyed";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
 import { navigate } from "../../../common/navigate";
 import type {
@@ -489,17 +490,20 @@ class HaConfigEnergy extends LitElement {
       case "gas/device":
       case "water/device":
       case "heat/device":
-        return html`<ha-energy-device-settings-water-gas
-          class="editor-page"
-          .hass=${this.hass}
-          .narrow=${this.narrow}
-          .resource=${this._currTab}
-          .preferences=${this._preferences!}
-          .statsMetadata=${this._statsMetadata}
-          .listPath=${listPath}
-          .editKey=${key}
-          @value-changed=${this._prefsChanged}
-        ></ha-energy-device-settings-water-gas>`;
+        return keyed(
+          this._currTab,
+          html`<ha-energy-device-settings-water-gas
+            class="editor-page"
+            .hass=${this.hass}
+            .narrow=${this.narrow}
+            .resource=${this._currTab}
+            .preferences=${this._preferences!}
+            .statsMetadata=${this._statsMetadata}
+            .listPath=${listPath}
+            .editKey=${key}
+            @value-changed=${this._prefsChanged}
+          ></ha-energy-device-settings-water-gas>`
+        );
       case "electricity/fixed_cost":
       case "gas/fixed_cost":
       case "water/fixed_cost":

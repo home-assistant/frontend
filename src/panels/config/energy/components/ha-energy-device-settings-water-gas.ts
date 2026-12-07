@@ -107,7 +107,7 @@ export class EnergyDeviceSettingsWaterGas extends LitElement {
         .hass=${this.hass}
         .narrow=${this.narrow}
         .backPath=${this.listPath}
-        .config=${this._editorPage(this.editKey, this.resource)}
+        .config=${this._editorPage(this.editKey)}
       ></ha-energy-editor-page>`;
     }
 
@@ -353,14 +353,11 @@ export class EnergyDeviceSettingsWaterGas extends LitElement {
 
   // Kept per item: a save replaces the preferences right before the page leaves
   private _editorPage = memoizeOne(
-    (
-      key: string,
-      resource: DeviceResource
-    ): EnergyEditorPageConfig | undefined => {
+    (key: string): EnergyEditorPageConfig | undefined => {
       if (key === "new") {
         return this._pageConfig(this._editorConfig(this.preferences));
       }
-      const device = getWaterGasDevices(this.preferences, resource).find(
+      const device = this._devices.find(
         (item) => item.stat_consumption === key
       );
       return (
