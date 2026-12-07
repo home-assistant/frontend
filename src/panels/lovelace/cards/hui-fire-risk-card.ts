@@ -88,8 +88,7 @@ export class HuiFireRiskCard extends LitElement implements LovelaceCard {
         riskLevel.slice(1).replace(/_/g, " ");
     }
 
-    const showMap =
-      location !== undefined && available && isFireRiskLevel(riskLevel);
+    const showMap = location !== undefined;
 
     return html`
       <ha-card .header=${this._config.title ?? "Fire risk"}>
