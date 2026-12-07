@@ -4,7 +4,8 @@ element: ha-filter-floor-areas
 code:
   - src/components/ha-filter-floor-areas.ts
 figma: "[open]"
-related: []
+related:
+  - src/components/ha-floor-area-tree.record.md
 lifecycle: built
 status:
   requirements: stub
@@ -95,7 +96,7 @@ A filter for the filter pane, built on `LitElement`. It lists floors with their 
 
 `[review]`
 
-A `LitElement` that uses `FilterPanelController` and `filterPanelStyles` for the expand and collapse animation. It reads the area, floor, device and entity registries, states and the API from context.
+A `LitElement` that uses `FilterPanelController` and `filterPanelStyles` for the expand and collapse animation. It reads the area, floor, device and entity registries, states and the API from context. The list of floors and areas is an `ha-floor-area-tree` in its no area variant. See its record.
 
 ## 4. Usage
 
