@@ -201,6 +201,9 @@ class HaPanelDevState extends LitElement {
 
     if (shown.open) {
       this._openLinkedDetails(shown.open);
+    } else if (!view) {
+      // What was picked before goes back in the URL, so a copied link shows it
+      this._writeUrl();
     }
   }
 
@@ -406,7 +409,10 @@ class HaPanelDevState extends LitElement {
             ? html`<ha-filter-pane
                 .narrow=${this.narrow}
                 .count=${filterCount}
-                .resultCount=${rows.length}
+                .resultCount=${
+                  // The table's search narrows the rows further, uncounted here
+                  this._search.trim() ? undefined : rows.length
+                }
                 @close-filter-pane=${this._closeFilters}
                 @clear-filter=${this._clearFilters}
               >
