@@ -1,3 +1,4 @@
+import "@home-assistant/webawesome/dist/components/divider/divider";
 import {
   mdiAlphaABoxOutline,
   mdiDelete,
@@ -250,6 +251,7 @@ class PanelMediaBrowser extends LitElement {
           ${
             isCollection
               ? html`
+                  <wa-divider></wa-divider>
                   <ha-dropdown-item value="delete-collection" variant="danger">
                     ${this.hass.localize("ui.panel.media-browser.collection.delete")}
                     <ha-svg-icon slot="icon" .path=${mdiDelete}></ha-svg-icon>
