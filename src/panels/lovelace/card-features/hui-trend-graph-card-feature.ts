@@ -287,8 +287,9 @@ class HuiHistoryChartCardFeature
     ) {
       const oldConfig = changedProps.get("_hassConfig") as
         HassConfig | undefined;
-      if (oldConfig && oldConfig.components !== this._hassConfig?.components) {
-        // Retry subscription when components become available after backend restart
+      if (!oldConfig || oldConfig.components !== this._hassConfig?.components) {
+        // Retry subscription when the config first arrives, or when components
+        // become available after backend restart
         this._subscribeHistory();
       }
     }
