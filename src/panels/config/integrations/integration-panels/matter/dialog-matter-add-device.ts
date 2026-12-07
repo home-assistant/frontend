@@ -74,6 +74,8 @@ const BACK_STEP: Record<MatterAddDeviceStep, MatterAddDeviceStep | undefined> =
 class DialogMatterAddDevice extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
 
+  @state() private _dialogOpen = false;
+
   @state() private _open = false;
 
   @state() _pairingCode = "";
@@ -111,6 +113,7 @@ class DialogMatterAddDevice extends LitElement {
   private _unsub?: UnsubscribeFunc;
 
   public showDialog(): void {
+    this._dialogOpen = true;
     this._open = true;
     this._entityIdsAtOpen = new Set(Object.keys(this.hass.entities));
     this._unsub = watchForNewMatterDevice(this.hass, (device, existing) => {
@@ -234,6 +237,7 @@ class DialogMatterAddDevice extends LitElement {
   }
 
   private _dialogClosed(): void {
+    this._dialogOpen = false;
     this._open = false;
     this._step = "main";
     this._pairingCode = "";
@@ -446,7 +450,7 @@ class DialogMatterAddDevice extends LitElement {
   }
 
   protected render() {
-    if (!this._open) {
+    if (!this._dialogOpen) {
       return nothing;
     }
 
