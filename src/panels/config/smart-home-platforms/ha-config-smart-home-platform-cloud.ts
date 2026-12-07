@@ -1,11 +1,13 @@
 import type { PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { consume } from "../../../common/decorators/consume";
 import type { CloudStatus } from "../../../data/cloud";
 import { entitiesContext } from "../../../data/context";
 import type { ExposeEntitySettings } from "../../../data/expose";
 import { listExposedEntities } from "../../../data/expose";
+import "../../../components/ha-spinner";
 import "../../../layouts/hass-subpage";
 import type { HomeAssistant } from "../../../types";
 import { documentationUrl } from "../../../util/documentation-url";
@@ -54,45 +56,50 @@ class HaConfigSmartHomePlatformCloud extends LitElement {
         .header=${title}
         .narrow=${this.narrow}
       >
-        <div class="content">
-          ${
-            !this.cloudStatus?.logged_in
-              ? html`<cloud-discover .hass=${this.hass}></cloud-discover>
-                  <p class="footnote">
-                    ${this.hass.localize(
-                      "ui.panel.config.smart_home_platforms.manual_setup",
-                      {
-                        documentation: html`<a
-                          href=${documentationUrl(
-                            this.hass,
-                            this.platform === "alexa"
-                              ? "/integrations/alexa.smart_home/"
-                              : "/integrations/google_assistant/"
-                          )}
-                          target="_blank"
-                          rel="noreferrer"
-                          >${this.hass.localize(
-                            "ui.panel.config.smart_home_platforms.documentation"
-                          )}</a
-                        >`,
-                      }
-                    )}
-                  </p>`
-              : this.platform === "alexa"
-                ? html`<cloud-alexa-pref
-                    .hass=${this.hass}
-                    .exposedEntities=${this._exposedEntities}
-                    .cloudStatus=${this.cloudStatus}
-                  ></cloud-alexa-pref>`
-                : html`<cloud-google-pref
-                    .hass=${this.hass}
-                    .exposedEntities=${this._exposedEntities}
-                    .cloudStatus=${this.cloudStatus}
-                  ></cloud-google-pref>`
-          }
-        </div>
+        <div class="content">${this._renderContent()}</div>
       </hass-subpage>
     `;
+  }
+
+  private _renderContent() {
+    // Only the cloud integration fetches a status, so without it none is pending
+    if (!this.cloudStatus && isComponentLoaded(this.hass.config, "cloud")) {
+      return html`<div class="loading"><ha-spinner></ha-spinner></div>`;
+    }
+    if (!this.cloudStatus?.logged_in) {
+      return html`<cloud-discover .hass=${this.hass}></cloud-discover>
+        <p class="footnote">
+          ${this.hass.localize(
+            "ui.panel.config.smart_home_platforms.manual_setup",
+            {
+              documentation: html`<a
+                href=${documentationUrl(
+                  this.hass,
+                  this.platform === "alexa"
+                    ? "/integrations/alexa.smart_home/"
+                    : "/integrations/google_assistant/"
+                )}
+                target="_blank"
+                rel="noreferrer"
+                >${this.hass.localize(
+                  "ui.panel.config.smart_home_platforms.documentation"
+                )}</a
+              >`,
+            }
+          )}
+        </p>`;
+    }
+    return this.platform === "alexa"
+      ? html`<cloud-alexa-pref
+          .hass=${this.hass}
+          .exposedEntities=${this._exposedEntities}
+          .cloudStatus=${this.cloudStatus}
+        ></cloud-alexa-pref>`
+      : html`<cloud-google-pref
+          .hass=${this.hass}
+          .exposedEntities=${this._exposedEntities}
+          .cloudStatus=${this.cloudStatus}
+        ></cloud-google-pref>`;
   }
 
   static styles = css`
@@ -110,6 +117,10 @@ class HaConfigSmartHomePlatformCloud extends LitElement {
     }
     .footnote a {
       color: var(--primary-color);
+    }
+    .loading {
+      display: flex;
+      justify-content: center;
     }
   `;
 }

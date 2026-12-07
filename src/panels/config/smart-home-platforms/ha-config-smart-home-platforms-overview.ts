@@ -2,6 +2,7 @@ import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import "../../../components/ha-card";
 import "../../../components/ha-icon-next";
 import "../../../components/item/ha-list-item-button";
@@ -16,7 +17,7 @@ import "../ha-config-section";
 interface PlatformRow {
   path: string;
   name: string;
-  description: string;
+  description?: string;
   assistant: "cloud.alexa" | "cloud.google_assistant";
 }
 
@@ -33,6 +34,7 @@ class HaConfigSmartHomePlatformsOverview extends LitElement {
   private _pages = memoizeOne(
     (
       localize: HomeAssistant["localize"],
+      cloudLoaded: boolean,
       cloudStatus: CloudStatus | undefined
     ): PlatformRow[] => {
       const base = "ui.panel.config.smart_home_platforms";
@@ -40,6 +42,11 @@ class HaConfigSmartHomePlatformsOverview extends LitElement {
       const cloudDescription = (registered: boolean, enabled: boolean) =>
         registered
           ? localize(`${base}.${enabled ? "status_on" : "status_off"}`)
+          : localize(`${base}.status_not_set_up`);
+      // No status until the cloud status is known, so nothing shows wrongly
+      const notLoggedIn =
+        cloudLoaded && !cloudStatus
+          ? undefined
           : localize(`${base}.status_not_set_up`);
       return [
         {
@@ -50,7 +57,7 @@ class HaConfigSmartHomePlatformsOverview extends LitElement {
                 cloudStatus.alexa_registered,
                 cloudStatus.prefs.alexa_enabled
               )
-            : localize(`${base}.status_not_set_up`),
+            : notLoggedIn,
           assistant: "cloud.alexa",
         },
         {
@@ -61,7 +68,7 @@ class HaConfigSmartHomePlatformsOverview extends LitElement {
                 cloudStatus.google_registered,
                 cloudStatus.prefs.google_enabled
               )
-            : localize(`${base}.status_not_set_up`),
+            : notLoggedIn,
           assistant: "cloud.google_assistant",
         },
       ];
@@ -82,7 +89,11 @@ class HaConfigSmartHomePlatformsOverview extends LitElement {
         <ha-config-section .isWide=${this.isWide} full-width>
           <ha-card outlined>
             <ha-list-nav .ariaLabel=${title}>
-              ${this._pages(this.hass.localize, this.cloudStatus).map(
+              ${this._pages(
+                this.hass.localize,
+                isComponentLoaded(this.hass.config, "cloud"),
+                this.cloudStatus
+              ).map(
                 (page) => html`
                   <ha-list-item-button
                     .href=${page.path}
