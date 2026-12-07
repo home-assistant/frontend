@@ -85,6 +85,8 @@ const formatTimestamp = (
     : value;
 };
 
+const rawStructuredCache = new WeakMap<object, string>();
+
 /**
  * An attribute value as stored: lists of plain values joined with commas,
  * objects and lists of objects as YAML.
@@ -100,10 +102,19 @@ export const formatRawAttributeValue = (
     (Array.isArray(value) && value.some((item) => item instanceof Object)) ||
     (!Array.isArray(value) && value instanceof Object)
   ) {
-    return dump(value).trimEnd();
+    let text = rawStructuredCache.get(value);
+
+    if (text === undefined) {
+      text = dump(value).trimEnd();
+      rawStructuredCache.set(value, text);
+    }
+
+    return text;
   }
 
-  return Array.isArray(value) ? value.join(", ") : String(value);
+  return Array.isArray(value)
+    ? value.map((item) => String(item)).join(", ")
+    : String(value);
 };
 
 /**
@@ -264,7 +275,10 @@ export const computeEntityDetails = (
         name === "supported_features"
           ? formatSupportedFeatures(stateObj, localize)
           : undefined,
-      rawValue: formatRawAttributeValue(stateObj.attributes[name]),
+      // Read on demand: structured values are serialised to YAML
+      get rawValue() {
+        return formatRawAttributeValue(stateObj.attributes[name]);
+      },
     }))
     .sort((a, b) => stringCompare(a.label, b.label, locale.language));
 

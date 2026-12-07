@@ -211,13 +211,11 @@ export class HaEntityDetails extends LitElement {
 
     const copied = this._copiedKey === itemId;
 
-    const copyLabel = this._i18n.localize(
-      "ui.dialogs.more_info_control.copy_value",
-      {
+    const copyLabel = () =>
+      this._i18n.localize("ui.dialogs.more_info_control.copy_value", {
         label: item.label,
         value: this._copyText(item, stateObj, isAttribute),
-      }
-    );
+      });
 
     if (this.copyValues) {
       // Each value copies with its own button, so links in values still work
@@ -229,7 +227,7 @@ export class HaEntityDetails extends LitElement {
             : html`<ha-icon-button
                 slot="end"
                 class=${copied ? "copy-success" : ""}
-                .label=${copyLabel}
+                .label=${copyLabel()}
                 .path=${copied ? mdiCheck : mdiContentCopy}
                 data-key=${itemId}
                 @click=${this._copyItem}
@@ -244,7 +242,7 @@ export class HaEntityDetails extends LitElement {
 
     // The entity ID row copies when the whole row is pressed
     return html`<ha-list-item-button
-      aria-label=${copyLabel}
+      aria-label=${copyLabel()}
       data-key=${itemId}
       @click=${this._copyItem}
     >
@@ -277,8 +275,15 @@ export class HaEntityDetails extends LitElement {
     stateObj: HassEntityState,
     isAttribute: boolean
   ): TemplateResult {
+    const link = (content: TemplateResult | string) =>
+      this.showLinks && item.href
+        ? html`<a href=${item.href}>${content}</a>`
+        : content;
+
     if (this.display === "raw") {
-      return html`<div class="value"><code>${item.rawValue}</code></div>`;
+      return html`<div class="value">
+        ${link(html`<code>${item.rawValue}</code>`)}
+      </div>`;
     }
 
     const translated =
@@ -288,10 +293,7 @@ export class HaEntityDetails extends LitElement {
         .attribute=${item.key}
       ></ha-attribute-value>`;
 
-    const main =
-      this.showLinks && item.href
-        ? html`<a href=${item.href}>${translated}</a>`
-        : translated;
+    const main = link(translated);
 
     // Structured values already show as YAML, so the stored text would repeat
     // them
