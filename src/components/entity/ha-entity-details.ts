@@ -107,8 +107,12 @@ export class HaEntityDetails extends LitElement {
     if (changedProps.has("entityId")) {
       this._clearCopyFeedback();
     }
-    if (changedProps.has("showRegistry") && this.showRegistry) {
-      // Unnamed devices are labelled with a string from the config fragment
+    if (
+      this.showRegistry &&
+      (changedProps.has("showRegistry") || changedProps.has("_i18n"))
+    ) {
+      // Unnamed devices are labelled with a string from the config fragment,
+      // which a language change clears. The loader skips ones already loaded.
       this._i18n.loadFragmentTranslation("config");
     }
   }
