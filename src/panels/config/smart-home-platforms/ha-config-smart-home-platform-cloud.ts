@@ -7,6 +7,7 @@ import type { CloudStatus } from "../../../data/cloud";
 import { entitiesContext } from "../../../data/context";
 import type { ExposeEntitySettings } from "../../../data/expose";
 import { listExposedEntities } from "../../../data/expose";
+import "../../../components/animation/ha-fade-in";
 import "../../../components/ha-spinner";
 import "../../../layouts/hass-subpage";
 import type { HomeAssistant } from "../../../types";
@@ -64,7 +65,9 @@ class HaConfigSmartHomePlatformCloud extends LitElement {
   private _renderContent() {
     // Only the cloud integration fetches a status, so without it none is pending
     if (!this.cloudStatus && isComponentLoaded(this.hass.config, "cloud")) {
-      return html`<div class="loading"><ha-spinner></ha-spinner></div>`;
+      return html`<ha-fade-in class="loading" .delay=${500}>
+        <ha-spinner></ha-spinner>
+      </ha-fade-in>`;
     }
     if (!this.cloudStatus?.logged_in) {
       return html`<cloud-discover .hass=${this.hass}></cloud-discover>
