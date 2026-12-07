@@ -69,6 +69,8 @@ export interface HomeKitOverview {
 
 export interface HomeKitEntityInfo {
   entry_id: string | null;
+  /** Every bridge that shares it; bridges from before Apple Home can overlap */
+  entry_ids: string[];
   kind: "bridge" | "accessory" | "waiting";
   type: string | null;
   show_as: string | null;
@@ -102,6 +104,8 @@ export interface HomeKitPreview {
   removed_bridges: string[];
   /** Shared by other bridges, kept as exceptions when they merge */
   exceptions: string[];
+  /** Shared by two bridges, whose extra copy goes away when they merge */
+  removed_duplicates: string[];
 }
 
 export type HomeKitEntityOptionGroup = "options" | "linked" | "video_stream";
