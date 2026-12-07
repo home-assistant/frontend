@@ -741,7 +741,7 @@ export class HuiEnergySourcesTableCard
           source.name
         );
       })}
-      ${type === "gas" || type === "water" ? _renderFixedCosts(type) : nothing}
+      ${type !== "solar" ? _renderFixedCosts(type) : nothing}
       ${
         types[type]
           ? this._renderTotalRow(
