@@ -3,6 +3,7 @@ import {
   mdiBatteryAlertVariantOutline,
   mdiClockOutline,
   mdiHelpCircleOutline,
+  mdiRouterWireless,
   mdiSignalCellular1,
   mdiSignalCellular2,
   mdiSignalCellular3,
@@ -70,6 +71,7 @@ import {
   powerSource,
   signalBand,
   sortByArea,
+  staleChildCount,
   WORTH_A_LOOK,
 } from "./network-health";
 
@@ -83,6 +85,7 @@ const BAND_ICON: Record<SignalBand, string> = {
 const FINDING_ICON: Record<WorthALookKey, string> = {
   weak_signal: mdiSignalCellular1,
   low_battery: mdiBatteryAlertVariantOutline,
+  stale_children: mdiRouterWireless,
 };
 
 /** Domains whose icon tells what a device is, most telling first. */
@@ -235,6 +238,11 @@ class ZHANetworkHealthPage extends LitElement {
 
   private _devicesWithEntities = memoizeOne(devicesWithEntities);
 
+  /** Every device the network has, to tell a departed child from a present one. */
+  private _knownIeees = memoizeOne(
+    (devices: ZHADevice[]) => new Set(devices.map((device) => device.ieee))
+  );
+
   private _entityRegById = memoizeOne(
     (entityReg: EntityRegistryEntry[]) =>
       new Map(entityReg.map((entry) => [entry.entity_id, entry]))
@@ -313,7 +321,12 @@ class ZHANetworkHealthPage extends LitElement {
     }
 
     const devices = this._activeDevices(this._devices, this._haDevices);
-    const found = findings(devices, this._readings, this._links(this._devices));
+    const found = findings(
+      devices,
+      this._readings,
+      this._links(this._devices),
+      this._knownIeees(this._devices)
+    );
 
     if (subpage) {
       // Grouped by room; within a room the worst reading stays first.
@@ -607,6 +620,15 @@ class ZHANetworkHealthPage extends LitElement {
       icon = batteryLevelIconPath(level);
       iconClass = "warning";
       value = formatNumberWithUnit(level, "%", this._i18n.locale);
+    } else if (key === "stale_children") {
+      icon = FINDING_ICON.stale_children;
+      iconClass = "warning";
+      value = this._i18n.localize(
+        "ui.panel.config.zha.network_health.stale_children_value",
+        {
+          count: staleChildCount(device, this._knownIeees(this._devices!)),
+        }
+      );
     } else {
       const links = this._links(this._devices!);
       const band = signalBand(device, links);

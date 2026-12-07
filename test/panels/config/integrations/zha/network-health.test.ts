@@ -15,6 +15,7 @@ import {
   powerSource,
   signalBand,
   sortByArea,
+  staleChildCount,
 } from "../../../../../src/panels/config/integrations/integration-panels/zha/network-health";
 
 const NOW = new Date("2026-01-01T12:00:00Z").getTime();
@@ -319,6 +320,87 @@ describe("findings", () => {
     expect(findings([device({ ieee: "a" })], noReadings).low_battery).toEqual(
       []
     );
+  });
+});
+
+const child = (ieee: string) => ({
+  ieee,
+  nwk: "1",
+  lqi: "60",
+  depth: "1",
+  relationship: "Child",
+});
+
+describe("staleChildCount", () => {
+  const known = new Set(["router", "present"]);
+
+  it("counts children the network no longer has", () => {
+    const router = device({
+      ieee: "router",
+      device_type: ZHADeviceType.Router,
+      neighbors: [
+        child("present"),
+        child("gone-1"),
+        child("gone-2"),
+        { ...child("gone-sibling"), relationship: "Sibling" },
+      ],
+    });
+
+    expect(staleChildCount(router, known)).toBe(2);
+  });
+
+  it("does not read the table of an unavailable router", () => {
+    const router = device({
+      ieee: "router",
+      device_type: ZHADeviceType.Router,
+      available: false,
+      neighbors: [child("gone")],
+    });
+
+    expect(staleChildCount(router, known)).toBe(0);
+  });
+});
+
+describe("findings for routers", () => {
+  const router = (ieee: string, children: string[]) =>
+    device({
+      ieee,
+      device_type: ZHADeviceType.Router,
+      neighbors: children.map(child),
+    });
+
+  it("lists routers holding departed children, most first", () => {
+    const found = findings(
+      [
+        router("one", ["gone-a"]),
+        router("two", ["gone-b", "gone-c"]),
+        router("clean", ["sensor"]),
+        device({ ieee: "sensor" }),
+      ],
+      noReadings
+    );
+
+    expect(found.stale_children.map((d) => d.ieee)).toEqual(["two", "one"]);
+  });
+
+  it("knows devices left out of the report, such as the coordinator", () => {
+    const found = findings(
+      [router("plug", ["coordinator"])],
+      noReadings,
+      {},
+      new Set(["plug", "coordinator"])
+    );
+
+    expect(found.stale_children).toEqual([]);
+  });
+
+  it("ignores end devices that list children", () => {
+    const found = findings(
+      [device({ ieee: "odd", neighbors: [child("gone")] })],
+      noReadings
+    );
+
+    expect(found.stale_children).toEqual([]);
   });
 });
 
