@@ -549,7 +549,7 @@ const AREA_ENTITY_NAME: EntityNameItem[] = [
 
 const hasMultipleAreas = (
   entityIds: Iterable<string>,
-  hass: HomeAssistant
+  hass: Pick<HomeAssistant, "entities" | "devices">
 ): boolean => {
   const areaIds = new Set<string | undefined>();
   for (const entityId of entityIds) {
