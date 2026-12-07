@@ -15,7 +15,10 @@ import { fireEvent } from "../common/dom/fire_event";
 import { stringCompare } from "../common/string/compare";
 import { computeRTL } from "../common/util/compute_rtl";
 import { throttle } from "../common/util/throttle";
-import { subscribeFrontendUserData } from "../data/frontend";
+import {
+  getLegacySidebarSetting,
+  subscribeFrontendUserData,
+} from "../data/frontend";
 import type { ActionHandlerEvent } from "../data/lovelace/action_handler";
 import {
   FIXED_PANELS,
@@ -201,12 +204,12 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
 
           // fallback to old localStorage values
           if (!this._panelOrder) {
-            const storedOrder = localStorage.getItem("sidebarPanelOrder");
-            this._panelOrder = storedOrder ? JSON.parse(storedOrder) : [];
+            this._panelOrder =
+              getLegacySidebarSetting("sidebarPanelOrder") ?? [];
           }
           if (!this._hiddenPanels) {
-            const storedHidden = localStorage.getItem("sidebarHiddenPanels");
-            this._hiddenPanels = storedHidden ? JSON.parse(storedHidden) : [];
+            this._hiddenPanels =
+              getLegacySidebarSetting("sidebarHiddenPanels") ?? [];
           }
         }
       ),
