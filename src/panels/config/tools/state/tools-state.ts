@@ -680,7 +680,8 @@ class HaPanelDevState extends LitElement {
     // A filter also sends back the value it was given once it has found its
     // items, which isn't the user's choice
     if (filtersQueryString(filters) !== filtersQueryString(this._filters)) {
-      this._storedFilters = filters;
+      // Only this filter, so a link's other filters aren't stored as picked
+      this._storedFilters = { ...this._storedFilters, [type]: ev.detail.value };
     }
 
     this._filters = filters;

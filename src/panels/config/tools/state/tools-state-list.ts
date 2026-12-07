@@ -2,7 +2,7 @@ import type { ContextType } from "@lit/context";
 import { mdiInformationOutline, mdiPencil } from "@mdi/js";
 import type { HassEntityState } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../common/decorators/consume";
 import {
@@ -114,6 +114,7 @@ export class ToolsStateList extends LitElement {
 
   @property({ attribute: false }) public sortDirection: SortingDirection = null;
 
+  @state()
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: ContextType<typeof internationalizationContext>;
 

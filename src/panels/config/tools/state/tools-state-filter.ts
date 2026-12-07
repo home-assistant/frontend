@@ -3,6 +3,7 @@ import type {
   HassEntityStates,
 } from "home-assistant-js-websocket";
 import { computeDomain } from "../../../../common/entity/compute_domain";
+import { getEntityAreaId } from "../../../../common/entity/context/get_entity_context";
 import { escapeRegExp } from "../../../../common/string/escape_regexp";
 import {
   matchesListFilter,
@@ -32,14 +33,16 @@ export const entityDevice = (
   return entry?.device_id ? registries.devices[entry.device_id] : undefined;
 };
 
-/** Falls back to the device's area. */
+/** Falls back to the device's area, or its parent device's. */
 export const entityArea = (
   entityId: string,
   registries: Pick<HomeAssistantRegistries, "entities" | "devices" | "areas">
 ) => {
-  const areaId =
-    registries.entities[entityId]?.area_id ||
-    entityDevice(entityId, registries)?.area_id;
+  const areaId = getEntityAreaId(
+    entityId,
+    registries.entities,
+    registries.devices
+  );
 
   return areaId ? registries.areas[areaId] : undefined;
 };

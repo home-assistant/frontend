@@ -1,7 +1,7 @@
 import type { ContextType } from "@lit/context";
 import { mdiFilterVariantRemove } from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { createRef, ref } from "lit/directives/ref";
 import {
   FilterPanelController,
@@ -33,6 +33,7 @@ export class ToolsStateFilterAttribute extends LitElement {
 
   @property({ type: Boolean }) public narrow = false;
 
+  @state()
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: ContextType<typeof internationalizationContext>;
 

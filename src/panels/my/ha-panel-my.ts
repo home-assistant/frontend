@@ -156,6 +156,10 @@ const toolsStateParams = {
   state: "string?",
   attribute: "string?",
   open: "string?",
+  no_area: "string?",
+  no_device: "string?",
+  no_device_class: "string?",
+  no_label: "string?",
 } satisfies Redirect["params"];
 
 // The application credentials table reads these from the link
