@@ -493,6 +493,9 @@ class DialogConfigEntryHealth extends DialogMixin<ConfigEntryHealthDialogParams>
           margin: 0;
           overflow-wrap: anywhere;
         }
+        .system-health ha-spinner {
+          margin: 0;
+        }
         .system-health .error {
           color: var(--error-color);
         }
