@@ -13443,6 +13443,9 @@
                 "content": {
                   "name": "[%key:ui::panel::lovelace::editor::card::generic::content%]"
                 },
+                "features": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::features%]"
+                },
                 "interactions": {
                   "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
                 }
