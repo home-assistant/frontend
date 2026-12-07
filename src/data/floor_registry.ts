@@ -75,7 +75,7 @@ export const getFloorAreaLookup = (
   return floorAreaLookup;
 };
 
-/** The floors with their areas, and the areas on no known floor. */
+/** The floors with their areas, and the areas without a floor. */
 export const getFloorsWithAreas = (
   areas: AreaRegistryEntry[],
   floors: FloorRegistryEntry[]

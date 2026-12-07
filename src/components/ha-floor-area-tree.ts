@@ -1,7 +1,7 @@
 import type { ContextType } from "@lit/context";
 import { mdiTextureBox } from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, query, state } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { repeat } from "lit/directives/repeat";
 import memoizeOne from "memoize-one";
@@ -33,7 +33,8 @@ type FloorAreaType = "floors" | "areas";
  * Floors with their areas as a tree of checkboxes. A ticked floor stands for
  * all its areas, also the ones added later.
  *
- * Fires `value-changed` with the new value.
+ * Fires `value-changed` with the new value. The checkboxes only change when
+ * `value` does, so the element that uses it sets `value` from that event.
  */
 @customElement("ha-floor-area-tree")
 export class HaFloorAreaTree extends LitElement {
@@ -57,13 +58,6 @@ export class HaFloorAreaTree extends LitElement {
   /** Accessible name of the list */
   @property() public label?: string;
 
-  @query("ha-list-selectable") private _list?: HaListSelectable;
-
-  /** Unticks every item, for a value that is cleared from outside */
-  public clearSelection() {
-    this._list?.clearSelection();
-  }
-
   protected render() {
     const { floors, unassignedAreas } = this._floorsWithAreas(
       this._areasReg,
@@ -77,6 +71,7 @@ export class HaFloorAreaTree extends LitElement {
     return html`
       <ha-list-selectable
         multi
+        controlled
         @ha-list-item-selected=${this._handleAdded}
         @ha-list-item-deselected=${this._handleRemoved}
         aria-label=${this.label ?? nothing}

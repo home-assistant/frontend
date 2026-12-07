@@ -2,7 +2,7 @@ import type { ContextType } from "@lit/context";
 import { mdiFilterVariantRemove } from "@mdi/js";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, query, state } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { createRef, ref } from "lit/directives/ref";
 import memoizeOne from "memoize-one";
 import { consume } from "../common/decorators/consume";
@@ -30,7 +30,6 @@ import type { RelatedResult } from "../data/search";
 import { findRelated } from "../data/search";
 import "./ha-expansion-panel";
 import "./ha-floor-area-tree";
-import type { HaFloorAreaTree } from "./ha-floor-area-tree";
 import "./ha-icon-button";
 
 @customElement("ha-filter-floor-areas")
@@ -80,8 +79,6 @@ export class HaFilterFloorAreas extends LitElement {
   @property({ type: Boolean }) public narrow = false;
 
   @property({ type: Boolean, reflect: true }) public expanded = false;
-
-  @query("ha-floor-area-tree") private _tree?: HaFloorAreaTree;
 
   private _content = createRef<HTMLElement>();
 
@@ -292,7 +289,6 @@ export class HaFilterFloorAreas extends LitElement {
       value: undefined,
       items: undefined,
     });
-    this._tree?.clearSelection();
   }
 
   static get styles(): CSSResultGroup {

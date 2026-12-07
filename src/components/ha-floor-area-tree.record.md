@@ -59,16 +59,16 @@ A `LitElement` that lists floors with their areas as a tree of checkbox options,
 
 - `state.1` A floor is selected when it is in the value or all its areas are, and indeterminate when only some of its areas are.
 - `state.2` An area shows as selected when it is in the value or its floor is.
-- `state.3` Areas without a floor, or on a floor that no longer exists, are listed after the floors. They are only nested under the other areas heading when there are floors.
+- `state.3` Areas without a floor are listed after the floors. They are only nested under the other areas heading when there are floors.
+- `state.4` Mismatch: an area whose floor is not in the floor registry is listed nowhere. `getFloorsWithAreas` in `data/floor_registry.ts` checks for such areas, but against its own lookup of the areas' floors, so it never finds one.
 
 **Behaviour** `[review]`
 
 - `behaviour.1` Selecting a floor stands for all its areas, also the ones added to it later, and removes its areas from the value.
 - `behaviour.2` Deselecting one area of a selected floor deselects the floor and keeps its other areas.
 - `behaviour.3` Selecting the last unselected area of a floor selects the floor instead.
-- `behaviour.4` Each change is reported with the whole new value. The tree doesn't keep the value itself.
-- `behaviour.5` The element that uses it can clear all checkboxes, for a value that is cleared from outside.
-- `behaviour.6` Floors and areas update when the registries change.
+- `behaviour.4` Each change is reported with the whole new value. The tree doesn't keep the value itself: a checkbox only changes when the value it is given does.
+- `behaviour.5` Floors and areas update when the registries change.
 
 **Content** `[review]`
 
