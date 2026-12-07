@@ -1,15 +1,17 @@
-import { mdiPlus } from "@mdi/js";
+import { mdiEyeOutline, mdiPlus } from "@mdi/js";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { stringCompare } from "../../../common/string/compare";
 import "../../../components/ha-button";
 import "../../../components/ha-card";
+import "../../../components/ha-icon-button";
 import "../../../components/ha-svg-icon";
 import "../../../components/item/ha-list-item-base";
 import "../../../components/item/ha-list-item-button";
 import "../../../components/list/ha-list-base";
 import "../../../components/user/ha-person-badge";
+import { canImpersonate, impersonateUser } from "../../../data/impersonation";
 import type { Person } from "../../../data/person";
 import {
   createPerson,
@@ -45,6 +47,8 @@ export class HaConfigPerson extends LitElement {
   @state() private _storageItems?: Person[];
 
   @state() private _configItems?: Person[];
+
+  @state() private _users?: User[];
 
   private _usersLoad?: Promise<User[]>;
 
@@ -105,6 +109,7 @@ export class HaConfigPerson extends LitElement {
                       slot="start"
                     ></ha-person-badge>
                     <span slot="headline">${entry.name}</span>
+                    ${this._renderImpersonate(entry)}
                   </ha-list-item-button>
                 `
               )}
@@ -164,6 +169,35 @@ export class HaConfigPerson extends LitElement {
     `;
   }
 
+  private _renderImpersonate(entry: Person) {
+    const user = this._users?.find((usr) => usr.id === entry.user_id);
+    if (!user || !canImpersonate(this.hass!, user)) {
+      return nothing;
+    }
+    return html`<ha-icon-button
+      slot="end"
+      .user=${user}
+      @click=${this._impersonateUser}
+      .label=${this.hass!.localize("ui.panel.config.users.picker.impersonate")}
+      .path=${mdiEyeOutline}
+    ></ha-icon-button>`;
+  }
+
+  private _impersonateUser = async (ev: Event) => {
+    ev.stopPropagation();
+    const user = (ev.currentTarget as HTMLElement & { user: User }).user;
+    try {
+      await impersonateUser(this.hass!, user.id);
+    } catch (err: any) {
+      showAlertDialog(this, {
+        title: this.hass!.localize(
+          "ui.panel.config.users.picker.impersonate_failed"
+        ),
+        text: err.message,
+      });
+    }
+  };
+
   protected firstUpdated(changedProps: PropertyValues<this>) {
     super.firstUpdated(changedProps);
     this._fetchData();
@@ -171,7 +205,7 @@ export class HaConfigPerson extends LitElement {
   }
 
   private async _fetchData() {
-    this._usersLoad = fetchUsers(this.hass!.callWS);
+    this._loadUsers();
     const personData = await fetchPersons(this.hass!);
 
     this._storageItems = personData.storage.sort((ent1, ent2) =>
@@ -181,6 +215,11 @@ export class HaConfigPerson extends LitElement {
       stringCompare(ent1.name, ent2.name, this.hass!.locale.language)
     );
     this._openDialogIfPersonSpecifiedInRoute();
+  }
+
+  private async _loadUsers() {
+    this._usersLoad = fetchUsers(this.hass!.callWS);
+    this._users = await this._usersLoad;
   }
 
   private _openDialogIfPersonSpecifiedInRoute() {
@@ -279,7 +318,7 @@ export class HaConfigPerson extends LitElement {
         }
       },
       refreshUsers: () => {
-        this._usersLoad = fetchUsers(this.hass!.callWS);
+        this._loadUsers();
       },
     });
   }

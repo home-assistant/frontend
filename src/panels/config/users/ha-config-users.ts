@@ -14,7 +14,7 @@ import "../../../components/data-table/ha-data-table-icon";
 import "../../../components/ha-button";
 import "../../../components/ha-icon-button";
 import "../../../components/ha-svg-icon";
-import { impersonateUser } from "../../../data/impersonation";
+import { canImpersonate, impersonateUser } from "../../../data/impersonation";
 import type { User } from "../../../data/user";
 import {
   computeUserBadges,
@@ -167,19 +167,14 @@ export class HaConfigUsers extends LitElement {
           type: "icon-button",
           showNarrow: true,
           template: (user) =>
-            user.id === this.hass.user?.id ||
-            user.is_owner ||
-            user.system_generated ||
-            !user.is_active ||
-            this.hass.user?.impersonator_user_id ||
-            this.hass.auth.external
-              ? ""
-              : html`<ha-icon-button
+            canImpersonate(this.hass, user)
+              ? html`<ha-icon-button
                   .user=${user}
                   @click=${this._impersonateUser}
                   .label=${localize("ui.panel.config.users.picker.impersonate")}
                   .path=${mdiEyeOutline}
-                ></ha-icon-button>`,
+                ></ha-icon-button>`
+              : "",
         },
       };
 

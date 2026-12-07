@@ -3065,6 +3065,10 @@
         "action": "Take survey"
       }
     },
+    "impersonation": {
+      "viewing_as": "Viewing as {name}",
+      "exit": "Exit"
+    },
     "sidebar": {
       "title": "Sidebar",
       "external_app_configuration": "App settings",
@@ -8524,10 +8528,6 @@
             "load_failed": "An unknown error occurred while loading users.",
             "impersonate": "View as this user",
             "impersonate_failed": "Unable to view as this user"
-          },
-          "impersonation": {
-            "viewing_as": "Viewing as {name}",
-            "exit": "Exit"
           },
           "editor": {
             "caption": "View user",

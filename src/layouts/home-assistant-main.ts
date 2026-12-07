@@ -94,19 +94,17 @@ export class HomeAssistantMain extends LitElement {
       </ha-drawer>
       ${
         this.hass.user?.impersonator_user_id
-          ? html`<div class="impersonation" role="status">
-              <span
-                >${this.hass.localize(
-                  "ui.panel.config.users.impersonation.viewing_as",
-                  { name: this.hass.user.name }
-                )}</span
-              >
-              <ha-button size="s" @click=${this._stopImpersonation}>
-                ${this.hass.localize(
-                  "ui.panel.config.users.impersonation.exit"
-                )}
-              </ha-button>
-            </div>`
+          ? html`<div class="impersonation-frame"></div>
+              <div class="impersonation" role="status">
+                <span
+                  >${this.hass.localize("ui.impersonation.viewing_as", {
+                    name: this.hass.user.name,
+                  })}</span
+                >
+                <ha-button size="s" @click=${this._stopImpersonation}>
+                  ${this.hass.localize("ui.impersonation.exit")}
+                </ha-button>
+              </div>`
           : nothing
       }
       ${
@@ -242,6 +240,13 @@ export class HomeAssistantMain extends LitElement {
       background: var(--ha-panel-background, var(--primary-background-color));
       background-attachment: scroll !important;
     }
+    .impersonation-frame {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      border: var(--ha-space-1) solid var(--ha-color-fill-warning-loud-resting);
+      pointer-events: none;
+    }
     .impersonation {
       position: fixed;
       inset-block-end: calc(
@@ -257,8 +262,8 @@ export class HomeAssistantMain extends LitElement {
       padding-block: var(--ha-space-2);
       padding-inline: var(--ha-space-4) var(--ha-space-2);
       border-radius: var(--ha-border-radius-pill);
-      background-color: var(--primary-color);
-      color: var(--text-primary-color);
+      background-color: var(--ha-color-fill-warning-loud-resting);
+      color: var(--ha-color-on-warning-loud);
       box-shadow: var(--ha-box-shadow-m);
     }
   `;
