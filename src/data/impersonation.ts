@@ -29,7 +29,7 @@ export const impersonateUser = async (hass: HomeAssistant, userId: string) => {
     expires_in: tokens.expires_in,
   });
   enableWrite();
-  window.location.reload();
+  window.location.assign("/");
 };
 
 export const stopImpersonation = async (hass: HomeAssistant) => {
