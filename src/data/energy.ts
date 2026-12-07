@@ -2656,7 +2656,7 @@ export const formatFlowRateShort = (
 export type WaterGasResource = "water" | "gas";
 
 /** The device categories the device graphs can show. */
-export type DeviceConsumptionResource = "electricity" | "gas";
+export type DeviceConsumptionResource = "electricity" | WaterGasResource;
 
 export const getWaterGasDevicesKey = (resource: WaterGasResource) =>
   `device_consumption_${resource}` as const;

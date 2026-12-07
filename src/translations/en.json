@@ -10850,6 +10850,8 @@
             "energy_devices_graph": {
               "energy_usage": "Energy",
               "previous_energy_usage": "Previous energy",
+              "consumption": "Consumption",
+              "previous_consumption": "Previous consumption",
               "total_energy_usage": "Total",
               "change_chart_type": "Change chart type",
               "untracked_consumption": "Untracked consumption",
@@ -12298,6 +12300,18 @@
             "water-flow-sankey": {
               "name": "Water flow Sankey graph",
               "description": "This card shows the real-time flow of water in your home."
+            },
+            "water-devices-detail-graph": {
+              "name": "Device water detail graph",
+              "description": "This card shows water usage per device over time."
+            },
+            "water-devices-graph": {
+              "name": "Device water graph",
+              "description": "This card shows the water usage per device, it is sorted by usage."
+            },
+            "gas-devices-graph": {
+              "name": "Device gas graph",
+              "description": "This card shows the gas usage per device, it is sorted by usage."
             },
             "gas-devices-detail-graph": {
               "name": "Device gas detail graph",

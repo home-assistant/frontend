@@ -212,6 +212,18 @@ export const energyCards: Card[] = [
     showElement: false,
   },
   {
+    type: "water-devices-detail-graph",
+    showElement: false,
+  },
+  {
+    type: "water-devices-graph",
+    showElement: false,
+  },
+  {
+    type: "gas-devices-graph",
+    showElement: false,
+  },
+  {
     type: "gas-devices-detail-graph",
     showElement: false,
   },
