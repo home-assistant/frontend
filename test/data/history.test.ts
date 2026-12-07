@@ -9,7 +9,11 @@ import {
 } from "../../src/data/history";
 import { StatisticMeanType } from "../../src/data/recorder";
 import type { HomeAssistant } from "../../src/types";
-import { mockDevice, mockEntity } from "../common/entity/context/context-mock";
+import {
+  mockArea,
+  mockDevice,
+  mockEntity,
+} from "../common/entity/context/context-mock";
 import {
   createMockEntityState,
   createMockHass,
@@ -456,5 +460,272 @@ describe("convertStatisticsToHistory without an entity", () => {
     expect(result.line).toHaveLength(1);
     expect(result.line[0].unit).toBe(" ");
     expect(result.line[0].data[0].name).not.toBe("Outdoor temperature");
+  });
+});
+
+describe("computeHistory area names", () => {
+  const createMultiAreaHass = () => {
+    const areas = {
+      living_room: mockArea({ area_id: "living_room", name: "Living Room" }),
+      bedroom: mockArea({ area_id: "bedroom", name: "Bedroom" }),
+    };
+    const devices = {
+      dev_living: mockDevice({
+        id: "dev_living",
+        area_id: "living_room",
+        name: "Thermostat",
+      }),
+      dev_bedroom: mockDevice({
+        id: "dev_bedroom",
+        area_id: "bedroom",
+        name: "Thermostat",
+      }),
+    };
+    const entities = {
+      "sensor.living_temperature": mockEntity({
+        entity_id: "sensor.living_temperature",
+        name: "Temperature",
+        device_id: "dev_living",
+        has_entity_name: true,
+      }),
+      "sensor.bedroom_temperature": mockEntity({
+        entity_id: "sensor.bedroom_temperature",
+        name: "Temperature",
+        device_id: "dev_bedroom",
+        has_entity_name: true,
+      }),
+      "binary_sensor.living_motion": mockEntity({
+        entity_id: "binary_sensor.living_motion",
+        name: "Motion",
+        area_id: "living_room",
+      }),
+      "binary_sensor.bedroom_motion": mockEntity({
+        entity_id: "binary_sensor.bedroom_motion",
+        name: "Motion",
+        area_id: "bedroom",
+      }),
+      "sensor.hallway_temperature": mockEntity({
+        entity_id: "sensor.hallway_temperature",
+        name: "Hallway Temperature",
+        has_entity_name: false,
+      }),
+    };
+    const states = {
+      "sensor.living_temperature": createMockEntityState(
+        "sensor.living_temperature",
+        "21",
+        {
+          friendly_name: "Thermostat Temperature",
+          unit_of_measurement: "°C",
+          device_class: "temperature",
+        }
+      ),
+      "sensor.bedroom_temperature": createMockEntityState(
+        "sensor.bedroom_temperature",
+        "19",
+        {
+          friendly_name: "Thermostat Temperature",
+          unit_of_measurement: "°C",
+          device_class: "temperature",
+        }
+      ),
+      "binary_sensor.living_motion": createMockEntityState(
+        "binary_sensor.living_motion",
+        "on",
+        { friendly_name: "Motion" }
+      ),
+      "binary_sensor.bedroom_motion": createMockEntityState(
+        "binary_sensor.bedroom_motion",
+        "off",
+        { friendly_name: "Motion" }
+      ),
+      "sensor.hallway_temperature": createMockEntityState(
+        "sensor.hallway_temperature",
+        "20",
+        {
+          friendly_name: "Hallway Temperature",
+          unit_of_measurement: "°C",
+          device_class: "temperature",
+        }
+      ),
+    };
+
+    return createMockHass(states, { entities, devices, areas });
+  };
+
+  it("includes area names when entities span multiple areas", () => {
+    const hass = createMultiAreaHass();
+    const stateHistory = {
+      "sensor.living_temperature": [
+        {
+          s: "21",
+          a: hass.states["sensor.living_temperature"].attributes,
+          lu: 1_700_000_000,
+        },
+      ],
+      "sensor.bedroom_temperature": [
+        {
+          s: "19",
+          a: hass.states["sensor.bedroom_temperature"].attributes,
+          lu: 1_700_000_000,
+        },
+      ],
+      "binary_sensor.living_motion": [
+        {
+          s: "on",
+          a: hass.states["binary_sensor.living_motion"].attributes,
+          lu: 1_700_000_000,
+        },
+      ],
+      "binary_sensor.bedroom_motion": [
+        {
+          s: "off",
+          a: hass.states["binary_sensor.bedroom_motion"].attributes,
+          lu: 1_700_000_000,
+        },
+      ],
+    };
+
+    const result = computeHistory(
+      hass,
+      stateHistory,
+      Object.keys(stateHistory),
+      mockLocalize,
+      true
+    );
+
+    expect(result.line[0].data.map(({ name }) => name)).toEqual([
+      "Living Room ▸ Thermostat ▸ Temperature",
+      "Bedroom ▸ Thermostat ▸ Temperature",
+    ]);
+    expect(result.timeline.map(({ name }) => name)).toEqual([
+      "Living Room ▸ Motion",
+      "Bedroom ▸ Motion",
+    ]);
+  });
+
+  it("omits area names when all entities belong to the same area", () => {
+    const hass = createMultiAreaHass();
+    const stateHistory = {
+      "sensor.living_temperature": [
+        {
+          s: "21",
+          a: hass.states["sensor.living_temperature"].attributes,
+          lu: 1_700_000_000,
+        },
+      ],
+      "binary_sensor.living_motion": [
+        {
+          s: "on",
+          a: hass.states["binary_sensor.living_motion"].attributes,
+          lu: 1_700_000_000,
+        },
+      ],
+    };
+
+    const result = computeHistory(
+      hass,
+      stateHistory,
+      Object.keys(stateHistory),
+      mockLocalize,
+      true
+    );
+
+    expect(result.line[0].data.map(({ name }) => name)).toEqual([
+      "Thermostat ▸ Temperature",
+    ]);
+    expect(result.timeline.map(({ name }) => name)).toEqual(["Motion"]);
+  });
+
+  it("includes area names when mixing assigned and unassigned area entities", () => {
+    const hass = createMultiAreaHass();
+    const result = computeHistory(
+      hass,
+      {
+        "sensor.living_temperature": [
+          {
+            s: "21",
+            a: hass.states["sensor.living_temperature"].attributes,
+            lu: 1_700_000_000,
+          },
+        ],
+        "sensor.hallway_temperature": [
+          {
+            s: "20",
+            a: hass.states["sensor.hallway_temperature"].attributes,
+            lu: 1_700_000_000,
+          },
+        ],
+      },
+      ["sensor.living_temperature", "sensor.hallway_temperature"],
+      mockLocalize,
+      true
+    );
+
+    expect(result.line[0].data.map(({ name }) => name)).toEqual([
+      "Living Room ▸ Thermostat ▸ Temperature",
+      "Hallway Temperature",
+    ]);
+  });
+
+  it("includes area names for multi-area statistics", () => {
+    const hass = createMultiAreaHass();
+    const result = convertStatisticsToHistory(
+      hass,
+      {
+        "sensor.living_temperature": [
+          { start: 1_700_000_000_000, end: 1_700_003_600_000, mean: 21 },
+        ],
+        "sensor.bedroom_temperature": [
+          { start: 1_700_000_000_000, end: 1_700_003_600_000, mean: 19 },
+        ],
+      },
+      ["sensor.living_temperature", "sensor.bedroom_temperature"],
+      true
+    );
+
+    expect(result.line[0].data.map(({ name }) => name)).toEqual([
+      "Living Room ▸ Thermostat ▸ Temperature",
+      "Bedroom ▸ Thermostat ▸ Temperature",
+    ]);
+  });
+
+  it("uses RTL separator with area names", () => {
+    const hass = createMultiAreaHass();
+    hass.language = "he";
+    hass.translationMetadata = {
+      fragments: [],
+      translations: {
+        he: { nativeName: "Hebrew", isRTL: true, hash: "" },
+      },
+    };
+
+    const result = computeHistory(
+      hass,
+      {
+        "binary_sensor.living_motion": [
+          {
+            s: "on",
+            a: hass.states["binary_sensor.living_motion"].attributes,
+            lu: 1_700_000_000,
+          },
+        ],
+        "binary_sensor.bedroom_motion": [
+          {
+            s: "off",
+            a: hass.states["binary_sensor.bedroom_motion"].attributes,
+            lu: 1_700_000_000,
+          },
+        ],
+      },
+      ["binary_sensor.living_motion", "binary_sensor.bedroom_motion"],
+      mockLocalize,
+      true
+    );
+
+    expect(result.timeline.map(({ name }) => name)).toEqual([
+      "Living Room ◂ Motion",
+      "Bedroom ◂ Motion",
+    ]);
   });
 });

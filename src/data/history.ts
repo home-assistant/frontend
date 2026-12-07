@@ -6,6 +6,8 @@ import type {
 } from "home-assistant-js-websocket";
 import { computeDomain } from "../common/entity/compute_domain";
 import { DEFAULT_ENTITY_NAME } from "../common/entity/compute_entity_name_display";
+import { getEntityAreaId } from "../common/entity/context/get_entity_context";
+import type { EntityNameItem } from "../common/entity/entity_name_config";
 import { computeStateDisplayFromEntityAttributes } from "../common/entity/compute_state_display";
 import { computeStateNameFromEntityAttributes } from "../common/entity/compute_state_name";
 import type { LocalizeFunc } from "../common/translations/localize";
@@ -370,7 +372,8 @@ const processTimelineEntity = (
   hass: HomeAssistant,
   entityId: string,
   states: EntityHistoryState[],
-  current_state: HassEntityState | undefined
+  current_state: HassEntityState | undefined,
+  entityNameConfig: EntityNameItem[]
 ): TimelineEntity => {
   const data: TimelineState[] = [];
   const first: EntityHistoryState = states[0];
@@ -406,7 +409,7 @@ const processTimelineEntity = (
 
   return {
     name: current_state
-      ? hass.formatEntityName(current_state, DEFAULT_ENTITY_NAME, {
+      ? hass.formatEntityName(current_state, entityNameConfig, {
           separator: computeRTL(
             hass.language,
             hass.translationMetadata.translations
@@ -424,7 +427,8 @@ const processLineChartEntities = (
   unit: string,
   device_class: string | undefined,
   entities: HistoryStates,
-  hass: HomeAssistant
+  hass: HomeAssistant,
+  entityNameConfig: EntityNameItem[]
 ): LineChartUnit => {
   const data: LineChartEntity[] = [];
   const nameSeparator = computeRTL(
@@ -481,7 +485,7 @@ const processLineChartEntities = (
 
     const name =
       entityId in hass.states
-        ? hass.formatEntityName(hass.states[entityId], DEFAULT_ENTITY_NAME, {
+        ? hass.formatEntityName(hass.states[entityId], entityNameConfig, {
             separator: nameSeparator,
           }) || entityId
         : computeStateNameFromEntityAttributes(
@@ -538,6 +542,25 @@ const statisticAttributes = (
   return attributes;
 };
 
+const AREA_ENTITY_NAME: EntityNameItem[] = [
+  { type: "area" },
+  ...DEFAULT_ENTITY_NAME,
+];
+
+const hasMultipleAreas = (
+  entityIds: Iterable<string>,
+  hass: HomeAssistant
+): boolean => {
+  const areaIds = new Set<string | undefined>();
+  for (const entityId of entityIds) {
+    areaIds.add(getEntityAreaId(entityId, hass.entities, hass.devices));
+    if (areaIds.size > 1) {
+      return true;
+    }
+  }
+  return false;
+};
+
 export const convertStatisticsToHistory = (
   hass: HomeAssistant,
   statistics: Statistics,
@@ -576,7 +599,8 @@ export const convertStatisticsToHistory = (
     [],
     hass.localize,
     splitDeviceClasses,
-    true
+    true,
+    hasMultipleAreas(statisticIds, hass)
   );
 
   // remap states array to statistics array
@@ -605,7 +629,8 @@ export const computeHistory = (
   entityIds: string[],
   localize: LocalizeFunc,
   splitDeviceClasses = false,
-  forceNumeric = false
+  forceNumeric = false,
+  includeArea?: boolean
 ): HistoryResult => {
   const lineChartDevices: Record<string, HistoryStates> = {};
   const timelineDevices: TimelineEntity[] = [];
@@ -614,6 +639,10 @@ export const computeHistory = (
 
   // Create a limited history from stateObj if entity has no recorded history.
   const allEntities = new Set([...entityIds, ...Object.keys(stateHistory)]);
+  const entityNameConfig =
+    (includeArea ?? hasMultipleAreas(allEntities, hass))
+      ? AREA_ENTITY_NAME
+      : DEFAULT_ENTITY_NAME;
   allEntities.forEach((entity) => {
     if (entity in stateHistory) {
       localStateHistory[entity] = stateHistory[entity];
@@ -682,7 +711,8 @@ export const computeHistory = (
           hass,
           entityId,
           stateInfo,
-          currentState
+          currentState,
+          entityNameConfig
         )
       );
     } else if (
@@ -707,7 +737,8 @@ export const computeHistory = (
       unit,
       deviceClass,
       lineChartDevices[key],
-      hass
+      hass,
+      entityNameConfig
     );
   });
 
