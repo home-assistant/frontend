@@ -13,15 +13,18 @@ declare global {
   }
 }
 
-export const IMPERSONATION_TOKENS_KEY = "hassImpersonationTokens";
+export const IMPERSONATION_KEY = "hassImpersonation";
 
-const isImpersonating = () => {
-  try {
-    return window.sessionStorage.getItem(IMPERSONATION_TOKENS_KEY) !== null;
-  } catch (_err: any) {
-    return false;
+// An impersonation window keeps its browser storage to itself.
+try {
+  if (window.sessionStorage.getItem(IMPERSONATION_KEY) !== null) {
+    Object.defineProperty(window, "localStorage", {
+      value: window.sessionStorage,
+    });
   }
-};
+} catch (_err: any) {
+  // Storage is not available.
+}
 
 // So that core.js and main app hit same shared object.
 let tokenCache = window.__tokenCache;
@@ -40,18 +43,6 @@ export function askWrite() {
 
 export function saveTokens(tokens: AuthData | null) {
   tokenCache.tokens = tokens;
-
-  if (isImpersonating()) {
-    if (tokens) {
-      window.sessionStorage.setItem(
-        IMPERSONATION_TOKENS_KEY,
-        JSON.stringify(tokens)
-      );
-    } else {
-      window.sessionStorage.removeItem(IMPERSONATION_TOKENS_KEY);
-    }
-    return;
-  }
 
   if (
     !tokenCache.writeEnabled &&
@@ -86,9 +77,7 @@ export function enableWrite() {
 export function loadTokens() {
   if (tokenCache.tokens === undefined) {
     try {
-      const tokens =
-        window.sessionStorage.getItem(IMPERSONATION_TOKENS_KEY) ??
-        window.localStorage.getItem("hassTokens");
+      const tokens = window.localStorage.getItem("hassTokens");
       if (tokens) {
         tokenCache.tokens = JSON.parse(tokens);
         tokenCache.writeEnabled = true;

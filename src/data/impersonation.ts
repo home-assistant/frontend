@@ -1,5 +1,5 @@
 import type { AuthData } from "home-assistant-js-websocket";
-import { IMPERSONATION_TOKENS_KEY } from "../common/auth/token_storage";
+import { IMPERSONATION_KEY } from "../common/auth/token_storage";
 import type { HomeAssistant } from "../types";
 import type { User } from "./user";
 
@@ -41,12 +41,14 @@ export const impersonateUser = async (hass: HomeAssistant, userId: string) => {
     refresh_token: tokens.refresh_token,
     expires_in: tokens.expires_in,
   };
-  win.sessionStorage.setItem(IMPERSONATION_TOKENS_KEY, JSON.stringify(data));
+  win.sessionStorage.setItem(IMPERSONATION_KEY, userId);
+  win.sessionStorage.setItem("hassTokens", JSON.stringify(data));
   win.location.href = "/";
 };
 
 export const stopImpersonation = async (hass: HomeAssistant) => {
   await hass.auth.revoke();
+  window.sessionStorage.clear();
   if (window.opener) {
     window.close();
   } else {
