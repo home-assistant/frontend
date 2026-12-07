@@ -1,13 +1,16 @@
 import type { HaFormSchema } from "../../../../components/ha-form/types";
+import type { SelectOption } from "../../../../data/selector";
 
 interface CustomizableListSchemaParams {
   field: string;
-  options: { value: string; label: string }[];
+  options: readonly string[] | readonly SelectOption[];
+  translationKey?: string;
 }
 
 export const customizableListSchema = ({
   field,
   options,
+  translationKey,
 }: CustomizableListSchemaParams) =>
   [
     {
@@ -22,6 +25,7 @@ export const customizableListSchema = ({
           mode: "list",
           reorder: true,
           multiple: true,
+          translation_key: translationKey,
           options,
         },
       },

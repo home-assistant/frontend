@@ -7,7 +7,6 @@ import {
 } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
-import type { SchemaUnion } from "../../../../components/ha-form/types";
 import "../../../../components/ha-form/ha-form";
 import type { MediaPlayerEntity } from "../../../../data/media-player";
 import {
@@ -20,6 +19,7 @@ import type {
 } from "../../card-features/types";
 import { MEDIA_PLAYER_PLAYBACK_CONTROLS } from "../../card-features/types";
 import type { LovelaceCardFeatureEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import {
   customizableListData,
   customizableListSchema,
@@ -48,17 +48,15 @@ export class HuiMediaPlayerPlaybackCardFeatureEditor
   }
 
   private _schema = memoizeOne(
-    (localize: LocalizeFunc, stateObj: MediaPlayerEntity | undefined) =>
+    (stateObj: MediaPlayerEntity | undefined) =>
       [
         ...customizableListSchema({
           field: "controls",
+          translationKey: "controls",
           options: MEDIA_PLAYER_PLAYBACK_CONTROLS.filter(
             (control) =>
               stateObj && supportsMediaPlayerPlaybackControl(stateObj, control)
-          ).map((control) => ({
-            value: control,
-            label: localize(`ui.card.media_player.${control}`),
-          })),
+          ),
         }),
         {
           name: "hide_disabled_controls",
@@ -67,20 +65,30 @@ export class HuiMediaPlayerPlaybackCardFeatureEditor
       ] as const
   );
 
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(
+      localize,
+      "ui.panel.lovelace.editor.features.types.media-player-playback"
+    )
+  );
+
   protected render() {
     if (!this._config) {
       return nothing;
     }
 
     const data = customizableListData(this._config, "controls");
-    const schema = this._schema(this._localize, this._stateObj);
+    const schema = this._schema(this._stateObj);
+
+    const translations = this._translations(this._localize);
 
     return html`
       <ha-form
         .data=${data}
         .schema=${schema}
-        .computeLabel=${this._computeLabelCallback}
-        .computeHelper=${this._computeHelperCallback}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -100,22 +108,6 @@ export class HuiMediaPlayerPlaybackCardFeatureEditor
       );
     fireEvent(this, "config-changed", { config });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) =>
-    this._localize(
-      `ui.panel.lovelace.editor.features.types.media-player-playback.${schema.name}`
-    );
-
-  private _computeHelperCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) =>
-    schema.name === "hide_disabled_controls"
-      ? this._localize(
-          "ui.panel.lovelace.editor.features.types.media-player-playback.hide_disabled_controls_helper"
-        )
-      : undefined;
 }
 
 declare global {

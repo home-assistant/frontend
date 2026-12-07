@@ -89,6 +89,9 @@ const tryDescribeAction = <T extends ActionType>(
 
   if (actionType === "service") {
     const config = action as ActionTypes["service"];
+    // Configs that were not migrated, like the one in a trace, can still use
+    // the legacy `service` key.
+    const serviceId = config.action ?? (config as { service?: string }).service;
 
     const targets: string[] = [];
     const targetOrData = config.target || config.data;
@@ -101,10 +104,7 @@ const tryDescribeAction = <T extends ActionType>(
       );
     }
 
-    if (
-      config.service_template ||
-      (config.action && isTemplate(config.action))
-    ) {
+    if (config.service_template || (serviceId && isTemplate(serviceId))) {
       return hass.localize(
         targets.length
           ? `${actionTranslationBaseKey}.service.description.service_based_on_template`
@@ -115,8 +115,8 @@ const tryDescribeAction = <T extends ActionType>(
       );
     }
 
-    if (config.action) {
-      const [domain, serviceName] = config.action.split(".", 2);
+    if (serviceId) {
+      const [domain, serviceName] = serviceId.split(".", 2);
       const descriptionPlaceholders =
         hass.services[domain]?.[serviceName]?.description_placeholders;
       const service =
@@ -128,7 +128,7 @@ const tryDescribeAction = <T extends ActionType>(
       if (service && shouldShowDomainPrefix(domain, manifests)) {
         return `${domainToName(hass.localize, domain)}: ${service}`;
       }
-      return service || config.action;
+      return service || serviceId;
     }
     return hass.localize(
       `${actionTranslationBaseKey}.service.description.service`

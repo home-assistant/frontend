@@ -15,10 +15,7 @@ import {
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
-import type {
-  HaFormSchema,
-  SchemaUnion,
-} from "../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import type { HomeAssistant, ValueChangedEvent } from "../../../../types";
 import {
   DEFAULT_CONFIG,
@@ -27,6 +24,7 @@ import {
 } from "../../badges/hui-entity-badge";
 import type { EntityBadgeConfig } from "../../badges/types";
 import type { LovelaceBadgeEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import { actionConfigStruct } from "../structs/action-struct";
 import { baseLovelaceBadgeConfig } from "../structs/base-badge-struct";
 import { entityNameStruct } from "../structs/entity-name-struct";
@@ -82,12 +80,16 @@ export class HuiEntityBadgeEditor
   }
 
   private _schema = memoizeOne(
-    (localize: LocalizeFunc, showTimeFormat: boolean, dateOnly: boolean) =>
+    (showTimeFormat: boolean, dateOnly: boolean) =>
       [
         { name: "entity", selector: { entity: {} } },
-        badgeContentSchema(localize, showTimeFormat, dateOnly),
+        badgeContentSchema(showTimeFormat, dateOnly),
         entityInteractionsSchema(),
       ] as const satisfies readonly HaFormSchema[]
+  );
+
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(localize, "ui.panel.lovelace.editor.badge.entity")
   );
 
   private _formData = memoizeOne(badgeContentFormData<EntityBadgeConfig>);
@@ -115,10 +117,11 @@ export class HuiEntityBadgeEditor
       );
 
     const schema = this._schema(
-      this.hass!.localize,
       showTimeFormat || hasDate,
       hasDate && !showTimeFormat
     );
+
+    const translations = this._translations(this.hass.localize);
 
     const data = this._formData(this._config);
 
@@ -127,8 +130,9 @@ export class HuiEntityBadgeEditor
         .hass=${this.hass}
         .data=${data}
         .schema=${schema}
-        .computeLabel=${this._computeLabelCallback}
-        .computeHelper=${this._computeHelperCallback}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -144,37 +148,6 @@ export class HuiEntityBadgeEditor
 
     fireEvent(this, "config-changed", { config });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    switch (schema.name) {
-      case "color":
-      case "state_content":
-      case "show_entity_picture":
-      case "displayed_elements":
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.badge.entity.${schema.name}`
-        );
-      default:
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.generic.${schema.name}`
-        );
-    }
-  };
-
-  private _computeHelperCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    switch (schema.name) {
-      case "color":
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.badge.entity.${schema.name}_helper`
-        );
-      default:
-        return undefined;
-    }
-  };
 
   static get styles() {
     return [

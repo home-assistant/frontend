@@ -238,7 +238,7 @@ class HaMarkdownElement extends ReactiveElement {
         ].includes(node.localName)
       ) {
         import(
-          /* webpackInclude: /(ha-alert)|(ha-qr-code)|(ha-icon)|(ha-svg-icon)|(ha-mermaid-diagram)/ */ `./${node.localName}`
+          /* webpackInclude: /(ha-alert|ha-qr-code|ha-icon|ha-svg-icon|ha-mermaid-diagram)\.ts$/ */ `./${node.localName}`
         );
       }
     }

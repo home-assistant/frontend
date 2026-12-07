@@ -1,16 +1,15 @@
 import { html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
+import memoizeOne from "memoize-one";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
-import type {
-  HaFormSchema,
-  SchemaUnion,
-} from "../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import type { ValueChangedEvent } from "../../../../types";
 import type { TimeSetCardFeatureConfig } from "../../card-features/types";
 import type { LovelaceCardFeatureEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 
 const SCHEMA = [
   {
@@ -36,16 +35,27 @@ export class HuiTimeSetCardFeatureEditor
     this._config = config;
   }
 
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(
+      localize,
+      "ui.panel.lovelace.editor.features.types.time-set"
+    )
+  );
+
   protected render() {
     if (!this._config) {
       return nothing;
     }
 
+    const translations = this._translations(this._localize);
+
     return html`
       <ha-form
         .data=${this._config}
         .schema=${SCHEMA}
-        .computeLabel=${this._computeLabelCallback}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -60,11 +70,6 @@ export class HuiTimeSetCardFeatureEditor
 
     fireEvent(this, "config-changed", { config });
   }
-
-  private _computeLabelCallback = (schema: SchemaUnion<typeof SCHEMA>) =>
-    this._localize(
-      `ui.panel.lovelace.editor.features.types.time-set.${schema.name}`
-    );
 }
 
 declare global {

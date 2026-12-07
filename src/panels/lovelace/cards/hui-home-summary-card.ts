@@ -206,8 +206,8 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
           .filter(Boolean);
 
         const sensorsValues = areaSensors
-          .map((entityId) => parseFloat(states[entityId!]?.state) || NaN)
-          .filter((value) => !isNaN(value));
+          .map((entityId) => parseFloat(states[entityId!]?.state))
+          .filter((value) => Number.isFinite(value));
 
         if (sensorsValues.length === 0) {
           return "";
