@@ -496,7 +496,7 @@ export class HuiDialogEditCard
       await this._params!.saveCardConfig(this._cardConfig!);
       this._saving = false;
       this._markDirtyStateClean();
-      showSaveSuccessToast(this, this.hass);
+      showSaveSuccessToast(this, this._i18n.localize);
       this.closeDialog();
     } catch (err: any) {
       showToast(this, {
