@@ -3205,7 +3205,8 @@
           },
           "connectivity": {
             "main": "Connectivity",
-            "secondary": "Communication protocols and radios for your devices"
+            "secondary": "Communication protocols and radios for your devices",
+            "provided_by": "Provided by an integration"
           },
           "voice_assistants": {
             "main": "Voice assistants",

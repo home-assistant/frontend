@@ -5,6 +5,7 @@ import { customElement, property } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
 import { consume } from "../common/decorators/consume";
 import { configContext } from "../data/context";
+import "./ha-icon";
 import "./ha-icon-next";
 import "./ha-svg-icon";
 import "./item/ha-list-item-button";
@@ -37,14 +38,23 @@ class HaConfigNavigationList extends LitElement {
               .supportingText=${this.hasSecondary ? page.description : undefined}
               @click=${externalApp ? this._handleExternalApp : undefined}
             >
-              <ha-svg-icon
-                slot="start"
-                class=${page.iconColor ? "icon-background" : ""}
-                style=${styleMap({ backgroundColor: page.iconColor })}
-                .path=${page.iconPath}
-                .secondaryPath=${page.iconSecondaryPath}
-                .viewBox=${page.iconViewBox}
-              ></ha-svg-icon>
+              ${
+                page.iconPath
+                  ? html`<ha-svg-icon
+                      slot="start"
+                      class=${page.iconColor ? "icon-background" : ""}
+                      style=${styleMap({ backgroundColor: page.iconColor })}
+                      .path=${page.iconPath}
+                      .secondaryPath=${page.iconSecondaryPath}
+                      .viewBox=${page.iconViewBox}
+                    ></ha-svg-icon>`
+                  : html`<ha-icon slot="start" .icon=${page.icon}></ha-icon>`
+              }
+              ${
+                page.badge
+                  ? html`<span slot="end" class="badge">${page.badge}</span>`
+                  : ""
+              }
               ${
                 !this.narrow
                   ? html`<ha-icon-next slot="end"></ha-icon-next>`
@@ -63,14 +73,22 @@ class HaConfigNavigationList extends LitElement {
 
   static styles: CSSResultGroup = css`
     ha-svg-icon,
+    ha-icon,
     ha-icon-next {
       color: var(--secondary-text-color);
       height: 24px;
       width: 24px;
       display: block;
     }
-    ha-svg-icon {
+    ha-svg-icon,
+    ha-icon {
       padding: 8px;
+    }
+    .badge {
+      align-self: center;
+      font-size: var(--ha-font-size-s);
+      color: var(--secondary-text-color);
+      white-space: nowrap;
     }
     .icon-background {
       border-radius: var(--ha-border-radius-circle);
