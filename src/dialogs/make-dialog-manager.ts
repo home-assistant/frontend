@@ -107,6 +107,23 @@ export const isEntryOfDialogBelow = (historyState: any): boolean =>
     (dialog) => dialog.dialogTag === historyState?.dialog
   );
 
+const _removeFromStack = (dialogTag?: string): DialogState | undefined => {
+  const index = OPEN_DIALOG_STACK.findIndex(
+    (state) => state.dialogTag === dialogTag
+  );
+  if (index === -1) {
+    return undefined;
+  }
+  const [removed] = OPEN_DIALOG_STACK.splice(index, 1);
+  const above = OPEN_DIALOG_STACK[index];
+  if (above && removed.replacedLevel) {
+    // The dialog above took over the entry that covers the level
+    above.replacedLevel ??= removed.replacedLevel;
+    removed.replacedLevel = undefined;
+  }
+  return removed;
+};
+
 // Whether Back went from a dialog over a level to the dialog below, not to
 // a level of its own
 const wentToDialogBelow = (dialog: DialogState, historyState: any) => {
@@ -226,13 +243,7 @@ export const showDialog = async (
         setTimeout(resolve);
       });
     }
-    const dialogIndex = OPEN_DIALOG_STACK.findIndex(
-      (state) => state.dialogTag === dialogTag
-    );
-    const shownState =
-      dialogIndex !== -1
-        ? OPEN_DIALOG_STACK.splice(dialogIndex, 1)[0]
-        : undefined;
+    const shownState = _removeFromStack(dialogTag);
     const replacedLevel = isLevelOfOpenDialog(history.state)
       ? history.state
       : shownState?.replacedLevel;
@@ -408,13 +419,7 @@ const _handleClosed = (ev: HASSDomEvent<DialogClosedParams>) => {
     _removeOpenDialogTag(dialogTag);
   }
   // If not closed by navigating back, remove the open state from history
-  const dialogIndex = OPEN_DIALOG_STACK.findIndex(
-    (state) => state.dialogTag === ev.detail.dialog
-  );
-  const closedState =
-    dialogIndex !== -1
-      ? OPEN_DIALOG_STACK.splice(dialogIndex, 1)[0]
-      : undefined;
+  const closedState = _removeFromStack(ev.detail.dialog);
   if (mainWindow.history.state?.dialog === ev.detail.dialog) {
     if (OPEN_DIALOG_STACK.length) {
       // if there are more dialogs open, set the top one in history
@@ -424,18 +429,12 @@ const _handleClosed = (ev: HASSDomEvent<DialogClosedParams>) => {
         },
         ""
       );
-    } else if (dialogIndex !== -1) {
+    } else if (closedState) {
       // if the dialog is the last one and it was indeed open, go back
       const { pathname, search } = mainWindow.location;
       closedDialogUrl = { pathname, search };
       mainWindow.history.back();
     }
-  } else if (
-    closedState?.replacedLevel &&
-    dialogIndex < OPEN_DIALOG_STACK.length
-  ) {
-    // The dialog above took over the entry that covers the level
-    OPEN_DIALOG_STACK[dialogIndex].replacedLevel ??= closedState.replacedLevel;
   }
 
   const loaded = ev.detail.dialog ? LOADED[ev.detail.dialog] : undefined;
