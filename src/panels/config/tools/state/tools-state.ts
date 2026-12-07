@@ -148,7 +148,7 @@ class HaPanelDevState extends LitElement {
 
   @state() private _filteredItems: DataTableFiltersItems = {};
 
-  @state() private _showFilters?: boolean;
+  @state() private _showFilters = false;
 
   @state() private _expandedFilter?: string;
 
@@ -355,11 +355,10 @@ class HaPanelDevState extends LitElement {
   protected render() {
     const localize = this._i18n.localize;
     const rows = this._rows();
-    const paneShown = this._showFilters ?? !this.narrow;
     const filterCount = countActiveFilters(Object.values(this._filters));
 
     const filterChip =
-      !paneShown || this.narrow
+      !this._showFilters || this.narrow
         ? html`<ha-filter-pane-chip
             .label=${localize("ui.components.subpage-data-table.filters")}
             .path=${mdiFilterVariant}
@@ -403,7 +402,7 @@ class HaPanelDevState extends LitElement {
     return html`
       <div class="main">
         ${
-          paneShown
+          this._showFilters
             ? html`<ha-filter-pane
                 .narrow=${this.narrow}
                 .count=${filterCount}
@@ -664,7 +663,7 @@ class HaPanelDevState extends LitElement {
   }
 
   private _toggleFilters() {
-    this._showFilters = !(this._showFilters ?? !this.narrow);
+    this._showFilters = !this._showFilters;
   }
 
   private _closeFilters() {
