@@ -291,8 +291,8 @@ export class HaEnergyBatterySourceEditor extends EnergyEditorMixin(
             this._powerType,
             this._powerConfig,
             this._energy_units,
-            // A saved signed sensor gets the offer only after its power
-            // settings change, so power-only batteries still save without it
+            // A saved battery gets the offer only after its power settings
+            // change
             isPowerChanged(
               this._powerType,
               this._powerConfig,

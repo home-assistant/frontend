@@ -138,8 +138,8 @@ export class HaEnergyGridSourceEditor extends EnergyEditorMixin(
               this._powerType,
               this._powerConfig,
               this._energy_units,
-              // A saved signed sensor gets the offer only after its power
-              // settings change, so power-only grids still save without it
+              // A saved grid gets the offer only after its power settings
+              // change, so it still saves without new helpers
               isPowerChanged(
                 this._powerType,
                 this._powerConfig,
@@ -270,7 +270,7 @@ export class HaEnergyGridSourceEditor extends EnergyEditorMixin(
   protected get editorStatus(): EnergyEditorStatus {
     const pending = this._pending ?? [];
     return {
-      dirty: this.isDirtyState || (!!this.params.source && !!pending.length),
+      dirty: this.isDirtyState,
       valid: this._isValid(pending),
       saving: this._saving,
     };
