@@ -71,6 +71,7 @@ Built on `LitElement`. Renders the dashboard card features editor `hui-card-feat
 - `integration.2` Depends on dashboard code in `src/panels/lovelace/editor/config-elements/`.
 - `integration.3` The features offered come from the selector context, usually `entity_id` mapped from the form's entity field.
 - `integration.4` Only works inside the card editor dialog, which handles the `edit-sub-element` event.
+- `integration.5` The `types` option limits the features offered to the listed types.
 
 ### Ruled out
 

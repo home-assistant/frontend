@@ -669,7 +669,9 @@ export interface UiActionSelector {
 }
 
 export interface UiCardFeaturesSelector {
-  ui_card_features: {} | null;
+  ui_card_features: {
+    types?: string[];
+  } | null;
 }
 
 export interface UiClockDateFormatSelector {

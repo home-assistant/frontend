@@ -8,6 +8,7 @@ import type {
   LovelaceCardFeatureContext,
 } from "../../panels/lovelace/card-features/types";
 import "../../panels/lovelace/editor/config-elements/hui-card-features-editor";
+import type { FeatureType } from "../../panels/lovelace/editor/config-elements/hui-card-features-editor";
 import type { EditDetailElementEvent } from "../../panels/lovelace/editor/types";
 import type { HomeAssistant } from "../../types";
 
@@ -27,6 +28,9 @@ export class HaSelectorUiCardFeatures extends LitElement {
       <hui-card-features-editor
         .hass=${this.hass}
         .context=${this.context}
+        .featuresTypes=${
+          this.selector.ui_card_features?.types as FeatureType[] | undefined
+        }
         .features=${this.value ?? []}
         @features-changed=${this._featuresChanged}
         @edit-detail-element=${this._editFeature}
