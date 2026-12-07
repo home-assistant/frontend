@@ -108,6 +108,10 @@ export class HaEntityDetails extends LitElement {
     if (changedProps.has("entityId")) {
       this._clearCopyFeedback();
     }
+    if (changedProps.has("showRegistry") && this.showRegistry) {
+      // Unnamed devices are labelled with a string from the config fragment
+      this._i18n.loadFragmentTranslation("config");
+    }
   }
 
   private _clearCopyFeedback() {
