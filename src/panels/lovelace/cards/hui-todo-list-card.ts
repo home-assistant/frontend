@@ -452,6 +452,12 @@ export class HuiTodoListCard extends LitElement implements LovelaceCard {
       (changedProperties.has("_config") && !this._config?.show_search)
     ) {
       this._closeSearch();
+    } else if (
+      this._search &&
+      (changedProperties.has("_items") || changedProperties.has("_config"))
+    ) {
+      // Keep the announced count in step when the list changes during a search
+      this._updateSearchStatus();
     }
 
     if (!this._refreshTimer || changedProperties.has("_items")) {
