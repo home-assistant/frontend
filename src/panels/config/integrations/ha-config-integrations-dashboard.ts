@@ -83,6 +83,7 @@ import "./ha-integration-overflow-menu";
 import { showAddIntegrationDialog } from "./show-add-integration-dialog";
 import { showSingleConfigEntryWarning } from "./show-single-config-entry-warning";
 import { DISCOVERY_SOURCES, ignoreConfigFlow } from "../../../data/config_flow";
+import { hasRejectedItems } from "../../../common/util/promise-all-settled-results";
 
 export interface ConfigEntryExtended extends Omit<ConfigEntry, "entry_id"> {
   entry_id?: string;
@@ -948,6 +949,7 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
       this._improvDiscovered,
       this._filter
     ).filter(isIgnorableFlow);
+    let ignoreFailed = false;
     const confirmed = await showConfirmationDialog(this, {
       title: this.hass.localize(
         "ui.panel.config.integrations.ignore.ignore_all_title"
@@ -960,29 +962,27 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
         "ui.panel.config.integrations.ignore.ignore_all"
       ),
       destructive: true,
+      action: async () => {
+        const results = await Promise.allSettled(
+          ignorable.map((flow) =>
+            ignoreConfigFlow(
+              this.hass,
+              flow.flow_id,
+              flow.localized_title || flow.handler
+            )
+          )
+        );
+        ignoreFailed = hasRejectedItems(results);
+        this._handleFlowUpdated();
+      },
     });
-    if (!confirmed) {
-      return;
-    }
-    const results = await Promise.allSettled(
-      ignorable.map((flow) =>
-        ignoreConfigFlow(
-          this.hass,
-          flow.flow_id,
-          flow.localized_title || flow.handler
-        )
-      )
-    );
-    this._handleFlowUpdated();
-    const failed = results.filter((result) => result.status === "rejected");
-    if (failed.length) {
+    if (confirmed && ignoreFailed) {
       showAlertDialog(this, {
         title: this.hass.localize(
           "ui.panel.config.integrations.ignore.ignore_all_failed_title"
         ),
         text: this.hass.localize(
-          "ui.panel.config.integrations.ignore.ignore_all_failed_text",
-          { number: failed.length }
+          "ui.panel.config.integrations.ignore.ignore_all_failed_text"
         ),
       });
     }
