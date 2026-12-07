@@ -21,6 +21,7 @@ import {
   type HASSDomTargetEvent,
 } from "../../../../common/dom/fire_event";
 import { copyToClipboard } from "../../../../common/util/copy-clipboard";
+import { withViewTransition } from "../../../../common/util/view-transition";
 import "../../../../components/entity/ha-entity-details";
 import type { EntityDetailsDisplay } from "../../../../components/entity/ha-entity-details";
 import "../../../../components/entity/ha-entity-picker";
@@ -327,7 +328,7 @@ export class DialogToolsStateEntity extends PreventUnsavedMixin(
           ${localize("ui.panel.config.tools.tabs.states.state_attributes")}
         </p>
         <ha-yaml-editor
-          .value=${this._attributes}
+          .defaultValue=${this._attributes}
           @value-changed=${this._yamlChanged}
           dir="ltr"
         ></ha-yaml-editor>
@@ -356,12 +357,10 @@ export class DialogToolsStateEntity extends PreventUnsavedMixin(
 
   // Details view
 
-  private async _showSetState() {
+  // The YAML editor is created with the view and starts from `defaultValue`
+  private _showSetState() {
     this._loadForm(this._entityId);
-    this._view = "set-state";
-    await this.updateComplete;
-    // The editor only exists once the view is shown
-    this._yamlEditor?.setValue(this._attributes);
+    this._setView("set-state");
   }
 
   private _moreInfoClicked() {
@@ -402,7 +401,14 @@ export class DialogToolsStateEntity extends PreventUnsavedMixin(
     }
 
     this._loadForm(this._entityId);
-    this._view = "details";
+    this._setView("details");
+  }
+
+  // Crossfades between the views, as More info does
+  private _setView(view: ToolsStateEntityView) {
+    withViewTransition(() => {
+      this._view = view;
+    });
   }
 
   // Replaces the dialog's own close button, which closes without asking
@@ -429,11 +435,6 @@ export class DialogToolsStateEntity extends PreventUnsavedMixin(
     this._error = undefined;
     this._yamlEditor?.setValue(this._attributes);
     this._initDirtyTracking({ type: "deep" }, this._form());
-  }
-
-  protected firstUpdated(): void {
-    // The editor only exists once rendered, after the form was loaded
-    this._yamlEditor?.setValue(this._attributes);
   }
 
   private _formatTimestamp(value: string) {
