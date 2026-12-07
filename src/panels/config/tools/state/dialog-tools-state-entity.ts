@@ -2,7 +2,6 @@ import type { ContextType } from "@lit/context";
 import {
   mdiClose,
   mdiCodeBraces,
-  mdiContentCopy,
   mdiFormatListBulleted,
   mdiHistory,
   mdiInformationOutline,
@@ -10,7 +9,6 @@ import {
   mdiRefresh,
 } from "@mdi/js";
 import type { HassEntityState } from "home-assistant-js-websocket";
-import { dump } from "js-yaml";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, query, state } from "lit/decorators";
 import { formatDateTimeWithSeconds } from "../../../../common/datetime/format_date_time";
@@ -20,7 +18,6 @@ import {
   fireEvent,
   type HASSDomTargetEvent,
 } from "../../../../common/dom/fire_event";
-import { copyToClipboard } from "../../../../common/util/copy-clipboard";
 import { withViewTransition } from "../../../../common/util/view-transition";
 import "../../../../components/entity/ha-entity-details";
 import type { EntityDetailsDisplay } from "../../../../components/entity/ha-entity-details";
@@ -50,7 +47,6 @@ import { DialogMixin } from "../../../../dialogs/dialog-mixin";
 import { showConfirmationDialog } from "../../../../dialogs/generic/show-dialog-box";
 import { DirtyStateProviderMixin } from "../../../../mixins/dirty-state-provider-mixin";
 import { PreventUnsavedMixin } from "../../../../mixins/prevent-unsaved-mixin";
-import { showToast } from "../../../../util/toast";
 import type {
   ToolsStateEntityDialogParams,
   ToolsStateEntityView,
@@ -210,22 +206,6 @@ export class DialogToolsStateEntity extends PreventUnsavedMixin(
       ></ha-icon-button>
       <div class="content">
         <div class="bar">
-          ${
-            this._yamlMode
-              ? html`<ha-button
-                  appearance="plain"
-                  size="s"
-                  @click=${this._copyYamlClicked}
-                >
-                  <ha-svg-icon
-                    slot="start"
-                    .path=${mdiContentCopy}
-                  ></ha-svg-icon>
-                  ${localize("ui.panel.config.tools.tabs.states.copy_yaml")}
-                </ha-button>`
-              : nothing
-          }
-          <span class="spacer"></span>
           <ha-button-toggle-group
             size="s"
             show-labels
@@ -376,28 +356,6 @@ export class DialogToolsStateEntity extends PreventUnsavedMixin(
     });
   }
 
-  private async _copyYamlClicked() {
-    const stateObj = this._states[this._entityId];
-
-    if (!stateObj) {
-      return;
-    }
-
-    await copyToClipboard(
-      dump({
-        entity_id: stateObj.entity_id,
-        state: stateObj.state,
-        last_changed: stateObj.last_changed,
-        last_updated: stateObj.last_updated,
-        attributes: stateObj.attributes,
-      })
-    );
-
-    showToast(this, {
-      message: this._i18n.localize("ui.common.copied_clipboard"),
-    });
-  }
-
   private async _backClicked() {
     if (this.isDirtyState && !(await this._confirmDiscard())) {
       return;
@@ -528,12 +486,7 @@ export class DialogToolsStateEntity extends PreventUnsavedMixin(
 
     .bar {
       display: flex;
-      align-items: center;
-      gap: var(--ha-space-2);
-    }
-
-    .spacer {
-      flex: 1;
+      justify-content: flex-end;
     }
 
     .current {

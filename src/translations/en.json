@@ -4605,7 +4605,6 @@
               "visual": "Visual",
               "yaml": "YAML",
               "history": "History",
-              "copy_yaml": "Copy YAML",
               "more_info": "[%key:ui::common::more_info%]",
               "last_updated": "[%key:ui::dialogs::more_info_control::last_updated%]",
               "last_changed": "[%key:ui::dialogs::more_info_control::last_changed%]"
