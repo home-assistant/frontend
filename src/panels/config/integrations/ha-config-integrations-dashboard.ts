@@ -82,12 +82,15 @@ import type { HaIntegrationCard } from "./ha-integration-card";
 import "./ha-integration-overflow-menu";
 import { showAddIntegrationDialog } from "./show-add-integration-dialog";
 import { showSingleConfigEntryWarning } from "./show-single-config-entry-warning";
-import { ignoreConfigFlow } from "../../../data/config_flow";
+import { DISCOVERY_SOURCES, ignoreConfigFlow } from "../../../data/config_flow";
 
 export interface ConfigEntryExtended extends Omit<ConfigEntry, "entry_id"> {
   entry_id?: string;
   localized_domain_name?: string;
 }
+
+const isIgnorableFlow = (flow: DataEntryFlowProgressExtended) =>
+  DISCOVERY_SOURCES.includes(flow.context.source) && !!flow.context.unique_id;
 
 const groupByIntegration = (
   entries: ConfigEntryExtended[]
@@ -510,6 +513,7 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
       this._improvDiscovered,
       this._filter
     );
+    const ignorableFlows = configEntriesInProgress.filter(isIgnorableFlow);
 
     const showDisabledBadge =
       !this._showDisabled && this.narrow && disabledConfigEntries.length > 0;
@@ -679,7 +683,7 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
                     )}
                   </h2>
                   ${
-                    configEntriesInProgress.length >= 2
+                    ignorableFlows.length >= 2
                       ? html`<ha-button
                           appearance="plain"
                           size="s"
@@ -943,7 +947,7 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
       this.configEntriesInProgress!,
       this._improvDiscovered,
       this._filter
-    ).filter((flow) => flow.flow_id !== "external");
+    ).filter(isIgnorableFlow);
     const confirmed = await showConfirmationDialog(this, {
       title: this.hass.localize(
         "ui.panel.config.integrations.ignore.ignore_all_title"
@@ -960,7 +964,7 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
     if (!confirmed) {
       return;
     }
-    await Promise.allSettled(
+    const results = await Promise.allSettled(
       ignorable.map((flow) =>
         ignoreConfigFlow(
           this.hass,
@@ -970,6 +974,18 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
       )
     );
     this._handleFlowUpdated();
+    const failed = results.filter((result) => result.status === "rejected");
+    if (failed.length) {
+      showAlertDialog(this, {
+        title: this.hass.localize(
+          "ui.panel.config.integrations.ignore.ignore_all_failed_title"
+        ),
+        text: this.hass.localize(
+          "ui.panel.config.integrations.ignore.ignore_all_failed_text",
+          { number: failed.length }
+        ),
+      });
+    }
   }
 
   private _createFlow() {
