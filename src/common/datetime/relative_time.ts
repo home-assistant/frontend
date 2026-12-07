@@ -1,13 +1,5 @@
 import { tz } from "@date-fns/tz";
-import {
-  addDays,
-  differenceInCalendarDays,
-  differenceInCalendarWeeks,
-  differenceInCalendarMonths,
-  differenceInCalendarYears,
-  parseISO,
-  startOfDay,
-} from "date-fns";
+import { addDays, parseISO, startOfDay } from "date-fns";
 import type { HassConfig } from "home-assistant-js-websocket";
 import memoizeOne from "memoize-one";
 import type { FrontendLocaleData } from "../../data/translation";
@@ -39,7 +31,15 @@ export const relativeTime = (
   }).format(Math.abs(diff.value));
 };
 
-/** The date represents a calendar day at midnight UTC, without a time zone. */
+const DAY = 24 * 60 * 60 * 1000;
+
+const startOfUTCWeek = (date: Date, weekStartsOn: number) =>
+  date.getTime() - ((date.getUTCDay() - weekStartsOn + 7) % 7) * DAY;
+
+/**
+ * The date represents a calendar day at midnight UTC, without a time zone.
+ * Computed from UTC fields: `tz("UTC")` needs "longOffset" from Intl.
+ */
 export const relativeDate = (
   date: Date,
   locale: FrontendLocaleData,
@@ -48,27 +48,27 @@ export const relativeDate = (
   style: Intl.RelativeTimeFormatStyle = "long"
 ): string => {
   const today = parseISO(`${formatISODateOnly(now, locale, config)}T00:00:00Z`);
-  const options = { in: tz("UTC") };
-  const days = differenceInCalendarDays(date, today, options);
+  const days = Math.round((date.getTime() - today.getTime()) / DAY);
   const formatter = formatRelTimeMem(locale, style);
   if (Math.abs(days) < DEFAULT_THRESHOLDS.day) {
     return formatter.format(days, "day");
   }
-  const weeks = differenceInCalendarWeeks(date, today, {
-    ...options,
-    weekStartsOn: firstWeekdayIndex(locale),
-  });
+  const weekStartsOn = firstWeekdayIndex(locale);
+  const weeks = Math.round(
+    (startOfUTCWeek(date, weekStartsOn) - startOfUTCWeek(today, weekStartsOn)) /
+      (7 * DAY)
+  );
   if (weeks === 0) {
     return formatter.format(days, "day");
   }
   if (Math.abs(weeks) < DEFAULT_THRESHOLDS.week) {
     return formatter.format(weeks, "week");
   }
-  const months = differenceInCalendarMonths(date, today, options);
+  const years = date.getUTCFullYear() - today.getUTCFullYear();
+  const months = years * 12 + date.getUTCMonth() - today.getUTCMonth();
   if (months === 0) {
     return formatter.format(weeks, "week");
   }
-  const years = differenceInCalendarYears(date, today, options);
   return Math.abs(months) < DEFAULT_THRESHOLDS.month || years === 0
     ? formatter.format(months, "month")
     : formatter.format(years, "year");

@@ -59,8 +59,7 @@ const FORMATS: Record<
   },
 };
 const INTERVAL_FORMAT = ["relative", "total"];
-// Longest wait before a relative date is checked again, so a change of the
-// system clock is noticed
+// Caps the wait so a change of the system clock is noticed
 const MAX_DATE_TIMEOUT = 60 * 60 * 1000;
 
 @customElement("hui-timestamp-display")
@@ -109,6 +108,9 @@ class HuiTimestampDisplay extends LitElement {
   public connectedCallback(): void {
     super.connectedCallback();
     this._connected = true;
+    if (this._isRelativeDate) {
+      this.requestUpdate();
+    }
     this._startInterval();
   }
 
@@ -180,8 +182,6 @@ class HuiTimestampDisplay extends LitElement {
     if (!this._connected) {
       return;
     }
-    // A relative date is computed while rendering, so only its timeout has to
-    // follow: the next midnight moves with the time zone of the profile.
     if (
       this._isRelativeDate ||
       changedProperties.has("format") ||
@@ -217,15 +217,14 @@ class HuiTimestampDisplay extends LitElement {
       return;
     }
     if (this._isRelativeDate) {
-      // A relative date only changes at midnight. Rendering computes it, and
-      // the update that follows sets the next timeout.
       if (this._locale && this._config) {
         const delay =
           nextRelativeDateChange(this._locale, this._config).getTime() -
           Date.now();
         this._timeout = window.setTimeout(
           () => this.requestUpdate(),
-          Math.min(delay, MAX_DATE_TIMEOUT)
+          // NaN where Intl lacks "longOffset"; no delay would render in a loop
+          delay > 0 ? Math.min(delay, MAX_DATE_TIMEOUT) : MAX_DATE_TIMEOUT
         );
       }
       return;

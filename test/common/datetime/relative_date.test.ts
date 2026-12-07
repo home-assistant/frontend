@@ -119,6 +119,40 @@ describe("relativeDate", () => {
   });
 });
 
+// Chrome < 95 and Safari < 15.4 lack "longOffset", which time zone aware date
+// calculations need. A relative date that depends on it throws there.
+describe("relativeDate without time zone offsets from Intl", () => {
+  it("still computes calendar differences", () => {
+    const realDateTimeFormat = Intl.DateTimeFormat;
+    Intl.DateTimeFormat = new Proxy(realDateTimeFormat, {
+      construct(target, args) {
+        if (args[1]?.timeZoneName === "longOffset") {
+          throw new RangeError("Invalid timeZoneName");
+        }
+        return Reflect.construct(target, args);
+      },
+    });
+    try {
+      const config = { ...demoConfig, time_zone: "Europe/Berlin" };
+      const now = new Date("2026-12-03T12:00:00Z");
+      expect(
+        relativeDate(calendarDate("2026-12-04"), locale, config, now)
+      ).toBe("tomorrow");
+      expect(
+        relativeDate(calendarDate("2026-12-14"), locale, config, now)
+      ).toBe("in 2 weeks");
+      expect(
+        relativeDate(calendarDate("2027-02-03"), locale, config, now)
+      ).toBe("in 2 months");
+      expect(
+        relativeDate(calendarDate("2024-12-03"), locale, config, now)
+      ).toBe("2 years ago");
+    } finally {
+      Intl.DateTimeFormat = realDateTimeFormat;
+    }
+  });
+});
+
 // The dashboard waits until this moment before it computes a relative date
 // again. If it is late, "tomorrow" stays on screen after midnight.
 describe("nextRelativeDateChange", () => {
