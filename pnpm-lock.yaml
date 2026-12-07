@@ -771,6 +771,9 @@ importers:
       lit:
         specifier: 3.3.3
         version: 3.3.3
+      prettier:
+        specifier: 3.10.1
+        version: 3.10.1
       storybook:
         specifier: 10.6.10
         version: 10.6.10(prettier@3.10.1)(react@19.3.1)

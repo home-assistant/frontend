@@ -4,6 +4,8 @@ import {
 } from "@storybook/web-components-vite";
 import { setStorybookHelpersConfig } from "@wc-toolkit/storybook-helpers";
 import manifest from "@home-assistant/components/custom-elements.json";
+import * as prettierHtml from "prettier/plugins/html";
+import { format } from "prettier/standalone";
 import { brandTheme } from "./brand";
 import { withHomeAssistantTheme } from "./theme";
 
@@ -47,7 +49,21 @@ const preview: Preview = {
   },
   parameters: {
     controls: { expanded: true },
-    docs: { theme: brandTheme },
+    docs: {
+      theme: brandTheme,
+      source: {
+        // The snippet is the rendered HTML, with the indentation of every
+        // template it came from
+        transform: async (code: string) =>
+          (
+            await format(code, {
+              parser: "html",
+              plugins: [prettierHtml],
+              htmlWhitespaceSensitivity: "ignore",
+            })
+          ).trim(),
+      },
+    },
     options: {
       storySort: { order: ["Introduction", "Components"] },
     },

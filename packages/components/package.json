@@ -69,6 +69,7 @@
     "@storybook/web-components-vite": "10.6.10",
     "@wc-toolkit/storybook-helpers": "10.7.7",
     "lit": "3.3.3",
+    "prettier": "3.10.1",
     "storybook": "10.6.10",
     "typescript": "6.0.3",
     "vite": "8.4.0"
