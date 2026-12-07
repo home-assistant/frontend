@@ -10636,7 +10636,8 @@
           "status_on": "On",
           "status_off": "Off",
           "status_not_set_up": "Not set up",
-          "manual_setup": "You can also set this up yourself without Home Assistant Cloud. See the documentation."
+          "manual_setup": "You can also set this up yourself without Home Assistant Cloud. See the {documentation}.",
+          "documentation": "documentation"
         }
       },
       "lovelace": {

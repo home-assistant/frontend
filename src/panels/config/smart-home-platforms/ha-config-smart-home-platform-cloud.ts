@@ -1,11 +1,14 @@
 import type { PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
 import type { CloudStatus } from "../../../data/cloud";
+import { entitiesContext } from "../../../data/context";
 import type { ExposeEntitySettings } from "../../../data/expose";
 import { listExposedEntities } from "../../../data/expose";
 import "../../../layouts/hass-subpage";
 import type { HomeAssistant } from "../../../types";
+import { documentationUrl } from "../../../util/documentation-url";
 import "../voice-assistants/cloud-alexa-pref";
 import "../voice-assistants/cloud-discover";
 import "../voice-assistants/cloud-google-pref";
@@ -21,11 +24,17 @@ class HaConfigSmartHomePlatformCloud extends LitElement {
 
   @property() public platform: "alexa" | "google" = "alexa";
 
+  @state()
+  @consume({ context: entitiesContext, subscribe: true })
+  _entities!: HomeAssistant["entities"];
+
   @state() private _exposedEntities?: Record<string, ExposeEntitySettings>;
 
-  protected firstUpdated(changedProps: PropertyValues<this>) {
-    super.firstUpdated(changedProps);
-    this._fetchExposedEntities();
+  // New entities can be exposed by default, which changes the cards' counts
+  protected willUpdate(changedProps: PropertyValues): void {
+    if (changedProps.has("_entities")) {
+      this._fetchExposedEntities();
+    }
   }
 
   private async _fetchExposedEntities() {
@@ -51,7 +60,22 @@ class HaConfigSmartHomePlatformCloud extends LitElement {
               ? html`<cloud-discover .hass=${this.hass}></cloud-discover>
                   <p class="footnote">
                     ${this.hass.localize(
-                      "ui.panel.config.smart_home_platforms.manual_setup"
+                      "ui.panel.config.smart_home_platforms.manual_setup",
+                      {
+                        documentation: html`<a
+                          href=${documentationUrl(
+                            this.hass,
+                            this.platform === "alexa"
+                              ? "/integrations/alexa.smart_home/"
+                              : "/integrations/google_assistant/"
+                          )}
+                          target="_blank"
+                          rel="noreferrer"
+                          >${this.hass.localize(
+                            "ui.panel.config.smart_home_platforms.documentation"
+                          )}</a
+                        >`,
+                      }
                     )}
                   </p>`
               : this.platform === "alexa"
@@ -83,6 +107,9 @@ class HaConfigSmartHomePlatformCloud extends LitElement {
     }
     .footnote {
       color: var(--secondary-text-color);
+    }
+    .footnote a {
+      color: var(--primary-color);
     }
   `;
 }
