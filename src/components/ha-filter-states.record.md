@@ -65,7 +65,7 @@ A filter for the filter pane, built on `LitElement`. Shows the options the calle
 **Content** `[review]`
 
 - `content.1` The caption and the option labels come from the caller.
-- `content.2` `[open]` An option can have a description from the caller, shown as a second line under its label. The search matches it too.
+- `content.2` `[open]` An option can have a description from the caller, shown as a second line under its label, and keywords that are not shown. The search matches both.
 
 **Accessibility** `[review]`
 

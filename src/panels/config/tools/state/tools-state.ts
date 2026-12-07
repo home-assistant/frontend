@@ -303,7 +303,7 @@ class HaPanelDevState extends LitElement {
 
   // Readings like numbers and timestamps would bury the shared states, and the
   // search finds them. One raw state reads differently by domain, like on as
-  // On or Open, so the label lists its translations, most used first
+  // On or Open, so the label is the most used one and the others are keywords
   private _stateOptions = memoizeOne(
     (
       states: HassEntityStates,
@@ -338,15 +338,15 @@ class HaPanelDevState extends LitElement {
             total(countsB) - total(countsA) || a.localeCompare(b)
         )
         .map(([value, translations]) => {
-          const label = [...translations]
+          const [label, ...keywords] = [...translations]
             .sort(([, countA], [, countB]) => countB - countA)
-            .map(([translated]) => translated)
-            .join(", ");
+            .map(([translated]) => translated);
 
           return {
             value,
             label,
             description: label === value ? undefined : value,
+            keywords,
           };
         });
     }

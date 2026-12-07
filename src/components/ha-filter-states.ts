@@ -41,6 +41,8 @@ export interface FilterStateOption {
   label?: string;
   /** A second line under the label, matched by the search too */
   description?: string;
+  /** More words the search matches, not shown */
+  keywords?: string[];
   /** An icon name, like `mdi:eye` */
   icon?: string;
   /** An icon path, like `mdiEye` */
@@ -177,7 +179,13 @@ export class HaFilterStates extends LitElement {
     (states: FilterStateOption[], filter: string): FilterStateOption[] =>
       filter
         ? states.filter((item) =>
-            `${item.label ?? ""} ${item.description ?? ""} ${String(item.value)}`
+            [
+              item.label,
+              item.description,
+              String(item.value),
+              ...(item.keywords ?? []),
+            ]
+              .join(" ")
               .toLowerCase()
               .includes(filter)
           )
