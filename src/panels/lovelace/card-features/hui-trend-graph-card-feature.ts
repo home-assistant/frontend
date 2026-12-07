@@ -294,7 +294,12 @@ class HuiHistoryChartCardFeature
       this._config &&
       this.context?.entity_id
     ) {
-      if (changedProps.has("_connection") || changedProps.has("_hasStates")) {
+      if (
+        changedProps.has("_connection") ||
+        changedProps.has("_hasStates") ||
+        changedProps.has("_config") ||
+        changedProps.has("context")
+      ) {
         // Retry when what the subscription needs arrives after the first update
         this._subscribeHistory();
         return;
