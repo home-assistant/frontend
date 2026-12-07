@@ -58,6 +58,8 @@ interface SetStateForm {
   entityId: string;
   state: string;
   attributes: StateAttributes;
+  // An invalid edit leaves the attributes as they were, so it counts here
+  validYaml: boolean;
 }
 
 /**
@@ -381,6 +383,7 @@ export class DialogToolsStateEntity extends PreventUnsavedMixin(
       entityId: this._entityId,
       state: this._state,
       attributes: this._attributes,
+      validYaml: this._validYaml,
     };
   }
 
@@ -423,7 +426,11 @@ export class DialogToolsStateEntity extends PreventUnsavedMixin(
     this._loadForm(entityId);
   }
 
-  private _refresh() {
+  private async _refresh() {
+    if (this.isDirtyState && !(await this._confirmDiscard())) {
+      return;
+    }
+
     this._loadForm(this._entityId);
   }
 
@@ -439,21 +446,26 @@ export class DialogToolsStateEntity extends PreventUnsavedMixin(
 
     if (ev.detail.isValid) {
       this._attributes = ev.detail.value ?? {};
-      this._updateDirtyState(this._form());
     }
+
+    this._updateDirtyState(this._form());
   }
 
   private async _setState() {
     this._error = undefined;
     this._saving = true;
 
+    const submitted = this._form();
+
     try {
-      await this._api.callApi("POST", `states/${this._entityId}`, {
-        state: this._state,
-        attributes: this._attributes,
+      await this._api.callApi("POST", `states/${submitted.entityId}`, {
+        state: submitted.state,
+        attributes: submitted.attributes,
       });
-      // The form stays open so a state can be set again, as the panel did
-      this._markDirtyStateClean();
+      // The form stays open so a state can be set again, as the panel did.
+      // What was sent is the new baseline, so edits made meanwhile stay dirty.
+      this._initDirtyTracking({ type: "deep" }, submitted);
+      this._updateDirtyState(this._form());
     } catch (err: any) {
       this._error =
         err?.body?.message ||
@@ -478,6 +490,18 @@ export class DialogToolsStateEntity extends PreventUnsavedMixin(
   }
 
   static styles = css`
+    /* A fixed height, as More info has, so the sheet doesn't resize between
+       the details and Set state */
+    :host {
+      --ha-bottom-sheet-height: calc(
+        100vh - max(var(--safe-area-inset-top), 48px)
+      );
+      --ha-bottom-sheet-height: calc(
+        100dvh - max(var(--safe-area-inset-top), 48px)
+      );
+      --ha-bottom-sheet-max-height: var(--ha-bottom-sheet-height);
+    }
+
     .content {
       display: flex;
       flex-direction: column;
