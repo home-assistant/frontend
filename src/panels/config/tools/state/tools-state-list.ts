@@ -25,16 +25,10 @@ import type { EntityDetailsDisplay } from "../../../../components/entity/ha-enti
 import "../../../../components/ha-icon-button";
 import "../../../../components/ha-relative-time";
 import { internationalizationContext } from "../../../../data/context";
-import "./tools-state-column-filters";
-import type { StateColumnFilterOptions } from "./tools-state-column-filters";
-import type { StateColumnFilters } from "./tools-state-filter";
 
-/** One row of the States tool's table. */
 export interface StateRow {
-  /** The entity ID, which keys the row. */
   id: string;
   stateObj: HassEntityState;
-  /** The name shown in the Entity column. */
   name: string;
   state: string;
   stateTranslated: string;
@@ -43,7 +37,6 @@ export interface StateRow {
   lastChanged: string;
 }
 
-/** How the table is sorted, kept by the page. */
 export interface StateListSort {
   column?: string;
   direction: SortingDirection;
@@ -57,12 +50,10 @@ const COLUMN_LABELS = {
   lastChanged: "ui.panel.config.tools.tabs.states.last_changed",
 } as const satisfies Record<string, LocalizeKeys>;
 
-/** The columns that sort, with their headings, in their default order. */
 export const STATE_LIST_SORT_COLUMNS = Object.entries(COLUMN_LABELS).map(
   ([id, label]) => ({ id, label })
 );
 
-/** The columns phones show, and so the only ones they sort by. */
 export const STATE_LIST_NARROW_COLUMNS = ["name", "state"];
 
 const renderText = (
@@ -87,9 +78,6 @@ const renderText = (
 };
 
 /**
- * The States tool's table, with the Columns mode filters above it.
- * Pressing a row opens its details.
- *
  * @slot narrow-toolbar - Controls that replace the column headings on phones.
  * @fires tools-state-open - A row was pressed, to show its details.
  * @fires tools-state-set-state - A row's Set state button was pressed.
@@ -112,20 +100,9 @@ export class ToolsStateList extends LitElement {
 
   @property({ attribute: false }) public sortDirection: SortingDirection = null;
 
-  /** The Columns mode filters, shown above the table on wide screens. */
-  @property({ attribute: false }) public columnFilters?: StateColumnFilters;
-
-  @property({ attribute: false })
-  public columnFilterOptions: StateColumnFilterOptions = {
-    state: [],
-    device: [],
-    area: [],
-  };
-
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: ContextType<typeof internationalizationContext>;
 
-  /** Open the data table's settings, to show, hide and order the columns. */
   public openSettings() {
     showDataTableSettingsDialog(this, {
       columns: this._columns(this._i18n.localize, this.display),
@@ -212,16 +189,6 @@ export class ToolsStateList extends LitElement {
     const localize = this._i18n.localize;
 
     return html`
-      ${
-        this.columnFilters && !this.narrow
-          ? html`<tools-state-column-filters
-              class="filters"
-              layout="line"
-              .filters=${this.columnFilters}
-              .options=${this.columnFilterOptions}
-            ></tools-state-column-filters>`
-          : nothing
-      }
       <ha-data-table
         clickable
         .narrow=${this.narrow}
@@ -268,12 +235,6 @@ export class ToolsStateList extends LitElement {
       display: flex;
       flex-direction: column;
       min-height: 0;
-    }
-
-    .filters {
-      flex: none;
-      padding: var(--ha-space-3) var(--ha-space-4);
-      border-bottom: 1px solid var(--divider-color);
     }
 
     ha-data-table {

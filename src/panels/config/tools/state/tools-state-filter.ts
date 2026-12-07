@@ -2,39 +2,27 @@ import type {
   HassEntityState,
   HassEntityStates,
 } from "home-assistant-js-websocket";
-import { computeAreaName } from "../../../../common/entity/compute_area_name";
-import { computeDeviceName } from "../../../../common/entity/compute_device_name";
+import { computeDomain } from "../../../../common/entity/compute_domain";
 import { escapeRegExp } from "../../../../common/string/escape_regexp";
-import type {
-  HomeAssistantFormatters,
-  HomeAssistantRegistries,
-} from "../../../../types";
+import {
+  matchesListFilter,
+  type DataTableFiltersItems,
+  type DataTableFiltersValue,
+  type DataTableFiltersValues,
+} from "../../../../data/data_table_filters";
+import type { EntitySources } from "../../../../data/entity/entity_sources";
+import type { HomeAssistantRegistries } from "../../../../types";
 
-/** The Columns mode filters, one per column. Empty means no filter. */
-export interface StateColumnFilters {
-  entity?: string;
-  state?: string;
-  device?: string;
-  area?: string;
-  attribute?: string;
-}
+export const ATTRIBUTE_FILTER = "tools-state-filter-attribute";
 
-export const STATE_COLUMN_FILTER_KEYS = [
-  "entity",
-  "state",
-  "device",
-  "area",
-  "attribute",
-] as const satisfies readonly (keyof StateColumnFilters)[];
-
-/** A filter that ignores case, with `*` matching anything. */
 export const wildcardRegExp = (filter: string): RegExp =>
   RegExp(escapeRegExp(filter).replace(/\\\*/g, ".*"), "i");
 
-export const countColumnFilters = (filters: StateColumnFilters): number =>
-  STATE_COLUMN_FILTER_KEYS.filter((key) => filters[key]).length;
+export const attributeFilterText = (
+  value: DataTableFiltersValue
+): string | undefined =>
+  Array.isArray(value) && value[0] ? value[0] : undefined;
 
-/** The device of an entity, from the entity registry. */
 export const entityDevice = (
   entityId: string,
   registries: Pick<HomeAssistantRegistries, "entities" | "devices">
@@ -44,7 +32,7 @@ export const entityDevice = (
   return entry?.device_id ? registries.devices[entry.device_id] : undefined;
 };
 
-/** The area of an entity, or of its device when the entity has none. */
+/** Falls back to the device's area. */
 export const entityArea = (
   entityId: string,
   registries: Pick<HomeAssistantRegistries, "entities" | "devices" | "areas">
@@ -57,122 +45,92 @@ export const entityArea = (
 };
 
 /**
- * The States tool's column filters. Every filter ignores case and takes `*`
- * as a wildcard. Entity matches the entity ID or the name: the entity's own
- * name while the device column shows, otherwise the full name. Attributes
- * match a name with `key`, or a name and its value as JSON with
- * `key:value`. Sorted by entity ID.
+ * Ignores case and takes `*` as a wildcard: `key` matches an attribute name,
+ * and `key:value` a name and its value as JSON.
  */
-export const filterStatesByColumns = (
+export const attributeFilterFunc = (
+  filter: string
+): ((stateObj: HassEntityState) => boolean) => {
+  const colonIndex = filter.indexOf(":");
+  const withValue = colonIndex !== -1;
+
+  const keyRegExp = wildcardRegExp(
+    withValue ? filter.substring(0, colonIndex).trim() : filter
+  );
+
+  const valueRegExp = withValue
+    ? wildcardRegExp(filter.substring(colonIndex + 1).trim())
+    : undefined;
+
+  return (stateObj) =>
+    Object.entries(stateObj.attributes).some(
+      ([key, value]) =>
+        keyRegExp.test(key) &&
+        (!valueRegExp ||
+          (value !== undefined && valueRegExp.test(JSON.stringify(value))))
+    );
+};
+
+/**
+ * Floors and areas, and devices, send the entities they match as items; the
+ * other filters are matched here, as the entities table matches them.
+ */
+export const filterStates = (
   states: HassEntityStates,
-  filters: StateColumnFilters,
-  formatEntityName: HomeAssistantFormatters["formatEntityName"],
-  registries: Pick<HomeAssistantRegistries, "entities" | "devices" | "areas">,
-  deviceColumnShown: boolean
-): HassEntityState[] => {
-  const entityFilterRegExp = filters.entity && wildcardRegExp(filters.entity);
+  filters: DataTableFiltersValues,
+  filteredItems: DataTableFiltersItems,
+  entities: HomeAssistantRegistries["entities"],
+  entitySources?: EntitySources
+): string[] => {
+  const domains = filters["ha-filter-domains"];
+  const integrations = filters["ha-filter-integrations"];
+  const attribute = attributeFilterText(filters[ATTRIBUTE_FILTER]);
 
-  const stateFilterRegExp = filters.state && wildcardRegExp(filters.state);
+  const matchesAttribute = attribute
+    ? attributeFilterFunc(attribute)
+    : undefined;
 
-  const deviceFilterRegExp = filters.device && wildcardRegExp(filters.device);
-
-  const areaFilterRegExp = filters.area && wildcardRegExp(filters.area);
-
-  let keyFilterRegExp: RegExp | undefined;
-  let valueFilterRegExp: RegExp | undefined;
-  let multiMode = false;
-
-  if (filters.attribute) {
-    const colonIndex = filters.attribute.indexOf(":");
-    multiMode = colonIndex !== -1;
-
-    const keyFilter = multiMode
-      ? filters.attribute.substring(0, colonIndex).trim()
-      : filters.attribute;
-
-    const valueFilter = multiMode
-      ? filters.attribute.substring(colonIndex + 1).trim()
-      : filters.attribute;
-
-    keyFilterRegExp = wildcardRegExp(keyFilter);
-    valueFilterRegExp = multiMode
-      ? wildcardRegExp(valueFilter)
-      : keyFilterRegExp;
-  }
+  const items = Object.values(filteredItems).filter(
+    (set): set is Set<string> => !!set
+  );
 
   return Object.values(states)
-    .filter((value) => {
+    .filter((stateObj) => {
+      const entityId = stateObj.entity_id;
+
+      if (items.some((set) => !set.has(entityId))) {
+        return false;
+      }
+
       if (
-        entityFilterRegExp &&
-        !entityFilterRegExp.test(value.entity_id) &&
-        !entityFilterRegExp.test(
-          formatEntityName(
-            value,
-            deviceColumnShown ? { type: "entity" } : undefined
-          )
-        )
+        Array.isArray(domains) &&
+        domains.length &&
+        !domains.includes(computeDomain(entityId))
       ) {
         return false;
       }
 
-      if (stateFilterRegExp && !stateFilterRegExp.test(value.state)) {
-        return false;
-      }
+      if (Array.isArray(integrations) && integrations.length) {
+        const integration =
+          entities[entityId]?.platform ?? entitySources?.[entityId]?.domain;
 
-      if (deviceFilterRegExp) {
-        const device = entityDevice(value.entity_id, registries);
-        const deviceName = device ? computeDeviceName(device) : undefined;
-
-        if (!deviceName || !deviceFilterRegExp.test(deviceName)) {
+        if (!integration || !integrations.includes(integration)) {
           return false;
         }
       }
 
-      if (areaFilterRegExp) {
-        const area = entityArea(value.entity_id, registries);
-        const areaName = area ? computeAreaName(area) : undefined;
-
-        if (!areaName || !areaFilterRegExp.test(areaName)) {
-          return false;
-        }
-      }
-
-      if (keyFilterRegExp && valueFilterRegExp) {
-        for (const [key, attributeValue] of Object.entries(value.attributes)) {
-          const match = keyFilterRegExp.test(key);
-
-          if (match && !multiMode) {
-            // In single mode a matching name is enough
-            return true;
-          }
-
-          if (!match && multiMode) {
-            continue;
-          }
-
-          if (
-            attributeValue !== undefined &&
-            valueFilterRegExp.test(JSON.stringify(attributeValue))
-          ) {
-            return true;
-          }
-        }
-
-        // No attribute matches the name and, with key:value, the value
-        return false;
-      }
-
-      return true;
+      return (
+        matchesListFilter(filters["ha-filter-device-classes"], [
+          stateObj.attributes.device_class,
+        ]) &&
+        matchesListFilter(
+          filters["ha-filter-labels"],
+          entities[entityId]?.labels
+        ) &&
+        matchesListFilter(filters["ha-filter-states"], [stateObj.state]) &&
+        (!matchesAttribute || matchesAttribute(stateObj))
+      );
     })
-    .sort((entityA, entityB) => {
-      if (entityA.entity_id < entityB.entity_id) {
-        return -1;
-      }
-
-      if (entityA.entity_id > entityB.entity_id) {
-        return 1;
-      }
-
-      return 0;
-    });
+    .map((stateObj) => stateObj.entity_id)
+    .sort();
 };

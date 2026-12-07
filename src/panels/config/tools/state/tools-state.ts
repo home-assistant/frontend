@@ -3,21 +3,15 @@ import {
   mdiArrowDown,
   mdiArrowUp,
   mdiEyeOutline,
+  mdiFilterVariant,
   mdiMenuDown,
   mdiPencil,
   mdiTableCog,
-  mdiTarget,
-  mdiTuneVariant,
-  mdiViewColumnOutline,
 } from "@mdi/js";
-import type {
-  HassEntityStates,
-  HassServiceTarget,
-} from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
-import { classMap } from "lit/directives/class-map";
 import memoizeOne from "memoize-one";
 import { QueryParamsController } from "../../../../common/controllers/query-params-controller";
 import { consume } from "../../../../common/decorators/consume";
@@ -28,34 +22,30 @@ import type {
 } from "../../../../common/dom/fire_event";
 import { computeAreaName } from "../../../../common/entity/compute_area_name";
 import { computeDeviceName } from "../../../../common/entity/compute_device_name";
+import { createQueryString } from "../../../../common/url/query-params";
 import {
   toolsStateParamsFromView,
   toolsStateQueryParamConfig,
   toolsStateViewFromUrl,
-  type ToolsStateFilterMode,
   type ToolsStateView,
 } from "../../../../common/url/tools-state-query-params";
 import "../../../../components/chips/ha-assist-chip";
 import type { SortingChangedEvent } from "../../../../components/data-table/ha-data-table";
 import { filterData } from "../../../../components/data-table/sort-filter";
 import type { EntityDetailsDisplay } from "../../../../components/entity/ha-entity-details";
-import "../../../../components/ha-button-toggle-group";
 import "../../../../components/ha-dropdown";
 import type { HaDropdownSelectEvent } from "../../../../components/ha-dropdown";
 import "../../../../components/ha-dropdown-item";
-import "../../../../components/ha-filter-entity-types";
+import "../../../../components/ha-filter-device-classes";
+import "../../../../components/ha-filter-devices";
+import "../../../../components/ha-filter-domains";
+import "../../../../components/ha-filter-floor-areas";
 import "../../../../components/ha-filter-integrations";
+import "../../../../components/ha-filter-labels";
 import "../../../../components/ha-filter-pane";
 import "../../../../components/ha-filter-pane-chip";
-import "../../../../components/ha-sources-picker";
-import {
-  applySourceFilters,
-  countSourceFilters,
-  countTargets,
-  setSourceFilter,
-  sourceFiltersStyles,
-  type SourceFilters,
-} from "../../../../components/ha-sources-picker";
+import "../../../../components/ha-filter-states";
+import type { FilterStateOption } from "../../../../components/ha-filter-states";
 import "../../../../components/ha-svg-icon";
 import "../../../../components/input/ha-input-search";
 import type { HaInputSearch } from "../../../../components/input/ha-input-search";
@@ -67,21 +57,23 @@ import {
   statesContext,
 } from "../../../../data/context";
 import {
+  countActiveFilters,
+  type DataTableFiltersItems,
+  type DataTableFiltersValues,
+} from "../../../../data/data_table_filters";
+import {
   fetchEntitySourcesWithCache,
   type EntitySources,
 } from "../../../../data/entity/entity_sources";
 import { formatRawAttributeValue } from "../../../../data/entity/entity_details";
-import { resolveEntityIDs } from "../../../../data/selector";
 import { haStyle } from "../../../../resources/styles";
 import { showToolsStateEntityDialog } from "./show-dialog-tools-state-entity";
-import "./tools-state-column-filters";
-import type { StateColumnFilterOptions } from "./tools-state-column-filters";
+import "./tools-state-filter-attribute";
 import {
-  countColumnFilters,
+  ATTRIBUTE_FILTER,
   entityArea,
   entityDevice,
-  filterStatesByColumns,
-  type StateColumnFilters,
+  filterStates,
 } from "./tools-state-filter";
 import {
   STATE_LIST_NARROW_COLUMNS,
@@ -93,7 +85,8 @@ import {
 
 const DISPLAYS: EntityDetailsDisplay[] = ["both", "translated", "raw"];
 
-// The quick find searches these row fields, as a data table search does
+const TIMESTAMP_STATE = /^\d{4}-\d{2}-\d{2}/;
+
 const QUICK_FIND_COLUMNS = Object.fromEntries(
   [
     "id",
@@ -115,6 +108,12 @@ interface QuickFindRow {
   area: string;
   attributes: string;
 }
+
+const filtersQueryString = (filters: DataTableFiltersValues) =>
+  createQueryString(
+    toolsStateParamsFromView({ search: "", filters }),
+    toolsStateQueryParamConfig
+  );
 
 @customElement("tools-state")
 class HaPanelDevState extends LitElement {
@@ -139,8 +138,6 @@ class HaPanelDevState extends LitElement {
   @consume({ context: apiContext, subscribe: true })
   private _api!: ContextType<typeof apiContext>;
 
-  // View settings, kept across sessions
-
   @storage({ key: "devToolsStatesHiddenColumns", state: true })
   private _hiddenColumns?: string[];
 
@@ -156,25 +153,8 @@ class HaPanelDevState extends LitElement {
   // What the user last picked; a link shows its own values without storing
   // them
 
-  @storage({ key: "devToolsStatesFilterMode", state: false, subscribe: false })
-  private _storedMode: ToolsStateFilterMode = "targets";
-
-  @storage({ key: "devToolsStatesTargets", state: false, subscribe: false })
-  private _storedTargets: HassServiceTarget = {};
-
-  @storage({
-    key: "devToolsStatesSourceFilters",
-    state: false,
-    subscribe: false,
-  })
-  private _storedSourceFilters: SourceFilters = {};
-
-  @storage({
-    key: "devToolsStatesColumnFilters",
-    state: false,
-    subscribe: false,
-  })
-  private _storedColumnFilters: StateColumnFilters = {};
+  @storage({ key: "devToolsStatesFilters", state: false, subscribe: false })
+  private _storedFilters: DataTableFiltersValues = {};
 
   @storage({
     key: "devToolsStatesSearch",
@@ -184,23 +164,15 @@ class HaPanelDevState extends LitElement {
   })
   private _storedSearch = "";
 
-  // What the page shows
-
-  @state() private _mode: ToolsStateFilterMode = "targets";
-
   @state() private _search = "";
 
-  @state() private _targets: HassServiceTarget = {};
+  @state() private _filters: DataTableFiltersValues = {};
 
-  @state() private _sourceFilters: SourceFilters = {};
-
-  @state() private _columnFilters: StateColumnFilters = {};
+  @state() private _filteredItems: DataTableFiltersItems = {};
 
   @state() private _searchMatches?: ReadonlySet<string>;
 
-  @state() private _showSources?: boolean;
-
-  @state() private _showColumnFilters = false;
+  @state() private _showFilters?: boolean;
 
   @state() private _expandedFilter?: string;
 
@@ -229,7 +201,7 @@ class HaPanelDevState extends LitElement {
 
   protected firstUpdated(changedProps: PropertyValues<this>): void {
     super.firstUpdated(changedProps);
-    // The source filters label themselves with keys from the config panel
+    // The filters label themselves with keys from the config panel
     this._i18n.loadFragmentTranslation("config");
     fetchEntitySourcesWithCache(this._api.callWS, this._states).then(
       (sources) => {
@@ -262,40 +234,28 @@ class HaPanelDevState extends LitElement {
     }
   }
 
-  // ── View state ────────────────────────────────────────────────────────
-
   private _urlView(): ToolsStateView | undefined {
     const searchParams = this._queryParams.searchParams();
 
     return searchParams ? toolsStateViewFromUrl(searchParams) : undefined;
   }
 
-  /** Show a linked view, or what the user picked last when there is none. */
   private _applyView(view: ToolsStateView | undefined) {
     const shown = view ?? {
       search: this._storedSearch,
-      mode: this._storedMode,
-      targets: this._storedTargets,
-      sourceFilters: this._storedSourceFilters,
-      columnFilters: this._storedColumnFilters,
+      filters: this._storedFilters,
     };
 
     this._search = shown.search;
-    this._mode = shown.mode;
-    this._targets = shown.targets;
-    this._sourceFilters = shown.sourceFilters;
-    this._columnFilters = shown.columnFilters;
+    this._filters = shown.filters;
 
     if (shown.open) {
       this._openLinkedDetails(shown.open);
     }
   }
 
-  /**
-   * Open the details a link asks for. The URL drops `open` first, so closing
-   * the dialog, which goes back in history, doesn't land on it and open it
-   * again.
-   */
+  // Closing the dialog goes back in history, so `open` leaves the URL first
+  // to keep it from opening again
   private async _openLinkedDetails(entityId: string) {
     await this.updateComplete;
     this._writeUrl();
@@ -307,30 +267,22 @@ class HaPanelDevState extends LitElement {
     this._queryParams.write(
       toolsStateParamsFromView({
         search: this._search,
-        mode: this._mode,
-        targets: this._targets,
-        sourceFilters: this._sourceFilters,
-        columnFilters: this._columnFilters,
+        filters: this._filters,
       }),
       debounced
     );
   }
-
-  // ── Rows ──────────────────────────────────────────────────────────────
 
   private _rows(): StateRow[] {
     const deviceShown = this._deviceColumnShown();
 
     return this._buildRows(
       this._visibleIds(
-        this._mode,
         this._states,
-        this._registries,
-        this._targets,
-        this._sourceFilters,
-        this._columnFilters,
-        this._entitySources,
-        deviceShown
+        this._filters,
+        this._filteredItems,
+        this._registries.entities,
+        this._entitySources
       ),
       this._states,
       this._registries,
@@ -339,10 +291,7 @@ class HaPanelDevState extends LitElement {
     );
   }
 
-  /**
-   * Whether the Device column shows, as the data table decides it, so names
-   * leave out the device only when it's beside them.
-   */
+  // Names leave out the device only when the Device column is beside them
   private _deviceColumnShown(): boolean {
     if (this.narrow) {
       return false;
@@ -353,50 +302,7 @@ class HaPanelDevState extends LitElement {
       : true;
   }
 
-  private _visibleIds = memoizeOne(
-    (
-      mode: ToolsStateFilterMode,
-      states: HassEntityStates,
-      registries: ContextType<typeof registriesContext>,
-      targets: HassServiceTarget,
-      sourceFilters: SourceFilters,
-      columnFilters: StateColumnFilters,
-      entitySources: EntitySources | undefined,
-      deviceColumnShown: boolean
-    ): string[] => {
-      if (mode === "columns") {
-        return filterStatesByColumns(
-          states,
-          columnFilters,
-          this._formatters.formatEntityName,
-          registries,
-          deviceColumnShown
-        ).map((stateObj) => stateObj.entity_id);
-      }
-
-      const targetIds = countTargets(targets)
-        ? resolveEntityIDs(
-            {
-              states,
-              entities: registries.entities,
-              devices: registries.devices,
-            },
-            targets,
-            registries.entities,
-            registries.devices,
-            registries.areas
-          ).filter((entityId) => entityId in states)
-        : Object.keys(states);
-
-      return applySourceFilters(
-        targetIds,
-        sourceFilters,
-        states,
-        registries.entities,
-        entitySources
-      ).sort();
-    }
-  );
+  private _visibleIds = memoizeOne(filterStates);
 
   private _buildRows = memoizeOne(
     (
@@ -432,7 +338,31 @@ class HaPanelDevState extends LitElement {
       matches ? rows.filter((row) => matches.has(row.id)) : rows
   );
 
-  // ── Quick find ────────────────────────────────────────────────────────
+  // Readings like numbers and timestamps would bury the shared states, and
+  // the search finds them
+  private _stateOptions = memoizeOne(
+    (states: HassEntityStates): FilterStateOption[] => {
+      const counts = new Map<string, number>();
+
+      for (const { state: value } of Object.values(states)) {
+        if (
+          value === "" ||
+          !Number.isNaN(Number(value)) ||
+          TIMESTAMP_STATE.test(value)
+        ) {
+          continue;
+        }
+
+        counts.set(value, (counts.get(value) ?? 0) + 1);
+      }
+
+      return [...counts]
+        .sort(
+          ([a, countA], [b, countB]) => countB - countA || a.localeCompare(b)
+        )
+        .map(([value]) => ({ value, label: value }));
+    }
+  );
 
   private _lastSearchedRows?: StateRow[];
 
@@ -465,7 +395,6 @@ class HaPanelDevState extends LitElement {
     })
   );
 
-  /** Search the rows in the data table's worker, dropping stale results. */
   private async _runQuickFind(rows: StateRow[], search: string) {
     const run = ++this._searchRun;
 
@@ -480,34 +409,13 @@ class HaPanelDevState extends LitElement {
     }
   }
 
-  private _columnFilterOptions = memoizeOne(
-    (rows: StateRow[]): StateColumnFilterOptions => {
-      const distinct = (values: (string | undefined)[]) =>
-        [...new Set(values.filter((value): value is string => !!value))].sort(
-          (a, b) => a.localeCompare(b)
-        );
-
-      return {
-        state: distinct(rows.map((row) => row.stateObj.state)),
-        device: distinct(rows.map((row) => row.device)),
-        area: distinct(rows.map((row) => row.area)),
-      };
-    }
-  );
-
-  // ── Render ────────────────────────────────────────────────────────────
-
   protected render() {
     const localize = this._i18n.localize;
     const rows = this._rows();
     const shownRows = this._shownRows(rows, this._searchMatches);
     const total = Object.keys(this._states).length;
-    const sourcesShown = this._mode === "targets" && this._sourcesShown();
-
-    const targetCount =
-      countTargets(this._targets) + countSourceFilters(this._sourceFilters);
-
-    const columnFilterCount = countColumnFilters(this._columnFilters);
+    const paneShown = this._showFilters ?? !this.narrow;
+    const filterCount = countActiveFilters(Object.values(this._filters));
 
     const resultCount = localize(
       "ui.panel.config.tools.tabs.states.result_count",
@@ -515,45 +423,15 @@ class HaPanelDevState extends LitElement {
     );
 
     const filterChip =
-      this._mode === "targets"
-        ? !sourcesShown || this.narrow
-          ? html`<ha-filter-pane-chip
-              .label=${this._sourcesLabel(shownRows.length, targetCount)}
-              .path=${mdiTuneVariant}
-              .count=${targetCount}
-              .active=${targetCount > 0}
-              @click=${this._toggleSources}
-            ></ha-filter-pane-chip>`
-          : nothing
-        : this.narrow
-          ? html`<ha-filter-pane-chip
-              .label=${localize("ui.panel.config.tools.tabs.states.filters")}
-              .path=${mdiViewColumnOutline}
-              .count=${columnFilterCount}
-              .active=${columnFilterCount > 0}
-              @click=${this._openColumnFilters}
-            ></ha-filter-pane-chip>`
-          : nothing;
-
-    const modeToggle = html`<ha-button-toggle-group
-      .buttons=${[
-        {
-          label: localize("ui.panel.config.tools.tabs.states.mode_targets"),
-          iconPath: mdiTarget,
-          value: "targets",
-        },
-        {
-          label: localize("ui.panel.config.tools.tabs.states.mode_columns"),
-          iconPath: mdiViewColumnOutline,
-          value: "columns",
-        },
-      ]}
-      ?show-labels=${!this.narrow}
-      no-wrap
-      size="s"
-      .active=${this._mode}
-      @value-changed=${this._modeChanged}
-    ></ha-button-toggle-group>`;
+      !paneShown || this.narrow
+        ? html`<ha-filter-pane-chip
+            .label=${localize("ui.components.subpage-data-table.filters")}
+            .path=${mdiFilterVariant}
+            .count=${filterCount}
+            .active=${filterCount > 0}
+            @click=${this._toggleFilters}
+          ></ha-filter-pane-chip>`
+        : nothing;
 
     const searchBar = html`<ha-input-search
       appearance="outlined"
@@ -563,7 +441,6 @@ class HaPanelDevState extends LitElement {
       @blur=${this._flushUrl}
     ></ha-input-search>`;
 
-    // Phones show the icon alone, to fit the row
     const setStateChip = html`<ha-assist-chip
       class=${this.narrow ? "icon-chip" : ""}
       .label=${
@@ -585,36 +462,29 @@ class HaPanelDevState extends LitElement {
       <ha-svg-icon slot="icon" .path=${mdiTableCog}></ha-svg-icon>
     </ha-assist-chip>`;
 
+    const filters = this._renderFilters();
+
     return html`
       <div class="main">
-        ${sourcesShown ? this._renderSourcesPane(targetCount, shownRows.length) : nothing}
         ${
-          this._mode === "columns" && this.narrow && this._showColumnFilters
+          paneShown
             ? html`<ha-filter-pane
                 .narrow=${this.narrow}
-                .label=${localize("ui.panel.config.tools.tabs.states.filters")}
-                .path=${mdiViewColumnOutline}
-                .count=${columnFilterCount}
+                .count=${filterCount}
                 .resultCount=${shownRows.length}
-                @close-filter-pane=${this._closeColumnFilters}
-                @clear-filter=${this._clearColumnFilters}
+                @close-filter-pane=${this._closeFilters}
+                @clear-filter=${this._clearFilters}
               >
-                <tools-state-column-filters
-                  class="pane-filters"
-                  layout="vertical"
-                  .filters=${this._columnFilters}
-                  .options=${this._columnFilterOptions(rows)}
-                  @tools-state-column-filters-changed=${this._columnFiltersChanged}
-                ></tools-state-column-filters>
+                ${filters}
               </ha-filter-pane>`
-            : nothing
+            : html`<div hidden>${filters}</div>`
         }
         <div class="content-column">
           ${
             this.narrow
               ? html`<div class="search-toolbar">${searchBar}</div>`
               : html`<div class="table-header">
-                  ${filterChip}${modeToggle}${searchBar}${this._renderSortMenu()}${this._renderViewMenu()}${settingsChip}${setStateChip}
+                  ${filterChip}${searchBar}${this._renderSortMenu()}${this._renderViewMenu()}${settingsChip}${setStateChip}
                 </div>`
           }
           <tools-state-list
@@ -625,18 +495,15 @@ class HaPanelDevState extends LitElement {
             .columnOrder=${this._columnOrder}
             .sortColumn=${this._sort.column}
             .sortDirection=${this._sort.direction}
-            .columnFilters=${this._mode === "columns" ? this._columnFilters : undefined}
-            .columnFilterOptions=${this._columnFilterOptions(rows)}
             @tools-state-open=${this._openDetailsFromRow}
             @tools-state-set-state=${this._openSetStateFromRow}
-            @tools-state-column-filters-changed=${this._columnFiltersChanged}
             @tools-state-columns-changed=${this._columnsChanged}
             @sorting-changed=${this._sortingChanged}
           >
             ${
               this.narrow
                 ? html`<div slot="narrow-toolbar" class="narrow-toolbar">
-                    ${filterChip}${modeToggle}
+                    ${filterChip}
                     <span class="spacer"></span>
                     ${this._renderSortMenu()}${this._renderViewMenu()}${settingsChip}${setStateChip}
                   </div>`
@@ -649,50 +516,74 @@ class HaPanelDevState extends LitElement {
     `;
   }
 
-  private _sourcesLabel(count: number, targetCount: number) {
-    return targetCount
-      ? this._i18n.localize("ui.panel.config.tools.tabs.states.sources_count", {
-          count,
-        })
-      : this._i18n.localize("ui.panel.config.tools.tabs.states.sources");
-  }
+  // Kept in the DOM while the pane is closed, so the floor, area and device
+  // filters still look up their entities
+  private _renderFilters() {
+    const localize = this._i18n.localize;
 
-  private _renderSourcesPane(targetCount: number, count: number) {
-    return html`<ha-filter-pane
-      .narrow=${this.narrow}
-      .label=${this._sourcesLabel(count, targetCount)}
-      .path=${mdiTuneVariant}
-      .count=${targetCount}
-      .resultCount=${targetCount ? count : undefined}
-      @close-filter-pane=${this._closeSources}
-      @clear-filter=${this._clearSources}
-    >
-      <ha-sources-picker
-        .value=${this._targets}
-        .filters=${this._sourceFilters}
-        .entitySources=${this._entitySources}
-        .description=${this._i18n.localize(
-          "ui.panel.config.tools.tabs.states.no_targets"
-        )}
-        @value-changed=${this._targetsChanged}
-      ></ha-sources-picker>
-      <div
-        class=${classMap({ filters: true, expanded: !!this._expandedFilter })}
-      >
-        <ha-filter-entity-types
-          .value=${this._sourceFilters.types}
-          .expanded=${this._expandedFilter === "ha-filter-entity-types"}
-          @data-table-filter-changed=${this._typesChanged}
-          @expanded-changed=${this._filterExpanded}
-        ></ha-filter-entity-types>
-        <ha-filter-integrations
-          .value=${this._sourceFilters.integrations}
-          .expanded=${this._expandedFilter === "ha-filter-integrations"}
-          @data-table-filter-changed=${this._integrationsChanged}
-          @expanded-changed=${this._filterExpanded}
-        ></ha-filter-integrations>
-      </div>
-    </ha-filter-pane>`;
+    return html`
+      <ha-filter-floor-areas
+        type="entity"
+        .value=${this._filters["ha-filter-floor-areas"]}
+        .narrow=${this.narrow}
+        .expanded=${this._expandedFilter === "ha-filter-floor-areas"}
+        @data-table-filter-changed=${this._filterChanged}
+        @expanded-changed=${this._filterExpanded}
+      ></ha-filter-floor-areas>
+      <ha-filter-devices
+        type="entity"
+        .value=${this._filters["ha-filter-devices"]}
+        .narrow=${this.narrow}
+        .expanded=${this._expandedFilter === "ha-filter-devices"}
+        @data-table-filter-changed=${this._filterChanged}
+        @expanded-changed=${this._filterExpanded}
+      ></ha-filter-devices>
+      <ha-filter-device-classes
+        .label=${localize("ui.panel.config.entities.picker.headers.device_class")}
+        .value=${this._filters["ha-filter-device-classes"]}
+        .narrow=${this.narrow}
+        .expanded=${this._expandedFilter === "ha-filter-device-classes"}
+        @data-table-filter-changed=${this._filterChanged}
+        @expanded-changed=${this._filterExpanded}
+      ></ha-filter-device-classes>
+      <ha-filter-domains
+        .value=${this._filters["ha-filter-domains"]}
+        .narrow=${this.narrow}
+        .expanded=${this._expandedFilter === "ha-filter-domains"}
+        @data-table-filter-changed=${this._filterChanged}
+        @expanded-changed=${this._filterExpanded}
+      ></ha-filter-domains>
+      <ha-filter-integrations
+        .value=${this._filters["ha-filter-integrations"]}
+        .narrow=${this.narrow}
+        .expanded=${this._expandedFilter === "ha-filter-integrations"}
+        @data-table-filter-changed=${this._filterChanged}
+        @expanded-changed=${this._filterExpanded}
+      ></ha-filter-integrations>
+      <ha-filter-labels
+        .value=${this._filters["ha-filter-labels"]}
+        .narrow=${this.narrow}
+        .expanded=${this._expandedFilter === "ha-filter-labels"}
+        @data-table-filter-changed=${this._filterChanged}
+        @expanded-changed=${this._filterExpanded}
+      ></ha-filter-labels>
+      <ha-filter-states
+        .label=${localize("ui.panel.config.tools.tabs.states.state")}
+        .value=${this._filters["ha-filter-states"]}
+        .states=${this._stateOptions(this._states)}
+        .narrow=${this.narrow}
+        .expanded=${this._expandedFilter === "ha-filter-states"}
+        @data-table-filter-changed=${this._filterChanged}
+        @expanded-changed=${this._filterExpanded}
+      ></ha-filter-states>
+      <tools-state-filter-attribute
+        .value=${this._filters[ATTRIBUTE_FILTER]}
+        .narrow=${this.narrow}
+        .expanded=${this._expandedFilter === ATTRIBUTE_FILTER}
+        @data-table-filter-changed=${this._filterChanged}
+        @expanded-changed=${this._filterExpanded}
+      ></tools-state-filter-attribute>
+    `;
   }
 
   private _renderViewMenu() {
@@ -709,9 +600,8 @@ class HaPanelDevState extends LitElement {
       ${DISPLAYS.map(
         (display) =>
           html`<ha-dropdown-item
-            type="checkbox"
             .value=${display}
-            .checked=${this._display === display}
+            .selected=${this._display === display}
           >
             ${localize(`ui.panel.config.tools.tabs.states.show_${display}`)}
           </ha-dropdown-item>`
@@ -719,7 +609,6 @@ class HaPanelDevState extends LitElement {
     </ha-dropdown>`;
   }
 
-  // The data table's Sort by menu, as data table pages show it
   private _renderSortMenu() {
     const localize = this._i18n.localize;
     const sortColumn = this._sort.column;
@@ -767,8 +656,6 @@ class HaPanelDevState extends LitElement {
     </ha-dropdown>`;
   }
 
-  // ── Handlers ──────────────────────────────────────────────────────────
-
   private _searchChanged(ev: HASSDomTargetEvent<HaInputSearch>) {
     this._search = ev.target.value ?? "";
     this._storedSearch = this._search;
@@ -777,19 +664,6 @@ class HaPanelDevState extends LitElement {
 
   private _flushUrl() {
     this._queryParams.flush();
-  }
-
-  private _modeChanged(ev: CustomEvent<{ value?: string }>) {
-    const mode: ToolsStateFilterMode =
-      ev.detail.value === "columns" ? "columns" : "targets";
-
-    if (mode === this._mode) {
-      return;
-    }
-
-    this._mode = mode;
-    this._storedMode = mode;
-    this._writeUrl();
   }
 
   private _viewMenuSelected(ev: HaDropdownSelectEvent) {
@@ -801,7 +675,7 @@ class HaPanelDevState extends LitElement {
   }
 
   private _sortBySelected(ev: HaDropdownSelectEvent) {
-    // Keep the menu open, so pressing again flips the direction
+    // Stays open, so pressing again flips the direction
     ev.preventDefault();
 
     const column = String(ev.detail.item.value);
@@ -845,48 +719,29 @@ class HaPanelDevState extends LitElement {
     showToolsStateEntityDialog(this, { view: "set-state" });
   }
 
-  // Targets mode, as History and Activity do it
-
-  private _sourcesShown(): boolean {
-    return this._showSources ?? !this.narrow;
+  private _toggleFilters() {
+    this._showFilters = !(this._showFilters ?? !this.narrow);
   }
 
-  private _toggleSources() {
-    this._showSources = !this._sourcesShown();
+  private _closeFilters() {
+    this._showFilters = false;
   }
 
-  private _closeSources() {
-    this._showSources = false;
-  }
-
-  private _targetsChanged(ev: CustomEvent<{ value?: HassServiceTarget }>) {
-    this._targets = ev.detail.value || {};
-    this._storedTargets = this._targets;
-    this._writeUrl();
-  }
-
-  private _typesChanged(
-    ev: HASSDomEvent<HASSDomEvents["data-table-filter-changed"]>
+  private _filterChanged(
+    ev: HASSDomTargetEvent<HTMLElement> &
+      HASSDomEvent<HASSDomEvents["data-table-filter-changed"]>
   ) {
-    this._setSourceFilter("types", ev);
-  }
+    const type = ev.target.localName;
+    const filters = { ...this._filters, [type]: ev.detail.value };
 
-  private _integrationsChanged(
-    ev: HASSDomEvent<HASSDomEvents["data-table-filter-changed"]>
-  ) {
-    this._setSourceFilter("integrations", ev);
-  }
+    // A filter also sends back the value it was given once it has found its
+    // items, which isn't the user's choice
+    if (filtersQueryString(filters) !== filtersQueryString(this._filters)) {
+      this._storedFilters = filters;
+    }
 
-  private _setSourceFilter(
-    key: keyof SourceFilters,
-    ev: HASSDomEvent<HASSDomEvents["data-table-filter-changed"]>
-  ) {
-    this._sourceFilters = setSourceFilter(
-      this._sourceFilters,
-      key,
-      ev.detail.value
-    );
-    this._storedSourceFilters = this._sourceFilters;
+    this._filters = filters;
+    this._filteredItems = { ...this._filteredItems, [type]: ev.detail.items };
     this._writeUrl();
   }
 
@@ -900,42 +755,16 @@ class HaPanelDevState extends LitElement {
     }
   }
 
-  private _clearSources() {
-    this._targets = {};
-    this._sourceFilters = {};
-    this._storedTargets = this._targets;
-    this._storedSourceFilters = this._sourceFilters;
-    this._writeUrl();
-  }
-
-  // Columns mode
-
-  private _columnFiltersChanged(
-    ev: HASSDomEvent<{ filters: StateColumnFilters }>
-  ) {
-    this._columnFilters = ev.detail.filters;
-    this._storedColumnFilters = this._columnFilters;
-    this._writeUrl(true);
-  }
-
-  private _openColumnFilters() {
-    this._showColumnFilters = true;
-  }
-
-  private _closeColumnFilters() {
-    this._showColumnFilters = false;
-  }
-
-  private _clearColumnFilters() {
-    this._columnFilters = {};
-    this._storedColumnFilters = this._columnFilters;
+  private _clearFilters() {
+    this._filters = {};
+    this._filteredItems = {};
+    this._storedFilters = {};
     this._writeUrl();
   }
 
   static get styles(): CSSResultGroup {
     return [
       haStyle,
-      sourceFiltersStyles,
       css`
         :host {
           display: flex;
@@ -943,8 +772,6 @@ class HaPanelDevState extends LitElement {
           height: 100%;
           user-select: initial;
           --ha-filter-pane-width: 340px;
-          --ha-generic-picker-width: min(400px, calc(100vw - 32px));
-          --ha-generic-picker-max-width: 400px;
         }
 
         .main {
@@ -960,7 +787,6 @@ class HaPanelDevState extends LitElement {
           min-width: 0;
         }
 
-        /* The header of data table pages, as Statistics has it */
         .table-header {
           display: flex;
           align-items: center;
@@ -1029,17 +855,9 @@ class HaPanelDevState extends LitElement {
           --ha-assist-chip-trailing-space: 8px;
         }
 
-        ha-button-toggle-group {
-          flex: none;
-        }
-
         tools-state-list {
           flex: 1;
           min-height: 0;
-        }
-
-        .pane-filters {
-          padding: var(--ha-space-3) var(--ha-space-4);
         }
 
         .visually-hidden {

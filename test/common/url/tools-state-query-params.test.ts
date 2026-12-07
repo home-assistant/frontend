@@ -1,67 +1,49 @@
 import { describe, expect, it } from "vitest";
 
+import { createQueryString } from "../../../src/common/url/query-params";
 import {
   toolsStateParamsFromView,
   toolsStateQueryParamConfig,
   toolsStateViewFromUrl,
   type ToolsStateView,
 } from "../../../src/common/url/tools-state-query-params";
-import { createQueryString } from "../../../src/common/url/query-params";
-
-const emptyView: ToolsStateView = {
-  search: "",
-  mode: "targets",
-  targets: {},
-  sourceFilters: {},
-  columnFilters: {},
-};
 
 const toQueryString = (view: ToolsStateView) =>
   createQueryString(toolsStateParamsFromView(view), toolsStateQueryParamConfig);
 
 describe("tools state query params", () => {
   it("leaves defaults out of the URL", () => {
-    expect(toQueryString(emptyView)).toBe("");
+    expect(toQueryString({ search: "", filters: {} })).toBe("");
   });
 
-  it("round trips a Targets view", () => {
+  it("round trips the search, filters and open entity", () => {
     const view: ToolsStateView = {
-      ...emptyView,
       search: "kitchen",
-      targets: { area_id: ["kitchen"], label_id: ["lighting"] },
-      sourceFilters: { types: ["light"] },
+      filters: {
+        "ha-filter-floor-areas": { floors: ["ground"], areas: ["kitchen"] },
+        "ha-filter-devices": { ids: ["d1"], none: true },
+        "ha-filter-domains": ["light"],
+        "ha-filter-integrations": ["hue"],
+        "ha-filter-labels": ["lighting"],
+        "ha-filter-states": ["on"],
+        "tools-state-filter-attribute": ["color_mode:color_temp"],
+      },
       open: "light.kitchen_ceiling",
     };
 
-    expect(toolsStateViewFromUrl(toQueryString(view))).toEqual({
-      ...view,
-      columnFilters: {
-        entity: undefined,
-        state: undefined,
-        device: undefined,
-        area: undefined,
-        attribute: undefined,
-      },
-    });
+    expect(toolsStateViewFromUrl(toQueryString(view))).toMatchObject(view);
   });
 
-  it("round trips a Columns view, without the targets", () => {
-    const view: ToolsStateView = {
-      ...emptyView,
-      mode: "columns",
-      targets: { area_id: ["kitchen"] },
-      columnFilters: { entity: "light.*", attribute: "color_mode:color_temp" },
-    };
-
-    const queryString = toQueryString(view);
-
-    expect(queryString).toBe(
-      "mode=columns&entity_filter=light.*&attribute_filter=color_mode%3Acolor_temp"
-    );
-    expect(toolsStateViewFromUrl(queryString)?.targets).toEqual({});
-    expect(toolsStateViewFromUrl(queryString)?.columnFilters).toMatchObject(
-      view.columnFilters
-    );
+  it("uses the entities table's names for the filters", () => {
+    expect(
+      toQueryString({
+        search: "",
+        filters: {
+          "ha-filter-integrations": ["hue"],
+          "ha-filter-domains": ["light"],
+        },
+      })
+    ).toBe("domain=hue&entity_domain=light");
   });
 
   it("has no view for a URL without its params", () => {
