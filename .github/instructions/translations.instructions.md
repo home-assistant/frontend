@@ -18,5 +18,5 @@ Check `src/translations/en.json` and localization calls (`localize(...)`, `hass.
 
 ## Missing keys and placeholders
 
-- **Dynamic keys**: TypeScript's `LocalizeKeys` does not catch missing keys constructed with template literals or type casts (`as LocalizeKeys`). Verify that dynamically constructed keys introduced or modified in the PR exist in `src/translations/en.json`.
-- **Placeholders**: Verify that placeholder names passed to `localize(key, { ... })` match the `{placeholder}` tokens in `src/translations/en.json`, and that required placeholders are not omitted or misspelled.
+- **Dynamic keys**: TypeScript's `LocalizeKeys` does not catch missing keys constructed with template literals or type casts (`as LocalizeKeys`). For frontend-owned keys, verify that dynamically constructed keys introduced or modified in the PR exist in `src/translations/en.json`. Do not flag backend-loaded keys (such as `component.*` loaded via `loadBackendTranslation` / `frontend/get_translations`) as missing when their backend translation source is outside this repository.
+- **Placeholders**: For keys defined in `src/translations/en.json`, verify that placeholder names passed to `localize(key, { ... })` match the `{placeholder}` tokens and that required placeholders are not omitted or misspelled. Account for shared placeholders in `NAME_PLACEHOLDERS` (`src/common/translations/name-placeholders.ts`), which `computeLocalize` merges into every call automatically.
