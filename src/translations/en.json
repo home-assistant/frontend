@@ -10646,7 +10646,8 @@
           "status_not_set_up": "Not set up",
           "status_on_count": "On · {count} {count, plural,\n  one {entity}\n  other {entities}\n} · local, on your network",
           "entities_hint": "To see what each platform shares, use the Shared with column in the Entities table.",
-          "manual_setup": "You can also set this up yourself without Home Assistant Cloud. See the documentation."
+          "manual_setup": "You can also set this up yourself without Home Assistant Cloud. See the {documentation}.",
+          "documentation": "documentation"
         },
         "apple_home": {
           "title": "Apple Home",

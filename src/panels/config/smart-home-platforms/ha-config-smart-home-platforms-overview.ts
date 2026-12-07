@@ -61,8 +61,9 @@ class HaConfigSmartHomePlatformsOverview extends SubscribeMixin(LitElement) {
             0
           ) + homekit.accessories.length
         : 0;
-      const cloudDescription = (enabled: boolean | undefined) =>
-        cloudStatus?.logged_in
+      // Enabled defaults to true, also before the account is linked
+      const cloudDescription = (registered: boolean, enabled: boolean) =>
+        registered
           ? localize(`${base}.${enabled ? "status_on" : "status_off"}`)
           : localize(`${base}.status_not_set_up`);
       return [
@@ -79,17 +80,23 @@ class HaConfigSmartHomePlatformsOverview extends SubscribeMixin(LitElement) {
         {
           path: "/config/smart-home-platforms/alexa",
           name: localize(`${base}.alexa`),
-          description: cloudDescription(
-            cloudStatus?.logged_in ? cloudStatus.prefs.alexa_enabled : false
-          ),
+          description: cloudStatus?.logged_in
+            ? cloudDescription(
+                cloudStatus.alexa_registered,
+                cloudStatus.prefs.alexa_enabled
+              )
+            : localize(`${base}.status_not_set_up`),
           assistant: "cloud.alexa",
         },
         {
           path: "/config/smart-home-platforms/google",
           name: localize(`${base}.google`),
-          description: cloudDescription(
-            cloudStatus?.logged_in ? cloudStatus.prefs.google_enabled : false
-          ),
+          description: cloudStatus?.logged_in
+            ? cloudDescription(
+                cloudStatus.google_registered,
+                cloudStatus.prefs.google_enabled
+              )
+            : localize(`${base}.status_not_set_up`),
           assistant: "cloud.google_assistant",
         },
       ];
