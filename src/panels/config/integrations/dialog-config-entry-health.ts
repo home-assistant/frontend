@@ -88,6 +88,8 @@ class DialogConfigEntryHealth extends DialogMixin<ConfigEntryHealthDialogParams>
   @consume({ context: apiContext, subscribe: true })
   private _api!: ContextType<typeof apiContext>;
 
+  // State, so dates follow a change of the time zone.
+  @state()
   @consume({ context: configContext, subscribe: true })
   private _config!: ContextType<typeof configContext>;
 
@@ -158,7 +160,9 @@ class DialogConfigEntryHealth extends DialogMixin<ConfigEntryHealthDialogParams>
       return;
     }
     const domain = this.params!.entry.domain;
-    this._i18n.loadBackendTranslation("system_health", domain);
+    // The whole category, like the System information dialog, so the labels
+    // are loaded again when the language changes.
+    this._i18n.loadBackendTranslation("system_health");
     this._systemHealthUnsub = subscribeSystemHealthInfo(
       this._connection,
       (info: SystemHealthInfo | undefined) => {
@@ -446,7 +450,8 @@ class DialogConfigEntryHealth extends DialogMixin<ConfigEntryHealthDialogParams>
     return [
       haStyleDialog,
       css`
-        ha-spinner {
+        /* Only the spinner shown while the dialog loads. */
+        ha-dialog > ha-spinner {
           display: block;
           margin: var(--ha-space-6) auto;
         }
@@ -485,16 +490,15 @@ class DialogConfigEntryHealth extends DialogMixin<ConfigEntryHealthDialogParams>
         }
         .system-health {
           display: grid;
-          grid-template-columns: auto 1fr;
+          /* Labels take at most half the row, so long ones wrap on phones. */
+          grid-template-columns: fit-content(50%) minmax(0, 1fr);
           gap: var(--ha-space-1) var(--ha-space-4);
           margin: 0;
         }
+        .system-health dt,
         .system-health dd {
           margin: 0;
           overflow-wrap: anywhere;
-        }
-        .system-health ha-spinner {
-          margin: 0;
         }
         .system-health .error {
           color: var(--error-color);
