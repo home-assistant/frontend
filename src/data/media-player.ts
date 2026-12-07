@@ -171,8 +171,10 @@ export const MediaClassBrowserSettings: Record<
 export const getMediaClassBrowserSetting = (
   mediaClass?: string | null
 ): MediaClassBrowserSetting =>
-  (mediaClass && MediaClassBrowserSettings[mediaClass]) ||
-  MediaClassBrowserSettings.directory;
+  mediaClass &&
+  Object.prototype.hasOwnProperty.call(MediaClassBrowserSettings, mediaClass)
+    ? MediaClassBrowserSettings[mediaClass]
+    : MediaClassBrowserSettings.directory;
 
 /** The icon of a media item, a directory uses the class of its children. */
 export const getMediaItemIcon = (item: {
