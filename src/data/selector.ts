@@ -706,7 +706,7 @@ export interface UiStateContentSelector {
 }
 
 export interface UiTimeFormatSelector {
-  ui_time_format: {} | null;
+  ui_time_format: { date_only?: boolean } | null;
 }
 
 // Maps a context key to the name of another field or blueprint input

@@ -57,7 +57,7 @@ export const displayedElementsSchema = {
   },
 } as const satisfies HaFormSchema;
 
-export const tileContentSchema = (showTimeFormat: boolean) =>
+export const tileContentSchema = (showTimeFormat: boolean, dateOnly = false) =>
   ({
     name: "content",
     flatten: true,
@@ -113,14 +113,14 @@ export const tileContentSchema = (showTimeFormat: boolean) =>
         name: "time_format",
         visible: showTimeFormat,
         selector: {
-          ui_time_format: {},
+          ui_time_format: { date_only: dateOnly },
         },
       },
       contentLayoutSchema,
     ],
   }) as const satisfies HaFormSchema;
 
-export const badgeContentSchema = (showTimeFormat: boolean) =>
+export const badgeContentSchema = (showTimeFormat: boolean, dateOnly = false) =>
   ({
     name: "content",
     type: "expandable",
@@ -170,7 +170,7 @@ export const badgeContentSchema = (showTimeFormat: boolean) =>
         name: "time_format",
         visible: showTimeFormat,
         selector: {
-          ui_time_format: {},
+          ui_time_format: { date_only: dateOnly },
         },
       },
     ],
