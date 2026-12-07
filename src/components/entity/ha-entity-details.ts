@@ -341,12 +341,15 @@ export class HaEntityDetails extends LitElement {
 
     await copyToClipboard(this._copyText(item, stateObj, isAttribute));
 
-    this._copiedKey = itemId;
-    window.clearTimeout(this._copyFeedbackTimeout);
-    this._copyFeedbackTimeout = window.setTimeout(() => {
-      this._copiedKey = undefined;
-      this._copyFeedbackTimeout = undefined;
-    }, COPY_FEEDBACK_DURATION);
+    // The details can switch to another entity while the clipboard is written
+    if (this._stateObj?.entity_id === stateObj.entity_id) {
+      this._copiedKey = itemId;
+      window.clearTimeout(this._copyFeedbackTimeout);
+      this._copyFeedbackTimeout = window.setTimeout(() => {
+        this._copiedKey = undefined;
+        this._copyFeedbackTimeout = undefined;
+      }, COPY_FEEDBACK_DURATION);
+    }
 
     showToast(this, {
       message: this._i18n.localize("ui.common.copied_clipboard"),
