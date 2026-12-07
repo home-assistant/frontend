@@ -106,7 +106,7 @@ export class HaFilterStates extends LitElement {
           ? html`
               <div class="content" ${ref(this._content)}>
                 ${
-                  this.states.length > FILTER_SEARCH_MIN_OPTIONS
+                  this._filter || this.states.length > FILTER_SEARCH_MIN_OPTIONS
                     ? html`<ha-input-search
                         appearance="outlined"
                         .value=${this._filter}

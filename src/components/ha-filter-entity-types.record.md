@@ -58,7 +58,7 @@ A filter for the filter pane, built on `LitElement`. It lists entity domains and
 - `state.1` Collapsed: only the header shows. Expanded: the filter fills the rest of the pane and the list scrolls in its own container.
 - `state.2` The badge and the clear button only show when something is selected.
 - `state.3` A domain row is indeterminate when some, but not all, of its device classes are selected.
-- `state.4` `[open]` The search only shows with more domains than `FILTER_SEARCH_MIN_OPTIONS`.
+- `state.4` `[open]` The search only shows with more domains than `FILTER_SEARCH_MIN_OPTIONS`, or while it has text.
 
 **Behaviour** `[review]`
 

@@ -114,6 +114,7 @@ export class HaFilterIntegrations extends LitElement {
               ${
                 manifests
                   ? html`${
+                        this._filter ||
                         this._listedCount(manifests) > FILTER_SEARCH_MIN_OPTIONS
                           ? html`<ha-input-search
                               appearance="outlined"

@@ -54,7 +54,7 @@ A filter for the filter pane, built on `LitElement`. Shows the options the calle
 - `state.1` Collapsed: only the header shows. Expanded: the filter fills the rest of the pane and the list scrolls in its own container.
 - `state.2` The badge and the clear button only show when something is selected.
 - `state.3` Renders nothing until it has options.
-- `state.4` `[open]` With more options than `FILTER_SEARCH_MIN_OPTIONS`, a search box shows above the options.
+- `state.4` `[open]` With more options than `FILTER_SEARCH_MIN_OPTIONS`, or while the search has text, a search box shows above the options.
 
 **Behaviour** `[review]`
 

@@ -189,6 +189,7 @@ export class HaFilterDevices extends LitElement {
         this._panel.showContent
           ? html`<div class="content" ${ref(this._content)}>
               ${
+                this._filter ||
                 Object.keys(this._devicesReg).length > FILTER_SEARCH_MIN_OPTIONS
                   ? html`<ha-input-search
                       appearance="outlined"

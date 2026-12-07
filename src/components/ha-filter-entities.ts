@@ -132,6 +132,7 @@ export class HaFilterEntities extends LitElement {
           ? html`
               <div class="content" ${ref(this._content)}>
                 ${
+                  this._filter ||
                   Object.keys(this._states).length > FILTER_SEARCH_MIN_OPTIONS
                     ? html`<ha-input-search
                         appearance="outlined"

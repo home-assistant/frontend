@@ -116,6 +116,7 @@ export class HaFilterLabels extends LitElement {
         this._panel.showContent
           ? html`<div class="content" ${ref(this._content)}>
               ${
+                this._filter ||
                 (this._labels?.length ?? 0) > FILTER_SEARCH_MIN_OPTIONS
                   ? html`<ha-input-search
                       appearance="outlined"

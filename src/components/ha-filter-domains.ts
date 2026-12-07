@@ -81,6 +81,7 @@ export class HaFilterDomains extends LitElement {
         this._panel.showContent
           ? html`<div class="content" ${ref(this._content)}>
               ${
+                this._filter ||
                 this._domainCount(this._states) > FILTER_SEARCH_MIN_OPTIONS
                   ? html`<ha-input-search
                       appearance="outlined"
