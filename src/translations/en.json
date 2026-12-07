@@ -2471,7 +2471,7 @@
             "stream_orientation_7": "Rotate right and flip",
             "stream_orientation_8": "Rotate right"
           },
-          "voice_assistants": "[%key:ui::panel::config::dashboard::voice_assistants::main%]",
+          "voice_assistants": "Shared with",
           "no_aliases": "Configure aliases and expose settings for voice assistants"
         }
       },
@@ -2529,7 +2529,14 @@
         "ask_pin": "Ask for PIN",
         "manual_config": "Managed in configuration.yaml",
         "unsupported": "Unsupported",
-        "view_entity": "More info about entity"
+        "view_entity": "More info about entity",
+        "apple_home": {
+          "not_shared": "Not shared",
+          "bridge": "On a bridge. Open bridge page",
+          "bridge_show_as": "On a bridge, shown differently. Change in Apple Home",
+          "accessory": "Accessory. Options on the accessory page",
+          "waiting": "Waiting for room on a bridge. Open Apple Home"
+        }
       },
       "restart": {
         "heading": "Restart Home Assistant",
@@ -3171,7 +3178,7 @@
             "area": "Area",
             "floor": "Floor",
             "category": "Category",
-            "assistants": "Assistants",
+            "assistants": "Shared with",
             "editable": "Editable",
             "modified_at": "Modified",
             "created_at": "Created",
@@ -3297,6 +3304,10 @@
           "lorawan": {
             "main": "LoRaWAN",
             "secondary": "Long-range wireless devices and connections"
+          },
+          "smart_home_platforms": {
+            "main": "Smart home platforms",
+            "secondary": "Other smart home platforms"
           }
         },
         "common": {
@@ -5840,7 +5851,8 @@
               "and_more": "And more",
               "try_one_month": "Try 1 month for free",
               "sign_in": "Sign in"
-            }
+            },
+            "moved_platforms": "Amazon Alexa and Google Assistant moved to {link}."
           },
           "debug": {
             "header": "Debug assistant",
@@ -10619,6 +10631,380 @@
             "integration_not_configured": "Set up the device integration to add this device to Home Assistant.",
             "unsupported_model": "This device model is not supported by a configured integration."
           }
+        },
+        "smart_home_platforms": {
+          "apple_home": "Apple Home",
+          "alexa": "Amazon Alexa",
+          "google": "Google Assistant",
+          "status_on": "On",
+          "status_off": "Off",
+          "status_not_set_up": "Not set up",
+          "status_on_count": "On · {count} {count, plural,\n  one {entity}\n  other {entities}\n} · local, on your network",
+          "entities_hint": "To see what each platform shares, use the Shared with column in the Entities table.",
+          "manual_setup": "You can also set this up yourself without Home Assistant Cloud. See the documentation."
+        },
+        "apple_home": {
+          "title": "Apple Home",
+          "not_set_up": "Not set up",
+          "intro": "Share devices from Home Assistant with the Apple Home app and Siri. Works locally on your network.",
+          "set_up": "Set up Apple Home",
+          "status": "{bridges} {bridges, plural,\n  one {bridge}\n  other {bridges}\n} and {accessories} {accessories, plural,\n  one {accessory}\n  other {accessories}\n}",
+          "waiting": "{count} {count, plural,\n  one {entity is}\n  other {entities are}\n} waiting for a new bridge.",
+          "bridges": {
+            "title": "Bridges",
+            "description_auto": "Everything else reaches the Apple Home app through a bridge. Home Assistant adds one when it is full.",
+            "description_manual": "Everything else reaches the Apple Home app through your bridges. You choose what each one shares.",
+            "main": "Main bridge",
+            "fill": "{count} of {capacity}",
+            "full": "Full",
+            "everything_else": "Everything not on another bridge",
+            "all_of": "All {types}",
+            "except": "{shares}, except {names}",
+            "add": "Add bridge",
+            "add_title": "Add bridge",
+            "add_text": "Add a bridge when you want to split up a large home, or keep a group of devices on a separate pairing.",
+            "add_empty": "Start empty",
+            "add_empty_text": "Shares nothing until you pick types, places or entities for it.",
+            "add_default": "Share the default types",
+            "add_default_text": "Shares lights, switches, climate and the other default types that no other bridge picks.",
+            "name": "Name",
+            "manage_title": "Manage bridges yourself?",
+            "manage_text": "Home Assistant stops adding bridges when one is full, and you choose what each bridge shares. You can let Home Assistant manage them again later, but things may then move and lose their rooms, scenes and automations in the Apple Home app.",
+            "let_ha_manage": "Let Home Assistant manage them",
+            "let_ha_manage_title": "Let Home Assistant manage bridges?",
+            "let_ha_manage_text": "Home Assistant packs everything onto as few bridges as it needs, and the rules from your main bridge apply to everything.",
+            "switch": "Let Home Assistant manage",
+            "let_ha_manage_moved": "{count} paired {count, plural,\n  one {entity moves}\n  other {entities move}\n} to another bridge. The Apple Home app sees {count, plural,\n  one {it}\n  other {them}\n} as new, so {count, plural,\n  one {its}\n  other {their}\n} rooms, scenes and automations are lost.",
+            "let_ha_manage_removed": "{count, plural,\n  one {This bridge is}\n  other {These bridges are}\n} removed: {bridges}.",
+            "let_ha_manage_exceptions": "Everything your other bridges share stays shared: {count} {count, plural,\n  one {entity is}\n  other {entities are}\n} added under Always share. New entities only follow the main bridge's rules.",
+            "let_ha_manage_nothing": "Nothing moves. The rules from your main bridge apply to everything, and Home Assistant adds a bridge when one is full.",
+            "let_ha_manage_added": "{count} more {count, plural,\n  one {entity is}\n  other {entities are}\n} shared, because the main bridge's rules include {count, plural,\n  one {it}\n  other {them}\n}.",
+            "manage_confirm": "Manage myself"
+          },
+          "bridge": {
+            "status": "{status} · {count} of {capacity} accessories",
+            "position": "Bridge {index} of {count} · Port {port}",
+            "no_longer_matching": "{count} paired {count, plural,\n  one {entity no longer matches}\n  other {entities no longer match}\n} what this bridge shares",
+            "open_repairs": "Open repairs",
+            "full": "This bridge is full. {count} more {count, plural,\n  one {entity matches}\n  other {entities match}\n} what it shares. Add a bridge or share less."
+          },
+          "accessory": {
+            "kind_camera": "Camera",
+            "kind_lock": "Lock",
+            "kind_tv": "TV",
+            "kind_remote": "Remote"
+          },
+          "pairing": {
+            "paired": "Paired with the Apple Home app",
+            "not_paired": "Not paired yet",
+            "paired_short": "Paired",
+            "not_paired_short": "Not paired",
+            "paused": "Paused",
+            "starting": "Starting…",
+            "instructions": "Open the Apple Home app, tap Add accessory and scan this code. You can also enter the code by hand.",
+            "qr_alt": "Pairing QR code",
+            "pair_bridge": "Pair {bridge}"
+          },
+          "accessories": {
+            "title": "Accessories",
+            "description": "TVs, cameras, locks and remotes are paired on their own, as Apple Home needs this for them to work well. New ones show up under Suggested.",
+            "empty": "No accessories yet.",
+            "suggested": "Suggested",
+            "why_camera": "As an accessory, the Apple Home app shows live video and motion alerts.",
+            "why_lock": "As an accessory, you can lock and unlock it from the Apple Home app.",
+            "why_tv": "As an accessory, the Apple Home app gets a remote and inputs.",
+            "why_on_bridge": "Gets a remote and inputs as an accessory. Add it again in the Apple Home app.",
+            "add": "Add"
+          },
+          "shared": {
+            "title": "Shared through {bridge}",
+            "count": "{count} {count, plural,\n  one {entity}\n  other {entities}\n}",
+            "none": "Nothing is shared through this bridge yet.",
+            "show_all": "Show all {count} entities",
+            "unsupported": "{count} {count, plural,\n  one {entity}\n  other {entities}\n} can't be shared, Apple Home has no matching accessory.",
+            "unsupported_show": "Show",
+            "unsupported_title": "Can't be shared with Apple Home"
+          },
+          "share": {
+            "title": "What to share",
+            "types": "Types",
+            "where": "Where",
+            "exceptions": "Exceptions",
+            "show_as": "Show as",
+            "reset": "Reset to defaults",
+            "types_default": "Default types · {count} of {total}",
+            "types_default_short": "Default types",
+            "types_all": "All types",
+            "types_none": "No types",
+            "types_custom": "Custom · {count} of {total}",
+            "where_all": "Whole home",
+            "where_all_text": "Share from every floor and area, also new ones.",
+            "where_some": "Only some places",
+            "where_some_text": "Pick floors, areas or labels.",
+            "where_none": "No places picked",
+            "where_from": "Share from",
+            "floors_areas": "Floors and areas",
+            "floors_areas_text": "Pick a floor to include all its areas, also new ones.",
+            "labels": "Labels",
+            "labels_text": "Share everything with a label, wherever it is.",
+            "no_labels": "No labels yet.",
+            "exceptions_none": "None",
+            "exceptions_always": "{count} always shared: {names}",
+            "exceptions_never": "{count} never shared: {names}",
+            "always_title": "Always share",
+            "always_text": "Shared even when its type or place is off.",
+            "never_title": "Never share",
+            "never_text": "Not shared, even when its type and place match.",
+            "exception_placeholder": "Search, or type a pattern",
+            "exception_helper": "A pattern like light.garden_* matches every entity ID that fits, also new ones.",
+            "pattern_count": "Pattern · {count} {count, plural,\n  one {entity}\n  other {entities}\n} now",
+            "exceptions_tip": "You can also turn sharing on or off in an entity's settings, under Shared with.",
+            "show_as_none": "Nothing changed",
+            "show_as_changed": "{count} changed: {names}",
+            "show_as_changed_title": "Changed",
+            "show_as_description": "How these show in the Apple Home app, when it differs from the default.",
+            "show_as_row": "{shown} · default {domain}",
+            "show_as_empty": "Everything shows as its own type.",
+            "reset_exceptions_title": "Reset exceptions?",
+            "reset_exceptions_text": "Removes all {count} {count, plural,\n  one {exception}\n  other {exceptions}\n}. Entities are then shared only by their type and place."
+          },
+          "affected": {
+            "title": "{count} paired {count, plural,\n  one {entity}\n  other {entities}\n} no longer match",
+            "description": "These are already in the Apple Home app. Keep them shared, or remove them from Apple Home? Removing them also removes them from rooms, scenes and automations there.",
+            "no_move": "Home Assistant does not move them to another bridge, since the Apple Home app would see them as new devices.",
+            "keep": "Keep them shared",
+            "remove": "Remove from Apple Home"
+          },
+          "settings": {
+            "title": "Settings",
+            "main": "Main bridge",
+            "main_text": "The main bridge takes everything that no other bridge picks.",
+            "main_is": "This bridge takes everything that no other bridge picks.",
+            "make_main": "Make main bridge",
+            "pairing": "Pairing",
+            "pairing_paired": "Paired with the Apple Home app. Unpair removes it from the Apple Home app and shows a new code here to add it again.",
+            "unpair": "Unpair",
+            "unpair_confirm": "Removes it from the Apple Home app and shows a new code to add it again. Its rooms, scenes and automations there are lost.",
+            "name": "Name",
+            "rename": "Rename",
+            "network": "Network",
+            "network_text": "Port {port}, IP address and interfaces",
+            "delete_bridge": "Delete bridge",
+            "delete_bridge_text": "Removes this bridge and its accessories from Apple Home.",
+            "delete_accessory": "Delete accessory",
+            "delete_accessory_text": "Removes accessory from Apple Home.",
+            "title_bridge": "{bridge} settings",
+            "make_main_title": "Make {bridge} the main bridge?",
+            "make_main_text": "Turning on sharing in an entity's settings then adds it to {bridge}, and {bridge} takes everything that no other bridge picks. If Home Assistant manages your bridges later, the rules of {bridge} apply to everything. Nothing that is already paired moves."
+          },
+          "network": {
+            "description": "Change these only when the Apple Home app can't find Home Assistant, for example to put a bridge on its own VLAN.",
+            "port": "Port",
+            "port_helper": "Each bridge and accessory needs a port of its own.",
+            "ip_address": "Listen on IP address",
+            "ip_address_helper": "Leave empty to listen on all addresses",
+            "advertise_ip": "Advertised IP addresses",
+            "advertise_ip_item": "IP address",
+            "advertise_ip_helper": "The addresses the Apple Home app connects to. Leave empty to use the addresses Home Assistant finds.",
+            "advertise_ip_add": "Add IP address"
+          },
+          "triggers": {
+            "title": "Buttons and doorbells",
+            "count": "{count} {count, plural,\n  one {button or doorbell}\n  other {buttons and doorbells}\n}",
+            "description": "Each device becomes a programmable switch in the Apple Home app, so its button presses and doorbell rings can run Apple Home scenes and automations.",
+            "empty": "No buttons or doorbells yet."
+          },
+          "options": {
+            "video_stream": "Video stream",
+            "video_stream_text": "Stream source, resolution and frame rate",
+            "fields": {
+              "name": "Name in Apple Home",
+              "linked_battery_sensor": "Battery",
+              "linked_battery_charging_sensor": "Battery charging",
+              "low_battery_threshold": "Low battery warning",
+              "code": "Code",
+              "linked_doorbell_sensor": "Doorbell",
+              "linked_motion_sensor": "Motion",
+              "camera_mode": "Recording",
+              "type": "Show as",
+              "feature_list": "Controls",
+              "support_audio": "Stream audio",
+              "video_codec": "Video codec",
+              "audio_codec": "Audio codec",
+              "stream_source": "Stream source",
+              "stream_address": "Stream address",
+              "max_width": "Maximum width",
+              "max_height": "Maximum height",
+              "max_fps": "Maximum frame rate",
+              "stream_count": "Simultaneous streams",
+              "video_profile_names": "Video profiles",
+              "video_map": "Video map",
+              "audio_map": "Audio map",
+              "video_packet_size": "Video packet size",
+              "audio_packet_size": "Audio packet size",
+              "linked_valve_duration": "Duration",
+              "linked_valve_end_time": "End time",
+              "linked_humidity_sensor": "Humidity",
+              "linked_pm25_sensor": "PM2.5",
+              "linked_temperature_sensor": "Temperature",
+              "linked_filter_change_indication_binary_sensor": "Filter needs changing",
+              "linked_filter_life_level_sensor": "Filter life",
+              "linked_obstruction_sensor": "Obstruction",
+              "co_threshold": "Carbon monoxide alarm above",
+              "co2_threshold": "Carbon dioxide alarm above",
+              "copy_video": "Copy video stream",
+              "secure_video": "Record with HomeKit Secure Video"
+            },
+            "linked": "Linked sensors",
+            "card_title": "Options",
+            "descriptions": {
+              "name": "The name the Apple Home app uses",
+              "copy_video": "Send the camera stream as is. Saves CPU, works when the camera uses H.264.",
+              "support_audio": "Send camera audio to the Apple Home app.",
+              "secure_video": "Records when the linked motion sensor detects something. Choose when to record in the Apple Home app. Needs a home hub.",
+              "secure_video_needs_motion": "Needs a motion sensor, linked under Settings.",
+              "code": "Used to lock and unlock it from the Apple Home app. Leave empty to use the default code from the entity settings.",
+              "type": "How it shows in the Apple Home app",
+              "feature_list": "Which controls the Apple Home app shows",
+              "linked_battery_sensor": "Low battery shows on it in the Apple Home app",
+              "linked_battery_charging_sensor": "Shows in the Apple Home app when it is charging",
+              "low_battery_threshold": "Shows low battery in the Apple Home app below this level",
+              "linked_doorbell_sensor": "Rings in the Apple Home app and shows the camera",
+              "linked_motion_sensor": "Motion alerts in the Apple Home app with a snapshot",
+              "linked_valve_duration": "How long it runs, set from the Apple Home app",
+              "linked_valve_end_time": "When it stops, shown in the Apple Home app",
+              "linked_humidity_sensor": "Shows the humidity on it in the Apple Home app",
+              "linked_pm25_sensor": "Shows the air quality, and makes a fan an air purifier",
+              "linked_temperature_sensor": "Shows the temperature on it in the Apple Home app",
+              "linked_filter_change_indication_binary_sensor": "Shows when the filter needs changing",
+              "linked_filter_life_level_sensor": "Shows how much life the filter has left",
+              "linked_obstruction_sensor": "Shows when something blocks it",
+              "co_threshold": "Alarm in the Apple Home app above this level",
+              "co2_threshold": "Alarm in the Apple Home app above this level",
+              "video_codec": "Copy sends the stream as is, the others re-encode it",
+              "stream_source": "Leave empty to use the camera's own stream"
+            }
+          },
+          "types": {
+            "groups": {
+              "devices": "Devices",
+              "sensors": "Sensors",
+              "security": "Security",
+              "automations": "Scenes and automations"
+            },
+            "description": "New entities of the types that are on are shared automatically.",
+            "no_entities": "No entities yet · turn on to share new ones when you add them",
+            "unsupported": "{count} can't be shared, Apple Home has no matching accessory",
+            "changed": "changed from default",
+            "alarm_note": "off by default, because it can disarm your home",
+            "tip": "TVs, cameras, locks and remotes are always paired on their own, so they show up under Accessories instead. To share or skip a single entity, use Exceptions.",
+            "lights": {
+              "name": "Lights",
+              "count": "{count} {count, plural,\n  one {light}\n  other {lights}\n}"
+            },
+            "switches": {
+              "name": "Switches",
+              "count": "{count} {count, plural,\n  one {switch}\n  other {switches}\n}"
+            },
+            "covers": {
+              "name": "Covers",
+              "count": "{count} {count, plural,\n  one {cover}\n  other {covers}\n}"
+            },
+            "climate": {
+              "name": "Climate",
+              "count": "{count} {count, plural,\n  one {climate device}\n  other {climate devices}\n}"
+            },
+            "fans": {
+              "name": "Fans",
+              "count": "{count} {count, plural,\n  one {fan}\n  other {fans}\n}"
+            },
+            "humidifiers": {
+              "name": "Humidifiers",
+              "count": "{count} {count, plural,\n  one {humidifier}\n  other {humidifiers}\n}"
+            },
+            "water_heaters": {
+              "name": "Water heaters",
+              "count": "{count} {count, plural,\n  one {water heater}\n  other {water heaters}\n}"
+            },
+            "media_players": {
+              "name": "Media players",
+              "count": "{count} {count, plural,\n  one {media player}\n  other {media players}\n}"
+            },
+            "vacuums": {
+              "name": "Vacuums",
+              "count": "{count} {count, plural,\n  one {vacuum}\n  other {vacuums}\n}"
+            },
+            "lawn_mowers": {
+              "name": "Lawn mowers",
+              "count": "{count} {count, plural,\n  one {lawn mower}\n  other {lawn mowers}\n}"
+            },
+            "valves": {
+              "name": "Valves",
+              "count": "{count} {count, plural,\n  one {valve}\n  other {valves}\n}"
+            },
+            "door_window_motion": {
+              "name": "Door, window and motion sensors",
+              "count": "{count} {count, plural,\n  one {door, window or motion sensor}\n  other {door, window and motion sensors}\n}"
+            },
+            "temperature_air_quality": {
+              "name": "Temperature and air quality sensors",
+              "count": "{count} {count, plural,\n  one {temperature or air quality sensor}\n  other {temperature and air quality sensors}\n}"
+            },
+            "other_sensors": {
+              "name": "Other sensors",
+              "count": "{count} {count, plural,\n  one {other sensor}\n  other {other sensors}\n}"
+            },
+            "people": {
+              "name": "People",
+              "count": "{count} {count, plural,\n  one {person}\n  other {people}\n}"
+            },
+            "alarm_panels": {
+              "name": "Alarm panels",
+              "count": "{count} {count, plural,\n  one {alarm panel}\n  other {alarm panels}\n}"
+            },
+            "scenes": {
+              "name": "Scenes",
+              "count": "{count} {count, plural,\n  one {scene}\n  other {scenes}\n}"
+            },
+            "scripts": {
+              "name": "Scripts",
+              "count": "{count} {count, plural,\n  one {script}\n  other {scripts}\n}"
+            },
+            "automations": {
+              "name": "Automations",
+              "count": "{count} {count, plural,\n  one {automation}\n  other {automations}\n}"
+            },
+            "buttons": {
+              "name": "Buttons",
+              "count": "{count} {count, plural,\n  one {button}\n  other {buttons}\n}"
+            },
+            "selects": {
+              "name": "Selects",
+              "count": "{count} {count, plural,\n  one {select}\n  other {selects}\n}"
+            }
+          },
+          "onboarding": {
+            "choose_title": "Set up Apple Home",
+            "choose_text": "Share devices from Home Assistant with the Apple Home app and Siri. You can change everything later.",
+            "recommended": "Recommended",
+            "recommended_text": "Shares lights, switches, climate and the other default types. TVs, cameras and locks are paired on their own.",
+            "empty": "Start empty",
+            "empty_text": "Shares nothing yet. Pick types, places or entities later.",
+            "creating_title": "Setting up Apple Home",
+            "bridge_title": "Pair the bridge",
+            "bridge_text": "Scan this code with the Apple Home app to add the bridge.",
+            "accessory_title": "Pair an accessory",
+            "accessory_count": "Accessory {index} of {count}",
+            "accessory_text": "Apple Home needs {name} as its own accessory to work well. Scan this code with the Apple Home app.",
+            "skip": "Skip for now",
+            "done_title": "Apple Home is set up",
+            "done_text": "New entities of the shared types are added by themselves.",
+            "done_empty": "Nothing is shared yet. Pick types, places or entities on the Apple Home page.",
+            "open": "Open Apple Home"
+          },
+          "unsaved_title": "Leave without saving?",
+          "unsaved_text": "Your changes are not saved yet.",
+          "more": "{count} more"
         }
       },
       "lovelace": {
