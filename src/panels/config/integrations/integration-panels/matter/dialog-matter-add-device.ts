@@ -354,6 +354,28 @@ class DialogMatterAddDevice extends LitElement {
         );
       }
 
+      // Before the renames below, while the entity still has this ID.
+      if (this._mainEntity) {
+        const origClass =
+          this._mainEntity.device_class ??
+          this._mainEntity.original_device_class ??
+          undefined;
+        if (deviceClass !== origClass) {
+          await updateEntityRegistryEntry(
+            this.hass.callWS,
+            this._mainEntity.entity_id,
+            { device_class: deviceClass || null }
+          ).catch((err: Error) =>
+            showAlertDialog(this, {
+              text: this.hass.localize(
+                "ui.panel.config.integrations.config_flow.error_saving_entity",
+                { error: err.message }
+              ),
+            })
+          );
+        }
+      }
+
       // Earlier nodes' entities keep their IDs, which automations may use.
       if (nameChanged && name) {
         const entityIds = this._entityIdsAddedTo(device);
@@ -378,27 +400,6 @@ class DialogMatterAddDevice extends LitElement {
                   })
                 )
               )
-          );
-        }
-      }
-
-      if (this._mainEntity) {
-        const origClass =
-          this._mainEntity.device_class ??
-          this._mainEntity.original_device_class ??
-          undefined;
-        if (deviceClass !== origClass) {
-          await updateEntityRegistryEntry(
-            this.hass.callWS,
-            this._mainEntity.entity_id,
-            { device_class: deviceClass || null }
-          ).catch((err: Error) =>
-            showAlertDialog(this, {
-              text: this.hass.localize(
-                "ui.panel.config.integrations.config_flow.error_saving_entity",
-                { error: err.message }
-              ),
-            })
           );
         }
       }
