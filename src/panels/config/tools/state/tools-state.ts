@@ -592,7 +592,8 @@ class HaPanelDevState extends LitElement {
     return html`<ha-dropdown @wa-select=${this._viewMenuSelected}>
       <ha-assist-chip
         slot="trigger"
-        .label=${localize("ui.panel.config.tools.tabs.states.view")}
+        .label=${localize(`ui.panel.config.tools.tabs.states.show_${this._display}`)}
+        .title=${localize("ui.panel.config.tools.tabs.states.view")}
       >
         <ha-svg-icon slot="icon" .path=${mdiEyeOutline}></ha-svg-icon>
         <ha-svg-icon slot="trailing-icon" .path=${mdiMenuDown}></ha-svg-icon>
