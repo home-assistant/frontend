@@ -1,7 +1,7 @@
 import { mdiCheck, mdiContentCopy } from "@mdi/js";
 import type { ContextType } from "@lit/context";
 import type { HassEntityState } from "home-assistant-js-websocket";
-import type { CSSResultGroup, TemplateResult } from "lit";
+import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
@@ -107,6 +107,16 @@ export class HaEntityDetails extends LitElement {
 
   public disconnectedCallback(): void {
     super.disconnectedCallback();
+    this._clearCopyFeedback();
+  }
+
+  protected willUpdate(changedProps: PropertyValues): void {
+    if (changedProps.has("entityId")) {
+      this._clearCopyFeedback();
+    }
+  }
+
+  private _clearCopyFeedback() {
     window.clearTimeout(this._copyFeedbackTimeout);
     this._copyFeedbackTimeout = undefined;
     this._copiedKey = undefined;
