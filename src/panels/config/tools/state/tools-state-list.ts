@@ -177,6 +177,7 @@ export class ToolsStateList extends LitElement {
         title: "",
         label: localize("ui.panel.config.tools.tabs.states.set_state"),
         type: "icon-button",
+        showNarrow: true,
         lastFixed: true,
         template: (row) =>
           html`<ha-icon-button
@@ -190,6 +191,7 @@ export class ToolsStateList extends LitElement {
         title: "",
         label: localize("ui.panel.config.tools.tabs.states.more_info"),
         type: "icon-button",
+        showNarrow: true,
         lastFixed: true,
         template: (row) =>
           html`<ha-icon-button
