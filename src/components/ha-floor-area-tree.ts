@@ -58,11 +58,19 @@ export class HaFloorAreaTree extends LitElement {
   /** Accessible name of the list */
   @property() public label?: string;
 
+  /**
+   * Only shows the floors and areas whose names contain this, ignoring case.
+   * A floor whose name matches shows with all its areas.
+   */
+  @property() public filter = "";
+
   protected render() {
-    const { floors, unassignedAreas } = this._floorsWithAreas(
-      this._areasReg,
-      this._floorsReg
+    const { floors, unassignedAreas } = this._shownFloorsWithAreas(
+      this._floorsWithAreas(this._areasReg, this._floorsReg),
+      this.filter.toLowerCase()
     );
+    const floorAreaIds = this._floorAreaIds(this._areasReg, this._floorsReg);
+    const noAreaLabel = this._i18n.localize("ui.components.area-picker.no_area");
     const groupOtherAreas = !!floors.length && !!unassignedAreas.length;
     const rtl = computeRTL(
       this._i18n.language,
@@ -77,7 +85,8 @@ export class HaFloorAreaTree extends LitElement {
         aria-label=${this.label ?? nothing}
       >
         ${
-          this.noArea
+          this.noArea &&
+          noAreaLabel.toLowerCase().includes(this.filter.toLowerCase())
             ? html`<ha-list-item-option
                 appearance="checkbox"
                 selection-position="end"
@@ -85,9 +94,7 @@ export class HaFloorAreaTree extends LitElement {
                 .type=${"no_area"}
                 .selected=${this.value?.no_area || false}
               >
-                <span slot="headline">
-                  ${this._i18n.localize("ui.components.area-picker.no_area")}
-                </span>
+                <span slot="headline">${noAreaLabel}</span>
               </ha-list-item-option>`
             : nothing
         }
@@ -95,10 +102,11 @@ export class HaFloorAreaTree extends LitElement {
           floors,
           (floor) => floor.floor_id,
           (floor) => {
+            // All the floor's areas, not only those the filter shows
             const selection = floorSelection(
               this.value,
               floor.floor_id,
-              floor.areas.map((area) => area.area_id)
+              floorAreaIds[floor.floor_id] ?? []
             );
             return html`
               <ha-list-item-option
@@ -225,6 +233,36 @@ export class HaFloorAreaTree extends LitElement {
       areaReg: ContextType<typeof areasContext>,
       floorReg: ContextType<typeof floorsContext>
     ) => getFloorsWithAreas(Object.values(areaReg), Object.values(floorReg))
+  );
+
+  // A floor whose name matches keeps all its areas
+  private _shownFloorsWithAreas = memoizeOne(
+    (
+      floorsWithAreas: ReturnType<typeof getFloorsWithAreas>,
+      filter: string
+    ) => {
+      if (!filter) {
+        return floorsWithAreas;
+      }
+
+      const matches = (name: string) => name.toLowerCase().includes(filter);
+
+      return {
+        floors: floorsWithAreas.floors
+          .map((floor) =>
+            matches(floor.name)
+              ? floor
+              : {
+                  ...floor,
+                  areas: floor.areas.filter((area) => matches(area.name)),
+                }
+          )
+          .filter((floor) => matches(floor.name) || floor.areas.length),
+        unassignedAreas: floorsWithAreas.unassignedAreas.filter((area) =>
+          matches(area.name)
+        ),
+      };
+    }
   );
 
   private _floorAreaIds = memoizeOne(

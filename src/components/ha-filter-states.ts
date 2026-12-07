@@ -5,7 +5,9 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { ifDefined } from "lit/directives/if-defined";
 import { createRef, ref } from "lit/directives/ref";
+import memoizeOne from "memoize-one";
 import {
+  FILTER_SEARCH_MIN_OPTIONS,
   FilterPanelController,
   filterPanelStyles,
 } from "../common/controllers/filter-panel-controller";
@@ -27,6 +29,8 @@ import "./ha-expansion-panel";
 import "./ha-icon";
 import "./ha-icon-button";
 import "./ha-svg-icon";
+import "./input/ha-input-search";
+import type { HaInputSearch } from "./input/ha-input-search";
 import "./item/ha-list-item-option";
 import type { HaListItemOption } from "./item/ha-list-item-option";
 import "./list/ha-list-selectable";
@@ -60,6 +64,8 @@ export class HaFilterStates extends LitElement {
   @property({ type: Boolean }) public narrow = false;
 
   @property({ type: Boolean, reflect: true }) public expanded = false;
+
+  @state() private _filter = "";
 
   private _content = createRef<HTMLElement>();
 
@@ -95,6 +101,15 @@ export class HaFilterStates extends LitElement {
         this._panel.showContent
           ? html`
               <div class="content" ${ref(this._content)}>
+                ${
+                  this.states.length > FILTER_SEARCH_MIN_OPTIONS
+                    ? html`<ha-input-search
+                        appearance="outlined"
+                        .value=${this._filter}
+                        @input=${this._handleSearchChange}
+                      ></ha-input-search>`
+                    : nothing
+                }
                 <ha-list-selectable
                   multi
                   aria-label=${ifDefined(this.label)}
@@ -102,7 +117,7 @@ export class HaFilterStates extends LitElement {
                   @ha-list-item-deselected=${this._handleItemToggled}
                 >
                   ${
-                    this.noneLabel
+                    this.noneLabel && this._matches(this.noneLabel)
                       ? html`<ha-list-item-option
                           appearance="checkbox"
                           selection-position="end"
@@ -113,7 +128,7 @@ export class HaFilterStates extends LitElement {
                         </ha-list-item-option>`
                       : nothing
                   }
-                  ${this.states.map(
+                  ${this._shownStates(this.states, this._filter).map(
                     (item) =>
                       html`<ha-list-item-option
                         appearance="checkbox"
@@ -143,6 +158,25 @@ export class HaFilterStates extends LitElement {
           : nothing
       }
     `;
+  }
+
+  private _matches(text: string): boolean {
+    return text.toLowerCase().includes(this._filter);
+  }
+
+  private _shownStates = memoizeOne(
+    (states: FilterStateOption[], filter: string): FilterStateOption[] =>
+      filter
+        ? states.filter((item) =>
+            `${item.label ?? ""} ${String(item.value)}`
+              .toLowerCase()
+              .includes(filter)
+          )
+        : states
+  );
+
+  private _handleSearchChange(ev: HASSDomCurrentTargetEvent<HaInputSearch>) {
+    this._filter = (ev.currentTarget.value ?? "").toLowerCase();
   }
 
   private get _listValue(): ListFilterValue | undefined {
@@ -219,6 +253,10 @@ export class HaFilterStates extends LitElement {
         .header {
           display: flex;
           align-items: center;
+        }
+        ha-input-search {
+          display: block;
+          padding: var(--ha-space-1) var(--ha-space-2) 0;
         }
         .header ha-icon-button {
           margin-inline-start: auto;
