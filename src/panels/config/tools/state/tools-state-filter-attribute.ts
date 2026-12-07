@@ -61,6 +61,7 @@ export class ToolsStateFilterAttribute extends LitElement {
                       "ui.components.subpage-data-table.clear_filter"
                     )}
                     @click=${this._clearFilter}
+                    @keydown=${this._handleClearFilterKeydown}
                   ></ha-icon-button>`
               : nothing
           }
@@ -95,6 +96,14 @@ export class ToolsStateFilterAttribute extends LitElement {
     const text = ev.currentTarget.value ?? "";
 
     this._setValue(text ? [text] : undefined);
+  }
+
+  // The expansion panel would otherwise take these keys as a toggle
+  private _handleClearFilterKeydown(ev: KeyboardEvent) {
+    if (ev.key === "Enter" || ev.key === " ") {
+      ev.stopPropagation();
+      this._clearFilter(ev);
+    }
   }
 
   private _clearFilter(ev: Event) {
