@@ -16,6 +16,7 @@ import {
   signalBand,
   sortByArea,
   staleChildCount,
+  staleChildren,
 } from "../../../../../src/panels/config/integrations/integration-panels/zha/network-health";
 
 const NOW = new Date("2026-01-01T12:00:00Z").getTime();
@@ -358,6 +359,16 @@ describe("staleChildCount", () => {
     });
 
     expect(staleChildCount(router, known)).toBe(0);
+  });
+
+  it("lists the departed entries themselves", () => {
+    const router = device({
+      ieee: "router",
+      device_type: ZHADeviceType.Router,
+      neighbors: [child("present"), child("gone")],
+    });
+
+    expect(staleChildren(router, known).map((n) => n.ieee)).toEqual(["gone"]);
   });
 });
 

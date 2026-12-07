@@ -1,4 +1,4 @@
-import type { ZHADevice } from "../../../../../data/zha";
+import type { Neighbor, ZHADevice } from "../../../../../data/zha";
 import { ZHADeviceType } from "../../../../../data/zha";
 
 /** Link quality below which a device sits at the edge of its radio range. */
@@ -237,18 +237,23 @@ export const parentByIeee = (devices: ZHADevice[]): Record<string, string> => {
  * How many entries in a router's child table name a device the network no
  * longer has. Some routers never age such entries out; the slots they hold
  * are missing for devices that want to join the router. An unavailable
- * router's table is not current, so it reads 0.
+ * router's table is not current, so it lists none.
  */
-export const staleChildCount = (
+export const staleChildren = (
   router: ZHADevice,
   knownIeees: Set<string>
-): number =>
+): Neighbor[] =>
   router.available
     ? router.neighbors.filter(
         (neighbor) =>
           neighbor.relationship === "Child" && !knownIeees.has(neighbor.ieee)
-      ).length
-    : 0;
+      )
+    : [];
+
+export const staleChildCount = (
+  router: ZHADevice,
+  knownIeees: Set<string>
+): number => staleChildren(router, knownIeees).length;
 
 export const findings = (
   devices: ZHADevice[],

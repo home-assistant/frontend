@@ -47,6 +47,9 @@ export interface Neighbor {
   lqi: string;
   depth: string;
   relationship: string;
+  device_type?: string;
+  /** "On" for a device that always listens, which means mains power. */
+  rx_on_when_idle?: string;
 }
 
 export interface Route {

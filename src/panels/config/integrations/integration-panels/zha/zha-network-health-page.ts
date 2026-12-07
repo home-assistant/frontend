@@ -72,6 +72,7 @@ import {
   signalBand,
   sortByArea,
   staleChildCount,
+  staleChildren,
   WORTH_A_LOOK,
 } from "./network-health";
 
@@ -658,6 +659,7 @@ class ZHANetworkHealthPage extends LitElement {
             router: parent,
           })
         : undefined,
+      key === "stale_children" ? this._departedList(device) : undefined,
     ].filter(Boolean);
 
     return html`
@@ -673,6 +675,38 @@ class ZHANetworkHealthPage extends LitElement {
         <ha-icon-next slot="end"></ha-icon-next>
       </ha-list-item-button>
     `;
+  }
+
+  /**
+   * The departed devices a router still holds. They are gone from the
+   * network, so only the start of their address and their power source are
+   * known; the address start often names the maker.
+   */
+  private _departedList(router: ZHADevice): string {
+    const localize = this._i18n.localize;
+    const entries = staleChildren(router, this._knownIeees(this._devices!)).map(
+      (neighbor) => {
+        const address = `${neighbor.ieee.split(":").slice(0, 3).join(":")}…`;
+        // The table says "Unknown" when the router never learned it.
+        const power =
+          neighbor.rx_on_when_idle === "On"
+            ? "mains"
+            : neighbor.rx_on_when_idle === "Off"
+              ? "battery"
+              : undefined;
+        return power
+          ? localize("ui.panel.config.zha.network_health.departed_entry", {
+              address,
+              power: localize(
+                `ui.panel.config.zha.network_health.departed_${power}`
+              ),
+            })
+          : address;
+      }
+    );
+    return localize("ui.panel.config.zha.network_health.departed_list", {
+      devices: entries.join(", "),
+    });
   }
 
   private _sorted(

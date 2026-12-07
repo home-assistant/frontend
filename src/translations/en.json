@@ -9050,8 +9050,12 @@
             "stale_children": "Routers holding departed devices",
             "stale_children_count": "{count, plural,\n  one {# router still holds devices that left}\n  other {# routers still hold devices that left}\n}",
             "stale_children_advice": "Devices nearby may fail to join it. Unplugging it briefly often helps.",
-            "stale_children_tip": "Some routers never forget devices that left the network. The places they keep for them are missing for devices nearby, which then connect to a router further away or drop out. Unplugging the router for a few seconds often clears the list; if it does not, re-pair it.",
+            "stale_children_tip": "Some routers never forget devices that left the network. The places they keep for them are missing for devices nearby, which then connect to a router further away or drop out. Unplugging the router for 10 seconds often clears the list; if it does not, re-pair it. Once it has forgotten them, the router drops off this list.",
             "stale_children_value": "{count, plural,\n  one {# departed}\n  other {# departed}\n}",
+            "departed_list": "Holds: {devices}",
+            "departed_entry": "{address} ({power})",
+            "departed_mains": "mains",
+            "departed_battery": "battery",
             "show_map": "Show map"
           },
           "add_device_page": {
