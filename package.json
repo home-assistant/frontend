@@ -108,7 +108,7 @@
     "leaflet.markercluster": "2.0.0",
     "lit": "3.3.3",
     "lit-html": "3.3.3",
-    "maplibre-gl": "6.20.0",
+    "maplibre-gl": "6.21.0",
     "marked": "18.4.0",
     "marked-footnote": "1.4.0",
     "marked-gfm-heading-id": "4.1.4",
