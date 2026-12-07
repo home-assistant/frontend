@@ -4595,7 +4595,6 @@
               "discard_title": "Discard changes?",
               "discard_text": "The state you were setting hasn't been set yet.",
               "search": "Search entities, states and attributes",
-              "result_count": "{count} of {total}",
               "no_matches": "No entities match",
               "attribute": "Attribute",
               "attribute_filter_hint": "An attribute name, or name:value. * matches anything.",

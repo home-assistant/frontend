@@ -35,7 +35,19 @@ export interface StateRow {
   device?: string;
   area?: string;
   lastChanged: string;
+  /** Attribute keys and values, raw and translated, only while searching. */
+  attributes?: string;
 }
+
+// The search reads row fields that no column shows, or that a column only
+// shows in one display
+const SEARCH_FIELDS = [
+  "id",
+  "name",
+  "state",
+  "stateTranslated",
+  "attributes",
+] as const;
 
 export interface StateListSort {
   column?: string;
@@ -87,6 +99,8 @@ const renderText = (
 @customElement("tools-state-list")
 export class ToolsStateList extends LitElement {
   @property({ attribute: false }) public rows: StateRow[] = [];
+
+  @property() public search = "";
 
   @property() public display: EntityDetailsDisplay = "both";
 
@@ -140,11 +154,13 @@ export class ToolsStateList extends LitElement {
       device: {
         title: localize(COLUMN_LABELS.device),
         sortable: true,
+        filterable: true,
         flex: 1.4,
       },
       area: {
         title: localize(COLUMN_LABELS.area),
         sortable: true,
+        filterable: true,
       },
       lastChanged: {
         title: localize(COLUMN_LABELS.lastChanged),
@@ -182,6 +198,12 @@ export class ToolsStateList extends LitElement {
             @click=${this._moreInfoClicked}
           ></ha-icon-button>`,
       },
+      ...Object.fromEntries(
+        SEARCH_FIELDS.map((field) => [
+          `search_${field}`,
+          { title: "", hidden: true, filterable: true, valueColumn: field },
+        ])
+      ),
     })
   );
 
@@ -194,6 +216,7 @@ export class ToolsStateList extends LitElement {
         .narrow=${this.narrow}
         .columns=${this._columns(localize, this.display)}
         .data=${this.rows}
+        .filter=${this.search}
         .noDataText=${localize("ui.panel.config.tools.tabs.states.no_matches")}
         .hiddenColumns=${this.hiddenColumns}
         .columnOrder=${this.columnOrder}
@@ -201,6 +224,7 @@ export class ToolsStateList extends LitElement {
         .sortDirection=${this.sortDirection}
         @row-click=${this._rowClicked}
       >
+        <div slot="header"></div>
         ${
           this.narrow
             ? html`<div slot="header-row" class="narrow-header-row">

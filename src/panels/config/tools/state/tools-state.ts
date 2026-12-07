@@ -31,7 +31,6 @@ import {
 } from "../../../../common/url/tools-state-query-params";
 import "../../../../components/chips/ha-assist-chip";
 import type { SortingChangedEvent } from "../../../../components/data-table/ha-data-table";
-import { filterData } from "../../../../components/data-table/sort-filter";
 import type { EntityDetailsDisplay } from "../../../../components/entity/ha-entity-details";
 import "../../../../components/ha-dropdown";
 import type { HaDropdownSelectEvent } from "../../../../components/ha-dropdown";
@@ -87,28 +86,6 @@ import {
 const DISPLAYS: EntityDetailsDisplay[] = ["both", "translated", "raw"];
 
 const TIMESTAMP_STATE = /^\d{4}-\d{2}-\d{2}/;
-
-const QUICK_FIND_COLUMNS = Object.fromEntries(
-  [
-    "id",
-    "name",
-    "state",
-    "stateTranslated",
-    "device",
-    "area",
-    "attributes",
-  ].map((key) => [key, { filterable: true }])
-);
-
-interface QuickFindRow {
-  id: string;
-  name: string;
-  state: string;
-  stateTranslated: string;
-  device: string;
-  area: string;
-  attributes: string;
-}
 
 const filtersQueryString = (filters: DataTableFiltersValues) =>
   createQueryString(
@@ -171,8 +148,6 @@ class HaPanelDevState extends LitElement {
 
   @state() private _filteredItems: DataTableFiltersItems = {};
 
-  @state() private _searchMatches?: ReadonlySet<string>;
-
   @state() private _showFilters?: boolean;
 
   @state() private _expandedFilter?: string;
@@ -180,8 +155,6 @@ class HaPanelDevState extends LitElement {
   @state() private _entitySources?: EntitySources;
 
   @query("tools-state-list") private _list?: ToolsStateList;
-
-  private _searchRun = 0;
 
   private _queryParams = new QueryParamsController(
     this,
@@ -209,30 +182,6 @@ class HaPanelDevState extends LitElement {
         this._entitySources = sources;
       }
     );
-  }
-
-  protected updated(changedProps: PropertyValues<this>): void {
-    super.updated(changedProps);
-
-    if (!this._search.trim()) {
-      this._searchRun++;
-      this._lastSearchedRows = undefined;
-      this._lastSearch = undefined;
-
-      if (this._searchMatches) {
-        this._searchMatches = undefined;
-      }
-
-      return;
-    }
-
-    const rows = this._rows();
-
-    if (this._search !== this._lastSearch || rows !== this._lastSearchedRows) {
-      this._lastSearch = this._search;
-      this._lastSearchedRows = rows;
-      this._runQuickFind(rows, this._search);
-    }
   }
 
   private _urlView(): ToolsStateView | undefined {
@@ -288,7 +237,8 @@ class HaPanelDevState extends LitElement {
       this._states,
       this._registries,
       this._formatters,
-      deviceShown
+      deviceShown,
+      !!this._search.trim()
     );
   }
 
@@ -311,7 +261,8 @@ class HaPanelDevState extends LitElement {
       states: HassEntityStates,
       registries: ContextType<typeof registriesContext>,
       formatters: ContextType<typeof formattersContext>,
-      deviceColumnShown: boolean
+      deviceColumnShown: boolean,
+      searching: boolean
     ): StateRow[] =>
       ids.map((entityId) => {
         const stateObj = states[entityId];
@@ -319,6 +270,22 @@ class HaPanelDevState extends LitElement {
         const area = entityArea(entityId, registries);
 
         return {
+          // Only built while searching, as formatting every attribute of
+          // every entity on each state change is slow
+          attributes: searching
+            ? Object.entries(stateObj.attributes)
+                .map(
+                  ([key, value]) =>
+                    `${key} ${formatters.formatEntityAttributeName(
+                      stateObj,
+                      key
+                    )} ${formatRawAttributeValue(value)} ${formatters.formatEntityAttributeValue(
+                      stateObj,
+                      key
+                    )}`
+                )
+                .join(" ")
+            : undefined,
           id: entityId,
           stateObj,
           name: formatters.formatEntityName(
@@ -332,11 +299,6 @@ class HaPanelDevState extends LitElement {
           lastChanged: stateObj.last_changed,
         };
       })
-  );
-
-  private _shownRows = memoizeOne(
-    (rows: StateRow[], matches: ReadonlySet<string> | undefined) =>
-      matches ? rows.filter((row) => matches.has(row.id)) : rows
   );
 
   // Readings like numbers and timestamps would bury the shared states, and
@@ -365,63 +327,11 @@ class HaPanelDevState extends LitElement {
     }
   );
 
-  private _lastSearchedRows?: StateRow[];
-
-  private _lastSearch?: string;
-
-  private _quickFindRows = memoizeOne((rows: StateRow[]): QuickFindRow[] =>
-    rows.map((row) => {
-      const { stateObj } = row;
-
-      return {
-        id: row.id,
-        name: row.name,
-        state: row.state,
-        stateTranslated: row.stateTranslated,
-        device: row.device ?? "",
-        area: row.area ?? "",
-        attributes: Object.entries(stateObj.attributes)
-          .map(
-            ([key, value]) =>
-              `${key} ${this._formatters.formatEntityAttributeName(
-                stateObj,
-                key
-              )} ${formatRawAttributeValue(value)} ${this._formatters.formatEntityAttributeValue(
-                stateObj,
-                key
-              )}`
-          )
-          .join(" "),
-      };
-    })
-  );
-
-  private async _runQuickFind(rows: StateRow[], search: string) {
-    const run = ++this._searchRun;
-
-    const matches = await filterData(
-      this._quickFindRows(rows),
-      QUICK_FIND_COLUMNS,
-      search
-    );
-
-    if (run === this._searchRun) {
-      this._searchMatches = new Set(matches.map((match) => match.id));
-    }
-  }
-
   protected render() {
     const localize = this._i18n.localize;
     const rows = this._rows();
-    const shownRows = this._shownRows(rows, this._searchMatches);
-    const total = Object.keys(this._states).length;
     const paneShown = this._showFilters ?? !this.narrow;
     const filterCount = countActiveFilters(Object.values(this._filters));
-
-    const resultCount = localize(
-      "ui.panel.config.tools.tabs.states.result_count",
-      { count: shownRows.length, total }
-    );
 
     const filterChip =
       !paneShown || this.narrow
@@ -472,7 +382,7 @@ class HaPanelDevState extends LitElement {
             ? html`<ha-filter-pane
                 .narrow=${this.narrow}
                 .count=${filterCount}
-                .resultCount=${shownRows.length}
+                .resultCount=${rows.length}
                 @close-filter-pane=${this._closeFilters}
                 @clear-filter=${this._clearFilters}
               >
@@ -489,7 +399,8 @@ class HaPanelDevState extends LitElement {
                 </div>`
           }
           <tools-state-list
-            .rows=${shownRows}
+            .rows=${rows}
+            .search=${this._search}
             .display=${this._display}
             .narrow=${this.narrow}
             .hiddenColumns=${this._hiddenColumns}
@@ -511,7 +422,6 @@ class HaPanelDevState extends LitElement {
                 : nothing
             }
           </tools-state-list>
-          <div class="visually-hidden" role="status">${resultCount}</div>
         </div>
       </div>
     `;
@@ -867,15 +777,6 @@ class HaPanelDevState extends LitElement {
         tools-state-list {
           flex: 1;
           min-height: 0;
-        }
-
-        .visually-hidden {
-          position: absolute;
-          width: 1px;
-          height: 1px;
-          overflow: hidden;
-          clip: rect(0 0 0 0);
-          white-space: nowrap;
         }
       `,
     ];
