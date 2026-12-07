@@ -14,6 +14,7 @@ export interface RefreshToken {
   created_at: string;
   expire_at: string | null;
   id: string;
+  impersonator_name: string | null;
   is_current: boolean;
   last_used_at: string | null;
   last_used_ip: string | null;

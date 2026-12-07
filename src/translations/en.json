@@ -3066,7 +3066,8 @@
       }
     },
     "impersonation": {
-      "viewing_as": "Viewing as {name}",
+      "viewing_as": "Viewing as {name} · {minutes} min left",
+      "renew": "Renew",
       "exit": "Exit"
     },
     "sidebar": {
@@ -15023,6 +15024,7 @@
           "description": "Each refresh token represents a login session. Refresh tokens will be automatically deleted when you log out. Unused refresh tokens will be automatically deleted after 90 days. The following refresh tokens are currently active for your account.",
           "ios_app": "iOS app",
           "android_app": "Android app",
+          "viewed_by": "Viewed by {name}",
           "current_session": "Your current session",
           "created_at": "Created {date}",
           "last_used": "Last used {date} from {location}",

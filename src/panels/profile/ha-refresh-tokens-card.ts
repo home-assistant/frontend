@@ -5,6 +5,7 @@ import {
   mdiClockRemoveOutline,
   mdiDelete,
   mdiDotsVertical,
+  mdiEyeOutline,
   mdiWeb,
 } from "@mdi/js";
 import type { CSSResultGroup, TemplateResult } from "lit";
@@ -61,6 +62,11 @@ class HaRefreshTokens extends LitElement {
   );
 
   private _formatTokenName = (token: RefreshToken): string => {
+    if (token.impersonator_name) {
+      return this.hass.localize("ui.panel.profile.refresh_tokens.viewed_by", {
+        name: token.impersonator_name,
+      });
+    }
     if (token.client_id === iOSclientId) {
       return this.hass.localize("ui.panel.profile.refresh_tokens.ios_app");
     }
@@ -89,11 +95,13 @@ class HaRefreshTokens extends LitElement {
                         <ha-svg-icon
                           slot="start"
                           .path=${
-                            token.client_id === iOSclientId
-                              ? mdiApple
-                              : token.client_id === androidClientId
-                                ? mdiAndroid
-                                : mdiWeb
+                            token.impersonator_name
+                              ? mdiEyeOutline
+                              : token.client_id === iOSclientId
+                                ? mdiApple
+                                : token.client_id === androidClientId
+                                  ? mdiAndroid
+                                  : mdiWeb
                           }
                         ></ha-svg-icon>
                         <span slot="headline" class="primary">

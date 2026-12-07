@@ -117,6 +117,7 @@ export interface CurrentUser {
   credentials: Credential[];
   mfa_modules: MFAModule[];
   impersonator_user_id: string | null;
+  impersonation_expire_at: string | null;
 }
 
 // Currently selected theme and its settings. These are the values stored in local storage.

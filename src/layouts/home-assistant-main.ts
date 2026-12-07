@@ -1,9 +1,11 @@
 import { ContextProvider } from "@lit/context";
 import type { PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
+import { ifDefined } from "lit/directives/if-defined";
 import type { HASSDomEvent } from "../common/dom/fire_event";
 import { fireEvent } from "../common/dom/fire_event";
+import { popoverSupported } from "../common/feature-detect/support-popover";
 import { listenMediaQuery } from "../common/dom/media_query";
 import { storage } from "../common/decorators/storage";
 import { DEBUG_SAFE_AREA_TOOL_STORAGE_KEY } from "../common/util/debug-safe-area";
@@ -11,7 +13,7 @@ import { computeRTLDirection } from "../common/util/compute_rtl";
 import "../components/ha-button";
 import "../components/ha-drawer";
 import { narrowViewportContext } from "../data/context";
-import { stopImpersonation } from "../data/impersonation";
+import { renewImpersonation, stopImpersonation } from "../data/impersonation";
 import { showNotificationDrawer } from "../dialogs/notifications/show-notification-drawer";
 import type { HomeAssistant, Route } from "../types";
 import "./partial-panel-resolver";
@@ -40,6 +42,10 @@ export class HomeAssistantMain extends LitElement {
   @state() private _externalSidebar = false;
 
   @state() private _drawerOpen = false;
+
+  @query(".impersonation") private _impersonation?: HTMLElement;
+
+  private _impersonationTimer?: number;
 
   @storage({
     key: DEBUG_SAFE_AREA_TOOL_STORAGE_KEY,
@@ -92,27 +98,51 @@ export class HomeAssistantMain extends LitElement {
             : nothing
         }
       </ha-drawer>
-      ${
-        this.hass.user?.impersonator_user_id
-          ? html`<div class="impersonation-frame"></div>
-              <div class="impersonation" role="status">
-                <span
-                  >${this.hass.localize("ui.impersonation.viewing_as", {
-                    name: this.hass.user.name,
-                  })}</span
-                >
-                <ha-button size="s" @click=${this._stopImpersonation}>
-                  ${this.hass.localize("ui.impersonation.exit")}
-                </ha-button>
-              </div>`
-          : nothing
-      }
+      ${this._renderImpersonation()}
       ${
         this._debugSafeAreaTool
           ? html`<ha-debug-safe-area-tool></ha-debug-safe-area-tool>`
           : nothing
       }
     `;
+  }
+
+  private _renderImpersonation() {
+    const user = this.hass.user;
+    if (!user?.impersonator_user_id) {
+      return nothing;
+    }
+    const minutes = Math.max(
+      0,
+      Math.ceil(
+        (new Date(user.impersonation_expire_at ?? 0).getTime() - Date.now()) /
+          60000
+      )
+    );
+    return html`<div
+      class="impersonation"
+      popover=${ifDefined(popoverSupported ? "manual" : undefined)}
+    >
+      <div class="impersonation-banner" role="status">
+        <span
+          >${this.hass.localize("ui.impersonation.viewing_as", {
+            name: user.name,
+            minutes,
+          })}</span
+        >
+        <ha-button
+          size="s"
+          variant="neutral"
+          appearance="filled"
+          @click=${this._renewImpersonation}
+        >
+          ${this.hass.localize("ui.impersonation.renew")}
+        </ha-button>
+        <ha-button size="s" @click=${this._stopImpersonation}>
+          ${this.hass.localize("ui.impersonation.exit")}
+        </ha-button>
+      </div>
+    </div>`;
   }
 
   protected firstUpdated() {
@@ -171,6 +201,13 @@ export class HomeAssistantMain extends LitElement {
     if (this._debugSafeAreaTool) {
       import("../components/ha-debug-safe-area-tool");
     }
+
+    if (this.hass.user?.impersonator_user_id && !this._impersonationTimer) {
+      this._impersonationTimer = window.setInterval(
+        () => this.requestUpdate(),
+        30000
+      );
+    }
   }
 
   protected updated(changedProps: PropertyValues<this>) {
@@ -182,10 +219,22 @@ export class HomeAssistantMain extends LitElement {
       "modal",
       this._sidebarNarrow || this._externalSidebar || this.hass.kioskMode
     );
+
+    if (
+      popoverSupported &&
+      this._impersonation &&
+      !this._impersonation.matches(":popover-open")
+    ) {
+      this._impersonation.showPopover();
+    }
   }
 
   private get _sidebarNarrow() {
     return this.narrow || this.hass.dockedSidebar === "always_hidden";
+  }
+
+  private _renewImpersonation() {
+    renewImpersonation(this.hass);
   }
 
   private _stopImpersonation() {
@@ -240,25 +289,31 @@ export class HomeAssistantMain extends LitElement {
       background: var(--ha-panel-background, var(--primary-background-color));
       background-attachment: scroll !important;
     }
-    .impersonation-frame {
+    .impersonation {
       position: fixed;
       inset: 0;
       z-index: 10;
+      width: auto;
+      height: auto;
+      margin: 0;
+      padding: 0;
       border: var(--ha-space-1) solid var(--ha-color-fill-warning-loud-resting);
+      background: none;
+      overflow: visible;
       pointer-events: none;
     }
-    .impersonation {
-      position: fixed;
+    .impersonation-banner {
+      position: absolute;
       inset-block-end: calc(
-        var(--ha-space-4) + var(--safe-area-inset-bottom, 0px)
+        var(--ha-space-3) + var(--safe-area-inset-bottom, 0px)
       );
       inset-inline: 0;
       width: fit-content;
       margin-inline: auto;
-      z-index: 10;
+      pointer-events: auto;
       display: flex;
       align-items: center;
-      gap: var(--ha-space-3);
+      gap: var(--ha-space-2);
       padding-block: var(--ha-space-2);
       padding-inline: var(--ha-space-4) var(--ha-space-2);
       border-radius: var(--ha-border-radius-pill);
