@@ -11567,7 +11567,7 @@
               "not": {
                 "label": "Not",
                 "description": {
-                  "full": "If not all of {count} {count, plural,\n one {condition matches}\n other {conditions match}\n}"
+                  "full": "{count, plural,\n one {If the condition does not match}\n other {If not all of {count} conditions match}\n}"
                 }
               },
               "and": {
