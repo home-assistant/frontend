@@ -59,6 +59,7 @@ const INITIAL_CONFIG: EnergyPreferences = {
   device_consumption: [],
   device_consumption_water: [],
   device_consumption_gas: [],
+  device_consumption_heat: [],
   fixed_costs: [],
 };
 
@@ -93,7 +94,7 @@ const TABS: PageNavigation[] = [
 const EDITOR_KINDS: Record<string, string[]> = {
   electricity: ["grid", "solar", "home", "battery", "device", "fixed_cost"],
   gas: ["gas", "device", "fixed_cost"],
-  heat: ["heat"],
+  heat: ["heat", "device"],
   water: ["water", "device", "fixed_cost"],
 };
 
@@ -317,6 +318,15 @@ class HaConfigEnergy extends LitElement {
             .validationResult=${this._validationResult}
             @value-changed=${this._prefsChanged}
           ></ha-energy-heat-settings>
+          <ha-energy-device-settings-water-gas
+            .hass=${this.hass}
+            .resource=${"heat"}
+            .preferences=${this._preferences!}
+            .listPath=${listPath}
+            .statsMetadata=${this._statsMetadata}
+            .validationResult=${this._validationResult}
+            @value-changed=${this._prefsChanged}
+          ></ha-energy-device-settings-water-gas>
         `;
       case "gas":
         return html`
@@ -477,23 +487,13 @@ class HaConfigEnergy extends LitElement {
           @value-changed=${this._prefsChanged}
         ></ha-energy-water-settings>`;
       case "gas/device":
-        return html`<ha-energy-device-settings-water-gas
-          class="editor-page"
-          .hass=${this.hass}
-          .narrow=${this.narrow}
-          .resource=${"gas"}
-          .preferences=${this._preferences!}
-          .statsMetadata=${this._statsMetadata}
-          .listPath=${listPath}
-          .editKey=${key}
-          @value-changed=${this._prefsChanged}
-        ></ha-energy-device-settings-water-gas>`;
       case "water/device":
+      case "heat/device":
         return html`<ha-energy-device-settings-water-gas
           class="editor-page"
           .hass=${this.hass}
           .narrow=${this.narrow}
-          .resource=${"water"}
+          .resource=${this._currTab}
           .preferences=${this._preferences!}
           .statsMetadata=${this._statsMetadata}
           .listPath=${listPath}

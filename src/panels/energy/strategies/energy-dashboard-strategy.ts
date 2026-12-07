@@ -19,6 +19,7 @@ import {
   hasEnergySource,
   hasGasDevices,
   hasGasSource,
+  hasHeatDevices,
   hasHeatSource,
   hasNowViewContent,
   hasPowerSources,
@@ -102,7 +103,8 @@ export class EnergyDashboardStrategy extends ReactiveElement {
       (prefs.device_consumption.length === 0 &&
         prefs.energy_sources.length === 0 &&
         !hasWaterDevices(prefs) &&
-        !hasGasDevices(prefs))
+        !hasGasDevices(prefs) &&
+        !hasHeatDevices(prefs))
     ) {
       await import("../cards/energy-setup-wizard-card");
       return {
@@ -114,7 +116,7 @@ export class EnergyDashboardStrategy extends ReactiveElement {
     const hasPowerSource = hasPowerSources(prefs);
     const hasWater = hasWaterSource(prefs) || hasWaterDevices(prefs);
     const hasGas = hasGasSource(prefs) || hasGasDevices(prefs);
-    const hasHeat = hasHeatSource(prefs);
+    const hasHeat = hasHeatSource(prefs) || hasHeatDevices(prefs);
     const hasDevices = hasDeviceConsumption(prefs);
 
     const hidden = _config.hidden_cards;

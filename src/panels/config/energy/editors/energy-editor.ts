@@ -76,13 +76,18 @@ export interface EnergyWaterSourceEditorParams {
 }
 
 export interface EnergyDeviceEditorParams {
+  /** Unset for electrical devices */
+  resource?: "heat";
   device?: DeviceConsumptionEnergyPreference;
   device_consumptions: DeviceConsumptionEnergyPreference[];
   statsMetadata?: Record<string, StatisticsMetaData>;
   saveCallback: (device: DeviceConsumptionEnergyPreference) => Promise<void>;
 }
 
-export interface EnergyWaterGasDeviceEditorParams extends EnergyDeviceEditorParams {
+export interface EnergyWaterGasDeviceEditorParams extends Omit<
+  EnergyDeviceEditorParams,
+  "resource"
+> {
   resource: WaterGasResource;
   allowedUnitClass?: EnergyGasUnitClass;
 }
