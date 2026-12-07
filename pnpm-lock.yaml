@@ -297,7 +297,7 @@ importers:
         version: 1.0.3
       '@maplibre/maplibre-gl-leaflet':
         specifier: 0.1.4
-        version: 0.1.4(@types/leaflet@1.9.23)(leaflet@1.9.4)(maplibre-gl@6.20.0(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)))
+        version: 0.1.4(@types/leaflet@1.9.23)(leaflet@1.9.4)(maplibre-gl@6.21.0(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)))
       '@mdi/js':
         specifier: 7.4.47
         version: 7.4.47
@@ -318,13 +318,13 @@ importers:
         version: 4.5.4
       '@versatiles/style':
         specifier: 9.1.3
-        version: 9.1.3(maplibre-gl@6.20.0(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)))
+        version: 9.1.3(maplibre-gl@6.21.0(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)))
       '@vibrant/color':
         specifier: 4.0.4
         version: 4.0.4
       '@vvo/tzdb':
-        specifier: 6.208.0
-        version: 6.208.0
+        specifier: 6.209.0
+        version: 6.209.0
       '@webcomponents/scoped-custom-element-registry':
         specifier: 0.0.11
         version: 0.0.11
@@ -404,8 +404,8 @@ importers:
         specifier: 3.3.3
         version: 3.3.3
       maplibre-gl:
-        specifier: 6.20.0
-        version: 6.20.0(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
+        specifier: 6.21.0
+        version: 6.21.0(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
       marked:
         specifier: 18.4.0
         version: 18.4.0
@@ -2516,8 +2516,12 @@ packages:
     resolution: {integrity: sha512-MQMBqOkmVm7fLLun2l/bwOv9bURkvyEVISo/OYleb9/nsnfjQ6gs29isysARt5FK/k9RFM4SmH4eMTUQGlv0Pw==}
     hasBin: true
 
-  '@maplibre/mlt@1.3.0':
-    resolution: {integrity: sha512-7M2O7ABM80Oi8XPkfkrjKB8mOBIxGoVgkA52Mu4RMWoBvvMdagQ522+WxVYujZsMpqIr3BpzrTbXrm4k8lCzCQ==}
+  '@maplibre/maplibre-gl-style-spec@27.1.0':
+    resolution: {integrity: sha512-8EkIhwOdhjhX6HdugboL0JEGQejqln7Xuve7X2sFFU35IUaCgucHRuuO0+0yWSzYEmEa/z4knkpwOYZdrF/wFA==}
+    hasBin: true
+
+  '@maplibre/mlt@1.4.0':
+    resolution: {integrity: sha512-kDjapA8mGAkSAAZr+ZF875w38PdJg7xS79oEADD7S/QdXELmd4hNHgZR/o5WRkWLBgWjKHJdHj/yRyYmU9Inbg==}
 
   '@maplibre/vt-pbf@4.3.3':
     resolution: {integrity: sha512-dEe5XUd64RQbxNxy2OzIkJnwNDWjVmSXjCd0A7zLirm7QJ/WWbmtDFIkfsiM4yt1cplqzG6oSivRYeWx1SM1yg==}
@@ -4589,8 +4593,8 @@ packages:
   '@vscode/web-custom-data@0.4.13':
     resolution: {integrity: sha512-2ZUIRfhofZ/npLlf872EBnPmn27Kt4M2UssmQIfnJvgGgMYZJ5fvtHEDnttBBf2hnVtBgNCqZMVHJA+wsFVqTA==}
 
-  '@vvo/tzdb@6.208.0':
-    resolution: {integrity: sha512-94DXNIWWOlxjcLPIU4PwzKGtTJluN50zuZUZ2KekG/fuTngAjreYCC1EutKsqr81ASlWb9Lh8JdLsYU0nxl/5A==}
+  '@vvo/tzdb@6.209.0':
+    resolution: {integrity: sha512-48AJt/rrPVdc07MFh2Z4IUx1XZCjAkfO6/WMUC+R+qWAzZLFZJJqj3R8v0blJ2+bIduKGDsuE0IRzzZ7z+/8FQ==}
 
   '@wc-toolkit/storybook-helpers@10.7.7':
     resolution: {integrity: sha512-0gxZELLBYUw2o6hoYihOWhyi5U1NUprJrt7hpyx2z91ZHb2NKGOq6pYUsDws+JfHF33CdnLiIVwDZK79+cAiGw==}
@@ -7151,8 +7155,8 @@ packages:
   map-stream@0.0.7:
     resolution: {integrity: sha512-C0X0KQmGm3N2ftbTGBhSyuydQ+vV1LC3f3zPvT3RXHXNZrvfPZcoXp/N5DOa8vedX/rTMm2CjTtivFg2STJMRQ==}
 
-  maplibre-gl@6.20.0:
-    resolution: {integrity: sha512-7manvqXeNoN0mKRzenYDopkb3VW9j7iag45RvopkOVFZ7c+La7CBWtK8eBS5bKrI6NyxqAIxPxIG1PMcotcY1w==}
+  maplibre-gl@6.21.0:
+    resolution: {integrity: sha512-mjMFzw99R1kvuWo3xj6XKcFFbVpwTPhO7g2TeyJyT5DdM1E6zKIC/uWG17WpXO6dnRFZ/3un9k44+KtDNjD2Hw==}
     engines: {node: '>=16.14.0', npm: '>=8.1.0'}
 
   marked-footnote@1.4.0:
@@ -7700,8 +7704,8 @@ packages:
     resolution: {integrity: sha512-//nshmD55c46FuFw26xV/xFAaB5HF9Xdap7HJBBnrKdAd6/GxDBaNA1870O79+9ueg61cZLSVc+OaFlfmObYVQ==}
     engines: {node: '>= 14.16'}
 
-  pbf@5.2.0:
-    resolution: {integrity: sha512-R6YptaRZl0t9SVO6MllszYq1IkaOQawzprndmvQxEoFrtvX7fT+oNIPoVD152NOllmLWEC3ThxzUTqBX12q5FQ==}
+  pbf@5.2.1:
+    resolution: {integrity: sha512-5s6y6g3akGMF98eemb+3QZAWTCUHyox40TJOwcY4M1w40RvoXrfbRUVmY02RlRiEPyE6KVaM0xxfF4+4vjSJTQ==}
     hasBin: true
 
   peek-readable@4.1.0:
@@ -11417,17 +11421,17 @@ snapshots:
     dependencies:
       '@mapbox/point-geometry': 1.1.0
       '@types/geojson': 7946.0.16
-      pbf: 5.2.0
+      pbf: 5.2.1
 
   '@maplibre/geojson-vt@7.0.1':
     dependencies:
       kdbush: 4.1.0
 
-  '@maplibre/maplibre-gl-leaflet@0.1.4(@types/leaflet@1.9.23)(leaflet@1.9.4)(maplibre-gl@6.20.0(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)))':
+  '@maplibre/maplibre-gl-leaflet@0.1.4(@types/leaflet@1.9.23)(leaflet@1.9.4)(maplibre-gl@6.21.0(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)))':
     dependencies:
       '@types/leaflet': 1.9.23
       leaflet: 1.9.4
-      maplibre-gl: 6.20.0(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      maplibre-gl: 6.21.0(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
 
   '@maplibre/maplibre-gl-style-spec@26.11.0':
     dependencies:
@@ -11438,7 +11442,16 @@ snapshots:
       quickselect: 3.0.0
       tinyqueue: 3.0.0
 
-  '@maplibre/mlt@1.3.0':
+  '@maplibre/maplibre-gl-style-spec@27.1.0':
+    dependencies:
+      '@mapbox/jsonlint-lines-primitives': 2.0.3
+      '@mapbox/unitbezier': 1.0.0
+      json-stringify-pretty-compact: 4.0.0
+      minimist: 1.2.8
+      quickselect: 3.0.0
+      tinyqueue: 3.0.0
+
+  '@maplibre/mlt@1.4.0':
     dependencies:
       '@mapbox/point-geometry': 1.1.0
 
@@ -11446,7 +11459,7 @@ snapshots:
     dependencies:
       '@mapbox/point-geometry': 1.1.0
       '@types/geojson': 7946.0.16
-      pbf: 5.2.0
+      pbf: 5.2.1
 
   '@marijn/find-cluster-break@1.0.3': {}
 
@@ -13278,11 +13291,11 @@ snapshots:
       d3-selection: 3.0.1
       d3-transition: 3.0.2(d3-selection@3.0.1)
 
-  '@versatiles/style@9.1.3(maplibre-gl@6.20.0(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)))':
+  '@versatiles/style@9.1.3(maplibre-gl@6.21.0(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)))':
     dependencies:
       '@maplibre/maplibre-gl-style-spec': 26.11.0
     optionalDependencies:
-      maplibre-gl: 6.20.0(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      maplibre-gl: 6.21.0(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
 
   '@vibrant/color@4.0.4': {}
 
@@ -13394,7 +13407,7 @@ snapshots:
 
   '@vscode/web-custom-data@0.4.13': {}
 
-  '@vvo/tzdb@6.208.0': {}
+  '@vvo/tzdb@6.209.0': {}
 
   '@wc-toolkit/storybook-helpers@10.7.7(lit@3.3.3)(storybook@10.6.10(prettier@3.10.2)(react@19.3.1))':
     dependencies:
@@ -16103,15 +16116,15 @@ snapshots:
 
   map-stream@0.0.7: {}
 
-  maplibre-gl@6.20.0(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)):
+  maplibre-gl@6.21.0(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)):
     dependencies:
       '@mapbox/point-geometry': 1.1.0
       '@mapbox/tiny-sdf': 2.3.0
       '@mapbox/unitbezier': 1.0.0
       '@mapbox/vector-tile': 3.0.0
       '@maplibre/geojson-vt': 7.0.1
-      '@maplibre/maplibre-gl-style-spec': 26.11.0
-      '@maplibre/mlt': 1.3.0
+      '@maplibre/maplibre-gl-style-spec': 27.1.0
+      '@maplibre/mlt': 1.4.0
       '@maplibre/vt-pbf': 4.3.3
       '@types/geojson': 7946.0.16
       bidi-js: 1.1.0
@@ -16119,7 +16132,7 @@ snapshots:
       gl-matrix: 3.4.4
       kdbush: 4.1.0
       murmurhash-js: 1.0.0
-      pbf: 5.2.0
+      pbf: 5.2.1
       potpack: 2.1.0
       quickselect: 3.0.0
       tinyqueue: 3.0.0
@@ -16793,7 +16806,7 @@ snapshots:
 
   pathval@2.0.1: {}
 
-  pbf@5.2.0:
+  pbf@5.2.1:
     dependencies:
       protocol-buffers-schema: 3.6.1
 
