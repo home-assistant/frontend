@@ -767,6 +767,7 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
           !this._isEscapeEnabled
         }
         flexcontent
+        ?edge-to-edge=${domain === "camera" && isDefaultView}
       >
         ${
           showCloseIcon
@@ -1334,6 +1335,12 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
              otherwise width-dependent content can flicker at the overflow
              threshold (#53228). */
           scrollbar-gutter: stable;
+        }
+
+        /* The camera's picture is sized to fit, so its view doesn't scroll.
+           A reserved gutter would only leave a strip beside the picture. */
+        ha-adaptive-dialog[edge-to-edge] .content {
+          scrollbar-gutter: auto;
         }
 
         .content-wrapper.settings-view .fade-bottom {

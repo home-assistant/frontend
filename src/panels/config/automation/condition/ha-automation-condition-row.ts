@@ -12,7 +12,7 @@ import {
   mdiPlayCircleOutline,
   mdiPlaylistEdit,
   mdiPlusCircleMultipleOutline,
-  mdiRenameBox,
+  mdiRename,
   mdiStopCircleOutline,
   mdiSwapHorizontal,
 } from "@mdi/js";
@@ -313,7 +313,7 @@ export default class HaAutomationConditionRow extends LitElement {
             : nothing
         }
         <ha-dropdown-item value="rename" .disabled=${this.disabled}>
-          <ha-svg-icon slot="icon" .path=${mdiRenameBox}></ha-svg-icon>
+          <ha-svg-icon slot="icon" .path=${mdiRename}></ha-svg-icon>
           ${this._renderOverflowLabel(
             this.hass.localize(
               "ui.panel.config.automation.editor.conditions.rename"
@@ -617,7 +617,7 @@ export default class HaAutomationConditionRow extends LitElement {
       this.optionsInSidebar &&
       this.condition !== this._sidebarCondition
     ) {
-      this.openSidebar();
+      this._refreshSidebar();
     }
   }
 
@@ -798,6 +798,7 @@ export default class HaAutomationConditionRow extends LitElement {
       inputLabel: this.hass.localize(
         "ui.panel.config.automation.editor.conditions.alias"
       ),
+      inputWithClear: true,
       inputType: "string",
       placeholder: capitalizeFirstLetter(
         describeCondition(this.condition, this.hass, this._entityReg, {
@@ -988,10 +989,10 @@ export default class HaAutomationConditionRow extends LitElement {
     }
   }
 
-  public openSidebar(condition?: Condition): void {
-    const sidebarCondition = condition || this.condition;
-    this._sidebarCondition = sidebarCondition;
-    fireEvent(this, "open-sidebar", {
+  private _buildSidebarConfig(
+    sidebarCondition: Condition
+  ): ConditionSidebarConfig {
+    return {
       type: "condition",
       save: (value) => {
         this._sidebarCondition = value;
@@ -1033,7 +1034,23 @@ export default class HaAutomationConditionRow extends LitElement {
       ),
       description: this.conditionDescriptions[sidebarCondition.condition],
       yamlMode: this._yamlMode,
-    } satisfies ConditionSidebarConfig);
+    };
+  }
+
+  private _refreshSidebar(condition?: Condition): void {
+    const sidebarCondition = condition || this.condition;
+    this._sidebarCondition = sidebarCondition;
+    fireEvent(
+      this,
+      "refresh-sidebar",
+      this._buildSidebarConfig(sidebarCondition)
+    );
+  }
+
+  public openSidebar(condition?: Condition): void {
+    const sidebarCondition = condition || this.condition;
+    this._sidebarCondition = sidebarCondition;
+    fireEvent(this, "open-sidebar", this._buildSidebarConfig(sidebarCondition));
     this._selected = true;
     this._collapsed = false;
 

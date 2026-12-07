@@ -19,8 +19,10 @@ import {
   internationalizationContext,
 } from "../data/context";
 import {
+  SENSOR_DEVICE_CLASS_DATE,
   SENSOR_TIMESTAMP_DEVICE_CLASSES,
   SENSOR_DEVICE_CLASS_UPTIME,
+  parseDateSensorState,
 } from "../data/sensor";
 import type { UpdateEntity } from "../data/update";
 import { computeUpdateStateDisplay } from "../data/update";
@@ -105,6 +107,16 @@ const findTimestampDomainContent = (
   TIMESTAMP_DOMAIN_CONTENTS[domain]?.find(
     (c) => (typeof c === "string" ? c : c.attribute) === content
   );
+
+export const stateContentHasDate = (
+  entityId?: string,
+  stateObj?: HassEntityState,
+  content?: StateContent
+): boolean =>
+  !!entityId &&
+  computeDomain(entityId) === "sensor" &&
+  stateObj?.attributes.device_class === SENSOR_DEVICE_CLASS_DATE &&
+  (!content || ensureArray(content).includes("state"));
 
 export const stateContentHasTimestamp = (
   entityId?: string,
@@ -201,16 +213,22 @@ class StateDisplay extends LitElement {
       if (this.dashUnavailable && noValue) {
         return "—";
       }
+      const date =
+        domain === "sensor" && this.timeFormat
+          ? parseDateSensorState(stateObj)
+          : undefined;
       if (
-        (SENSOR_TIMESTAMP_DEVICE_CLASSES.includes(
-          this.stateObj.attributes.device_class
-        ) ||
+        (date ||
+          SENSOR_TIMESTAMP_DEVICE_CLASSES.includes(
+            this.stateObj.attributes.device_class
+          ) ||
           TIMESTAMP_STATE_DOMAINS.has(domain)) &&
         !noValue
       ) {
         return html`
           <hui-timestamp-display
-            .ts=${new Date(stateObj.state)}
+            .ts=${date ?? new Date(stateObj.state)}
+            .dateOnly=${!!date}
             .format=${
               this.timeFormat ||
               (this.stateObj.attributes.device_class ===

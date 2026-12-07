@@ -295,6 +295,7 @@ export class GridSection extends LitElement implements LovelaceSectionElement {
             var(--ha-border-radius-lg)
           );
           border: 2px dashed var(--primary-color);
+          color: var(--primary-text-color);
           height: var(--row-height);
           order: 1;
           --ha-ripple-color: var(--primary-color);

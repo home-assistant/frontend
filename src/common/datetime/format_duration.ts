@@ -210,13 +210,15 @@ const formatDurationMinuteMem = memoizeOne((locale: FrontendLocaleData) =>
 );
 
 // Splits a value into whole units and whole sub-units, e.g. 1.15 h into 1 h
-// and 9 min. The value is converted to sub-units and rounded before flooring,
-// as floating point math puts many of them just below a whole number:
-// (1.15 - 1) * 60 is 8.999999999999995.
+// and 9 min. The magnitude is converted to sub-units and rounded before
+// flooring, as floating point math puts many of them just below a whole number:
+// (1.15 - 1) * 60 is 8.999999999999995. Both parts share the sign of value so
+// Intl.DurationFormat does not reject negative fractions for mixed signs.
 const splitDuration = (value: number, subUnits: number): [number, number] => {
-  const total = Math.floor(round(value * subUnits, 6));
+  const sign = value < 0 ? -1 : 1;
+  const total = Math.floor(round(Math.abs(value) * subUnits, 6));
   const units = Math.floor(total / subUnits);
-  return [units, total - units * subUnits];
+  return [sign * units, sign * (total - units * subUnits)];
 };
 
 export const formatDuration = (

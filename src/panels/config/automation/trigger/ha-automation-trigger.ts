@@ -269,7 +269,7 @@ export default class HaAutomationTrigger extends AutomationSortableListMixin<Tri
 
   protected override pasteItem(ev: CustomEvent) {
     ev.stopPropagation();
-    if (!ev.detail.item) return;
+    if (!ev.detail?.item) return;
 
     const index = (ev.target as any).index;
     const clonedItem = stripGeneratedTriggerIds(deepClone(ev.detail.item));

@@ -150,6 +150,7 @@ class DialogBox extends DirtyStateProviderMixin<DialogBoxDirtyState>()(
                     .max=${this._params.inputMax}
                     .disabled=${this._loading}
                     .inputSuffix=${this._params.inputSuffix}
+                    .withClear=${this._params.inputWithClear ?? false}
                     @input=${this._validateInput}
                   ></ha-input>
                 `

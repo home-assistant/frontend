@@ -421,6 +421,63 @@ describe("generateEnergyDevicesDetailGraphData", () => {
       ]
     );
   });
+
+  it("shows only the water devices, measured against the water sources", () => {
+    const dayMs = 24 * 60 * 60 * 1000;
+    const start = new Date("2025-09-01T00:00:00Z");
+    const day1 = start.getTime();
+    const day2 = day1 + dayMs;
+    const bucket = (ts: number, change: number) => ({
+      start: ts,
+      end: ts + dayMs,
+      change,
+    });
+    const basePrefs = generateEnergyPreferences({ gas: true, water: true });
+    const prefs = {
+      ...basePrefs,
+      device_consumption: buildPrefs(false).device_consumption,
+      device_consumption_gas: [
+        { stat_consumption: "sensor.stove", name: "Stove" },
+      ],
+      device_consumption_water: [
+        { stat_consumption: "sensor.shower", name: "Shower" },
+      ],
+    };
+    const waterSource = prefs.energy_sources.find((s) => s.type === "water");
+    assert.exists(waterSource);
+    const waterStatId = (waterSource as { stat_energy_from: string })
+      .stat_energy_from;
+    const energyData = {
+      ...generateEnergyData(1, { days: 1, prefs }),
+      start,
+      end: new Date(day2 + dayMs),
+      waterUnit: "L",
+      gasUnit: "m³",
+      stats: {
+        "sensor.gas_consumption": [bucket(day1, 100), bucket(day2, 100)],
+        "sensor.stove": [bucket(day1, 40), bucket(day2, 50)],
+        [waterStatId]: [bucket(day1, 10), bucket(day2, 12)],
+        "sensor.shower": [bucket(day1, 4), bucket(day2, 5)],
+      },
+    };
+    const result = generateEnergyDevicesDetailGraphData({
+      ...baseParams,
+      resource: "water",
+      energyData,
+    });
+    assert.equal(result.unit, "L");
+    // Untracked is the water sources minus the shower: (10 - 4) + (12 - 5)
+    assert.deepEqual(
+      result.legendData?.map((l) => [l.name, l.value]),
+      [
+        ["Shower", "9\u00a0L"],
+        [
+          "ui.panel.lovelace.cards.energy.energy_devices_detail_graph.untracked_consumption",
+          "13\u00a0L",
+        ],
+      ]
+    );
+  });
 });
 
 describe("limitTooltipParams", () => {

@@ -74,6 +74,8 @@ const BACK_STEP: Record<MatterAddDeviceStep, MatterAddDeviceStep | undefined> =
 class DialogMatterAddDevice extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
 
+  @state() private _dialogOpen = false;
+
   @state() private _open = false;
 
   @state() _pairingCode = "";
@@ -111,6 +113,7 @@ class DialogMatterAddDevice extends LitElement {
   private _unsub?: UnsubscribeFunc;
 
   public showDialog(): void {
+    this._dialogOpen = true;
     this._open = true;
     this._entityIdsAtOpen = new Set(Object.keys(this.hass.entities));
     this._unsub = watchForNewMatterDevice(this.hass, (device, existing) => {
@@ -234,6 +237,7 @@ class DialogMatterAddDevice extends LitElement {
   }
 
   private _dialogClosed(): void {
+    this._dialogOpen = false;
     this._open = false;
     this._step = "main";
     this._pairingCode = "";
@@ -350,6 +354,28 @@ class DialogMatterAddDevice extends LitElement {
         );
       }
 
+      // Before the renames below, while the entity still has this ID.
+      if (this._mainEntity) {
+        const origClass =
+          this._mainEntity.device_class ??
+          this._mainEntity.original_device_class ??
+          undefined;
+        if (deviceClass !== origClass) {
+          await updateEntityRegistryEntry(
+            this.hass.callWS,
+            this._mainEntity.entity_id,
+            { device_class: deviceClass || null }
+          ).catch((err: Error) =>
+            showAlertDialog(this, {
+              text: this.hass.localize(
+                "ui.panel.config.integrations.config_flow.error_saving_entity",
+                { error: err.message }
+              ),
+            })
+          );
+        }
+      }
+
       // Earlier nodes' entities keep their IDs, which automations may use.
       if (nameChanged && name) {
         const entityIds = this._entityIdsAddedTo(device);
@@ -374,27 +400,6 @@ class DialogMatterAddDevice extends LitElement {
                   })
                 )
               )
-          );
-        }
-      }
-
-      if (this._mainEntity) {
-        const origClass =
-          this._mainEntity.device_class ??
-          this._mainEntity.original_device_class ??
-          undefined;
-        if (deviceClass !== origClass) {
-          await updateEntityRegistryEntry(
-            this.hass.callWS,
-            this._mainEntity.entity_id,
-            { device_class: deviceClass || null }
-          ).catch((err: Error) =>
-            showAlertDialog(this, {
-              text: this.hass.localize(
-                "ui.panel.config.integrations.config_flow.error_saving_entity",
-                { error: err.message }
-              ),
-            })
           );
         }
       }
@@ -446,7 +451,7 @@ class DialogMatterAddDevice extends LitElement {
   }
 
   protected render() {
-    if (!this._open) {
+    if (!this._dialogOpen) {
       return nothing;
     }
 

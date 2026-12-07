@@ -602,6 +602,7 @@
           "pick_media_player": "Select media player",
           "browse_not_supported": "Media player does not support browsing media.",
           "pick_media": "Pick media",
+          "reorder": "Reorder {name}",
           "browse_media": "Browse media",
           "manual": "Manually enter media ID",
           "media_content_id": "Media content ID",
@@ -3842,7 +3843,7 @@
             "humidity_entity": "Humidity sensor",
             "humidity_entity_description": "Sensor that represents the area humidity.",
             "occupancy_entity": "Occupancy sensor",
-            "occupancy_entity_description": "Motion or occupancy sensor that shows whether the area is in use.",
+            "occupancy_entity_description": "PIR or mmWave sensor that shows whether the area is in use.",
             "related_entities_section": "Related sensors"
           },
           "delete": {
@@ -4604,6 +4605,7 @@
               "editor": "Template editor",
               "result": "Result",
               "result_placeholder": "Your template result will appear here.",
+              "copy_result": "Copy result",
               "layout_stacked": "Drag to resize, click for stacked view",
               "layout_side_by_side": "Drag to resize, click for side-by-side view",
               "reset": "Reset to demo template",
@@ -4782,7 +4784,9 @@
                   "valid": "Configuration will not prevent Home Assistant from starting!",
                   "invalid": "Configuration invalid!",
                   "warnings": "Configuration warnings",
-                  "errors": "Configuration errors"
+                  "errors": "Configuration errors",
+                  "copy_warnings": "Copy warnings",
+                  "copy_errors": "Copy errors"
                 },
                 "reloading": {
                   "all": "All YAML configuration",
@@ -4841,7 +4845,8 @@
           "tabs": {
             "electricity": "Electricity",
             "gas": "Gas",
-            "water": "Water"
+            "water": "Water",
+            "heat": "Heat"
           },
           "customise": {
             "toolbar_action": "Customize cards",
@@ -5260,6 +5265,32 @@
             "counting_note": "New sensors start counting now, so earlier values are not included.",
             "use": "{count, plural,\n one {Use sensor}\n other {Use sensors}\n}",
             "create_failed": "Failed to create the sensor."
+          },
+          "heat": {
+            "title": "Heat consumption",
+            "sub": "Let Home Assistant monitor the heat supplied to your home, for example by a district heating network.",
+            "learn_more": "More information on how to get started",
+            "delete_heat_source": "Remove heat source",
+            "add_heat_source": "Add heat source",
+            "dialog": {
+              "header": "Configure heat consumption",
+              "paragraph": "Track the heat supplied to your home using a sensor that measures thermal energy.",
+              "entity_para": "Pick a sensor which measures heat consumption in either of {unit}.",
+              "display_name": "[%key:ui::panel::config::energy::device_consumption::dialog::display_name%]",
+              "cost_tracking": "[%key:ui::panel::config::energy::grid::dialog::import_cost%]",
+              "cost_para": "Select how Home Assistant should keep track of the costs of the consumed heat.",
+              "no_cost": "[%key:ui::panel::config::energy::grid::flow_dialog::from::no_cost%]",
+              "cost_stat": "[%key:ui::panel::config::energy::grid::flow_dialog::from::cost_stat%]",
+              "cost_stat_input": "[%key:ui::panel::config::energy::grid::flow_dialog::from::cost_stat_input%]",
+              "cost_entity": "[%key:ui::panel::config::energy::grid::flow_dialog::from::cost_entity%]",
+              "cost_entity_input": "[%key:ui::panel::config::energy::grid::flow_dialog::from::cost_entity_input%]",
+              "cost_entity_helper": "Any entity with a unit of {currency}/(valid energy unit) (like {currency}/kWh or {currency}/GJ) may be used and will be automatically converted.",
+              "cost_number": "[%key:ui::panel::config::energy::grid::flow_dialog::from::cost_number%]",
+              "cost_number_input": "[%key:ui::panel::config::energy::grid::flow_dialog::from::cost_number%]",
+              "heat_usage": "Heat consumption",
+              "heat_power": "Heat power",
+              "power_para": "Pick a sensor which measures the thermal power supplied to your home. This is optional."
+            }
           }
         },
         "helpers": {
@@ -6184,6 +6215,7 @@
             "edit_yaml": "Edit in YAML",
             "edit_ui": "Edit in visual editor",
             "sidebar_label": "Item editor",
+            "sidebar_subtitle": "{name} · {type}",
             "copy_to_clipboard": "Copy to clipboard",
             "unknown_entity": "unknown entity",
             "edit_unknown_device": "Editor not available for unknown device",
@@ -10796,7 +10828,8 @@
               "named_battery_charged": "{name} charged",
               "named_battery_discharged": "{name} discharged",
               "named_grid_imported": "{name} imported",
-              "named_grid_exported": "{name} exported"
+              "named_grid_exported": "{name} exported",
+              "heat_total": "Heat total"
             },
             "energy_solar_graph": {
               "production": "Production {name}",
@@ -10843,11 +10876,14 @@
               "solar": "Solar",
               "low_carbon": "Low-carbon",
               "battery": "Battery",
-              "go_to_energy_dashboard": "Go to the energy dashboard"
+              "go_to_energy_dashboard": "Go to the energy dashboard",
+              "heat": "Heat"
             },
             "energy_devices_graph": {
               "energy_usage": "Energy",
               "previous_energy_usage": "Previous energy",
+              "consumption": "Consumption",
+              "previous_consumption": "Previous consumption",
               "total_energy_usage": "Total",
               "change_chart_type": "Change chart type",
               "untracked_consumption": "Untracked consumption",
@@ -10880,7 +10916,10 @@
             },
             "power_total_title": "Power usage",
             "water_total_title": "[%key:ui::panel::config::energy::water::dialog::water_flow_rate%]",
-            "gas_total_title": "[%key:ui::panel::config::energy::gas::dialog::gas_flow_rate%]"
+            "gas_total_title": "[%key:ui::panel::config::energy::gas::dialog::gas_flow_rate%]",
+            "energy_heat_graph": {
+              "total_consumed": "[%key:ui::panel::lovelace::cards::energy::energy_gas_graph::total_consumed%]"
+            }
           },
           "distribution": {
             "no_entities": "No entities specified",
@@ -11526,7 +11565,10 @@
                 "label": "Or"
               },
               "not": {
-                "label": "Not"
+                "label": "Not",
+                "description": {
+                  "full": "If not all of {count} {count, plural,\n one {condition matches}\n other {conditions match}\n}"
+                }
               },
               "and": {
                 "label": "And"
@@ -11556,7 +11598,24 @@
             "alarm-panel": {
               "name": "Alarm panel",
               "available_states": "Available states",
-              "description": "This card allows you to arm and disarm your alarm control panel integrations."
+              "description": "This card allows you to arm and disarm your alarm control panel integrations.",
+              "data": {
+                "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
+                "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
+                "theme": "[%key:ui::panel::lovelace::editor::card::generic::theme%]",
+                "states": "[%key:ui::panel::lovelace::editor::card::alarm-panel::available_states%]"
+              },
+              "selector": {
+                "states": {
+                  "options": {
+                    "arm_home": "[%key:ui::card::alarm_control_panel::arm_home%]",
+                    "arm_away": "[%key:ui::card::alarm_control_panel::arm_away%]",
+                    "arm_night": "[%key:ui::card::alarm_control_panel::arm_night%]",
+                    "arm_vacation": "[%key:ui::card::alarm_control_panel::arm_vacation%]",
+                    "arm_custom_bypass": "[%key:ui::card::alarm_control_panel::arm_custom_bypass%]"
+                  }
+                }
+              }
             },
             "alert": {
               "name": "Alert",
@@ -11631,6 +11690,9 @@
               "sections": {
                 "content": {
                   "name": "[%key:ui::panel::lovelace::editor::card::generic::content%]"
+                },
+                "features": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::features%]"
                 },
                 "interactions": {
                   "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
@@ -11785,6 +11847,12 @@
                 "conditional": "Conditional",
                 "cast": "Cast",
                 "button": "Button"
+              },
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "theme": "[%key:ui::panel::lovelace::editor::card::generic::theme%]",
+                "color": "[%key:ui::panel::lovelace::editor::card::tile::color%]",
+                "show_header_toggle": "[%key:ui::panel::lovelace::editor::card::entities::show_header_toggle%]"
               }
             },
             "entity": {
@@ -11928,14 +11996,28 @@
             "glance": {
               "name": "Glance",
               "columns": "Columns",
-              "description": "This card is useful to group multiple sensors in a compact overview."
+              "description": "This card is useful to group multiple sensors in a compact overview.",
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "columns": "[%key:ui::panel::lovelace::editor::card::glance::columns%]",
+                "theme": "[%key:ui::panel::lovelace::editor::card::generic::theme%]",
+                "show_name": "[%key:ui::panel::lovelace::editor::card::generic::show_name%]",
+                "show_icon": "[%key:ui::panel::lovelace::editor::card::generic::show_icon%]",
+                "show_state": "[%key:ui::panel::lovelace::editor::card::generic::show_state%]",
+                "color": "[%key:ui::panel::lovelace::editor::card::tile::color%]"
+              }
             },
             "grid": {
               "name": "Grid",
               "description": "This card allows you to show multiple cards in a grid.",
               "title": "Title",
               "columns": "Columns",
-              "square": "Render cards as squares"
+              "square": "Render cards as squares",
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::grid::title%]",
+                "columns": "[%key:ui::panel::lovelace::editor::card::grid::columns%]",
+                "square": "[%key:ui::panel::lovelace::editor::card::grid::square%]"
+              }
             },
             "logbook": {
               "name": "Activity",
@@ -11948,6 +12030,24 @@
                 "entity": "Entity",
                 "device": "Device ▸ Entity",
                 "area": "Area ▸ Device ▸ Entity"
+              },
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "theme": "[%key:ui::panel::lovelace::editor::card::generic::theme%]",
+                "hours_to_show": "[%key:ui::panel::lovelace::editor::card::generic::hours_to_show%]",
+                "name_detail": "[%key:ui::panel::lovelace::editor::card::logbook::name_detail%]",
+                "state_filter": "[%key:ui::panel::lovelace::editor::card::logbook::state_filter%]"
+              },
+              "selector": {
+                "name_detail": {
+                  "options": {
+                    "auto": "[%key:ui::panel::lovelace::editor::card::logbook::name_detail_options::auto%]",
+                    "none": "[%key:ui::panel::lovelace::editor::card::logbook::name_detail_options::none%]",
+                    "entity": "[%key:ui::panel::lovelace::editor::card::logbook::name_detail_options::entity%]",
+                    "device": "[%key:ui::panel::lovelace::editor::card::logbook::name_detail_options::device%]",
+                    "area": "[%key:ui::panel::lovelace::editor::card::logbook::name_detail_options::area%]"
+                  }
+                }
               }
             },
             "history-graph": {
@@ -11964,7 +12064,29 @@
               "expand_legend": "Expand legend",
               "min_y_axis": "Y axis minimum",
               "max_y_axis": "Y axis maximum",
-              "fit_y_data": "Extend Y axis limits to fit data"
+              "fit_y_data": "Extend Y axis limits to fit data",
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "hours_to_show": "[%key:ui::panel::lovelace::editor::card::generic::hours_to_show%]",
+                "show_names": "[%key:ui::panel::lovelace::editor::card::history-graph::show_names%]",
+                "logarithmic_scale": "[%key:ui::panel::lovelace::editor::card::history-graph::logarithmic_scale%]",
+                "expand_legend": "[%key:ui::panel::lovelace::editor::card::history-graph::expand_legend%]",
+                "label_position": "[%key:ui::panel::lovelace::editor::card::history-graph::label_position%]",
+                "min_y_axis": "[%key:ui::panel::lovelace::editor::card::history-graph::min_y_axis%]",
+                "max_y_axis": "[%key:ui::panel::lovelace::editor::card::history-graph::max_y_axis%]",
+                "fit_y_data": "[%key:ui::panel::lovelace::editor::card::history-graph::fit_y_data%]"
+              },
+              "data_description": {
+                "label_position": "[%key:ui::panel::lovelace::editor::card::history-graph::label_position_helper%]"
+              },
+              "selector": {
+                "label_position": {
+                  "options": {
+                    "side": "[%key:ui::panel::lovelace::editor::card::history-graph::label_position_options::side%]",
+                    "below": "[%key:ui::panel::lovelace::editor::card::history-graph::label_position_options::below%]"
+                  }
+                }
+              }
             },
             "energy-date-selection": {
               "name": "Energy date picker",
@@ -12130,6 +12252,7 @@
                 "solar": "Solar",
                 "battery": "Battery",
                 "gas": "Gas",
+                "heat": "Heat",
                 "water": "Water",
                 "home": "Home"
               },
@@ -12219,6 +12342,18 @@
             "water-flow-sankey": {
               "name": "Water flow Sankey graph",
               "description": "This card shows the real-time flow of water in your home."
+            },
+            "water-devices-detail-graph": {
+              "name": "Device water detail graph",
+              "description": "This card shows water usage per device over time."
+            },
+            "water-devices-graph": {
+              "name": "Device water graph",
+              "description": "This card shows the water usage per device, it is sorted by usage."
+            },
+            "gas-devices-graph": {
+              "name": "Device gas graph",
+              "description": "This card shows the gas usage per device, it is sorted by usage."
             },
             "gas-devices-detail-graph": {
               "name": "Device gas detail graph",
@@ -12424,7 +12559,10 @@
             "horizontal-stack": {
               "name": "Horizontal stack",
               "title": "[%key:ui::panel::lovelace::editor::card::grid::title%]",
-              "description": "This card allows you to stack together multiple cards, so they always sit next to each other in the space of one column."
+              "description": "This card allows you to stack together multiple cards, so they always sit next to each other in the space of one column.",
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::grid::title%]"
+              }
             },
             "distribution": {
               "name": "Distribution",
@@ -12438,6 +12576,11 @@
               "name": "Humidifier",
               "description": "This card gives control of a humidifier entity for humidifying or dehumidifying, allowing you to set its mode and desired humidity.",
               "show_current_as_primary": "Show current humidity as primary information",
+              "sections": {
+                "features": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::features%]"
+                }
+              },
               "data": {
                 "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
                 "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
@@ -12727,7 +12870,55 @@
               },
               "conditions": "Entity visibility conditions",
               "conditions_helper": "Each selected entity will be shown when all conditions below are met. If no conditions are set, entities are always shown.",
-              "description": "This card allows you to display entities on a map."
+              "description": "This card allows you to display entities on a map.",
+              "sections": {
+                "appearance": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::map::appearance%]"
+                }
+              },
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "aspect_ratio": "[%key:ui::panel::lovelace::editor::card::generic::aspect_ratio%]",
+                "default_zoom": "[%key:ui::panel::lovelace::editor::card::map::default_zoom%]",
+                "theme_mode": "[%key:ui::panel::lovelace::editor::card::map::theme_mode%]",
+                "map_style": "[%key:ui::panel::lovelace::editor::card::map::map_style%]",
+                "hours_to_show": "[%key:ui::panel::lovelace::editor::card::generic::hours_to_show%]",
+                "scale_ruler": "[%key:ui::panel::lovelace::editor::card::map::scale_ruler%]",
+                "auto_fit": "[%key:ui::panel::lovelace::editor::card::map::auto_fit%]",
+                "fit_zones": "[%key:ui::panel::lovelace::editor::card::map::fit_zones%]",
+                "show_zone_radius": "[%key:ui::panel::lovelace::editor::card::map::show_zone_radius%]",
+                "cluster": "[%key:ui::panel::lovelace::editor::card::map::cluster%]",
+                "show_all": "[%key:ui::panel::lovelace::editor::card::map::show_all%]"
+              },
+              "data_description": {
+                "map_style": "[%key:ui::panel::lovelace::editor::card::map::map_style_helper%]",
+                "scale_ruler": "[%key:ui::panel::lovelace::editor::card::map::scale_ruler_helper%]",
+                "auto_fit": "[%key:ui::panel::lovelace::editor::card::map::auto_fit_helper%]",
+                "fit_zones": "[%key:ui::panel::lovelace::editor::card::map::fit_zones_helper%]",
+                "show_zone_radius": "[%key:ui::panel::lovelace::editor::card::map::show_zone_radius_helper%]",
+                "cluster": "[%key:ui::panel::lovelace::editor::card::map::cluster_helper%]",
+                "show_all": "[%key:ui::panel::lovelace::editor::card::map::show_all_helper%]"
+              },
+              "selector": {
+                "theme_mode": {
+                  "options": {
+                    "auto": "[%key:ui::panel::lovelace::editor::card::map::theme_modes::auto%]",
+                    "light": "[%key:ui::panel::lovelace::editor::card::map::theme_modes::light%]",
+                    "dark": "[%key:ui::panel::lovelace::editor::card::map::theme_modes::dark%]"
+                  }
+                },
+                "map_style": {
+                  "options": {
+                    "default": "[%key:ui::panel::lovelace::editor::card::map::map_styles::default%]",
+                    "neon": "[%key:ui::panel::lovelace::editor::card::map::map_styles::neon%]",
+                    "colorful": "[%key:ui::panel::lovelace::editor::card::map::map_styles::colorful%]",
+                    "natural": "[%key:ui::panel::lovelace::editor::card::map::map_styles::natural%]",
+                    "muted": "[%key:ui::panel::lovelace::editor::card::map::map_styles::muted%]",
+                    "gray": "[%key:ui::panel::lovelace::editor::card::map::map_styles::gray%]",
+                    "toner": "[%key:ui::panel::lovelace::editor::card::map::map_styles::toner%]"
+                  }
+                }
+              }
             },
             "markdown": {
               "name": "Markdown",
@@ -12870,6 +13061,78 @@
                   "label": "Roman numerals",
                   "description": "Show Roman numerals (I-XII) around the clock face"
                 }
+              },
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "clock_style": "[%key:ui::panel::lovelace::editor::card::clock::clock_style%]",
+                "clock_size": "[%key:ui::panel::lovelace::editor::card::clock::clock_size%]",
+                "show_seconds": "[%key:ui::panel::lovelace::editor::card::clock::show_seconds%]",
+                "no_background": "[%key:ui::panel::lovelace::editor::card::clock::no_background%]",
+                "date_format": "[%key:ui::panel::lovelace::editor::card::clock::date::label%]",
+                "time_format": "[%key:ui::panel::profile::time_format::dropdown_label%]",
+                "border": "[%key:ui::panel::lovelace::editor::card::clock::border::label%]",
+                "ticks": "[%key:ui::panel::lovelace::editor::card::clock::ticks::label%]",
+                "seconds_motion": "[%key:ui::panel::lovelace::editor::card::clock::seconds_motion::label%]",
+                "face_style": "[%key:ui::panel::lovelace::editor::card::clock::face_style::label%]",
+                "time_zone": "[%key:ui::panel::profile::time_zone::dropdown_label%]"
+              },
+              "data_description": {
+                "date_format": "[%key:ui::panel::lovelace::editor::card::clock::date::description%]",
+                "border": "[%key:ui::panel::lovelace::editor::card::clock::border::description%]",
+                "ticks": "[%key:ui::panel::lovelace::editor::card::clock::ticks::description%]",
+                "seconds_motion": "[%key:ui::panel::lovelace::editor::card::clock::seconds_motion::description%]",
+                "face_style": "[%key:ui::panel::lovelace::editor::card::clock::face_style::description%]"
+              },
+              "selector": {
+                "clock_style": {
+                  "options": {
+                    "digital": "[%key:ui::panel::lovelace::editor::card::clock::clock_styles::digital%]",
+                    "analog": "[%key:ui::panel::lovelace::editor::card::clock::clock_styles::analog%]"
+                  }
+                },
+                "clock_size": {
+                  "options": {
+                    "small": "[%key:ui::panel::lovelace::editor::card::clock::clock_sizes::small%]",
+                    "medium": "[%key:ui::panel::lovelace::editor::card::clock::clock_sizes::medium%]",
+                    "large": "[%key:ui::panel::lovelace::editor::card::clock::clock_sizes::large%]"
+                  }
+                },
+                "ticks": {
+                  "options": {
+                    "none": "[%key:ui::panel::lovelace::editor::card::clock::ticks::none::label%]",
+                    "quarter": "[%key:ui::panel::lovelace::editor::card::clock::ticks::quarter::label%]",
+                    "hour": "[%key:ui::panel::lovelace::editor::card::clock::ticks::hour::label%]",
+                    "minute": "[%key:ui::panel::lovelace::editor::card::clock::ticks::minute::label%]"
+                  },
+                  "options_description": {
+                    "none": "[%key:ui::panel::lovelace::editor::card::clock::ticks::none::description%]",
+                    "quarter": "[%key:ui::panel::lovelace::editor::card::clock::ticks::quarter::description%]",
+                    "hour": "[%key:ui::panel::lovelace::editor::card::clock::ticks::hour::description%]",
+                    "minute": "[%key:ui::panel::lovelace::editor::card::clock::ticks::minute::description%]"
+                  }
+                },
+                "seconds_motion": {
+                  "options": {
+                    "continuous": "[%key:ui::panel::lovelace::editor::card::clock::seconds_motion::continuous::label%]",
+                    "tick": "[%key:ui::panel::lovelace::editor::card::clock::seconds_motion::tick::label%]"
+                  },
+                  "options_description": {
+                    "continuous": "[%key:ui::panel::lovelace::editor::card::clock::seconds_motion::continuous::description%]",
+                    "tick": "[%key:ui::panel::lovelace::editor::card::clock::seconds_motion::tick::description%]"
+                  }
+                },
+                "face_style": {
+                  "options": {
+                    "markers": "[%key:ui::panel::lovelace::editor::card::clock::face_style::markers::label%]",
+                    "numbers_upright": "[%key:ui::panel::lovelace::editor::card::clock::face_style::numbers_upright::label%]",
+                    "roman": "[%key:ui::panel::lovelace::editor::card::clock::face_style::roman::label%]"
+                  },
+                  "options_description": {
+                    "markers": "[%key:ui::panel::lovelace::editor::card::clock::face_style::markers::description%]",
+                    "numbers_upright": "[%key:ui::panel::lovelace::editor::card::clock::face_style::numbers_upright::description%]",
+                    "roman": "[%key:ui::panel::lovelace::editor::card::clock::face_style::roman::description%]"
+                  }
+                }
               }
             },
             "date": {
@@ -12917,7 +13180,21 @@
             "picture": {
               "name": "Picture",
               "description": "This card allows you to set an image to use for navigation to various paths in your interface or to perform an action.",
-              "content_id_helper": "Enter a media_source id or a URL for the image to be displayed."
+              "content_id_helper": "Enter a media_source id or a URL for the image to be displayed.",
+              "sections": {
+                "interactions": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                }
+              },
+              "data": {
+                "image": "[%key:ui::panel::lovelace::editor::card::generic::image%]",
+                "image_entity": "[%key:ui::panel::lovelace::editor::card::generic::image_entity%]",
+                "alt_text": "[%key:ui::panel::lovelace::editor::card::generic::alt_text%]",
+                "theme": "[%key:ui::panel::lovelace::editor::card::generic::theme%]",
+                "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
+                "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
+                "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]"
+              }
             },
             "picture-elements": {
               "name": "Picture elements",
@@ -12940,16 +13217,112 @@
                 "icon": "Icon",
                 "image": "Image",
                 "conditional": "Conditional"
+              },
+              "sections": {
+                "card_options": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::picture-elements::card_options%]"
+                }
+              },
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "image": "[%key:ui::panel::lovelace::editor::card::generic::image%]",
+                "dark_mode_image": "[%key:ui::panel::lovelace::editor::card::picture-elements::dark_mode_image%]",
+                "camera_image": "[%key:ui::panel::lovelace::editor::card::generic::camera_image%]",
+                "camera_view": "[%key:ui::panel::lovelace::editor::card::generic::camera_view%]",
+                "theme": "[%key:ui::panel::lovelace::editor::card::generic::theme%]",
+                "state_filter": "[%key:ui::panel::lovelace::editor::card::picture-elements::state_filter%]",
+                "dark_mode_filter": "[%key:ui::panel::lovelace::editor::card::picture-elements::dark_mode_filter%]"
+              },
+              "selector": {
+                "camera_view": {
+                  "options": {
+                    "auto": "[%key:ui::panel::lovelace::editor::card::generic::camera_view_options::auto%]",
+                    "live": "[%key:ui::panel::lovelace::editor::card::generic::camera_view_options::live%]"
+                  }
+                }
               }
             },
             "picture-entity": {
               "name": "Picture entity",
-              "description": "This card displays an entity in the form of an image. Instead of images from URL, it can also show the picture of camera entities."
+              "description": "This card displays an entity in the form of an image. Instead of images from URL, it can also show the picture of camera entities.",
+              "sections": {
+                "interactions": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                }
+              },
+              "data": {
+                "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
+                "show_entity_picture": "[%key:ui::panel::lovelace::editor::card::generic::show_entity_picture%]",
+                "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
+                "image": "[%key:ui::panel::lovelace::editor::card::generic::image%]",
+                "camera_image": "[%key:ui::panel::lovelace::editor::card::generic::camera_image%]",
+                "camera_view": "[%key:ui::panel::lovelace::editor::card::generic::camera_view%]",
+                "fit_mode": "[%key:ui::panel::lovelace::editor::card::generic::fit_mode%]",
+                "aspect_ratio": "[%key:ui::panel::lovelace::editor::card::generic::aspect_ratio%]",
+                "show_name": "[%key:ui::panel::lovelace::editor::card::generic::show_name%]",
+                "show_state": "[%key:ui::panel::lovelace::editor::card::generic::show_state%]",
+                "theme": "[%key:ui::panel::lovelace::editor::card::generic::theme%]",
+                "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
+                "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
+                "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]"
+              },
+              "data_description": {
+                "show_entity_picture": "[%key:ui::panel::lovelace::editor::card::generic::show_entity_picture_helper%]"
+              },
+              "selector": {
+                "camera_view": {
+                  "options": {
+                    "auto": "[%key:ui::panel::lovelace::editor::card::generic::camera_view_options::auto%]",
+                    "live": "[%key:ui::panel::lovelace::editor::card::generic::camera_view_options::live%]"
+                  }
+                },
+                "fit_mode": {
+                  "options": {
+                    "cover": "[%key:ui::panel::lovelace::editor::card::generic::fit_mode_options::cover%]",
+                    "contain": "[%key:ui::panel::lovelace::editor::card::generic::fit_mode_options::contain%]",
+                    "fill": "[%key:ui::panel::lovelace::editor::card::generic::fit_mode_options::fill%]"
+                  }
+                }
+              }
             },
             "picture-glance": {
               "name": "Picture glance",
               "description": "This card allows you to set an image to use for navigation to various paths in your interface or to perform an action.",
-              "state_entity": "State entity"
+              "state_entity": "State entity",
+              "sections": {
+                "interactions": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                }
+              },
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "image": "[%key:ui::panel::lovelace::editor::card::generic::image%]",
+                "image_entity": "[%key:ui::panel::lovelace::editor::card::generic::image_entity%]",
+                "camera_image": "[%key:ui::panel::lovelace::editor::card::generic::camera_image%]",
+                "camera_view": "[%key:ui::panel::lovelace::editor::card::generic::camera_view%]",
+                "fit_mode": "[%key:ui::panel::lovelace::editor::card::generic::fit_mode%]",
+                "aspect_ratio": "[%key:ui::panel::lovelace::editor::card::generic::aspect_ratio%]",
+                "entity": "[%key:ui::panel::lovelace::editor::card::picture-glance::state_entity%]",
+                "theme": "[%key:ui::panel::lovelace::editor::card::generic::theme%]",
+                "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
+                "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
+                "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]"
+              },
+              "selector": {
+                "camera_view": {
+                  "options": {
+                    "auto": "[%key:ui::panel::lovelace::editor::card::generic::camera_view_options::auto%]",
+                    "live": "[%key:ui::panel::lovelace::editor::card::generic::camera_view_options::live%]"
+                  }
+                },
+                "fit_mode": {
+                  "options": {
+                    "cover": "[%key:ui::panel::lovelace::editor::card::generic::fit_mode_options::cover%]",
+                    "contain": "[%key:ui::panel::lovelace::editor::card::generic::fit_mode_options::contain%]",
+                    "fill": "[%key:ui::panel::lovelace::editor::card::generic::fit_mode_options::fill%]"
+                  }
+                }
+              }
             },
             "plant-status": {
               "name": "Plant status",
@@ -13024,12 +13397,63 @@
                 "alpha_desc": "Alphabetical (Z-A)",
                 "duedate_asc": "Due date (Soonest first)",
                 "duedate_desc": "Due date (Latest first)"
+              },
+              "sections": {
+                "interactions": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                }
+              },
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
+                "theme": "[%key:ui::panel::lovelace::editor::card::generic::theme%]",
+                "hide_completed": "[%key:ui::panel::lovelace::editor::card::todo-list::hide_completed%]",
+                "hide_create": "[%key:ui::panel::lovelace::editor::card::todo-list::hide_create%]",
+                "hide_section_headers": "[%key:ui::panel::lovelace::editor::card::todo-list::hide_section_headers%]",
+                "display_order": "[%key:ui::panel::lovelace::editor::card::todo-list::display_order%]",
+                "due_date_period": "[%key:ui::panel::lovelace::editor::card::todo-list::due_date_period%]",
+                "item_tap_action": "[%key:ui::panel::lovelace::editor::card::todo-list::item_tap_action%]"
+              },
+              "data_description": {
+                "hide_section_headers": "[%key:ui::panel::lovelace::editor::card::todo-list::hide_section_headers_helper%]",
+                "due_date_period": "[%key:ui::panel::lovelace::editor::card::todo-list::due_date_period_helper%]"
+              },
+              "selector": {
+                "display_order": {
+                  "options": {
+                    "none": "[%key:ui::panel::lovelace::editor::card::todo-list::sort_modes::none%]",
+                    "alpha_asc": "[%key:ui::panel::lovelace::editor::card::todo-list::sort_modes::alpha_asc%]",
+                    "alpha_desc": "[%key:ui::panel::lovelace::editor::card::todo-list::sort_modes::alpha_desc%]",
+                    "duedate_asc": "[%key:ui::panel::lovelace::editor::card::todo-list::sort_modes::duedate_asc%]",
+                    "duedate_desc": "[%key:ui::panel::lovelace::editor::card::todo-list::sort_modes::duedate_desc%]"
+                  }
+                },
+                "display_order_manual": {
+                  "options": {
+                    "none": "[%key:ui::panel::lovelace::editor::card::todo-list::sort_modes::manual%]",
+                    "alpha_asc": "[%key:ui::panel::lovelace::editor::card::todo-list::sort_modes::alpha_asc%]",
+                    "alpha_desc": "[%key:ui::panel::lovelace::editor::card::todo-list::sort_modes::alpha_desc%]",
+                    "duedate_asc": "[%key:ui::panel::lovelace::editor::card::todo-list::sort_modes::duedate_asc%]",
+                    "duedate_desc": "[%key:ui::panel::lovelace::editor::card::todo-list::sort_modes::duedate_desc%]"
+                  }
+                },
+                "item_tap_action": {
+                  "options": {
+                    "edit": "[%key:ui::panel::lovelace::editor::card::todo-list::actions::edit%]",
+                    "toggle": "[%key:ui::panel::lovelace::editor::card::todo-list::actions::toggle%]"
+                  }
+                }
               }
             },
             "thermostat": {
               "name": "Thermostat",
               "description": "This card gives control of a climate or water heater entity for heating or cooling, allowing you to set its mode and desired temperature.",
               "show_current_as_primary": "Show current temperature as primary information",
+              "sections": {
+                "features": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::features%]"
+                }
+              },
               "data": {
                 "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
                 "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
@@ -13064,6 +13488,9 @@
               "sections": {
                 "content": {
                   "name": "[%key:ui::panel::lovelace::editor::card::generic::content%]"
+                },
+                "features": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::features%]"
                 },
                 "interactions": {
                   "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
@@ -13113,7 +13540,10 @@
             "vertical-stack": {
               "name": "Vertical stack",
               "title": "[%key:ui::panel::lovelace::editor::card::grid::title%]",
-              "description": "This card allows you to group multiple cards so they always sit in the same column."
+              "description": "This card allows you to group multiple cards so they always sit in the same column.",
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::grid::title%]"
+              }
             },
             "weather-forecast": {
               "name": "Weather forecast",
@@ -13127,7 +13557,45 @@
               "no_type": "No type",
               "daily": "Daily",
               "hourly": "Hourly",
-              "twice_daily": "Twice daily"
+              "twice_daily": "Twice daily",
+              "sections": {
+                "interactions": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                }
+              },
+              "data": {
+                "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
+                "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
+                "round_temperature": "[%key:ui::panel::lovelace::editor::card::generic::round_temperature%]",
+                "secondary_info_attribute": "[%key:ui::panel::lovelace::editor::card::generic::secondary_info_attribute%]",
+                "theme": "[%key:ui::panel::lovelace::editor::card::generic::theme%]",
+                "forecast_type": "[%key:ui::panel::lovelace::editor::card::weather-forecast::forecast_type%]",
+                "forecast": "[%key:ui::panel::lovelace::editor::card::weather-forecast::weather_to_show%]",
+                "forecast_slots": "[%key:ui::panel::lovelace::editor::card::weather-forecast::forecast_slots%]",
+                "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
+                "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
+                "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]"
+              },
+              "selector": {
+                "forecast_type": {
+                  "options": {
+                    "daily": "[%key:ui::panel::lovelace::editor::card::weather-forecast::daily%]",
+                    "hourly": "[%key:ui::panel::lovelace::editor::card::weather-forecast::hourly%]",
+                    "twice_daily": "[%key:ui::panel::lovelace::editor::card::weather-forecast::twice_daily%]"
+                  }
+                },
+                "forecast": {
+                  "options": {
+                    "show_both": "[%key:ui::panel::lovelace::editor::card::weather-forecast::show_both%]",
+                    "show_current": "[%key:ui::panel::lovelace::editor::card::weather-forecast::show_only_current%]",
+                    "show_forecast": "[%key:ui::panel::lovelace::editor::card::weather-forecast::show_only_forecast%]"
+                  }
+                }
+              }
+            },
+            "energy-heat-graph": {
+              "name": "Heat consumption graph",
+              "description": "This card shows the amount of heat consumed per source."
             }
           },
           "elements": {
@@ -13384,7 +13852,10 @@
             "remove": "Remove feature",
             "types": {
               "button": {
-                "label": "Button"
+                "label": "Button",
+                "data": {
+                  "action_name": "[%key:ui::common::name%]"
+                }
               },
               "cover-open-close": {
                 "label": "Cover open/close"
@@ -13484,6 +13955,18 @@
                   "hue": "Hue",
                   "saturation": "Saturation",
                   "hue_saturation": "Hue and saturation"
+                },
+                "data": {
+                  "controls": "[%key:ui::panel::lovelace::editor::features::types::light-color::controls%]"
+                },
+                "selector": {
+                  "controls": {
+                    "options": {
+                      "hue": "[%key:ui::panel::lovelace::editor::features::types::light-color::controls_list::hue%]",
+                      "saturation": "[%key:ui::panel::lovelace::editor::features::types::light-color::controls_list::saturation%]",
+                      "hue_saturation": "[%key:ui::panel::lovelace::editor::features::types::light-color::controls_list::hue_saturation%]"
+                    }
+                  }
                 }
               },
               "light-color-favorites": {
@@ -13746,6 +14229,19 @@
                   "increment": "Increment",
                   "decrement": "Decrement",
                   "reset": "Reset"
+                },
+                "data": {
+                  "customize": "[%key:ui::panel::lovelace::editor::features::types::counter-actions::customize%]",
+                  "actions": "[%key:ui::panel::lovelace::editor::features::types::counter-actions::actions%]"
+                },
+                "selector": {
+                  "actions": {
+                    "options": {
+                      "increment": "[%key:ui::panel::lovelace::editor::features::types::counter-actions::actions_list::increment%]",
+                      "decrement": "[%key:ui::panel::lovelace::editor::features::types::counter-actions::actions_list::decrement%]",
+                      "reset": "[%key:ui::panel::lovelace::editor::features::types::counter-actions::actions_list::reset%]"
+                    }
+                  }
                 }
               },
               "time-set": {
@@ -13764,6 +14260,20 @@
                   "pause": "[%key:ui::card::timer::actions::pause%]",
                   "cancel": "[%key:ui::card::timer::actions::cancel%]",
                   "finish": "[%key:ui::card::timer::actions::finish%]"
+                },
+                "data": {
+                  "customize": "[%key:ui::panel::lovelace::editor::features::types::counter-actions::customize%]",
+                  "actions": "[%key:ui::panel::lovelace::editor::features::types::counter-actions::actions%]"
+                },
+                "selector": {
+                  "actions": {
+                    "options": {
+                      "start": "[%key:ui::card::timer::actions::start%]",
+                      "pause": "[%key:ui::card::timer::actions::pause%]",
+                      "cancel": "[%key:ui::card::timer::actions::cancel%]",
+                      "finish": "[%key:ui::card::timer::actions::finish%]"
+                    }
+                  }
                 }
               },
               "timer-presets": {
@@ -13773,6 +14283,17 @@
                 "style_list": {
                   "buttons": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style_list::buttons%]",
                   "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]"
+                },
+                "data": {
+                  "style": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style%]"
+                },
+                "selector": {
+                  "style": {
+                    "options": {
+                      "buttons": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style_list::buttons%]",
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]"
+                    }
+                  }
                 }
               },
               "timer-progress": {
@@ -13835,7 +14356,20 @@
                   "buttons": "Buttons"
                 },
                 "options": "Options",
-                "customize_options": "Customize options"
+                "customize_options": "Customize options",
+                "data": {
+                  "style": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style%]",
+                  "customize_options": "[%key:ui::panel::lovelace::editor::features::types::select-options::customize_options%]",
+                  "options": "[%key:ui::panel::lovelace::editor::features::types::select-options::options%]"
+                },
+                "selector": {
+                  "style": {
+                    "options": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
+                      "buttons": "[%key:ui::panel::lovelace::editor::features::types::select-options::style_list::buttons%]"
+                    }
+                  }
+                }
               },
               "toggle": {
                 "label": "Toggle"
@@ -13848,6 +14382,21 @@
                   "buttons_description": "Change the value step by step with minus and plus",
                   "slider": "Slider",
                   "slider_description": "Drag to set the value"
+                },
+                "data": {
+                  "style": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style%]"
+                },
+                "selector": {
+                  "style": {
+                    "options": {
+                      "slider": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style_list::slider%]",
+                      "buttons": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style_list::buttons%]"
+                    },
+                    "options_description": {
+                      "slider": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style_list::slider_description%]",
+                      "buttons": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style_list::buttons_description%]"
+                    }
+                  }
                 }
               },
               "target-temperature": {
@@ -13858,6 +14407,21 @@
                   "buttons_description": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style_list::buttons_description%]",
                   "slider": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style_list::slider%]",
                   "slider_description": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style_list::slider_description%]"
+                },
+                "data": {
+                  "style": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style%]"
+                },
+                "selector": {
+                  "style": {
+                    "options": {
+                      "buttons": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style_list::buttons%]",
+                      "slider": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style_list::slider%]"
+                    },
+                    "options_description": {
+                      "buttons": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style_list::buttons_description%]",
+                      "slider": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style_list::slider_description%]"
+                    }
+                  }
                 }
               },
               "target-humidity": {
@@ -13868,6 +14432,21 @@
                   "buttons_description": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style_list::buttons_description%]",
                   "slider": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style_list::slider%]",
                   "slider_description": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style_list::slider_description%]"
+                },
+                "data": {
+                  "style": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style%]"
+                },
+                "selector": {
+                  "style": {
+                    "options": {
+                      "slider": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style_list::slider%]",
+                      "buttons": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style_list::buttons%]"
+                    },
+                    "options_description": {
+                      "slider": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style_list::slider_description%]",
+                      "buttons": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style_list::buttons_description%]"
+                    }
+                  }
                 }
               },
               "water-heater-operation-modes": {
@@ -13977,7 +14556,35 @@
                 "segments": "[%key:ui::panel::lovelace::editor::card::gauge::segments%]",
                 "green": "[%key:ui::panel::lovelace::editor::card::gauge::severity::green%]",
                 "yellow": "[%key:ui::panel::lovelace::editor::card::gauge::severity::yellow%]",
-                "red": "[%key:ui::panel::lovelace::editor::card::gauge::severity::red%]"
+                "red": "[%key:ui::panel::lovelace::editor::card::gauge::severity::red%]",
+                "data": {
+                  "min": "[%key:ui::panel::lovelace::editor::features::types::bar-gauge::min%]",
+                  "max": "[%key:ui::panel::lovelace::editor::features::types::bar-gauge::max%]",
+                  "color_mode": "[%key:ui::panel::lovelace::editor::card::gauge::color_mode%]",
+                  "segments": "[%key:ui::panel::lovelace::editor::card::gauge::segments%]",
+                  "green": "[%key:ui::panel::lovelace::editor::card::gauge::severity::green%]",
+                  "yellow": "[%key:ui::panel::lovelace::editor::card::gauge::severity::yellow%]",
+                  "red": "[%key:ui::panel::lovelace::editor::card::gauge::severity::red%]"
+                },
+                "selector": {
+                  "color_mode": {
+                    "options": {
+                      "color": "[%key:ui::panel::lovelace::editor::card::gauge::color_mode_options::color%]",
+                      "severity": "[%key:ui::panel::lovelace::editor::card::gauge::color_mode_options::severity%]",
+                      "segments": "[%key:ui::panel::lovelace::editor::card::gauge::color_mode_options::segments%]"
+                    }
+                  },
+                  "segments": {
+                    "fields": {
+                      "from": {
+                        "name": "[%key:ui::panel::lovelace::editor::card::gauge::segment::from%]"
+                      },
+                      "color": {
+                        "name": "[%key:ui::panel::lovelace::editor::card::tile::color%]"
+                      }
+                    }
+                  }
+                }
               },
               "trend-graph": {
                 "label": "Trend graph",
@@ -14922,7 +15529,8 @@
           "electricity": "Electricity",
           "gas": "Gas",
           "water": "Water",
-          "now": "Now"
+          "now": "Now",
+          "heat": "Heat"
         },
         "configure": "[%key:ui::dialogs::quick-bar::commands::navigation::energy%]",
         "setup": {
@@ -14959,7 +15567,8 @@
           "energy_grid_neutrality_gauge_title": "Grid neutrality gauge",
           "energy_solar_consumed_gauge_title": "Solar consumed gauge",
           "energy_self_sufficiency_gauge_title": "Self-sufficiency gauge",
-          "energy_carbon_consumed_gauge_title": "Carbon consumed gauge"
+          "energy_carbon_consumed_gauge_title": "Carbon consumed gauge",
+          "energy_heat_graph_title": "Heat consumption"
         }
       },
       "history": {

@@ -18,7 +18,10 @@ import type { LovelaceRowEditor } from "../../types";
 import { entitiesConfigStruct } from "../structs/entities-struct";
 import { DOMAIN_TO_ELEMENT_TYPE } from "../../create-element/create-row-element";
 import { TIMESTAMP_STATE_DOMAINS } from "../../../../common/const";
-import { stateContentHasTimestamp } from "../../../../state-display/state-display";
+import {
+  stateContentHasDate,
+  stateContentHasTimestamp,
+} from "../../../../state-display/state-display";
 
 @customElement("hui-generic-entity-row-editor")
 export class HuiGenericEntityRowEditor
@@ -42,7 +45,7 @@ export class HuiGenericEntityRowEditor
     this._config = config;
   }
 
-  private _schema = memoizeOne((showTimeFormat?: boolean) => {
+  private _schema = memoizeOne((showTimeFormat?: boolean, dateOnly = false) => {
     return [
       { name: "entity", required: true, selector: { entity: {} } },
       {
@@ -89,7 +92,7 @@ export class HuiGenericEntityRowEditor
         name: "time_format",
         visible: showTimeFormat,
         selector: {
-          ui_time_format: {},
+          ui_time_format: { date_only: dateOnly },
         },
       },
     ] as const;
@@ -121,7 +124,11 @@ export class HuiGenericEntityRowEditor
               SENSOR_TIMESTAMP_DEVICE_CLASSES.includes(
                 this._stateObj?.attributes.device_class
               )));
-      schema = this._schema(showTimeFormat);
+      const hasDate = stateContentHasDate(entity, this._stateObj);
+      schema = this._schema(
+        showTimeFormat || hasDate,
+        hasDate && !showTimeFormat
+      );
     }
 
     return html`

@@ -16,7 +16,7 @@ import {
   mdiPlayCircleOutline,
   mdiPlaylistEdit,
   mdiPlusCircleMultipleOutline,
-  mdiRenameBox,
+  mdiRename,
   mdiStopCircleOutline,
   mdiSwapHorizontal,
 } from "@mdi/js";
@@ -303,7 +303,7 @@ export default class HaAutomationActionRow extends LitElement {
       this.optionsInSidebar &&
       this.action !== this._sidebarAction
     ) {
-      this.openSidebar();
+      this._refreshSidebar();
     }
   }
 
@@ -546,7 +546,7 @@ export default class HaAutomationActionRow extends LitElement {
             : nothing
         }
         <ha-dropdown-item value="rename" .disabled=${this.disabled}>
-          <ha-svg-icon slot="icon" .path=${mdiRenameBox}></ha-svg-icon>
+          <ha-svg-icon slot="icon" .path=${mdiRename}></ha-svg-icon>
           ${this._renderOverflowLabel(
             this.hass.localize(
               "ui.panel.config.automation.editor.triggers.rename"
@@ -1107,6 +1107,7 @@ export default class HaAutomationActionRow extends LitElement {
       inputLabel: this.hass.localize(
         "ui.panel.config.automation.editor.actions.alias"
       ),
+      inputWithClear: true,
       inputType: "string",
       placeholder: capitalizeFirstLetter(
         describeAction(
@@ -1275,12 +1276,10 @@ export default class HaAutomationActionRow extends LitElement {
     this._isNew = true;
   }
 
-  public openSidebar(action?: Action): void {
-    const sidebarAction = action ?? this.action;
-    this._sidebarAction = sidebarAction;
+  private _buildSidebarConfig(sidebarAction: Action): ActionSidebarConfig {
     const actionType = getAutomationActionType(sidebarAction);
 
-    fireEvent(this, "open-sidebar", {
+    return {
       type: "action",
       save: (value) => {
         this._sidebarAction = value;
@@ -1322,7 +1321,19 @@ export default class HaAutomationActionRow extends LitElement {
       },
       uiSupported: actionType ? this._uiSupported(actionType) : false,
       yamlMode: this._yamlMode,
-    } satisfies ActionSidebarConfig);
+    };
+  }
+
+  private _refreshSidebar(action?: Action): void {
+    const sidebarAction = action ?? this.action;
+    this._sidebarAction = sidebarAction;
+    fireEvent(this, "refresh-sidebar", this._buildSidebarConfig(sidebarAction));
+  }
+
+  public openSidebar(action?: Action): void {
+    const sidebarAction = action ?? this.action;
+    this._sidebarAction = sidebarAction;
+    fireEvent(this, "open-sidebar", this._buildSidebarConfig(sidebarAction));
     this._selected = true;
     this._collapsed = false;
 

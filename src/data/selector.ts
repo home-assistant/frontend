@@ -87,6 +87,7 @@ export type Selector =
   | TTSVoiceSelector
   | SerialPortSelector
   | UiActionSelector
+  | UiCardFeaturesSelector
   | UiClockDateFormatSelector
   | UiClockTimeFormatSelector
   | UiColorSelector
@@ -667,6 +668,12 @@ export interface UiActionSelector {
   } | null;
 }
 
+export interface UiCardFeaturesSelector {
+  ui_card_features: {
+    types?: string[];
+  } | null;
+}
+
 export interface UiClockDateFormatSelector {
   ui_clock_date_format: {} | null;
 }
@@ -706,7 +713,7 @@ export interface UiStateContentSelector {
 }
 
 export interface UiTimeFormatSelector {
-  ui_time_format: {} | null;
+  ui_time_format: { date_only?: boolean } | null;
 }
 
 // Maps a context key to the name of another field or blueprint input

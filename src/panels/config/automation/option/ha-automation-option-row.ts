@@ -7,7 +7,7 @@ import {
   mdiDotsVertical,
   mdiPlaylistEdit,
   mdiPlusCircleMultipleOutline,
-  mdiRenameBox,
+  mdiRename,
 } from "@mdi/js";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
@@ -166,7 +166,7 @@ export default class HaAutomationOptionRow extends LitElement {
       this.optionsInSidebar &&
       this.option !== this._sidebarOption
     ) {
-      this.openSidebar();
+      this._refreshSidebar();
     }
   }
 
@@ -302,7 +302,7 @@ export default class HaAutomationOptionRow extends LitElement {
                 ></ha-icon-button>
 
                 <ha-dropdown-item value="rename" .disabled=${this.disabled}>
-                  <ha-svg-icon slot="icon" .path=${mdiRenameBox}></ha-svg-icon>
+                  <ha-svg-icon slot="icon" .path=${mdiRename}></ha-svg-icon>
                   ${this._renderOverflowLabel(
                     this.hass.localize(
                       "ui.panel.config.automation.editor.triggers.rename"
@@ -643,6 +643,7 @@ export default class HaAutomationOptionRow extends LitElement {
       inputLabel: this.hass.localize(
         "ui.panel.config.automation.editor.actions.type.choose.alias"
       ),
+      inputWithClear: true,
       inputType: "string",
       placeholder: capitalizeFirstLetter(this._getDescription()),
       defaultValue: this.option!.alias,
@@ -733,10 +734,8 @@ export default class HaAutomationOptionRow extends LitElement {
     this.openSidebar();
   }
 
-  public openSidebar(option?: Option): void {
-    const sidebarOption = option ?? this.option;
-    this._sidebarOption = sidebarOption;
-    fireEvent(this, "open-sidebar", {
+  private _buildSidebarConfig(sidebarOption?: Option): OptionSidebarConfig {
+    return {
       type: "option",
       save: (value) => {
         this._saveYamlOption(value);
@@ -765,7 +764,19 @@ export default class HaAutomationOptionRow extends LitElement {
       },
       defaultOption: !!this.defaultActions,
       note: sidebarOption?.note,
-    } satisfies OptionSidebarConfig);
+    };
+  }
+
+  private _refreshSidebar(option?: Option): void {
+    const sidebarOption = option ?? this.option;
+    this._sidebarOption = sidebarOption;
+    fireEvent(this, "refresh-sidebar", this._buildSidebarConfig(sidebarOption));
+  }
+
+  public openSidebar(option?: Option): void {
+    const sidebarOption = option ?? this.option;
+    this._sidebarOption = sidebarOption;
+    fireEvent(this, "open-sidebar", this._buildSidebarConfig(sidebarOption));
     this._selected = true;
     this._collapsed = false;
 
