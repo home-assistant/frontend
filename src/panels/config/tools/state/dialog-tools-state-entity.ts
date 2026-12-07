@@ -132,7 +132,14 @@ export class DialogToolsStateEntity extends PreventUnsavedMixin(
   }
 
   protected async promptDiscardChanges(): Promise<boolean> {
-    return this._confirmDiscard(false);
+    const discard = await this._confirmDiscard(false);
+
+    // The navigation closes the dialog next, which would otherwise ask again
+    if (discard) {
+      this._discardDirtyStateChanges();
+    }
+
+    return discard;
   }
 
   protected render() {
