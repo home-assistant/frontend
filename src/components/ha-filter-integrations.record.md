@@ -56,6 +56,7 @@ A filter for the filter pane, built on `LitElement`. It lists integrations as ch
 - `state.1` Collapsed: only the header shows. Expanded: the filter fills the rest of the pane and the list scrolls in its own container.
 - `state.2` The badge and the clear button only show when something is selected.
 - `state.3` The list only shows once the manifests have loaded.
+- `state.4` `[open]` The search only shows with more listed integrations than `FILTER_SEARCH_MIN_OPTIONS`.
 
 **Behaviour** `[review]`
 

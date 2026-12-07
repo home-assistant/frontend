@@ -8,6 +8,7 @@ import { repeat } from "lit/directives/repeat";
 import memoizeOne from "memoize-one";
 import { consume } from "../common/decorators/consume";
 import {
+  FILTER_SEARCH_MIN_OPTIONS,
   FilterPanelController,
   filterPanelStyles,
 } from "../common/controllers/filter-panel-controller";
@@ -114,12 +115,15 @@ export class HaFilterLabels extends LitElement {
       ${
         this._panel.showContent
           ? html`<div class="content" ${ref(this._content)}>
-              <ha-input-search
-                appearance="outlined"
-                .value=${this._filter}
-                @input=${this._handleSearchChange}
-              >
-              </ha-input-search>
+              ${
+                (this._labels?.length ?? 0) > FILTER_SEARCH_MIN_OPTIONS
+                  ? html`<ha-input-search
+                      appearance="outlined"
+                      .value=${this._filter}
+                      @input=${this._handleSearchChange}
+                    ></ha-input-search>`
+                  : nothing
+              }
               <ha-list-selectable
                 multi
                 aria-label=${this._i18n.localize("ui.panel.config.labels.caption")}

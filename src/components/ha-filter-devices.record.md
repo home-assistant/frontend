@@ -55,6 +55,7 @@ Built on `ha-expansion-panel`, `ha-input-search` and `ha-list-selectable-virtual
 
 - `state.1` The badge and clear button only show when at least one device is selected.
 - `state.2` Expanded: the panel fills the rest of the filter pane.
+- `state.3` `[open]` The search only shows with more devices than `FILTER_SEARCH_MIN_OPTIONS`.
 
 **Behaviour** `[review]`
 
