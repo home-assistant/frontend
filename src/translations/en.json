@@ -11530,7 +11530,10 @@
                 "label": "Or"
               },
               "not": {
-                "label": "Not"
+                "label": "Not",
+                "description": {
+                  "full": "If not all of {count} {count, plural,\n one {condition matches}\n other {conditions match}\n}"
+                }
               },
               "and": {
                 "label": "And"
