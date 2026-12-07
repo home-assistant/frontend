@@ -502,10 +502,9 @@ export class HaMediaPlayerBrowse extends LitElement {
       });
     }
 
-    // Search and filter are available on non-root pages, aside from the
+    // Search and filter are available on all pages, aside from the
     // manual-entry and TTS pseudo-sources.
     const allowsSearchOrFilter =
-      this.navigateIds.length > 1 &&
       !isManualMediaSourceContentId(currentItem.media_content_id) &&
       !isTTSMediaSource(currentItem.media_content_id);
     const showSearch = allowsSearchOrFilter && currentItem.can_search;
