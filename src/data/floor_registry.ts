@@ -74,3 +74,32 @@ export const getFloorAreaLookup = (
   }
   return floorAreaLookup;
 };
+
+/** The floors with their areas, and the areas on no known floor. */
+export const getFloorsWithAreas = (
+  areas: AreaRegistryEntry[],
+  floors: FloorRegistryEntry[]
+) => {
+  const lookup = getFloorAreaLookup(areas);
+  return {
+    floors: floors.map((floor) => ({
+      ...floor,
+      areas: lookup[floor.floor_id] || [],
+    })),
+    unassignedAreas: areas.filter(
+      (area) => !area.floor_id || !lookup[area.floor_id]
+    ),
+  };
+};
+
+/** The area ids of each floor, by floor id. */
+export const getFloorAreaIds = (
+  areas: AreaRegistryEntry[],
+  floors: FloorRegistryEntry[]
+): Record<string, string[]> =>
+  Object.fromEntries(
+    getFloorsWithAreas(areas, floors).floors.map((floor) => [
+      floor.floor_id,
+      floor.areas.map((area) => area.area_id),
+    ])
+  );
