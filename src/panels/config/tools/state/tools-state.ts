@@ -173,10 +173,23 @@ class HaPanelDevState extends LitElement {
     }
   }
 
+  public connectedCallback(): void {
+    super.connectedCallback();
+
+    // The page is cached, and entities may have been added since
+    if (this.hasUpdated) {
+      this._fetchEntitySources();
+    }
+  }
+
   protected firstUpdated(changedProps: PropertyValues<this>): void {
     super.firstUpdated(changedProps);
     // The filters label themselves with keys from the config panel
     this._i18n.loadFragmentTranslation("config");
+    this._fetchEntitySources();
+  }
+
+  private _fetchEntitySources() {
     fetchEntitySourcesWithCache(this._api.callWS, this._states).then(
       (sources) => {
         this._entitySources = sources;
