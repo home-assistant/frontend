@@ -367,8 +367,17 @@ export class DialogToolsStateEntity extends PreventUnsavedMixin(
     fireEvent(this, "hass-more-info", { entityId: this._entityId });
   }
 
+  // Crossfades between Visual and YAML, as between the views
   private _yamlModeChanged(ev: CustomEvent<{ value?: string }>) {
-    this._yamlMode = ev.detail.value === "yaml";
+    const yamlMode = ev.detail.value === "yaml";
+
+    if (yamlMode === this._yamlMode) {
+      return;
+    }
+
+    withViewTransition(() => {
+      this._yamlMode = yamlMode;
+    });
   }
 
   private async _copyYamlClicked() {
