@@ -301,13 +301,19 @@ class HaPanelDevState extends LitElement {
       })
   );
 
-  // Readings like numbers and timestamps would bury the shared states, and
-  // the search finds them
+  // Readings like numbers and timestamps would bury the shared states, and the
+  // search finds them. One raw state reads differently by domain, like on as
+  // On or Open, so the label lists its translations, most used first
   private _stateOptions = memoizeOne(
-    (states: HassEntityStates): FilterStateOption[] => {
-      const counts = new Map<string, number>();
+    (
+      states: HassEntityStates,
+      formatters: ContextType<typeof formattersContext>
+    ): FilterStateOption[] => {
+      const counts = new Map<string, Map<string, number>>();
 
-      for (const { state: value } of Object.values(states)) {
+      for (const stateObj of Object.values(states)) {
+        const value = stateObj.state;
+
         if (
           value === "" ||
           !Number.isNaN(Number(value)) ||
@@ -316,14 +322,33 @@ class HaPanelDevState extends LitElement {
           continue;
         }
 
-        counts.set(value, (counts.get(value) ?? 0) + 1);
+        const translations = counts.get(value) ?? new Map<string, number>();
+        const translated = formatters.formatEntityState(stateObj);
+
+        translations.set(translated, (translations.get(translated) ?? 0) + 1);
+        counts.set(value, translations);
       }
+
+      const total = (translations: Map<string, number>) =>
+        [...translations.values()].reduce((sum, count) => sum + count, 0);
 
       return [...counts]
         .sort(
-          ([a, countA], [b, countB]) => countB - countA || a.localeCompare(b)
+          ([a, countsA], [b, countsB]) =>
+            total(countsB) - total(countsA) || a.localeCompare(b)
         )
-        .map(([value]) => ({ value, label: value }));
+        .map(([value, translations]) => {
+          const label = [...translations]
+            .sort(([, countA], [, countB]) => countB - countA)
+            .map(([translated]) => translated)
+            .join(", ");
+
+          return {
+            value,
+            label,
+            description: label === value ? undefined : value,
+          };
+        });
     }
   );
 
@@ -488,7 +513,7 @@ class HaPanelDevState extends LitElement {
       <ha-filter-states
         .label=${localize("ui.panel.config.tools.tabs.states.state")}
         .value=${this._filters["ha-filter-states"]}
-        .states=${this._stateOptions(this._states)}
+        .states=${this._stateOptions(this._states, this._formatters)}
         .narrow=${this.narrow}
         .expanded=${this._expandedFilter === "ha-filter-states"}
         @data-table-filter-changed=${this._filterChanged}

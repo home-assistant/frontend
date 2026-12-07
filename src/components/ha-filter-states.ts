@@ -39,6 +39,8 @@ import type { HaListSelectable } from "./list/ha-list-selectable";
 export interface FilterStateOption {
   value: any;
   label?: string;
+  /** A second line under the label, matched by the search too */
+  description?: string;
   /** An icon name, like `mdi:eye` */
   icon?: string;
   /** An icon path, like `mdiEye` */
@@ -150,6 +152,13 @@ export class HaFilterStates extends LitElement {
                               : nothing
                         }
                         <span slot="headline">${item.label}</span>
+                        ${
+                          item.description
+                            ? html`<span slot="supporting-text"
+                                >${item.description}</span
+                              >`
+                            : nothing
+                        }
                       </ha-list-item-option>`
                   )}
                 </ha-list-selectable>
@@ -168,7 +177,7 @@ export class HaFilterStates extends LitElement {
     (states: FilterStateOption[], filter: string): FilterStateOption[] =>
       filter
         ? states.filter((item) =>
-            `${item.label ?? ""} ${String(item.value)}`
+            `${item.label ?? ""} ${item.description ?? ""} ${String(item.value)}`
               .toLowerCase()
               .includes(filter)
           )
