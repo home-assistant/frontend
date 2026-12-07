@@ -82,6 +82,7 @@ import type { HaIntegrationCard } from "./ha-integration-card";
 import "./ha-integration-overflow-menu";
 import { showAddIntegrationDialog } from "./show-add-integration-dialog";
 import { showSingleConfigEntryWarning } from "./show-single-config-entry-warning";
+import { ignoreConfigFlow } from "../../../data/config_flow";
 
 export interface ConfigEntryExtended extends Omit<ConfigEntry, "entry_id"> {
   entry_id?: string;
@@ -671,9 +672,26 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
         }
         ${
           configEntriesInProgress.length
-            ? html`<h2 class="section-header">
-                  ${this.hass.localize("ui.panel.config.integrations.discovered")}
-                </h2>
+            ? html`<div class="section-header-row">
+                  <h2 class="section-header">
+                    ${this.hass.localize(
+                      "ui.panel.config.integrations.discovered"
+                    )}
+                  </h2>
+                  ${
+                    configEntriesInProgress.length >= 2
+                      ? html`<ha-button
+                          appearance="plain"
+                          size="s"
+                          @click=${this._ignoreAll}
+                        >
+                          ${this.hass.localize(
+                            "ui.panel.config.integrations.ignore.ignore_all"
+                          )}
+                        </ha-button>`
+                      : nothing
+                  }
+                </div>
                 <div class="container">
                   ${configEntriesInProgress.map(
                     (flow: DataEntryFlowProgressExtended) => html`
@@ -918,6 +936,40 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
   private _handleFlowUpdated() {
     this._reScanImprovDevices();
     this._fetchManifests();
+  }
+
+  private async _ignoreAll() {
+    const ignorable = this._filterConfigEntriesInProgress(
+      this.configEntriesInProgress!,
+      this._improvDiscovered,
+      this._filter
+    ).filter((flow) => flow.flow_id !== "external");
+    const confirmed = await showConfirmationDialog(this, {
+      title: this.hass.localize(
+        "ui.panel.config.integrations.ignore.ignore_all_title"
+      ),
+      text: this.hass.localize(
+        "ui.panel.config.integrations.ignore.ignore_all_text",
+        { number: ignorable.length }
+      ),
+      confirmText: this.hass.localize(
+        "ui.panel.config.integrations.ignore.ignore_all"
+      ),
+      destructive: true,
+    });
+    if (!confirmed) {
+      return;
+    }
+    await Promise.allSettled(
+      ignorable.map((flow) =>
+        ignoreConfigFlow(
+          this.hass,
+          flow.flow_id,
+          flow.localized_title || flow.handler
+        )
+      )
+    );
+    this._handleFlowUpdated();
   }
 
   private _createFlow() {
@@ -1280,6 +1332,16 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
           line-height: var(--ha-line-height-condensed);
           white-space: normal;
           overflow: visible;
+        }
+        .section-header-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          margin: var(--ha-space-6) var(--ha-space-4) 0;
+          gap: var(--ha-space-4);
+        }
+        .section-header-row .section-header {
+          margin: 0;
         }
         .visually-hidden {
           position: absolute;
