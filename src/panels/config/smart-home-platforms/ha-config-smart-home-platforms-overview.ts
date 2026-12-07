@@ -21,7 +21,7 @@ import "../ha-config-section";
 interface PlatformRow {
   path: string;
   name: string;
-  description: string;
+  description?: string;
   assistant: "homekit" | "cloud.alexa" | "cloud.google_assistant";
 }
 
@@ -52,6 +52,7 @@ class HaConfigSmartHomePlatformsOverview extends SubscribeMixin(LitElement) {
     (
       localize: HomeAssistant["localize"],
       homekit: HomeKitOverview | undefined,
+      cloudLoaded: boolean,
       cloudStatus: CloudStatus | undefined
     ): PlatformRow[] => {
       const base = "ui.panel.config.smart_home_platforms";
@@ -65,6 +66,11 @@ class HaConfigSmartHomePlatformsOverview extends SubscribeMixin(LitElement) {
       const cloudDescription = (registered: boolean, enabled: boolean) =>
         registered
           ? localize(`${base}.${enabled ? "status_on" : "status_off"}`)
+          : localize(`${base}.status_not_set_up`);
+      // No status until the cloud status is known, so nothing shows wrongly
+      const notLoggedIn =
+        cloudLoaded && !cloudStatus
+          ? undefined
           : localize(`${base}.status_not_set_up`);
       return [
         {
@@ -85,7 +91,7 @@ class HaConfigSmartHomePlatformsOverview extends SubscribeMixin(LitElement) {
                 cloudStatus.alexa_registered,
                 cloudStatus.prefs.alexa_enabled
               )
-            : localize(`${base}.status_not_set_up`),
+            : notLoggedIn,
           assistant: "cloud.alexa",
         },
         {
@@ -96,7 +102,7 @@ class HaConfigSmartHomePlatformsOverview extends SubscribeMixin(LitElement) {
                 cloudStatus.google_registered,
                 cloudStatus.prefs.google_enabled
               )
-            : localize(`${base}.status_not_set_up`),
+            : notLoggedIn,
           assistant: "cloud.google_assistant",
         },
       ];
@@ -120,6 +126,7 @@ class HaConfigSmartHomePlatformsOverview extends SubscribeMixin(LitElement) {
               ${this._pages(
                 this.hass.localize,
                 this._homekit,
+                isComponentLoaded(this.hass.config, "cloud"),
                 this.cloudStatus
               ).map(
                 (page) => html`
