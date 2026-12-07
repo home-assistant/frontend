@@ -219,6 +219,7 @@ export class HuiTodoListCard extends LitElement implements LovelaceCard {
     this._unsubItems?.then((unsub) => unsub());
     this._unsubItems = undefined;
     this._clearRefreshTimer();
+    this._updateSearchStatus.cancel();
   }
 
   public getCardSize(): number {
@@ -423,6 +424,10 @@ export class HuiTodoListCard extends LitElement implements LovelaceCard {
       () => {
         this._refreshTimer = undefined;
         this.requestUpdate();
+        // The due date window moved, so the search can match other items
+        if (this._search) {
+          this._updateSearchStatus();
+        }
       },
       refreshAt - now + 1000
     );
