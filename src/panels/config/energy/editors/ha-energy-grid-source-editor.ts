@@ -61,6 +61,7 @@ import "../dialogs/ha-energy-power-config";
 import {
   buildPowerExcludeList,
   getInitialPowerConfig,
+  isPowerChanged,
   getPowerHelperEntityId,
   getPowerTypeFromConfig,
   isPowerConfigValid,
@@ -136,7 +137,15 @@ export class HaEnergyGridSourceEditor extends EnergyEditorMixin(
               this._source,
               this._powerType,
               this._powerConfig,
-              this._energy_units
+              this._energy_units,
+              // A saved signed sensor gets the offer only after its power
+              // settings change, so power-only grids still save without it
+              isPowerChanged(
+                this._powerType,
+                this._powerConfig,
+                this.params.source?.power_config,
+                this.params.source?.stat_rate
+              )
             )
           : [];
       return deepEqual(pending, this._pending) ? this._pending : pending;

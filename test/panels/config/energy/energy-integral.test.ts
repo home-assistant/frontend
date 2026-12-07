@@ -141,7 +141,8 @@ describe("pendingPowerIntegrals", () => {
           stat_rate_from: "sensor.import_power",
           stat_rate_to: "sensor.export_power",
         },
-        ENERGY_UNITS
+        ENERGY_UNITS,
+        true
       )
     ).toEqual([
       {
@@ -159,7 +160,8 @@ describe("pendingPowerIntegrals", () => {
         {},
         "standard",
         { stat_rate: "sensor.import_power" },
-        ENERGY_UNITS
+        ENERGY_UNITS,
+        true
       )
     ).toEqual([
       {
@@ -184,12 +186,26 @@ describe("pendingPowerIntegrals", () => {
         { stat_energy_from: null, stat_energy_to: null },
         "inverted",
         { stat_rate_inverted: "sensor.export_power" },
-        ENERGY_UNITS
+        ENERGY_UNITS,
+        true
       ).map(({ energy, sign }) => [energy, sign])
     ).toEqual([
       ["stat_energy_from", "negative"],
       ["stat_energy_to", "positive"],
     ]);
+  });
+
+  it("skips a signed sensor without splitSigned", () => {
+    expect(
+      pendingPowerIntegrals(
+        states,
+        {},
+        "standard",
+        { stat_rate: "sensor.import_power" },
+        ENERGY_UNITS,
+        false
+      )
+    ).toEqual([]);
   });
 
   it("skips a signed sensor once an energy statistic is set", () => {
@@ -199,7 +215,8 @@ describe("pendingPowerIntegrals", () => {
         { stat_energy_from: "sensor.import_energy", stat_energy_to: null },
         "standard",
         { stat_rate: "sensor.import_power" },
-        ENERGY_UNITS
+        ENERGY_UNITS,
+        true
       )
     ).toEqual([]);
   });

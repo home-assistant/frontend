@@ -72,6 +72,7 @@ import {
   buildBatteryExcludeList,
   getBatteryMode,
   getInitialPowerConfig,
+  isPowerChanged,
   getPowerHelperEntityId,
   getPowerTypeFromConfig,
   isPowerConfigValid,
@@ -281,12 +282,23 @@ export class HaEnergyBatterySourceEditor extends EnergyEditorMixin(
       let pending: PowerIntegral<BatteryEnergyKey>[] = [];
       if (states && this._source && this._energy_units) {
         if (this._mode === "total") {
+          const saved = this.params.source;
+          const totals =
+            saved && !isBatteryDirections(saved) ? saved : undefined;
           pending = pendingPowerIntegrals(
             states,
             this._source,
             this._powerType,
             this._powerConfig,
-            this._energy_units
+            this._energy_units,
+            // A saved signed sensor gets the offer only after its power
+            // settings change, so power-only batteries still save without it
+            isPowerChanged(
+              this._powerType,
+              this._powerConfig,
+              totals?.power_config,
+              totals?.stat_rate
+            )
           );
         } else if (this._mode === "directions") {
           pending = pendingIntegrals(

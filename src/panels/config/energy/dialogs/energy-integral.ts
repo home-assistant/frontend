@@ -103,19 +103,21 @@ export function pendingIntegrals<Energy extends string>(
 
 /**
  * Returns the energy statistics of a source that are not set yet and can be
- * calculated from its power sensors. A signed sensor qualifies only while both
- * energy statistics are unset. Its integrals carry the sign they keep.
+ * calculated from its power sensors. A signed sensor qualifies only with
+ * splitSigned and while both energy statistics are unset. Its integrals carry
+ * the sign they keep.
  */
 export function pendingPowerIntegrals(
   states: HomeAssistant["states"],
   source: Partial<Record<PowerIntegral["energy"], string | null>>,
   powerType: PowerType,
   powerConfig: PowerConfig,
-  totalUnits: string[]
+  totalUnits: string[],
+  splitSigned: boolean
 ): PowerIntegral[] {
   if (powerType === "standard" || powerType === "inverted") {
     // A grid that only imports keeps a signed sensor next to its import energy
-    if (source.stat_energy_from || source.stat_energy_to) {
+    if (!splitSigned || source.stat_energy_from || source.stat_energy_to) {
       return [];
     }
     const rate =
