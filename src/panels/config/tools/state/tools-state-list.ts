@@ -93,7 +93,7 @@ export class ToolsStateList extends LitElement {
         shown.area ? "minmax(0, 1fr)" : undefined,
         shown.lastChanged ? "minmax(0, 1fr)" : undefined,
         // Narrow screens leave the row's buttons to its details
-        narrow ? undefined : "120px",
+        narrow ? undefined : "80px",
       ]
         .filter(Boolean)
         .join(" ")

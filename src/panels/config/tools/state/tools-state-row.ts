@@ -1,12 +1,11 @@
 import type { ContextType } from "@lit/context";
-import { mdiContentCopy, mdiInformationOutline, mdiPencil } from "@mdi/js";
+import { mdiInformationOutline, mdiPencil } from "@mdi/js";
 import type { HassEntityState } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators";
 import { consume } from "../../../../common/decorators/consume";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { isInteractiveElement } from "../../../../common/dom/is-interactive-element";
-import { copyToClipboard } from "../../../../common/util/copy-clipboard";
 import type { EntityDetailsDisplay } from "../../../../components/entity/ha-entity-details";
 import "../../../../components/ha-icon-button";
 import "../../../../components/ha-relative-time";
@@ -15,7 +14,6 @@ import {
   formattersContext,
   internationalizationContext,
 } from "../../../../data/context";
-import { showToast } from "../../../../util/toast";
 
 /** One row of the States tool's list. */
 export interface StateRow extends HaListVirtualizedItem {
@@ -134,11 +132,6 @@ export class ToolsStateRow extends LitElement {
         @click=${this._setStateClicked}
       ></ha-icon-button>
       <ha-icon-button
-        .path=${mdiContentCopy}
-        .label=${localize("ui.panel.config.tools.tabs.states.copy_id")}
-        @click=${this._copyIdClicked}
-      ></ha-icon-button>
-      <ha-icon-button
         .path=${mdiInformationOutline}
         .label=${localize("ui.panel.config.tools.tabs.states.more_info")}
         @click=${this._moreInfoClicked}
@@ -167,16 +160,6 @@ export class ToolsStateRow extends LitElement {
     ev.stopPropagation();
 
     fireEvent(this, "tools-state-set-state", { entityId: this.row.id });
-  }
-
-  private async _copyIdClicked(ev: MouseEvent) {
-    ev.stopPropagation();
-
-    await copyToClipboard(this.row.id);
-
-    showToast(this, {
-      message: this._i18n.localize("ui.common.copied_clipboard"),
-    });
   }
 
   private _moreInfoClicked(ev: MouseEvent) {
