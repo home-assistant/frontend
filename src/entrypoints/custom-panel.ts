@@ -1,5 +1,6 @@
 import type { Connection } from "home-assistant-js-websocket";
 import type { CSSResult } from "lit";
+import "../common/auth/token_storage";
 import { fireEvent } from "../common/dom/fire_event";
 import { isNavigationClick } from "../common/dom/is-navigation-click";
 import { navigate } from "../common/navigate";

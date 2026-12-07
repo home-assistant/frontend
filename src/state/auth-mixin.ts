@@ -1,4 +1,6 @@
 import type { PropertyValues } from "lit";
+import { isImpersonating } from "../common/auth/token_storage";
+import { stopImpersonation } from "../data/impersonation";
 import { subscribeUser, userCollection } from "../data/ws-user";
 import type { Constructor } from "../types";
 import { clearState } from "../util/ha-pref-storage";
@@ -30,6 +32,10 @@ export default <T extends Constructor<HassBaseEl>>(superClass: T) =>
 
     private async _handleLogout() {
       try {
+        if (isImpersonating()) {
+          await stopImpersonation(this.hass!);
+          return;
+        }
         await this.hass!.auth.revoke();
         this.hass!.connection.close();
         clearState();

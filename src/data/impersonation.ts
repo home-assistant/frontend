@@ -30,7 +30,6 @@ export const impersonateUser = async (hass: HomeAssistant, userId: string) => {
     tokens = await hass.callWS<ImpersonationTokens>({
       type: "config/auth/impersonate",
       user_id: userId,
-      client_id: hass.auth.data.clientId,
     });
   } catch (err) {
     win.close();
@@ -55,10 +54,11 @@ export const renewImpersonation = async (hass: HomeAssistant) => {
 };
 
 export const closeImpersonation = () => {
-  window.sessionStorage.clear();
   if (window.opener) {
+    window.sessionStorage.clear();
     window.close();
   } else {
+    window.sessionStorage.removeItem("hassTokens");
     window.location.assign("/");
   }
 };
