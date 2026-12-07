@@ -331,7 +331,7 @@ describe("dialog manager over a dialog level", () => {
       expect(window.history.state).toEqual(level(2));
 
       // Refusing Back keeps the dialog's entry
-      const refusing = await showWithHistory("test-manager-refusing-dialog");
+      let refusing = await showWithHistory("test-manager-refusing-dialog");
       window.history.back();
       await popstate();
       expect(await closeLastDialog(window.history.state)).toBe(false);
@@ -339,6 +339,19 @@ describe("dialog manager over a dialog level", () => {
         dialog: "test-manager-refusing-dialog",
       });
       refusing.close();
+      expect(window.history.state).toEqual(level(2));
+
+      // Also over another dialog
+      upper = await showWithHistory("test-manager-flow-dialog");
+      refusing = await showWithHistory("test-manager-refusing-dialog");
+      window.history.back();
+      await popstate();
+      expect(await closeLastDialog(window.history.state)).toBe(false);
+      expect(window.history.state).toEqual({
+        dialog: "test-manager-refusing-dialog",
+      });
+      refusing.close();
+      upper.close();
       expect(window.history.state).toEqual(level(2));
       expect(window.history.length).toBe(length);
 

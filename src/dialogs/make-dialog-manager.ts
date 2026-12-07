@@ -124,17 +124,18 @@ const _removeFromStack = (dialogTag?: string): DialogState | undefined => {
   return removed;
 };
 
-// Whether Back went from a dialog over a level to the dialog below, not to
-// a level of its own
-const wentToDialogBelow = (dialog: DialogState, historyState: any) => {
-  const level = dialog.replacedLevel as
-    { dialogData: { dialogId: string } } | undefined;
-  return Boolean(
-    level &&
-    (historyState?.dialog ||
-      historyState?.dialogData?.dialogId === level.dialogData.dialogId)
-  );
-};
+// Whether Back went from the dialogs over a level to the dialog below, not
+// to a level of the top dialog
+const wentToDialogBelow = (historyState: any) =>
+  OPEN_DIALOG_STACK.some((dialog) => {
+    const level = dialog.replacedLevel as
+      { dialogData: { dialogId: string } } | undefined;
+    return (
+      level &&
+      (historyState?.dialog ||
+        historyState?.dialogData?.dialogId === level.dialogData.dialogId)
+    );
+  });
 
 /**
  * Whether the current history entry belongs to an open dialog, so leaving
@@ -335,7 +336,7 @@ export const closeLastDialog = async (historyState?: any) => {
     if (!closed) {
       // if the dialog was not closed, put it back on the stack
       OPEN_DIALOG_STACK.push(lastDialog);
-      if (wentToDialogBelow(lastDialog, historyState)) {
+      if (wentToDialogBelow(historyState)) {
         mainWindow.history.pushState({ dialog: lastDialog.dialogTag }, "");
       }
     } else if (lastDialog.replacedLevel && historyState) {
