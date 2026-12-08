@@ -87,11 +87,11 @@ const DISPLAYS: EntityDetailsDisplay[] = ["both", "translated", "raw"];
 
 const TIMESTAMP_STATE = /^\d{4}-\d{2}-\d{2}/;
 
+const viewQueryString = (view: ToolsStateView) =>
+  createQueryString(toolsStateParamsFromView(view), toolsStateQueryParamConfig);
+
 const filtersQueryString = (filters: DataTableFiltersValues) =>
-  createQueryString(
-    toolsStateParamsFromView({ search: "", filters }),
-    toolsStateQueryParamConfig
-  );
+  viewQueryString({ search: "", filters });
 
 @customElement("tools-state")
 class HaPanelDevState extends LitElement {
@@ -197,14 +197,23 @@ class HaPanelDevState extends LitElement {
     );
   }
 
-  // Closing a dialog goes back to the entry under it, while the view is as it
-  // was: a linked view without filters would otherwise read as the bare page
+  // Closing a dialog goes back to the entry under it, which shows the view as
+  // it is: a linked view without filters would otherwise read as the bare page.
+  // The entry keeps its mark after the dialog closes, so the view must match.
   private _navigated(ev?: Event) {
-    if (ev instanceof PopStateEvent && ev.state?.opensDialog) {
+    const view = this._urlView();
+
+    if (
+      ev instanceof PopStateEvent &&
+      ev.state?.opensDialog &&
+      !view?.open &&
+      viewQueryString(view ?? { search: "", filters: {} }) ===
+        viewQueryString({ search: this._search, filters: this._filters })
+    ) {
       return;
     }
 
-    this._applyView(this._urlView());
+    this._applyView(view);
   }
 
   private _urlView(): ToolsStateView | undefined {
