@@ -66,7 +66,7 @@ export class HaLabelsPicker extends LitElement {
   /**
    * List of labels to be excluded.
    * @type {Array}
-   * @attr exclude-labels
+   * @attr exclude-label
    */
   @property({ type: Array, attribute: "exclude-label" })
   public excludeLabels?: string[];

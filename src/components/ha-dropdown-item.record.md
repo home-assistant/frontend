@@ -55,7 +55,7 @@ Built on the Web Awesome dropdown item, from the Home Assistant fork `@home-assi
 **Variants** `[review]`
 
 - `variant.1` Danger: the icon uses the danger colour.
-- `variant.2` Mismatch: the JSDoc mentions variants and appearances, but the file only styles the icon for `danger` and adds no appearances.
+- `variant.2` The variants come from the Web Awesome dropdown item. It adds no appearances.
 - `variant.3` Danger: the label also turns red, like the icon.
 - `variant.4` Checkbox items are for settings that are on or off, like which columns to show.
 - `variant.5` A selected item marks the current choice from a set, like the sort order.
@@ -123,3 +123,4 @@ Built on the Web Awesome dropdown item, from the Home Assistant fork `@home-assi
 | ------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ----------------- |
 | before record | Long submenus scroll                | So they don't run off the screen, like the label list on a phone                                                   | code comment      |
 | before record | Migrated from the contributors site | [Dropdown](https://contributors.home-assistant.io/design/components/dropdown/), contributors site commit `270b5a8` | contributors site |
+| 2026-12-05    | JSDoc corrected to match the code   | Mismatch fixed in the JSDoc: `variant.2` rewritten                                                                 | matthiasdebaat    |

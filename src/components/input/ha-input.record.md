@@ -113,7 +113,7 @@ Built on the Web Awesome input (`wa-input`), from the Home Assistant fork `@home
 
 **Integration** `[review]`
 
-- `integration.1` Mismatch: the JSDoc names the slots `clear-icon`, `show-password-icon` and `hide-password-icon`. The code has `clear-button` and `password-toggle-button`.
+- `integration.1` The clear button and the password toggle button can be replaced through the `clear-button` and `password-toggle-button` slots.
 
 ### Ruled out
 
@@ -172,3 +172,4 @@ Built on the Web Awesome input (`wa-input`), from the Home Assistant fork `@home
 | before record | Autofill sync compares with the `wa-input` value, not its own     | A value set just before only reaches the native input on the next render, and must not be overwritten by the old text                                 | code comment      |
 | before record | The `invalid` event is only trusted with native element internals | Polyfilled internals fire it themselves                                                                                                               | code comment      |
 | before record | Migrated from the contributors site                               | [Text input](https://contributors.home-assistant.io/design/components/input/), contributors site commit `270b5a8`                                     | contributors site |
+| 2026-12-05    | JSDoc corrected to match the code                                 | Mismatch fixed in the JSDoc: `integration.1` rewritten                                                                                                | matthiasdebaat    |

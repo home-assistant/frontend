@@ -51,7 +51,6 @@ Internal part of `hat-script-graph`, not for direct use. A vertical line that fi
 
 - `state.1` Tracked: a solid line in the track colour. Otherwise dashed.
 - `state.2` Inside a disabled element: the disabled colour.
-- `state.3` Mismatch: the JSDoc lists `active`, but the spacer has no style for it.
 
 **Behaviour**
 
@@ -89,5 +88,6 @@ A `LitElement` that draws one SVG path. Sizes and colours come from custom prope
 
 ## 5. Decision log
 
-| Date | Decision | Reason | By  |
-| ---- | -------- | ------ | --- |
+| Date       | Decision                          | Reason                                         | By             |
+| ---------- | --------------------------------- | ---------------------------------------------- | -------------- |
+| 2026-12-05 | JSDoc corrected to match the code | Mismatch fixed in the JSDoc: `state.3` removed | matthiasdebaat |

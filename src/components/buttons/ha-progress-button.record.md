@@ -56,7 +56,7 @@ Wraps `ha-button`. Adds a loading state and a short success or error result.
 **Variants** `[review]`
 
 - `variant.1` Size, variant and appearance are passed to `ha-button`.
-- `variant.2` Mismatch: the size type allows `xl`, but `ha-button` has no style for it.
+- `variant.2` Size `xl` is not supported.
 - `variant.3` It comes in the same appearances, variants and sizes as a regular button, so it fits in next to one.
 
 **States** `[review]`
@@ -127,8 +127,9 @@ A `LitElement` that renders `ha-button` and a result layer over it. No custom pr
 
 ## 5. Decision log
 
-| Date          | Decision                                                           | Reason                                                                                                                           | By                |
-| ------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| before record | The start icon is sized in this component for `xs` and `s` buttons | The icon lives in this shadow root, so callers can't size it                                                                     | code comment      |
-| before record | The content is faded out under the result icon, not hidden         | So the button keeps its accessible name                                                                                          | code comment      |
-| before record | Migrated from the contributors site                                | [Progress button](https://contributors.home-assistant.io/design/components/progress-button/), contributors site commit `270b5a8` | contributors site |
+| Date          | Decision                                                           | Reason                                                                                                                           | By                           |
+| ------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| before record | The start icon is sized in this component for `xs` and `s` buttons | The icon lives in this shadow root, so callers can't size it                                                                     | code comment                 |
+| before record | The content is faded out under the result icon, not hidden         | So the button keeps its accessible name                                                                                          | code comment                 |
+| before record | Migrated from the contributors site                                | [Progress button](https://contributors.home-assistant.io/design/components/progress-button/), contributors site commit `270b5a8` | contributors site            |
+| 2026-12-08    | Size `xl` dropped                                                  | No style and no use. If a need comes up, it gets designed first.                                                                 | matthiasdebaat and wendevlin |

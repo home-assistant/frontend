@@ -13,7 +13,7 @@ import "./ha-svg-icon";
  * @summary
  * A button-group with one active selection.
  *
- * @attr {ToggleButton[]} buttons - the button config
+ * @prop {ToggleButton[]} buttons - The button config. Set as a property only.
  * @attr {string} active - The value of the currently active button.
  * @attr {("s"|"m")} size - The size of the buttons in the group.
  * @attr {("brand"|"neutral"|"success"|"warning"|"danger")} variant - The variant of the buttons in the group.
