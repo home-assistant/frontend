@@ -470,7 +470,7 @@ function resolveTargetZones(
     }
   }
   const zones = resolveEntityIDs(
-    { states: zoneStates, entities, devices },
+    zoneStates,
     target,
     entities,
     devices,

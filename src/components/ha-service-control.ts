@@ -328,7 +328,7 @@ export class HaServiceControl extends LitElement {
     if (targetLabels) {
       targetLabels.forEach((labelId) => {
         const expanded = expandLabelTarget(
-          this.hass,
+          this.hass.states,
           labelId,
           this.hass.areas,
           this.hass.devices,
@@ -344,9 +344,11 @@ export class HaServiceControl extends LitElement {
     if (targetFloors) {
       targetFloors.forEach((floorId) => {
         const expanded = expandFloorTarget(
-          this.hass,
+          this.hass.states,
           floorId,
           this.hass.areas,
+          this.hass.devices,
+          this.hass.entities,
           targetSelector
         );
         targetAreas.push(...expanded.areas);
@@ -355,7 +357,7 @@ export class HaServiceControl extends LitElement {
     if (targetAreas.length) {
       targetAreas.forEach((areaId) => {
         const expanded = expandAreaTarget(
-          this.hass,
+          this.hass.states,
           areaId,
           this.hass.devices,
           this.hass.entities,
@@ -369,8 +371,9 @@ export class HaServiceControl extends LitElement {
     if (targetDevices.length) {
       targetDevices.forEach((deviceId) => {
         const expanded = expandDeviceTarget(
-          this.hass,
+          this.hass.states,
           deviceId,
+          this.hass.devices,
           this.hass.entities,
           targetSelector
         );
@@ -382,7 +385,7 @@ export class HaServiceControl extends LitElement {
     if (exclude) {
       const excluded = new Set(
         resolveEntityIDs(
-          this.hass,
+          this.hass.states,
           exclude,
           this.hass.entities,
           this.hass.devices,
