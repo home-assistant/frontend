@@ -30,7 +30,7 @@ export type Appearance = "accent" | "filled" | "outlined" | "plain";
  * @cssprop --ha-button-label-overflow - Overflow of the label. Defaults to `hidden`.
  * @cssprop --button-height - The height of the button. Deprecated, use `--ha-button-height`.
  *
- * @attr {("xs"|"s"|"m"|"l"|"xl")} size - Sets the button size.
+ * @attr {("xs"|"s"|"m"|"l")} size - Sets the button size.
  * @attr {("brand"|"neutral"|"danger"|"warning"|"success")} variant - Sets the button color variant. Defaults to "brand".
  * @attr {("accent"|"filled"|"outlined"|"plain")} appearance - Sets the button appearance.
  * @attr {boolean} loading - shows a loading indicator instead of the buttons label and disable buttons click.
