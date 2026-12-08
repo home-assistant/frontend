@@ -25,7 +25,6 @@ import { classMap } from "lit/directives/class-map";
 import { UndoRedoController } from "../../../common/controllers/undo-redo-controller";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { goBack, navigate } from "../../../common/navigate";
-import { slugify } from "../../../common/string/slugify";
 import { promiseTimeout } from "../../../common/util/promise-timeout";
 import "../../../components/ha-button";
 import "../../../components/ha-dropdown";
@@ -51,6 +50,7 @@ import {
   showScriptEditor,
   triggerScript,
 } from "../../../data/script";
+import { fetchSlug } from "../../../data/ws-slugify";
 import {
   showAlertDialog,
   showConfirmationDialog,
@@ -675,12 +675,11 @@ export class HaScriptEditor extends SubscribeMixin(
     });
   }
 
-  private _computeEntityIdFromAlias(alias: string) {
-    const aliasSlugify = slugify(alias);
-    let id = aliasSlugify;
+  private _findUniqueScriptId(slug: string) {
+    let id = slug;
     let i = 2;
     while (this._idIsUsed(id)) {
-      id = `${aliasSlugify}_${i}`;
+      id = `${slug}_${i}`;
       i++;
     }
     return id;
@@ -924,37 +923,48 @@ export class HaScriptEditor extends SubscribeMixin(
 
     this._manualEditor?.resetPastedConfig();
 
-    if (!this.scriptId) {
-      if (!this.config?.alias) {
-        const saved = await this._promptScriptAlias();
-        if (!saved) {
-          return;
-        }
+    if (!this.scriptId && !this.config?.alias) {
+      const saved = await this._promptScriptAlias();
+      if (!saved) {
+        return;
       }
-      this.currentEntityId = this._computeEntityIdFromAlias(this.config!.alias);
     }
-    const id = this.scriptId || this.currentEntityId || Date.now();
 
-    await this._saveScript(id);
+    if (this.saving) {
+      return;
+    }
+
+    const id = await this._saveScript(this.scriptId);
     if (!this.scriptId) {
       navigate(`/config/script/edit/${id}`, { replace: true });
     }
   }
 
-  private async _saveScript(id): Promise<void> {
+  private async _saveScript(id: string | null): Promise<string> {
     this.saving = true;
     const config = this.config!;
 
-    let entityRegPromise: Promise<EntityRegistryEntry> | undefined;
-    if (this.entityRegistryUpdate !== undefined && !this.scriptId) {
-      this._newScriptId = id.toString();
-      entityRegPromise = new Promise<EntityRegistryEntry>((resolve) => {
-        this.entityRegCreated = resolve;
-      });
-    }
-
     try {
-      await this.hass!.callApi("POST", "config/script/config/" + id, config);
+      let scriptId = id;
+      if (scriptId === null) {
+        const { slug } = await fetchSlug(this.hass, config.alias!);
+        scriptId = this._findUniqueScriptId(slug || String(Date.now()));
+        this.currentEntityId = scriptId;
+      }
+
+      let entityRegPromise: Promise<EntityRegistryEntry> | undefined;
+      if (this.entityRegistryUpdate !== undefined && !this.scriptId) {
+        this._newScriptId = scriptId;
+        entityRegPromise = new Promise<EntityRegistryEntry>((resolve) => {
+          this.entityRegCreated = resolve;
+        });
+      }
+
+      await this.hass.callApi(
+        "POST",
+        "config/script/config/" + scriptId,
+        config
+      );
 
       if (this.entityRegistryUpdate !== undefined) {
         let entityId = this.currentEntityId;
@@ -1003,6 +1013,7 @@ export class HaScriptEditor extends SubscribeMixin(
       this._markDirtyStateClean();
       this.deprecatedConfigMigrated = false;
       this.clearConfigErrors();
+      return scriptId;
     } catch (errors: unknown) {
       this.showSaveErrors(errors, config);
       throw errors;
