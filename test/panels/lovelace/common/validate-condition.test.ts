@@ -9,7 +9,12 @@ import {
 } from "../../../../src/panels/lovelace/common/validate-condition";
 import type { HomeAssistant } from "../../../../src/types";
 
-const createMockHass = (states: Record<string, { state: string }> = {}) =>
+const createMockHass = (
+  states: Record<
+    string,
+    { state: string; attributes?: Record<string, unknown> }
+  > = {}
+) =>
   ({
     states,
     user: { id: "user1" },
@@ -188,6 +193,54 @@ describe("checkConditionsMet", () => {
       });
       const conditions = [
         { condition: "numeric_state", entity: "sensor.test", above: 0 },
+      ] as any;
+      expect(checkConditionsMet(conditions, hass, {})).toBe(true);
+    });
+
+    it("should return false when the attribute has no value", () => {
+      // Number(null) is 0, which must not count as a reading below 18
+      const hass = createMockHass({
+        "climate.test": {
+          state: "heat",
+          attributes: { current_temperature: null },
+        },
+      });
+      const conditions = [
+        {
+          condition: "numeric_state",
+          entity: "climate.test",
+          attribute: "current_temperature",
+          below: 18,
+        },
+      ] as any;
+      expect(checkConditionsMet(conditions, hass, {})).toBe(false);
+    });
+
+    it("should return false when the state is empty", () => {
+      // Number("") is 0 as well
+      const hass = createMockHass({
+        "sensor.test": { state: "" },
+      });
+      const conditions = [
+        { condition: "numeric_state", entity: "sensor.test", below: 18 },
+      ] as any;
+      expect(checkConditionsMet(conditions, hass, {})).toBe(false);
+    });
+
+    it("should compare an attribute value of 0", () => {
+      const hass = createMockHass({
+        "climate.test": {
+          state: "heat",
+          attributes: { current_temperature: 0 },
+        },
+      });
+      const conditions = [
+        {
+          condition: "numeric_state",
+          entity: "climate.test",
+          attribute: "current_temperature",
+          below: 18,
+        },
       ] as any;
       expect(checkConditionsMet(conditions, hass, {})).toBe(true);
     });
