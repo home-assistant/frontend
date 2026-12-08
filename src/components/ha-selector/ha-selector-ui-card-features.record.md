@@ -62,9 +62,9 @@ Built on `LitElement`. Renders the dashboard card features editor `hui-card-feat
 
 - `content.1` When the field has a label, it shows above the list. Without one, the form section around the selector carries the title.
 
-**Accessibility**
+**Accessibility** `[review]`
 
-`[open]`
+- `accessibility.1` The editor is a group named by the label when there is one.
 
 **Integration** `[review]`
 

@@ -1,5 +1,6 @@
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property } from "lit/decorators";
+import { ifDefined } from "lit/directives/if-defined";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
 import { fireEvent } from "../../common/dom/fire_event";
 import type { UiCardFeaturesSelector } from "../../data/selector";
@@ -27,8 +28,10 @@ export class HaSelectorUiCardFeatures extends LitElement {
 
   protected render() {
     return html`
-      ${this.label ? html`<label>${this.label}</label>` : nothing}
+      ${this.label ? html`<label id="label">${this.label}</label>` : nothing}
       <hui-card-features-editor
+        role="group"
+        aria-labelledby=${ifDefined(this.label ? "label" : undefined)}
         .hass=${this.hass}
         .context=${this.context}
         .featuresTypes=${
