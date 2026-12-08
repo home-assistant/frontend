@@ -494,7 +494,13 @@ const describeLegacyTrigger = (
 
   // Time Pattern Trigger
   if (trigger.trigger === "time_pattern") {
-    if (!trigger.seconds && !trigger.minutes && !trigger.hours) {
+    // 0 is a value, e.g. `minutes: 0` in YAML for every hour on the hour
+    const isUnset = (value?: number | string) => value == null || value === "";
+    if (
+      isUnset(trigger.seconds) &&
+      isUnset(trigger.minutes) &&
+      isUnset(trigger.hours)
+    ) {
       return hass.localize(
         `${triggerTranslationBaseKey}.time_pattern.description.initial`
       );
