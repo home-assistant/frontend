@@ -14,8 +14,11 @@ import {
 import {
   countRemainingESPHomeCapabilities,
   type ESPHomeDeviceEntityRef,
+  type ESPHomeRemoteConsumers,
   deriveESPHomeSetupStatus,
+  fetchESPHomeRemoteConsumers,
   getESPHomeAudioControls,
+  getESPHomeRemoteEntries,
   getESPHomeSwitch,
   getESPHomeSetupCapabilityIds,
   getESPHomeWizardSwitches,
@@ -59,6 +62,9 @@ export class ESPHomeSetupController implements ReactiveController {
   private _serialConfigured?: boolean;
 
   private _serialError?: string;
+
+  /** Empty until a scan succeeds. Failures keep the previous value. */
+  private _remoteConsumers: ESPHomeRemoteConsumers = {};
 
   private _userData: ESPHomeFrontendUserData | null = null;
 
@@ -122,9 +128,12 @@ export class ESPHomeSetupController implements ReactiveController {
     this._subscribeUserData();
     const hass = this._host.hass;
     try {
-      const [capabilities, wizard] = await Promise.all([
+      const [capabilities, wizard, remoteConsumers] = await Promise.all([
         fetchESPHomeDeviceCapabilities(hass, deviceId),
         fetchESPHomeDeviceWizard(hass, deviceId),
+        fetchESPHomeRemoteConsumers(hass, hass.config).catch(
+          () => this._remoteConsumers
+        ),
       ]);
       if (!stillCurrent()) {
         return;
@@ -159,6 +168,7 @@ export class ESPHomeSetupController implements ReactiveController {
       this._wizard = wizard;
       this._serialConfigured = serialConfigured;
       this._serialError = serialError;
+      this._remoteConsumers = remoteConsumers;
       this._host.requestUpdate();
     } catch (_err) {
       if (stillCurrent()) {
@@ -216,6 +226,12 @@ export class ESPHomeSetupController implements ReactiveController {
       hass.states,
       switches.sendspin
     );
+    const remoteEntries = getESPHomeRemoteEntries(
+      deviceId,
+      this._getEntities(),
+      hass.states,
+      this._remoteConsumers
+    );
     if (
       !hasESPHomeSetupCapabilities(this._capabilities, {
         bluetoothSwitch: hasESPHomeBluetoothSwitch(
@@ -223,6 +239,7 @@ export class ESPHomeSetupController implements ReactiveController {
           this._getEntities()
         ),
         mediaPlayerSupported: audio.supported,
+        remoteEntries,
       })
     ) {
       return undefined;
@@ -234,6 +251,7 @@ export class ESPHomeSetupController implements ReactiveController {
       sendspinEnabled: audio.sendspinOn,
       musicAssistantConfigured: this._musicAssistantConfigured,
       serialConfigured: this._serialConfigured,
+      remoteEntries,
     });
     // Unknown usage is not a completed setup. List the row so the banner stays,
     // without storing a configured or unconfigured scan.
@@ -256,6 +274,7 @@ export class ESPHomeSetupController implements ReactiveController {
     this._wizard = undefined;
     this._serialConfigured = undefined;
     this._serialError = undefined;
+    this._remoteConsumers = {};
     this._host.requestUpdate();
   }
 
@@ -315,6 +334,7 @@ export class ESPHomeSetupController implements ReactiveController {
         : undefined,
       capabilities: this._capabilities,
       wizard: this._wizard,
+      remoteConsumers: this._remoteConsumers,
       mediaPlayerSupported: getESPHomeAudioControls(
         deviceId,
         this._getEntities(),
