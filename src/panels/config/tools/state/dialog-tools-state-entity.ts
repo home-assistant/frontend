@@ -11,6 +11,7 @@ import {
 import type { HassEntityState } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, query, state } from "lit/decorators";
+import { ifDefined } from "lit/directives/if-defined";
 import { formatDateTimeWithSeconds } from "../../../../common/datetime/format_date_time";
 import { consume } from "../../../../common/decorators/consume";
 import { storage } from "../../../../common/decorators/storage";
@@ -280,9 +281,11 @@ export class DialogToolsStateEntity extends PreventUnsavedMixin(
                 </dt>
                 <dd>
                   <a
-                    href=${entityHistoryUrl(
-                      stateObj.entity_id,
-                      stateObj.last_changed
+                    href=${ifDefined(
+                      entityHistoryUrl(
+                        stateObj.entity_id,
+                        stateObj.last_changed
+                      )
                     )}
                     >${this._formatTimestamp(stateObj.last_changed)}</a
                   >
@@ -292,9 +295,11 @@ export class DialogToolsStateEntity extends PreventUnsavedMixin(
                 </dt>
                 <dd>
                   <a
-                    href=${entityHistoryUrl(
-                      stateObj.entity_id,
-                      stateObj.last_updated
+                    href=${ifDefined(
+                      entityHistoryUrl(
+                        stateObj.entity_id,
+                        stateObj.last_updated
+                      )
                     )}
                     >${this._formatTimestamp(stateObj.last_updated)}</a
                   >
