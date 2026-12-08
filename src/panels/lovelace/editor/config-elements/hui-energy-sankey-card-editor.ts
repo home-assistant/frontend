@@ -48,6 +48,7 @@ const cardConfigStruct = assign(
     group_by_area: optional(boolean()),
     max_devices: optional(number()),
     show_values: optional(boolean()),
+    show_untracked: optional(boolean()),
     combine_sources: optional(boolean()),
   })
 );
@@ -101,6 +102,12 @@ export class HuiEnergySankeyCardEditor
               {
                 name: "show_values",
                 required: false,
+                selector: { boolean: {} },
+              },
+              {
+                name: "show_untracked",
+                required: false,
+                default: true,
                 selector: { boolean: {} },
               },
               {

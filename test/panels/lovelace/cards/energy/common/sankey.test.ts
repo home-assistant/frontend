@@ -359,6 +359,27 @@ describe("buildSankeyDeviceNodes", () => {
     );
   });
 
+  it("omits the per-parent residual when showUntracked is false", () => {
+    const result = buildSankeyDeviceNodes(
+      cumulativeOpts({
+        devices: devices(
+          { stat_consumption: "parent" },
+          { stat_consumption: "child", included_in_stat: "parent" }
+        ),
+        values: { parent: 10, child: 4 },
+        initialUntracked: 10,
+        showUntracked: false,
+      })
+    );
+    expect(result.deviceNodes.some((n) => n.id.startsWith("untracked_"))).toBe(
+      false
+    );
+    expect(result.parentLinks).toEqual({ child: "parent" });
+    expect(result.links.some((l) => l.target.startsWith("untracked_"))).toBe(
+      false
+    );
+  });
+
   it("groups a small-device cluster under its rendered parent, not into untracked", () => {
     const result = buildSankeyDeviceNodes(
       cumulativeOpts({
@@ -959,6 +980,25 @@ describe("buildSankeyLayout", () => {
       target: "untracked",
       value: 2,
     });
+  });
+
+  it("omits the untracked node when showUntracked is false", () => {
+    const { nodes, links } = buildSankeyLayout({
+      states: {},
+      registries: emptyRegistries,
+      computedStyle,
+      localize: mockLocalize,
+      deviceNodes: [{ id: "a", value: 10, index: 4 }],
+      parentLinks: {},
+      rootNodeId: "home",
+      groupByFloor: false,
+      groupByArea: false,
+      untrackedConsumption: 2,
+      untrackedFloor: 0,
+      showUntracked: false,
+    });
+    expect(nodes.some((n) => n.id === "untracked")).toBe(false);
+    expect(links.some((l) => l.target === "untracked")).toBe(false);
   });
 
   it("suppresses the untracked node at or below the floor", () => {

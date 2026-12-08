@@ -187,6 +187,8 @@ export interface BuildSankeyDeviceNodesOptions {
   maxDevices?: number;
   /** Per-parent untracked residual only shown when above this value. */
   untrackedFloor: number;
+  /** Show per-parent untracked nodes. Defaults to true. */
+  showUntracked?: boolean;
   /** Round the "Other" node value up (instantaneous cards only). */
   ceilOtherValue: boolean;
   /** Starting untracked total (the home/root value). */
@@ -219,6 +221,7 @@ export const buildSankeyDeviceNodes = (
     minThreshold,
     maxDevices,
     untrackedFloor,
+    showUntracked = true,
     ceilOtherValue,
     initialUntracked,
     getId,
@@ -423,7 +426,7 @@ export const buildSankeyDeviceNodes = (
       0
     );
     const untracked = parentNode.value - childrenSum;
-    if (untracked > untrackedFloor) {
+    if (showUntracked && untracked > untrackedFloor) {
       const untrackedNodeId = `untracked_${parentId}`;
       deviceNodes.push({
         id: untrackedNodeId,
@@ -568,6 +571,8 @@ export interface BuildSankeyLayoutOptions {
   groupByArea: boolean;
   untrackedConsumption: number;
   untrackedFloor: number;
+  /** Show the top-level untracked node. Defaults to true. */
+  showUntracked?: boolean;
 }
 
 /**
@@ -589,6 +594,7 @@ export const buildSankeyLayout = (
     groupByArea,
     untrackedConsumption,
     untrackedFloor,
+    showUntracked = true,
   } = options;
 
   const nodes: Node[] = [];
@@ -682,7 +688,7 @@ export const buildSankeyLayout = (
   });
 
   // untracked consumption
-  if (untrackedConsumption > untrackedFloor) {
+  if (showUntracked && untrackedConsumption > untrackedFloor) {
     nodes.push({
       id: "untracked",
       label: localize(UNTRACKED_LABEL_KEY),

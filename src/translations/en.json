@@ -12322,6 +12322,7 @@
               "max_devices": "Maximum devices per parent",
               "max_devices_description": "Devices beyond this limit are grouped into an \"Other\" node, smallest first. The limit applies per upstream device, not per floor or area. Defaults to 20.",
               "show_values": "Show values",
+              "show_untracked": "Show untracked consumption",
               "layout": "Graph direction",
               "layout_directions": {
                 "auto": "Automatic",
@@ -12334,6 +12335,7 @@
                 "group_by_floor": "[%key:ui::panel::lovelace::editor::card::energy-sankey::group_by_floor%]",
                 "group_by_area": "[%key:ui::panel::lovelace::editor::card::energy-sankey::group_by_area%]",
                 "show_values": "[%key:ui::panel::lovelace::editor::card::energy-sankey::show_values%]",
+                "show_untracked": "[%key:ui::panel::lovelace::editor::card::energy-sankey::show_untracked%]",
                 "combine_sources": "[%key:ui::panel::lovelace::editor::card::generic::combine_sources%]",
                 "max_devices": "[%key:ui::panel::lovelace::editor::card::energy-sankey::max_devices%]",
                 "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key%]"
