@@ -703,7 +703,7 @@ const describeLegacyTrigger = (
 
     return hass.localize(`${triggerTranslationBaseKey}.zone.description.full`, {
       entity: formatListWithOrs(hass.locale, entities),
-      event: trigger.event.toString(),
+      event: trigger.event ?? "enter",
       zone: formatListWithOrs(hass.locale, zones),
       numberOfZones: zones.length,
     });
@@ -741,7 +741,7 @@ const describeLegacyTrigger = (
       `${triggerTranslationBaseKey}.geo_location.description.full`,
       {
         source: formatListWithOrs(hass.locale, sources),
-        event: trigger.event.toString(),
+        event: trigger.event ?? "enter",
         zone: formatListWithOrs(hass.locale, zones),
         numberOfZones: zones.length,
       }
