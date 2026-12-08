@@ -1,5 +1,6 @@
 import { TZDate } from "@date-fns/tz";
 import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
+import memoizeOne from "memoize-one";
 import { ensureArray } from "../common/array/ensure-array";
 import { createDurationData } from "../common/datetime/create_duration_data";
 import { durationDataToSeconds } from "../common/datetime/duration_to_seconds";
@@ -22,7 +23,12 @@ import {
   formatListWithOrs,
 } from "../common/string/format-list";
 import { hasTemplate } from "../common/string/has-template";
-import type { HomeAssistant } from "../types";
+import type {
+  HomeAssistant,
+  HomeAssistantConfig,
+  HomeAssistantFormatters,
+  HomeAssistantInternationalization,
+} from "../types";
 import type {
   Condition,
   ForDict,
@@ -136,8 +142,39 @@ const numericThresholdSuffix = (config: {
   return undefined;
 };
 
+export type DescribeHass = Pick<
+  HomeAssistant,
+  | "localize"
+  | "locale"
+  | "states"
+  | "entities"
+  | "config"
+  | "formatEntityName"
+  | "formatEntityState"
+  | "formatEntityAttributeValue"
+>;
+
+export const describeHassFromContexts = memoizeOne(
+  (
+    i18n: HomeAssistantInternationalization,
+    states: HomeAssistant["states"],
+    entities: HomeAssistant["entities"],
+    config: HomeAssistantConfig,
+    formatters: HomeAssistantFormatters
+  ): DescribeHass => ({
+    localize: i18n.localize,
+    locale: i18n.locale,
+    states,
+    entities,
+    config: config.config,
+    formatEntityName: formatters.formatEntityName,
+    formatEntityState: formatters.formatEntityState,
+    formatEntityAttributeValue: formatters.formatEntityAttributeValue,
+  })
+);
+
 const formatNumericLimitValue = (
-  hass: HomeAssistant,
+  hass: DescribeHass,
   value?: number | string
 ) => {
   if (typeof value !== "string" || !isValidEntityId(value)) {
@@ -156,7 +193,7 @@ export interface DescribeOptions {
 
 export const describeTrigger = (
   trigger: Trigger,
-  hass: HomeAssistant,
+  hass: DescribeHass,
   entityRegistry: EntityRegistryEntry[],
   options?: DescribeOptions
 ): string => {
@@ -184,7 +221,7 @@ export const describeTrigger = (
 
 const tryDescribeTrigger = (
   trigger: Trigger,
-  hass: HomeAssistant,
+  hass: DescribeHass,
   entityRegistry: EntityRegistryEntry[],
   options?: DescribeOptions
 ) => {
@@ -232,7 +269,7 @@ const tryDescribeTrigger = (
 
 const describeLegacyTrigger = (
   trigger: LegacyTrigger,
-  hass: HomeAssistant,
+  hass: DescribeHass,
   entityRegistry: EntityRegistryEntry[]
 ) => {
   // Event Trigger
@@ -869,7 +906,7 @@ const describeLegacyTrigger = (
 };
 
 const formatSunOffset = (
-  hass: HomeAssistant,
+  hass: DescribeHass,
   offset?: number | string | ForDict
 ): string => {
   if (!offset) {
@@ -899,7 +936,7 @@ const formatSunOffset = (
 
 export const describeCondition = (
   condition: Condition,
-  hass: HomeAssistant,
+  hass: DescribeHass,
   entityRegistry: EntityRegistryEntry[],
   options?: DescribeOptions
 ): string => {
@@ -927,7 +964,7 @@ export const describeCondition = (
 
 const tryDescribeCondition = (
   condition: Condition,
-  hass: HomeAssistant,
+  hass: DescribeHass,
   entityRegistry: EntityRegistryEntry[],
   options?: DescribeOptions
 ) => {
@@ -990,7 +1027,7 @@ const tryDescribeCondition = (
 
 const describeLegacyCondition = (
   condition: LegacyCondition,
-  hass: HomeAssistant,
+  hass: DescribeHass,
   entityRegistry: EntityRegistryEntry[]
 ) => {
   if (condition.condition === "or") {

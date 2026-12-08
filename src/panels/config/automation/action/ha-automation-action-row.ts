@@ -441,7 +441,6 @@ export default class HaAutomationActionRow extends LitElement {
           this._isTriggerConditionAction(type)
             ? html` <ha-automation-trigger-references
                 .condition=${this.action as TriggerCondition}
-                .hass=${this.hass}
               ></ha-automation-trigger-references>`
             : nothing
         }
