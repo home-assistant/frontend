@@ -1,6 +1,7 @@
 import {
   closeAllDialogs,
   DIALOG_WAIT_TIMEOUT,
+  isDialogHistoryEntry,
   updateClosedDialogSearch,
 } from "../dialogs/make-dialog-manager";
 import { fireEvent } from "./dom/fire_event";
@@ -69,9 +70,10 @@ export const setRefreshUrl = (path: string) => {
  * Returns true if navigation can proceed, false if a dialog refused to close.
  */
 const ensureDialogsClosed = async (timestamp: number): Promise<boolean> => {
-  const { history } = mainWindow;
-
-  if (!history.state?.dialog || Date.now() - timestamp >= DIALOG_WAIT_TIMEOUT) {
+  if (
+    !isDialogHistoryEntry() ||
+    Date.now() - timestamp >= DIALOG_WAIT_TIMEOUT
+  ) {
     return true;
   }
 

@@ -363,7 +363,7 @@ export interface WaterSourceTypeEnergyPreference {
   name?: string;
 }
 
-export type FixedCostType = "grid" | "gas" | "water";
+export type FixedCostType = "grid" | "gas" | "water" | "heat";
 
 export type FixedCostPeriod = "day" | "month" | "year";
 

@@ -95,13 +95,14 @@ const TABS: PageNavigation[] = [
 const EDITOR_KINDS: Record<string, string[]> = {
   electricity: ["grid", "solar", "home", "battery", "device", "fixed_cost"],
   gas: ["gas", "device", "fixed_cost"],
-  heat: ["heat", "device"],
+  heat: ["heat", "device", "fixed_cost"],
   water: ["water", "device", "fixed_cost"],
 };
 
 const FIXED_COST_TYPES: Record<string, FixedCostType> = {
   electricity: "grid",
   gas: "gas",
+  heat: "heat",
   water: "water",
 };
 
@@ -319,6 +320,7 @@ class HaConfigEnergy extends LitElement {
             .validationResult=${this._validationResult}
             @value-changed=${this._prefsChanged}
           ></ha-energy-heat-settings>
+          ${this._renderFixedCostSettings("heat", listPath)}
           <ha-energy-device-settings-water-gas
             .hass=${this.hass}
             .resource=${"heat"}
@@ -506,6 +508,7 @@ class HaConfigEnergy extends LitElement {
         );
       case "electricity/fixed_cost":
       case "gas/fixed_cost":
+      case "heat/fixed_cost":
       case "water/fixed_cost":
         return html`<ha-energy-fixed-cost-settings
           class="editor-page"

@@ -48,6 +48,7 @@ export class HuiCard extends ConditionalListenerMixin<LovelaceCardConfig>(
       console.error(this.config?.type, e);
       this._loadElement({ type: "error" });
     }
+    this._syncConditionContext();
     this.setupConditionalListeners();
     this._updateVisibility();
   }
@@ -183,17 +184,28 @@ export class HuiCard extends ConditionalListenerMixin<LovelaceCardConfig>(
     while (this.lastChild) {
       this.removeChild(this.lastChild);
     }
+    // Initialize visibility conditions before attaching the child so a hidden
+    // card is never appended while detached and then removed on connect.
+    this._syncConditionContext();
+    this.setupConditionalListeners();
     this._updateVisibility();
+  }
+
+  private _syncConditionContext() {
+    const entityId = this.config ? getConfigEntityId(this.config) : undefined;
+    if (this._conditionContext.entity_id !== entityId) {
+      this._conditionContext = {
+        ...this._conditionContext,
+        entity_id: entityId,
+      };
+    }
   }
 
   protected willUpdate(changedProps: PropertyValues<this>): void {
     super.willUpdate(changedProps);
 
     if (changedProps.has("config")) {
-      this._conditionContext = {
-        ...this._conditionContext,
-        entity_id: this.config ? getConfigEntityId(this.config) : undefined,
-      };
+      this._syncConditionContext();
     }
 
     if (!this._element) {
