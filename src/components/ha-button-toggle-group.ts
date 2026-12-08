@@ -17,6 +17,7 @@ import "./ha-svg-icon";
  * @attr {string} active - The value of the currently active button.
  * @attr {("s"|"m")} size - The size of the buttons in the group.
  * @attr {("brand"|"neutral"|"success"|"warning"|"danger")} variant - The variant of the buttons in the group.
+ * @attr {boolean} show-labels - Buttons with an icon show their label next to it.
  *
  * @fires value-changed - Dispatched when the active button changes.
  */
@@ -35,6 +36,9 @@ export class HaButtonToggleGroup extends LitElement {
   public fullWidth = false;
 
   @property({ type: Boolean }) public disabled = false;
+
+  @property({ type: Boolean, attribute: "show-labels" }) public showLabels =
+    false;
 
   @property() public variant:
     "brand" | "neutral" | "success" | "warning" | "danger" = "brand";
@@ -64,12 +68,18 @@ export class HaButtonToggleGroup extends LitElement {
               .appearance=${this.active === button.value ? "accent" : "filled"}
             >
               ${
-                button.iconPath
+                button.iconPath && this.showLabels
                   ? html`<ha-svg-icon
-                      aria-label=${button.label}
-                      .path=${button.iconPath}
-                    ></ha-svg-icon>`
-                  : button.label
+                        slot="start"
+                        .path=${button.iconPath}
+                      ></ha-svg-icon
+                      >${button.label}`
+                  : button.iconPath
+                    ? html`<ha-svg-icon
+                        aria-label=${button.label}
+                        .path=${button.iconPath}
+                      ></ha-svg-icon>`
+                    : button.label
               }
             </ha-button>`
         )}
