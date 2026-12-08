@@ -104,6 +104,35 @@ describe("getSankeyDeviceSections", () => {
     );
     expect(sections).toEqual([[grandparent], [parent], [child]]);
   });
+
+  it("places each parent's untracked node right after its parent", () => {
+    const node = (id: string): Node => ({ id, value: 1, index: 4 });
+    const sections = getSankeyDeviceSections(
+      {
+        parent: "grandparent",
+        child: "parent",
+        untracked_grandparent: "grandparent",
+        untracked_parent: "parent",
+        child2: "parent2",
+        untracked_parent2: "parent2",
+      },
+      [
+        "grandparent",
+        "parent",
+        "child",
+        "untracked_grandparent",
+        "untracked_parent",
+        "parent2",
+        "child2",
+        "untracked_parent2",
+      ].map(node)
+    );
+    expect(sections.map((section) => section.map((n) => n.id))).toEqual([
+      ["grandparent", "parent2"],
+      ["parent", "untracked_grandparent", "untracked_parent2"],
+      ["child", "child2", "untracked_parent"],
+    ]);
+  });
 });
 
 describe("findDevicesOverCap", () => {
@@ -338,6 +367,9 @@ describe("buildSankeyDeviceNodes", () => {
       n.id.startsWith("untracked_")
     );
     expect(residual?.id).toBe("untracked_parent");
+    expect(residual?.label).toBe(
+      "parent (ui.panel.lovelace.cards.energy.energy_devices_detail_graph.untracked)"
+    );
     expect(residual?.value).toBe(6); // 10 - 4
     expect(result.untrackedConsumption).toBe(0); // parent (top-level) subtracted
   });
