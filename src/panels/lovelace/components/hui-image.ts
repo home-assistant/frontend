@@ -283,9 +283,7 @@ export class HuiImage extends LitElement {
         style=${styleMap({
           paddingBottom: useRatio
             ? `${((100 * this._ratio!.h) / this._ratio!.w).toFixed(2)}%`
-            : this._lastImageHeight === undefined
-              ? "56.25%"
-              : undefined,
+            : undefined,
           backgroundImage:
             useRatio && this._loadedImageSrc
               ? `url("${this._loadedImageSrc}")`
@@ -296,7 +294,8 @@ export class HuiImage extends LitElement {
               : undefined,
         })}
         class="container ${classMap({
-          ratio: useRatio || this._lastImageHeight === undefined,
+          ratio: useRatio,
+          unsized: !useRatio && this._lastImageHeight === undefined,
           contain: this.fitMode === "contain",
           fill: this.fitMode === "fill",
         })}"
@@ -546,9 +545,18 @@ export class HuiImage extends LitElement {
       object-fit: contain;
     }
 
+    .unsized {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+    }
+
     .ratio img,
     .ratio div,
-    .ratio ha-camera-placeholder {
+    .ratio ha-camera-placeholder,
+    .unsized img,
+    .unsized div,
+    .unsized ha-camera-placeholder {
       position: absolute;
       top: 0;
       left: 0;
@@ -556,7 +564,8 @@ export class HuiImage extends LitElement {
       height: 100%;
     }
 
-    .ratio img {
+    .ratio img,
+    .unsized img {
       visibility: hidden;
     }
 
