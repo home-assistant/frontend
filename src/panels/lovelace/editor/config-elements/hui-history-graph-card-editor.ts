@@ -146,6 +146,11 @@ export class HuiHistoryGraphCardEditor
       ] as const satisfies readonly HaFormSchema[]
   );
 
+  private _configEntities = memoizeOne(
+    (entities?: HistoryGraphCardConfig["entities"]) =>
+      (entities ? processEditorEntities(entities) : []) as GraphEntityConfig[]
+  );
+
   private _translations = memoizeOne((localize: LocalizeFunc) =>
     editorTranslations(localize, "ui.panel.lovelace.editor.card.history-graph")
   );
@@ -202,9 +207,7 @@ export class HuiHistoryGraphCardEditor
       `;
     }
 
-    const configEntities = this._config.entities
-      ? (processEditorEntities(this._config.entities) as GraphEntityConfig[])
-      : [];
+    const configEntities = this._configEntities(this._config.entities);
     const hasTimeline = configEntities.some((entityConf) =>
       isTimelineEntity(
         computeDomain(entityConf.entity),

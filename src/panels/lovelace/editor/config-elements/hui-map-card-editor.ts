@@ -211,6 +211,11 @@ export class HuiMapCardEditor extends LitElement implements LovelaceCardEditor {
     initialValue: { mode: "filter", entityIds: [] } as ConditionsEntityContext,
   });
 
+  private _configEntities = memoizeOne(
+    (entities?: MapCardConfig["entities"]) =>
+      (entities ? processEditorEntities(entities) : []) as MapEntityConfig[]
+  );
+
   private _translations = memoizeOne((localize: LocalizeFunc) =>
     editorTranslations(localize, "ui.panel.lovelace.editor.card.map")
   );
@@ -362,9 +367,7 @@ export class HuiMapCardEditor extends LitElement implements LovelaceCardEditor {
       `;
     }
 
-    const configEntities = this._config.entities
-      ? (processEditorEntities(this._config.entities) as MapEntityConfig[])
-      : [];
+    const configEntities = this._configEntities(this._config.entities);
     const translations = this._translations(this._localize);
 
     return html`
