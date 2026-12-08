@@ -22,9 +22,9 @@ export interface PowerSourcesGraphDataParams {
   states: HassEntityStates;
   energyData: EnergyData;
   computedStyles: CSSStyleDeclaration;
-  /** Previous chart start, used for the "showing today" current-state check. */
+  /** Chart start, used for the "showing today" current-state check. */
   start: Date;
-  /** Previous chart end, used for the "showing today" current-state check. */
+  /** Chart end, used for the "showing today" current-state check. */
   end: Date;
   /** Current time, injected (was `Date.now()`). */
   now: number;
