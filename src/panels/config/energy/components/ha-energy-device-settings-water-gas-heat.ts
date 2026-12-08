@@ -476,6 +476,6 @@ export class EnergyDeviceSettingsWaterGasHeat extends LitElement {
 
 declare global {
   interface HTMLElementTagNameMap {
-    "ha-energy-device-settings-water-gas": EnergyDeviceSettingsWaterGasHeat;
+    "ha-energy-device-settings-water-gas-heat": EnergyDeviceSettingsWaterGasHeat;
   }
 }
