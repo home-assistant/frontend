@@ -68,6 +68,7 @@ Built on `LitElement`. Renders one of several controls, depending on mode and op
 - `behaviour.3` Options are sorted by label in the user's language when the selector asks for it.
 - `behaviour.4` Clearing the select fires no value.
 - `behaviour.5` Mismatch: the filter for picker items never drops disabled options, and the items carry no disabled flag, so disabled options can be picked in the custom value and multiple pickers.
+- `behaviour.6` The custom value picker shows the option's label for a picked value, and a typed value as it was typed.
 
 **Content**
 
