@@ -31,7 +31,7 @@ export const BOTTOM_SHEET_ANIMATION_DURATION_MS = 300;
  * @cssprop --ha-bottom-sheet-scrim-backdrop-filter - Bottom sheet scrim backdrop filter.
  * @cssprop --ha-bottom-sheet-scrim-color - Bottom sheet scrim color.
  * @cssprop --ha-bottom-sheet-padding - Padding of the bottom sheet surface.
- * @cssprop --ha-bottom-sheet-content-padding - Padding of the bottom sheet content. Defaults to `0`.
+ * @cssprop --ha-bottom-sheet-content-padding - Padding of the bottom sheet content. Defaults to `0`; with `flexcontent`, falls back to `--ha-bottom-sheet-padding`, then to safe-area padding.
  * @cssprop --ha-bottom-sheet-handle-color - Color of the drag handle. Defaults to `var(--divider-color)`.
  *
  * @cssprop --ha-dialog-surface-background - Bottom sheet background color fallback.
