@@ -1,6 +1,8 @@
 import type { CSSResultGroup } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import memoizeOne from "memoize-one";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { capitalizeFirstLetter } from "../../../../common/string/capitalize-first-letter";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
@@ -22,6 +24,8 @@ export class HuiFormEditor
 
   @state() private _config?: LovelaceCardConfig;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
   public assertConfig(_config: LovelaceCardConfig): void {
     return undefined;
   }
@@ -41,8 +45,8 @@ export class HuiFormEditor
         .hass=${this.hass}
         .data=${this._config}
         .schema=${this.schema}
-        .computeLabel=${this._computeLabelCallback}
-        .computeHelper=${this._computeHelperCallback}
+        .computeLabel=${this._computeLabelCallback(this._localize)}
+        .computeHelper=${this._computeHelperCallback(this._localize)}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -58,15 +62,17 @@ export class HuiFormEditor
     _localize: LocalizeFunc
   ): string | undefined => undefined;
 
-  private _computeLabelCallback = (schema: HaFormSchema) =>
-    this.computeLabel(schema, this.hass.localize) ||
-    this.hass.localize(
-      `ui.panel.lovelace.editor.card.generic.${schema.name}`
-    ) ||
-    capitalizeFirstLetter(schema.name.split("_").join(" "));
+  private _computeLabelCallback = memoizeOne(
+    (localize: LocalizeFunc) => (schema: HaFormSchema) =>
+      this.computeLabel(schema, localize) ||
+      localize(`ui.panel.lovelace.editor.card.generic.${schema.name}`) ||
+      capitalizeFirstLetter(schema.name.split("_").join(" "))
+  );
 
-  private _computeHelperCallback = (schema: HaFormSchema) =>
-    this.computeHelper(schema, this.hass.localize);
+  private _computeHelperCallback = memoizeOne(
+    (localize: LocalizeFunc) => (schema: HaFormSchema) =>
+      this.computeHelper(schema, localize)
+  );
 
   private _valueChanged(ev: CustomEvent): void {
     const config = ev.detail.value;

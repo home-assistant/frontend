@@ -2,10 +2,14 @@ import type { PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, queryAll, state } from "lit/decorators";
 import { DOMAINS_TOGGLE } from "../../../common/const";
+import { consume } from "../../../common/decorators/consume";
+import { transform } from "../../../common/decorators/transform";
 import { applyThemesOnElement } from "../../../common/dom/apply_themes_on_element";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import "../../../components/ha-card";
-import type { HomeAssistant } from "../../../types";
+import { uiContext } from "../../../data/context";
+import type { Themes } from "../../../data/ws-themes";
+import type { HomeAssistant, HomeAssistantUI } from "../../../types";
 import { computeCardSize } from "../common/compute-card-size";
 import { findEntities } from "../common/find-entities";
 import { applyDefaultColor } from "../common/entity-color-config";
@@ -78,6 +82,13 @@ class HuiEntitiesCard extends LitElement implements LovelaceCard {
   }
 
   @state() private _config?: EntitiesCardConfig;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, Themes>({
+    transformer: ({ themes }) => themes,
+  })
+  private _themes!: Themes;
 
   @queryAll("#states > div > *") private _rowElements!: NodeListOf<HTMLElement>;
 
@@ -185,20 +196,18 @@ class HuiEntitiesCard extends LitElement implements LovelaceCard {
 
   protected updated(changedProps: PropertyValues): void {
     super.updated(changedProps);
-    if (!this._config || !this._hass) {
+    if (!this._config || !this._themes) {
       return;
     }
-    const oldHass = changedProps.get("_hass") as HomeAssistant | undefined;
     const oldConfig = changedProps.get("_config") as
       EntitiesCardConfig | undefined;
 
     if (
-      (changedProps.has("_hass") &&
-        (!oldHass || oldHass.themes !== this._hass.themes)) ||
+      changedProps.has("_themes") ||
       (changedProps.has("_config") &&
         (!oldConfig || oldConfig.theme !== this._config.theme))
     ) {
-      applyThemesOnElement(this, this._hass.themes, this._config.theme);
+      applyThemesOnElement(this, this._themes, this._config.theme);
     }
   }
 
