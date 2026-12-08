@@ -317,9 +317,8 @@ const describeLegacyTrigger = (
         : trigger.attribute
       : undefined;
 
-    const duration = trigger.for
-      ? describeDuration(hass.locale, trigger.for)
-      : undefined;
+    const duration =
+      (trigger.for && describeDuration(hass.locale, trigger.for)) || undefined;
 
     const suffix = numericThresholdSuffix(trigger);
     if (!suffix) {

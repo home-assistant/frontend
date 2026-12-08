@@ -143,6 +143,19 @@ describe("describing numeric state triggers and conditions", () => {
     );
   });
 
+  it("leaves out a trigger duration of zero", () => {
+    expect(describeRowTrigger({ ...trigger, for: { minutes: 5 } })).toBe(
+      "Numeric state crossed above 20 for 5:00"
+    );
+    // The duration selector stores a cleared duration as zeros
+    expect(
+      describeRowTrigger({
+        ...trigger,
+        for: { hours: 0, minutes: 0, seconds: 0 },
+      })
+    ).toBe("Numeric state crossed above 20");
+  });
+
   it("falls back to the label without a threshold", () => {
     expect(
       describeRowTrigger({
