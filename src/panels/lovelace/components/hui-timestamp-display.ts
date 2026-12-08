@@ -19,8 +19,8 @@ import {
 import {
   nextRelativeDateChange,
   relativeDate,
-  relativeTime,
-} from "../../../common/datetime/relative_time";
+} from "../../../common/datetime/relative_date";
+import { relativeTime } from "../../../common/datetime/relative_time";
 import { capitalizeFirstLetter } from "../../../common/string/capitalize-first-letter";
 import { transform } from "../../../common/decorators/transform";
 import {
