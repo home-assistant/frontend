@@ -22,10 +22,6 @@ export interface PowerSourcesGraphDataParams {
   states: HassEntityStates;
   energyData: EnergyData;
   computedStyles: CSSStyleDeclaration;
-  /** Chart start, used for the "showing today" current-state check. */
-  start: Date;
-  /** Chart end, used for the "showing today" current-state check. */
-  end: Date;
   /** Current time, injected (was `Date.now()`). */
   now: number;
   combineSources?: boolean;
@@ -317,11 +313,12 @@ export function generatePowerSourcesGraphData(
     },
   };
 
+  const start = energyData.start;
+  const end = energyData.end || endOfToday();
   const now = params.now;
   // Whether we are showing "today" is independent of the stat id, so compute
   // it once instead of inside the per-id map below.
-  const showingToday =
-    isSameDay(now, params.start) && isSameDay(now, params.end);
+  const showingToday = isSameDay(now, start) && isSameDay(now, end);
   const seriesData: Record<
     string,
     {
@@ -431,9 +428,6 @@ export function generatePowerSourcesGraphData(
       });
     });
   });
-
-  const start = energyData.start;
-  const end = energyData.end || endOfToday();
 
   const chartData = fillLineGaps(datasets);
 

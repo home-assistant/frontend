@@ -93,8 +93,6 @@ describe("generatePowerSourcesGraphData", () => {
     formatPower: (w: number) => `${w} W`,
     states: {} as HassEntityStates,
     computedStyles,
-    start: new Date(FIXED_EPOCH_MS),
-    end: new Date(FIXED_EPOCH_MS + dayMs),
     now: FIXED_EPOCH_MS + dayMs + 60 * 60 * 1000,
   } as const;
 
@@ -193,9 +191,11 @@ describe("generatePowerSourcesGraphData", () => {
       generatePowerSourcesGraphData({
         ...baseParams,
         states,
-        energyData,
-        start: new Date(now),
-        end: new Date(now + 1000),
+        energyData: {
+          ...energyData,
+          start: new Date(now),
+          end: new Date(now + 1000),
+        },
         now,
       })
     ).toMatchSnapshot();
@@ -220,12 +220,47 @@ describe("generatePowerSourcesGraphData", () => {
       generatePowerSourcesGraphData({
         ...baseParams,
         states,
-        energyData,
-        start: new Date(now - 10 * dayMs),
-        end: new Date(now - 9 * dayMs),
+        energyData: {
+          ...energyData,
+          start: new Date(now - 10 * dayMs),
+          end: new Date(now - 9 * dayMs),
+        },
         now,
       })
     ).toMatchSnapshot();
+  });
+
+  it("does not append current state when multi-day range ends today", () => {
+    const now = FIXED_EPOCH_MS + 12 * 60 * 60 * 1000;
+    const energyData = buildEnergyData(6, {
+      days: 1,
+      period: "hour",
+      grid: true,
+      solar: false,
+      battery: false,
+    });
+    const states: HassEntityStates = {
+      [RATE_IDS.grid]: createMockEntityState(RATE_IDS.grid, "9999", {
+        unit_of_measurement: "W",
+      }),
+    };
+    const withoutNow = generatePowerSourcesGraphData({
+      ...baseParams,
+      states,
+      energyData: {
+        ...energyData,
+        start: new Date(now - 6 * dayMs),
+        end: new Date(now + 1000),
+      },
+      now,
+    });
+    const withoutNowGrid = withoutNow.chartData.find(
+      (series) => series.id === "grid"
+    )!.data as ({ value: [number, number] } | [number, number])[];
+    const xs = withoutNowGrid.map((point) =>
+      "value" in point ? point.value[0] : point[0]
+    );
+    expect(xs).not.toContain(now);
   });
 
   it("large multi-day 5-minute payload digest is stable", () => {
@@ -242,7 +277,6 @@ describe("generatePowerSourcesGraphData", () => {
         generatePowerSourcesGraphData({
           ...baseParams,
           energyData,
-          end: new Date(FIXED_EPOCH_MS + 14 * dayMs),
         })
       )
     ).toMatchSnapshot();
@@ -344,8 +378,6 @@ describe("generatePowerSourcesGraphData with a home meter", () => {
     formatPower: (w: number) => `${w} W`,
     states: {} as HassEntityStates,
     computedStyles,
-    start: new Date(FIXED_EPOCH_MS),
-    end: new Date(FIXED_EPOCH_MS + dayMs),
     now: FIXED_EPOCH_MS + dayMs + 60 * 60 * 1000,
   } as const;
 
@@ -439,8 +471,6 @@ describe("generatePowerSourcesGraphData with separate sources", () => {
       states: {} as HassEntityStates,
       computedStyles,
       energyData,
-      start: new Date(FIXED_EPOCH_MS),
-      end: new Date(FIXED_EPOCH_MS + dayMs),
       now: FIXED_EPOCH_MS + dayMs + 60 * 60 * 1000,
     };
     const combined = generatePowerSourcesGraphData(params);
