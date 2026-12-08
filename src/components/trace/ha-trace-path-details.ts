@@ -17,14 +17,12 @@ import {
   configContext,
   fullEntitiesContext,
   internationalizationContext,
-  labelsContext,
   manifestsContext,
   servicesContext,
   triggerDescriptionsContext,
 } from "../../data/context";
 import type { EntityRegistryEntry } from "../../data/entity/entity_registry";
 import type { DomainManifestLookup } from "../../data/integration";
-import type { LabelRegistryEntry } from "../../data/label/label_registry";
 import type { LogbookEntry } from "../../data/logbook";
 import { describeAction } from "../../data/script_i18n";
 import type {
@@ -111,10 +109,6 @@ export class HaTracePathDetails extends LitElement {
   @state()
   @consume({ context: fullEntitiesContext, subscribe: true })
   _entityReg: EntityRegistryEntry[] = [];
-
-  @state()
-  @consume({ context: labelsContext, subscribe: true })
-  _labelReg!: LabelRegistryEntry[];
 
   @state()
   @consume({ context: manifestsContext, subscribe: true })
