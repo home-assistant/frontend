@@ -1,6 +1,7 @@
-import type { PropertyValues, TemplateResult } from "lit";
+import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, queryAll, state } from "lit/decorators";
+import memoizeOne from "memoize-one";
 import { DOMAINS_TOGGLE } from "../../../common/const";
 import { consume } from "../../../common/decorators/consume";
 import { transform } from "../../../common/decorators/transform";
@@ -83,6 +84,7 @@ class HuiEntitiesCard extends LitElement implements LovelaceCard {
 
   @state() private _config?: EntitiesCardConfig;
 
+  @state()
   @consume({ context: uiContext, subscribe: true })
   @transform<HomeAssistantUI, Themes>({
     transformer: ({ themes }) => themes,
@@ -193,16 +195,6 @@ class HuiEntitiesCard extends LitElement implements LovelaceCard {
     }
   }
 
-  protected shouldUpdate(changedProps: PropertyValues): boolean {
-    if (changedProps.size === 1 && changedProps.has("_themes")) {
-      if (this._config && this._themes) {
-        applyThemesOnElement(this, this._themes, this._config.theme);
-      }
-      return false;
-    }
-    return true;
-  }
-
   protected updated(changedProps: PropertyValues): void {
     super.updated(changedProps);
     if (!this._config || !this._themes) {
@@ -267,8 +259,8 @@ class HuiEntitiesCard extends LitElement implements LovelaceCard {
               `
         }
         <div id="states" class="card-content ha-scrollbar">
-          ${this._configEntities!.map((entityConf) =>
-            this._renderEntity(entityConf)
+          ${this._rows(this._configEntities!, this._config.color).map(
+            (element) => html`<div ?hidden=${element.hidden}>${element}</div>`
           )}
         </div>
 
@@ -364,24 +356,20 @@ class HuiEntitiesCard extends LitElement implements LovelaceCard {
     `,
   ];
 
-  private _rowConfig(entityConf: LovelaceRowConfig): LovelaceRowConfig {
-    if (entityConf.type === "perform-action") {
-      return { ...entityConf, type: "call-service" };
-    }
-    return applyDefaultColor(
-      entityConf as EntitiesCardEntityConfig,
-      this._config!.color
-    );
-  }
-
-  private _renderEntity(entityConf: LovelaceRowConfig): TemplateResult {
-    const element = createRowElement(this._rowConfig(entityConf));
-    if (this._hass) {
-      element.hass = this._hass;
-    }
-
-    return html`<div ?hidden=${element.hidden}>${element}</div>`;
-  }
+  private _rows = memoizeOne(
+    (configEntities: LovelaceRowConfig[], color?: string) =>
+      configEntities.map((entityConf) => {
+        const element = createRowElement(
+          entityConf.type === "perform-action"
+            ? { ...entityConf, type: "call-service" }
+            : applyDefaultColor(entityConf as EntitiesCardEntityConfig, color)
+        );
+        if (this._hass) {
+          element.hass = this._hass;
+        }
+        return element;
+      })
+  );
 
   private _updateRowVisibility = (ev) => {
     if (ev.detail?.value === false) {
