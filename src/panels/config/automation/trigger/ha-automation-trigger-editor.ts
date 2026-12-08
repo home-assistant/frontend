@@ -1,7 +1,9 @@
 import type { CSSResultGroup } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, query } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import { dynamicElement } from "../../../../common/dom/dynamic-element-directive";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import "../../../../components/ha-yaml-editor";
@@ -22,6 +24,8 @@ import "./types/ha-automation-trigger-platform";
 @customElement("ha-automation-trigger-editor")
 export default class HaAutomationTriggerEditor extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public trigger!: Trigger;
 
@@ -59,11 +63,11 @@ export default class HaAutomationTriggerEditor extends LitElement {
                   !this.uiSupported
                     ? html`
                         <ha-automation-editor-warning
-                          .alertTitle=${this.hass.localize(
+                          .alertTitle=${this._localize(
                             "ui.panel.config.automation.editor.triggers.unsupported_platform",
                             { platform: type }
                           )}
-                          .localize=${this.hass.localize}
+                          .localize=${this._localize}
                         ></ha-automation-editor-warning>
                       `
                     : nothing

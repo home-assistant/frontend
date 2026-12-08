@@ -3,8 +3,12 @@ import type { PropertyValues } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { keyed } from "lit/directives/keyed";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import type {
+  LocalizeFunc,
+  LocalizeKeys,
+} from "../../../../common/translations/localize";
 import { fireEvent } from "../../../../common/dom/fire_event";
-import type { LocalizeKeys } from "../../../../common/translations/localize";
 import "../../../../components/ha-dropdown-item";
 import type { ScriptFieldSidebarConfig } from "../../../../data/automation";
 import type { HomeAssistant } from "../../../../types";
@@ -18,6 +22,8 @@ import { renderCtrlOrCmd } from "../../../../common/keyboard/ctrl-or-cmd";
 @customElement("ha-automation-sidebar-script-field-selector")
 export default class HaAutomationSidebarScriptFieldSelector extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public config!: ScriptFieldSidebarConfig;
 
@@ -50,12 +56,12 @@ export default class HaAutomationSidebarScriptFieldSelector extends LitElement {
   }
 
   protected render() {
-    const subtitle = this.hass.localize(
+    const subtitle = this._localize(
       "ui.panel.config.script.editor.field.field_selector"
     );
 
     const title =
-      this.hass.localize(
+      this._localize(
         `ui.components.selectors.selector.types.${Object.keys(this.config.config.field.selector)[0]}` as LocalizeKeys
       ) || Object.keys(this.config.config.field.selector)[0];
 
@@ -75,13 +81,13 @@ export default class HaAutomationSidebarScriptFieldSelector extends LitElement {
       >
         <ha-svg-icon slot="icon" .path=${mdiPlaylistEdit}></ha-svg-icon>
         <div class="overflow-label">
-          ${this.hass.localize(
+          ${this._localize(
             `ui.panel.config.automation.editor.edit_${!this.yamlMode ? "yaml" : "ui"}`
           )}
           ${
             !this.narrow
               ? html`<span class="shortcut">
-                  <span>${renderCtrlOrCmd(this.hass.localize)}</span>
+                  <span>${renderCtrlOrCmd(this._localize)}</span>
                   <span>+</span>
                   <span>Shift</span>
                   <span>+</span>
@@ -99,16 +105,14 @@ export default class HaAutomationSidebarScriptFieldSelector extends LitElement {
       >
         <ha-svg-icon slot="icon" .path=${mdiDelete}></ha-svg-icon>
         <div class="overflow-label">
-          ${this.hass.localize(
-            "ui.panel.config.automation.editor.actions.delete"
-          )}
+          ${this._localize("ui.panel.config.automation.editor.actions.delete")}
           ${
             !this.narrow
               ? html`<span class="shortcut">
-                  <span>${renderCtrlOrCmd(this.hass.localize)}</span>
+                  <span>${renderCtrlOrCmd(this._localize)}</span>
                   <span>+</span>
                   <span
-                    >${this.hass.localize(
+                    >${this._localize(
                       "ui.panel.config.automation.editor.del"
                     )}</span
                   >
