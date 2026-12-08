@@ -72,7 +72,7 @@ Built on `LitElement`.
 **Integration** `[review]`
 
 - `integration.1` `ha-dialog` uses it as its default header and shows the border when the body is scrolled.
-- `integration.2` Mismatch: the border colour reads the older `--mdc-dialog-scroll-divider-color`, which the JSDoc does not list.
+- `integration.2` The border colour reads the older dialog divider colour property.
 
 ### Ruled out
 
@@ -95,5 +95,6 @@ Built on `LitElement`.
 
 ## 5. Decision log
 
-| Date | Decision | Reason | By  |
-| ---- | -------- | ------ | --- |
+| Date       | Decision                          | Reason                                                 | By             |
+| ---------- | --------------------------------- | ------------------------------------------------------ | -------------- |
+| 2026-12-05 | JSDoc corrected to match the code | Mismatch fixed in the JSDoc: `integration.2` rewritten | matthiasdebaat |
