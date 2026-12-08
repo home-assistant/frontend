@@ -152,7 +152,6 @@ export class LovelacePanel extends LitElement {
       return html`
         <hui-editor
           .narrow=${this.narrow}
-          .hass=${this.hass}
           .lovelace=${this.lovelace}
           .closeEditor=${this._closeEditor}
         ></hui-editor>

@@ -4,9 +4,11 @@ import type { CSSResultGroup } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { any, array, assert, assign, object, optional } from "superstruct";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { storage } from "../../../../common/decorators/storage";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-button";
 import "../../../../components/ha-svg-icon";
 import "../../../../components/ha-tab-group";
@@ -43,6 +45,10 @@ export class HuiConditionalCardEditor
   @property({ attribute: false }) public hass?: HomeAssistant;
 
   @property({ attribute: false }) public lovelace?: LovelaceConfig;
+
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
 
   @storage({
     key: "dashboardCardClipboard",
@@ -86,14 +92,12 @@ export class HuiConditionalCardEditor
           panel="conditions"
           .active=${!this._cardTab}
         >
-          ${this.hass!.localize(
+          ${this._localize(
             "ui.panel.lovelace.editor.card.conditional.conditions"
           )}
         </ha-tab-group-tab>
         <ha-tab-group-tab slot="nav" panel="card" .active=${this._cardTab}>
-          ${this.hass!.localize(
-            "ui.panel.lovelace.editor.card.conditional.card"
-          )}
+          ${this._localize("ui.panel.lovelace.editor.card.conditional.card")}
         </ha-tab-group-tab>
       </ha-tab-group>
       ${
@@ -108,7 +112,7 @@ export class HuiConditionalCardEditor
                             class="gui-mode-button"
                             @click=${this._toggleMode}
                             .disabled=${!this._guiModeAvailable}
-                            .label=${this.hass!.localize(
+                            .label=${this._localize(
                               isGuiMode
                                 ? "ui.panel.lovelace.editor.edit_card.show_code_editor"
                                 : "ui.panel.lovelace.editor.edit_card.show_visual_editor"
@@ -116,7 +120,7 @@ export class HuiConditionalCardEditor
                             .path=${isGuiMode ? mdiCodeBraces : mdiListBoxOutline}
                           ></ha-icon-button>
                           <ha-icon-button
-                            .label=${this.hass!.localize(
+                            .label=${this._localize(
                               "ui.panel.lovelace.editor.edit_card.copy"
                             )}
                             .path=${mdiContentCopy}
@@ -126,7 +130,7 @@ export class HuiConditionalCardEditor
                             appearance="plain"
                             size="s"
                             @click=${this._handleReplaceCard}
-                            >${this.hass!.localize(
+                            >${this._localize(
                               "ui.panel.lovelace.editor.card.conditional.change_type"
                             )}</ha-button
                           >

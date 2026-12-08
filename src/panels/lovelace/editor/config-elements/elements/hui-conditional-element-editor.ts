@@ -10,6 +10,7 @@ import {
   optional,
   string,
 } from "superstruct";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import type { HASSDomEvent } from "../../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
@@ -46,6 +47,10 @@ export class HuiConditionalElementEditor
 {
   @property({ attribute: false }) public hass?: HomeAssistant;
 
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
+
   @state() private _config?: ConditionalElementConfig;
 
   @state() private _subElementEditorConfig?: SubElementEditorConfig;
@@ -79,7 +84,7 @@ export class HuiConditionalElementEditor
       `;
     }
 
-    const translations = this._translations(this.hass.localize);
+    const translations = this._translations(this._localize);
 
     return html`
       <ha-form

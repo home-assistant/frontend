@@ -189,6 +189,7 @@ export interface EnergyCardSankeyConfig extends EnergyCardConfig {
   group_by_area?: boolean;
   max_devices?: number;
   show_values?: boolean;
+  show_untracked?: boolean;
   combine_sources?: boolean;
 }
 
@@ -228,6 +229,10 @@ export interface GasFlowSankeyCardConfig extends EnergyCardSankeyConfig {
   type: "gas-flow-sankey";
 }
 
+export interface HeatSankeyCardConfig extends EnergyCardSankeyConfig {
+  type: "heat-sankey";
+}
+
 export interface EnergyHeatGraphCardConfig extends EnergyCardConfig {
   type: "energy-heat-graph";
   combine_sources?: boolean;
@@ -248,6 +253,7 @@ export interface EnergyCardDevicesGraphConfig extends EnergyCardConfig {
 export type DevicesGraphCardConfig =
   | EnergyDevicesGraphCardConfig
   | GasDevicesGraphCardConfig
+  | HeatDevicesGraphCardConfig
   | WaterDevicesGraphCardConfig;
 
 export interface EnergyDevicesGraphCardConfig extends EnergyCardDevicesGraphConfig {
@@ -256,6 +262,10 @@ export interface EnergyDevicesGraphCardConfig extends EnergyCardDevicesGraphConf
 
 export interface GasDevicesGraphCardConfig extends EnergyCardDevicesGraphConfig {
   type: "gas-devices-graph";
+}
+
+export interface HeatDevicesGraphCardConfig extends EnergyCardDevicesGraphConfig {
+  type: "heat-devices-graph";
 }
 
 export interface WaterDevicesGraphCardConfig extends EnergyCardDevicesGraphConfig {
@@ -273,6 +283,10 @@ export interface EnergyDevicesDetailGraphCardConfig extends EnergyCardDevicesDet
 
 export interface GasDevicesDetailGraphCardConfig extends EnergyCardDevicesDetailGraphConfig {
   type: "gas-devices-detail-graph";
+}
+
+export interface HeatDevicesDetailGraphCardConfig extends EnergyCardDevicesDetailGraphConfig {
+  type: "heat-devices-detail-graph";
 }
 
 export interface WaterDevicesDetailGraphCardConfig extends EnergyCardDevicesDetailGraphConfig {
@@ -335,7 +349,8 @@ export type SankeyCardConfig =
   | WaterSankeyCardConfig
   | WaterFlowSankeyCardConfig
   | GasSankeyCardConfig
-  | GasFlowSankeyCardConfig;
+  | GasFlowSankeyCardConfig
+  | HeatSankeyCardConfig;
 
 export interface EntityFilterCardConfig extends LovelaceCardConfig {
   type: "entity-filter";

@@ -103,8 +103,8 @@ export function pendingIntegrals<Energy extends string>(
 
 /**
  * Returns the energy statistics of a source that are not set yet and can be
- * calculated from its power sensors. A signed sensor qualifies only with
- * splitSigned and while both energy statistics are unset. Its integrals carry
+ * calculated from its power sensors. Nothing qualifies unless changed. A
+ * signed sensor also needs both energy statistics unset. Its integrals carry
  * the sign they keep.
  */
 export function pendingPowerIntegrals(
@@ -113,11 +113,14 @@ export function pendingPowerIntegrals(
   powerType: PowerType,
   powerConfig: PowerConfig,
   totalUnits: string[],
-  splitSigned: boolean
+  changed: boolean
 ): PowerIntegral[] {
+  if (!changed) {
+    return [];
+  }
   if (powerType === "standard" || powerType === "inverted") {
     // A grid that only imports keeps a signed sensor next to its import energy
-    if (!splitSigned || source.stat_energy_from || source.stat_energy_to) {
+    if (source.stat_energy_from || source.stat_energy_to) {
       return [];
     }
     const rate =

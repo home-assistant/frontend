@@ -9,9 +9,11 @@ import { consume } from "../common/decorators/consume";
 import { transform } from "../common/decorators/transform";
 import { getDeviceAreaId } from "../common/entity/context/get_device_context";
 import {
+  FILTER_SEARCH_MIN_OPTIONS,
   FilterPanelController,
   filterPanelStyles,
 } from "../common/controllers/filter-panel-controller";
+import type { HASSDomCurrentTargetEvent } from "../common/dom/fire_event";
 import { fireEvent } from "../common/dom/fire_event";
 import { deepEqual } from "../common/util/deep-equal";
 import type { FloorAreasFilterValue } from "../data/data_table_filters";
@@ -31,6 +33,8 @@ import { findRelated } from "../data/search";
 import "./ha-expansion-panel";
 import "./ha-floor-area-tree";
 import "./ha-icon-button";
+import "./input/ha-input-search";
+import type { HaInputSearch } from "./input/ha-input-search";
 
 @customElement("ha-filter-floor-areas")
 export class HaFilterFloorAreas extends LitElement {
@@ -79,6 +83,8 @@ export class HaFilterFloorAreas extends LitElement {
   @property({ type: Boolean }) public narrow = false;
 
   @property({ type: Boolean, reflect: true }) public expanded = false;
+
+  @state() private _filter = "";
 
   private _content = createRef<HTMLElement>();
 
@@ -153,9 +159,22 @@ export class HaFilterFloorAreas extends LitElement {
         this._panel.showContent
           ? html`
               <div class="content" ${ref(this._content)}>
+                ${
+                  this._filter ||
+                  Object.keys(this._floorsReg).length +
+                    Object.keys(this._areasReg).length >
+                    FILTER_SEARCH_MIN_OPTIONS
+                    ? html`<ha-input-search
+                        appearance="outlined"
+                        .value=${this._filter}
+                        @input=${this._handleSearchChange}
+                      ></ha-input-search>`
+                    : nothing
+                }
                 <ha-floor-area-tree
                   no-area
                   .value=${this.value}
+                  .filter=${this._filter}
                   .label=${this._i18n.localize("ui.panel.config.areas.caption")}
                   @value-changed=${this._treeChanged}
                 ></ha-floor-area-tree>
@@ -168,6 +187,10 @@ export class HaFilterFloorAreas extends LitElement {
 
   private _treeChanged(ev: CustomEvent<{ value: FloorAreasFilterValue }>) {
     this.value = ev.detail.value;
+  }
+
+  private _handleSearchChange(ev: HASSDomCurrentTargetEvent<HaInputSearch>) {
+    this._filter = ev.currentTarget.value ?? "";
   }
 
   private _floorAreaIds = memoizeOne(
@@ -297,6 +320,10 @@ export class HaFilterFloorAreas extends LitElement {
       css`
         ha-floor-area-tree {
           flex: 1;
+        }
+        ha-input-search {
+          display: block;
+          padding: var(--ha-space-1) var(--ha-space-2) 0;
         }
         .header {
           display: flex;

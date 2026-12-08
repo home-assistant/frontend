@@ -182,7 +182,6 @@ export class HuiDialogEditView extends DirtyStateProviderMixin<LovelaceViewConfi
         case "tab-background":
           content = html`
             <hui-view-background-editor
-              .hass=${this.hass}
               .config=${this._config}
               @background-config-changed=${this._viewConfigChanged}
             ></hui-view-background-editor>

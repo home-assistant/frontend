@@ -520,6 +520,7 @@ export class HaScriptEditor extends SubscribeMixin(
                       .defaultValue=${this._preprocessYaml()}
                       .readOnly=${this.readOnly}
                       disable-fullscreen
+                      require-mapping
                       @value-changed=${this._yamlChanged}
                       @editor-save=${this._handleSaveScript}
                     ></ha-yaml-editor>

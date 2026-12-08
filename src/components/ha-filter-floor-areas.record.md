@@ -60,6 +60,7 @@ A filter for the filter pane, built on `LitElement`. It lists floors with their 
 - `state.2` The badge and the clear button only show when something is selected.
 - `state.3` A floor is selected when all its areas are selected, and indeterminate when only some are.
 - `state.4` An area shows as selected when its floor is selected.
+- `state.5` `[open]` With more floors and areas together than `FILTER_SEARCH_MIN_OPTIONS`, or while the search has text, a search box shows above the list.
 
 **Behaviour** `[review]`
 
@@ -69,6 +70,7 @@ A filter for the filter pane, built on `LitElement`. It lists floors with their 
 - `behaviour.4` When it is connected again with a selection, it runs the lookup again.
 - `behaviour.5` Items without an area are worked out from the device and entity registries, and match the area column of each table.
 - `behaviour.6` The clear button removes the whole selection and clears the list.
+- `behaviour.7` `[open]` The search box's text is the floor and area tree's filter. See its `behaviour.6`.
 
 **Content** `[review]`
 

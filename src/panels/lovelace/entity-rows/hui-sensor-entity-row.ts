@@ -13,8 +13,8 @@ import { UNAVAILABLE, UNKNOWN } from "../../../data/entity/entity";
 import {
   SENSOR_DEVICE_CLASS_UPTIME,
   SENSOR_TIMESTAMP_DEVICE_CLASSES,
-  parseDateSensorState,
 } from "../../../data/sensor";
+import { parseDateState } from "../../../common/entity/parse_date_state";
 import type {
   HomeAssistantConfig,
   HomeAssistantFormatters,
@@ -77,7 +77,7 @@ class HuiSensorEntityRow extends LitElement implements LovelaceRow {
     }
 
     const date = this._config.time_format
-      ? parseDateSensorState(stateObj)
+      ? parseDateState(stateObj)
       : undefined;
 
     return html`

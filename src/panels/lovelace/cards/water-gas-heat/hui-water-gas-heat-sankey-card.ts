@@ -13,10 +13,10 @@ import {
   registriesContext,
   statesContext,
 } from "../../../../data/context";
-import type { EnergyData, WaterGasResource } from "../../../../data/energy";
+import type { DeviceResource, EnergyData } from "../../../../data/energy";
 import {
   computeEnergyDeviceLabels,
-  getWaterGasDevices,
+  getWaterGasHeatDevices,
   validateEnergyCollectionKey,
 } from "../../../../data/energy";
 import { EnergyCollectionController } from "../../../../data/energy-collection-controller";
@@ -35,6 +35,7 @@ import type { LovelaceCard, LovelaceGridOptions } from "../../types";
 import type {
   EnergyCardSankeyConfig,
   GasSankeyCardConfig,
+  HeatSankeyCardConfig,
   WaterSankeyCardConfig,
 } from "../types";
 import "../../../../components/chart/ha-sankey-chart";
@@ -56,11 +57,11 @@ const DEFAULT_CONFIG = {
   group_by_area: true,
 };
 
-abstract class HuiWaterGasSankeyCard
+abstract class HuiWaterGasHeatSankeyCard
   extends MobileAwareMixin(LitElement)
   implements LovelaceCard
 {
-  protected abstract readonly resource: WaterGasResource;
+  protected abstract readonly resource: DeviceResource;
 
   public static async getConfigElement() {
     await import("../../editor/config-elements/hui-energy-sankey-card-editor");
@@ -147,7 +148,7 @@ abstract class HuiWaterGasSankeyCard
     const sources = prefs.energy_sources.filter(
       (source) => source.type === resource
     );
-    const prefDevices = getWaterGasDevices(prefs, resource);
+    const prefDevices = getWaterGasHeatDevices(prefs, resource);
 
     const computedStyle = getComputedStyle(this);
 
@@ -281,6 +282,7 @@ abstract class HuiWaterGasSankeyCard
       minThreshold,
       maxDevices: this._config.max_devices ?? DEFAULT_MAX_SANKEY_DEVICES,
       untrackedFloor: 0,
+      showUntracked: this._config.show_untracked !== false,
       ceilOtherValue: false,
       initialUntracked: homeNode.value,
       getId: (device) => device.stat_consumption,
@@ -303,6 +305,7 @@ abstract class HuiWaterGasSankeyCard
       groupByArea: !!group_by_area,
       untrackedConsumption,
       untrackedFloor: 0,
+      showUntracked: this._config.show_untracked !== false,
     });
     nodes.push(...layout.nodes);
     links.push(...layout.links);
@@ -346,7 +349,11 @@ abstract class HuiWaterGasSankeyCard
       value < 0.1 ? { maximumFractionDigits: 3 } : undefined;
     return formatNumberWithUnit(
       value,
-      this.resource === "gas" ? this._data!.gasUnit : this._data!.waterUnit,
+      this.resource === "heat"
+        ? "kWh"
+        : this.resource === "gas"
+          ? this._data!.gasUnit
+          : this._data!.waterUnit,
       this._i18n.locale,
       formatOptions
     );
@@ -378,7 +385,7 @@ abstract class HuiWaterGasSankeyCard
 }
 
 @customElement("hui-water-sankey-card")
-class HuiWaterSankeyCard extends HuiWaterGasSankeyCard {
+class HuiWaterSankeyCard extends HuiWaterGasHeatSankeyCard {
   protected readonly resource = "water";
 
   public static getStubConfig(): WaterSankeyCardConfig {
@@ -387,7 +394,7 @@ class HuiWaterSankeyCard extends HuiWaterGasSankeyCard {
 }
 
 @customElement("hui-gas-sankey-card")
-class HuiGasSankeyCard extends HuiWaterGasSankeyCard {
+class HuiGasSankeyCard extends HuiWaterGasHeatSankeyCard {
   protected readonly resource = "gas";
 
   public static getStubConfig(): GasSankeyCardConfig {
@@ -395,9 +402,19 @@ class HuiGasSankeyCard extends HuiWaterGasSankeyCard {
   }
 }
 
+@customElement("hui-heat-sankey-card")
+class HuiHeatSankeyCard extends HuiWaterGasHeatSankeyCard {
+  protected readonly resource = "heat";
+
+  public static getStubConfig(): HeatSankeyCardConfig {
+    return { type: "heat-sankey", layout: "auto", ...DEFAULT_CONFIG };
+  }
+}
+
 declare global {
   interface HTMLElementTagNameMap {
     "hui-water-sankey-card": HuiWaterSankeyCard;
     "hui-gas-sankey-card": HuiGasSankeyCard;
+    "hui-heat-sankey-card": HuiHeatSankeyCard;
   }
 }

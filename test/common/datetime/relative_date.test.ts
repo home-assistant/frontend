@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   nextRelativeDateChange,
   relativeDate,
-} from "../../../src/common/datetime/relative_time";
+} from "../../../src/common/datetime/relative_date";
 import { LOCAL_TIME_ZONE } from "../../../src/common/datetime/resolve-time-zone";
 import type { FrontendLocaleData } from "../../../src/data/translation";
 import {

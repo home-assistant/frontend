@@ -76,13 +76,18 @@ export interface EnergyWaterSourceEditorParams {
 }
 
 export interface EnergyDeviceEditorParams {
+  /** Unset for electrical devices */
+  resource?: "heat";
   device?: DeviceConsumptionEnergyPreference;
   device_consumptions: DeviceConsumptionEnergyPreference[];
   statsMetadata?: Record<string, StatisticsMetaData>;
   saveCallback: (device: DeviceConsumptionEnergyPreference) => Promise<void>;
 }
 
-export interface EnergyWaterGasDeviceEditorParams extends EnergyDeviceEditorParams {
+export interface EnergyWaterGasDeviceEditorParams extends Omit<
+  EnergyDeviceEditorParams,
+  "resource"
+> {
   resource: WaterGasResource;
   allowedUnitClass?: EnergyGasUnitClass;
 }
@@ -102,7 +107,10 @@ export type EnergyEditorConfig =
   | { kind: "gas"; params: EnergyGasSourceEditorParams }
   | { kind: "heat"; params: EnergyHeatSourceEditorParams }
   | { kind: "water"; params: EnergyWaterSourceEditorParams }
-  | { kind: "water_gas_device"; params: EnergyWaterGasDeviceEditorParams }
+  | {
+      kind: "water_gas_device";
+      params: EnergyWaterGasDeviceEditorParams;
+    }
   | { kind: "fixed_cost"; params: EnergyFixedCostEditorParams };
 
 type PreselectedStatistic =

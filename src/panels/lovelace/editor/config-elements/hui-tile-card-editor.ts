@@ -1,4 +1,5 @@
 import { mdiListBox } from "@mdi/js";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
@@ -14,6 +15,10 @@ import {
   string,
   union,
 } from "superstruct";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import { orderProperties } from "../../../../common/util/order-properties";
@@ -74,6 +79,12 @@ export class HuiTileCardEditor
   @property({ attribute: false }) public hass?: HomeAssistant;
 
   @state() private _config?: TileCardConfig;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["_config", "entity"] })
+  private _stateObj?: HassEntityState;
+
+  @state() @consumeLocalize() private _localize?: LocalizeFunc;
 
   public setConfig(config: TileCardConfig): void {
     assert(config, cardConfigStruct);
@@ -147,26 +158,22 @@ export class HuiTileCardEditor
   );
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this.hass || !this._config || !this._localize) {
       return nothing;
     }
 
-    const entityId = this._config!.entity;
+    const entityId = this._config.entity;
 
     const showTimeFormat =
       !this._config.hide_state &&
       stateContentHasTimestamp(
         entityId,
-        this.hass.states[entityId],
+        this._stateObj,
         this._config.state_content
       );
     const hasDate =
       !this._config.hide_state &&
-      stateContentHasDate(
-        entityId,
-        this.hass.states[entityId],
-        this._config.state_content
-      );
+      stateContentHasDate(entityId, this._stateObj, this._config.state_content);
 
     const vertical = this._config.vertical ?? false;
 
@@ -182,7 +189,7 @@ export class HuiTileCardEditor
       hasCompatibleFeatures
     );
 
-    const translations = this._translations(this.hass.localize);
+    const translations = this._translations(this._localize);
 
     const data = tileContentFormData(this._config);
 
@@ -210,7 +217,7 @@ export class HuiTileCardEditor
 
   private _valueChanged(ev: CustomEvent): void {
     ev.stopPropagation();
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return;
     }
 

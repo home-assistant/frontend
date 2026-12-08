@@ -88,7 +88,7 @@ const unknownLeaf: EvalNode = () => undefined;
  *
  * Sibling server conditions under the same parent share one subscription.
  * `enabled: false` is skipped. A template `enabled` on a client node stays
- * unknown. Lovelace `not` is NOT(AND of children).
+ * unknown.
  */
 export const splitConditionTree = (
   conditions: VisibilityCondition[]
@@ -149,7 +149,7 @@ export const splitConditionTree = (
         return orNode(buildSiblings(children, "or"));
       }
       if (condition.condition === "not") {
-        return notNode(andNode(buildSiblings(children, "and")));
+        return notNode(orNode(buildSiblings(children, "or")));
       }
       return andNode(buildSiblings(children, "and"));
     }

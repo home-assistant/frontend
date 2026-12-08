@@ -34,6 +34,9 @@ const NON_STANDARD_CARD_URLS = {
   "gas-devices-graph": "energy/#gas-devices-graph",
   "gas-sankey": "energy/#gas-sankey-graph",
   "gas-flow-sankey": "energy/#gas-flow-sankey-graph",
+  "heat-devices-detail-graph": "energy/#heat-devices-detail-graph",
+  "heat-devices-graph": "energy/#heat-devices-graph",
+  "heat-sankey": "energy/#heat-sankey-graph",
   "power-sources-graph": "energy/#power-sources-graph",
 };
 
