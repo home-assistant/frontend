@@ -202,7 +202,6 @@ export default class HaAutomationSidebar extends LitElement {
       return html`
         <ha-automation-sidebar-option
           class="sidebar-content"
-          .hass=${this.hass}
           .config=${this.config}
           .isWide=${this.isWide}
           .narrow=${this.narrow}
@@ -234,7 +233,6 @@ export default class HaAutomationSidebar extends LitElement {
       return html`
         <ha-automation-sidebar-script-field
           class="sidebar-content"
-          .hass=${this.hass}
           .config=${this.config}
           .isWide=${this.isWide}
           .narrow=${this.narrow}
