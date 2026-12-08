@@ -260,6 +260,11 @@ function checkStateNumericCondition(
     below = getValueFromEntityId(hass, below) ?? below;
   }
 
+  // Number() turns null and blank strings into 0, which is not a reading
+  if (state == null || (typeof state === "string" && !state.trim())) {
+    return false;
+  }
+
   const numericState = Number(state);
   const numericAbove = Number(above);
   const numericBelow = Number(below);
