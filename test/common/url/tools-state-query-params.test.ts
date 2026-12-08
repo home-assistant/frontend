@@ -35,6 +35,20 @@ describe("tools state query params", () => {
     expect(toolsStateViewFromUrl(toQueryString(view))).toMatchObject(view);
   });
 
+  it("keeps commas and percent signs inside a state", () => {
+    const view: ToolsStateView = {
+      search: "",
+      filters: { "ha-filter-states": ["Heating, cooling", "50%2C", "on"] },
+    };
+
+    expect(toolsStateViewFromUrl(toQueryString(view))?.filters).toMatchObject(
+      view.filters
+    );
+    expect(toolsStateViewFromUrl("state=on,off")?.filters).toMatchObject({
+      "ha-filter-states": ["on", "off"],
+    });
+  });
+
   it("uses the entities table's names for the filters", () => {
     expect(
       toQueryString({

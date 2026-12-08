@@ -54,6 +54,13 @@ export interface ToolsStateView {
 const list = (value: DataTableFiltersValues[string]): string[] | undefined =>
   Array.isArray(value) && value.length ? value : undefined;
 
+// A list is joined with commas, which a state like `Heating, cooling` can hold
+const escapeState = (state: string) =>
+  state.replace(/%/g, "%25").replace(/,/g, "%2C");
+
+const unescapeState = (state: string) =>
+  state.replace(/%(25|2C)/gi, (match) => (match === "%25" ? "%" : ","));
+
 export const toolsStateParamsFromView = (
   view: ToolsStateView
 ): ToolsStateQueryParams => {
@@ -71,7 +78,7 @@ export const toolsStateParamsFromView = (
     entity_domain: list(filters["ha-filter-domains"]),
     label: listFilterIds(filters["ha-filter-labels"]),
     no_label: listFilterNone(filters["ha-filter-labels"]),
-    state: listFilterIds(filters["ha-filter-states"]),
+    state: listFilterIds(filters["ha-filter-states"])?.map(escapeState),
     attribute: attributeFilterText(filters[ATTRIBUTE_FILTER]),
     open: view.open,
   };
@@ -114,7 +121,7 @@ export const toolsStateViewFromUrl = (
         values("label"),
         params.no_label
       ),
-      "ha-filter-states": list(values("state")),
+      "ha-filter-states": list(values("state").map(unescapeState)),
       [ATTRIBUTE_FILTER]: params.attribute ? [params.attribute] : undefined,
     },
     open: params.open,
