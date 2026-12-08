@@ -234,7 +234,7 @@ const tryDescribeAction = <T extends ActionType>(
   if (actionType === "stop") {
     const config = action as StopAction;
     return hass.localize(`${actionTranslationBaseKey}.stop.description.full`, {
-      hasReason: config.stop !== undefined ? "true" : "false",
+      hasReason: config.stop ? "true" : "false",
       reason: config.stop,
     });
   }
