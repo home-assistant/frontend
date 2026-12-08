@@ -1,9 +1,10 @@
 import {
   mdiAccount,
   mdiAirHumidifier,
+  mdiButtonPointer,
   mdiCast,
   mdiCctv,
-  mdiDoorOpen,
+  mdiCrosshairsGps,
   mdiFan,
   mdiFormatListBulleted,
   mdiGauge,
@@ -11,6 +12,7 @@ import {
   mdiLightbulb,
   mdiLock,
   mdiPalette,
+  mdiRadioboxMarked,
   mdiRemote,
   mdiRobot,
   mdiRobotMower,
@@ -18,9 +20,9 @@ import {
   mdiScriptText,
   mdiShieldHome,
   mdiTelevision,
-  mdiThermometer,
   mdiThermostat,
   mdiToggleSwitch,
+  mdiToggleSwitchOutline,
   mdiValve,
   mdiWaterBoiler,
   mdiWindowShutter,
@@ -42,8 +44,8 @@ import type {
 } from "../../../../data/homekit";
 import type { LabelRegistryEntry } from "../../../../data/label/label_registry";
 import {
-  effectiveHomeKitTypes,
-  isDefaultHomeKitTypes,
+  effectiveHomeKitDomains,
+  isDefaultHomeKitDomains,
   previewHomeKitRules,
   unpairHomeKitEntry,
   updateHomeKitRules,
@@ -59,53 +61,62 @@ export const APPLE_HOME_ENTITIES_PATH = `/config/entities?${entitiesFilterQueryS
   { "ha-filter-voice-assistants": ["homekit"] }
 )}`;
 
-/** The cards of the Types page, and the types each lists */
-export const TYPE_GROUPS = {
+/** The cards of the Types page, and the domains each lists */
+export const DOMAIN_GROUPS = {
   devices: [
-    "lights",
-    "switches",
-    "covers",
+    "light",
+    "switch",
+    "input_boolean",
+    "remote",
+    "cover",
     "climate",
-    "fans",
-    "humidifiers",
-    "water_heaters",
-    "media_players",
-    "vacuums",
-    "lawn_mowers",
-    "valves",
+    "fan",
+    "humidifier",
+    "water_heater",
+    "media_player",
+    "vacuum",
+    "lawn_mower",
+    "valve",
   ],
-  sensors: [
-    "door_window_motion",
-    "temperature_air_quality",
-    "other_sensors",
-    "people",
+  sensors: ["binary_sensor", "sensor", "person", "device_tracker"],
+  security: ["alarm_control_panel"],
+  automations: [
+    "scene",
+    "script",
+    "automation",
+    "button",
+    "input_button",
+    "select",
+    "input_select",
   ],
-  security: ["alarm_panels"],
-  automations: ["scenes", "scripts", "automations", "buttons", "selects"],
 } as const satisfies Record<string, readonly string[]>;
 
-export const TYPE_ICONS: Record<string, string> = {
-  lights: mdiLightbulb,
-  switches: mdiToggleSwitch,
-  covers: mdiWindowShutter,
+export const DOMAIN_ICONS: Record<string, string> = {
+  light: mdiLightbulb,
+  switch: mdiToggleSwitch,
+  input_boolean: mdiToggleSwitchOutline,
+  remote: mdiRemote,
+  cover: mdiWindowShutter,
   climate: mdiThermostat,
-  fans: mdiFan,
-  humidifiers: mdiAirHumidifier,
-  water_heaters: mdiWaterBoiler,
-  media_players: mdiCast,
-  vacuums: mdiRobotVacuum,
-  lawn_mowers: mdiRobotMower,
-  valves: mdiValve,
-  door_window_motion: mdiDoorOpen,
-  temperature_air_quality: mdiThermometer,
-  other_sensors: mdiGauge,
-  people: mdiAccount,
-  alarm_panels: mdiShieldHome,
-  scenes: mdiPalette,
-  scripts: mdiScriptText,
-  automations: mdiRobot,
-  buttons: mdiGestureTapButton,
-  selects: mdiFormatListBulleted,
+  fan: mdiFan,
+  humidifier: mdiAirHumidifier,
+  water_heater: mdiWaterBoiler,
+  media_player: mdiCast,
+  vacuum: mdiRobotVacuum,
+  lawn_mower: mdiRobotMower,
+  valve: mdiValve,
+  binary_sensor: mdiRadioboxMarked,
+  sensor: mdiGauge,
+  person: mdiAccount,
+  device_tracker: mdiCrosshairsGps,
+  alarm_control_panel: mdiShieldHome,
+  scene: mdiPalette,
+  script: mdiScriptText,
+  automation: mdiRobot,
+  button: mdiGestureTapButton,
+  input_button: mdiButtonPointer,
+  select: mdiFormatListBulleted,
+  input_select: mdiFormatListBulleted,
 };
 
 export const accessoryIcon = (entityId: string) => {
@@ -206,9 +217,9 @@ export const describeTypes = (
   if (!catalog) {
     return localize("ui.panel.config.apple_home.share.types_default_short");
   }
-  const total = catalog.types.length;
-  const on = effectiveHomeKitTypes(rules, catalog);
-  if (isDefaultHomeKitTypes(rules.types, catalog)) {
+  const total = catalog.domains.length;
+  const on = effectiveHomeKitDomains(rules, catalog);
+  if (isDefaultHomeKitDomains(rules.domains, catalog)) {
     return localize("ui.panel.config.apple_home.share.types_default", {
       count: on.length,
       total,
@@ -309,10 +320,10 @@ export const describeBridge = (
   }
   const rules = bridge.rules;
   const parts: string[] = [];
-  const on = catalog ? effectiveHomeKitTypes(rules, catalog) : [];
+  const on = catalog ? effectiveHomeKitDomains(rules, catalog) : [];
   const isDefault =
-    rules.types === null ||
-    (catalog !== undefined && isDefaultHomeKitTypes(rules.types, catalog));
+    rules.domains === null ||
+    (catalog !== undefined && isDefaultHomeKitDomains(rules.domains, catalog));
   if (bridge.main && isDefault && rules.where === null) {
     parts.push(localize("ui.panel.config.apple_home.bridges.everything_else"));
   } else {

@@ -49,14 +49,14 @@ import type {
   HomeKitEntityInfo,
   HomeKitOverview,
   HomeKitRules,
-  HomeKitTypeInfo,
+  HomeKitDomainInfo,
 } from "../../../../data/homekit";
 import {
-  effectiveHomeKitTypes,
+  effectiveHomeKitDomains,
   fetchHomeKitTriggerDevices,
   HOMEKIT_SHOW_AS_DOMAINS,
   homeKitExceptionCount,
-  isDefaultHomeKitTypes,
+  isDefaultHomeKitDomains,
   updateHomeKitEntry,
 } from "../../../../data/homekit";
 import "../../../../layouts/hass-loading-screen";
@@ -74,8 +74,8 @@ import {
   rulesTarget,
   saveRulesWithPreview,
   showAsChangedIds,
-  TYPE_GROUPS,
-  TYPE_ICONS,
+  DOMAIN_GROUPS,
+  DOMAIN_ICONS,
 } from "./apple-home-helpers";
 import { appleHomePageStyles } from "./apple-home-styles";
 
@@ -249,7 +249,7 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
   private _isDefault(rules: HomeKitRules) {
     switch (this._section) {
       case "types":
-        return isDefaultHomeKitTypes(rules.types, this.catalog!);
+        return isDefaultHomeKitDomains(rules.domains, this.catalog!);
       case "where":
         return rules.where === null;
       case "exceptions":
@@ -276,18 +276,18 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
 
   private _renderTypes(catalog: HomeKitCatalog) {
     const localize = this.hass.localize;
-    const on = effectiveHomeKitTypes(this._rules, catalog);
+    const on = effectiveHomeKitDomains(this._rules, catalog);
     return html`
-      ${Object.entries(TYPE_GROUPS).map(([group, ids], index) => {
-        const types = catalog.types
-          .filter((type) => (ids as readonly string[]).includes(type.id))
-          // Types without entities sit at the bottom, to turn on ahead of time
+      ${Object.entries(DOMAIN_GROUPS).map(([group, ids], index) => {
+        const domains = catalog.domains
+          .filter((domain) => (ids as readonly string[]).includes(domain.id))
+          // Domains without entities sit at the bottom, to turn on ahead of time
           .sort((a, b) => Number(!a.count) - Number(!b.count));
         return html`
           <ha-card>
             <div class="card-header">
               ${localize(
-                `ui.panel.config.apple_home.types.groups.${group as keyof typeof TYPE_GROUPS}`
+                `ui.panel.config.apple_home.types.groups.${group as keyof typeof DOMAIN_GROUPS}`
               )}
               ${
                 index === 0
@@ -299,7 +299,7 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
             </div>
             <div class="card-content list">
               <ha-list-base>
-                ${types.map((type) => this._renderTypeRow(type, on))}
+                ${domains.map((domain) => this._renderDomainRow(domain, on))}
               </ha-list-base>
             </div>
           </ha-card>
@@ -309,43 +309,46 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
     `;
   }
 
-  private _renderTypeRow(type: HomeKitTypeInfo, on: string[]) {
+  private _renderDomainRow(domain: HomeKitDomainInfo, on: string[]) {
     const localize = this.hass.localize;
-    const checked = on.includes(type.id);
+    const checked = on.includes(domain.id);
     const parts: string[] = [];
-    if (!type.count) {
+    if (!domain.count) {
       parts.push(localize("ui.panel.config.apple_home.types.no_entities"));
     } else {
       parts.push(
         localize("ui.panel.config.apple_home.shared.count", {
-          count: type.count,
+          count: domain.count,
         })
       );
-      if (type.unsupported) {
+      if (domain.unsupported) {
         parts.push(
           localize("ui.panel.config.apple_home.types.unsupported", {
-            count: type.unsupported,
+            count: domain.unsupported,
           })
         );
       }
-      if (type.id === "alarm_panels") {
+      if (domain.id === "alarm_control_panel") {
         parts.push(localize("ui.panel.config.apple_home.types.alarm_note"));
-      } else if (checked !== type.default) {
+      } else if (checked !== domain.default) {
         parts.push(localize("ui.panel.config.apple_home.types.changed"));
       }
     }
     return html`
       <ha-list-item-switch
-        class=${type.count ? "" : "empty"}
+        class=${domain.count ? "" : "empty"}
         wrap-supporting-text
         .checked=${checked}
-        .typeId=${type.id}
-        @change=${this._toggleType}
+        .domain=${domain.id}
+        @change=${this._toggleDomain}
       >
-        <ha-svg-icon slot="start" .path=${TYPE_ICONS[type.id]}></ha-svg-icon>
+        <ha-svg-icon
+          slot="start"
+          .path=${DOMAIN_ICONS[domain.id]}
+        ></ha-svg-icon>
         <span slot="headline"
           >${localize(
-            `ui.panel.config.apple_home.types.${type.id}.name` as any
+            `ui.panel.config.apple_home.types.${domain.id}.name` as any
           )}</span
         >
         <span slot="supporting-text">${parts.join(" · ")}</span>
@@ -865,20 +868,20 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
     }
   }
 
-  private _toggleType(ev) {
-    const typeId: string = ev.currentTarget.typeId;
-    const on = new Set(effectiveHomeKitTypes(this._rules, this.catalog!));
+  private _toggleDomain(ev) {
+    const domain: string = ev.currentTarget.domain;
+    const on = new Set(effectiveHomeKitDomains(this._rules, this.catalog!));
     if (ev.currentTarget.checked) {
-      on.add(typeId);
+      on.add(domain);
     } else {
-      on.delete(typeId);
+      on.delete(domain);
     }
-    const types = this.catalog!.types.map((type) => type.id).filter((id) =>
+    const domains = this.catalog!.domains.map((info) => info.id).filter((id) =>
       on.has(id)
     );
     this._save({
       ...this._rules,
-      types: isDefaultHomeKitTypes(types, this.catalog!) ? null : types,
+      domains: isDefaultHomeKitDomains(domains, this.catalog!) ? null : domains,
     });
   }
 
@@ -985,7 +988,7 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
     const rules = this._rules;
     switch (this._section) {
       case "types":
-        this._save({ ...rules, types: null });
+        this._save({ ...rules, domains: null });
         break;
       case "where":
         this._setWhere(null);

@@ -10,6 +10,7 @@ import { css, html, LitElement, nothing } from "lit";
 import type { ContextType } from "@lit/context";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { computeDomain } from "../../../../common/entity/compute_domain";
 import { consume } from "../../../../common/decorators/consume";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import "../../../../components/ha-button";
@@ -29,7 +30,7 @@ import type {
   HomeKitRules,
 } from "../../../../data/homekit";
 import {
-  effectiveHomeKitTypes,
+  effectiveHomeKitDomains,
   updateHomeKitEntry,
 } from "../../../../data/homekit";
 import {
@@ -50,7 +51,7 @@ import {
   describeWhere,
   entityName,
   showAsChangedIds,
-  TYPE_ICONS,
+  DOMAIN_ICONS,
 } from "./apple-home-helpers";
 import { appleHomePageStyles } from "./apple-home-styles";
 
@@ -89,19 +90,18 @@ export class HaAppleHomeSharedCard extends LitElement {
 
   @property({ attribute: false }) public catalog?: HomeKitCatalog;
 
-  private _byType = memoizeOne(
+  private _byDomain = memoizeOne(
     (
       entities: Record<string, HomeKitEntityInfo> | undefined,
       entryId: string
     ) => {
       const counts: Record<string, number> = {};
       let total = 0;
-      Object.values(entities ?? {}).forEach((info) => {
+      Object.entries(entities ?? {}).forEach(([entityId, info]) => {
         if (info.kind === "bridge" && info.entry_id === entryId) {
           total++;
-          if (info.type) {
-            counts[info.type] = (counts[info.type] ?? 0) + 1;
-          }
+          const domain = computeDomain(entityId);
+          counts[domain] = (counts[domain] ?? 0) + 1;
         }
       });
       return { counts, total };
@@ -118,18 +118,21 @@ export class HaAppleHomeSharedCard extends LitElement {
       if (!main || !catalog) {
         return [];
       }
-      const on = effectiveHomeKitTypes(rules, catalog);
-      return catalog.types
-        .filter((type) => on.includes(type.id))
-        .flatMap((type) => type.unsupported_entities);
+      const on = effectiveHomeKitDomains(rules, catalog);
+      return catalog.domains
+        .filter((domain) => on.includes(domain.id))
+        .flatMap((domain) => domain.unsupported_entities);
     }
   );
 
   protected render() {
     const localize = this.hass.localize;
-    const { counts, total } = this._byType(this.entities, this.bridge.entry_id);
-    const order = this.catalog?.types.map((type) => type.id) ?? [];
-    const rows = order.filter((type) => counts[type]);
+    const { counts, total } = this._byDomain(
+      this.entities,
+      this.bridge.entry_id
+    );
+    const order = this.catalog?.domains.map((domain) => domain.id) ?? [];
+    const rows = order.filter((domain) => counts[domain]);
     const unsupported = this._unsupported(
       this.catalog,
       this.rules,
@@ -148,16 +151,16 @@ export class HaAppleHomeSharedCard extends LitElement {
             ? html`<div class="card-content list">
                 <ha-list-nav>
                   ${rows.map(
-                    (type) => html`
+                    (domain) => html`
                       <ha-list-item-button href=${APPLE_HOME_ENTITIES_PATH}>
                         <ha-svg-icon
                           slot="start"
-                          .path=${TYPE_ICONS[type]}
+                          .path=${DOMAIN_ICONS[domain]}
                         ></ha-svg-icon>
                         <div slot="headline">
                           ${localize(
-                            `ui.panel.config.apple_home.types.${type}.count` as any,
-                            { count: counts[type] }
+                            `ui.panel.config.apple_home.types.${domain}.count` as any,
+                            { count: counts[domain] }
                           )}
                         </div>
                         <ha-icon-next slot="end"></ha-icon-next>
@@ -241,19 +244,11 @@ export class HaAppleHomeSharedCard extends LitElement {
       items: entityIds.map((entityId) => ({
         label: entityName(this.hass, entityId),
         description: entityId,
-        iconPath: TYPE_ICONS[this._typeOf(entityId)],
+        iconPath: DOMAIN_ICONS[computeDomain(entityId)],
         action: () =>
           fireEvent(this, "hass-more-info", { entityId, view: "settings" }),
       })),
     });
-  }
-
-  private _typeOf(entityId: string) {
-    return (
-      this.catalog?.types.find((type) =>
-        type.unsupported_entities.includes(entityId)
-      )?.id ?? ""
-    );
   }
 
   static styles = [haStyle, appleHomePageStyles, footnoteStyles];

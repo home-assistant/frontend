@@ -11,8 +11,8 @@ export type HomeKitManagement = "auto" | "manual";
 export type HomeKitUnmatched = "keep" | "remove";
 
 export interface HomeKitRules {
-  /** `null` means the default types */
-  types: string[] | null;
+  /** `null` means the default domains */
+  domains: string[] | null;
   /** `null` means the whole home */
   where: { areas: string[]; floors: string[]; labels: string[] } | null;
   always: string[];
@@ -74,23 +74,22 @@ export interface HomeKitEntityInfo {
   /** Every bridge that shares it; bridges from before Apple Home can overlap */
   entry_ids: string[];
   kind: "bridge" | "accessory" | "waiting" | "not_added";
-  type: string | null;
   show_as: string | null;
 }
 
-export interface HomeKitTypeInfo {
+export interface HomeKitDomainInfo {
   id: string;
   default: boolean;
-  /** Entities of this type */
+  /** Entities of this domain */
   count: number;
-  /** Entities Apple Home has an accessory for, on a bridge */
   /** Entities Apple Home has no accessory for */
   unsupported: number;
   unsupported_entities: string[];
 }
 
 export interface HomeKitCatalog {
-  types: HomeKitTypeInfo[];
+  /** In the order the Types page lists them */
+  domains: HomeKitDomainInfo[];
   /** Shareable entities per area, floor and label */
   areas: Record<string, number>;
   floors: Record<string, number>;
@@ -140,7 +139,7 @@ export interface HomeKitEntryUpdate {
 export const HOMEKIT_SHOW_AS_DOMAINS = ["switch", "valve", "climate", "fan"];
 
 export const emptyHomeKitRules = (): HomeKitRules => ({
-  types: null,
+  domains: null,
   where: null,
   always: [],
   never: [],
@@ -148,26 +147,26 @@ export const emptyHomeKitRules = (): HomeKitRules => ({
   never_globs: [],
 });
 
-export const defaultHomeKitTypes = (catalog: HomeKitCatalog): string[] =>
-  catalog.types.filter((type) => type.default).map((type) => type.id);
+export const defaultHomeKitDomains = (catalog: HomeKitCatalog): string[] =>
+  catalog.domains.filter((domain) => domain.default).map((domain) => domain.id);
 
-export const effectiveHomeKitTypes = (
+export const effectiveHomeKitDomains = (
   rules: HomeKitRules,
   catalog: HomeKitCatalog
-): string[] => rules.types ?? defaultHomeKitTypes(catalog);
+): string[] => rules.domains ?? defaultHomeKitDomains(catalog);
 
-/** Whether the rules share the default types, also when picked one by one */
-export const isDefaultHomeKitTypes = (
-  types: string[] | null,
+/** Whether the rules share the default domains, also when picked one by one */
+export const isDefaultHomeKitDomains = (
+  domains: string[] | null,
   catalog: HomeKitCatalog
 ): boolean => {
-  if (types === null) {
+  if (domains === null) {
     return true;
   }
-  const defaults = defaultHomeKitTypes(catalog);
+  const defaults = defaultHomeKitDomains(catalog);
   return (
-    types.length === defaults.length &&
-    types.every((type) => defaults.includes(type))
+    domains.length === defaults.length &&
+    domains.every((domain) => defaults.includes(domain))
   );
 };
 

@@ -10907,16 +10907,24 @@
             "unsupported": "{count} can't be shared, Apple Home has no matching accessory",
             "changed": "changed from default",
             "alarm_note": "off by default, because it can disarm your home",
-            "tip": "TVs, cameras, locks and remotes are always paired on their own, so they show up under Accessories instead. To share or skip a single entity, use Exceptions.",
-            "lights": {
+            "tip": "TVs, cameras, locks and activity remotes are always paired on their own, so they show up under Accessories instead. To share or skip a single entity, use Exceptions.",
+            "light": {
               "name": "Lights",
               "count": "{count} {count, plural,\n  one {light}\n  other {lights}\n}"
             },
-            "switches": {
+            "switch": {
               "name": "Switches",
               "count": "{count} {count, plural,\n  one {switch}\n  other {switches}\n}"
             },
-            "covers": {
+            "input_boolean": {
+              "name": "Toggle helpers",
+              "count": "{count} {count, plural,\n  one {toggle helper}\n  other {toggle helpers}\n}"
+            },
+            "remote": {
+              "name": "Remotes",
+              "count": "{count} {count, plural,\n  one {remote}\n  other {remotes}\n}"
+            },
+            "cover": {
               "name": "Covers",
               "count": "{count} {count, plural,\n  one {cover}\n  other {covers}\n}"
             },
@@ -10924,73 +10932,81 @@
               "name": "Climate",
               "count": "{count} {count, plural,\n  one {climate device}\n  other {climate devices}\n}"
             },
-            "fans": {
+            "fan": {
               "name": "Fans",
               "count": "{count} {count, plural,\n  one {fan}\n  other {fans}\n}"
             },
-            "humidifiers": {
+            "humidifier": {
               "name": "Humidifiers",
               "count": "{count} {count, plural,\n  one {humidifier}\n  other {humidifiers}\n}"
             },
-            "water_heaters": {
+            "water_heater": {
               "name": "Water heaters",
               "count": "{count} {count, plural,\n  one {water heater}\n  other {water heaters}\n}"
             },
-            "media_players": {
+            "media_player": {
               "name": "Media players",
               "count": "{count} {count, plural,\n  one {media player}\n  other {media players}\n}"
             },
-            "vacuums": {
+            "vacuum": {
               "name": "Vacuums",
               "count": "{count} {count, plural,\n  one {vacuum}\n  other {vacuums}\n}"
             },
-            "lawn_mowers": {
+            "lawn_mower": {
               "name": "Lawn mowers",
               "count": "{count} {count, plural,\n  one {lawn mower}\n  other {lawn mowers}\n}"
             },
-            "valves": {
+            "valve": {
               "name": "Valves",
               "count": "{count} {count, plural,\n  one {valve}\n  other {valves}\n}"
             },
-            "door_window_motion": {
-              "name": "Door, window and motion sensors",
-              "count": "{count} {count, plural,\n  one {door, window or motion sensor}\n  other {door, window and motion sensors}\n}"
+            "binary_sensor": {
+              "name": "Binary sensors",
+              "count": "{count} {count, plural,\n  one {binary sensor}\n  other {binary sensors}\n}"
             },
-            "temperature_air_quality": {
-              "name": "Temperature and air quality sensors",
-              "count": "{count} {count, plural,\n  one {temperature or air quality sensor}\n  other {temperature and air quality sensors}\n}"
+            "sensor": {
+              "name": "Sensors",
+              "count": "{count} {count, plural,\n  one {sensor}\n  other {sensors}\n}"
             },
-            "other_sensors": {
-              "name": "Other sensors",
-              "count": "{count} {count, plural,\n  one {other sensor}\n  other {other sensors}\n}"
-            },
-            "people": {
+            "person": {
               "name": "People",
               "count": "{count} {count, plural,\n  one {person}\n  other {people}\n}"
             },
-            "alarm_panels": {
+            "device_tracker": {
+              "name": "Device trackers",
+              "count": "{count} {count, plural,\n  one {device tracker}\n  other {device trackers}\n}"
+            },
+            "alarm_control_panel": {
               "name": "Alarm panels",
               "count": "{count} {count, plural,\n  one {alarm panel}\n  other {alarm panels}\n}"
             },
-            "scenes": {
+            "scene": {
               "name": "Scenes",
               "count": "{count} {count, plural,\n  one {scene}\n  other {scenes}\n}"
             },
-            "scripts": {
+            "script": {
               "name": "Scripts",
               "count": "{count} {count, plural,\n  one {script}\n  other {scripts}\n}"
             },
-            "automations": {
+            "automation": {
               "name": "Automations",
               "count": "{count} {count, plural,\n  one {automation}\n  other {automations}\n}"
             },
-            "buttons": {
+            "button": {
               "name": "Buttons",
               "count": "{count} {count, plural,\n  one {button}\n  other {buttons}\n}"
             },
-            "selects": {
+            "input_button": {
+              "name": "Button helpers",
+              "count": "{count} {count, plural,\n  one {button helper}\n  other {button helpers}\n}"
+            },
+            "select": {
               "name": "Selects",
               "count": "{count} {count, plural,\n  one {select}\n  other {selects}\n}"
+            },
+            "input_select": {
+              "name": "Dropdown helpers",
+              "count": "{count} {count, plural,\n  one {dropdown helper}\n  other {dropdown helpers}\n}"
             }
           },
           "onboarding": {
