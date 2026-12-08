@@ -1,6 +1,9 @@
 import { describe, it, expect, vi } from "vitest";
 import * as selector from "../../../../src/data/selector";
-import type { VisibilityCondition } from "../../../../src/panels/lovelace/common/validate-condition";
+import type {
+  Condition,
+  VisibilityCondition,
+} from "../../../../src/panels/lovelace/common/validate-condition";
 import {
   addEntityToCondition,
   checkConditionsMet,
@@ -178,6 +181,37 @@ describe("checkConditionsMet", () => {
       // Should not throw - this was the bug
       expect(() => checkConditionsMet(conditions, hass, {})).not.toThrow();
       expect(checkConditionsMet(conditions, hass, {})).toBe(false);
+    });
+  });
+
+  describe("not condition evaluation", () => {
+    const hass = createMockHass({
+      "light.a": { state: "on" },
+      "light.b": { state: "off" },
+    });
+    const notOf = (conditions: Condition[]): Condition[] => [
+      { condition: "not", conditions },
+    ];
+    const isOn = (entity: string): Condition => ({
+      condition: "state",
+      entity,
+      state: "on",
+    });
+
+    it("fails when one of its conditions matches", () => {
+      expect(
+        checkConditionsMet(notOf([isOn("light.a"), isOn("light.b")]), hass, {})
+      ).toBe(false);
+    });
+
+    it("passes when none of its conditions match", () => {
+      expect(
+        checkConditionsMet(notOf([isOn("light.b"), isOn("light.c")]), hass, {})
+      ).toBe(true);
+    });
+
+    it("passes with an empty list", () => {
+      expect(checkConditionsMet(notOf([]), hass, {})).toBe(true);
     });
   });
 

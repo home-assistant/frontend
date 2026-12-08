@@ -497,7 +497,9 @@ function checkNotCondition(
   context: ConditionContext
 ) {
   if (!condition.conditions) return true;
-  return !checkConditionsMet(condition.conditions, hass, context);
+  return !condition.conditions.some((c) =>
+    checkConditionsMet([c], hass, context)
+  );
 }
 
 function checkOrCondition(

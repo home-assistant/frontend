@@ -315,21 +315,6 @@ export class HaCardConditionEditor extends LitElement {
     );
   }
 
-  // A card's "not" passes unless all its conditions match, unlike an automation's.
-  private _describeSummary(condition: Condition): string {
-    if (
-      condition.condition === "not" &&
-      (condition.conditions?.length ?? 0) > 1 &&
-      !("alias" in condition && condition.alias)
-    ) {
-      return this._localize(
-        "ui.panel.lovelace.editor.condition-editor.condition.not.description.full",
-        { count: condition.conditions!.length }
-      );
-    }
-    return describeCondition(condition, this.hass, this._entityReg);
-  }
-
   // Filter-mode conditions have no entity to test against.
   private _hideLiveTest(condition: Condition): boolean {
     return (
@@ -533,7 +518,13 @@ export class HaCardConditionEditor extends LitElement {
             }
             .label=${
               summaryCondition
-                ? capitalizeFirstLetter(this._describeSummary(summaryCondition))
+                ? capitalizeFirstLetter(
+                    describeCondition(
+                      summaryCondition,
+                      this.hass,
+                      this._entityReg
+                    )
+                  )
                 : this._localize(
                     `ui.panel.lovelace.editor.condition-editor.condition.${condition.condition}.label`
                   ) || condition.condition
