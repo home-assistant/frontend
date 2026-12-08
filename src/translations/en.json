@@ -854,6 +854,10 @@
           "command_sent": "Command sent"
         }
       },
+      "entity_details": {
+        "device": "[%key:ui::components::device-picker::device%]",
+        "area": "[%key:ui::components::area-picker::area%]"
+      },
       "entity": {
         "entity-picker": {
           "choose_entity": "Choose entity",
@@ -1725,6 +1729,7 @@
         "syntax_error": "YAML syntax error",
         "error": "Error in parsing YAML: {reason}",
         "error_location": "line: {line}, column: {column}",
+        "error_not_mapping": "The YAML must be a mapping of keys and values",
         "reasons": {
           "duplicated_mapping_key": "Duplicated mapping key",
           "bad_mapping_indentation": "Bad indentation of a mapping entry",
@@ -2034,6 +2039,7 @@
         "parent_device": "[%key:ui::components::device-picker::parent_device%]",
         "entity_id": "ID",
         "copy_value": "Copy {label}: {value}",
+        "copy_label": "Copy {label}",
         "labels": "Labels",
         "toggle_yaml_mode": "Toggle YAML mode",
         "back_to_info": "Back to info",
@@ -4582,19 +4588,26 @@
               "description2": "If the entity belongs to a device, there will be no actual communication with that device.",
               "entity": "Entity",
               "state": "State",
-              "attributes": "Attributes",
+              "current_state": "Current state",
               "state_attributes": "State attributes (YAML, optional)",
               "set_state": "Set state",
-              "current_entities": "Current entity states",
-              "filter_entities": "Filter entities",
-              "filter_states": "Filter states",
-              "filter_attributes": "Filter attributes",
-              "no_entities": "No entities",
+              "set_failed": "The state could not be set",
+              "discard_title": "Discard changes?",
+              "discard_text": "The state you were setting hasn't been set yet.",
+              "search": "Search entities, states and attributes",
+              "no_matches": "No entities match",
+              "attribute": "Attribute",
+              "attribute_filter_hint": "An attribute name, or name:value. * matches anything.",
+              "view": "View",
+              "show_both": "Translated and raw",
+              "show_translated": "Translated",
+              "show_raw": "Raw",
+              "visual": "Visual",
+              "yaml": "YAML",
+              "history": "History",
               "more_info": "[%key:ui::common::more_info%]",
-              "alert_entity_field": "Entity is a mandatory field",
               "last_updated": "[%key:ui::dialogs::more_info_control::last_updated%]",
-              "last_changed": "[%key:ui::dialogs::more_info_control::last_changed%]",
-              "copy_id": "Copy ID to clipboard"
+              "last_changed": "[%key:ui::dialogs::more_info_control::last_changed%]"
             },
             "templates": {
               "title": "Template",
@@ -8431,12 +8444,13 @@
               "entities": "{available} of {total} entities available",
               "entities_link": "View entities",
               "and_more": "and {count} more",
-              "repairs": "{count, plural,\n  =0 {No open repairs for {integration}}\n  one {1 open repair for {integration}}\n  other {# open repairs for {integration}}\n}",
+              "repairs": "{count, plural,\n  =0 {No open repairs for {integration}}\n  one {# open repair for {integration}}\n  other {# open repairs for {integration}}\n}",
               "repairs_link": "View repairs",
-              "logs": "{errors, plural,\n  one {1 error}\n  other {# errors}\n} and {warnings, plural,\n  one {1 warning}\n  other {# warnings}\n} from {integration} in the recent log",
+              "logs": "{errors, plural,\n  one {# error}\n  other {# errors}\n} and {warnings, plural,\n  one {# warning}\n  other {# warnings}\n} from {integration} in the recent log",
               "logs_link": "View logs",
               "setup_time": "{integration} took {seconds} s to start",
-              "setup_time_fast": "{integration} took less than 0.1 s to start"
+              "setup_time_fast": "{integration} took less than 0.1 s to start",
+              "system_health": "Reported by {integration}"
             },
             "restart_confirm": "Restart Home Assistant to finish removing this integration",
             "marketplace_uninstall": {
@@ -12320,6 +12334,7 @@
               "max_devices": "Maximum devices per parent",
               "max_devices_description": "Devices beyond this limit are grouped into an \"Other\" node, smallest first. The limit applies per upstream device, not per floor or area. Defaults to 20.",
               "show_values": "Show values",
+              "show_untracked": "Show untracked consumption",
               "layout": "Graph direction",
               "layout_directions": {
                 "auto": "Automatic",
@@ -12332,6 +12347,7 @@
                 "group_by_floor": "[%key:ui::panel::lovelace::editor::card::energy-sankey::group_by_floor%]",
                 "group_by_area": "[%key:ui::panel::lovelace::editor::card::energy-sankey::group_by_area%]",
                 "show_values": "[%key:ui::panel::lovelace::editor::card::energy-sankey::show_values%]",
+                "show_untracked": "[%key:ui::panel::lovelace::editor::card::energy-sankey::show_untracked%]",
                 "combine_sources": "[%key:ui::panel::lovelace::editor::card::generic::combine_sources%]",
                 "max_devices": "[%key:ui::panel::lovelace::editor::card::energy-sankey::max_devices%]",
                 "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key%]"

@@ -282,6 +282,7 @@ abstract class HuiWaterGasHeatSankeyCard
       minThreshold,
       maxDevices: this._config.max_devices ?? DEFAULT_MAX_SANKEY_DEVICES,
       untrackedFloor: 0,
+      showUntracked: this._config.show_untracked !== false,
       ceilOtherValue: false,
       initialUntracked: homeNode.value,
       getId: (device) => device.stat_consumption,
@@ -304,6 +305,7 @@ abstract class HuiWaterGasHeatSankeyCard
       groupByArea: !!group_by_area,
       untrackedConsumption,
       untrackedFloor: 0,
+      showUntracked: this._config.show_untracked !== false,
     });
     nodes.push(...layout.nodes);
     links.push(...layout.links);

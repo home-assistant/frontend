@@ -201,7 +201,7 @@ export class HuiGlanceCardEditor
       const entity =
         this._configEntities![this._subElementEditorConfig.index!]?.entity;
       const domain = entity ? computeDomain(entity) : "";
-      const dateOnly = stateContentHasDate(entity, this.hass.states[entity]);
+      const dateOnly = stateContentHasDate(entity, this._subElementStateObj);
       const showTimeFormat =
         dateOnly ||
         TIMESTAMP_STATE_DOMAINS.has(domain) ||

@@ -124,7 +124,9 @@ export class HuiGenericEntityRowEditor
               SENSOR_TIMESTAMP_DEVICE_CLASSES.includes(
                 this._stateObj?.attributes.device_class
               )));
-      const hasDate = stateContentHasDate(entity, this._stateObj);
+      // Only the sensor row shows a date as text, the other rows edit it
+      const hasDate =
+        domain === "sensor" && stateContentHasDate(entity, this._stateObj);
       schema = this._schema(
         showTimeFormat || hasDate,
         hasDate && !showTimeFormat
