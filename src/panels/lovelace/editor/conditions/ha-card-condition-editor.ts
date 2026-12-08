@@ -333,7 +333,8 @@ export class HaCardConditionEditor extends LitElement {
     // Entity-less conditions pick up the card entity from context.
     if (
       changedProperties.has("condition") ||
-      (changedProperties as Map<string, unknown>).has("_entityContext")
+      (changedProperties as Map<string, unknown>).has("_entityContext") ||
+      (changedProperties as Map<string, unknown>).has("_localize")
     ) {
       const normalized = {
         condition: "state",
@@ -355,7 +356,7 @@ export class HaCardConditionEditor extends LitElement {
         const validator = this._editor?.validateUIConfig;
         if (validator) {
           try {
-            validator(this._condition, this.hass);
+            validator(this._condition, this._localize);
             this._uiAvailable = true;
             this._uiWarnings = [];
           } catch (err) {
