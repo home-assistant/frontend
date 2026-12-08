@@ -34,8 +34,8 @@ import type {
 import {
   computeEnergyDeviceLabels,
   getEnergyGasUnitClass,
-  getWaterGasDevices,
-  getWaterGasDevicesKey,
+  getWaterGasHeatDevices,
+  getWaterGasHeatDevicesKey,
   saveEnergyPreferences,
 } from "../../../../data/energy";
 import type { StatisticsMetaData } from "../../../../data/recorder";
@@ -59,8 +59,8 @@ const ICONS: Record<DeviceResource, string> = {
   heat: mdiRadiator,
 };
 
-@customElement("ha-energy-device-settings-water-gas")
-export class EnergyDeviceSettingsWaterGas extends LitElement {
+@customElement("ha-energy-device-settings-water-gas-heat")
+export class EnergyDeviceSettingsWaterGasHeat extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
 
   @property({ attribute: false }) public resource!: DeviceResource;
@@ -83,7 +83,7 @@ export class EnergyDeviceSettingsWaterGas extends LitElement {
   @property({ type: Boolean }) public narrow = false;
 
   private get _devices(): DeviceConsumptionEnergyPreference[] {
-    return getWaterGasDevices(this.preferences, this.resource);
+    return getWaterGasHeatDevices(this.preferences, this.resource);
   }
 
   private _withDevices(
@@ -91,7 +91,7 @@ export class EnergyDeviceSettingsWaterGas extends LitElement {
   ): EnergyPreferences {
     return {
       ...this.preferences,
-      [getWaterGasDevicesKey(this.resource)]: devices,
+      [getWaterGasHeatDevicesKey(this.resource)]: devices,
     } as EnergyPreferences;
   }
 
@@ -113,7 +113,7 @@ export class EnergyDeviceSettingsWaterGas extends LitElement {
 
     const devices = this._devices;
     const validation =
-      this.validationResult?.[getWaterGasDevicesKey(this.resource)];
+      this.validationResult?.[getWaterGasHeatDevicesKey(this.resource)];
 
     return html`
       <ha-card>
@@ -214,7 +214,7 @@ export class EnergyDeviceSettingsWaterGas extends LitElement {
             }
           </div>
           ${this._renderIssueIndicator(
-            this.validationResult?.[getWaterGasDevicesKey(this.resource)]?.[
+            this.validationResult?.[getWaterGasHeatDevicesKey(this.resource)]?.[
               index
             ],
             index
@@ -311,7 +311,7 @@ export class EnergyDeviceSettingsWaterGas extends LitElement {
     const params = {
       statsMetadata: this.statsMetadata,
       device: device ? { ...device } : undefined,
-      device_consumptions: getWaterGasDevices(preferences, this.resource),
+      device_consumptions: getWaterGasHeatDevices(preferences, this.resource),
       saveCallback: (newDevice: DeviceConsumptionEnergyPreference) =>
         this._saveDevice(newDevice, device),
     };
@@ -404,11 +404,11 @@ export class EnergyDeviceSettingsWaterGas extends LitElement {
   }
 
   private _sanitizeParents(prefs: EnergyPreferences): EnergyPreferences {
-    const devices = getWaterGasDevices(prefs, this.resource);
+    const devices = getWaterGasHeatDevices(prefs, this.resource);
     const statIds = devices.map((d) => d.stat_consumption);
     return {
       ...prefs,
-      [getWaterGasDevicesKey(this.resource)]: devices.map((d) =>
+      [getWaterGasHeatDevicesKey(this.resource)]: devices.map((d) =>
         d.included_in_stat && !statIds.includes(d.included_in_stat)
           ? { ...d, included_in_stat: undefined }
           : d
@@ -476,6 +476,6 @@ export class EnergyDeviceSettingsWaterGas extends LitElement {
 
 declare global {
   interface HTMLElementTagNameMap {
-    "ha-energy-device-settings-water-gas": EnergyDeviceSettingsWaterGas;
+    "ha-energy-device-settings-water-gas": EnergyDeviceSettingsWaterGasHeat;
   }
 }

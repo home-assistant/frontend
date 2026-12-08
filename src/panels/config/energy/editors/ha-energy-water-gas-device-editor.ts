@@ -45,7 +45,7 @@ import { confirmIntegrals, integralUnits } from "../dialogs/energy-integral";
 import "../dialogs/ha-energy-upstream-device-picker";
 import type {
   EnergyEditorStatus,
-  EnergyWaterGasDeviceEditorParams,
+  EnergyWaterGasHeatDeviceEditorParams,
 } from "./energy-editor";
 import {
   EnergyEditorMixin,
@@ -59,11 +59,11 @@ const flowRateUnitClasses = ["volume_flow_rate"];
 type DeviceConsumptionDraft = Partial<DeviceConsumptionEnergyPreference>;
 
 @customElement("ha-energy-water-gas-device-editor")
-export class HaEnergyWaterGasDeviceEditor extends EnergyEditorMixin(
+export class HaEnergyWaterGasHeatDeviceEditor extends EnergyEditorMixin(
   DirtyStateProviderMixin<DeviceConsumptionDraft | null>()(LitElement)
 ) {
   @property({ attribute: false })
-  public params!: EnergyWaterGasDeviceEditorParams;
+  public params!: EnergyWaterGasHeatDeviceEditorParams;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
@@ -90,7 +90,7 @@ export class HaEnergyWaterGasDeviceEditor extends EnergyEditorMixin(
   @state()
   @consume({ context: statesContext, subscribe: true })
   @transform<ContextType<typeof statesContext>, string>({
-    transformer: function (this: HaEnergyWaterGasDeviceEditor, states) {
+    transformer: function (this: HaEnergyWaterGasHeatDeviceEditor, states) {
       const statRate = this._device?.stat_rate;
       return statRate
         ? states?.[statRate]?.attributes.unit_of_measurement
@@ -542,6 +542,6 @@ export class HaEnergyWaterGasDeviceEditor extends EnergyEditorMixin(
 
 declare global {
   interface HTMLElementTagNameMap {
-    "ha-energy-water-gas-device-editor": HaEnergyWaterGasDeviceEditor;
+    "ha-energy-water-gas-device-editor": HaEnergyWaterGasHeatDeviceEditor;
   }
 }

@@ -2701,14 +2701,14 @@ export type DeviceResource = WaterGasResource | "heat";
 /** The device categories the device graphs can show. */
 export type DeviceConsumptionResource = "electricity" | DeviceResource;
 
-export const getWaterGasDevicesKey = (resource: DeviceResource) =>
+export const getWaterGasHeatDevicesKey = (resource: DeviceResource) =>
   `device_consumption_${resource}` as const;
 
-export const getWaterGasDevices = (
+export const getWaterGasHeatDevices = (
   prefs: EnergyPreferences,
   resource: DeviceResource
 ): DeviceConsumptionEnergyPreference[] =>
-  prefs[getWaterGasDevicesKey(resource)];
+  prefs[getWaterGasHeatDevicesKey(resource)];
 
 export const getFlowRateUnit = (
   resource: WaterGasResource,
@@ -2719,7 +2719,7 @@ export const getFlowRateUnit = (
     ...prefs.energy_sources.flatMap((s) =>
       s.type === resource && s.stat_rate ? [s.stat_rate] : []
     ),
-    ...getWaterGasDevices(prefs, resource).flatMap((d) =>
+    ...getWaterGasHeatDevices(prefs, resource).flatMap((d) =>
       d.stat_rate ? [d.stat_rate] : []
     ),
   ];
