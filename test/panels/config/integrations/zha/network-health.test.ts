@@ -16,6 +16,7 @@ import {
   signalBand,
   sortByArea,
   staleChildCount,
+  servedDevices,
   staleChildren,
 } from "../../../../../src/panels/config/integrations/integration-panels/zha/network-health";
 
@@ -369,6 +370,26 @@ describe("staleChildCount", () => {
     });
 
     expect(staleChildren(router, known).map((n) => n.ieee)).toEqual(["gone"]);
+  });
+
+  it("lists the devices a router serves, battery devices first", () => {
+    const router = device({
+      ieee: "router",
+      device_type: ZHADeviceType.Router,
+      neighbors: [child("plug"), child("thermostat"), child("gone")],
+    });
+    const devices = [
+      router,
+      device({ ieee: "plug", power_source: "Mains" }),
+      device({ ieee: "thermostat", power_source: "Battery or Unknown" }),
+      device({ ieee: "elsewhere", power_source: "Battery or Unknown" }),
+    ];
+
+    expect(servedDevices(router, devices).map((d) => d.ieee)).toEqual([
+      "thermostat",
+      "plug",
+    ]);
+    expect(servedDevices({ ...router, available: false }, devices)).toEqual([]);
   });
 });
 

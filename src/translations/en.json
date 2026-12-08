@@ -9056,6 +9056,8 @@
             "departed_entry": "{address} ({power})",
             "departed_mains": "mains",
             "departed_battery": "battery",
+            "served_list": "Serves: {devices}",
+            "served_more": "{devices} and {count} more",
             "show_map": "Show map"
           },
           "add_device_page": {

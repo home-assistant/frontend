@@ -255,6 +255,31 @@ export const staleChildCount = (
   knownIeees: Set<string>
 ): number => staleChildren(router, knownIeees).length;
 
+/**
+ * The devices a router serves as their parent, battery devices first: they
+ * sleep and collect their messages from the router, so they are the first to
+ * suffer when it misbehaves. An unavailable router's table is not current,
+ * so it serves none.
+ */
+export const servedDevices = (
+  router: ZHADevice,
+  devices: ZHADevice[]
+): ZHADevice[] => {
+  if (!router.available) {
+    return [];
+  }
+  const children = new Set(
+    router.neighbors
+      .filter((neighbor) => neighbor.relationship === "Child")
+      .map((neighbor) => neighbor.ieee)
+  );
+  const served = devices.filter((device) => children.has(device.ieee));
+  return [
+    ...served.filter((device) => powerSource(device) === "battery"),
+    ...served.filter((device) => powerSource(device) !== "battery"),
+  ];
+};
+
 export const findings = (
   devices: ZHADevice[],
   readings: DeviceReadings,

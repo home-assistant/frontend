@@ -72,6 +72,7 @@ import {
   signalBand,
   sortByArea,
   staleChildCount,
+  servedDevices,
   staleChildren,
   WORTH_A_LOOK,
 } from "./network-health";
@@ -107,6 +108,9 @@ const PRIMARY_DOMAINS = [
  * page, so they do not freeze while the page is open.
  */
 const DEVICE_REFRESH_INTERVAL = 60000;
+
+/** How many devices a router serves are named before the rest are counted. */
+const SERVED_NAMED = 3;
 
 const BASE_PATH = "/config/zha/network-health";
 
@@ -660,6 +664,7 @@ class ZHANetworkHealthPage extends LitElement {
           })
         : undefined,
       key === "stale_children" ? this._departedList(device) : undefined,
+      key === "stale_children" ? this._servedList(device) : undefined,
     ].filter(Boolean);
 
     return html`
@@ -707,6 +712,30 @@ class ZHANetworkHealthPage extends LitElement {
     return localize("ui.panel.config.zha.network_health.departed_list", {
       devices: entries.join(", "),
     });
+  }
+
+  /**
+   * The devices that depend on a router, so a misbehaving one can be tied to
+   * the devices it lets down. Only the first few are named.
+   */
+  private _servedList(router: ZHADevice): string | undefined {
+    const served = servedDevices(router, this._devices!);
+    if (!served.length) {
+      return undefined;
+    }
+    const named = served.slice(0, SERVED_NAMED).map(this._deviceName);
+    const more = served.length - named.length;
+    return this._i18n.localize(
+      "ui.panel.config.zha.network_health.served_list",
+      {
+        devices: more
+          ? this._i18n.localize(
+              "ui.panel.config.zha.network_health.served_more",
+              { devices: named.join(", "), count: more }
+            )
+          : named.join(", "),
+      }
+    );
   }
 
   private _sorted(
