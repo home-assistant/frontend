@@ -83,7 +83,6 @@ class HuiEntitiesCard extends LitElement implements LovelaceCard {
 
   @state() private _config?: EntitiesCardConfig;
 
-  @state()
   @consume({ context: uiContext, subscribe: true })
   @transform<HomeAssistantUI, Themes>({
     transformer: ({ themes }) => themes,
@@ -192,6 +191,16 @@ class HuiEntitiesCard extends LitElement implements LovelaceCard {
     } else {
       this._footerElement = undefined;
     }
+  }
+
+  protected shouldUpdate(changedProps: PropertyValues): boolean {
+    if (changedProps.size === 1 && changedProps.has("_themes")) {
+      if (this._config && this._themes) {
+        applyThemesOnElement(this, this._themes, this._config.theme);
+      }
+      return false;
+    }
+    return true;
   }
 
   protected updated(changedProps: PropertyValues): void {
