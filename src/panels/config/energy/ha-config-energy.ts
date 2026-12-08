@@ -14,6 +14,7 @@ import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { cache } from "lit/directives/cache";
+import { keyed } from "lit/directives/keyed";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
 import { navigate } from "../../../common/navigate";
 import type {
@@ -59,6 +60,7 @@ const INITIAL_CONFIG: EnergyPreferences = {
   device_consumption: [],
   device_consumption_water: [],
   device_consumption_gas: [],
+  device_consumption_heat: [],
   fixed_costs: [],
 };
 
@@ -93,7 +95,7 @@ const TABS: PageNavigation[] = [
 const EDITOR_KINDS: Record<string, string[]> = {
   electricity: ["grid", "solar", "home", "battery", "device", "fixed_cost"],
   gas: ["gas", "device", "fixed_cost"],
-  heat: ["heat", "fixed_cost"],
+  heat: ["heat", "device", "fixed_cost"],
   water: ["water", "device", "fixed_cost"],
 };
 
@@ -319,6 +321,15 @@ class HaConfigEnergy extends LitElement {
             @value-changed=${this._prefsChanged}
           ></ha-energy-heat-settings>
           ${this._renderFixedCostSettings("heat", listPath)}
+          <ha-energy-device-settings-water-gas
+            .hass=${this.hass}
+            .resource=${"heat"}
+            .preferences=${this._preferences!}
+            .listPath=${listPath}
+            .statsMetadata=${this._statsMetadata}
+            .validationResult=${this._validationResult}
+            @value-changed=${this._prefsChanged}
+          ></ha-energy-device-settings-water-gas>
         `;
       case "gas":
         return html`
@@ -479,29 +490,22 @@ class HaConfigEnergy extends LitElement {
           @value-changed=${this._prefsChanged}
         ></ha-energy-water-settings>`;
       case "gas/device":
-        return html`<ha-energy-device-settings-water-gas
-          class="editor-page"
-          .hass=${this.hass}
-          .narrow=${this.narrow}
-          .resource=${"gas"}
-          .preferences=${this._preferences!}
-          .statsMetadata=${this._statsMetadata}
-          .listPath=${listPath}
-          .editKey=${key}
-          @value-changed=${this._prefsChanged}
-        ></ha-energy-device-settings-water-gas>`;
       case "water/device":
-        return html`<ha-energy-device-settings-water-gas
-          class="editor-page"
-          .hass=${this.hass}
-          .narrow=${this.narrow}
-          .resource=${"water"}
-          .preferences=${this._preferences!}
-          .statsMetadata=${this._statsMetadata}
-          .listPath=${listPath}
-          .editKey=${key}
-          @value-changed=${this._prefsChanged}
-        ></ha-energy-device-settings-water-gas>`;
+      case "heat/device":
+        return keyed(
+          this._currTab,
+          html`<ha-energy-device-settings-water-gas
+            class="editor-page"
+            .hass=${this.hass}
+            .narrow=${this.narrow}
+            .resource=${this._currTab}
+            .preferences=${this._preferences!}
+            .statsMetadata=${this._statsMetadata}
+            .listPath=${listPath}
+            .editKey=${key}
+            @value-changed=${this._prefsChanged}
+          ></ha-energy-device-settings-water-gas>`
+        );
       case "electricity/fixed_cost":
       case "gas/fixed_cost":
       case "heat/fixed_cost":

@@ -402,6 +402,7 @@ export interface EnergyPreferences {
   device_consumption: DeviceConsumptionEnergyPreference[];
   device_consumption_water: DeviceConsumptionEnergyPreference[];
   device_consumption_gas: DeviceConsumptionEnergyPreference[];
+  device_consumption_heat: DeviceConsumptionEnergyPreference[];
   fixed_costs: FixedCostEnergyPreference[];
 }
 
@@ -410,6 +411,7 @@ export const EMPTY_PREFERENCES: EnergyPreferences = {
   device_consumption: [],
   device_consumption_water: [],
   device_consumption_gas: [],
+  device_consumption_heat: [],
   fixed_costs: [],
 };
 
@@ -431,6 +433,7 @@ export interface EnergyPreferencesValidation {
   device_consumption: EnergyValidationIssue[][];
   device_consumption_water: EnergyValidationIssue[][];
   device_consumption_gas: EnergyValidationIssue[][];
+  device_consumption_heat: EnergyValidationIssue[][];
   fixed_costs: EnergyValidationIssue[][];
 }
 
@@ -836,6 +839,11 @@ export const getReferencedStatisticIds = (
   if (!(includeTypes && !includeTypes.includes("gas"))) {
     statIDs.push(
       ...prefs.device_consumption_gas.map((d) => d.stat_consumption)
+    );
+  }
+  if (!(includeTypes && !includeTypes.includes("heat"))) {
+    statIDs.push(
+      ...prefs.device_consumption_heat.map((d) => d.stat_consumption)
     );
   }
   for (const fixedCost of prefs.fixed_costs) {
@@ -1889,6 +1897,7 @@ const getEnergyGasUnit = (
     // is read by those charts in kWh, so keep kWh to not mislabel the values.
     const kWhStatIds = new Set([
       ...prefs.device_consumption.map((device) => device.stat_consumption),
+      ...prefs.device_consumption_heat.map((device) => device.stat_consumption),
       ...prefs.energy_sources.flatMap((source) => {
         if (source.type === "solar" || source.type === "heat") {
           return [source.stat_energy_from];
@@ -2686,15 +2695,18 @@ export const formatFlowRateShort = (
 
 export type WaterGasResource = "water" | "gas";
 
-/** The device categories the device graphs can show. */
-export type DeviceConsumptionResource = "electricity" | WaterGasResource;
+/** The device categories stored as `device_consumption_<resource>`. */
+export type DeviceResource = WaterGasResource | "heat";
 
-export const getWaterGasDevicesKey = (resource: WaterGasResource) =>
+/** The device categories the device graphs can show. */
+export type DeviceConsumptionResource = "electricity" | DeviceResource;
+
+export const getWaterGasDevicesKey = (resource: DeviceResource) =>
   `device_consumption_${resource}` as const;
 
 export const getWaterGasDevices = (
   prefs: EnergyPreferences,
-  resource: WaterGasResource
+  resource: DeviceResource
 ): DeviceConsumptionEnergyPreference[] =>
   prefs[getWaterGasDevicesKey(resource)];
 
@@ -2812,6 +2824,7 @@ export const downloadEnergyData = (
   const device_consumption = energyData.prefs.device_consumption;
   const device_consumption_water = energyData.prefs.device_consumption_water;
   const device_consumption_gas = energyData.prefs.device_consumption_gas;
+  const device_consumption_heat = energyData.prefs.device_consumption_heat;
   const stats = state.stats;
 
   interface CsvRow {
@@ -3059,6 +3072,12 @@ export const downloadEnergyData = (
 
     printCategory("device_consumption_gas", gasDevices, state.gasUnit);
   }
+
+  printCategory(
+    "device_consumption_heat",
+    device_consumption_heat.map((device) => device.stat_consumption),
+    "kWh"
+  );
 
   energyData.prefs.fixed_costs.forEach((fixedCost) => {
     const costId = state.info.fixed_cost_sensors[fixedCost.id];

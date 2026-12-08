@@ -5215,6 +5215,23 @@
               "flow_rate_energy_sources": "[%key:ui::panel::config::energy::gas::dialog::flow_rate_energy_sources%]"
             }
           },
+          "device_consumption_heat": {
+            "title": "Individual heat devices",
+            "sub": "Tracking the heat usage of individual devices allows Home Assistant to break down your heat usage by device.",
+            "learn_more": "[%key:ui::panel::config::energy::device_consumption::learn_more%]",
+            "add_device": "[%key:ui::panel::config::energy::device_consumption::add_device%]",
+            "dialog": {
+              "header": "Add a heat device",
+              "display_name": "[%key:ui::panel::config::energy::device_consumption::dialog::display_name%]",
+              "device_consumption_energy": "Device heat consumption",
+              "device_consumption_power": "Device heat power",
+              "selected_stat_intro": "Select the sensor that measures the device's heat usage in either of {unit}.",
+              "included_in_device": "[%key:ui::panel::config::energy::device_consumption::dialog::included_in_device%]",
+              "included_in_device_helper": "If this device is already counted by another device (such as a radiator measured by a heat meter), selecting the upstream device prevents duplicate heat tracking.",
+              "no_upstream_devices": "[%key:ui::panel::config::energy::device_consumption::dialog::no_upstream_devices%]",
+              "energy_sensor_needed": "[%key:ui::panel::config::energy::device_consumption::dialog::energy_sensor_needed%]"
+            }
+          },
           "fixed_costs": {
             "title": "Fixed costs",
             "sub": "Track costs that don't depend on how much you use, like a standing charge. Each one is added at the start of its period.",
@@ -12369,6 +12386,18 @@
               "name": "Gas flow Sankey graph",
               "description": "This card shows the real-time flow of gas in your home."
             },
+            "heat-devices-graph": {
+              "name": "Device heat graph",
+              "description": "This card shows the heat usage per device, it is sorted by usage."
+            },
+            "heat-devices-detail-graph": {
+              "name": "Device heat detail graph",
+              "description": "This card shows heat usage per device over time."
+            },
+            "heat-sankey": {
+              "name": "Heat Sankey graph",
+              "description": "This card shows the distribution of heat consumption in your home on a Sankey graph."
+            },
             "energy-solar-consumed-gauge": {
               "name": "Solar consumed gauge",
               "description": "This card shows how much of the solar energy was used by your home and was not exported to the grid.",
@@ -15564,6 +15593,7 @@
           "power_sankey_title": "Current power flow",
           "water_flow_sankey_title": "Current water flow",
           "gas_flow_sankey_title": "Current gas flow",
+          "heat_sankey_title": "Heat flow",
           "power_sources_graph_title": "Power profile",
           "energy_grid_balance_title": "Grid energy balance",
           "energy_grid_neutrality_gauge_title": "Grid neutrality gauge",

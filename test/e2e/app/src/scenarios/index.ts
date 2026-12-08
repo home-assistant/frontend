@@ -597,6 +597,7 @@ const energyHeatScenario = (
     device_consumption: [],
     device_consumption_water: [],
     device_consumption_gas: [],
+    device_consumption_heat: [],
     fixed_costs: [],
   }));
   hass.mockWS("recorder/list_statistic_ids", () => metadata);

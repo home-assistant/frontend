@@ -4,6 +4,7 @@ import {
   mdiDragHorizontalVariant,
   mdiFire,
   mdiPlus,
+  mdiRadiator,
   mdiWater,
 } from "@mdi/js";
 import type { CSSResultGroup, TemplateResult } from "lit";
@@ -28,7 +29,7 @@ import type {
   EnergyPreferences,
   EnergyPreferencesValidation,
   EnergyValidationIssue,
-  WaterGasResource,
+  DeviceResource,
 } from "../../../../data/energy";
 import {
   computeEnergyDeviceLabels,
@@ -52,16 +53,17 @@ import type { EnergyEditorPageConfig } from "../ha-energy-editor-page";
 import "./ha-energy-validation-result";
 import { energyCardStyles } from "./styles";
 
-const ICONS: Record<WaterGasResource, string> = {
+const ICONS: Record<DeviceResource, string> = {
   water: mdiWater,
   gas: mdiFire,
+  heat: mdiRadiator,
 };
 
 @customElement("ha-energy-device-settings-water-gas")
 export class EnergyDeviceSettingsWaterGas extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
 
-  @property({ attribute: false }) public resource!: WaterGasResource;
+  @property({ attribute: false }) public resource!: DeviceResource;
 
   @property({ attribute: false })
   public preferences!: EnergyPreferences;
@@ -306,15 +308,22 @@ export class EnergyDeviceSettingsWaterGas extends LitElement {
     preferences: EnergyPreferences,
     device?: DeviceConsumptionEnergyPreference
   ): EnergyEditorConfig {
+    const params = {
+      statsMetadata: this.statsMetadata,
+      device: device ? { ...device } : undefined,
+      device_consumptions: getWaterGasDevices(preferences, this.resource),
+      saveCallback: (newDevice: DeviceConsumptionEnergyPreference) =>
+        this._saveDevice(newDevice, device),
+    };
+    if (this.resource === "heat") {
+      return { kind: "device", params: { ...params, resource: "heat" } };
+    }
     return {
       kind: "water_gas_device",
       params: {
+        ...params,
         resource: this.resource,
         allowedUnitClass: this._allowedUnitClass(device?.stat_consumption),
-        statsMetadata: this.statsMetadata,
-        device: device ? { ...device } : undefined,
-        device_consumptions: getWaterGasDevices(preferences, this.resource),
-        saveCallback: (newDevice) => this._saveDevice(newDevice, device),
       },
     };
   }

@@ -64,6 +64,11 @@ const LAZY_LOAD_TYPES = {
   "gas-sankey": () => import("../cards/water-gas/hui-water-gas-sankey-card"),
   "gas-flow-sankey": () =>
     import("../cards/water-gas/hui-water-gas-flow-sankey-card"),
+  "heat-devices-detail-graph": () =>
+    import("../cards/water-gas/hui-water-gas-devices-detail-graph-card"),
+  "heat-devices-graph": () =>
+    import("../cards/water-gas/hui-water-gas-devices-graph-card"),
+  "heat-sankey": () => import("../cards/water-gas/hui-water-gas-sankey-card"),
   "energy-water-graph": () =>
     import("../cards/energy/hui-energy-water-graph-card"),
   "energy-grid-neutrality-gauge": () =>

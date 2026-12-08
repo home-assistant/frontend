@@ -151,7 +151,7 @@ export class HuiEnergyDevicesGraphCard
   }
 
   private _getUnit(): string {
-    if (this.resource === "electricity") {
+    if (this.resource === "electricity" || this.resource === "heat") {
       return "kWh";
     }
     return (
