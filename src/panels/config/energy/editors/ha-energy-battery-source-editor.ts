@@ -72,6 +72,7 @@ import {
   buildBatteryExcludeList,
   getBatteryMode,
   getInitialPowerConfig,
+  isEnergyChanged,
   isPowerChanged,
   getPowerHelperEntityId,
   getPowerTypeFromConfig,
@@ -291,14 +292,14 @@ export class HaEnergyBatterySourceEditor extends EnergyEditorMixin(
             this._powerType,
             this._powerConfig,
             this._energy_units,
-            // A saved signed sensor gets the offer only after its power
-            // settings change, so power-only batteries still save without it
+            // A saved battery gets the offer only after its power settings or
+            // energy statistics change
             isPowerChanged(
               this._powerType,
               this._powerConfig,
               totals?.power_config,
               totals?.stat_rate
-            )
+            ) || isEnergyChanged(this._source, totals)
           );
         } else if (this._mode === "directions") {
           pending = pendingIntegrals(
