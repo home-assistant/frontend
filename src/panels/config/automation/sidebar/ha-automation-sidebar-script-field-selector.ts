@@ -60,7 +60,6 @@ export default class HaAutomationSidebarScriptFieldSelector extends LitElement {
       ) || Object.keys(this.config.config.field.selector)[0];
 
     return html`<ha-automation-sidebar-card
-      .hass=${this.hass}
       .isWide=${this.isWide}
       .yamlMode=${this.yamlMode}
       .warnings=${this._warnings}

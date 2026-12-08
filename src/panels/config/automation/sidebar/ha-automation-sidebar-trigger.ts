@@ -122,7 +122,6 @@ export default class HaAutomationSidebarTrigger extends LitElement {
 
     return html`
       <ha-automation-sidebar-card
-        .hass=${this.hass}
         .isWide=${this.isWide}
         .yamlMode=${this.yamlMode}
         .warnings=${this._warnings}

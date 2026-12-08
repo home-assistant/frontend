@@ -90,7 +90,6 @@ export default class HaAutomationSidebarOption extends LitElement {
       : subtitle;
 
     return html`<ha-automation-sidebar-card
-      .hass=${this.hass}
       .isWide=${this.isWide}
       .narrow=${this.narrow}
       .warnings=${this._warnings}
