@@ -161,7 +161,7 @@ class HaPanelDevState extends LitElement {
     toolsStateQueryParamConfig,
     {
       enabled: () => true,
-      navigated: () => this._applyView(this._urlView()),
+      navigated: (ev) => this._navigated(ev),
     }
   );
 
@@ -195,6 +195,16 @@ class HaPanelDevState extends LitElement {
         this._entitySources = sources;
       }
     );
+  }
+
+  // Closing a dialog goes back to the entry under it, while the view is as it
+  // was: a linked view without filters would otherwise read as the bare page
+  private _navigated(ev?: Event) {
+    if (ev instanceof PopStateEvent && ev.state?.opensDialog) {
+      return;
+    }
+
+    this._applyView(this._urlView());
   }
 
   private _urlView(): ToolsStateView | undefined {
