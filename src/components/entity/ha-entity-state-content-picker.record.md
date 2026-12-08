@@ -42,7 +42,7 @@ Built on `LitElement`. Picks an ordered list of things to show for an entity's s
 
 1. **label**: optional text above the field.
 2. **field**: an `ha-generic-picker` whose field shows the picked items as input chips.
-3. **add button**: `[open]` a small filled button at the end that opens the list, the same as in the entity name picker.
+3. **add button**: a small filled button at the end that opens the list, the same as in the entity name picker.
 4. **helper**: optional helper text below.
 
 ### Statements
