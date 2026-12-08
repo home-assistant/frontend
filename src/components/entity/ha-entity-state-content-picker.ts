@@ -116,6 +116,8 @@ export class HaStateContentPicker extends LitElement {
 
   @query("ha-generic-picker", true) private _picker?: HaGenericPicker;
 
+  @query("ha-button.add") private _addButton?: HTMLElement;
+
   @state()
   @consumeEntityState({ entityIdPath: ["entityId"] })
   private _stateObj?: HassEntityState;
@@ -480,6 +482,10 @@ export class HaStateContentPicker extends LitElement {
     const idx = parseInt((ev.target as HTMLElement).dataset.idx || "", 10);
     value.splice(idx, 1);
     this._setValue(value);
+    if (!value.length) {
+      await this.updateComplete;
+      this._addButton?.focus();
+    }
   }
 
   private _pickerValueChanged(ev: ValueChangedEvent<string>): void {

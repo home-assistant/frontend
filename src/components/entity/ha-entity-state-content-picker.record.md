@@ -68,6 +68,7 @@ Built on `LitElement`. Picks an ordered list of things to show for an entity's s
 - `behaviour.2` Items already picked are left out of the list.
 - `behaviour.3` Chips can be dragged to reorder them.
 - `behaviour.4` Technical attributes, such as icons, limits and supported features, are left out of the list.
+- `behaviour.5` Removing the last chip moves focus to the add button.
 
 **Content** `[review]`
 
