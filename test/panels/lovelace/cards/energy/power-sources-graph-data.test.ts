@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { EnergyData, EnergySource } from "../../../../../src/data/energy";
+import { backfillPowerStatsFromHourly } from "../../../../../src/data/energy";
 import {
   generatePowerSourcesGraphData,
   getPowerLegendValues,
@@ -519,5 +520,82 @@ describe("getPowerLegendValues with a home meter", () => {
     expect(
       getPowerLegendValues(energyDataFor([homeSource]), {}, format)
     ).toEqual({});
+  });
+});
+
+describe("generatePowerSourcesGraphData with hourly power backfill", () => {
+  it("keeps 5-minute and hourly-backfilled power series aligned without zero spikes", () => {
+    const hourMs = 60 * 60 * 1000;
+    const fiveMinMs = 5 * 60 * 1000;
+    const gridStats = Array.from({ length: 36 }, (_, idx) => {
+      const start = FIXED_EPOCH_MS + idx * fiveMinMs;
+      return { start, end: start + fiveMinMs, mean: 1.5 };
+    });
+    const batteryHour = Array.from({ length: 3 }, (_, idx) => {
+      const start = FIXED_EPOCH_MS + idx * hourMs;
+      return { start, end: start + hourMs, mean: 2 };
+    });
+    const batteryFiveMin = Array.from({ length: 12 }, (_, idx) => {
+      const start = FIXED_EPOCH_MS + 2 * hourMs + idx * fiveMinMs;
+      return { start, end: start + fiveMinMs, mean: 1 };
+    });
+
+    const stats: EnergyData["stats"] = {
+      [RATE_IDS.grid]: gridStats,
+      [RATE_IDS.battery]: batteryFiveMin,
+    };
+    backfillPowerStatsFromHourly([RATE_IDS.grid, RATE_IDS.battery], stats, {
+      [RATE_IDS.grid]: [],
+      [RATE_IDS.battery]: batteryHour,
+    });
+
+    const energyData = buildHomeEnergyData(
+      [
+        {
+          type: "grid",
+          stat_energy_from: "sensor.grid_in",
+          stat_energy_to: null,
+          stat_cost: null,
+          entity_energy_price: null,
+          number_energy_price: null,
+          stat_compensation: null,
+          entity_energy_price_export: null,
+          number_energy_price_export: null,
+          cost_adjustment_day: 0,
+          stat_rate: RATE_IDS.grid,
+        } as EnergySource,
+        {
+          type: "battery",
+          stat_energy_from: "sensor.battery_out",
+          stat_energy_to: "sensor.battery_in",
+          stat_rate: RATE_IDS.battery,
+        } as EnergySource,
+      ],
+      stats as unknown as Record<string, MeanStat[]>
+    );
+
+    const result = generatePowerSourcesGraphData({
+      localize: mockLocalize,
+      formatPower: (w: number) => `${w} W`,
+      states: {} as HassEntityStates,
+      computedStyles,
+      energyData,
+      start: new Date(FIXED_EPOCH_MS),
+      end: new Date(FIXED_EPOCH_MS + dayMs),
+      now: FIXED_EPOCH_MS + dayMs + hourMs,
+    });
+
+    const ys = (series: (typeof result.chartData)[number]) =>
+      (series.data as ({ value: number[] } | number[])[]).map(
+        (p) => ("value" in p ? p.value : p)[1]
+      );
+    const gridSeries = ys(result.chartData.find((s) => s.id === "grid")!);
+    const batterySeries = ys(result.chartData.find((s) => s.id === "battery")!);
+
+    expect(gridSeries).toHaveLength(36);
+    expect(batterySeries).toHaveLength(36);
+    expect(gridSeries.every((y) => y === 1.5)).toBe(true);
+    expect(batterySeries.slice(0, 24).every((y) => y === 2)).toBe(true);
+    expect(batterySeries.slice(24).every((y) => y === 1)).toBe(true);
   });
 });
