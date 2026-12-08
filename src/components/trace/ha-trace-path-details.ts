@@ -421,7 +421,6 @@ export class HaTracePathDetails extends LitElement {
     }
     return html`<ha-automation-trigger-references
       .condition=${config as TriggerCondition}
-      .hass=${this.hass}
     ></ha-automation-trigger-references>`;
   }
 

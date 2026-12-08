@@ -248,7 +248,6 @@ export default class HaAutomationOptionRow extends LitElement {
           triggerCondition
             ? html`<ha-automation-trigger-references
                 .condition=${triggerCondition}
-                .hass=${this.hass}
               ></ha-automation-trigger-references>`
             : nothing
         }
