@@ -79,7 +79,7 @@ Built on `LitElement`. Scans QR codes with the camera, the companion app's scann
 
 - `integration.1` Talks to the companion app through the external app bus.
 - `integration.2` Loads the scanner worker and the ZXing WebAssembly file from `/static/js/`.
-- `integration.4` The host is the positioning container.
+- `integration.4` The host is a block and the positioning container, so the warning spans the camera view.
 - `integration.5` Mismatch: the camera button uses fixed colours instead of theme tokens.
 
 ### Ruled out
@@ -102,8 +102,8 @@ A `LitElement` that loads `qr-scanner` on demand, with a ZXing-based barcode det
 
 ## 5. Decision log
 
-| Date          | Decision                                       | Reason                                                                                                           | By             |
-| ------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | -------------- |
-| before record | A ZXing-based barcode detector is loaded       | The BarcodeDetector API isn't in all browsers, and `qr-scanner` falls back to a weaker implementation without it | code comment   |
-| before record | The WebAssembly file path includes its version | `/static` is cached for a month, and the glue code only works with its own WebAssembly file                      | code comment   |
-| 2026-12-08    | Invalid CSS fixed                              | `:root` changed to `:host`, and the warning width to 100% because the host is now its containing block           | matthiasdebaat |
+| Date          | Decision                                       | Reason                                                                                                                            | By             |
+| ------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| before record | A ZXing-based barcode detector is loaded       | The BarcodeDetector API isn't in all browsers, and `qr-scanner` falls back to a weaker implementation without it                  | code comment   |
+| before record | The WebAssembly file path includes its version | `/static` is cached for a month, and the glue code only works with its own WebAssembly file                                       | code comment   |
+| 2026-12-08    | Invalid CSS fixed                              | `:root` changed to `:host`, the host made a block, and the warning width set to 100% because the host is now its containing block | matthiasdebaat |
