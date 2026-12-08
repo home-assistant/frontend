@@ -66,7 +66,7 @@ Wraps `ha-tts-voice-picker`.
 **Integration** `[review]`
 
 - `integration.1` Loaded by `ha-selector` for the `tts_voice` selector type.
-- `integration.2` The voice picker fills the width of the selector.
+- `integration.2` The voice picker is inline, so the width rule doesn't apply to it. It fills the width through the select inside it.
 
 ### Ruled out
 

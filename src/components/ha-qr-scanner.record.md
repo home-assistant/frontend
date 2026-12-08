@@ -106,4 +106,4 @@ A `LitElement` that loads `qr-scanner` on demand, with a ZXing-based barcode det
 | ------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | -------------- |
 | before record | A ZXing-based barcode detector is loaded       | The BarcodeDetector API isn't in all browsers, and `qr-scanner` falls back to a weaker implementation without it | code comment   |
 | before record | The WebAssembly file path includes its version | `/static` is cached for a month, and the glue code only works with its own WebAssembly file                      | code comment   |
-| 2026-12-08    | Invalid CSS fixed                              | `:root` changed to `:host`                                                                                       | matthiasdebaat |
+| 2026-12-08    | Invalid CSS fixed                              | `:root` changed to `:host`, and the warning width to 100% because the host is now its containing block           | matthiasdebaat |

@@ -66,7 +66,7 @@ Wraps `ha-assist-pipeline-picker`.
 **Integration** `[review]`
 
 - `integration.1` Loaded by `ha-selector` for the `assist_pipeline` selector type.
-- `integration.2` The pipeline picker fills the width of the selector.
+- `integration.2` The pipeline picker is inline, so the width rule doesn't apply to it. It fills the width through the select inside it.
 
 ### Ruled out
 

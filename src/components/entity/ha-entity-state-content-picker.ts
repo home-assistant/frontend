@@ -548,8 +548,8 @@ export class HaStateContentPicker extends LitElement {
         rgba(0, 0, 0, 0.42)
       );
       transition:
-        height 180ms ease-in-out,
-        background-color 180ms ease-in-out;
+        height var(--wa-transition-normal) ease-in-out,
+        background-color var(--wa-transition-normal) ease-in-out;
     }
     :host([disabled]) .container:after {
       background-color: var(

@@ -423,7 +423,7 @@ class HaQrScanner extends LitElement {
       z-index: 1;
       background-color: var(--primary-background-color);
       top: 0;
-      width: calc(100% - 48px);
+      width: 100%;
     }
   `;
 }

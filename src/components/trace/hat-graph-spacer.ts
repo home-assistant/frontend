@@ -18,7 +18,6 @@ export class HatGraphSpacer extends LitElement {
               M 0 ${SPACING + NODE_SIZE + 1}
               V 0
             "
-          stroke-linecap="round"
         />
       </svg>
     `;

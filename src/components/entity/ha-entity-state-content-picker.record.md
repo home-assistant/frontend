@@ -105,7 +105,7 @@ Built on `LitElement`. Picks an ordered list of things to show for an entity's s
 
 ## 5. Decision log
 
-| Date          | Decision                                            | Reason                                                      | By             |
-| ------------- | --------------------------------------------------- | ----------------------------------------------------------- | -------------- |
-| before record | The no items placeholder is removed while searching | Custom values are allowed, so a search always has a result. | code comment   |
-| 2026-12-08    | Invalid CSS fixed                                   | `transform` changed to `transition`                         | matthiasdebaat |
+| Date          | Decision                                            | Reason                                                                                                                      | By             |
+| ------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| before record | The no items placeholder is removed while searching | Custom values are allowed, so a search always has a result.                                                                 | code comment   |
+| 2026-12-08    | Invalid CSS fixed                                   | `transform` changed to `transition`. The underline uses the same transition token as `ha-input`, and follows reduced motion | matthiasdebaat |

@@ -109,7 +109,7 @@ Built on `LitElement`. Builds an entity's display name from parts, such as devic
 
 ## 5. Decision log
 
-| Date          | Decision                                          | Reason                              | By             |
-| ------------- | ------------------------------------------------- | ----------------------------------- | -------------- |
-| before record | The custom name option is removed while searching | To avoid showing it twice.          | code comment   |
-| 2026-12-08    | Invalid CSS fixed                                 | `transform` changed to `transition` | matthiasdebaat |
+| Date          | Decision                                          | Reason                                                                                                                      | By             |
+| ------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| before record | The custom name option is removed while searching | To avoid showing it twice.                                                                                                  | code comment   |
+| 2026-12-08    | Invalid CSS fixed                                 | `transform` changed to `transition`. The underline uses the same transition token as `ha-input`, and follows reduced motion | matthiasdebaat |
