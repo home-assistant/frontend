@@ -1,6 +1,7 @@
+import type { ContextType } from "@lit/context";
 import type { HassServiceTarget } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import {
   array,
@@ -12,11 +13,14 @@ import {
   optional,
   string,
 } from "superstruct";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import "../../../../components/ha-form/ha-form";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import type { HaFormSchema } from "../../../../components/ha-form/types";
 import "../../../../components/ha-target-picker";
+import { registriesContext, statesContext } from "../../../../data/context";
 import type { HaEntityPickerEntityFilterFunc } from "../../../../data/entity/entity";
 import { filterLogbookCompatibleEntities } from "../../../../data/logbook";
 import { targetStruct } from "../../../../data/script";
@@ -80,7 +84,14 @@ export class HuiLogbookCardEditor
   extends LitElement
   implements LovelaceCardEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries?: ContextType<typeof registriesContext>;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states?: ContextType<typeof statesContext>;
 
   @state() private _config?: LogbookCardConfig;
 
@@ -110,21 +121,20 @@ export class HuiLogbookCardEditor
   }
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
-    const translations = this._translations(this.hass.localize);
+    const translations = this._translations(this._localize);
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${this._data(
           this._config,
           this._targetPicker,
-          this.hass.entities,
-          this.hass.devices,
-          this.hass.areas
+          this._registries?.entities,
+          this._registries?.devices,
+          this._registries?.areas
         )}
         .schema=${SCHEMA}
         .computeLabel=${translations.computeLabel}
@@ -145,19 +155,16 @@ export class HuiLogbookCardEditor
     (
       config: LogbookCardConfig,
       target: HassServiceTarget,
-      entities: HomeAssistant["entities"],
-      devices: HomeAssistant["devices"],
-      areas: HomeAssistant["areas"]
+      entities: HomeAssistant["entities"] | undefined,
+      devices: HomeAssistant["devices"] | undefined,
+      areas: HomeAssistant["areas"] | undefined
     ) => ({
       ...config,
       name_detail: config.name_detail ?? "auto",
-      context_entities: resolveEntityIDs(
-        this.hass!,
-        target,
-        entities,
-        devices,
-        areas
-      ),
+      context_entities:
+        this._states && entities && devices && areas
+          ? resolveEntityIDs(this._states, target, entities, devices, areas)
+          : [],
     })
   );
 
