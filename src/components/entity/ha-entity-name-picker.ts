@@ -631,7 +631,6 @@ export class HaEntityNamePicker extends LitElement {
 
     label {
       display: block;
-      font-weight: var(--ha-font-weight-medium);
     }
 
     .content {
