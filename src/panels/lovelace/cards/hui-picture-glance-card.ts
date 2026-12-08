@@ -1,27 +1,48 @@
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { ifDefined } from "lit/directives/if-defined";
 import { DOMAINS_TOGGLE } from "../../../common/const";
+import { consume } from "../../../common/decorators/consume";
+import {
+  consumeEntityStates,
+  consumeLocalize,
+} from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
 import { applyThemesOnElement } from "../../../common/dom/apply_themes_on_element";
+import type { HASSDomCurrentTargetEvent } from "../../../common/dom/fire_event";
+import { fireEvent } from "../../../common/dom/fire_event";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import { stateActive } from "../../../common/entity/state_active";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-card";
 import "../../../components/ha-icon-button";
 import "../../../components/ha-state-icon";
+import {
+  configContext,
+  formattersContext,
+  uiContext,
+} from "../../../data/context";
 import type { ImageEntity } from "../../../data/image";
 import { computeImageUrl } from "../../../data/image";
 import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
 import type { PersonEntity } from "../../../data/person";
-import type { HomeAssistant } from "../../../types";
+import type { Themes } from "../../../data/ws-themes";
+import type {
+  HomeAssistant,
+  HomeAssistantConfig,
+  HomeAssistantFormatters,
+  HomeAssistantUI,
+} from "../../../types";
 import { actionHandler } from "../common/directives/action-handler-directive";
 import { findEntities } from "../common/find-entities";
-import { handleAction } from "../common/handle-action";
+import type { ActionConfigParams } from "../common/handle-action";
 import { hasAction } from "../common/has-action";
-import { hasConfigOrEntityChanged } from "../common/has-changed";
 import { processConfigEntities } from "../common/process-config-entities";
 import "../components/hui-image";
+import type { HuiImage } from "../components/hui-image";
 import { createEntityNotFoundWarning } from "../components/hui-warning";
 import "../components/hui-warning-element";
 import type { LovelaceCard, LovelaceCardEditor } from "../types";
@@ -65,6 +86,36 @@ class HuiPictureGlanceCard extends LitElement implements LovelaceCard {
 
   @state() private _config?: PictureGlanceCardConfig;
 
+  @state() protected _entityIds?: string[];
+
+  @state()
+  @consumeEntityStates({ entityIdPath: ["_entityIds"] })
+  private _stateObjs?: Record<string, HassEntityState>;
+
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig>({
+    transformer: ({ config }) => config,
+  })
+  private _hassConfig!: HassConfig;
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: HomeAssistantFormatters;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, Themes>({
+    transformer: ({ themes }) => themes,
+  })
+  private _themes!: Themes;
+
+  @query("hui-image") private _image?: HuiImage;
+
   private _entitiesDialog?: PictureGlanceEntityConfig[];
 
   private _entitiesToggle?: PictureGlanceEntityConfig[];
@@ -104,76 +155,38 @@ class HuiPictureGlanceCard extends LitElement implements LovelaceCard {
       }
     });
 
+    this._entityIds = [
+      ...(config.image_entity ? [config.image_entity] : []),
+      ...entities.map((item) => item.entity),
+    ];
     this._config = config;
   }
 
   protected shouldUpdate(changedProps: PropertyValues<this>): boolean {
-    if (!this._config || hasConfigOrEntityChanged(this, changedProps)) {
-      return true;
+    if (this._image) {
+      this._image.hass = this.hass;
     }
-
-    if (!changedProps.has("hass")) {
-      return false;
-    }
-
-    const oldHass = changedProps.get("hass") as HomeAssistant | undefined;
-
-    if (
-      !oldHass ||
-      oldHass.themes !== this.hass.themes ||
-      oldHass.locale !== this.hass.locale
-    ) {
-      return true;
-    }
-
-    if (
-      this._config.image_entity &&
-      oldHass.states[this._config.image_entity] !==
-        this.hass.states[this._config.image_entity]
-    ) {
-      return true;
-    }
-
-    if (this._entitiesDialog) {
-      for (const entity of this._entitiesDialog) {
-        if (oldHass.states[entity.entity] !== this.hass.states[entity.entity]) {
-          return true;
-        }
-      }
-    }
-
-    if (this._entitiesToggle) {
-      for (const entity of this._entitiesToggle) {
-        if (oldHass.states[entity.entity] !== this.hass.states[entity.entity]) {
-          return true;
-        }
-      }
-    }
-
-    return false;
+    return changedProps.size > 1 || !changedProps.has("hass");
   }
 
   protected updated(changedProps: PropertyValues): void {
     super.updated(changedProps);
-    if (!this._config || !this.hass) {
+    if (!this._config || !this._themes) {
       return;
     }
-    const oldHass = changedProps.get("hass") as HomeAssistant | undefined;
     const oldConfig = changedProps.get("_config") as
       PictureGlanceCardConfig | undefined;
 
     if (
-      !oldHass ||
-      !oldConfig ||
-      oldHass.themes !== this.hass.themes ||
-      oldConfig.theme !== this._config.theme
+      changedProps.has("_themes") ||
+      (changedProps.has("_config") && oldConfig?.theme !== this._config.theme)
     ) {
-      applyThemesOnElement(this, this.hass.themes, this._config.theme);
+      applyThemesOnElement(this, this._themes, this._config.theme);
     }
   }
 
   protected render() {
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return nothing;
     }
 
@@ -182,8 +195,8 @@ class HuiPictureGlanceCard extends LitElement implements LovelaceCard {
         this._config.image.media_content_id) ||
       (this._config.image as string | undefined);
     if (this._config.image_entity) {
-      const stateObj: ImageEntity | PersonEntity | undefined =
-        this.hass.states[this._config.image_entity];
+      const stateObj = this._stateObjs?.[this._config.image_entity] as
+        ImageEntity | PersonEntity | undefined;
       const domain: string = computeDomain(this._config.image_entity);
       switch (domain) {
         case "image":
@@ -268,7 +281,7 @@ class HuiPictureGlanceCard extends LitElement implements LovelaceCard {
     entityConf: PictureGlanceEntityConfig,
     dialog: boolean
   ): TemplateResult {
-    const stateObj = this.hass!.states[entityConf.entity];
+    const stateObj = this._stateObjs?.[entityConf.entity];
 
     entityConf = {
       tap_action: { action: dialog ? "more-info" : "toggle" },
@@ -279,7 +292,7 @@ class HuiPictureGlanceCard extends LitElement implements LovelaceCard {
     if (!stateObj) {
       return html`
         <hui-warning-element
-          .label=${createEntityNotFoundWarning(this.hass!.localize, this.hass!.config)}
+          .label=${createEntityNotFoundWarning(this._localize, this._hassConfig)}
         ></hui-warning-element>
       `;
     }
@@ -300,10 +313,10 @@ class HuiPictureGlanceCard extends LitElement implements LovelaceCard {
           class=${classMap({
             "state-on": stateActive(stateObj),
           })}
-          .label=${`${this.hass.formatEntityName(
+          .label=${`${this._formatters.formatEntityName(
             stateObj,
             entityConf.name
-          )} : ${this.hass.formatEntityState(stateObj)}`}
+          )} : ${this._formatters.formatEntityState(stateObj)}`}
         >
           <ha-state-icon
             .icon=${entityConf.icon}
@@ -323,7 +336,7 @@ class HuiPictureGlanceCard extends LitElement implements LovelaceCard {
                             stateObj.attributes[entityConf.attribute]
                           }${entityConf.suffix}
                         `
-                      : this.hass.formatEntityState(stateObj)
+                      : this._formatters.formatEntityState(stateObj)
                   }
                 </div>
               `
@@ -332,9 +345,14 @@ class HuiPictureGlanceCard extends LitElement implements LovelaceCard {
     `;
   }
 
-  private _handleAction(ev: ActionHandlerEvent) {
-    const config = (ev.currentTarget as any).config as any;
-    handleAction(this, this.hass!, config, ev.detail.action!);
+  private _handleAction(
+    ev: HASSDomCurrentTargetEvent<
+      HTMLElement & { config: ActionConfigParams }
+    > &
+      ActionHandlerEvent
+  ) {
+    const { config } = ev.currentTarget;
+    fireEvent(this, "hass-action", { config, action: ev.detail.action });
   }
 
   static styles = css`
