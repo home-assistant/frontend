@@ -372,10 +372,9 @@ class HuiEntitiesCard extends LitElement implements LovelaceCard {
   );
 
   private _updateRowVisibility = (ev) => {
-    if (ev.detail?.value === false) {
-      ev.detail?.row?.parentElement!.style.setProperty("display", "none");
-    } else {
-      ev.detail?.row?.parentElement!.style.setProperty("display", "");
+    const wrapper = ev.detail?.row?.parentElement;
+    if (wrapper) {
+      wrapper.hidden = ev.detail.value === false;
     }
   };
 }
