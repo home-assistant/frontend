@@ -37,7 +37,7 @@ import { haStyle } from "../../../resources/styles";
 import type { HomeAssistant, Route } from "../../../types";
 import "../../../components/ha-alert";
 import "./components/ha-energy-device-settings";
-import "./components/ha-energy-device-settings-water-gas";
+import "./components/ha-energy-device-settings-water-gas-heat";
 import "./components/ha-energy-fixed-cost-settings";
 import "./components/ha-energy-grid-settings";
 import "./components/ha-energy-solar-settings";
@@ -321,7 +321,7 @@ class HaConfigEnergy extends LitElement {
             @value-changed=${this._prefsChanged}
           ></ha-energy-heat-settings>
           ${this._renderFixedCostSettings("heat", listPath)}
-          <ha-energy-device-settings-water-gas
+          <ha-energy-device-settings-water-gas-heat
             .hass=${this.hass}
             .resource=${"heat"}
             .preferences=${this._preferences!}
@@ -329,7 +329,7 @@ class HaConfigEnergy extends LitElement {
             .statsMetadata=${this._statsMetadata}
             .validationResult=${this._validationResult}
             @value-changed=${this._prefsChanged}
-          ></ha-energy-device-settings-water-gas>
+          ></ha-energy-device-settings-water-gas-heat>
         `;
       case "gas":
         return html`
@@ -342,7 +342,7 @@ class HaConfigEnergy extends LitElement {
             @value-changed=${this._prefsChanged}
           ></ha-energy-gas-settings>
           ${this._renderFixedCostSettings("gas", listPath)}
-          <ha-energy-device-settings-water-gas
+          <ha-energy-device-settings-water-gas-heat
             .hass=${this.hass}
             .resource=${"gas"}
             .preferences=${this._preferences!}
@@ -350,7 +350,7 @@ class HaConfigEnergy extends LitElement {
             .statsMetadata=${this._statsMetadata}
             .validationResult=${this._validationResult}
             @value-changed=${this._prefsChanged}
-          ></ha-energy-device-settings-water-gas>
+          ></ha-energy-device-settings-water-gas-heat>
         `;
       case "water":
         return html`
@@ -363,7 +363,7 @@ class HaConfigEnergy extends LitElement {
             @value-changed=${this._prefsChanged}
           ></ha-energy-water-settings>
           ${this._renderFixedCostSettings("water", listPath)}
-          <ha-energy-device-settings-water-gas
+          <ha-energy-device-settings-water-gas-heat
             .hass=${this.hass}
             .resource=${"water"}
             .preferences=${this._preferences!}
@@ -371,7 +371,7 @@ class HaConfigEnergy extends LitElement {
             .statsMetadata=${this._statsMetadata}
             .validationResult=${this._validationResult}
             @value-changed=${this._prefsChanged}
-          ></ha-energy-device-settings-water-gas>
+          ></ha-energy-device-settings-water-gas-heat>
         `;
       default:
         return nothing;
@@ -494,7 +494,7 @@ class HaConfigEnergy extends LitElement {
       case "heat/device":
         return keyed(
           this._currTab,
-          html`<ha-energy-device-settings-water-gas
+          html`<ha-energy-device-settings-water-gas-heat
             class="editor-page"
             .hass=${this.hass}
             .narrow=${this.narrow}
@@ -504,7 +504,7 @@ class HaConfigEnergy extends LitElement {
             .listPath=${listPath}
             .editKey=${key}
             @value-changed=${this._prefsChanged}
-          ></ha-energy-device-settings-water-gas>`
+          ></ha-energy-device-settings-water-gas-heat>`
         );
       case "electricity/fixed_cost":
       case "gas/fixed_cost":
@@ -662,7 +662,7 @@ class HaConfigEnergy extends LitElement {
         ha-energy-heat-settings,
         ha-energy-water-settings,
         ha-energy-device-settings,
-        ha-energy-device-settings-water-gas,
+        ha-energy-device-settings-water-gas-heat,
         ha-energy-fixed-cost-settings {
           display: block;
           margin-bottom: 12px;

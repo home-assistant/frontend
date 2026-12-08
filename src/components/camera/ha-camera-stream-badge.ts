@@ -17,8 +17,9 @@ export const CAMERA_STREAM_TYPE_NAMES: Record<CameraStreamType, string> = {
 /**
  * @element ha-camera-stream-badge
  *
- * @summary Shows over a camera stream whether it is live. Selecting it
- * shows how it is connected.
+ * @summary Shows over a camera stream whether it is live. The badge has no
+ * click handling of its own: `ha-camera-player` opens the stream info dialog
+ * when it is selected.
  */
 @customElement("ha-camera-stream-badge")
 export class HaCameraStreamBadge extends LitElement {

@@ -18,7 +18,7 @@ export class HaProgressButton extends LitElement {
 
   @property() appearance: Appearance = "accent";
 
-  @property() size: "xs" | "s" | "m" | "l" | "xl" = "m";
+  @property() size: "xs" | "s" | "m" | "l" = "m";
 
   @property({ attribute: false }) public iconPath?: string;
 
