@@ -55,7 +55,7 @@ const DEFAULT_CONFIG = {
   group_by_area: true,
 };
 
-abstract class HuiWaterGasHeatFlowSankeyCard
+abstract class HuiWaterGasFlowSankeyCard
   extends MobileAwareMixin(LitElement)
   implements LovelaceCard
 {
@@ -75,7 +75,7 @@ abstract class HuiWaterGasHeatFlowSankeyCard
   @state()
   @consume({ context: statesContext, subscribe: true })
   @transform<HassEntityStates, HassEntityStates>({
-    transformer: function (this: HuiWaterGasHeatFlowSankeyCard, states) {
+    transformer: function (this: HuiWaterGasFlowSankeyCard, states) {
       const tracked: HassEntityStates = {};
       const prefs = this._data?.prefs;
       if (states && prefs) {
@@ -442,7 +442,7 @@ abstract class HuiWaterGasHeatFlowSankeyCard
 }
 
 @customElement("hui-water-flow-sankey-card")
-class HuiWaterFlowSankeyCard extends HuiWaterGasHeatFlowSankeyCard {
+class HuiWaterFlowSankeyCard extends HuiWaterGasFlowSankeyCard {
   protected readonly resource = "water";
 
   public static getStubConfig(): WaterFlowSankeyCardConfig {
@@ -451,7 +451,7 @@ class HuiWaterFlowSankeyCard extends HuiWaterGasHeatFlowSankeyCard {
 }
 
 @customElement("hui-gas-flow-sankey-card")
-class HuiGasFlowSankeyCard extends HuiWaterGasHeatFlowSankeyCard {
+class HuiGasFlowSankeyCard extends HuiWaterGasFlowSankeyCard {
   protected readonly resource = "gas";
 
   public static getStubConfig(): GasFlowSankeyCardConfig {

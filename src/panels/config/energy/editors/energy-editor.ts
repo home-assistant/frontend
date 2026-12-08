@@ -84,7 +84,7 @@ export interface EnergyDeviceEditorParams {
   saveCallback: (device: DeviceConsumptionEnergyPreference) => Promise<void>;
 }
 
-export interface EnergyWaterGasHeatDeviceEditorParams extends Omit<
+export interface EnergyWaterGasDeviceEditorParams extends Omit<
   EnergyDeviceEditorParams,
   "resource"
 > {
@@ -108,8 +108,8 @@ export type EnergyEditorConfig =
   | { kind: "heat"; params: EnergyHeatSourceEditorParams }
   | { kind: "water"; params: EnergyWaterSourceEditorParams }
   | {
-      kind: "water_gas_heat_device";
-      params: EnergyWaterGasHeatDeviceEditorParams;
+      kind: "water_gas_device";
+      params: EnergyWaterGasDeviceEditorParams;
     }
   | { kind: "fixed_cost"; params: EnergyFixedCostEditorParams };
 

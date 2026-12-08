@@ -8,7 +8,7 @@ import "./ha-energy-heat-source-editor";
 import "./ha-energy-grid-source-editor";
 import "./ha-energy-home-source-editor";
 import "./ha-energy-solar-source-editor";
-import "./ha-energy-water-gas-heat-device-editor";
+import "./ha-energy-water-gas-device-editor";
 import "./ha-energy-water-source-editor";
 
 export const renderEnergyEditor = (config: EnergyEditorConfig) => {
@@ -53,11 +53,11 @@ export const renderEnergyEditor = (config: EnergyEditorConfig) => {
         class="energy-editor"
         .params=${config.params}
       ></ha-energy-water-source-editor>`;
-    case "water_gas_heat_device":
-      return html`<ha-energy-water-gas-heat-device-editor
+    case "water_gas_device":
+      return html`<ha-energy-water-gas-device-editor
         class="energy-editor"
         .params=${config.params}
-      ></ha-energy-water-gas-heat-device-editor>`;
+      ></ha-energy-water-gas-device-editor>`;
     case "fixed_cost":
       return html`<ha-energy-fixed-cost-editor
         class="energy-editor"
