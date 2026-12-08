@@ -11,6 +11,8 @@ import {
   hasGasDevices,
   hasHeatDevices,
   hasHeatSource,
+  hasHeatPowerSource,
+  hasHeatPowerDevices,
   hasGasRateSource,
   hasNowViewContent,
   hasWaterRateSource,
@@ -396,6 +398,54 @@ describe("heat sources", () => {
       "heat.heat-devices-graph",
       "heat.heat-sankey",
     ]);
-    expect(hasNowViewContent(prefs)).toBe(false);
+    expect(hasNowViewContent(prefs)).toBe(true);
+  });
+  it("only offers Now for heat sources with a power sensor", () => {
+    const consumption = makePrefs({
+      energy_sources: [{ type: "heat", stat_energy_from: "sensor.heat" }],
+    });
+    const power = makePrefs({
+      energy_sources: [
+        {
+          type: "heat",
+          stat_energy_from: "sensor.heat",
+          stat_rate: "sensor.heat_power",
+        },
+      ],
+    });
+    expect(hasHeatPowerSource(consumption)).toBe(false);
+    expect(hasNowViewContent(consumption)).toBe(false);
+    expect(hasHeatPowerSource(power)).toBe(true);
+    expect(hasNowViewContent(power)).toBe(true);
+    expect(applicableEnergyCardKeys("now", power)).toEqual([]);
+  });
+
+  it("shows and hides the heat power flow independently of consumption cards", () => {
+    const prefs = makePrefs({
+      device_consumption_heat: [
+        {
+          stat_consumption: "sensor.radiator",
+          stat_rate: "sensor.radiator_power",
+        },
+      ],
+    });
+    expect(hasHeatPowerDevices(prefs)).toBe(true);
+    expect(applicableEnergyCardKeys("now", prefs)).toEqual([
+      "now.heat-power-sankey",
+    ]);
+    expect(
+      isEnergyCardVisible("now", "heat-power-sankey", prefs, [
+        "heat.heat-sankey",
+      ])
+    ).toBe(true);
+    expect(isEnergyViewEmpty("now", prefs, ["now.heat-power-sankey"])).toBe(
+      true
+    );
+    const consumptionOnly = makePrefs({
+      device_consumption_heat: [{ stat_consumption: "sensor.radiator" }],
+    });
+    expect(hasHeatPowerDevices(consumptionOnly)).toBe(false);
+    expect(hasNowViewContent(consumptionOnly)).toBe(false);
+    expect(applicableEnergyCardKeys("now", consumptionOnly)).toEqual([]);
   });
 });

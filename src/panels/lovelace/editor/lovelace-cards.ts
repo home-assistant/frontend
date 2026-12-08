@@ -252,6 +252,10 @@ export const energyCards: Card[] = [
     showElement: false,
   },
   {
+    type: "heat-power-sankey",
+    showElement: false,
+  },
+  {
     type: "energy-solar-consumed-gauge",
     showElement: false,
   },

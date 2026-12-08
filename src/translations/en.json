@@ -10952,6 +10952,7 @@
             },
             "power_total_title": "Power usage",
             "water_total_title": "[%key:ui::panel::config::energy::water::dialog::water_flow_rate%]",
+            "heat_total_title": "[%key:ui::panel::config::energy::heat::dialog::heat_power%]",
             "gas_total_title": "[%key:ui::panel::config::energy::gas::dialog::gas_flow_rate%]",
             "energy_heat_graph": {
               "total_consumed": "[%key:ui::panel::lovelace::cards::energy::energy_gas_graph::total_consumed%]"
@@ -15610,6 +15611,7 @@
           "water_flow_sankey_title": "Current water flow",
           "gas_flow_sankey_title": "Current gas flow",
           "heat_sankey_title": "Heat flow",
+          "heat_power_sankey_title": "Current heat flow",
           "power_sources_graph_title": "Power profile",
           "energy_grid_balance_title": "Grid energy balance",
           "energy_grid_neutrality_gauge_title": "Grid neutrality gauge",
