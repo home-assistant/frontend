@@ -79,7 +79,7 @@ Built on `LitElement`.
 - `accessibility.2` Only the selected option, or the first one, is in the tab order.
 - `accessibility.3` Arrow keys move focus between options and wrap around. Space or Enter selects the focused option.
 - `accessibility.4` An option's name comes from its aria label or its label, also when the label is hidden. It is also set as `title`.
-- `accessibility.5` Arrow keys move focus between options. Enter or Space selects the focused option.
+- `accessibility.5` Unlike a standard radio group, arrow keys don't select. This is on purpose, see the decision log.
 - `accessibility.7` Mismatch: the container listens for focus and blur, but it has no tabindex and these events do not bubble, so those handlers do not run.
 - `accessibility.8` A disabled control select keeps one option in the tab order.
 
