@@ -378,7 +378,6 @@ export class HuiMapCardEditor extends LitElement implements LovelaceCardEditor {
       ></ha-form>
 
       <hui-entity-editor
-        .hass=${this.hass}
         .entities=${configEntities}
         .entityFilter=${this._entityHasLocation}
         can-edit

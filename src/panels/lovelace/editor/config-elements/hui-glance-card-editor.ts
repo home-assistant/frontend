@@ -240,7 +240,6 @@ export class HuiGlanceCardEditor
         @value-changed=${this._valueChanged}
       ></ha-form>
       <hui-entity-editor
-        .hass=${this.hass}
         can-edit
         .entities=${this._configEntities}
         @entities-changed=${this._entitiesChanged}

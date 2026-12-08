@@ -224,7 +224,6 @@ export class HuiHistoryGraphCardEditor
         @value-changed=${this._valueChanged}
       ></ha-form>
       <hui-entity-editor
-        .hass=${this.hass}
         .entities=${configEntities}
         can-edit
         @entities-changed=${this._entitiesChanged}
