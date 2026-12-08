@@ -76,6 +76,7 @@ import {
   computeHistoryUpdateDelay,
   convertStatisticsToHistory,
   countHistoryStates,
+  hasMultipleAreas,
   mergeHistoryResults,
   subscribeHistory,
 } from "../../data/history";
@@ -183,7 +184,7 @@ class HaPanelHistory extends LitElement {
   public connectedCallback() {
     super.connectedCallback();
     if (this.hasUpdated) {
-      this._getHistory();
+      this._fetchHistory(this._getEntityIds());
     }
   }
 
@@ -509,13 +510,13 @@ class HaPanelHistory extends LitElement {
     if (this.narrow && this._sourcesShown()) {
       return;
     }
+    const sourceIds = this._getEntityIds();
     if (
       changedProps.has("_startDate") ||
       changedProps.has("_endDate") ||
-      !shallowEqual(this._getEntityIds(), this._fetchedEntityIds)
+      !shallowEqual(sourceIds, this._fetchedEntityIds)
     ) {
-      this._getHistory();
-      this._getStats();
+      this._fetchHistory(sourceIds);
     }
   }
 
@@ -578,9 +579,14 @@ class HaPanelHistory extends LitElement {
     this._updatePath();
   }
 
-  private async _getStats() {
-    const statisticIds = this._getEntityIds();
-    this._fetchedEntityIds = statisticIds;
+  private _fetchHistory(sourceIds: string[]) {
+    this._fetchedEntityIds = sourceIds;
+    const includeArea = hasMultipleAreas(sourceIds, this.hass);
+    this._getHistory(sourceIds, includeArea);
+    this._getStats(sourceIds, includeArea);
+  }
+
+  private async _getStats(statisticIds: string[], includeArea: boolean) {
     const fetchId = ++this._statsFetchId;
 
     // The previous statistics would otherwise show under the new selection
@@ -634,13 +640,12 @@ class HaPanelHistory extends LitElement {
       statistics,
       statisticIds,
       true,
-      Object.fromEntries(metadata.map((meta) => [meta.statistic_id, meta]))
+      Object.fromEntries(metadata.map((meta) => [meta.statistic_id, meta])),
+      includeArea
     );
   }
 
-  private async _getHistory() {
-    const sourceIds = this._getEntityIds();
-    this._fetchedEntityIds = sourceIds;
+  private async _getHistory(sourceIds: string[], includeArea: boolean) {
     const entityIds = sourceIds.filter((id) => !isExternalStatistic(id));
 
     if (entityIds.length === 0) {
@@ -676,7 +681,9 @@ class HaPanelHistory extends LitElement {
         history,
         entityIds,
         this.hass.localize,
-        true
+        true,
+        false,
+        includeArea
       );
     };
 

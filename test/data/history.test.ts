@@ -4,6 +4,7 @@ import {
   HistoryStream,
   computeHistory,
   convertStatisticsToHistory,
+  hasMultipleAreas,
   isTimelineEntity,
   mergeHistoryResults,
 } from "../../src/data/history";
@@ -688,6 +689,84 @@ describe("computeHistory area names", () => {
       "Living Room ▸ Thermostat ▸ Temperature",
       "Bedroom ▸ Thermostat ▸ Temperature",
     ]);
+  });
+
+  it("keeps entity IDs for unnamed entities in multi-area charts", () => {
+    const hass = createMultiAreaHass();
+    const sensorId = "sensor.living_temperature";
+    const motionId = "binary_sensor.living_motion";
+    for (const entityId of [sensorId, motionId]) {
+      hass.entities[entityId] = mockEntity({
+        entity_id: entityId,
+        area_id: "living_room",
+      });
+    }
+
+    const result = computeHistory(
+      hass,
+      {},
+      [sensorId, motionId, "binary_sensor.bedroom_motion"],
+      mockLocalize
+    );
+
+    expect(result.line[0].data[0].name).toBe(sensorId);
+    expect(result.timeline.map(({ name }) => name)).toEqual([
+      motionId,
+      "Bedroom ▸ Motion",
+    ]);
+  });
+
+  it("keeps area labels when merging state history with external statistics", () => {
+    const hass = createMultiAreaHass();
+    const sensorId = "sensor.living_temperature";
+    const externalId = "example:temperature";
+    hass.entities[sensorId] = mockEntity({
+      entity_id: sensorId,
+      area_id: "living_room",
+      name: "Temperature",
+    });
+    const statisticIds = [sensorId, externalId];
+    const includeArea = hasMultipleAreas(statisticIds, hass);
+    const stateHistory = computeHistory(
+      hass,
+      {},
+      [sensorId],
+      mockLocalize,
+      false,
+      false,
+      includeArea
+    );
+    const statisticsHistory = convertStatisticsToHistory(
+      hass,
+      {
+        [sensorId]: [
+          { start: 1_700_000_000_000, end: 1_700_003_600_000, mean: 21 },
+        ],
+        [externalId]: [
+          { start: 1_700_000_000_000, end: 1_700_003_600_000, mean: 19 },
+        ],
+      },
+      statisticIds,
+      false,
+      {
+        [externalId]: {
+          statistic_id: externalId,
+          source: "example",
+          name: "Temperature",
+          statistics_unit_of_measurement: "°C",
+          has_sum: false,
+          mean_type: StatisticMeanType.ARITHMETIC,
+          unit_class: "temperature",
+        },
+      },
+      includeArea
+    );
+
+    expect(
+      mergeHistoryResults(stateHistory, statisticsHistory).line[0].data.map(
+        ({ name }) => name
+      )
+    ).toEqual(["Living Room ▸ Temperature", "Temperature"]);
   });
 
   it("uses RTL separator with area names", () => {
