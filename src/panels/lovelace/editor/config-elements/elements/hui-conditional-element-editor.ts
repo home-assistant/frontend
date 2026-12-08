@@ -47,6 +47,7 @@ export class HuiConditionalElementEditor
 {
   @property({ attribute: false }) public hass?: HomeAssistant;
 
+  @state()
   @consumeLocalize()
   private _localize!: LocalizeFunc;
 

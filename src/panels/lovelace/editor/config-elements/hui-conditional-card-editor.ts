@@ -46,6 +46,7 @@ export class HuiConditionalCardEditor
 
   @property({ attribute: false }) public lovelace?: LovelaceConfig;
 
+  @state()
   @consumeLocalize()
   private _localize!: LocalizeFunc;
 
