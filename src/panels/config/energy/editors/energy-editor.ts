@@ -84,7 +84,7 @@ export interface EnergyDeviceEditorParams {
   saveCallback: (device: DeviceConsumptionEnergyPreference) => Promise<void>;
 }
 
-export interface EnergyWaterGasDeviceEditorParams extends Omit<
+export interface EnergyWaterGasHeatDeviceEditorParams extends Omit<
   EnergyDeviceEditorParams,
   "resource"
 > {
@@ -107,7 +107,10 @@ export type EnergyEditorConfig =
   | { kind: "gas"; params: EnergyGasSourceEditorParams }
   | { kind: "heat"; params: EnergyHeatSourceEditorParams }
   | { kind: "water"; params: EnergyWaterSourceEditorParams }
-  | { kind: "water_gas_device"; params: EnergyWaterGasDeviceEditorParams }
+  | {
+      kind: "water_gas_heat_device";
+      params: EnergyWaterGasHeatDeviceEditorParams;
+    }
   | { kind: "fixed_cost"; params: EnergyFixedCostEditorParams };
 
 type PreselectedStatistic =

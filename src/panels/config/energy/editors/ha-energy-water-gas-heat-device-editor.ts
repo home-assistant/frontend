@@ -58,7 +58,7 @@ const flowRateUnitClasses = ["volume_flow_rate"];
 // Without a consumption sensor, saving offers to create one from the flow rate sensor
 type DeviceConsumptionDraft = Partial<DeviceConsumptionEnergyPreference>;
 
-@customElement("ha-energy-water-gas-device-editor")
+@customElement("ha-energy-water-gas-heat-device-editor")
 export class HaEnergyWaterGasHeatDeviceEditor extends EnergyEditorMixin(
   DirtyStateProviderMixin<DeviceConsumptionDraft | null>()(LitElement)
 ) {
@@ -542,6 +542,6 @@ export class HaEnergyWaterGasHeatDeviceEditor extends EnergyEditorMixin(
 
 declare global {
   interface HTMLElementTagNameMap {
-    "ha-energy-water-gas-device-editor": HaEnergyWaterGasHeatDeviceEditor;
+    "ha-energy-water-gas-heat-device-editor": HaEnergyWaterGasHeatDeviceEditor;
   }
 }

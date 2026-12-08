@@ -80,7 +80,7 @@ export class DialogEnergySettings extends DialogMixin<EnergySettingsDialogParams
   }
 
   private _header(editor: EnergyEditorConfig) {
-    if (editor.kind === "water_gas_device" || editor.kind === "device") {
+    if (editor.kind === "water_gas_heat_device" || editor.kind === "device") {
       const resource = editor.params.resource;
       return resource ? HEADERS.resource_device[resource] : HEADERS.device;
     }

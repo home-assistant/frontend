@@ -53,7 +53,7 @@ export const renderEnergyEditor = (config: EnergyEditorConfig) => {
         class="energy-editor"
         .params=${config.params}
       ></ha-energy-water-source-editor>`;
-    case "water_gas_device":
+    case "water_gas_heat_device":
       return html`<ha-energy-water-gas-heat-device-editor
         class="energy-editor"
         .params=${config.params}

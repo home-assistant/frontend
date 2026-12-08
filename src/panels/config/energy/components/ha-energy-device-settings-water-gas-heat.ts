@@ -319,7 +319,7 @@ export class EnergyDeviceSettingsWaterGasHeat extends LitElement {
       return { kind: "device", params: { ...params, resource: "heat" } };
     }
     return {
-      kind: "water_gas_device",
+      kind: "water_gas_heat_device",
       params: {
         ...params,
         resource: this.resource,
