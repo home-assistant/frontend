@@ -159,7 +159,6 @@ export class HaServiceControl extends LitElement {
   @consume({ context: servicesContext, subscribe: true })
   private _services?: ContextType<typeof servicesContext>;
 
-  @state()
   @consume({ context: statesContext, subscribe: true })
   private _states?: ContextType<typeof statesContext>;
 
