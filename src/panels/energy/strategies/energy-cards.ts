@@ -102,6 +102,14 @@ export const hasGasRateSource = (prefs: EnergyPreferences): boolean =>
     (source) => source.type === "gas" && !!source.stat_rate
   );
 
+export const hasHeatPowerSource = (prefs: EnergyPreferences): boolean =>
+  prefs.energy_sources.some(
+    (source) => source.type === "heat" && !!source.stat_rate
+  );
+
+export const hasHeatPowerDevices = (prefs: EnergyPreferences): boolean =>
+  prefs.device_consumption_heat.some((device) => device.stat_rate);
+
 /** Whether the Now view has any live power or flow-rate content to show. */
 export const hasNowViewContent = (prefs: EnergyPreferences): boolean =>
   hasPowerSources(prefs) ||
@@ -109,7 +117,9 @@ export const hasNowViewContent = (prefs: EnergyPreferences): boolean =>
   hasWaterRateSource(prefs) ||
   hasWaterRateDevices(prefs) ||
   hasGasRateSource(prefs) ||
-  hasGasRateDevices(prefs);
+  hasGasRateDevices(prefs) ||
+  hasHeatPowerSource(prefs) ||
+  hasHeatPowerDevices(prefs);
 
 // --- Card catalog ----------------------------------------------------------
 
@@ -376,6 +386,12 @@ export const ENERGY_CARD_CATALOG: readonly EnergyCardCatalogEntry[] = [
     "gas-flow-sankey",
     "ui.panel.energy.cards.gas_flow_sankey_title",
     (p) => hasGasRateDevices(p)
+  ),
+  entry(
+    "now",
+    "heat-power-sankey",
+    "ui.panel.energy.cards.heat_power_sankey_title",
+    (p) => hasHeatPowerDevices(p)
   ),
 ];
 

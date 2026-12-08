@@ -997,6 +997,42 @@ test.describe("Config panel", () => {
 });
 
 test.describe("Heat energy", () => {
+  test("updates heat power in Now when the source state changes", async ({
+    page,
+  }) => {
+    const errors = trackPageErrors(page);
+    await goToPanel(page, "/?scenario=energy-heat-now#/energy/now");
+    const badge = page.locator("hui-heat-total-badge");
+    await expect(badge).toContainText(/3.5\s*kW/, { timeout: PANEL_TIMEOUT });
+    await page.evaluate(() => {
+      window.__mockHass!.addEntities({
+        entity_id: "sensor.district_heat_power",
+        state: "6000",
+        attributes: {
+          device_class: "power",
+          state_class: "measurement",
+          unit_of_measurement: "W",
+          friendly_name: "District heating power",
+        },
+      });
+    });
+    await expect(badge).toContainText(/6\s*kW/);
+    await page.evaluate(() => {
+      window.__mockHass!.addEntities({
+        entity_id: "sensor.district_heat_power",
+        state: "unavailable",
+        attributes: {
+          device_class: "power",
+          state_class: "measurement",
+          unit_of_measurement: "W",
+          friendly_name: "District heating power",
+        },
+      });
+    });
+    await expect(badge).toContainText(/0\s*W/);
+    expectNoPageErrors(errors);
+  });
+
   test("compares heat consumption and costs with the previous period", async ({
     page,
   }) => {

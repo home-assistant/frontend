@@ -229,6 +229,10 @@ export interface GasFlowSankeyCardConfig extends EnergyCardSankeyConfig {
   type: "gas-flow-sankey";
 }
 
+export interface HeatPowerSankeyCardConfig extends EnergyCardSankeyConfig {
+  type: "heat-power-sankey";
+}
+
 export interface HeatSankeyCardConfig extends EnergyCardSankeyConfig {
   type: "heat-sankey";
 }
@@ -350,7 +354,8 @@ export type SankeyCardConfig =
   | WaterFlowSankeyCardConfig
   | GasSankeyCardConfig
   | GasFlowSankeyCardConfig
-  | HeatSankeyCardConfig;
+  | HeatSankeyCardConfig
+  | HeatPowerSankeyCardConfig;
 
 export interface EntityFilterCardConfig extends LovelaceCardConfig {
   type: "entity-filter";

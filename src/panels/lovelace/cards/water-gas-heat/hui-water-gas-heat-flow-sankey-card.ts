@@ -13,10 +13,12 @@ import {
   registriesContext,
   statesContext,
 } from "../../../../data/context";
-import type { EnergyData, WaterGasResource } from "../../../../data/energy";
+import type { EnergyData, DeviceResource } from "../../../../data/energy";
 import {
   computeEnergyDeviceLabels,
   formatFlowRateShort,
+  formatPowerShort,
+  getPowerFromState,
   getFlowRateFromState,
   getFlowRateInUnit,
   getFlowRateUnit,
@@ -34,6 +36,7 @@ import type { LovelaceCard, LovelaceGridOptions } from "../../types";
 import type {
   EnergyCardSankeyConfig,
   GasFlowSankeyCardConfig,
+  HeatPowerSankeyCardConfig,
   WaterFlowSankeyCardConfig,
 } from "../types";
 import "../../../../components/chart/ha-sankey-chart";
@@ -55,11 +58,11 @@ const DEFAULT_CONFIG = {
   group_by_area: true,
 };
 
-abstract class HuiWaterGasFlowSankeyCard
+abstract class HuiWaterGasHeatFlowSankeyCard
   extends MobileAwareMixin(LitElement)
   implements LovelaceCard
 {
-  protected abstract readonly resource: WaterGasResource;
+  protected abstract readonly resource: DeviceResource;
 
   public static async getConfigElement() {
     await import("../../editor/config-elements/hui-energy-sankey-card-editor");
@@ -75,7 +78,7 @@ abstract class HuiWaterGasFlowSankeyCard
   @state()
   @consume({ context: statesContext, subscribe: true })
   @transform<HassEntityStates, HassEntityStates>({
-    transformer: function (this: HuiWaterGasFlowSankeyCard, states) {
+    transformer: function (this: HuiWaterGasHeatFlowSankeyCard, states) {
       const tracked: HassEntityStates = {};
       const prefs = this._data?.prefs;
       if (states && prefs) {
@@ -154,6 +157,7 @@ abstract class HuiWaterGasFlowSankeyCard
   }
 
   private _getRateUnit(): string | undefined {
+    if (this.resource === "heat") return "W";
     return this.resource === "water" || !this._data
       ? undefined
       : getFlowRateUnit(this.resource, this._data.prefs, this._states);
@@ -183,7 +187,9 @@ abstract class HuiWaterGasFlowSankeyCard
       (source) =>
         source.type === resource &&
         source.stat_rate &&
-        getFlowRateFromState(this._states[source.stat_rate]) !== undefined
+        (this.resource === "heat"
+          ? getPowerFromState(this._states[source.stat_rate])
+          : getFlowRateFromState(this._states[source.stat_rate])) !== undefined
     );
 
     // Devices whose parent has no flow move up to the nearest ancestor with flow
@@ -388,6 +394,9 @@ abstract class HuiWaterGasFlowSankeyCard
   }
 
   private _valueFormatter = (value: number) => {
+    if (this.resource === "heat") {
+      return formatPowerShort(this._i18n.locale, value);
+    }
     const rateUnit = this._getRateUnit();
     return rateUnit
       ? formatNumberWithUnit(
@@ -409,6 +418,7 @@ abstract class HuiWaterGasFlowSankeyCard
 
   private _getCurrentFlowRate(entityId: string, rateUnit?: string): number {
     const stateObj = this._states[entityId];
+    if (this.resource === "heat") return getPowerFromState(stateObj) ?? 0;
     return (
       (rateUnit
         ? getFlowRateInUnit(stateObj, rateUnit)
@@ -444,7 +454,7 @@ abstract class HuiWaterGasFlowSankeyCard
 }
 
 @customElement("hui-water-flow-sankey-card")
-class HuiWaterFlowSankeyCard extends HuiWaterGasFlowSankeyCard {
+class HuiWaterFlowSankeyCard extends HuiWaterGasHeatFlowSankeyCard {
   protected readonly resource = "water";
 
   public static getStubConfig(): WaterFlowSankeyCardConfig {
@@ -453,7 +463,7 @@ class HuiWaterFlowSankeyCard extends HuiWaterGasFlowSankeyCard {
 }
 
 @customElement("hui-gas-flow-sankey-card")
-class HuiGasFlowSankeyCard extends HuiWaterGasFlowSankeyCard {
+class HuiGasFlowSankeyCard extends HuiWaterGasHeatFlowSankeyCard {
   protected readonly resource = "gas";
 
   public static getStubConfig(): GasFlowSankeyCardConfig {
@@ -461,9 +471,19 @@ class HuiGasFlowSankeyCard extends HuiWaterGasFlowSankeyCard {
   }
 }
 
+@customElement("hui-heat-power-sankey-card")
+class HuiHeatPowerSankeyCard extends HuiWaterGasHeatFlowSankeyCard {
+  protected readonly resource = "heat";
+
+  public static getStubConfig(): HeatPowerSankeyCardConfig {
+    return { type: "heat-power-sankey", layout: "auto", ...DEFAULT_CONFIG };
+  }
+}
+
 declare global {
   interface HTMLElementTagNameMap {
     "hui-water-flow-sankey-card": HuiWaterFlowSankeyCard;
     "hui-gas-flow-sankey-card": HuiGasFlowSankeyCard;
+    "hui-heat-power-sankey-card": HuiHeatPowerSankeyCard;
   }
 }

@@ -14,6 +14,7 @@ const LAZY_LOAD_TYPES = {
   shortcut: () => import("../badges/hui-shortcut-badge"),
   "state-label": () => import("../badges/hui-state-label-badge"),
   "power-total": () => import("../badges/energy/hui-power-total-badge"),
+  "heat-total": () => import("../badges/energy/hui-heat-total-badge"),
   "gas-total": () => import("../badges/energy/hui-gas-total-badge"),
   "water-total": () => import("../badges/energy/hui-water-total-badge"),
 };

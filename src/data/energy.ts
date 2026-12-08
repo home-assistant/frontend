@@ -865,12 +865,11 @@ export const getReferencedStatisticIdsPower = (
   const statIDs: (string | undefined)[] = [];
 
   for (const source of prefs.energy_sources) {
-    // No card consumes heat power statistics yet.
-    if (source.type === "heat") {
-      continue;
-    }
-
-    if (source.type === "gas" || source.type === "water") {
+    if (
+      source.type === "gas" ||
+      source.type === "water" ||
+      source.type === "heat"
+    ) {
       if (source.stat_rate) {
         statIDs.push(source.stat_rate);
       }
@@ -897,6 +896,7 @@ export const getReferencedStatisticIdsPower = (
   statIDs.push(...prefs.device_consumption.map((d) => d.stat_rate));
   statIDs.push(...prefs.device_consumption_water.map((d) => d.stat_rate));
   statIDs.push(...prefs.device_consumption_gas.map((d) => d.stat_rate));
+  statIDs.push(...prefs.device_consumption_heat.map((d) => d.stat_rate));
 
   return statIDs.filter(Boolean) as string[];
 };
@@ -2762,6 +2762,17 @@ export const getPowerFromState = (
     stateObj.attributes.unit_of_measurement
   );
 };
+
+export const computeTotalHeatPower = (
+  prefs: EnergyPreferences,
+  states: HomeAssistant["states"]
+): number =>
+  prefs.energy_sources.reduce((total, source) => {
+    if (source.type !== "heat" || !source.stat_rate) return total;
+    return (
+      total + Math.max(0, getPowerFromState(states[source.stat_rate]) ?? 0)
+    );
+  }, 0);
 
 /**
  * Format power value in watts (W) to a short string with the appropriate unit

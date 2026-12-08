@@ -14,6 +14,7 @@ import {
 import {
   calculateGridNetCost,
   computeConsumptionSingle,
+  computeTotalHeatPower,
   computeEnergyLabel,
   computeEnergyDeviceLabels,
   formatConsumptionShort,
@@ -3048,9 +3049,15 @@ describe("getReferencedStatisticIds fixed costs", () => {
 });
 
 describe("heat statistics", () => {
-  it("does not request unused heat power statistics alongside displayed rates", () => {
+  it("requests heat source and device power statistics alongside displayed rates", () => {
     const prefs: EnergyPreferences = {
       ...EMPTY_PREFERENCES,
+      device_consumption_heat: [
+        {
+          stat_consumption: "sensor.radiator",
+          stat_rate: "sensor.radiator_power",
+        },
+      ],
       energy_sources: [
         {
           type: "heat",
@@ -3083,16 +3090,105 @@ describe("heat statistics", () => {
     };
 
     assert.deepEqual(getReferencedStatisticIdsPower(prefs), [
+      "sensor.heat_power",
       "sensor.gas_flow",
       "sensor.water_flow",
       "sensor.solar_power",
+      "sensor.radiator_power",
     ]);
     assert.deepEqual(
       getReferencedStatisticIdsPower({
         ...prefs,
         energy_sources: [prefs.energy_sources[0]],
       }),
-      []
+      ["sensor.heat_power", "sensor.radiator_power"]
+    );
+  });
+
+  it.each([
+    ["2500", "W", 2500],
+    ["2.5", "kW", 2500],
+    ["0.0025", "MW", 2500],
+    ["0", "W", 0],
+    ["-1", "kW", 0],
+    ["unavailable", "W", 0],
+    ["unknown", "W", 0],
+  ])("normalizes heat source %s %s to watts", (state, unit, expected) => {
+    const prefs: EnergyPreferences = {
+      ...EMPTY_PREFERENCES,
+      energy_sources: [
+        {
+          type: "heat",
+          stat_energy_from: "sensor.heat",
+          stat_rate: "sensor.heat_power",
+        },
+      ],
+    };
+    assert.strictEqual(
+      computeTotalHeatPower(prefs, {
+        "sensor.heat_power": createMockEntityState("sensor.heat_power", state, {
+          unit_of_measurement: unit,
+        }),
+      }),
+      expected
+    );
+  });
+
+  it("sums mixed-unit heat sources without counting devices or electricity twice", () => {
+    const prefs: EnergyPreferences = {
+      ...EMPTY_PREFERENCES,
+      energy_sources: [
+        {
+          type: "heat",
+          stat_energy_from: "sensor.heat",
+          stat_rate: "sensor.heat_power",
+        },
+        {
+          type: "heat",
+          stat_energy_from: "sensor.heat_2",
+          stat_rate: "sensor.heat_power_2",
+        },
+        {
+          type: "heat",
+          stat_energy_from: "sensor.missing",
+          stat_rate: "sensor.missing_power",
+        },
+        { type: "heat", stat_energy_from: "sensor.no_power" },
+        {
+          type: "home",
+          stat_energy_to: "sensor.electricity",
+          stat_rate: "sensor.electricity_power",
+        },
+      ],
+      device_consumption_heat: [
+        {
+          stat_consumption: "sensor.radiator",
+          stat_rate: "sensor.radiator_power",
+        },
+      ],
+    };
+    assert.strictEqual(
+      computeTotalHeatPower(prefs, {
+        "sensor.heat_power": createMockEntityState("sensor.heat_power", "2.5", {
+          unit_of_measurement: "kW",
+        }),
+        "sensor.heat_power_2": createMockEntityState(
+          "sensor.heat_power_2",
+          "500",
+          { unit_of_measurement: "W" }
+        ),
+        "sensor.electricity_power": createMockEntityState(
+          "sensor.electricity_power",
+          "1000",
+          { unit_of_measurement: "W" }
+        ),
+        "sensor.radiator_power": createMockEntityState(
+          "sensor.radiator_power",
+          "2000",
+          { unit_of_measurement: "W" }
+        ),
+      }),
+      3000
     );
   });
 
