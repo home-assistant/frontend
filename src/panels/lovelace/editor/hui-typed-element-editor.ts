@@ -17,7 +17,9 @@ export abstract class HuiTypedElementEditor<
       this.unloadConfigElement();
 
       if (!this.configElementType) {
-        throw new Error(this._localize("ui.errors.config.no_type_provided"));
+        throw new Error(
+          this.hass.localize("ui.errors.config.no_type_provided")
+        );
       }
 
       this._configElementType = this.configElementType;
