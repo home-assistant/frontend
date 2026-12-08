@@ -59,7 +59,7 @@
     "@formatjs/intl-durationformat": "0.13.3",
     "@formatjs/intl-getcanonicallocales": "3.4.2",
     "@formatjs/intl-listformat": "9.1.3",
-    "@formatjs/intl-locale": "5.5.2",
+    "@formatjs/intl-locale": "5.5.3",
     "@formatjs/intl-numberformat": "10.2.1",
     "@formatjs/intl-pluralrules": "7.2.1",
     "@formatjs/intl-relativetimeformat": "13.0.6",
