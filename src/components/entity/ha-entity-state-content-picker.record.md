@@ -8,7 +8,7 @@ related:
   - src/components/ha-generic-picker.record.md
   - src/components/chips/ha-input-chip.record.md
   - src/components/chips/ha-chip-set.record.md
-  - src/components/chips/ha-assist-chip.record.md
+  - src/components/ha-button.record.md
 lifecycle: built
 status:
   requirements: stub
@@ -42,7 +42,7 @@ Built on `LitElement`. Picks an ordered list of things to show for an entity's s
 
 1. **label**: optional text above the field.
 2. **field**: an `ha-generic-picker` whose field shows the picked items as input chips.
-3. **add chip**: an assist chip at the end that opens the list.
+3. **add button**: `[open]` a small filled button at the end that opens the list, the same as in the entity name picker.
 4. **helper**: optional helper text below.
 
 ### Statements
@@ -59,7 +59,7 @@ Built on `LitElement`. Picks an ordered list of things to show for an entity's s
 
 **States** `[review]`
 
-- `state.1` Disabled: the add chip is hidden and chips can't be moved.
+- `state.1` Disabled: the add button is hidden and chips can't be moved.
 - `state.2` Items with no known label are struck through. This includes custom attributes the entity doesn't have.
 
 **Behaviour** `[review]`
@@ -94,7 +94,7 @@ Built on `LitElement`. Picks an ordered list of things to show for an entity's s
 
 `[review]`
 
-- A `LitElement` that renders `ha-generic-picker`, `ha-chip-set`, `ha-input-chip`, `ha-assist-chip` and `ha-sortable`.
+- A `LitElement` that renders `ha-generic-picker`, `ha-chip-set`, `ha-input-chip`, `ha-button` and `ha-sortable`.
 - Mismatch: the field's underline sets `transform` to a list of transitions. It should be `transition`, so the underline doesn't animate.
 - Mismatch: the disabled underline is styled with `:host([disabled])`, but `disabled` isn't reflected, so that style only applies when the attribute is set by hand.
 

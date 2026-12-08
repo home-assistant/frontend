@@ -22,9 +22,9 @@ import {
   STATE_DISPLAY_SPECIAL_CONTENT_DOMAINS,
 } from "../../state-display/state-display";
 import type { HomeAssistantFormatters, ValueChangedEvent } from "../../types";
-import "../chips/ha-assist-chip";
 import "../chips/ha-chip-set";
 import "../chips/ha-input-chip";
+import "../ha-button";
 import "../ha-combo-box-item";
 import "../ha-generic-picker";
 import type { HaGenericPicker } from "../ha-generic-picker";
@@ -328,16 +328,20 @@ export class HaStateContentPicker extends LitElement {
                 this.disabled
                   ? nothing
                   : html`
-                      <ha-assist-chip
+                      <ha-button
+                        class="add"
+                        size="s"
+                        appearance="filled"
                         @click=${this._addItem}
-                        .disabled=${this.disabled}
-                        label=${this._localize(
+                      >
+                        <ha-svg-icon
+                          slot="start"
+                          .path=${mdiPlus}
+                        ></ha-svg-icon>
+                        ${this._localize(
                           "ui.components.entity.entity-state-content-picker.add"
                         )}
-                        class="add"
-                      >
-                        <ha-svg-icon slot="icon" .path=${mdiPlus}></ha-svg-icon>
-                      </ha-assist-chip>
+                      </ha-button>
                     `
               }
             </ha-chip-set>
@@ -562,7 +566,7 @@ export class HaStateContentPicker extends LitElement {
     }
 
     ha-chip-set {
-      padding: var(--ha-space-2) var(--ha-space-2);
+      padding: var(--ha-space-3);
     }
 
     .invalid {
