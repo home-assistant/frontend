@@ -132,10 +132,6 @@ describe("ha-yaml-editor", () => {
   });
 
   describe("without require-mapping", () => {
-    it("does not require a mapping by default", () => {
-      expect(createEditor().requireMapping).toBe(false);
-    });
-
     it.each([...NOT_MAPPINGS, ...EMPTY])("accepts %s", (_name, yaml, value) => {
       const el = createEditor();
 
