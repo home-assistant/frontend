@@ -1725,6 +1725,7 @@
         "syntax_error": "YAML syntax error",
         "error": "Error in parsing YAML: {reason}",
         "error_location": "line: {line}, column: {column}",
+        "error_not_mapping": "The YAML must be a mapping of keys and values",
         "reasons": {
           "duplicated_mapping_key": "Duplicated mapping key",
           "bad_mapping_indentation": "Bad indentation of a mapping entry",
