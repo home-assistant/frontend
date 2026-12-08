@@ -71,7 +71,7 @@ export class HUIViewBackground extends LitElement {
     } else {
       try {
         resolvedUrl = (
-          await resolveMediaSourceWithCache(this.hass, backgroundImage)
+          await resolveMediaSourceWithCache(this.hass.callWS, backgroundImage)
         ).url;
       } catch {
         resolvedUrl = undefined;
