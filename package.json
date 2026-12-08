@@ -81,7 +81,7 @@
     "@tsparticles/preset-links": "4.5.4",
     "@versatiles/style": "9.1.3",
     "@vibrant/color": "4.0.4",
-    "@vvo/tzdb": "6.209.0",
+    "@vvo/tzdb": "6.210.0",
     "@webcomponents/scoped-custom-element-registry": "0.0.11",
     "barcode-detector": "3.2.5",
     "cally": "0.10.1",
