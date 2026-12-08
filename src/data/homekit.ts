@@ -46,6 +46,8 @@ export interface HomeKitBridge extends HomeKitEntryStatus {
   capacity: number;
   no_longer_matching: string[];
   waiting: string[];
+  /** Entities the bridge should share but failed to add */
+  not_added: string[];
 }
 
 export interface HomeKitAccessory extends HomeKitEntryStatus {
@@ -71,7 +73,7 @@ export interface HomeKitEntityInfo {
   entry_id: string | null;
   /** Every bridge that shares it; bridges from before Apple Home can overlap */
   entry_ids: string[];
-  kind: "bridge" | "accessory" | "waiting";
+  kind: "bridge" | "accessory" | "waiting" | "not_added";
   type: string | null;
   show_as: string | null;
 }

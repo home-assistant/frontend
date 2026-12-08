@@ -397,7 +397,7 @@ export class EntityVoiceSettings extends SubscribeMixin(LitElement) {
     const shared = info !== null && info.kind !== "waiting";
     const link =
       shared && info.entry_id
-        ? `/config/apple-home/${info.kind}/${info.entry_id}`
+        ? `/config/apple-home/${info.kind === "accessory" ? "accessory" : "bridge"}/${info.entry_id}`
         : "/config/apple-home";
     return html`
       <ha-row-item wrap-headline wrap-supporting-text>

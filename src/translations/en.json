@@ -2535,7 +2535,8 @@
           "bridge": "On a bridge. Open bridge page",
           "bridge_show_as": "On a bridge, shown differently. Change in Apple Home",
           "accessory": "Accessory. Options on the accessory page",
-          "waiting": "Waiting for room on a bridge. Open Apple Home"
+          "waiting": "Waiting for room on a bridge. Open Apple Home",
+          "not_added": "The bridge could not add it. Check the logs"
         }
       },
       "restart": {
@@ -10693,7 +10694,8 @@
             "position": "Bridge {index} of {count} · Port {port}",
             "no_longer_matching": "{count} paired {count, plural,\n  one {entity no longer matches}\n  other {entities no longer match}\n} what this bridge shares",
             "open_repairs": "Open repairs",
-            "full": "This bridge is full. {count} more {count, plural,\n  one {entity matches}\n  other {entities match}\n} what it shares. Add a bridge or share less."
+            "full": "This bridge is full. {count} more {count, plural,\n  one {entity matches}\n  other {entities match}\n} what it shares. Add a bridge or share less.",
+            "not_added": "The bridge could not add {names}, so Apple Home does not have {count, plural,\n  one {it}\n  other {them}\n}. Check the logs."
           },
           "accessory": {
             "kind_camera": "Camera",

@@ -128,6 +128,21 @@ class HaAppleHomeBridge extends LitElement {
                   </ha-alert>`
                 : nothing
             }
+            ${
+              bridge.not_added.length
+                ? html`<ha-alert alert-type="error">
+                    ${localize("ui.panel.config.apple_home.bridge.not_added", {
+                      count: bridge.not_added.length,
+                      names: formatListWithAnds(
+                        this.hass.locale,
+                        bridge.not_added.map((entityId) =>
+                          entityName(this.hass, entityId)
+                        )
+                      ),
+                    })}
+                  </ha-alert>`
+                : nothing
+            }
           </ha-card>
 
           <ha-apple-home-shared-card

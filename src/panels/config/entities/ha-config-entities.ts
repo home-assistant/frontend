@@ -340,7 +340,9 @@ export class HaConfigEntities extends LitElement {
     this._unsubHomeKit = subscribeHomeKit(this.hass.connection, (data) => {
       this._homekitShared = new Set(
         Object.entries(data.entities)
-          .filter(([, info]) => info.kind !== "waiting")
+          .filter(
+            ([, info]) => info.kind !== "waiting" && info.kind !== "not_added"
+          )
           .map(([entityId]) => entityId)
       );
     });
