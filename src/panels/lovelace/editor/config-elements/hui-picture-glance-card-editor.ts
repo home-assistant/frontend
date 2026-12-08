@@ -262,7 +262,6 @@ export class HuiPictureGlanceCardEditor
       ></ha-form>
       <div class="card-config">
         <hui-entity-editor
-          .hass=${this.hass}
           can-edit
           .entities=${this._configEntities}
           @entities-changed=${this._changed}
