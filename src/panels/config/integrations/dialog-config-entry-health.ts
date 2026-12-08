@@ -5,14 +5,17 @@ import {
   mdiAlert,
 } from "@mdi/js";
 import type { ContextType } from "@lit/context";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { isComponentLoaded } from "../../../common/config/is_component_loaded";
+import { formatDateTime } from "../../../common/datetime/format_date_time";
 import { consume } from "../../../common/decorators/consume";
 import { consumeEntityStates } from "../../../common/decorators/consume-context-entry";
 import { transform } from "../../../common/decorators/transform";
+import { sanitizeHttpUrl } from "../../../common/url/sanitize-http-url";
 import "../../../components/ha-alert";
 import "../../../components/ha-button";
 import "../../../components/ha-dialog";
@@ -25,6 +28,7 @@ import type { ConfigEntry } from "../../../data/config_entries";
 import { fetchConfigFlowInProgress } from "../../../data/config_flow";
 import {
   apiContext,
+  configContext,
   configEntriesContext,
   connectionContext,
   internationalizationContext,
@@ -44,9 +48,14 @@ import type { RepairsIssue } from "../../../data/repairs";
 import { fetchRepairsIssues } from "../../../data/repairs";
 import type { LoggedError } from "../../../data/system_log";
 import { fetchSystemLog } from "../../../data/system_log";
+import type {
+  SystemCheckValue,
+  SystemHealthInfo,
+} from "../../../data/system_health";
+import { subscribeSystemHealthInfo } from "../../../data/system_health";
 import { DialogMixin } from "../../../dialogs/dialog-mixin";
 import { haStyleDialog } from "../../../resources/styles";
-import { renderConfigEntryError } from "./ha-config-integration-page";
+import { renderConfigEntryError } from "./render-config-entry-error";
 import type { ConfigEntryHealthDialogParams } from "./show-dialog-config-entry-health";
 
 const STATUS_ICONS: Record<HealthStatus, string> = {
@@ -79,13 +88,18 @@ class DialogConfigEntryHealth extends DialogMixin<ConfigEntryHealthDialogParams>
   @consume({ context: apiContext, subscribe: true })
   private _api!: ContextType<typeof apiContext>;
 
+  // State, so dates follow a change of the time zone.
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _config!: ContextType<typeof configContext>;
+
   // Read by the @consumeEntityStates decorator below.
   @state() protected _entityIds: string[] = [];
 
   // Only this entry's entities, so availability stays live while open.
   @state()
   @consumeEntityStates({ entityIdPath: ["_entityIds"] })
-  private _states: HassEntities = {};
+  private _states: HassEntityStates = {};
 
   // params.entry is a snapshot; updates replace the entry object.
   @state()
@@ -103,12 +117,17 @@ class DialogConfigEntryHealth extends DialogMixin<ConfigEntryHealthDialogParams>
 
   @state() private _error?: string;
 
+  // The checks the integration reports to system health, if it has any.
+  @state() private _systemHealth?: Record<string, SystemCheckValue>;
+
+  private _systemHealthUnsub?: Promise<() => Promise<void>>;
+
   private _computeHealth = memoizeOne(
     (
       entry: ConfigEntry,
       entities: ConfigEntryHealthDialogParams["entities"],
       loggers: string[] | undefined,
-      states: HassEntities,
+      states: HassEntityStates,
       data: HealthData
     ) =>
       computeConfigEntryHealth(
@@ -127,6 +146,32 @@ class DialogConfigEntryHealth extends DialogMixin<ConfigEntryHealthDialogParams>
     super.connectedCallback();
     this._entityIds = this.params!.entities.map((entity) => entity.entity_id);
     this._load();
+    this._subscribeSystemHealth();
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this._systemHealthUnsub?.then((unsub) => unsub());
+    this._systemHealthUnsub = undefined;
+  }
+
+  private _subscribeSystemHealth(): void {
+    if (!isComponentLoaded(this._config.config, "system_health")) {
+      return;
+    }
+    const domain = this.params!.entry.domain;
+    // The whole category, like the System information dialog, so the labels
+    // are loaded again when the language changes.
+    this._i18n.loadBackendTranslation("system_health");
+    this._systemHealthUnsub = subscribeSystemHealthInfo(
+      this._connection,
+      (info: SystemHealthInfo | undefined) => {
+        // Undefined marks the end of the updates, keep what was received.
+        if (info) {
+          this._systemHealth = info[domain]?.info;
+        }
+      }
+    );
   }
 
   private async _load(): Promise<void> {
@@ -301,6 +346,7 @@ class DialogConfigEntryHealth extends DialogMixin<ConfigEntryHealthDialogParams>
               </a>`
             : nothing
         )}
+        ${this._renderSystemHealth(integration)}
         ${
           health.setupSeconds !== undefined
             ? this._row(
@@ -318,6 +364,66 @@ class DialogConfigEntryHealth extends DialogMixin<ConfigEntryHealthDialogParams>
         }
       </ha-list-base>
     `;
+  }
+
+  private _renderSystemHealth(integration: string) {
+    const checks = this._systemHealth;
+    if (!checks || !Object.keys(checks).length) {
+      return nothing;
+    }
+    const domain = this._currentEntry.domain;
+    const failed = Object.values(checks).some(
+      (value) =>
+        value !== null && typeof value === "object" && value.type === "failed"
+    );
+    return this._row(
+      failed ? "warning" : "info",
+      this._i18n.localize(
+        "ui.panel.config.integrations.config_entry.health.system_health",
+        { integration }
+      ),
+      html`<dl class="system-health">
+        ${Object.entries(checks).map(
+          ([key, value]) => html`
+            <dt>
+              ${
+                this._i18n.localize(
+                  `component.${domain}.system_health.info.${key}`
+                ) || key
+              }
+            </dt>
+            <dd>${this._renderSystemHealthValue(value)}</dd>
+          `
+        )}
+      </dl>`
+    );
+  }
+
+  private _renderSystemHealthValue(value: SystemCheckValue) {
+    if (value === null || typeof value !== "object") {
+      return String(value);
+    }
+    if (value.type === "pending") {
+      return html`<ha-spinner size="tiny"></ha-spinner>`;
+    }
+    if (value.type === "date") {
+      return formatDateTime(
+        new Date(value.value),
+        this._i18n.locale,
+        this._config.config
+      );
+    }
+    const moreInfoUrl = sanitizeHttpUrl(value.more_info);
+    return html`<span class="error">${value.error}</span>${
+        moreInfoUrl
+          ? html` –
+              <a href=${moreInfoUrl} target="_blank" rel="noreferrer noopener">
+                ${this._i18n.localize(
+                  "ui.panel.config.info.system_health.more_info"
+                )}
+              </a>`
+          : nothing
+      }`;
   }
 
   private _row(
@@ -344,7 +450,8 @@ class DialogConfigEntryHealth extends DialogMixin<ConfigEntryHealthDialogParams>
     return [
       haStyleDialog,
       css`
-        ha-spinner {
+        /* Only the spinner shown while the dialog loads. */
+        ha-dialog > ha-spinner {
           display: block;
           margin: var(--ha-space-6) auto;
         }
@@ -380,6 +487,21 @@ class DialogConfigEntryHealth extends DialogMixin<ConfigEntryHealthDialogParams>
         }
         ha-svg-icon.info {
           color: var(--secondary-text-color);
+        }
+        .system-health {
+          display: grid;
+          /* Labels take at most half the row, so long ones wrap on phones. */
+          grid-template-columns: fit-content(50%) minmax(0, 1fr);
+          gap: var(--ha-space-1) var(--ha-space-4);
+          margin: 0;
+        }
+        .system-health dt,
+        .system-health dd {
+          margin: 0;
+          overflow-wrap: anywhere;
+        }
+        .system-health .error {
+          color: var(--error-color);
         }
       `,
     ];

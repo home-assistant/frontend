@@ -1,15 +1,15 @@
 import {
   mdiCast,
   mdiClockOutline,
-  mdiCloud,
+  mdiLinkVariant,
   mdiPuzzle,
   mdiRobot,
   mdiScriptText,
   mdiStateMachine,
 } from "@mdi/js";
+import type { HassConfig } from "home-assistant-js-websocket";
 import { html } from "lit";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
-import { computeRTL } from "../../common/util/compute_rtl";
 import "../../components/entity/state-badge";
 import "../../components/ha-domain-icon";
 import "../../components/ha-state-icon";
@@ -18,13 +18,14 @@ import "../../components/user/ha-user-badge";
 import { mdiHomeAssistant } from "../../resources/home-assistant-logo-svg";
 import type { LogbookEntry } from "../../data/logbook";
 import type { User } from "../../data/user";
-import type { HomeAssistant } from "../../types";
 import { brandsUrl } from "../../util/brands-url";
 import type { LogbookCause, LogbookGlyph } from "./logbook-entry-model";
 
 // Names are the fixed system user names set by core (cloud/cast integrations).
+// Core only renames the old "Home Assistant Cloud" user when Link first uses it.
 const SYSTEM_USER_ICONS: Record<string, string> = {
-  "Home Assistant Cloud": mdiCloud,
+  "Home Assistant Link": mdiLinkVariant,
+  "Home Assistant Cloud": mdiLinkVariant,
   "Home Assistant Cast": mdiCast,
 };
 
@@ -88,7 +89,9 @@ export const renderLogbookCauseIcon = (cause: LogbookCause) => {
 };
 
 const brandImage = (
-  hass: HomeAssistant,
+  config: HassConfig,
+  hassUrl: string,
+  darkMode: boolean | undefined,
   entry: LogbookEntry,
   domain?: string
 ): string | undefined => {
@@ -96,25 +99,19 @@ const brandImage = (
     !domain ||
     entry.icon ||
     entry.state ||
-    !isComponentLoaded(hass.config, domain)
+    !isComponentLoaded(config, domain)
   ) {
     return undefined;
   }
-  return brandsUrl(
-    {
-      domain,
-      type: "icon",
-      darkOptimized: hass.themes?.darkMode,
-    },
-    hass.auth.data.hassUrl
-  );
+  return brandsUrl({ domain, type: "icon", darkOptimized: darkMode }, hassUrl);
 };
 
-export const transitionArrow = (hass: HomeAssistant) =>
-  computeRTL(hass.language, hass.translationMetadata.translations) ? "←" : "→";
+export const transitionArrow = (isRTL: boolean) => (isRTL ? "←" : "→");
 
 export const renderLogbookGlyph = (
-  hass: HomeAssistant,
+  config: HassConfig,
+  hassUrl: string,
+  darkMode: boolean | undefined,
   entry: LogbookEntry,
   glyph: LogbookGlyph
 ) => {
@@ -131,7 +128,7 @@ export const renderLogbookGlyph = (
   }
   return html`<state-badge
     .overrideIcon=${glyph.icon}
-    .overrideImage=${brandImage(hass, entry, glyph.domain)}
+    .overrideImage=${brandImage(config, hassUrl, darkMode, entry, glyph.domain)}
     .stateColor=${false}
   ></state-badge>`;
 };

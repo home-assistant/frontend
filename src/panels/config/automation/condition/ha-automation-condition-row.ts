@@ -12,7 +12,7 @@ import {
   mdiPlayCircleOutline,
   mdiPlaylistEdit,
   mdiPlusCircleMultipleOutline,
-  mdiRenameBox,
+  mdiRename,
   mdiStopCircleOutline,
   mdiSwapHorizontal,
 } from "@mdi/js";
@@ -97,6 +97,7 @@ import "./types/ha-automation-condition-zone";
 import { renderCtrlOrCmd } from "../../../../common/keyboard/ctrl-or-cmd";
 import { scrollRowIntoView } from "../scroll-row-into-view";
 import { AutomationPathController } from "../automation-path";
+import { renderRowErrorIcon } from "../automation-error-templates";
 
 export interface ConditionElement extends LitElement {
   condition: Condition;
@@ -176,6 +177,10 @@ export default class HaAutomationConditionRow extends LitElement {
 
   get selected() {
     return this._selected;
+  }
+
+  get collapsed() {
+    return this._collapsed;
   }
 
   private _renderOverflowLabel(label: string, shortcut?: TemplateResult) {
@@ -262,6 +267,12 @@ export default class HaAutomationConditionRow extends LitElement {
         )}
       </ha-automation-row-event-chip>
 
+      ${renderRowErrorIcon(
+        this.hass.localize,
+        this.pathController.errors,
+        this.pathController.path,
+        this.hass.localize("ui.panel.config.automation.editor.errors.label")
+      )}
       <slot name="icons" slot="icons"></slot>
 
       <ha-dropdown
@@ -302,7 +313,7 @@ export default class HaAutomationConditionRow extends LitElement {
             : nothing
         }
         <ha-dropdown-item value="rename" .disabled=${this.disabled}>
-          <ha-svg-icon slot="icon" .path=${mdiRenameBox}></ha-svg-icon>
+          <ha-svg-icon slot="icon" .path=${mdiRename}></ha-svg-icon>
           ${this._renderOverflowLabel(
             this.hass.localize(
               "ui.panel.config.automation.editor.conditions.rename"
@@ -529,6 +540,7 @@ export default class HaAutomationConditionRow extends LitElement {
                   this.condition.condition
                 )}
                 .sortSelected=${this.sortSelected}
+                .error=${this.pathController.errors.length > 0}
                 .dim=${this._testing}
                 @click=${this._toggleSidebar}
                 @toggle-collapsed=${this._toggleCollapse}
@@ -605,7 +617,7 @@ export default class HaAutomationConditionRow extends LitElement {
       this.optionsInSidebar &&
       this.condition !== this._sidebarCondition
     ) {
-      this.openSidebar();
+      this._refreshSidebar();
     }
   }
 
@@ -786,6 +798,7 @@ export default class HaAutomationConditionRow extends LitElement {
       inputLabel: this.hass.localize(
         "ui.panel.config.automation.editor.conditions.alias"
       ),
+      inputWithClear: true,
       inputType: "string",
       placeholder: capitalizeFirstLetter(
         describeCondition(this.condition, this.hass, this._entityReg, {
@@ -976,10 +989,11 @@ export default class HaAutomationConditionRow extends LitElement {
     }
   }
 
-  public openSidebar(condition?: Condition): void {
-    const sidebarCondition = condition || this.condition;
-    this._sidebarCondition = sidebarCondition;
-    fireEvent(this, "open-sidebar", {
+  private _buildSidebarConfig(
+    sidebarCondition: Condition
+  ): ConditionSidebarConfig {
+    return {
+      type: "condition",
       save: (value) => {
         this._sidebarCondition = value;
         fireEvent(this, "value-changed", { value });
@@ -1020,7 +1034,23 @@ export default class HaAutomationConditionRow extends LitElement {
       ),
       description: this.conditionDescriptions[sidebarCondition.condition],
       yamlMode: this._yamlMode,
-    } satisfies ConditionSidebarConfig);
+    };
+  }
+
+  private _refreshSidebar(condition?: Condition): void {
+    const sidebarCondition = condition || this.condition;
+    this._sidebarCondition = sidebarCondition;
+    fireEvent(
+      this,
+      "refresh-sidebar",
+      this._buildSidebarConfig(sidebarCondition)
+    );
+  }
+
+  public openSidebar(condition?: Condition): void {
+    const sidebarCondition = condition || this.condition;
+    this._sidebarCondition = sidebarCondition;
+    fireEvent(this, "open-sidebar", this._buildSidebarConfig(sidebarCondition));
     this._selected = true;
     this._collapsed = false;
 

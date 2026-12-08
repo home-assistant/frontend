@@ -50,6 +50,24 @@ describe("formatDuration", () => {
     expect(formatDuration(LOCALE, "95.75", "d", 2)).toBe("95d 18h");
   });
 
+  it("does not lose a sub-unit to floating point error", () => {
+    expect(formatDuration(LOCALE, "1.15", "h")).toBe("1h 9m");
+    expect(formatDuration(LOCALE, "4.35", "h")).toBe("4h 21m");
+    expect(formatDuration(LOCALE, "2.05", "min")).toBe("2m 3s");
+    expect(formatDuration(LOCALE, "1.999", "h")).toBe("1h 59m");
+  });
+
+  it("formats negative durations", () => {
+    expect(formatDuration(LOCALE, "-5", "h")).toBe("-5h");
+    expect(formatDuration(LOCALE, "-1.25", "h")).toBe("-1h 15m");
+    expect(formatDuration(LOCALE, "-0.5", "h")).toBe("-0h 30m");
+    expect(formatDuration(LOCALE, "-1.15", "h")).toBe("-1h 9m");
+    expect(formatDuration(LOCALE, "-1.999", "h")).toBe("-1h 59m");
+    expect(formatDuration(LOCALE, "-0.001", "h")).toBe("0h");
+    expect(formatDuration(LOCALE, "-0.25", "min")).toBe("-0m 15s");
+    expect(formatDuration(LOCALE, "-1.5", "d")).toBe("-1d 12h");
+  });
+
   it("throws error for invalid duration unit", () => {
     expect(() => formatDuration(LOCALE, "1", "invalid_unit" as any)).toThrow(
       "Invalid duration unit"

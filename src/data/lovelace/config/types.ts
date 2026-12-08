@@ -52,12 +52,3 @@ export const saveConfig = (
     url_path: urlPath,
     config,
   });
-
-export const deleteConfig = (
-  hass: HomeAssistant,
-  urlPath: string | null
-): Promise<void> =>
-  hass.callWS({
-    type: "lovelace/config/delete",
-    url_path: urlPath,
-  });

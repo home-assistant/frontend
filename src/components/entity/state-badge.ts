@@ -1,6 +1,6 @@
 import type { ContextType } from "@lit/context";
 import { mdiAlert } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -30,7 +30,7 @@ import "../ha-state-icon";
 
 @customElement("state-badge")
 export class StateBadge extends LitElement {
-  @property({ attribute: false }) public stateObj?: HassEntity;
+  @property({ attribute: false }) public stateObj?: HassEntityState;
 
   @property({ attribute: false }) public overrideIcon?: string;
 

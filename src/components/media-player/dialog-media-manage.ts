@@ -20,7 +20,7 @@ import type { LocalizeFunc } from "../../common/translations/localize";
 import { apiContext, configContext } from "../../data/context";
 import { deleteImage, getIdFromUrl } from "../../data/image_upload";
 import type { MediaPlayerItem } from "../../data/media-player";
-import { MediaClassBrowserSettings } from "../../data/media-player";
+import { getMediaItemIcon } from "../../data/media-player";
 import {
   browseLocalMediaPlayer,
   isImageUploadMediaSourceContentId,
@@ -108,10 +108,14 @@ class DialogMediaManage extends LitElement {
     }
 
     let fileIndex = 0;
+    const title = this._localize(
+      "ui.components.media-browser.file_management.title"
+    );
 
     return html`
       <ha-dialog
         .open=${this._open}
+        .accessibleLabel=${title}
         ?prevent-scrim-close=${this._uploading || this._deleting}
         @closed=${this._dialogClosed}
       >
@@ -127,11 +131,7 @@ class DialogMediaManage extends LitElement {
                 ></slot>`
               : nothing
           }
-          <h1 class="title" slot="title" id="dialog-box-title">
-            ${this._localize(
-              "ui.components.media-browser.file_management.title"
-            )}
-          </h1>
+          <h1 class="title" slot="title" id="dialog-box-title">${title}</h1>
           ${
             this._selected.size === 0
               ? html`<ha-media-upload-button
@@ -226,14 +226,7 @@ class DialogMediaManage extends LitElement {
                         const icon = html`
                           <ha-svg-icon
                             slot="start"
-                            .path=${
-                              MediaClassBrowserSettings[
-                                item.media_class === "directory"
-                                  ? item.children_media_class ||
-                                    item.media_class
-                                  : item.media_class
-                              ].icon
-                            }
+                            .path=${getMediaItemIcon(item)}
                           ></ha-svg-icon>
                         `;
                         return html`

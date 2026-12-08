@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { LitElement, html } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
@@ -50,7 +50,7 @@ class HaEntityAttributePicker extends LitElement {
 
   @state()
   @consumeEntityStates({ entityIdPath: ["entityId"] })
-  private _stateObjs?: Record<string, HassEntity>;
+  private _stateObjs?: Record<string, HassEntityState>;
 
   @state()
   @consume({ context: formattersContext, subscribe: true })
@@ -64,7 +64,7 @@ class HaEntityAttributePicker extends LitElement {
   private _getItemsMemoized = memoizeOne(
     (
       entityId: string | string[] | undefined,
-      stateObjs: Record<string, HassEntity> | undefined,
+      stateObjs: Record<string, HassEntityState> | undefined,
       hideAttributes: string[] | undefined,
       formatEntityAttributeName: FormatEntityAttributeName
     ): PickerComboBoxItem[] => {

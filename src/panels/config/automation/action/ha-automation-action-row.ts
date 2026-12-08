@@ -16,7 +16,7 @@ import {
   mdiPlayCircleOutline,
   mdiPlaylistEdit,
   mdiPlusCircleMultipleOutline,
-  mdiRenameBox,
+  mdiRename,
   mdiStopCircleOutline,
   mdiSwapHorizontal,
 } from "@mdi/js";
@@ -129,6 +129,7 @@ import "./types/ha-automation-action-wait_template";
 import { renderCtrlOrCmd } from "../../../../common/keyboard/ctrl-or-cmd";
 import { scrollRowIntoView } from "../scroll-row-into-view";
 import { AutomationPathController } from "../automation-path";
+import { renderRowErrorIcon } from "../automation-error-templates";
 
 export interface ActionElement extends LitElement {
   action: Action;
@@ -256,6 +257,10 @@ export default class HaAutomationActionRow extends LitElement {
     return this._selected;
   }
 
+  get collapsed() {
+    return this._collapsed;
+  }
+
   protected firstUpdated(changedProperties: PropertyValues<this>): void {
     super.firstUpdated(changedProperties);
 
@@ -298,7 +303,7 @@ export default class HaAutomationActionRow extends LitElement {
       this.optionsInSidebar &&
       this.action !== this._sidebarAction
     ) {
-      this.openSidebar();
+      this._refreshSidebar();
     }
   }
 
@@ -498,6 +503,12 @@ export default class HaAutomationActionRow extends LitElement {
         ${this._runResult?.title}
       </ha-automation-row-event-chip>
 
+      ${renderRowErrorIcon(
+        this.hass.localize,
+        this.pathController.errors,
+        this.pathController.path,
+        this.hass.localize("ui.panel.config.automation.editor.errors.label")
+      )}
       <slot name="icons" slot="icons"></slot>
 
       <ha-dropdown
@@ -535,7 +546,7 @@ export default class HaAutomationActionRow extends LitElement {
             : nothing
         }
         <ha-dropdown-item value="rename" .disabled=${this.disabled}>
-          <ha-svg-icon slot="icon" .path=${mdiRenameBox}></ha-svg-icon>
+          <ha-svg-icon slot="icon" .path=${mdiRename}></ha-svg-icon>
           ${this._renderOverflowLabel(
             this.hass.localize(
               "ui.panel.config.automation.editor.triggers.rename"
@@ -798,6 +809,7 @@ export default class HaAutomationActionRow extends LitElement {
                   ...ACTION_COMBINED_BLOCKS,
                 ].includes(blockType!)}
                 .sortSelected=${this.sortSelected}
+                .error=${this.pathController.errors.length > 0}
                 .dim=${this._running}
                 @click=${this._toggleSidebar}
                 @toggle-collapsed=${this._toggleCollapse}
@@ -1095,6 +1107,7 @@ export default class HaAutomationActionRow extends LitElement {
       inputLabel: this.hass.localize(
         "ui.panel.config.automation.editor.actions.alias"
       ),
+      inputWithClear: true,
       inputType: "string",
       placeholder: capitalizeFirstLetter(
         describeAction(
@@ -1263,12 +1276,11 @@ export default class HaAutomationActionRow extends LitElement {
     this._isNew = true;
   }
 
-  public openSidebar(action?: Action): void {
-    const sidebarAction = action ?? this.action;
-    this._sidebarAction = sidebarAction;
+  private _buildSidebarConfig(sidebarAction: Action): ActionSidebarConfig {
     const actionType = getAutomationActionType(sidebarAction);
 
-    fireEvent(this, "open-sidebar", {
+    return {
+      type: "action",
       save: (value) => {
         this._sidebarAction = value;
         fireEvent(this, "value-changed", { value });
@@ -1309,7 +1321,19 @@ export default class HaAutomationActionRow extends LitElement {
       },
       uiSupported: actionType ? this._uiSupported(actionType) : false,
       yamlMode: this._yamlMode,
-    } satisfies ActionSidebarConfig);
+    };
+  }
+
+  private _refreshSidebar(action?: Action): void {
+    const sidebarAction = action ?? this.action;
+    this._sidebarAction = sidebarAction;
+    fireEvent(this, "refresh-sidebar", this._buildSidebarConfig(sidebarAction));
+  }
+
+  public openSidebar(action?: Action): void {
+    const sidebarAction = action ?? this.action;
+    this._sidebarAction = sidebarAction;
+    fireEvent(this, "open-sidebar", this._buildSidebarConfig(sidebarAction));
     this._selected = true;
     this._collapsed = false;
 

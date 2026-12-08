@@ -1,5 +1,5 @@
 import { endOfToday, isToday, startOfToday } from "date-fns";
-import type { HassConfig, HassEntities } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
@@ -30,8 +30,11 @@ import type {
   GridSourceTypeEnergyPreference,
 } from "../../../../data/energy";
 import {
+  calculateFixedCostTotal,
+  calculateGridNetCost,
   computeConsumptionData,
   energySourcesByType,
+  fixedCostsByType,
   getBatteryEnergyStatIds,
   getBatteryFlowStatIds,
   getBatteryName,
@@ -131,6 +134,8 @@ export class HuiEnergyUsageGraphCard
 
   @state() private _total?: number;
 
+  @state() private _totalCost?: number;
+
   private _data?: EnergyData;
 
   @state()
@@ -145,7 +150,7 @@ export class HuiEnergyUsageGraphCard
   private _hassConfig!: HassConfig;
 
   @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntities;
+  private _states!: HassEntityStates;
 
   @consume({ context: formattersContext, subscribe: true })
   private _formatters!: HomeAssistantFormatters;
@@ -186,24 +191,48 @@ export class HuiEnergyUsageGraphCard
       return nothing;
     }
 
+    const totalCost =
+      this._totalCost !== undefined && this._hassConfig.currency
+        ? formatNumber(this._totalCost, this._i18n.locale, {
+            style: "currency",
+            currency: this._hassConfig.currency,
+          })
+        : undefined;
+
     return html`
       <ha-card>
         ${
           this._config.title
             ? html` <div class="card-header">
                 <span>${this._config.title}</span>
-                ${
-                  this._total
-                    ? html`<hui-energy-graph-chip
-                        .tooltip=${this._formatTotal(this._total)}
-                      >
-                        ${this._i18n.localize(
-                          "ui.panel.lovelace.cards.energy.energy_usage_graph.total_usage",
-                          { num: formatNumber(this._total, this._i18n.locale) }
-                        )}
-                      </hui-energy-graph-chip>`
-                    : nothing
-                }
+                <div class="chips">
+                  ${
+                    this._total
+                      ? html`<hui-energy-graph-chip
+                          .tooltip=${this._formatTotal(this._total)}
+                        >
+                          ${this._i18n.localize(
+                            "ui.panel.lovelace.cards.energy.energy_usage_graph.total_usage",
+                            {
+                              num: formatNumber(this._total, this._i18n.locale),
+                            }
+                          )}
+                        </hui-energy-graph-chip>`
+                      : nothing
+                  }
+                  ${
+                    totalCost
+                      ? html`<hui-energy-graph-chip
+                          .tooltip=${this._i18n.localize(
+                            "ui.panel.lovelace.cards.energy.energy_usage_graph.total_cost",
+                            { cost: totalCost }
+                          )}
+                        >
+                          ${totalCost}
+                        </hui-energy-graph-chip>`
+                      : nothing
+                  }
+                </div>
               </div>`
             : nothing
         }
@@ -603,6 +632,24 @@ export class HuiEnergyUsageGraphCard
     this._chartData = datasets;
     this._legendData = this._getLegendData(datasets);
     this._total = this._processTotal(consumption);
+    const gridSources = energySourcesByType(energyData.prefs).grid ?? [];
+    const gridCost = calculateGridNetCost(
+      gridSources,
+      energyData.info,
+      energyData.stats
+    );
+    // Like the sources table, fixed costs only count next to a grid source
+    const fixedCost = gridSources.length
+      ? calculateFixedCostTotal(
+          fixedCostsByType(energyData.prefs).grid ?? [],
+          energyData.info,
+          energyData.stats
+        )
+      : undefined;
+    this._totalCost =
+      gridCost === undefined && fixedCost === undefined
+        ? undefined
+        : (gridCost ?? 0) + (fixedCost ?? 0);
   }
 
   private _getLegendData(
@@ -906,6 +953,12 @@ export class HuiEnergyUsageGraphCard
       justify-content: space-between;
       align-items: center;
       padding-bottom: 0;
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: var(--ha-space-2);
     }
     .content {
       padding: 16px;

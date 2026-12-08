@@ -1,4 +1,4 @@
-import type { HassConfig, HassEntities } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
@@ -21,9 +21,15 @@ import {
   statesContext,
   uiContext,
 } from "../../../../data/context";
-import type { EnergyData, EnergySourceByType } from "../../../../data/energy";
+import type {
+  EnergyData,
+  EnergySourceByType,
+  FixedCostType,
+} from "../../../../data/energy";
 import {
+  calculateGridNetCost,
   energySourcesByType,
+  fixedCostsByType,
   getBatteryEnergyStatIds,
   getBatteryName,
   validateEnergyCollectionKey,
@@ -53,6 +59,7 @@ const colorPropertyMap = {
   battery_out: "--energy-battery-out-color",
   solar: "--energy-solar-color",
   gas: "--energy-gas-color",
+  heat: "--energy-heat-color",
   water: "--energy-water-color",
   home: "--primary-color",
 };
@@ -113,11 +120,11 @@ export class HuiEnergySourcesTableCard
 
   // Not @state: energy sensors update constantly and labels only need names.
   @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntities;
+  private _states!: HassEntityStates;
 
   @state()
   @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntities, Record<string, string | undefined>>({
+  @transform<HassEntityStates, Record<string, string | undefined>>({
     transformer: function (this: HuiEnergySourcesTableCard, states) {
       const next: Record<string, string | undefined> = {};
       if (this._data) {
@@ -177,8 +184,8 @@ export class HuiEnergySourcesTableCard
     type: string,
     statId: string,
     idx: number,
-    energy: number,
-    compareEnergy: number,
+    energy: number | null,
+    compareEnergy: number | null,
     energyUnit: string,
     cost: number | null,
     compareCost: number | null,
@@ -200,18 +207,24 @@ export class HuiEnergySourcesTableCard
           }
         : undefined;
 
-    const formattedEnergy = formatNumberWithUnit(
-      energy,
-      energyUnit,
-      this._i18n.locale,
-      formatOptions
-    );
-    const formattedCompareEnergy = formatNumberWithUnit(
-      compareEnergy,
-      energyUnit,
-      this._i18n.locale,
-      formatOptions
-    );
+    const formattedEnergy =
+      energy === null
+        ? ""
+        : formatNumberWithUnit(
+            energy,
+            energyUnit,
+            this._i18n.locale,
+            formatOptions
+          );
+    const formattedCompareEnergy =
+      compareEnergy === null
+        ? ""
+        : formatNumberWithUnit(
+            compareEnergy,
+            energyUnit,
+            this._i18n.locale,
+            formatOptions
+          );
 
     const label =
       name ||
@@ -362,37 +375,38 @@ export class HuiEnergySourcesTableCard
     }
 
     let totalGrid = 0;
-    let totalGridCost = 0;
     let gridImportIdx = 0;
     let gridExportIdx = 0;
     let totalBattery = 0;
 
-    let hasGridCost = false;
-
     let totalGridCompare = 0;
-    let totalGridCostCompare = 0;
     let totalBatteryCompare = 0;
 
     const totals = {
       gas: 0,
+      heat: 0,
       water: 0,
       solar: 0,
     };
     const totalsCompare = {
       gas: 0,
+      heat: 0,
       water: 0,
       solar: 0,
     };
     const totalCosts = {
       gas: 0,
+      heat: 0,
       water: 0,
     };
     const totalCostsCompare = {
       gas: 0,
+      heat: 0,
       water: 0,
     };
     const hasCosts = {
       gas: false,
+      heat: false,
       water: false,
     };
 
@@ -444,14 +458,22 @@ export class HuiEnergySourcesTableCard
         (flow) =>
           flow.stat_cost || flow.entity_energy_price || flow.number_energy_price
       ) ||
+      types.heat?.some(
+        (flow) =>
+          flow.stat_cost ||
+          flow.entity_energy_price ||
+          flow.number_energy_price != null
+      ) ||
       types.water?.some(
         (flow) =>
           flow.stat_cost || flow.entity_energy_price || flow.number_energy_price
-      )
+      ) ||
+      this._data.prefs.fixed_costs.some((fixedCost) => types[fixedCost.type])
     );
 
     const units = {
       solar: "kWh",
+      heat: "kWh",
       gas: this._data.gasUnit,
       water: this._data.waterUnit,
     };
@@ -476,6 +498,25 @@ export class HuiEnergySourcesTableCard
         : undefined;
 
     const compare = this._data.statsCompare !== undefined;
+
+    const gridCost = types.grid
+      ? calculateGridNetCost(types.grid, this._data.info, this._data.stats)
+      : undefined;
+    const gridCostCompare =
+      compare && types.grid
+        ? calculateGridNetCost(
+            types.grid,
+            this._data.info,
+            this._data.statsCompare
+          )
+        : undefined;
+    const gridHasEnergy = !!types.grid?.some(
+      (source) => !!source.stat_energy_from || !!source.stat_energy_to
+    );
+    // Fixed costs are added to these while their rows render
+    let hasGridCost = gridCost !== undefined || gridCostCompare !== undefined;
+    let totalGridCost = gridCost ?? 0;
+    let totalGridCostCompare = gridCostCompare ?? 0;
 
     const _extractStatData = (
       statId: string,
@@ -605,7 +646,61 @@ export class HuiEnergySourcesTableCard
       "ui.panel.lovelace.cards.energy.energy_distribution.grid"
     );
 
-    const _renderSimpleCategory = (type: "solar" | "gas" | "water") =>
+    const fixedCosts = fixedCostsByType(this._data.prefs);
+
+    const _renderFixedCosts = (type: FixedCostType) => {
+      const sourceCount = types[type]?.length;
+      if (!sourceCount) {
+        return nothing;
+      }
+      return fixedCosts[type]?.map((fixedCost, idx) => {
+        const statId = this._data!.info.fixed_cost_sensors[fixedCost.id];
+        if (!statId) {
+          return nothing;
+        }
+
+        const cost = calculateStatisticSumGrowth(this._data!.stats[statId]);
+        const costCompare = compare
+          ? calculateStatisticSumGrowth(this._data!.statsCompare[statId])
+          : null;
+
+        if (cost === null && costCompare === null) {
+          return nothing;
+        }
+
+        if (type === "grid") {
+          hasGridCost = true;
+          totalGridCost += cost ?? 0;
+          totalGridCostCompare += costCompare ?? 0;
+        } else {
+          hasCosts[type] = true;
+          totalCosts[type] += cost ?? 0;
+          totalCostsCompare[type] += costCompare ?? 0;
+        }
+
+        if (showOnlyTotals) {
+          return nothing;
+        }
+
+        // Shades after the source rows keep the bullets distinct from them
+        return this._renderRow(
+          computedStyles,
+          type === "grid" ? "grid_consumption" : type,
+          statId,
+          sourceCount + idx,
+          null,
+          null,
+          "",
+          cost,
+          costCompare,
+          showCosts,
+          compare,
+          fixedCost.name
+        );
+      });
+    };
+
+    const _renderSimpleCategory = (type: "solar" | "gas" | "water" | "heat") =>
       html` ${types[type]?.map((source, idx) => {
         const cost_stat =
           type in hasCosts &&
@@ -646,6 +741,7 @@ export class HuiEnergySourcesTableCard
           source.name
         );
       })}
+      ${type !== "solar" ? _renderFixedCosts(type) : nothing}
       ${
         types[type]
           ? this._renderTotalRow(
@@ -889,12 +985,6 @@ export class HuiEnergySourcesTableCard
                   totalGrid += energy;
                   totalGridCompare += energyCompare;
 
-                  if (cost_stat) {
-                    hasGridCost = true;
-                    totalGridCost += cost;
-                    totalGridCostCompare += costCompare;
-                  }
-
                   if (showOnlyTotals) {
                     return nothing;
                   }
@@ -950,12 +1040,6 @@ export class HuiEnergySourcesTableCard
                   }
                   totalGrid -= energy;
                   totalGridCompare -= energyCompare;
-
-                  if (cost_stat) {
-                    hasGridCost = true;
-                    totalGridCost -= cost;
-                    totalGridCostCompare -= costCompare;
-                  }
 
                   if (showOnlyTotals) {
                     return nothing;
@@ -1017,17 +1101,15 @@ export class HuiEnergySourcesTableCard
                     )
                   : gridName
               )}
+              ${_renderFixedCosts("grid")}
               ${
-                types.grid &&
-                types.grid.some(
-                  (s) => !!s.stat_energy_from || !!s.stat_energy_to
-                )
+                types.grid && (gridHasEnergy || hasGridCost)
                   ? this._renderTotalRow(
                       this._i18n.localize(
                         "ui.panel.lovelace.cards.energy.energy_sources_table.grid_total"
                       ),
-                      totalGrid,
-                      totalGridCompare,
+                      gridHasEnergy ? totalGrid : null,
+                      gridHasEnergy ? totalGridCompare : null,
                       "kWh",
                       hasGridCost ? totalGridCost : null,
                       hasGridCost ? totalGridCostCompare : null,
@@ -1040,9 +1122,14 @@ export class HuiEnergySourcesTableCard
                   : ""
               }
               ${_renderSimpleCategory("gas")} ${_renderSimpleCategory("water")}
+              ${_renderSimpleCategory("heat")}
               ${
-                [hasCosts.gas, hasCosts.water, hasGridCost].filter(Boolean)
-                  .length > 1
+                [
+                  hasCosts.gas,
+                  hasCosts.water,
+                  hasCosts.heat,
+                  hasGridCost,
+                ].filter(Boolean).length > 1
                   ? this._renderTotalRow(
                       this._i18n.localize(
                         "ui.panel.lovelace.cards.energy.energy_sources_table.total_costs"
@@ -1050,10 +1137,14 @@ export class HuiEnergySourcesTableCard
                       null,
                       null,
                       "",
-                      totalCosts.gas + totalGridCost + totalCosts.water,
+                      totalCosts.gas +
+                        totalGridCost +
+                        totalCosts.water +
+                        totalCosts.heat,
                       totalCostsCompare.gas +
                         totalGridCostCompare +
-                        totalCostsCompare.water,
+                        totalCostsCompare.water +
+                        totalCostsCompare.heat,
                       showCosts,
                       compare,
                       undefined,

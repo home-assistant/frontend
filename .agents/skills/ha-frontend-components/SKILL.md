@@ -1,6 +1,6 @@
 ---
 name: ha-frontend-components
-description: Home Assistant frontend component patterns. Use when implementing or reviewing dialogs, ha-form, ha-alert, loading states, keyboard shortcuts, tooltips, panels, Lovelace cards, or ha-button usage.
+description: Home Assistant frontend component patterns. Use when implementing or reviewing dialogs, ha-form, ha-alert, keyboard shortcuts, tooltips, panels, Lovelace cards, or ha-button usage.
 ---
 
 # HA Frontend Components
@@ -8,6 +8,8 @@ description: Home Assistant frontend component patterns. Use when implementing o
 Use this skill when creating or reviewing Home Assistant UI components and common interaction patterns.
 
 Cross-load `ha-frontend-events` when component work includes event listener typing, custom event dispatch, or event-map declarations.
+
+Before creating, changing or renaming a component in `src/components/`, read its record and load `ha-frontend-component-records`.
 
 ## Dialogs
 
@@ -27,6 +29,7 @@ Dialog implementation requirements:
 - Use `DialogMixin`, which implements `HassDialogNext<T>`, for new dialogs. See `src/dialogs/dialog-mixin.ts`.
 - Read dialog parameters from the mixin's `params` property and render the dialog open. Return `nothing` while required parameters are absent.
 - Call the mixin's `closeDialog()` to close a new dialog. The mixin handles the `closed` event, fires `dialog-closed`, and removes the host element.
+- For a dialog with levels, like a list it drills into, use `DialogHistoryMixin` from `src/dialogs/dialog-history-mixin.ts` instead, so browser back goes up a level instead of closing the dialog. Push each level with `pushHistoryLevel()`, go up from a back button with `historyBack()`, and show the level in `restoreHistoryLevel()`. Await `closeDialog()` before opening a follow-up dialog. See `add-automation-element-dialog.ts`.
 - Existing dialogs may implement the legacy `HassDialog<T>` interface from `src/dialogs/make-dialog-manager.ts`.
 - Preserve the existing `showDialog()`, open-state, and close-event lifecycle when maintaining a legacy dialog; do not copy that lifecycle into a `DialogMixin` dialog.
 - Use `header-title` and `header-subtitle` for simple header text.
@@ -93,33 +96,7 @@ html`
 
 ## Loading States
 
-Pick the indicator by what is loading, following the [Loading pattern](https://contributors.home-assistant.io/design/patterns/loading/):
-
-- Use a skeleton from `src/components/skeleton/` (`ha-skeleton`, `ha-skeleton-text`, `ha-skeleton-icon`) when content loads into a layout you already know, such as table rows, tile text, or a log. It holds the layout, so nothing jumps when the content arrives.
-- Use `ha-spinner` only when a whole area loads and its shape is unknown.
-- Use `ha-button` with `loading`, or `ha-progress-button`, for an action started from a button. Don't put a separate spinner next to it.
-
-Wrap the indicator in `ha-fade-in` from `src/components/animation/ha-fade-in.ts`:
-
-- Fade a skeleton in straight away over about 300ms (`.duration=${300}`), as the data table does. It stands in for the content, so a delay would leave an empty gap.
-- Delay a spinner or progress bar, usually by `.delay=${500}`, so a load that finishes within that time never flashes it. Some slower areas, such as backups and updates, use `${1000}`.
-- Don't fade in the loaded content itself.
-
-Give a skeleton group the `progressbar` role and a translated label, as `ha-spinner` has, rather than visible "Loading" text. A loading state always ends in the content, an empty state, or an error.
-
-```ts
-html`
-  <ha-fade-in .duration=${300} easing="ease-in">
-    <div
-      role="progressbar"
-      aria-label=${this._i18n.localize("ui.common.loading")}
-    >
-      <ha-skeleton-text></ha-skeleton-text>
-    </div>
-  </ha-fade-in>
-  <ha-fade-in .delay=${500}><ha-spinner></ha-spinner></ha-fade-in>
-`;
-```
+Load `ha-frontend-loading` for anything that shows while content loads: skeletons, spinners, loading buttons and fades.
 
 ## Shortcuts And Tooltips
 
@@ -134,3 +111,5 @@ Panels commonly extend `SubscribeMixin(LitElement)` and receive route and narrow
 Lovelace cards should implement `LovelaceCard`, validate config in `setConfig()`, handle loading, error, unavailable, and missing-entity states, and add a configuration editor when needed.
 
 Cards are user-story surfaces. Support different households, entity types, responsive layouts, and accessible interaction states.
+
+A new card, badge, or card feature, or a change to their options, needs documentation in other repositories. Follow "Documentation Elsewhere" in `ha-frontend-review`.

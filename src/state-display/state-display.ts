@@ -1,6 +1,6 @@
 import memoizeOne from "memoize-one";
 import type { ContextType } from "@lit/context";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { TemplateResult } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -9,6 +9,10 @@ import { ensureArray } from "../common/array/ensure-array";
 import { consume } from "../common/decorators/consume";
 import type { EntityNameType } from "../common/entity/compute_entity_name_display";
 import { computeStateDomain } from "../common/entity/compute_state_domain";
+import {
+  hasDateState,
+  parseDateState,
+} from "../common/entity/parse_date_state";
 import {
   STRINGS_SEPARATOR_DOT,
   TIMESTAMP_STATE_DOMAINS,
@@ -106,9 +110,19 @@ const findTimestampDomainContent = (
     (c) => (typeof c === "string" ? c : c.attribute) === content
   );
 
+export const stateContentHasDate = (
+  entityId?: string,
+  stateObj?: HassEntityState,
+  content?: StateContent
+): boolean =>
+  !!entityId &&
+  !!stateObj &&
+  hasDateState(stateObj) &&
+  (!content || ensureArray(content).includes("state"));
+
 export const stateContentHasTimestamp = (
   entityId?: string,
-  stateObj?: HassEntity,
+  stateObj?: HassEntityState,
   content?: StateContent
 ): boolean => {
   const contentArray = ensureArray(content);
@@ -141,7 +155,7 @@ export const stateContentHasTimestamp = (
 
 @customElement("state-display")
 class StateDisplay extends LitElement {
-  @property({ attribute: false }) public stateObj!: HassEntity;
+  @property({ attribute: false }) public stateObj!: HassEntityState;
 
   @property({ attribute: false }) public content?: StateContent;
 
@@ -201,16 +215,19 @@ class StateDisplay extends LitElement {
       if (this.dashUnavailable && noValue) {
         return "—";
       }
+      const date = this.timeFormat ? parseDateState(stateObj) : undefined;
       if (
-        (SENSOR_TIMESTAMP_DEVICE_CLASSES.includes(
-          this.stateObj.attributes.device_class
-        ) ||
+        (date ||
+          SENSOR_TIMESTAMP_DEVICE_CLASSES.includes(
+            this.stateObj.attributes.device_class
+          ) ||
           TIMESTAMP_STATE_DOMAINS.has(domain)) &&
         !noValue
       ) {
         return html`
           <hui-timestamp-display
-            .ts=${new Date(stateObj.state)}
+            .ts=${date ?? new Date(stateObj.state)}
+            .dateOnly=${!!date}
             .format=${
               this.timeFormat ||
               (this.stateObj.attributes.device_class ===

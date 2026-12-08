@@ -8,14 +8,13 @@ import {
   type StateSelector,
   type TargetSelector,
 } from "../../data/selector";
-import { SubscribeMixin } from "../../mixins/subscribe-mixin";
 import type { HomeAssistant } from "../../types";
 import "../entity/ha-entity-state-picker";
 import "../entity/ha-entity-states-picker";
 import type { PickerComboBoxItem } from "../ha-picker-combo-box";
 
 @customElement("ha-selector-state")
-export class HaSelectorState extends SubscribeMixin(LitElement) {
+export class HaSelectorState extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
 
   @property({ attribute: false }) public selector!: StateSelector;
@@ -86,6 +85,7 @@ export class HaSelectorState extends SubscribeMixin(LitElement) {
           .required=${this.required}
           allow-custom-value
           .hideStates=${this.selector.state?.hide_states}
+          .reorder=${this.selector.state?.reorder ?? false}
         ></ha-entity-states-picker>
       `;
     }

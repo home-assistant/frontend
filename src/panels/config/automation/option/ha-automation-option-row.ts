@@ -7,7 +7,7 @@ import {
   mdiDotsVertical,
   mdiPlaylistEdit,
   mdiPlusCircleMultipleOutline,
-  mdiRenameBox,
+  mdiRename,
 } from "@mdi/js";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
@@ -65,6 +65,7 @@ import {
 import "../trigger/ha-automation-trigger-references";
 import { getUiSupportWarnings, isConfigObject } from "../ui-support";
 import { AutomationPathController } from "../automation-path";
+import { renderRowErrorIcon } from "../automation-error-templates";
 
 @customElement("ha-automation-option-row")
 export default class HaAutomationOptionRow extends LitElement {
@@ -127,6 +128,10 @@ export default class HaAutomationOptionRow extends LitElement {
     return this._selected;
   }
 
+  get collapsed() {
+    return this._collapsed;
+  }
+
   public static checkUiSupport(
     _localize: LocalizeFunc,
     option: Option
@@ -161,7 +166,7 @@ export default class HaAutomationOptionRow extends LitElement {
       this.optionsInSidebar &&
       this.option !== this._sidebarOption
     ) {
-      this.openSidebar();
+      this._refreshSidebar();
     }
   }
 
@@ -272,6 +277,12 @@ export default class HaAutomationOptionRow extends LitElement {
         }
       </h3>
 
+      ${renderRowErrorIcon(
+        this.hass.localize,
+        this.pathController.errors,
+        this.pathController.path,
+        this.hass.localize("ui.panel.config.automation.editor.errors.label")
+      )}
       <slot name="icons" slot="icons"></slot>
 
       ${
@@ -291,7 +302,7 @@ export default class HaAutomationOptionRow extends LitElement {
                 ></ha-icon-button>
 
                 <ha-dropdown-item value="rename" .disabled=${this.disabled}>
-                  <ha-svg-icon slot="icon" .path=${mdiRenameBox}></ha-svg-icon>
+                  <ha-svg-icon slot="icon" .path=${mdiRename}></ha-svg-icon>
                   ${this._renderOverflowLabel(
                     this.hass.localize(
                       "ui.panel.config.automation.editor.triggers.rename"
@@ -502,6 +513,7 @@ export default class HaAutomationOptionRow extends LitElement {
                 .collapsed=${this._collapsed}
                 .selected=${this._selected}
                 .sortSelected=${this.sortSelected}
+                .error=${this.pathController.errors.length > 0}
                 @click=${this._toggleSidebar}
                 @toggle-collapsed=${this._toggleCollapse}
                 @delete-row=${this._removeOption}
@@ -631,6 +643,7 @@ export default class HaAutomationOptionRow extends LitElement {
       inputLabel: this.hass.localize(
         "ui.panel.config.automation.editor.actions.type.choose.alias"
       ),
+      inputWithClear: true,
       inputType: "string",
       placeholder: capitalizeFirstLetter(this._getDescription()),
       defaultValue: this.option!.alias,
@@ -721,10 +734,9 @@ export default class HaAutomationOptionRow extends LitElement {
     this.openSidebar();
   }
 
-  public openSidebar(option?: Option): void {
-    const sidebarOption = option ?? this.option;
-    this._sidebarOption = sidebarOption;
-    fireEvent(this, "open-sidebar", {
+  private _buildSidebarConfig(sidebarOption?: Option): OptionSidebarConfig {
+    return {
+      type: "option",
       save: (value) => {
         this._saveYamlOption(value);
       },
@@ -752,7 +764,19 @@ export default class HaAutomationOptionRow extends LitElement {
       },
       defaultOption: !!this.defaultActions,
       note: sidebarOption?.note,
-    } satisfies OptionSidebarConfig);
+    };
+  }
+
+  private _refreshSidebar(option?: Option): void {
+    const sidebarOption = option ?? this.option;
+    this._sidebarOption = sidebarOption;
+    fireEvent(this, "refresh-sidebar", this._buildSidebarConfig(sidebarOption));
+  }
+
+  public openSidebar(option?: Option): void {
+    const sidebarOption = option ?? this.option;
+    this._sidebarOption = sidebarOption;
+    fireEvent(this, "open-sidebar", this._buildSidebarConfig(sidebarOption));
     this._selected = true;
     this._collapsed = false;
 

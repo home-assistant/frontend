@@ -6,13 +6,11 @@ import { fireEvent } from "../../../../common/dom/fire_event";
 import { ALERT_DOMAINS } from "../../../../common/entity/alert_active";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
-import type {
-  HaFormSchema,
-  SchemaUnion,
-} from "../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import type { HomeAssistant, ValueChangedEvent } from "../../../../types";
 import type { AlertCardConfig } from "../../cards/types";
 import type { LovelaceCardEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import { actionConfigStruct } from "../structs/action-struct";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
 import { entityNameStruct } from "../structs/entity-name-struct";
@@ -40,6 +38,17 @@ const cardConfigStruct = assign(
   })
 );
 
+const SCHEMA = [
+  {
+    name: "entity",
+    required: true,
+    selector: { entity: { filter: { domain: ALERT_DOMAINS } } },
+  },
+  alertSchema(),
+  alertCardContentSchema,
+  entityInteractionsSchema(),
+] as const satisfies readonly HaFormSchema[];
+
 @customElement("hui-alert-card-editor")
 export class HuiAlertCardEditor
   extends LitElement
@@ -54,18 +63,8 @@ export class HuiAlertCardEditor
     this._config = config;
   }
 
-  private _schema = memoizeOne(
-    (localize: LocalizeFunc) =>
-      [
-        {
-          name: "entity",
-          required: true,
-          selector: { entity: { filter: { domain: ALERT_DOMAINS } } },
-        },
-        alertSchema(),
-        alertCardContentSchema(localize),
-        entityInteractionsSchema(),
-      ] as const satisfies readonly HaFormSchema[]
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(localize, "ui.panel.lovelace.editor.card.alert")
   );
 
   protected render() {
@@ -73,13 +72,16 @@ export class HuiAlertCardEditor
       return nothing;
     }
 
+    const translations = this._translations(this.hass.localize);
+
     return html`
       <ha-form
         .hass=${this.hass}
         .data=${tileContentFormData(this._config)}
-        .schema=${this._schema(this.hass.localize)}
-        .computeLabel=${this._computeLabelCallback}
-        .computeHelper=${this._computeHelperCallback}
+        .schema=${SCHEMA}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -92,48 +94,6 @@ export class HuiAlertCardEditor
 
     fireEvent(this, "config-changed", { config });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    switch (schema.name) {
-      case "pulse":
-      case "alert_color":
-      case "clear_color":
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.alert.${schema.name}`
-        );
-      case "alert":
-        return this.hass!.localize(
-          "ui.panel.lovelace.editor.card.alert.alert_section"
-        );
-      case "hide_state":
-      case "content_layout":
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.tile.${schema.name}`
-        );
-      default:
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.generic.${schema.name}`
-        );
-    }
-  };
-
-  private _computeHelperCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    if (
-      schema.name === "pulse" ||
-      schema.name === "alert_color" ||
-      schema.name === "clear_color"
-    ) {
-      return this.hass?.localize(
-        `ui.panel.lovelace.editor.card.alert.${schema.name}_helper`
-      );
-    }
-
-    return undefined;
-  };
 }
 
 declare global {

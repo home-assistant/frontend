@@ -9,9 +9,9 @@ import {
   mdiGate,
   mdiGateOpen,
 } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 
-export const computeOpenIcon = (stateObj: HassEntity): string => {
+export const computeOpenIcon = (stateObj: HassEntityState): string => {
   switch (stateObj.attributes.device_class) {
     case "door":
       return mdiDoorOpen;
@@ -26,7 +26,7 @@ export const computeOpenIcon = (stateObj: HassEntity): string => {
   }
 };
 
-export const computeCloseIcon = (stateObj: HassEntity): string => {
+export const computeCloseIcon = (stateObj: HassEntityState): string => {
   switch (stateObj.attributes.device_class) {
     case "door":
       return mdiDoorClosed;

@@ -1,13 +1,18 @@
 import type { LitElement, PropertyValues } from "lit";
 import { css } from "lit";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { energyEditorQueryParamConfig } from "../../../../common/url/energy-editor-query-params";
+import { decodeQueryParams } from "../../../../common/url/query-params";
 import { shallowEqual } from "../../../../common/util/shallow-equal";
 import type {
   BatterySourceTypeEnergyPreference,
   DeviceConsumptionEnergyPreference,
   EnergyGasUnitClass,
   EnergyInfo,
+  FixedCostEnergyPreference,
+  FixedCostType,
   GasSourceTypeEnergyPreference,
+  HeatSourceTypeEnergyPreference,
   GridSourceTypeEnergyPreference,
   HomeSourceTypeEnergyPreference,
   SolarSourceTypeEnergyPreference,
@@ -56,6 +61,13 @@ export interface EnergyGasSourceEditorParams {
   saveCallback: (source: GasSourceTypeEnergyPreference) => Promise<void>;
 }
 
+export interface EnergyHeatSourceEditorParams {
+  source?: HeatSourceTypeEnergyPreference;
+  heat_sources: HeatSourceTypeEnergyPreference[];
+  statsMetadata?: Record<string, StatisticsMetaData>;
+  saveCallback: (source: HeatSourceTypeEnergyPreference) => Promise<void>;
+}
+
 export interface EnergyWaterSourceEditorParams {
   source?: WaterSourceTypeEnergyPreference;
   water_sources: WaterSourceTypeEnergyPreference[];
@@ -64,15 +76,26 @@ export interface EnergyWaterSourceEditorParams {
 }
 
 export interface EnergyDeviceEditorParams {
+  /** Unset for electrical devices */
+  resource?: "heat";
   device?: DeviceConsumptionEnergyPreference;
   device_consumptions: DeviceConsumptionEnergyPreference[];
   statsMetadata?: Record<string, StatisticsMetaData>;
   saveCallback: (device: DeviceConsumptionEnergyPreference) => Promise<void>;
 }
 
-export interface EnergyWaterGasDeviceEditorParams extends EnergyDeviceEditorParams {
+export interface EnergyWaterGasDeviceEditorParams extends Omit<
+  EnergyDeviceEditorParams,
+  "resource"
+> {
   resource: WaterGasResource;
   allowedUnitClass?: EnergyGasUnitClass;
+}
+
+export interface EnergyFixedCostEditorParams {
+  cost?: FixedCostEnergyPreference;
+  type: FixedCostType;
+  saveCallback: (cost: FixedCostEnergyPreference) => Promise<void>;
 }
 
 export type EnergyEditorConfig =
@@ -82,8 +105,22 @@ export type EnergyEditorConfig =
   | { kind: "battery"; params: EnergyBatterySourceEditorParams }
   | { kind: "device"; params: EnergyDeviceEditorParams }
   | { kind: "gas"; params: EnergyGasSourceEditorParams }
+  | { kind: "heat"; params: EnergyHeatSourceEditorParams }
   | { kind: "water"; params: EnergyWaterSourceEditorParams }
-  | { kind: "water_gas_device"; params: EnergyWaterGasDeviceEditorParams };
+  | { kind: "water_gas_device"; params: EnergyWaterGasDeviceEditorParams }
+  | { kind: "fixed_cost"; params: EnergyFixedCostEditorParams };
+
+type PreselectedStatistic =
+  (typeof energyEditorQueryParamConfig)["string"][number];
+
+/**
+ * The statistics of a new item that the page URL preselects, like an energy
+ * meter suggestion does. Editors apply them after `_initDirtyTracking`, so
+ * the item can be saved right away.
+ */
+export const preselectedStatistics = <K extends PreselectedStatistic>(
+  keys: readonly K[]
+) => decodeQueryParams(location.search, { string: keys });
 
 export interface EnergyEditorStatus {
   /** Whether there are changes to save */

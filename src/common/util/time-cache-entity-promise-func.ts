@@ -12,22 +12,21 @@ type ResultCache<T> = Record<string, Promise<T> | undefined>;
  * @param args extra arguments to pass to the function to fetch the data
  * @returns
  */
-export const timeCacheEntityPromiseFunc = async <T>(
+export const timeCacheEntityPromiseFunc = async <
+  T,
+  H extends object = Pick<HomeAssistant, "callWS" | "hassUrl">,
+>(
   cacheKey: string,
   cacheTime: number,
-  func: (
-    hass: Pick<HomeAssistant, "callWS" | "hassUrl">,
-    entityId: string,
-    ...args: any[]
-  ) => Promise<T>,
-  hass: Pick<HomeAssistant, "callWS" | "hassUrl">,
+  func: (hass: H, entityId: string, ...args: any[]) => Promise<T>,
+  hass: H,
   entityId: string,
   ...args: any[]
 ): Promise<T> => {
   let cache: ResultCache<T> | undefined = (hass as any)[cacheKey];
 
   if (!cache) {
-    cache = hass[cacheKey] = {};
+    cache = (hass as any)[cacheKey] = {};
   }
 
   const lastResult = cache[entityId];

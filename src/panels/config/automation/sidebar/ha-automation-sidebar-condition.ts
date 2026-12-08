@@ -9,7 +9,7 @@ import {
   mdiPlayCircleOutline,
   mdiPlaylistEdit,
   mdiPlusCircleMultipleOutline,
-  mdiRenameBox,
+  mdiRename,
   mdiStopCircleOutline,
   mdiSwapHorizontal,
 } from "@mdi/js";
@@ -57,8 +57,8 @@ export default class HaAutomationSidebarCondition extends LitElement {
 
   @property({ type: Boolean }) public narrow = false;
 
-  @property({ type: Number, attribute: "sidebar-key" })
-  public sidebarKey?: number;
+  @property({ attribute: "sidebar-key" })
+  public sidebarKey?: string;
 
   @state() private _warnings?: string[];
 
@@ -100,12 +100,9 @@ export default class HaAutomationSidebarCondition extends LitElement {
       "ui.panel.config.automation.editor.conditions.condition"
     );
 
-    const domain =
-      "condition" in this.config.config &&
-      getConditionDomain(this.config.config.condition);
+    const domain = typeof type === "string" && getConditionDomain(type);
     const conditionName =
-      "condition" in this.config.config &&
-      getConditionObjectId(this.config.config.condition);
+      typeof type === "string" && getConditionObjectId(type);
 
     const title =
       this.hass.localize(
@@ -122,17 +119,27 @@ export default class HaAutomationSidebarCondition extends LitElement {
         )
       : "";
 
+    const alias = this.config.config.alias;
+    const subtitleText = alias
+      ? this.hass.localize(
+          "ui.panel.config.automation.editor.sidebar_subtitle",
+          {
+            name: title,
+            type: subtitle,
+          }
+        )
+      : subtitle;
+
     return html`<ha-automation-sidebar-card
-      .hass=${this.hass}
       .isWide=${this.isWide}
       .yamlMode=${this.yamlMode}
       .warnings=${this._warnings}
       .narrow=${this.narrow}
       @wa-select=${this._handleDropdownSelect}
     >
-      <span slot="title">${title}</span>
+      <span slot="title">${alias || title}</span>
       <span slot="subtitle"
-        >${subtitle}${
+        >${subtitleText}${
           rowDisabled
             ? ` (${this.hass.localize("ui.panel.config.automation.editor.actions.disabled")})`
             : ""
@@ -169,7 +176,7 @@ export default class HaAutomationSidebarCondition extends LitElement {
         value="rename"
         .disabled=${this.disabled}
       >
-        <ha-svg-icon slot="icon" .path=${mdiRenameBox}></ha-svg-icon>
+        <ha-svg-icon slot="icon" .path=${mdiRename}></ha-svg-icon>
         <div class="overflow-label">
           ${this.hass.localize(
             "ui.panel.config.automation.editor.triggers.rename"

@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -20,10 +20,7 @@ import { computeDomain } from "../../../../common/entity/compute_domain";
 import { isNumericFromAttributes } from "../../../../common/number/format_number";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
-import type {
-  HaFormSchema,
-  SchemaUnion,
-} from "../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import { isTimelineEntity } from "../../../../data/history";
 import type { HomeAssistant } from "../../../../types";
 import { DEFAULT_HOURS_TO_SHOW } from "../../cards/hui-history-graph-card";
@@ -33,6 +30,7 @@ import type {
 } from "../../cards/types";
 import "../../components/hui-entity-editor";
 import type { LovelaceCardEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import "../hui-sub-element-editor";
 import { processEditorEntities } from "../process-editor-entities";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
@@ -69,7 +67,7 @@ export class HuiHistoryGraphCardEditor
   @state() private _subElementEditorConfig?: SubElementEditorConfig;
 
   private _schema = memoizeOne(
-    (localize: LocalizeFunc, hasTimeline: boolean) =>
+    (hasTimeline: boolean) =>
       [
         { name: "title", selector: { text: {} } },
         {
@@ -110,12 +108,8 @@ export class HuiHistoryGraphCardEditor
                 selector: {
                   select: {
                     mode: "dropdown",
-                    options: ["side", "below"].map((value) => ({
-                      value,
-                      label: localize(
-                        `ui.panel.lovelace.editor.card.history-graph.label_position_options.${value}`
-                      ),
-                    })),
+                    translation_key: "label_position",
+                    options: ["side", "below"],
                   },
                 },
               },
@@ -150,6 +144,15 @@ export class HuiHistoryGraphCardEditor
           selector: { boolean: {} },
         },
       ] as const satisfies readonly HaFormSchema[]
+  );
+
+  private _configEntities = memoizeOne(
+    (entities?: HistoryGraphCardConfig["entities"]) =>
+      (entities ? processEditorEntities(entities) : []) as GraphEntityConfig[]
+  );
+
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(localize, "ui.panel.lovelace.editor.card.history-graph")
   );
 
   public setConfig(config: HistoryGraphCardConfig): void {
@@ -204,26 +207,26 @@ export class HuiHistoryGraphCardEditor
       `;
     }
 
-    const configEntities = this._config.entities
-      ? (processEditorEntities(this._config.entities) as GraphEntityConfig[])
-      : [];
+    const configEntities = this._configEntities(this._config.entities);
     const hasTimeline = configEntities.some((entityConf) =>
       isTimelineEntity(
         computeDomain(entityConf.entity),
         this.hass!.states[entityConf.entity]
       )
     );
+    const translations = this._translations(this.hass.localize);
+
     return html`
       <ha-form
         .hass=${this.hass}
         .data=${this._config}
-        .schema=${this._schema(this.hass.localize, hasTimeline)}
-        .computeLabel=${this._computeLabelCallback}
-        .computeHelper=${this._computeHelperCallback}
+        .schema=${this._schema(hasTimeline)}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
       <hui-entity-editor
-        .hass=${this.hass}
         .entities=${configEntities}
         can-edit
         @entities-changed=${this._entitiesChanged}
@@ -291,7 +294,7 @@ export class HuiHistoryGraphCardEditor
     const domain = computeDomain(entityId);
     const isNumberDomain =
       domain === "counter" || domain === "number" || domain === "input_number";
-    const stateObj = this.hass!.states[entityId] as HassEntity | undefined;
+    const stateObj = this.hass!.states[entityId] as HassEntityState | undefined;
     const attributes = stateObj?.attributes;
     const isNumeric = attributes ? isNumericFromAttributes(attributes) : false;
     return !isNumeric && !isNumberDomain;
@@ -312,36 +315,6 @@ export class HuiHistoryGraphCardEditor
       cardConfigStruct
     ) as HistoryGraphCardConfig;
   }
-
-  private _computeHelperCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) =>
-    schema.name === "label_position"
-      ? this.hass!.localize(
-          "ui.panel.lovelace.editor.card.history-graph.label_position_helper"
-        )
-      : undefined;
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    switch (schema.name) {
-      case "show_names":
-      case "label_position":
-      case "logarithmic_scale":
-      case "expand_legend":
-      case "min_y_axis":
-      case "max_y_axis":
-      case "fit_y_data":
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.history-graph.${schema.name}`
-        );
-      default:
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.generic.${schema.name}`
-        );
-    }
-  };
 
   static styles: CSSResultGroup = css`
     ha-form {

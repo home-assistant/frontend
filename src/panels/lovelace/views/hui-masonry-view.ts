@@ -187,6 +187,8 @@ export class MasonryView extends LitElement implements LovelaceViewElement {
       while (root.lastChild) {
         root.removeChild(root.lastChild);
       }
+      // Keep all columns at full width until every card is placed
+      root.classList.add("placing");
     }
     this._renderedColumns = this._columns;
 
@@ -278,6 +280,7 @@ export class MasonryView extends LitElement implements LovelaceViewElement {
         root.removeChild(column);
       }
     });
+    root.classList.remove("placing");
   }
 
   private _addCardToColumn(columnEl, index, preview, position) {
@@ -355,6 +358,10 @@ export class MasonryView extends LitElement implements LovelaceViewElement {
 
     .column:not(:has(> *:not([hidden]))) {
       flex-grow: 0;
+    }
+
+    #columns.placing > .column {
+      flex-grow: 1;
     }
 
     .column > *:not([hidden]) {

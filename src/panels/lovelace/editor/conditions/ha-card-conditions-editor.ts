@@ -11,6 +11,7 @@ import type {
   HASSDomTargetEvent,
 } from "../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import { renderMoveShortcutHint } from "../../../../common/keyboard/render-move-shortcut-hint";
 import { nextRender } from "../../../../common/util/render-status";
 import "../../../../components/ha-button";
 import "../../../../components/ha-dropdown";
@@ -18,7 +19,13 @@ import type { HaDropdownSelectEvent } from "../../../../components/ha-dropdown";
 import "../../../../components/ha-dropdown-item";
 import "../../../../components/ha-sortable";
 import "../../../../components/ha-svg-icon";
-import type { HomeAssistant, ValueChangedEvent } from "../../../../types";
+import "../../../../components/ha-tooltip";
+import { internationalizationContext } from "../../../../data/context";
+import type {
+  HomeAssistant,
+  HomeAssistantInternationalization,
+  ValueChangedEvent,
+} from "../../../../types";
 import { ICON_CONDITION } from "../../common/icon-condition";
 import type {
   Condition,
@@ -75,6 +82,12 @@ export class HaCardConditionsEditor extends LitElement {
 
   @property({ attribute: false }) public conditions!: VisibilityCondition[];
 
+  @property({ type: Boolean }) public disabled = false;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
   @state()
   @consume({ context: conditionsEntityContext, subscribe: true })
   private _entityContext?: ConditionsEntityContext;
@@ -101,7 +114,7 @@ export class HaCardConditionsEditor extends LitElement {
 
   protected firstUpdated() {
     // Automation condition editors read labels from the config fragment.
-    this.hass.loadFragmentTranslation("config");
+    this._i18n.loadFragmentTranslation("config");
 
     // Expand the condition if there is only one
     if (this.conditions.length === 1) {
@@ -152,6 +165,7 @@ export class HaCardConditionsEditor extends LitElement {
       <ha-sortable
         handle-selector=".handle"
         draggable-selector="ha-card-condition-editor"
+        .disabled=${this.disabled}
         group="lovelace-conditions"
         invert-swap
         @item-moved=${this._conditionMoved}
@@ -174,30 +188,21 @@ export class HaCardConditionsEditor extends LitElement {
                 @value-changed=${this._conditionChanged}
                 .hass=${this.hass}
                 .condition=${cond}
+                .disabled=${this.disabled}
               >
-                <div
-                  slot="drag-handle"
-                  class="handle ${
-                    this._rowSortSelected === idx ? "active" : ""
-                  }"
-                  role="button"
-                  tabindex="0"
-                  aria-label=${this.hass.localize("ui.common.move")}
-                  aria-pressed=${this._rowSortSelected === idx}
-                  .index=${idx}
-                  @click=${this._handleDragClick}
-                  @keydown=${this._handleDragKeydown}
-                >
-                  <ha-svg-icon .path=${mdiDragHorizontalVariant}></ha-svg-icon>
-                </div>
+                ${this.disabled ? nothing : this._renderDragHandle(idx)}
               </ha-card-condition-editor>
             `
           )}
           <div>
             <ha-dropdown @wa-select=${this._addCondition}>
-              <ha-button slot="trigger" appearance="filled">
+              <ha-button
+                slot="trigger"
+                appearance="filled"
+                .disabled=${this.disabled}
+              >
                 <ha-svg-icon .path=${mdiPlus} slot="start"></ha-svg-icon>
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.lovelace.editor.condition-editor.add"
                 )}
               </ha-button>
@@ -205,7 +210,7 @@ export class HaCardConditionsEditor extends LitElement {
                 this._canPaste
                   ? html`
                       <ha-dropdown-item value="paste">
-                        ${this.hass.localize(
+                        ${this._i18n.localize(
                           "ui.panel.lovelace.editor.edit_card.paste_condition"
                         )}
                         <ha-svg-icon
@@ -220,7 +225,7 @@ export class HaCardConditionsEditor extends LitElement {
                 (condition) => html`
                   <ha-dropdown-item .value=${condition}>
                     ${
-                      this.hass!.localize(
+                      this._i18n.localize(
                         `ui.panel.lovelace.editor.condition-editor.condition.${condition}.label`
                       ) || condition
                     }
@@ -235,6 +240,36 @@ export class HaCardConditionsEditor extends LitElement {
           </div>
         </div>
       </ha-sortable>
+    `;
+  }
+
+  private _renderDragHandle(idx: number) {
+    return html`
+      <div
+        slot="drag-handle"
+        id="move-condition-${idx}"
+        aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+        class="handle ${this._rowSortSelected === idx ? "active" : ""}"
+        role="button"
+        tabindex="0"
+        aria-label=${this._i18n.localize("ui.common.move")}
+        aria-pressed=${this._rowSortSelected === idx}
+        .index=${idx}
+        @click=${this._handleDragClick}
+        @keydown=${this._handleDragKeydown}
+      >
+        <ha-svg-icon .path=${mdiDragHorizontalVariant}></ha-svg-icon>
+        <ha-tooltip
+          trigger="focus"
+          association="description"
+          for="move-condition-${idx}"
+        >
+          ${renderMoveShortcutHint(
+            this._i18n.localize("ui.common.move_up"),
+            this._i18n.localize("ui.common.move_down")
+          )}
+        </ha-tooltip>
+      </div>
     `;
   }
 

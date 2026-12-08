@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   formatCallyMonthYear,
   formatDate,
@@ -11,6 +11,7 @@ import {
   formatDateYear,
   formatDateWeekday,
   formatDateWeekdayShort,
+  formatISODateOnly,
 } from "../../../src/common/datetime/format_date";
 import {
   NumberFormat,
@@ -23,6 +24,59 @@ import { demoConfig } from "../../../src/fake_data/demo_config";
 
 describe("formatDate", () => {
   const dateObj = new Date(2017, 10, 18, 11, 12, 13, 1400);
+
+  describe("formatISODateOnly", () => {
+    it("Formats date parts as ISO regardless of locale output order", () => {
+      expect(
+        formatISODateOnly(
+          new Date("2026-11-15T00:00:00Z"),
+          {
+            language: "en",
+            number_format: NumberFormat.language,
+            time_format: TimeFormat.language,
+            date_format: DateFormat.language,
+            time_zone: TimeZone.server,
+            first_weekday: FirstWeekday.language,
+          },
+          demoConfig
+        )
+      ).toBe("2026-11-14");
+    });
+
+    // The polyfilled Intl.DateTimeFormat falls back to the user's language
+    // when it has no data for the requested locale. A date in that
+    // language's order or digits is not ISO, and breaks everything that
+    // parses it.
+    it("Does not depend on the date order and digits of the resolved locale", () => {
+      const NATIVE_DATE_TIME_FORMAT = Intl.DateTimeFormat;
+      const spy = vi.spyOn(Intl, "DateTimeFormat").mockImplementation(function (
+        _locales?: Intl.LocalesArgument,
+        options?: Intl.DateTimeFormatOptions
+      ) {
+        return new NATIVE_DATE_TIME_FORMAT("bn", options);
+      } as typeof Intl.DateTimeFormat);
+      try {
+        expect(
+          formatISODateOnly(
+            new Date("2026-11-15T12:00:00Z"),
+            {
+              language: "bn",
+              number_format: NumberFormat.language,
+              time_format: TimeFormat.language,
+              date_format: DateFormat.language,
+              time_zone: TimeZone.server,
+              first_weekday: FirstWeekday.language,
+            },
+            // The formatter is cached per time zone, so use one of its own
+            { ...demoConfig, time_zone: "Asia/Dhaka" }
+          )
+        ).toBe("2026-11-15");
+        expect(spy).toHaveBeenCalledOnce();
+      } finally {
+        spy.mockRestore();
+      }
+    });
+  });
 
   describe("formatDate", () => {
     it("Formats English dates", () => {

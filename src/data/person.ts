@@ -1,8 +1,8 @@
 import type {
-  HassEntities,
-  HassEntity,
-  HassEntityAttributeBase,
-  HassEntityBase,
+  HassEntityStates,
+  HassEntityState,
+  HassEntityStateAttributeBase,
+  HassEntityStateBase,
 } from "home-assistant-js-websocket";
 import { computeStateDomain } from "../common/entity/compute_state_domain";
 
@@ -26,7 +26,7 @@ export interface PersonMutableParams {
   picture: string | null;
 }
 
-interface PersonEntityAttributes extends HassEntityAttributeBase {
+interface PersonEntityAttributes extends HassEntityStateAttributeBase {
   id?: string;
   user_id?: string;
   device_trackers?: string[];
@@ -36,7 +36,7 @@ interface PersonEntityAttributes extends HassEntityAttributeBase {
   longitude?: number;
 }
 
-export interface PersonEntity extends HassEntityBase {
+export interface PersonEntity extends HassEntityStateBase {
   attributes: PersonEntityAttributes;
 }
 
@@ -90,8 +90,8 @@ const cachedUserPerson: Record<string, string> = {};
 
 export const getUserPerson = (
   userId: string | undefined,
-  states: HassEntities
-): undefined | HassEntity => {
+  states: HassEntityStates
+): undefined | HassEntityState => {
   if (!userId) {
     return undefined;
   }

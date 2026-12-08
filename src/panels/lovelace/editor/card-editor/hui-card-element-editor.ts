@@ -101,9 +101,7 @@ export class HuiCardElementEditor extends HuiTypedElementEditor<LovelaceCardConf
               .active=${this._currTab === tab}
               panel=${tab}
             >
-              ${this.hass.localize(
-                `ui.panel.lovelace.editor.edit_card.tab_${tab}`
-              )}
+              ${this._localize(`ui.panel.lovelace.editor.edit_card.tab_${tab}`)}
             </ha-tab-group-tab>
           `
         )}

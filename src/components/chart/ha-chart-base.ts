@@ -9,6 +9,7 @@ import {
 import { differenceInMinutes } from "date-fns";
 import type {
   DataZoomComponentOption,
+  GridComponentOption,
   MarkAreaComponentOption,
 } from "echarts/components";
 import type { EChartsType } from "echarts/core";
@@ -27,6 +28,7 @@ import {
   eventOptions,
   property,
   query,
+  queryAll,
   state,
 } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
@@ -150,6 +152,9 @@ const processSeriesTooltipFormatter = (s: HaECSeriesItem): RawSeriesOption => {
 
 export type CustomLegendOption = ECOption["legend"] & {
   type: "custom";
+  // "y-axis" lists the items beside the chart, each one next to its category,
+  // in place of the y-axis labels.
+  position?: "bottom" | "y-axis";
   data?: {
     id?: string;
     secondaryIds?: string[]; // Other dataset IDs that should be controlled by this legend item.
@@ -248,6 +253,9 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
 
   @query(".chart") private _chartContainer?: HTMLDivElement;
 
+  @queryAll(".chart-legend button[data-id]")
+  private _legendButtons!: NodeListOf<HTMLElement>;
+
   @query(".sonification-output")
   private _sonificationOutput?: HTMLDivElement;
 
@@ -318,6 +326,25 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
       }
     },
   });
+
+  // The axis legend takes width from the chart without resizing the host
+  private _chartResizeController = new ResizeController(this, {
+    target: null,
+    callback: (entries) => {
+      const contentRect = entries[entries.length - 1]?.contentRect;
+      if (
+        this.chart &&
+        contentRect &&
+        (Math.round(contentRect.width) !== this.chart.getWidth() ||
+          Math.round(contentRect.height) !== this.chart.getHeight())
+      ) {
+        this._shouldResizeChart = true;
+        this._resizeChartIfNeeded();
+      }
+    },
+  });
+
+  private _focusedLegendButton?: { id: string; toggle: boolean };
 
   private _loading = false;
 
@@ -441,6 +468,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     if (!this.isConnected) {
       return;
     }
+    this._chartResizeController.observe(this._chartContainer!);
     // The only measurement taken here: neither observer has reported yet, and a
     // chart first rendered inside a hidden container has to defer its setup
     // rather than build against a guessed width.
@@ -489,6 +517,16 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
   }
 
   public willUpdate(changedProps: PropertyValues): void {
+    const focused = this.shadowRoot?.activeElement as HTMLElement | null;
+    this._focusedLegendButton =
+      focused?.dataset.id &&
+      focused.closest(".chart-legend") &&
+      focused.matches(":focus-visible")
+        ? {
+            id: focused.dataset.id,
+            toggle: focused.classList.contains("legend-toggle"),
+          }
+        : undefined;
     if (!this.chart) {
       return;
     }
@@ -596,6 +634,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
       this._resizeChartIfNeeded();
     }
     this._renderedLegendFit = this._legendFit.fit;
+    this._restoreLegendFocus();
     if (changedProps.has("options") || changedProps.has("data")) {
       // New values keep the widest widths, but other items are fitted afresh
       const legendItemsKey = JSON.stringify(
@@ -610,11 +649,30 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     }
   }
 
+  // The legend reuses its buttons when items move, which would leave focus on
+  // whichever item now sits where the focused one was
+  private _restoreLegendFocus() {
+    const focused = this._focusedLegendButton;
+    const active = this.shadowRoot?.activeElement as HTMLElement | null;
+    if (!focused || active?.dataset.id === focused.id) {
+      return;
+    }
+    const className = focused.toggle ? "legend-toggle" : "label";
+    Array.from(this._legendButtons)
+      .find(
+        (button) =>
+          button.dataset.id === focused.id &&
+          button.classList.contains(className)
+      )
+      ?.focus();
+  }
+
   protected render() {
     const sonifiable =
       !this._sonificationUnavailable &&
       canSonifyChart(this.data, this._hiddenDatasets);
     const showZoomSlider = this._showZoomSlider();
+    const axisLegend = this._hasAxisLegend();
     return html`
       <div
         class="container ${classMap({ "has-height": !!this.height })}"
@@ -626,11 +684,14 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
         })}
       >
         <div
-          class="chart-container"
+          class="chart-container ${classMap({
+            "has-axis-legend": axisLegend,
+          })}"
           style=${styleMap({
             height: this.height ? undefined : `${this._getDefaultHeight()}px`,
           })}
         >
+          ${axisLegend ? this._renderAxisLegend() : nothing}
           <div
             class="chart ${classMap({
               "touch-scrub": this._isTouchDevice && this._hasZoomableXAxis(),
@@ -656,7 +717,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
           ${showZoomSlider ? this._renderZoomSlider() : nothing}
         </div>
         <div class="sonification-output"></div>
-        ${this._renderLegend()}
+        ${axisLegend ? nothing : this._renderLegend()}
         <div class="top-controls ${classMap({ small: this.smallControls })}">
           <slot name="search"></slot>
           <div
@@ -670,7 +731,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
                     class="zoom-reset"
                     .path=${mdiRestart}
                     @click=${this._handleZoomReset}
-                    title=${this._i18n.localize(
+                    .label=${this._i18n.localize(
                       "ui.components.history_charts.zoom_reset"
                     )}
                   ></ha-icon-button>`
@@ -683,14 +744,22 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     `;
   }
 
-  private _getLegendItems() {
-    if (!this.options?.legend || !this.data) {
+  private _getCustomLegend() {
+    if (!this.options?.legend) {
       return undefined;
     }
-    const legend = ensureArray(this.options.legend).find(
+    return ensureArray(this.options.legend).find(
       (l) => l.show && l.type === "custom"
     ) as CustomLegendOption | undefined;
-    if (!legend) {
+  }
+
+  private _hasAxisLegend() {
+    return this._getCustomLegend()?.position === "y-axis";
+  }
+
+  private _getLegendItems() {
+    const legend = this._getCustomLegend();
+    if (!legend || !this.data) {
       return undefined;
     }
     const datasets = ensureArray(this.data);
@@ -707,20 +776,6 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     if (!items) {
       return nothing;
     }
-    const datasets = ensureArray(this.data!);
-    // Index datasets by id and name so each legend item is an O(1) lookup
-    // instead of scanning every dataset twice. Charts can have many series.
-    const datasetById = new Map<unknown, (typeof datasets)[number]>();
-    const datasetByName = new Map<unknown, (typeof datasets)[number]>();
-    for (const dataset of datasets) {
-      if (dataset.id !== undefined && !datasetById.has(dataset.id)) {
-        datasetById.set(dataset.id, dataset);
-      }
-      if (dataset.name !== undefined && !datasetByName.has(dataset.name)) {
-        datasetByName.set(dataset.name, dataset);
-      }
-    }
-
     const fit = this._legendFit.fit ?? items.length;
     return html`<div
       class=${classMap({
@@ -729,73 +784,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
       })}
     >
       <ul ${this._legendFit.target()}>
-        ${items.map((item, index) => {
-          let itemStyle: Record<string, any> = {};
-          let value = "";
-          let noLabelClick = false;
-          const name = typeof item === "string" ? item : (item.name ?? "");
-          let id: string;
-          if (typeof item === "string") {
-            id = item;
-          } else {
-            id = item.id ?? name;
-            value = item.value ?? "";
-            itemStyle = item.itemStyle ?? {};
-            noLabelClick = item.noLabelClick ?? false;
-          }
-          const labelClickable = this.clickLabelForMoreInfo && !noLabelClick;
-          const dataset = datasetById.get(id) ?? datasetByName.get(id);
-          itemStyle = {
-            color: dataset?.color as string,
-            ...(dataset?.itemStyle as { borderColor?: string }),
-            ...itemStyle,
-          };
-          const color = itemStyle?.color as string;
-          return html`<li
-            .id=${id}
-            @pointerdown=${this._legendPointerDown}
-            @pointerup=${this._legendPointerCancel}
-            @pointerleave=${this._legendPointerCancel}
-            @pointercancel=${this._legendPointerCancel}
-            @contextmenu=${this._legendContextMenu}
-            class=${classMap({
-              hidden: this._hiddenDatasets.has(id),
-              overflow: !this.expandLegend && index >= fit,
-            })}
-          >
-            <button
-              type="button"
-              class="legend-toggle"
-              data-id=${id}
-              aria-pressed=${!this._hiddenDatasets.has(id)}
-              .title=${this._i18n.localize(
-                "ui.components.history_charts.toggle_visibility"
-              )}
-              @click=${this._toggleDataset}
-            >
-              <ha-svg-icon
-                .path=${
-                  this._hiddenDatasets.has(id)
-                    ? mdiCircleOutline
-                    : mdiCheckCircle
-                }
-                style=${styleMap({
-                  color: this._hiddenDatasets.has(id) ? undefined : color,
-                })}
-              ></ha-svg-icon>
-            </button>
-            <button
-              type="button"
-              class=${classMap({ label: true, clickable: labelClickable })}
-              data-id=${id}
-              .title=${name}
-              @click=${this._labelClick}
-            >
-              ${name}
-            </button>
-            ${value ? html`<div class="value">${value}</div>` : nothing}
-          </li>`;
-        })}
+        ${this._renderLegendItems(items, fit)}
         ${
           items.length
             ? html`<li
@@ -827,6 +816,107 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
         }
       </ul>
     </div>`;
+  }
+
+  private _renderAxisLegend() {
+    const items = this._getLegendItems() ?? [];
+    const grid = ensureArray(this._getGridOption()!)[0];
+    return html`<div class="chart-legend axis-legend">
+      <ul
+        @pointerover=${this._axisLegendPointerOver}
+        @pointerleave=${this._axisLegendPointerLeave}
+        style=${styleMap({
+          paddingTop: `${grid.top}px`,
+          paddingBottom: `${grid.bottom}px`,
+        })}
+      >
+        ${this._renderLegendItems(items, items.length)}
+      </ul>
+    </div>`;
+  }
+
+  private _renderLegendItems(
+    items: NonNullable<ReturnType<HaChartBase["_getLegendItems"]>>,
+    fit: number
+  ) {
+    const datasets = ensureArray(this.data!);
+    // Index datasets by id and name so each legend item is an O(1) lookup
+    // instead of scanning every dataset twice. Charts can have many series.
+    const datasetById = new Map<unknown, (typeof datasets)[number]>();
+    const datasetByName = new Map<unknown, (typeof datasets)[number]>();
+    for (const dataset of datasets) {
+      if (dataset.id !== undefined && !datasetById.has(dataset.id)) {
+        datasetById.set(dataset.id, dataset);
+      }
+      if (dataset.name !== undefined && !datasetByName.has(dataset.name)) {
+        datasetByName.set(dataset.name, dataset);
+      }
+    }
+    return items.map((item, index) => {
+      let itemStyle: Record<string, any> = {};
+      let value = "";
+      let noLabelClick = false;
+      const name = typeof item === "string" ? item : (item.name ?? "");
+      let id: string;
+      if (typeof item === "string") {
+        id = item;
+      } else {
+        id = item.id ?? name;
+        value = item.value ?? "";
+        itemStyle = item.itemStyle ?? {};
+        noLabelClick = item.noLabelClick ?? false;
+      }
+      const labelClickable = this.clickLabelForMoreInfo && !noLabelClick;
+      const dataset = datasetById.get(id) ?? datasetByName.get(id);
+      itemStyle = {
+        color: dataset?.color as string,
+        ...(dataset?.itemStyle as { borderColor?: string }),
+        ...itemStyle,
+      };
+      const color = itemStyle?.color as string;
+      return html`<li
+        .id=${id}
+        @pointerdown=${this._legendPointerDown}
+        @pointerup=${this._legendPointerCancel}
+        @pointerleave=${this._legendPointerCancel}
+        @pointercancel=${this._legendPointerCancel}
+        @contextmenu=${this._legendContextMenu}
+        class=${classMap({
+          hidden: this._hiddenDatasets.has(id),
+          overflow: !this.expandLegend && index >= fit,
+        })}
+      >
+        <button
+          type="button"
+          class="legend-toggle"
+          data-id=${id}
+          aria-pressed=${!this._hiddenDatasets.has(id)}
+          .title=${this._i18n.localize(
+            "ui.components.history_charts.toggle_visibility"
+          )}
+          @click=${this._toggleDataset}
+        >
+          <ha-svg-icon
+            .path=${
+              this._hiddenDatasets.has(id) ? mdiCircleOutline : mdiCheckCircle
+            }
+            style=${styleMap({
+              color: this._hiddenDatasets.has(id) ? undefined : color,
+            })}
+          ></ha-svg-icon>
+        </button>
+        <button
+          type="button"
+          class=${classMap({ label: true, clickable: labelClickable })}
+          data-id=${id}
+          .title=${name}
+          @click=${this._labelClick}
+        >
+          ${name}
+        </button>
+        ${value ? html`<div class="value">${value}</div>` : nothing}
+      </li>`;
+    });
   }
 
   // Chart2Music adds ~45 kB gzipped, so it is only fetched once someone actually
@@ -969,12 +1059,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
         this.chart!.dispatchAction({ type: "downplay" });
       });
 
-      this.chart.on("graphroam", () => {
-        this._isGraphRoamed = this._getGraphRoams().some(
-          ({ zoom, x, y }) =>
-            Math.abs(zoom - 1) > 1e-6 || Math.abs(x) > 0.5 || Math.abs(y) > 0.5
-        );
-      });
+      this.chart.on("graphroam", this._updateGraphRoamed);
 
       if (!this.options?.dataZoom) {
         this.chart.getZr().on("dblclick", this._handleClickZoom);
@@ -1309,14 +1394,28 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
 
   private _getGridOption() {
     const grid = this.options?.grid;
-    if (!grid || !this._zoomSliderRoom) {
+    const axisLegend = this._hasAxisLegend();
+    if (!axisLegend && (!grid || !this._zoomSliderRoom)) {
       return grid;
     }
-    const [first, ...rest] = ensureArray(grid);
-    return [
-      { ...first, bottom: this._getGridBottom() + this._getZoomSliderSpace() },
-      ...rest,
-    ];
+    const [first, ...rest] = ensureArray(grid ?? {});
+    const result: GridComponentOption = { ...first };
+    if (axisLegend) {
+      // The legend rows are laid out from these, so labels must not move them
+      result.top = this._getGridTop();
+      result.bottom = this._getGridBottom();
+      result.containLabel = false;
+      result.outerBoundsMode = "none";
+    }
+    if (this._zoomSliderRoom) {
+      result.bottom = this._getGridBottom() + this._getZoomSliderSpace();
+    }
+    return [result, ...rest];
+  }
+
+  private _getGridTop() {
+    const top = this.options?.grid && ensureArray(this.options.grid)[0].top;
+    return typeof top === "number" ? top : 0;
   }
 
   private _getGridBottom() {
@@ -1389,6 +1488,22 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
         } as XAXisOption;
       });
     }
+    let yAxis = this.options?.yAxis;
+    if (this._hasAxisLegend()) {
+      const [first, ...rest] = ensureArray(yAxis ?? {});
+      yAxis = [
+        {
+          ...first,
+          type: "category",
+          inverse: true,
+          data: this._getLegendItems()?.map((item) =>
+            typeof item === "string" ? item : (item.id ?? item.name)
+          ),
+          axisLabel: { ...first.axisLabel, show: false },
+        } as YAXisOption,
+        ...rest,
+      ];
+    }
     let legend = this.options?.legend;
     if (legend) {
       legend = ensureArray(legend).map((l) =>
@@ -1418,6 +1533,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
       grid: this._getGridOption(),
       legend,
       xAxis,
+      yAxis,
     };
 
     if (options.tooltip) {
@@ -1881,6 +1997,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
       series.option.center = null;
       series.option.zoom = 1;
     });
+    fireEvent(this, "chart-zoom-reset");
   }
 
   private _getGraphRoams(): {
@@ -2017,6 +2134,24 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
       this._hideTooltip();
     }
   };
+
+  private _axisLegendPointerOver(ev: PointerEvent) {
+    if (ev.pointerType !== "mouse" || !this.chart) {
+      return;
+    }
+    const id = (ev.target as HTMLElement).closest("li")?.id;
+    if (!id || this._hiddenDatasets.has(id)) {
+      this._hideTooltip();
+      return;
+    }
+    this.chart.dispatchAction({ type: "showTip", seriesIndex: 0, name: id });
+  }
+
+  private _axisLegendPointerLeave(ev: PointerEvent) {
+    if (ev.pointerType === "mouse") {
+      this._hideTooltip();
+    }
+  }
 
   private _hideTooltip() {
     this.chart?.dispatchAction({ type: "hideTip" });
@@ -2243,7 +2378,16 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
   }
 
   private _handleChartRenderFinished = () => {
+    // Also after a center or zoom in the options, which ends without graphroam
+    this._updateGraphRoamed();
     this._resizeChartIfNeeded();
+  };
+
+  private _updateGraphRoamed = () => {
+    this._isGraphRoamed = this._getGraphRoams().some(
+      ({ zoom, x, y }) =>
+        Math.abs(zoom - 1) > 1e-6 || Math.abs(x) > 0.5 || Math.abs(y) > 0.5
+    );
   };
 
   private _resizeChartIfNeeded() {
@@ -2322,6 +2466,15 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     .has-height .chart-container {
       flex: 1;
     }
+    .chart-container.has-axis-legend {
+      display: flex;
+      /* The chart is not mirrored in RTL, so its legend stays on the left */
+      direction: ltr;
+    }
+    .has-axis-legend .chart {
+      flex: 1;
+      min-width: 0;
+    }
     .chart {
       height: 100%;
       width: 100%;
@@ -2372,29 +2525,20 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
       margin-inline-start: auto;
       flex-shrink: 0;
       pointer-events: auto;
+      /* Inherited, so buttons nested in slots or dropdowns get the frame too */
+      --ha-icon-button-background: var(--card-background-color);
+      --ha-icon-button-border: 1px solid var(--divider-color);
+      --ha-icon-button-border-radius: var(--ha-border-radius-sm);
+      --ha-icon-button-size: 32px;
+      color: var(--primary-color);
     }
     .top-controls.small {
       top: 0;
     }
     .chart-controls.small {
       flex-direction: row;
-    }
-    .chart-controls ha-icon-button,
-    .chart-controls ::slotted(ha-icon-button) {
-      background: var(--card-background-color);
-      border-radius: var(--ha-border-radius-sm);
-      --ha-icon-button-size: 32px;
-      color: var(--primary-color);
-      border: 1px solid var(--divider-color);
-    }
-    .chart-controls.small ha-icon-button,
-    .chart-controls.small ::slotted(ha-icon-button) {
       --ha-icon-button-size: 22px;
       --mdc-icon-size: 16px;
-    }
-    .chart-controls ha-icon-button.inactive,
-    .chart-controls ::slotted(ha-icon-button.inactive) {
-      color: var(--state-inactive-color);
     }
     .chart-legend {
       max-height: 60%;
@@ -2430,6 +2574,29 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     .chart-legend li.overflow {
       position: absolute;
       visibility: hidden;
+    }
+    .chart-legend.axis-legend {
+      flex: none;
+      max-width: min(200px, 40%);
+      max-height: none;
+      padding: 0;
+      overflow: visible;
+      direction: var(--direction);
+    }
+    .chart-legend.axis-legend ul {
+      height: 100%;
+      box-sizing: border-box;
+      flex-direction: column;
+      flex-wrap: nowrap;
+      align-items: stretch;
+      gap: 0;
+    }
+    .chart-legend.axis-legend li,
+    .chart-legend.axis-legend li:has(.legend-toggle) {
+      flex: 1 1 0;
+      height: auto;
+      min-height: 0;
+      max-width: none;
     }
     .chart-legend .hidden {
       color: var(--secondary-text-color);
@@ -2535,5 +2702,7 @@ declare global {
     };
     "chart-sankeyroam": { zoom: number };
     "chart-setup": undefined;
+    // The user reset the zoom
+    "chart-zoom-reset": undefined;
   }
 }

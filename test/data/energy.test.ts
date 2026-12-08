@@ -12,6 +12,7 @@ import {
   TimeZone,
 } from "../../src/data/translation";
 import {
+  calculateGridNetCost,
   computeConsumptionSingle,
   computeEnergyLabel,
   computeEnergyDeviceLabels,
@@ -24,16 +25,21 @@ import {
   getEnergyLiveDayPeriod,
   shouldFallbackEnergyPeriodToYesterday,
   getEnergyDataCollection,
+  getReferencedStatisticIds,
   saveEnergyPreferences,
   EMPTY_PREFERENCES,
   CompareMode,
   computeConsumptionData,
+  getReferencedStatisticIdsPower,
+  energySourcesByType,
 } from "../../src/data/energy";
 import type {
   EnergyData,
   EnergyPreferences,
+  GridSourceTypeEnergyPreference,
   EnergySource,
   EnergySumData,
+  FixedCostEnergyPreference,
 } from "../../src/data/energy";
 import type { DeviceRegistryEntry } from "../../src/data/device/device_registry";
 import type { EntityRegistryDisplayEntry } from "../../src/data/entity/entity_registry";
@@ -1528,6 +1534,7 @@ describe("getEnergyDataCollection overlapping refreshes", () => {
     const pending: {
       resolve: (info: {
         cost_sensors: Record<string, string>;
+        fixed_cost_sensors: Record<string, string>;
         solar_forecast_domains: string[];
       }) => void;
       reject: (error: Error) => void;
@@ -1573,7 +1580,11 @@ describe("getEnergyDataCollection overlapping refreshes", () => {
   const complete = async (
     request: ReturnType<typeof createCollection>["pending"][number]
   ) => {
-    request.resolve({ cost_sensors: {}, solar_forecast_domains: [] });
+    request.resolve({
+      cost_sensors: {},
+      fixed_cost_sensors: {},
+      solar_forecast_domains: [],
+    });
     await vi.advanceTimersByTimeAsync(0);
   };
 
@@ -1961,7 +1972,11 @@ describe("getEnergyDataCollection live day", () => {
     hass.config = { ...hass.config, time_zone: "America/New_York" };
     const callWS = vi.fn(async (msg: { type: string }) => {
       if (msg.type === "energy/info") {
-        return { cost_sensors: {}, solar_forecast_domains: [] };
+        return {
+          cost_sensors: {},
+          fixed_cost_sensors: {},
+          solar_forecast_domains: [],
+        };
       }
       throw new Error(`unexpected ${msg.type}`);
     });
@@ -2166,7 +2181,11 @@ describe("getEnergyDataCollection statistics range", () => {
     const callWS = vi.fn(async (msg: Record<string, unknown>) => {
       switch (msg.type) {
         case "energy/info":
-          return { cost_sensors: {}, solar_forecast_domains: [] };
+          return {
+            cost_sensors: {},
+            fixed_cost_sensors: {},
+            solar_forecast_domains: [],
+          };
         case "recorder/get_statistics_metadata":
           return [];
         case "recorder/statistics_during_period":
@@ -2266,7 +2285,11 @@ describe("getEnergyDataCollection gas energy unit", () => {
     const callWS = vi.fn(async (msg: Record<string, unknown>) => {
       switch (msg.type) {
         case "energy/info":
-          return { cost_sensors: {}, solar_forecast_domains: [] };
+          return {
+            cost_sensors: {},
+            fixed_cost_sensors: {},
+            solar_forecast_domains: [],
+          };
         case "recorder/get_statistics_metadata":
           return statisticIds.map((id) => gasMetadata(id, gasUnits[id]));
         case "recorder/statistics_during_period":
@@ -2396,6 +2419,7 @@ describe("getEnergyDataCollection gas energy unit", () => {
   });
 
   const sharedSources: Record<string, EnergySource> = {
+    heat: { type: "heat", stat_energy_from: "integration:gas" },
     grid: {
       type: "grid",
       stat_energy_from: "integration:gas",
@@ -2837,6 +2861,111 @@ describe("computeEnergyDeviceLabels", () => {
       );
     });
   });
+
+  describe("devices that share a name", () => {
+    const LIGHT_STATES = {
+      "sensor.hall_light_energy": createMockEntityState(
+        "sensor.hall_light_energy",
+        "1",
+        { friendly_name: "Ceiling light Energy" }
+      ),
+      "sensor.stairs_light_energy": createMockEntityState(
+        "sensor.stairs_light_energy",
+        "1",
+        { friendly_name: "Ceiling light Energy" }
+      ),
+      "sensor.hall_light_total": createMockEntityState(
+        "sensor.hall_light_total",
+        "1",
+        { friendly_name: "Ceiling light Total energy" }
+      ),
+    };
+
+    const lightHass = createMockHass(LIGHT_STATES, {
+      entities: {
+        "sensor.hall_light_energy": {
+          entity_id: "sensor.hall_light_energy",
+          labels: [],
+          name: "Energy",
+          device_id: "hall",
+        },
+        "sensor.stairs_light_energy": {
+          entity_id: "sensor.stairs_light_energy",
+          labels: [],
+          name: "Energy",
+          device_id: "stairs",
+        },
+        "sensor.hall_light_total": {
+          entity_id: "sensor.hall_light_total",
+          labels: [],
+          name: "Total energy",
+          device_id: "hall",
+        },
+      } as unknown as Record<string, EntityRegistryDisplayEntry>,
+      devices: {
+        hall: { id: "hall", name: "Ceiling light", name_by_user: null },
+        stairs: { id: "stairs", name: "Ceiling light", name_by_user: null },
+      } as unknown as Record<string, DeviceRegistryEntry>,
+    });
+
+    it("leaves devices that only share a name alone", () => {
+      assert.deepEqual(
+        computeEnergyDeviceLabels(
+          lightHass.states,
+          lightHass.formatEntityName,
+          [
+            { stat_consumption: "sensor.hall_light_energy" },
+            { stat_consumption: "sensor.stairs_light_energy" },
+          ]
+        ),
+        {
+          "sensor.hall_light_energy": "Ceiling light",
+          "sensor.stairs_light_energy": "Ceiling light",
+        }
+      );
+    });
+
+    it("adds the entity names when one of them has several meters", () => {
+      assert.deepEqual(
+        computeEnergyDeviceLabels(
+          lightHass.states,
+          lightHass.formatEntityName,
+          [
+            { stat_consumption: "sensor.hall_light_energy" },
+            { stat_consumption: "sensor.stairs_light_energy" },
+            { stat_consumption: "sensor.hall_light_total" },
+          ]
+        ),
+        {
+          "sensor.hall_light_energy": "Ceiling light Energy",
+          "sensor.stairs_light_energy": "Ceiling light Energy",
+          "sensor.hall_light_total": "Ceiling light Total energy",
+        }
+      );
+    });
+
+    it("adds the entity names when a custom name takes the same label", () => {
+      assert.deepEqual(
+        computeEnergyDeviceLabels(
+          lightHass.states,
+          lightHass.formatEntityName,
+          [
+            { stat_consumption: "sensor.hall_light_energy" },
+            { stat_consumption: "sensor.stairs_light_energy" },
+            {
+              stat_consumption: "sensor.hall_light_total",
+              name: "Ceiling light",
+            },
+          ]
+        ),
+        {
+          "sensor.hall_light_energy": "Ceiling light Energy",
+          "sensor.stairs_light_energy": "Ceiling light Energy",
+          "sensor.hall_light_total": "Ceiling light",
+        }
+      );
+    });
+  });
 });
 
 describe("computeConsumptionData with a home meter", () => {
@@ -2866,5 +2995,289 @@ describe("computeConsumptionData with a home meter", () => {
 
   it("never changes the measured grid value", () => {
     assert.equal(consumption.used_grid[1], baseline.used_grid[1]);
+  });
+});
+
+describe("getReferencedStatisticIds fixed costs", () => {
+  const fixedCost = (
+    id: string,
+    type: FixedCostEnergyPreference["type"]
+  ): FixedCostEnergyPreference => ({
+    id,
+    type,
+    name: id,
+    number_amount: 1,
+    entity_amount: null,
+    period: "day",
+  });
+  const prefs: EnergyPreferences = {
+    ...EMPTY_PREFERENCES,
+    fixed_costs: [
+      fixedCost("grid", "grid"),
+      fixedCost("gas", "gas"),
+      fixedCost("water", "water"),
+      fixedCost("not_set_up", "grid"),
+    ],
+  };
+  const info = {
+    cost_sensors: {},
+    fixed_cost_sensors: {
+      grid: "sensor.grid_fixed_cost",
+      gas: "sensor.gas_fixed_cost",
+      water: "sensor.water_fixed_cost",
+    },
+    solar_forecast_domains: [],
+  };
+
+  it("fetches each fixed cost with the statistics of its type", () => {
+    assert.deepEqual(
+      getReferencedStatisticIds(prefs, info, [
+        "grid",
+        "solar",
+        "home",
+        "battery",
+        "gas",
+        "device",
+      ]),
+      ["sensor.grid_fixed_cost", "sensor.gas_fixed_cost"]
+    );
+    assert.deepEqual(getReferencedStatisticIds(prefs, info, ["water"]), [
+      "sensor.water_fixed_cost",
+    ]);
+  });
+});
+
+describe("heat statistics", () => {
+  it("does not request unused heat power statistics alongside displayed rates", () => {
+    const prefs: EnergyPreferences = {
+      ...EMPTY_PREFERENCES,
+      energy_sources: [
+        {
+          type: "heat",
+          stat_energy_from: "sensor.heat",
+          stat_rate: "sensor.heat_power",
+        },
+        {
+          type: "gas",
+          stat_energy_from: "sensor.gas",
+          stat_rate: "sensor.gas_flow",
+          stat_cost: null,
+          entity_energy_price: null,
+          number_energy_price: null,
+        },
+        {
+          type: "water",
+          stat_energy_from: "sensor.water",
+          stat_rate: "sensor.water_flow",
+          stat_cost: null,
+          entity_energy_price: null,
+          number_energy_price: null,
+        },
+        {
+          type: "solar",
+          stat_energy_from: "sensor.solar",
+          stat_rate: "sensor.solar_power",
+          config_entry_solar_forecast: null,
+        },
+      ],
+    };
+
+    assert.deepEqual(getReferencedStatisticIdsPower(prefs), [
+      "sensor.gas_flow",
+      "sensor.water_flow",
+      "sensor.solar_power",
+    ]);
+    assert.deepEqual(
+      getReferencedStatisticIdsPower({
+        ...prefs,
+        energy_sources: [prefs.energy_sources[0]],
+      }),
+      []
+    );
+  });
+
+  it("requests consumption and configured or generated costs for heat", () => {
+    const prefs: EnergyPreferences = {
+      ...EMPTY_PREFERENCES,
+      energy_sources: [
+        {
+          type: "heat",
+          stat_energy_from: "sensor.heat",
+          number_energy_price: 0.5,
+        },
+        {
+          type: "heat",
+          stat_energy_from: "district:heat",
+          stat_cost: "district:cost",
+        },
+        {
+          type: "solar",
+          stat_energy_from: "sensor.solar",
+          config_entry_solar_forecast: null,
+        },
+      ],
+    };
+    const ids = getReferencedStatisticIds(
+      prefs,
+      {
+        cost_sensors: { "sensor.heat": "sensor.heat_cost" },
+        fixed_cost_sensors: {},
+        solar_forecast_domains: [],
+      },
+      ["heat"]
+    );
+    assert.deepEqual(ids, [
+      "sensor.heat",
+      "sensor.heat_cost",
+      "district:heat",
+      "district:cost",
+    ]);
+    assert.lengthOf(energySourcesByType(prefs).heat!, 2);
+  });
+
+  it("fetches heat in kWh for both periods with cost metadata", async () => {
+    const hass = createMockHass();
+    const requests: Record<string, unknown>[] = [];
+    const metadataIds: string[] = [];
+    const callWS = vi.fn(async (msg: Record<string, unknown>) => {
+      if (msg.type === "energy/info") {
+        return {
+          cost_sensors: { "sensor.heat": "sensor.heat_cost" },
+          fixed_cost_sensors: {},
+          solar_forecast_domains: [],
+        };
+      }
+      if (msg.type === "recorder/get_statistics_metadata") {
+        metadataIds.push(...(msg.statistic_ids as string[]));
+        return (msg.statistic_ids as string[]).map((id) => ({
+          statistic_id: id,
+          source: "test",
+          name: null,
+          statistics_unit_of_measurement: id === "sensor.heat" ? "GJ" : "EUR",
+          unit_class: id === "sensor.heat" ? "energy" : null,
+          mean_type: StatisticMeanType.NONE,
+          has_sum: true,
+        }));
+      }
+      if (msg.type === "recorder/statistics_during_period") {
+        requests.push(msg);
+        return {};
+      }
+      throw new Error(`unexpected ${msg.type}`);
+    });
+    Object.assign(hass, {
+      connection: {
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        connected: true,
+      },
+      callWS,
+    });
+    const collection = getEnergyDataCollection(hass.connection, {
+      callWS: hass.callWS,
+      entities: hass.entities,
+      states: hass.states,
+      locale: hass.locale,
+      config: hass.config,
+      panelUrl: hass.panelUrl,
+      key: "energy_heat_units",
+      prefs: {
+        ...EMPTY_PREFERENCES,
+        energy_sources: [
+          {
+            type: "heat",
+            stat_energy_from: "sensor.heat",
+            number_energy_price: 0.5,
+          },
+        ],
+      },
+    });
+    collection.setPeriod(
+      new Date(2026, 8, 18),
+      endOfDay(new Date(2026, 8, 18))
+    );
+    collection.setCompare(CompareMode.PREVIOUS);
+    await collection.refresh();
+    assert.includeMembers(metadataIds, ["sensor.heat", "sensor.heat_cost"]);
+    assert.lengthOf(requests, 2);
+    for (const request of requests) {
+      assert.deepInclude(request.units, { energy: "kWh" });
+      assert.includeMembers(request.statistic_ids as string[], [
+        "sensor.heat",
+        "sensor.heat_cost",
+      ]);
+    }
+  });
+});
+
+describe("calculateGridNetCost", () => {
+  const grid = (
+    overrides: Partial<GridSourceTypeEnergyPreference>
+  ): GridSourceTypeEnergyPreference => ({
+    type: "grid",
+    stat_energy_from: "sensor.import",
+    stat_energy_to: "sensor.export",
+    stat_cost: null,
+    entity_energy_price: null,
+    number_energy_price: null,
+    stat_compensation: null,
+    entity_energy_price_export: null,
+    number_energy_price_export: null,
+    ...overrides,
+  });
+  const series = (...changes: (number | null)[]) =>
+    changes.map((change, i) => ({ start: i, end: i + 1, change }));
+  const info = {
+    cost_sensors: {
+      "sensor.import": "sensor.import_cost",
+      "sensor.export": "sensor.export_compensation",
+    },
+    fixed_cost_sensors: {},
+    solar_forecast_domains: [],
+  };
+
+  it("subtracts export compensation from import cost", () => {
+    assert.equal(
+      calculateGridNetCost([grid({})], info, {
+        "sensor.import": series(2, 3),
+        "sensor.import_cost": series(1, 1.5),
+        "sensor.export": series(4),
+        "sensor.export_compensation": series(0.5),
+      }),
+      2
+    );
+  });
+
+  it("prefers configured cost statistics over generated cost sensors", () => {
+    assert.equal(
+      calculateGridNetCost(
+        [grid({ stat_cost: "sensor.my_cost", stat_energy_to: null })],
+        info,
+        {
+          "sensor.import": series(2),
+          "sensor.import_cost": series(9),
+          "sensor.my_cost": series(1.25),
+        }
+      ),
+      1.25
+    );
+  });
+
+  it("returns undefined without cost statistics or period data", () => {
+    assert.isUndefined(
+      calculateGridNetCost(
+        [grid({})],
+        { ...info, cost_sensors: {} },
+        {
+          "sensor.import": series(2),
+        }
+      )
+    );
+    assert.isUndefined(
+      calculateGridNetCost([grid({})], info, {
+        "sensor.import": series(null),
+        "sensor.import_cost": series(null),
+      })
+    );
   });
 });

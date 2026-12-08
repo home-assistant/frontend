@@ -1,6 +1,5 @@
 import type { ElementDefinition } from "../../utils/registration/definition";
-import { HacCard } from "./hac-card";
-import { TAG_NAME } from "./info";
+import { HacCard, TAG_NAME } from "./hac-card";
 
 export { HacCard };
 

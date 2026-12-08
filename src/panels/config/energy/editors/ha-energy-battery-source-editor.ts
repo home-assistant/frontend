@@ -72,6 +72,8 @@ import {
   buildBatteryExcludeList,
   getBatteryMode,
   getInitialPowerConfig,
+  isEnergyChanged,
+  isPowerChanged,
   getPowerHelperEntityId,
   getPowerTypeFromConfig,
   isPowerConfigValid,
@@ -83,7 +85,11 @@ import type {
   EnergyBatterySourceEditorParams,
   EnergyEditorStatus,
 } from "./energy-editor";
-import { EnergyEditorMixin, energyEditorStyles } from "./energy-editor";
+import {
+  EnergyEditorMixin,
+  energyEditorStyles,
+  preselectedStatistics,
+} from "./energy-editor";
 
 type DirectionEnergyKey = BatteryDirection["energy"];
 
@@ -277,12 +283,23 @@ export class HaEnergyBatterySourceEditor extends EnergyEditorMixin(
       let pending: PowerIntegral<BatteryEnergyKey>[] = [];
       if (states && this._source && this._energy_units) {
         if (this._mode === "total") {
+          const saved = this.params.source;
+          const totals =
+            saved && !isBatteryDirections(saved) ? saved : undefined;
           pending = pendingPowerIntegrals(
             states,
             this._source,
             this._powerType,
             this._powerConfig,
-            this._energy_units
+            this._energy_units,
+            // A saved battery gets the offer only after its power settings or
+            // energy statistics change
+            isPowerChanged(
+              this._powerType,
+              this._powerConfig,
+              totals?.power_config,
+              totals?.stat_rate
+            ) || isEnergyChanged(this._source, totals)
           );
         } else if (this._mode === "directions") {
           pending = pendingIntegrals(
@@ -367,6 +384,14 @@ export class HaEnergyBatterySourceEditor extends EnergyEditorMixin(
       : undefined;
 
     this._initDirtyTracking({ type: "deep" }, this._formState());
+    const preselected = saved
+      ? {}
+      : preselectedStatistics(["stat_energy_from", "stat_energy_to"]);
+    if (Object.keys(preselected).length) {
+      this._mode = "total";
+      this._source = { ...this._source, ...preselected };
+      this._updateFormDirtyState();
+    }
     this._loadUnits();
   }
 
@@ -1039,19 +1064,29 @@ export class HaEnergyBatterySourceEditor extends EnergyEditorMixin(
       deviceClass: "energy",
       states: this._states,
       entities: this._entities,
-      requests: pending.map(({ energy, rate, units }) => ({
-        rate,
-        units,
-        name: this._localize(ENERGY_NAME_KEYS[energy], {
-          name: computeEnergyLabel(
-            this._states,
-            this._formatEntityName,
-            rate,
-            this.params.statsMetadata?.[rate],
-            draft.name
-          ),
-        }),
-      })),
+      requests: pending.map(({ energy, rate, units, sign }) => {
+        const name = computeEnergyLabel(
+          this._states,
+          this._formatEntityName,
+          rate,
+          this.params.statsMetadata?.[rate],
+          draft.name
+        );
+        return {
+          rate,
+          units,
+          name: this._localize(ENERGY_NAME_KEYS[energy], { name }),
+          split: sign && {
+            sign,
+            name: this._localize(
+              energy === "stat_energy_from"
+                ? "ui.panel.config.energy.battery.dialog.discharged_power_name"
+                : "ui.panel.config.energy.battery.dialog.charged_power_name",
+              { name }
+            ),
+          },
+        };
+      }),
       intro: this._localize(
         mode === "total"
           ? "ui.panel.config.energy.battery.dialog.energy_sensors_needed"

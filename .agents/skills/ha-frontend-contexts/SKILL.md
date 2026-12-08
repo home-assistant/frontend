@@ -44,6 +44,8 @@ Lazy contexts subscribe on first consumer and tear down after the last consumer:
 
 The single-field contexts such as `localizeContext`, `themesContext`, and `userContext` are deprecated. Use grouped contexts instead.
 
+Custom cards request contexts by key with a `context-request` event, as the custom card documentation on contributors.home-assistant.io describes, so the keys in `src/data/context/index.ts` and their values are a public API. Renaming or removing a key, changing its value, or dropping a deprecated context breaks them. A change to how card, badge, or feature hosts pass data, such as no longer setting `hass` or offering a new context, changes what custom cards should do too. For both, follow "Documentation Elsewhere" in `ha-frontend-review`.
+
 ## Consumption Patterns
 
 Import `consume` from `src/common/decorators/consume`, not from `@lit/context`. The `@lit/context` version forces a host update on every context change, so every consumed field rerenders the component, even without `@state()`, and `@transform` cannot skip anything. Our `consume` leaves update scheduling to the field:
@@ -60,7 +62,7 @@ Use entity-scoped helpers when the component watches an entity ID held on the ho
 
 ```ts
 @state() @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-private _stateObj?: HassEntity;
+private _stateObj?: HassEntityState;
 
 @state() @consumeEntityRegistryEntry({ entityIdPath: ["_config", "entity"] })
 private _entity?: EntityRegistryDisplayEntry;
@@ -73,7 +75,7 @@ Use `consumeEntityStates` when the host property contains one or more entity IDs
 
 ```ts
 @state() @consumeEntityStates({ entityIdPath: ["_config", "entities"] })
-private _stateObjs?: Record<string, HassEntity>;
+private _stateObjs?: Record<string, HassEntityState>;
 ```
 
 For a single field from a grouped context, pair `@consume` with `@transform`:

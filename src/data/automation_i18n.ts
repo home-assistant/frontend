@@ -1,5 +1,5 @@
 import { TZDate } from "@date-fns/tz";
-import type { HassConfig, HassEntity } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import { ensureArray } from "../common/array/ensure-array";
 import { createDurationData } from "../common/datetime/create_duration_data";
 import { durationDataToSeconds } from "../common/datetime/duration_to_seconds";
@@ -267,7 +267,7 @@ const describeLegacyTrigger = (
   if (trigger.trigger === "numeric_state") {
     const stateObj = Array.isArray(trigger.entity_id)
       ? hass.states[trigger.entity_id[0]]
-      : (hass.states[trigger.entity_id] as HassEntity | undefined);
+      : (hass.states[trigger.entity_id] as HassEntityState | undefined);
 
     const attribute = trigger.attribute
       ? stateObj
@@ -303,7 +303,8 @@ const describeLegacyTrigger = (
   if (trigger.trigger === "state") {
     const entityArray: string[] = ensureArray(trigger.entity_id);
 
-    const stateObj = hass.states[entityArray?.[0]] as HassEntity | undefined;
+    const stateObj = hass.states[entityArray?.[0]] as
+      HassEntityState | undefined;
 
     let attribute = "";
     if (trigger.attribute) {
@@ -493,7 +494,13 @@ const describeLegacyTrigger = (
 
   // Time Pattern Trigger
   if (trigger.trigger === "time_pattern") {
-    if (!trigger.seconds && !trigger.minutes && !trigger.hours) {
+    // 0 is a value, e.g. `minutes: 0` in YAML for every hour on the hour
+    const isUnset = (value?: number | string) => value == null || value === "";
+    if (
+      isUnset(trigger.seconds) &&
+      isUnset(trigger.minutes) &&
+      isUnset(trigger.hours)
+    ) {
       return hass.localize(
         `${triggerTranslationBaseKey}.time_pattern.description.initial`
       );
@@ -820,7 +827,7 @@ const describeLegacyTrigger = (
       return localized;
     }
     const stateObj = hass.states[config.entity_id as string] as
-      HassEntity | undefined;
+      HassEntityState | undefined;
     return `${stateObj ? hass.formatEntityName(stateObj) : config.entity_id} ${
       config.type
     }`;
@@ -1045,7 +1052,7 @@ const describeLegacyCondition = (
       Array.isArray(condition.entity_id)
         ? condition.entity_id[0]
         : condition.entity_id
-    ] as HassEntity | undefined;
+    ] as HassEntityState | undefined;
 
     let attribute = "";
     if (condition.attribute) {
@@ -1117,7 +1124,7 @@ const describeLegacyCondition = (
     const entity_ids = condition.entity_id
       ? ensureArray(condition.entity_id)
       : [];
-    const stateObj = hass.states[entity_ids[0]] as HassEntity | undefined;
+    const stateObj = hass.states[entity_ids[0]] as HassEntityState | undefined;
 
     const attribute = condition.attribute
       ? stateObj
@@ -1303,7 +1310,7 @@ const describeLegacyCondition = (
       return localized;
     }
     const stateObj = hass.states[config.entity_id as string] as
-      HassEntity | undefined;
+      HassEntityState | undefined;
     return `${stateObj ? hass.formatEntityName(stateObj) : config.entity_id} ${
       config.type
     }`;

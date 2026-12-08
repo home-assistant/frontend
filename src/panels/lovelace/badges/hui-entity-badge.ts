@@ -1,27 +1,43 @@
 import { mdiAlertCircle } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
 import { computeCssColor } from "../../../common/color/compute-color";
 import { hsv2rgb, rgb2hex, rgb2hsv } from "../../../common/color/convert-color";
+import { consume } from "../../../common/decorators/consume";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
+import { fireEvent } from "../../../common/dom/fire_event";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import { stateActive } from "../../../common/entity/state_active";
 import { stateColorCss } from "../../../common/entity/state_color";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-badge";
 import "../../../components/ha-state-icon";
 import "../../../components/ha-svg-icon";
+import {
+  brandsAccessTokenContext,
+  connectionContext,
+  formattersContext,
+} from "../../../data/context";
 import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
-import type { HomeAssistant } from "../../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantConnection,
+  HomeAssistantFormatters,
+} from "../../../types";
 import {
   getTileImageUrl,
   hasTileCardAction,
 } from "../cards/tile/tile-card-helpers";
 import { actionHandler } from "../common/directives/action-handler-directive";
 import { findEntities } from "../common/find-entities";
-import { handleAction } from "../common/handle-action";
 import { hasAction } from "../common/has-action";
 import type { LovelaceBadge, LovelaceBadgeEditor } from "../types";
 import type { EntityBadgeConfig } from "./types";
@@ -89,9 +105,37 @@ export class HuiEntityBadge extends LitElement implements LovelaceBadge {
     return DEFAULT_CONFIG;
   }
 
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @state() protected _config?: EntityBadgeConfig;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["_config", "entity"] })
+  private _stateObj?: HassEntityState;
+
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  @transform<
+    HomeAssistantFormatters,
+    HomeAssistantFormatters["formatEntityName"]
+  >({
+    transformer: ({ formatEntityName }) => formatEntityName,
+  })
+  private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
+
+  @state()
+  @consume({ context: connectionContext, subscribe: true })
+  @transform<HomeAssistantConnection, HomeAssistantConnection["hassUrl"]>({
+    transformer: ({ hassUrl }) => hassUrl,
+  })
+  private _hassUrl!: HomeAssistantConnection["hassUrl"];
+
+  @state()
+  @consume({ context: brandsAccessTokenContext, subscribe: true })
+  // @ts-ignore re-render trigger only, its value is never read
+  private _brandsAccessToken?: string;
 
   public setConfig(config: EntityBadgeConfig): void {
     this._config = {
@@ -105,7 +149,7 @@ export class HuiEntityBadge extends LitElement implements LovelaceBadge {
   }
 
   private _computeStateColor = memoizeOne(
-    (stateObj: HassEntity, color?: string) => {
+    (stateObj: HassEntityState, color?: string) => {
       // Use custom color if active
       if (color) {
         return stateActive(stateObj) ? computeCssColor(color) : undefined;
@@ -136,18 +180,18 @@ export class HuiEntityBadge extends LitElement implements LovelaceBadge {
   );
 
   protected render() {
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return nothing;
     }
 
     const entityId = this._config.entity;
-    const stateObj = entityId ? this.hass.states[entityId] : undefined;
+    const stateObj = this._stateObj;
 
     if (!stateObj) {
       return html`
         <ha-badge .label=${entityId} class="error">
           <ha-svg-icon slot="icon" .path=${mdiAlertCircle}></ha-svg-icon>
-          ${this.hass.localize("ui.badge.entity.not_found")}
+          ${this._localize("ui.badge.entity.not_found")}
         </ha-badge>
       `;
     }
@@ -159,7 +203,7 @@ export class HuiEntityBadge extends LitElement implements LovelaceBadge {
       "--badge-color": color,
     };
 
-    const name = this.hass.formatEntityName(stateObj, this._config.name);
+    const name = this._formatEntityName(stateObj, this._config.name);
 
     const stateDisplay = html`
       <state-display
@@ -177,7 +221,7 @@ export class HuiEntityBadge extends LitElement implements LovelaceBadge {
     const showEntityPicture = this._config.show_entity_picture;
 
     const imageUrl = showEntityPicture
-      ? getTileImageUrl(this.hass, stateObj, 32)
+      ? getTileImageUrl(this._hassUrl, stateObj, 32)
       : undefined;
 
     const label = showState && showName ? name : undefined;
@@ -216,7 +260,10 @@ export class HuiEntityBadge extends LitElement implements LovelaceBadge {
   }
 
   private _handleAction(ev: ActionHandlerEvent) {
-    handleAction(this, this.hass!, this._config!, ev.detail.action!);
+    fireEvent(this, "hass-action", {
+      config: this._config!,
+      action: ev.detail.action,
+    });
   }
 
   static styles = css`

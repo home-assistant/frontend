@@ -29,8 +29,8 @@ export default class HaAutomationSidebarScriptFieldSelector extends LitElement {
 
   @property({ type: Boolean }) public narrow = false;
 
-  @property({ type: Number, attribute: "sidebar-key" })
-  public sidebarKey?: number;
+  @property({ attribute: "sidebar-key" })
+  public sidebarKey?: string;
 
   @state() private _warnings?: string[];
 
@@ -60,7 +60,6 @@ export default class HaAutomationSidebarScriptFieldSelector extends LitElement {
       ) || Object.keys(this.config.config.field.selector)[0];
 
     return html`<ha-automation-sidebar-card
-      .hass=${this.hass}
       .isWide=${this.isWide}
       .yamlMode=${this.yamlMode}
       .warnings=${this._warnings}

@@ -1,9 +1,13 @@
+import type { ContextType } from "@lit/context";
 import "@home-assistant/webawesome/dist/components/divider/divider";
 import { mdiCog, mdiContentCopy } from "@mdi/js";
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import { slugify } from "../../../../../common/string/slugify";
 import { copyToClipboard } from "../../../../../common/util/copy-clipboard";
@@ -17,7 +21,7 @@ import type {
   AutomationConfig,
   WebhookTrigger,
 } from "../../../../../data/automation";
-import type { HomeAssistant } from "../../../../../types";
+import { connectionContext } from "../../../../../data/context";
 import { showEditorToast } from "../../editor-toast";
 import { handleChangeEvent } from "../ha-automation-trigger-row";
 
@@ -27,7 +31,10 @@ const DEFAULT_WEBHOOK_ID = "";
 
 @customElement("ha-automation-trigger-webhook")
 export class HaWebhookTrigger extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
 
   @property({ attribute: false }) public trigger!: WebhookTrigger;
 
@@ -105,10 +112,10 @@ export class HaWebhookTrigger extends LitElement {
       <div class="flex">
         <ha-input
           name="webhook_id"
-          .label=${this.hass.localize(
+          .label=${this._localize(
             "ui.panel.config.automation.editor.triggers.type.webhook.webhook_id"
           )}
-          .hint=${this.hass.localize(
+          .hint=${this._localize(
             "ui.panel.config.automation.editor.triggers.type.webhook.webhook_id_helper"
           )}
           .disabled=${this.disabled}
@@ -118,7 +125,7 @@ export class HaWebhookTrigger extends LitElement {
           <ha-icon-button
             @click=${this._copyUrl}
             slot="end"
-            .label=${this.hass.localize(
+            .label=${this._localize(
               "ui.panel.config.automation.editor.triggers.type.webhook.copy_url"
             )}
             .path=${mdiContentCopy}
@@ -131,7 +138,7 @@ export class HaWebhookTrigger extends LitElement {
         >
           <ha-icon-button
             slot="trigger"
-            .label=${this.hass!.localize(
+            .label=${this._localize(
               "ui.panel.config.automation.editor.triggers.type.webhook.webhook_settings"
             )}
             .path=${mdiCog}
@@ -155,7 +162,7 @@ export class HaWebhookTrigger extends LitElement {
             .checked=${localOnly!}
             value="local_only"
           >
-            ${this.hass!.localize(
+            ${this._localize(
               "ui.panel.config.automation.editor.triggers.type.webhook.local_only"
             )}
           </ha-dropdown-item>
@@ -198,11 +205,11 @@ export class HaWebhookTrigger extends LitElement {
 
   private async _copyUrl(ev): Promise<void> {
     const inputElement = ev.target.parentElement as HaInput;
-    const url = this.hass.hassUrl(`/api/webhook/${inputElement.value}`);
+    const url = this._connection.hassUrl(`/api/webhook/${inputElement.value}`);
 
     await copyToClipboard(url);
     showEditorToast(this, {
-      message: this.hass.localize("ui.common.copied_clipboard"),
+      message: this._localize("ui.common.copied_clipboard"),
     });
   }
 

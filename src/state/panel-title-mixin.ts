@@ -46,7 +46,11 @@ export const panelTitleMixin = <T extends Constructor<HassBaseEl>>(
 
         // Fall back to panel title
         if (!title) {
-          title = getPanelTitleFromUrlPath(this.hass, this.hass.panelUrl);
+          title = getPanelTitleFromUrlPath(
+            this.hass.localize,
+            this.hass.panels,
+            this.hass.panelUrl
+          );
         }
 
         setPageTitle(title);

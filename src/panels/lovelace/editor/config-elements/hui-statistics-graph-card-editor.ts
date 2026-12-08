@@ -45,10 +45,16 @@ import type {
 import { processConfigEntities } from "../../common/process-config-entities";
 import type { LovelaceCardEditor } from "../../types";
 import "../hui-sub-element-editor";
+import { editorTranslations } from "../editor-translations";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
 import { graphEntitiesConfigStruct } from "../structs/entities-struct";
 import type { EditDetailElementEvent, SubElementEditorConfig } from "../types";
 import { orderPropertiesGraphCard } from "./order-properties/order-properties-graph";
+import {
+  collectionKeyFromFormData,
+  collectionKeyToFormData,
+  energyCollectionKeySchema,
+} from "./energy-collection-key-schema";
 
 const statTypeStruct = union([
   literal("state"),
@@ -154,7 +160,6 @@ export class HuiStatisticsGraphCardEditor
 
   private _schema = memoizeOne(
     (
-      localize: LocalizeFunc,
       statisticIds: string[] | undefined,
       metaDatas: StatisticsMetaData[] | undefined,
       enableDateSelect: boolean
@@ -184,22 +189,18 @@ export class HuiStatisticsGraphCardEditor
                   name: "chart_type",
                   required: true,
                   type: "select",
-                  options: chartTypes.map((type) => [
-                    type,
-                    localize(
-                      `ui.panel.lovelace.editor.card.statistics-graph.chart_type_labels.${type}`
-                    ),
-                  ]),
+                  options: chartTypes.map((type) => [type, type]),
                 },
-                ...(!enableDateSelect
-                  ? ([
-                      {
-                        name: "days_to_show",
-                        default: DEFAULT_DAYS_TO_SHOW,
-                        selector: { number: { min: 1, mode: "box" } },
-                      },
-                    ] as HaFormSchema[])
-                  : []),
+                {
+                  name: "days_to_show",
+                  default: DEFAULT_DAYS_TO_SHOW,
+                  visible: {
+                    field: "energy_date_selection",
+                    operator: "not_eq",
+                    value: true,
+                  },
+                  selector: { number: { min: 1, mode: "box" } },
+                },
               ],
             },
             {
@@ -208,12 +209,10 @@ export class HuiStatisticsGraphCardEditor
               selector: {
                 select: {
                   mode: "list",
+                  translation_key: "period",
                   options: (enableDateSelect ? energyPeriods : periods).map(
                     (period) => ({
                       value: period,
-                      label: localize(
-                        `ui.panel.lovelace.editor.card.statistics-graph.periods.${period}`
-                      ),
                       disabled:
                         // External statistics don't support 5-minute statistics.
                         period === "5minute" &&
@@ -231,15 +230,10 @@ export class HuiStatisticsGraphCardEditor
           name: "",
           type: "grid",
           schema: [
-            ...(enableDateSelect
-              ? ([
-                  {
-                    type: "string",
-                    name: "collection_key",
-                    required: false,
-                  },
-                ] as HaFormSchema[])
-              : []),
+            {
+              ...energyCollectionKeySchema,
+              visible: { field: "energy_date_selection", value: true },
+            },
             {
               name: "energy_date_selection",
               required: false,
@@ -258,11 +252,9 @@ export class HuiStatisticsGraphCardEditor
                 select: {
                   multiple: true,
                   mode: "list",
+                  translation_key: "stat_types",
                   options: stat_types.map((stat_type) => ({
                     value: stat_type,
-                    label: localize(
-                      `ui.panel.lovelace.editor.card.statistics-graph.stat_type_labels.${stat_type}`
-                    ),
                     disabled:
                       !metaDatas ||
                       !metaDatas.some((metaData) =>
@@ -347,6 +339,13 @@ export class HuiStatisticsGraphCardEditor
     }
   );
 
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(
+      localize,
+      "ui.panel.lovelace.editor.card.statistics-graph"
+    )
+  );
+
   private _subForm = memoizeOne((localize: LocalizeFunc) => ({
     schema: [
       { name: "entity", required: true, selector: { statistic: {} } },
@@ -396,7 +395,6 @@ export class HuiStatisticsGraphCardEditor
     }
 
     const schema = this._schema(
-      this.hass.localize,
       this._configEntities,
       this._metaDatas,
       !!this._config!.energy_date_selection
@@ -408,12 +406,13 @@ export class HuiStatisticsGraphCardEditor
             statisticsMetaHasType(metaData, stat_type)
           )
         );
-    const data = {
+    const data = collectionKeyToFormData({
       chart_type: "line",
       period: this._config!.energy_date_selection ? "auto" : "hour",
       ...this._config,
       stat_types: configured_stat_types,
-    };
+    });
+    const translations = this._translations(this.hass.localize);
     const unitClass = this._metaDatas?.[0]?.unit_class;
     const statisticsUnit = unitClass
       ? undefined
@@ -424,8 +423,9 @@ export class HuiStatisticsGraphCardEditor
         .hass=${this.hass}
         .data=${data}
         .schema=${schema}
-        .computeLabel=${this._computeLabelCallback}
-        .computeHelper=${this._computeHelperCallback}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
       <ha-statistics-picker
@@ -464,7 +464,9 @@ export class HuiStatisticsGraphCardEditor
   }
 
   private _valueChanged(ev: CustomEvent): void {
-    const config = this._orderProperties(ev.detail.value);
+    const config = this._orderProperties(
+      collectionKeyFromFormData(ev.detail.value)
+    );
     fireEvent(this, "config-changed", { config });
   }
 
@@ -582,39 +584,6 @@ export class HuiStatisticsGraphCardEditor
       cardConfigStruct
     ) as StatisticsGraphCardConfig;
   }
-
-  private _computeHelperCallback = (schema) => {
-    switch (schema.name) {
-      case "collection_key":
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.generic.collection_key_description`
-        );
-      default:
-        return undefined;
-    }
-  };
-
-  private _computeLabelCallback = (schema) => {
-    switch (schema.name) {
-      case "chart_type":
-      case "stat_types":
-      case "period":
-      case "unit":
-      case "hide_legend":
-      case "expand_legend":
-      case "logarithmic_scale":
-      case "min_y_axis":
-      case "max_y_axis":
-      case "fit_y_data":
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.statistics-graph.${schema.name}`
-        );
-      default:
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.generic.${schema.name}`
-        );
-    }
-  };
 
   static styles: CSSResultGroup = css`
     ha-statistics-picker {
