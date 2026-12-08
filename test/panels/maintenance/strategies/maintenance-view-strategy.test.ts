@@ -299,6 +299,7 @@ describe("MaintenanceViewStrategy.generate", () => {
   });
 
   it("leaves out the state of charge sensor of a home battery", async () => {
+    // Create two battery sensors, both low
     const hass = createMockHass({
       "sensor.home_battery_soc": createMockEntityState(
         "sensor.home_battery_soc",
@@ -311,6 +312,8 @@ describe("MaintenanceViewStrategy.generate", () => {
         { device_class: "battery" }
       ),
     });
+
+    // Set one of them as the home battery's state of charge in the energy settings
     mockEnergyPreferences(hass, {
       energy_sources: [
         {
@@ -329,8 +332,8 @@ describe("MaintenanceViewStrategy.generate", () => {
       hass
     );
 
+    // Skip the section heading and expect only the other battery's tile
     const section = view.sections?.[0] as LovelaceSectionConfig;
-
     expect(section.cards?.slice(1)).toEqual([
       {
         type: "tile",
