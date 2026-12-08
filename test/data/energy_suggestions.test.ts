@@ -5,9 +5,13 @@ import {
   EMPTY_PREFERENCES,
   emptyGasEnergyPreference,
   emptyGridSourceEnergyPreference,
+  emptyHeatEnergyPreference,
   emptyHomeEnergyPreference,
 } from "../../src/data/energy";
-import type { EnergySuggestionInput } from "../../src/data/energy_suggestions";
+import type {
+  EnergySuggestionInput,
+  EnergySuggestionTab,
+} from "../../src/data/energy_suggestions";
 import {
   computeEnergySuggestions,
   restoreDismissedSuggestion,
@@ -71,10 +75,13 @@ const buildInput = (
   };
 };
 
-const tabs = (input: EnergySuggestionInput) =>
-  Object.fromEntries(
-    computeEnergySuggestions(input).map((s) => [s.statisticId, s.tab])
-  );
+const tabs = (input: EnergySuggestionInput) => {
+  const result: Record<string, EnergySuggestionTab[]> = {};
+  for (const suggestion of computeEnergySuggestions(input)) {
+    (result[suggestion.statisticId] ??= []).push(suggestion.tab);
+  }
+  return result;
+};
 
 describe("computeEnergySuggestions", () => {
   it("excludes statistics that are already configured or dismissed", () => {
@@ -90,7 +97,9 @@ describe("computeEnergySuggestions", () => {
       },
       ["sensor.plug_b_energy"]
     );
-    expect(tabs(input)).toEqual({ "sensor.plug_c_energy": "electricity" });
+    expect(tabs(input)).toEqual({
+      "sensor.plug_c_energy": ["electricity", "heat"],
+    });
   });
 
   it("skips statistics without a sum, a state or a known device class", () => {
@@ -103,7 +112,7 @@ describe("computeEnergySuggestions", () => {
     expect(tabs(input)).toEqual({});
   });
 
-  it("puts each meter on the tab of its device class", () => {
+  it("offers energy meters on electricity and heat, and volume meters on their matching tab", () => {
     const input = buildInput([
       { entityId: "sensor.meter_energy" },
       { entityId: "sensor.meter_gas", deviceClass: "gas", unitClass: "volume" },
@@ -128,6 +137,11 @@ describe("computeEnergySuggestions", () => {
         ],
       },
       {
+        statisticId: "sensor.meter_energy",
+        tab: "heat",
+        slots: ["heat"],
+      },
+      {
         statisticId: "sensor.meter_gas",
         tab: "gas",
         slots: ["gas", "device_gas"],
@@ -138,6 +152,16 @@ describe("computeEnergySuggestions", () => {
         slots: ["water", "device_water"],
       },
     ]);
+  });
+
+  it("does not suggest a configured heat meter on either energy tab", () => {
+    const input = buildInput([{ entityId: "sensor.heat" }], {
+      ...EMPTY_PREFERENCES,
+      energy_sources: [
+        { ...emptyHeatEnergyPreference(), stat_energy_from: "sensor.heat" },
+      ],
+    });
+    expect(computeEnergySuggestions(input)).toEqual([]);
   });
 
   it("offers no whole-home meter when one is configured", () => {
@@ -167,7 +191,9 @@ describe("computeEnergySuggestions", () => {
         ],
       }
     );
-    expect(tabs(input)).toEqual({ "sensor.plug_energy": "electricity" });
+    expect(tabs(input)).toEqual({
+      "sensor.plug_energy": ["electricity", "heat"],
+    });
   });
 
   it("skips the source of a configured meter", () => {
@@ -187,7 +213,9 @@ describe("computeEnergySuggestions", () => {
         ],
       }
     );
-    expect(tabs(input)).toEqual({ "sensor.grid_offpeak": "electricity" });
+    expect(tabs(input)).toEqual({
+      "sensor.grid_offpeak": ["electricity", "heat"],
+    });
   });
 
   it.each([

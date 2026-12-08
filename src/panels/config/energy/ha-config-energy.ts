@@ -246,17 +246,13 @@ class HaConfigEnergy extends LitElement {
           ${this.hass.localize("ui.panel.config.energy.new_device_info")}
         </ha-alert>
         <div class="content">
-          ${
-            this._currTab === "heat"
-              ? nothing
-              : html`<ha-energy-suggestions
-                  .preferences=${this._preferences!}
-                  .listPath=${`${this.route.prefix}/${this._currTab}`}
-                  .tab=${this._currTab}
-                  .showDismissed=${this._showDismissedSuggestions}
-                  @energy-suggestions-dismissed-count=${this._dismissedSuggestionsChanged}
-                ></ha-energy-suggestions>`
-          }
+          <ha-energy-suggestions
+            .preferences=${this._preferences!}
+            .listPath=${`${this.route.prefix}/${this._currTab}`}
+            .tab=${this._currTab}
+            .showDismissed=${this._showDismissedSuggestions}
+            @energy-suggestions-dismissed-count=${this._dismissedSuggestionsChanged}
+          ></ha-energy-suggestions>
           ${cache(this._renderTabContent())}
         </div>
       </hass-tabs-subpage>

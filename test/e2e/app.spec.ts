@@ -997,6 +997,44 @@ test.describe("Config panel", () => {
 });
 
 test.describe("Heat energy", () => {
+  test("adds a suggested heat meter with its statistic preselected", async ({
+    page,
+  }) => {
+    const errors = trackPageErrors(page);
+    await goToPanel(page, "/?scenario=energy-heat-suggestions#/config");
+    await expect(
+      page
+        .locator("ha-config-dashboard")
+        .getByRole("link", { name: /^Connectivity\b/ })
+    ).toBeVisible({ timeout: PANEL_TIMEOUT });
+    await goToPanel(
+      page,
+      "/?scenario=energy-heat-suggestions#/config/energy/heat"
+    );
+    const suggestions = page.locator("ha-energy-suggestions");
+    await suggestions
+      .getByRole("group", { name: "District heating", exact: true })
+      .getByRole("link", { name: "Add", exact: true })
+      .click();
+    await expect(page).toHaveURL(
+      /\?stat_energy_from=sensor.district_heat#\/config\/energy\/heat\/heat\/new$/
+    );
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page).toHaveURL(/#\/config\/energy\/heat$/);
+    const prefs = await page.evaluate(() =>
+      window.__mockHass!.callWS({ type: "energy/get_prefs" })
+    );
+    expect(prefs).toMatchObject({
+      energy_sources: [
+        { type: "heat", stat_energy_from: "sensor.district_heat" },
+      ],
+    });
+    await expect(
+      suggestions.getByRole("group", { name: "District heating", exact: true })
+    ).not.toBeAttached();
+    expectNoPageErrors(errors);
+  });
+
   test("compares heat consumption and costs with the previous period", async ({
     page,
   }) => {

@@ -4898,6 +4898,7 @@
               "battery_discharge": "Battery discharging",
               "home": "[%key:ui::panel::config::energy::home::title%]",
               "gas": "Gas consumption",
+              "heat": "[%key:ui::panel::config::energy::heat::title%]",
               "water": "Water consumption",
               "device": "Individual device",
               "device_gas": "[%key:ui::panel::config::energy::suggestions::slots::device%]",

@@ -1,4 +1,10 @@
-import { mdiFire, mdiFlash, mdiLightbulbOnOutline, mdiWater } from "@mdi/js";
+import {
+  mdiFire,
+  mdiFlash,
+  mdiLightbulbOnOutline,
+  mdiRadiator,
+  mdiWater,
+} from "@mdi/js";
 import type { ContextType } from "@lit/context";
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
@@ -56,6 +62,7 @@ const TAB_ICONS: Record<EnergySuggestionTab, string> = {
   electricity: mdiFlash,
   gas: mdiFire,
   water: mdiWater,
+  heat: mdiRadiator,
 };
 
 const DISMISS_ALL_THRESHOLD = 3;

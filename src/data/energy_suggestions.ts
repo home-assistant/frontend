@@ -14,9 +14,10 @@ export type EnergySuggestionSlot =
   | "gas"
   | "device_gas"
   | "water"
-  | "device_water";
+  | "device_water"
+  | "heat";
 
-export type EnergySuggestionTab = "electricity" | "gas" | "water";
+export type EnergySuggestionTab = "electricity" | "gas" | "water" | "heat";
 
 export interface EnergyMeterSuggestion {
   statisticId: string;
@@ -34,7 +35,8 @@ export interface EnergySuggestionInput {
 
 export interface EnergySuggestionEditor {
   /** The editor page under the tab that adds the meter */
-  kind: "grid" | "solar" | "battery" | "home" | "device" | "gas" | "water";
+  kind:
+    "grid" | "solar" | "battery" | "home" | "device" | "gas" | "water" | "heat";
   /** The field of the new item the meter is preselected in */
   stat: "stat_energy_from" | "stat_energy_to" | "stat_consumption";
 }
@@ -54,6 +56,7 @@ export const ENERGY_SUGGESTION_EDITORS: Record<
   device_gas: { kind: "device", stat: "stat_consumption" },
   water: { kind: "water", stat: "stat_energy_from" },
   device_water: { kind: "device", stat: "stat_consumption" },
+  heat: { kind: "heat", stat: "stat_energy_from" },
 };
 
 // The dashboard has one whole-home meter at most.
@@ -97,8 +100,9 @@ export const configuredStatisticIds = (
 };
 
 /**
- * Energy, gas and water sensors with statistics that aren't in the energy
- * preferences yet. The device class decides the tab; the user picks the slot.
+ * Energy, gas, water and heat sensors with statistics that aren't in the energy
+ * preferences yet. Energy sensors fit both electricity and heat; the user
+ * picks the appropriate tab and slot.
  */
 export const computeEnergySuggestions = (
   input: EnergySuggestionInput
@@ -139,6 +143,7 @@ export const computeEnergySuggestions = (
         tab: "electricity",
         slots: electricity,
       });
+      suggestions.push({ statisticId, tab: "heat", slots: ["heat"] });
     } else if (
       deviceClass === "gas" &&
       meta.unit_class === "volume" &&

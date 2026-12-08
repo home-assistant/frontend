@@ -647,6 +647,7 @@ const energyHeatScenario = (
 export const scenarios: Record<string, Scenario> = {
   default: defaultScenario,
   "energy-heat": energyHeatScenario,
+  "energy-heat-suggestions": (hass) => energyHeatScenario(hass, []),
   "energy-heat-external": (hass) =>
     energyHeatScenario(hass, [
       {
