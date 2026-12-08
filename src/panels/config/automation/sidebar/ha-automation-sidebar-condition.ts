@@ -131,7 +131,6 @@ export default class HaAutomationSidebarCondition extends LitElement {
       : subtitle;
 
     return html`<ha-automation-sidebar-card
-      .hass=${this.hass}
       .isWide=${this.isWide}
       .yamlMode=${this.yamlMode}
       .warnings=${this._warnings}
