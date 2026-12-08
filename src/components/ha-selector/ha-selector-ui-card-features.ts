@@ -1,4 +1,4 @@
-import { html, LitElement } from "lit";
+import { css, html, LitElement, nothing } from "lit";
 import { customElement, property } from "lit/decorators";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
 import { fireEvent } from "../../common/dom/fire_event";
@@ -23,8 +23,11 @@ export class HaSelectorUiCardFeatures extends LitElement {
 
   @property({ attribute: false }) public context?: LovelaceCardFeatureContext;
 
+  @property() public label?: string;
+
   protected render() {
     return html`
+      ${this.label ? html`<label>${this.label}</label>` : nothing}
       <hui-card-features-editor
         .hass=${this.hass}
         .context=${this.context}
@@ -71,6 +74,13 @@ export class HaSelectorUiCardFeatures extends LitElement {
       value: features.length ? features : undefined,
     });
   }
+
+  static styles = css`
+    label {
+      display: block;
+      margin: 0 0 var(--ha-space-2);
+    }
+  `;
 }
 
 declare global {
