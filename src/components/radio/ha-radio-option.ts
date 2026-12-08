@@ -62,7 +62,7 @@ export class HaRadioOption extends Radio {
           );
           --wa-form-control-background-color: var(
             --ha-radio-option-background-color,
-            var(--wa-form-control-background-color)
+            var(--wa-color-surface-raised)
           );
           --checked-icon-color: var(
             --ha-radio-option-checked-icon-color,

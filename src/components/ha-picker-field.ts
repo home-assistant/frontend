@@ -211,7 +211,7 @@ export class HaPickerField extends PickerMixin(LitElement) {
           height: 1px;
           width: 100%;
           background-color: var(--ha-color-border-neutral-loud);
-          transform:
+          transition:
             height 180ms ease-in-out,
             background-color 180ms ease-in-out;
         }

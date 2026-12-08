@@ -89,7 +89,7 @@ export class HatGraphNode extends LitElement {
               M 0 ${-SPACING - NODE_SIZE / 2}
               L 0 0
             "
-            line-caps="round"
+            stroke-linecap="round"
           />
           `
         }

@@ -66,7 +66,7 @@ Internal part of `hat-script-graph`, not for direct use. A vertical line that fi
 
 **Integration** `[review]`
 
-- `integration.1` Mismatch: the template has a stray `}` text node inside the SVG, and the line uses `line-caps`, which isn't an SVG attribute.
+- `integration.1` The connector line has round ends.
 
 ### Ruled out
 
@@ -88,6 +88,7 @@ A `LitElement` that draws one SVG path. Sizes and colours come from custom prope
 
 ## 5. Decision log
 
-| Date       | Decision                          | Reason                                         | By             |
-| ---------- | --------------------------------- | ---------------------------------------------- | -------------- |
-| 2026-12-05 | JSDoc corrected to match the code | Mismatch fixed in the JSDoc: `state.3` removed | matthiasdebaat |
+| Date       | Decision                          | Reason                                                             | By             |
+| ---------- | --------------------------------- | ------------------------------------------------------------------ | -------------- |
+| 2026-12-05 | JSDoc corrected to match the code | Mismatch fixed in the JSDoc: `state.3` removed                     | matthiasdebaat |
+| 2026-12-08 | Invalid CSS fixed                 | `line-caps` changed to `stroke-linecap`, and the stray `}` removed | matthiasdebaat |

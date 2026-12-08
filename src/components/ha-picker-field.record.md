@@ -63,7 +63,7 @@ Built on `LitElement` with `PickerMixin`. The closed field of a picker: a button
 - `state.3` Unknown: the field gets a warning fill and shows a localised unknown item text.
 - `state.4` Focus: the bottom line gets thicker and uses the primary colour.
 - `state.5` Required: an asterisk after the label or placeholder, and no clear button.
-- `state.6` Mismatch: the bottom line has `transform: height …, background-color …`, which is not a valid transform. It looks like it should be `transition`, so the focus change doesn't animate.
+- `state.6` The bottom line animates when its thickness and colour change.
 
 **Behaviour** `[review]`
 
@@ -105,6 +105,7 @@ A `LitElement` with `PickerMixin`, which declares the shared picker properties.
 
 ## 5. Decision log
 
-| Date          | Decision                         | Reason                              | By           |
-| ------------- | -------------------------------- | ----------------------------------- | ------------ |
-| before record | The trigger has no focus outline | The bottom line shows focus instead | code comment |
+| Date          | Decision                         | Reason                              | By             |
+| ------------- | -------------------------------- | ----------------------------------- | -------------- |
+| before record | The trigger has no focus outline | The bottom line shows focus instead | code comment   |
+| 2026-12-08    | Invalid CSS fixed                | `transform` changed to `transition` | matthiasdebaat |

@@ -78,7 +78,7 @@ export class HaCheckbox extends WaCheckbox {
           );
           --wa-form-control-background-color: var(
             --ha-checkbox-background-color,
-            var(--wa-form-control-background-color)
+            var(--wa-color-surface-raised)
           );
           --checked-icon-color: var(
             --ha-checkbox-checked-icon-color,

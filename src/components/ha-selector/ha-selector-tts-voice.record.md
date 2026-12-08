@@ -66,7 +66,7 @@ Wraps `ha-tts-voice-picker`.
 **Integration** `[review]`
 
 - `integration.1` Loaded by `ha-selector` for the `tts_voice` selector type.
-- `integration.2` Mismatch: the style sets the width of `ha-tts-picker`, which this component doesn't render. `ha-tts-voice-picker` gets no width rule.
+- `integration.2` The voice picker fills the width of the selector.
 
 ### Ruled out
 
@@ -88,5 +88,6 @@ A `LitElement` that renders `ha-tts-voice-picker` and passes the selector inputs
 
 ## 5. Decision log
 
-| Date | Decision | Reason | By  |
-| ---- | -------- | ------ | --- |
+| Date       | Decision          | Reason                                           | By             |
+| ---------- | ----------------- | ------------------------------------------------ | -------------- |
+| 2026-12-08 | Invalid CSS fixed | The width rule now targets `ha-tts-voice-picker` | matthiasdebaat |

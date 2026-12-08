@@ -377,7 +377,7 @@ class HaQrScanner extends LitElement {
   }
 
   static styles = css`
-    :root {
+    :host {
       position: relative;
     }
     canvas {
