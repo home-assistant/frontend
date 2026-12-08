@@ -1,7 +1,11 @@
+import type { ContextType } from "@lit/context";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { assert } from "superstruct";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import { consume } from "../../../../../common/decorators/consume";
+import { servicesContext } from "../../../../../data/context";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import { hasTemplate } from "../../../../../common/string/has-template";
 import "../../../../../components/ha-checkbox";
@@ -19,6 +23,12 @@ import type { ActionElement } from "../ha-automation-action-row";
 @customElement("ha-automation-action-service")
 export class HaServiceAction extends LitElement implements ActionElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: servicesContext, subscribe: true })
+  private _services!: ContextType<typeof servicesContext>;
 
   @property({ attribute: false }) public action!: ServiceAction;
 
@@ -62,7 +72,7 @@ export class HaServiceAction extends LitElement implements ActionElement {
     if (!changedProperties.has("action")) {
       return;
     }
-    const err = HaServiceAction.checkUiSupport(this.hass.localize, this.action);
+    const err = HaServiceAction.checkUiSupport(this._localize, this.action);
     if (err) {
       fireEvent(this, "ui-mode-not-available", err);
       return;
@@ -91,7 +101,7 @@ export class HaServiceAction extends LitElement implements ActionElement {
 
     const optionalResponse =
       domain && service
-        ? !!this.hass.services[domain]?.[service]?.response?.optional
+        ? !!this._services[domain]?.[service]?.response?.optional
         : false;
 
     return html`
@@ -102,23 +112,21 @@ export class HaServiceAction extends LitElement implements ActionElement {
         .disabled=${this.disabled}
         .hidePicker=${!!this._action.metadata}
         .targetError=${
-          targetError
-            ? targetErrorText(this.hass.localize, targetError)
-            : undefined
+          targetError ? targetErrorText(this._localize, targetError) : undefined
         }
         .dataErrors=${this._fieldErrors.nestedFieldErrors("data")}
         .dataError=${
-          dataError ? errorMessage(this.hass.localize, dataError) : undefined
+          dataError ? errorMessage(this._localize, dataError) : undefined
         }
         @value-changed=${this._actionChanged}
       ></ha-service-control>
       ${
-        domain && service && this.hass.services[domain]?.[service]?.response
+        domain && service && this._services[domain]?.[service]?.response
           ? html`<ha-settings-row .narrow=${this.narrow}>
               ${
                 optionalResponse
                   ? html`<ha-checkbox
-                      .accessibleLabel=${this.hass.localize(
+                      .accessibleLabel=${this._localize(
                         "ui.panel.config.automation.editor.actions.type.service.response_variable"
                       )}
                       .checked=${
@@ -135,7 +143,7 @@ export class HaServiceAction extends LitElement implements ActionElement {
                 slot="heading"
                 class=${optionalResponse ? "clickable" : ""}
                 @click=${optionalResponse ? this._toggleCheckbox : undefined}
-                >${this.hass.localize(
+                >${this._localize(
                   "ui.panel.config.automation.editor.actions.type.service.response_variable"
                 )}</span
               >
@@ -146,10 +154,10 @@ export class HaServiceAction extends LitElement implements ActionElement {
               >
                 ${
                   optionalResponse
-                    ? this.hass.localize(
+                    ? this._localize(
                         "ui.panel.config.automation.editor.actions.type.service.has_optional_response"
                       )
-                    : this.hass.localize(
+                    : this._localize(
                         "ui.panel.config.automation.editor.actions.type.service.has_response"
                       )
                 }
@@ -183,8 +191,8 @@ export class HaServiceAction extends LitElement implements ActionElement {
       if (
         domain &&
         service &&
-        this.hass.services[domain]?.[service] &&
-        !("response" in this.hass.services[domain][service])
+        this._services[domain]?.[service] &&
+        !("response" in this._services[domain][service])
       ) {
         delete value.response_variable;
         this._responseChecked = false;

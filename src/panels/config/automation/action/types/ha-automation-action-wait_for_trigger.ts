@@ -1,6 +1,8 @@
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import { ensureArray } from "../../../../../common/array/ensure-array";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import { isTemplate } from "../../../../../common/string/has-template";
@@ -27,6 +29,8 @@ export class HaWaitForTriggerAction
   });
 
   @property({ attribute: false }) public hass!: HomeAssistant;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public action!: WaitForTriggerAction;
 
@@ -117,7 +121,7 @@ export class HaWaitForTriggerAction
   private _computeLabelCallback = (
     schema: SchemaUnion<ReturnType<typeof this._schema>>
   ): string =>
-    this.hass.localize(
+    this._localize(
       `ui.panel.config.automation.editor.actions.type.wait_for_trigger.${
         schema.name === "continue_on_timeout" ? "continue_timeout" : schema.name
       }`
