@@ -242,32 +242,32 @@ importers:
         specifier: 2.0.17
         version: 2.0.17
       '@formatjs/intl-datetimeformat':
-        specifier: 8.2.2
-        version: 8.2.2
+        specifier: 8.2.3
+        version: 8.2.3
       '@formatjs/intl-displaynames':
-        specifier: 8.0.5
-        version: 8.0.5
+        specifier: 8.0.6
+        version: 8.0.6
       '@formatjs/intl-durationformat':
-        specifier: 0.13.2
-        version: 0.13.2
+        specifier: 0.13.3
+        version: 0.13.3
       '@formatjs/intl-getcanonicallocales':
         specifier: 3.4.2
         version: 3.4.2
       '@formatjs/intl-listformat':
-        specifier: 9.1.2
-        version: 9.1.2
+        specifier: 9.1.3
+        version: 9.1.3
       '@formatjs/intl-locale':
         specifier: 5.5.2
         version: 5.5.2
       '@formatjs/intl-numberformat':
-        specifier: 10.2.0
-        version: 10.2.0
+        specifier: 10.2.1
+        version: 10.2.1
       '@formatjs/intl-pluralrules':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.1
+        version: 7.2.1
       '@formatjs/intl-relativetimeformat':
-        specifier: 13.0.5
-        version: 13.0.5
+        specifier: 13.0.6
+        version: 13.0.6
       '@home-assistant/webawesome':
         specifier: 3.15.0-ha.0
         version: 3.15.0-ha.0(@floating-ui/utils@0.2.12)(@types/node@24.19.4)
@@ -2202,38 +2202,38 @@ packages:
   '@formatjs/icu-skeleton-parser@2.1.13':
     resolution: {integrity: sha512-IdAJ9NrHn7AF0zqncD9UpxQozTYyJtbwwrZnJMEKVxTcOOXtVkUb2XYTpNOGTAv58NCsk0rjRB9G+i2SvBmGAQ==}
 
-  '@formatjs/intl-datetimeformat@8.2.2':
-    resolution: {integrity: sha512-J1NBeAs3GJRfZRXyLDxK43OMBk+5UDUa7bgwoUNLvr1lUfXACfl+K6DvdQ/mpPaPHimfPOBzGGIX6oDfRlVZNQ==}
+  '@formatjs/intl-datetimeformat@8.2.3':
+    resolution: {integrity: sha512-Ez/tiX+k+qCSBCALvFSGwLmnXga1R7KMxG/1160rzoD+wlUYvPGDsOsuq31LQYYtqxvdUStCxBTm27IXOQZJqw==}
 
-  '@formatjs/intl-displaynames@8.0.5':
-    resolution: {integrity: sha512-1hMhtc8xVlidZ0olqI3MFmOXb2oWXio1wz7QBP3EsLnegmbBeOGU05TxCnIuxClrXNlg+J5I5ossg6Xs2TmsIQ==}
+  '@formatjs/intl-displaynames@8.0.6':
+    resolution: {integrity: sha512-okGzo7BpIJpTWwM2FduTAxW/R8MkGMjsBIDLCRJNqV8sTpnF7AidHlOGBqZE2vXKlxT1oMEeZhmSAM2V+9lGuw==}
 
-  '@formatjs/intl-durationformat@0.13.2':
-    resolution: {integrity: sha512-fP3mpM/8S1L9OXQPkli28xmQhZMEfg/EGub1Yw7/nYKkQqqhdX7xMFZ1QTUFC8epbhM5eIgtGmTqXZ/tNRcAuw==}
+  '@formatjs/intl-durationformat@0.13.3':
+    resolution: {integrity: sha512-eer9mCYlwayKWQYWBhaTibexwiIiie8RqOC4l3YVpewpct6IbYxG3CSNVedjmNfYlP2dbJMyd495skBZWwz/vQ==}
 
   '@formatjs/intl-getcanonicallocales@3.4.2':
     resolution: {integrity: sha512-b0Ywtqh1DS5bc3NXqm2VMbtDN9mYQPVVIEDPkxIi8SlV5eq7NkE0ZET0IHDWgl1lLh74hjGJv8iPy7D/y/SNNA==}
 
-  '@formatjs/intl-listformat@9.1.2':
-    resolution: {integrity: sha512-9FDt0zvn3IzULi4RrPwU9W5EQ0shaJLIRdet+w85IDwJ6teK729KqCUlEtqfhLfztim0fJ7pt3jD2mDBdZXIrw==}
+  '@formatjs/intl-listformat@9.1.3':
+    resolution: {integrity: sha512-n+GWjiTT7iEcFreMzOd7m4UzZYVNg+9bD96SpyQZLczjd53wD8mz6dAdJZu/uguJJPSZdh77Ew+SUcbXwFsKuw==}
 
   '@formatjs/intl-locale@5.5.2':
     resolution: {integrity: sha512-4v0ZW2KQ8874I4L74zTqk1sWwxogxJzvJV3asaIyyAOJAK5Rjwe9r+SGmLm2HleDq60reuaSRxuiUKIFalWlUw==}
 
-  '@formatjs/intl-localematcher@0.10.3':
-    resolution: {integrity: sha512-qHGNMjYbewa1uteT7VFPot2+q9glcBMVRQhmQNXgNYia35Arzln7vJ4Zyj6ktm6POzRc3SW/CTAhhSnMQSFvJg==}
+  '@formatjs/intl-localematcher@0.10.4':
+    resolution: {integrity: sha512-G8uaHxciSKWiKRuBsB/kXd1401ZFXn9OB6N6wXH831b5ffJAnTUOH0dNOvPbMojAntwzvIohGoB8Av+D/yiB+A==}
 
   '@formatjs/intl-localematcher@0.6.1':
     resolution: {integrity: sha512-ePEgLgVCqi2BBFnTMWPfIghu6FkbZnnBVhO2sSxvLfrdFw7wCHAHiDoM2h4NRgjbaY7+B7HgOLZGkK187pZTZg==}
 
-  '@formatjs/intl-numberformat@10.2.0':
-    resolution: {integrity: sha512-e75KSzUMx/qgBAdKbj/SHLK0qnWxRW91Ar2gagSuM7Yvi02FLjNKHwG1zRUSuvkE/jmvj5XjdyDVDAozjqdE7A==}
+  '@formatjs/intl-numberformat@10.2.1':
+    resolution: {integrity: sha512-DX6GtFdhBIkV+7oOIAmBzpIPlGVG6q/pPzZpFn1XTFR982fhUTrQl4ijTNQnlySjzW008p96p2KIcYgl8jYf1g==}
 
-  '@formatjs/intl-pluralrules@7.2.0':
-    resolution: {integrity: sha512-GZcmEVLT+UGBC6WUr1Ns1aR0ag7s7qqZpPcabWAMH+pS1b1gtURB/3/WsK/V92xw3oXh6N/HkSrrwLey0oawPg==}
+  '@formatjs/intl-pluralrules@7.2.1':
+    resolution: {integrity: sha512-/SXm39m5lNf72aAOvvLVI47jqYIOGbLFIWRsferH+9gdM3DUPvrGAoHioPNmIcMNNmOIq9VhTAWMYukwMJvdGw==}
 
-  '@formatjs/intl-relativetimeformat@13.0.5':
-    resolution: {integrity: sha512-mqtN0lrWIUkSZu4bluWqCWZ7v5umpWN2JFMv2M3PkqTNqz7h57m3o9lHcAd1yK6gjF+Zs2+RQWaxKQqJ8EN1Mg==}
+  '@formatjs/intl-relativetimeformat@13.0.6':
+    resolution: {integrity: sha512-42rGg681ELsDZVVPDK4p96wy4mjalD7B75RR15tGkhHtFepcHocg2RR7Sh9r3AP4QOcIWMJELcXva9HrgtLOhA==}
 
   '@formatjs/intl-supportedvaluesof@3.1.2':
     resolution: {integrity: sha512-PKUOWdNCTmQ9JTKdvsmWYwNRb78dfkb4hKY7XqCFc5sPH2c079NTR9G6VeDEnno+BEMAowAvrQcd0fAjziUXIw==}
@@ -11032,31 +11032,31 @@ snapshots:
 
   '@formatjs/icu-skeleton-parser@2.1.13': {}
 
-  '@formatjs/intl-datetimeformat@8.2.2':
+  '@formatjs/intl-datetimeformat@8.2.3':
     dependencies:
-      '@formatjs/intl-localematcher': 0.10.3
+      '@formatjs/intl-localematcher': 0.10.4
 
-  '@formatjs/intl-displaynames@8.0.5':
+  '@formatjs/intl-displaynames@8.0.6':
     dependencies:
-      '@formatjs/intl-localematcher': 0.10.3
+      '@formatjs/intl-localematcher': 0.10.4
 
-  '@formatjs/intl-durationformat@0.13.2':
+  '@formatjs/intl-durationformat@0.13.3':
     dependencies:
       '@formatjs/bigdecimal': 0.2.12
-      '@formatjs/intl-localematcher': 0.10.3
+      '@formatjs/intl-localematcher': 0.10.4
 
   '@formatjs/intl-getcanonicallocales@3.4.2': {}
 
-  '@formatjs/intl-listformat@9.1.2':
+  '@formatjs/intl-listformat@9.1.3':
     dependencies:
-      '@formatjs/intl-localematcher': 0.10.3
+      '@formatjs/intl-localematcher': 0.10.4
 
   '@formatjs/intl-locale@5.5.2':
     dependencies:
       '@formatjs/intl-getcanonicallocales': 3.4.2
       '@formatjs/intl-supportedvaluesof': 3.1.2
 
-  '@formatjs/intl-localematcher@0.10.3':
+  '@formatjs/intl-localematcher@0.10.4':
     dependencies:
       '@formatjs/fast-memoize': 3.1.8
 
@@ -11064,19 +11064,19 @@ snapshots:
     dependencies:
       tslib: 2.9.1
 
-  '@formatjs/intl-numberformat@10.2.0':
+  '@formatjs/intl-numberformat@10.2.1':
     dependencies:
       '@formatjs/bigdecimal': 0.2.12
-      '@formatjs/intl-localematcher': 0.10.3
+      '@formatjs/intl-localematcher': 0.10.4
 
-  '@formatjs/intl-pluralrules@7.2.0':
+  '@formatjs/intl-pluralrules@7.2.1':
     dependencies:
       '@formatjs/bigdecimal': 0.2.12
-      '@formatjs/intl-localematcher': 0.10.3
+      '@formatjs/intl-localematcher': 0.10.4
 
-  '@formatjs/intl-relativetimeformat@13.0.5':
+  '@formatjs/intl-relativetimeformat@13.0.6':
     dependencies:
-      '@formatjs/intl-localematcher': 0.10.3
+      '@formatjs/intl-localematcher': 0.10.4
 
   '@formatjs/intl-supportedvaluesof@3.1.2':
     dependencies:
