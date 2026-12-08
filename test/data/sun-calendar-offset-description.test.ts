@@ -1,7 +1,10 @@
 import { IntlMessageFormat } from "intl-messageformat";
 import { describe, expect, it } from "vitest";
 import type { ForDict } from "../../src/data/automation";
-import { describeTrigger } from "../../src/data/automation_i18n";
+import {
+  describeCondition,
+  describeTrigger,
+} from "../../src/data/automation_i18n";
 import {
   DateFormat,
   FirstWeekday,
@@ -77,9 +80,23 @@ describe("legacy sun trigger offset description", () => {
     [{ minutes: -30 }, "When the sun sets offset by -30:00"],
     [{ hours: 1, minutes: -30 }, "When the sun sets offset by +30:00"],
     [{ hours: 0, minutes: 0, seconds: 0 }, "When the sun sets"],
+    [-1800, "When the sun sets offset by -30:00"],
+    [1800, "When the sun sets offset by +30:00"],
   ])("describes %j", (offset, expected) => {
     expect(
       describeTrigger({ trigger: "sun", event: "sunset", offset }, hass, [])
     ).toBe(expected);
+  });
+});
+
+describe("legacy sun condition offset description", () => {
+  it("describes a negative number of seconds", () => {
+    expect(
+      describeCondition(
+        { condition: "sun", before: "sunset", before_offset: -1800 },
+        hass,
+        []
+      )
+    ).toContain("sunset -30:00");
   });
 });
