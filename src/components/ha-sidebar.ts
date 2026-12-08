@@ -357,16 +357,27 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
     );
   }
 
-  protected updated(changedProps: PropertyValues<this>) {
+  protected updated(changedProps: PropertyValues) {
     super.updated(changedProps);
+    const oldHass = changedProps.get("hass") as HomeAssistant | undefined;
     if (changedProps.has("alwaysExpand")) {
       this.toggleAttribute("expanded", this.alwaysExpand);
+    }
+    if (
+      changedProps.has("_updatesCount") ||
+      changedProps.has("_issuesCount") ||
+      (changedProps.has("hass") &&
+        oldHass?.user?.is_admin !== this.hass?.user?.is_admin)
+    ) {
+      fireEvent(this, "sidebar-settings-attention-changed", {
+        hasAttention:
+          this.hass?.user?.is_admin === true &&
+          (this._updatesCount > 0 || this._issuesCount > 0),
+      });
     }
     if (!changedProps.has("hass")) {
       return;
     }
-
-    const oldHass = changedProps.get("hass") as HomeAssistant | undefined;
 
     if (
       this.hass &&
@@ -967,6 +978,10 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
 }
 
 declare global {
+  interface HASSDomEvents {
+    "sidebar-settings-attention-changed": { hasAttention: boolean };
+  }
+
   interface HTMLElementTagNameMap {
     "ha-sidebar": HaSidebar;
   }

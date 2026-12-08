@@ -51,6 +51,7 @@ Built on `LitElement`. An `ha-icon-button` that toggles the sidebar.
 
 - `state.1` Only shown when not in kiosk mode, when the app doesn't have an external sidebar, and when the viewport is narrow or the sidebar is set to always hidden.
 - `state.2` Notifications: a dot shows on the button while there are persistent notifications.
+- `state.3` `[open]` Settings attention also shows the dot when the sidebar badges Settings for updates or repairs.
 
 **Behaviour** `[review]`
 
