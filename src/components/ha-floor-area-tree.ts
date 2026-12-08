@@ -70,7 +70,9 @@ export class HaFloorAreaTree extends LitElement {
       this.filter.toLowerCase()
     );
     const floorAreaIds = this._floorAreaIds(this._areasReg, this._floorsReg);
-    const noAreaLabel = this._i18n.localize("ui.components.area-picker.no_area");
+    const noAreaLabel = this._i18n.localize(
+      "ui.components.area-picker.no_area"
+    );
     const groupOtherAreas = !!floors.length && !!unassignedAreas.length;
     const rtl = computeRTL(
       this._i18n.language,
