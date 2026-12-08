@@ -1,5 +1,5 @@
 import type { LitElement } from "lit";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { deepActiveElement } from "../../src/common/dom/deep-active-element";
 import { fireEvent } from "../../src/common/dom/fire_event";
 import { nextRender } from "../../src/common/util/render-status";
@@ -57,6 +57,10 @@ class TestRefusingDialog extends TestNextDialog {
     return false;
   }
 }
+
+// Closing a dialog restores the focus after a frame, which must not run
+// after the test environment is gone
+afterEach(() => nextRender());
 
 customElements.define("test-manager-dialog", TestDialog);
 customElements.define("test-manager-nested-dialog", TestNestedDialog);
@@ -226,7 +230,7 @@ describe("dialog manager focus restore", () => {
 // back from it, must not keep the next dialog from ever opening.
 describe("dialog manager history wait", () => {
   it("works", async () => {
-    vi.useFakeTimers();
+    vi.useFakeTimers({ toFake: ["setTimeout", "Date"] });
     try {
       window.history.replaceState({ dialog: "test-manager-gone-dialog" }, "");
       const element = host();
