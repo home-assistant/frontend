@@ -32,6 +32,7 @@ import {
   computeConsumptionData,
   getReferencedStatisticIdsPower,
   energySourcesByType,
+  getHomeBatterySocEntities,
 } from "../../src/data/energy";
 import type {
   EnergyData,
@@ -3279,5 +3280,40 @@ describe("calculateGridNetCost", () => {
         "sensor.import_cost": series(null),
       })
     );
+  });
+});
+
+describe("getHomeBatterySocEntities", () => {
+  it("returns the state of charge sensors of battery sources", () => {
+    const prefs = {
+      energy_sources: [
+        {
+          type: "battery",
+          stat_energy_from: "sensor.battery_out",
+          stat_energy_to: "sensor.battery_in",
+          stat_soc: "sensor.battery_soc",
+        },
+        {
+          type: "battery",
+          stat_energy_from: "sensor.battery2_out",
+          stat_energy_to: "sensor.battery2_in",
+        },
+        {
+          type: "grid",
+          stat_energy_from: "sensor.grid_in",
+        },
+      ],
+      device_consumption: [],
+      device_consumption_water: [],
+    } as unknown as EnergyPreferences;
+
+    assert.deepEqual(
+      getHomeBatterySocEntities(prefs),
+      new Set(["sensor.battery_soc"])
+    );
+  });
+
+  it("returns an empty set without preferences", () => {
+    assert.deepEqual(getHomeBatterySocEntities(undefined), new Set());
   });
 });

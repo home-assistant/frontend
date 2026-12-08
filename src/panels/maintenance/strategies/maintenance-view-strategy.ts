@@ -18,6 +18,11 @@ import { BINARY_STATE_ON } from "../../../common/const";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import { getDeviceEntityDisplayLookup } from "../../../data/device/device_registry";
 import { findBatteryChargingEntity } from "../../../data/entity/entity_registry";
+import { isComponentLoaded } from "../../../common/config/is_component_loaded";
+import {
+  getEnergyPreferences,
+  getHomeBatterySocEntities,
+} from "../../../data/energy";
 
 export interface MaintenanceViewStrategyConfig {
   type: "maintenance";
@@ -34,9 +39,30 @@ export const maintenanceEntityFilters: EntityFilter[] = [
   },
 ];
 
+/**
+ * Find the entities the maintenance view tracks.
+ * `homeBatterySocEntities` are left out because a low charge on a home battery is normal operation.
+ */
 export const findMaintenanceEntities = (
-  sources: EntityFilterSources
-): string[] => findFilteredEntities(sources, maintenanceEntityFilters);
+  sources: EntityFilterSources,
+  homeBatterySocEntities: Set<string>
+): string[] =>
+  findFilteredEntities(sources, maintenanceEntityFilters).filter(
+    (entityId) => !homeBatterySocEntities.has(entityId)
+  );
+
+/** Return the state of charge sensors of the home batteries in the energy settings. */
+export const fetchHomeBatterySocEntities = async (
+  callWS: HomeAssistant["callWS"],
+  config: HomeAssistant["config"]
+): Promise<Set<string>> => {
+  if (!isComponentLoaded(config, "energy")) {
+    return new Set();
+  }
+  // Fetching the preferences raises if energy is not configured
+  const prefs = await getEnergyPreferences(callWS).catch(() => undefined);
+  return getHomeBatterySocEntities(prefs);
+};
 
 const LOW_BATTERY_THRESHOLD = 20;
 
@@ -203,7 +229,10 @@ export class MaintenanceViewStrategy extends ReactiveElement {
 
     const sections: LovelaceSectionRawConfig[] = [];
 
-    const entities = findMaintenanceEntities(hass);
+    const entities = findMaintenanceEntities(
+      hass,
+      await fetchHomeBatterySocEntities(hass.callWS, hass.config)
+    );
 
     const floorCount =
       hierarchy.floors.length + (hierarchy.areas.length ? 1 : 0);

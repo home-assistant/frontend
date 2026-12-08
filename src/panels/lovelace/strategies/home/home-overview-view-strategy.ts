@@ -10,7 +10,10 @@ import {
 import { floorDefaultIcon } from "../../../../components/ha-floor-icon";
 import type { AreaRegistryEntry } from "../../../../data/area/area_registry";
 import type { EnergyPreferences } from "../../../../data/energy";
-import { getEnergyPreferences } from "../../../../data/energy";
+import {
+  getEnergyPreferences,
+  getHomeBatterySocEntities,
+} from "../../../../data/energy";
 import type { SecurityAlertEntityConfig } from "../../../../data/frontend";
 import type { LovelaceCardConfig } from "../../../../data/lovelace/config/card";
 import type {
@@ -362,6 +365,9 @@ export class HomeOverviewViewStrategy extends ReactiveElement {
       )
     );
 
+    const energyPrefs = await preloadHomeEnergyPreferences(hass);
+    energyPreferencesPromises.delete(hass.connection);
+
     const hasLights =
       hass.panels.light && findEntities(allEntities, lightsFilters).length > 0;
     const hasMediaPlayers =
@@ -370,7 +376,9 @@ export class HomeOverviewViewStrategy extends ReactiveElement {
     const hasSecurity =
       hass.panels.security && findSecurityEntities(hass).length > 0;
     const hasMaintenance =
-      hass.panels.maintenance && findMaintenanceEntities(hass).length > 0;
+      hass.panels.maintenance &&
+      findMaintenanceEntities(hass, getHomeBatterySocEntities(energyPrefs))
+        .length > 0;
 
     const alertEntities = config.alert_entities ?? [];
     const alertSeverityEntities = filterSecurityAlertEntities(
@@ -398,9 +406,6 @@ export class HomeOverviewViewStrategy extends ReactiveElement {
     const weatherEntity = Object.keys(hass.states)
       .filter(weatherFilter)
       .sort()[0];
-
-    const energyPrefs = await preloadHomeEnergyPreferences(hass);
-    energyPreferencesPromises.delete(hass.connection);
 
     const hasEnergy =
       hass.panels.energy &&
