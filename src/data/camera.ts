@@ -133,7 +133,8 @@ export const downloadCameraSnapshot = async (
 };
 
 export const fetchStreamUrl = async (
-  hass: Pick<HomeAssistant, "callWS" | "hassUrl">,
+  callWS: HomeAssistant["callWS"],
+  hassUrl: HomeAssistant["hassUrl"],
   entityId: string,
   format?: "hls"
 ) => {
@@ -145,8 +146,8 @@ export const fetchStreamUrl = async (
     // @ts-ignore
     data.format = format;
   }
-  const stream = await hass.callWS<Stream>(data);
-  stream.url = hass.hassUrl(stream.url);
+  const stream = await callWS<Stream>(data);
+  stream.url = hassUrl(stream.url);
   return stream;
 };
 
