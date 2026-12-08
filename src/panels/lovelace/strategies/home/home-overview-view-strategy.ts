@@ -10,10 +10,8 @@ import {
 import { floorDefaultIcon } from "../../../../components/ha-floor-icon";
 import type { AreaRegistryEntry } from "../../../../data/area/area_registry";
 import type { EnergyPreferences } from "../../../../data/energy";
-import {
-  getEnergyPreferences,
-  getHomeBatterySocEntities,
-} from "../../../../data/energy";
+import { getEnergyPreferences } from "../../../../data/energy";
+import { getHomeBatteryStateOfChargeEntities } from "../../../../data/energy-battery";
 import type { SecurityAlertEntityConfig } from "../../../../data/frontend";
 import type { LovelaceCardConfig } from "../../../../data/lovelace/config/card";
 import type {
@@ -377,8 +375,10 @@ export class HomeOverviewViewStrategy extends ReactiveElement {
       hass.panels.security && findSecurityEntities(hass).length > 0;
     const hasMaintenance =
       hass.panels.maintenance &&
-      findMaintenanceEntities(hass, getHomeBatterySocEntities(energyPrefs))
-        .length > 0;
+      findMaintenanceEntities(
+        hass,
+        getHomeBatteryStateOfChargeEntities(energyPrefs)
+      ).length > 0;
 
     const alertEntities = config.alert_entities ?? [];
     const alertSeverityEntities = filterSecurityAlertEntities(

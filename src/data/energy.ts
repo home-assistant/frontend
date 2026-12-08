@@ -454,16 +454,6 @@ export const getEnergyPreferences = (callWS: HomeAssistant["callWS"]) =>
     type: "energy/get_prefs",
   });
 
-/** Return the state of charge sensors of the home batteries in the energy settings. */
-export const getHomeBatterySocEntities = (
-  prefs: EnergyPreferences | undefined
-): Set<string> =>
-  new Set(
-    prefs?.energy_sources.flatMap((source) =>
-      source.type === "battery" && source.stat_soc ? [source.stat_soc] : []
-    ) ?? []
-  );
-
 export const saveEnergyPreferences = async (
   hass: HomeAssistant,
   prefs: Partial<EnergyPreferences>
