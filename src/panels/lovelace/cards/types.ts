@@ -189,6 +189,7 @@ export interface EnergyCardSankeyConfig extends EnergyCardConfig {
   group_by_area?: boolean;
   max_devices?: number;
   show_values?: boolean;
+  show_untracked?: boolean;
   combine_sources?: boolean;
 }
 

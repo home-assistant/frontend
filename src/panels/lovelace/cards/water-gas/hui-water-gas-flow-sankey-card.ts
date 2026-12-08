@@ -326,6 +326,7 @@ abstract class HuiWaterGasFlowSankeyCard
       minThreshold: minFlowThreshold,
       maxDevices: this._config.max_devices ?? DEFAULT_MAX_SANKEY_DEVICES,
       untrackedFloor,
+      showUntracked: this._config.show_untracked !== false,
       ceilOtherValue: isWater,
       initialUntracked: effectiveTotalInflow,
       getId: (device) => device.stat_rate,
@@ -348,6 +349,7 @@ abstract class HuiWaterGasFlowSankeyCard
       groupByArea: !!group_by_area,
       untrackedConsumption,
       untrackedFloor,
+      showUntracked: this._config.show_untracked !== false,
     });
     nodes.push(...sankeyLayout.nodes);
     links.push(...sankeyLayout.links);
