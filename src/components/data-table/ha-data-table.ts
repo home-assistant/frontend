@@ -1732,9 +1732,11 @@ export class HaDataTable extends LitElement {
           padding-block: var(--ha-space-3);
         }
 
+        /* Normal, not pre-wrap, so the cell's own template whitespace
+           collapses; content that keeps its line breaks sets pre-wrap itself */
         :host([flexible-row-height]) .mdc-data-table__cell--wrap {
-          white-space: pre-wrap;
-          word-break: break-word;
+          white-space: normal;
+          overflow-wrap: anywhere;
         }
 
         .mdc-data-table__row.empty-row {
