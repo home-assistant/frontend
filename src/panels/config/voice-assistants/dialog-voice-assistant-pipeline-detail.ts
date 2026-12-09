@@ -137,7 +137,8 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
     );
   }
 
-  // Settings saved before the agent handled audio. Saving clears them.
+  // Settings saved before the conversation entity handled audio. Saving clears
+  // them.
   private _hasSavedSpeechSettings(): boolean {
     const pipeline = this._params?.pipeline;
     return !!(

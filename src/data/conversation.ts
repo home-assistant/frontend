@@ -9,8 +9,8 @@ export enum ConversationEntityFeature {
   AUDIO_OUTPUT = 4,
 }
 
-// An agent that hears and speaks itself replaces speech-to-text and
-// text-to-speech. Core only uses it like that when it supports both.
+// A conversation entity that hears and speaks itself replaces speech-to-text
+// and text-to-speech. Core only uses it like that when it supports both.
 export const conversationAgentHandlesAudio = (
   stateObj: HassEntity | undefined
 ): boolean =>

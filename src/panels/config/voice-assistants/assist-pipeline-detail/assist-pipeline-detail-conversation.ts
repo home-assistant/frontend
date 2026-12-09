@@ -53,7 +53,7 @@ export class AssistPipelineDetailConversation extends LitElement {
         });
       }
 
-      // Core skips local intents when the agent handles audio
+      // Core skips local intents when the conversation entity handles audio
       if (engine !== "conversation.home_assistant" && !agentHandlesAudio) {
         fields.push({
           name: "prefer_local_intents",

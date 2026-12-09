@@ -236,7 +236,8 @@ export class HaAssistChat extends LitElement {
     this._unloadAudio();
   }
 
-  // Core only lets the agent handle audio when the pipeline has no speech engines
+  // Core only lets the conversation entity handle audio when the pipeline has
+  // no speech engines
   private _agentHandlesAudio(): boolean {
     return (
       !!this.pipeline &&
@@ -610,10 +611,10 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
 
     const hassMessageProcesser = this._createAddHassMessageProcessor();
 
-    // An agent that handles audio can send its transcript after the response
-    // starts, so the response also starts at intent-start
+    // A conversation entity that handles audio can send its transcript after
+    // the response starts, so the response also starts at intent-start
     let responseStarted = false;
-    // An agent that handles audio may never send its transcript
+    // A conversation entity that handles audio may never send its transcript
     const removeUserMessageWithoutText = () => {
       if (userMessage.text === "…") {
         this._conversation = this._conversation.filter(
