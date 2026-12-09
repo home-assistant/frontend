@@ -610,8 +610,6 @@ describe("generatePowerSourcesGraphData with hourly power backfill", () => {
       states: {} as HassEntityStates,
       computedStyles,
       energyData,
-      start: new Date(FIXED_EPOCH_MS),
-      end: new Date(FIXED_EPOCH_MS + dayMs),
       now: FIXED_EPOCH_MS + dayMs + hourMs,
     });
 
