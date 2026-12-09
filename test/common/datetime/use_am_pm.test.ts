@@ -35,23 +35,29 @@ describe("useAmPm", () => {
     expect(useAmPm(locale)).toBe(true);
   });
 
-  it("should use the browser locale, not the language, for system format", () => {
-    // Stand in for a Bengali browser: the default locale is used when none is given
-    const REAL_DATE_TIME_FORMAT = Intl.DateTimeFormat;
-    function bengaliByDefault(
-      locales?: Intl.LocalesArgument,
-      options?: Intl.DateTimeFormatOptions
-    ) {
-      return new REAL_DATE_TIME_FORMAT(locales ?? "bn", options);
+  it.each([
+    { browser: "bn", language: "fr", expected: true },
+    { browser: "fr", language: "bn", expected: false },
+  ])(
+    "should use the $browser browser locale, not the $language language, for system format",
+    ({ browser, language, expected }) => {
+      // Stand in for the browser: its locale is used when none is given
+      const REAL_DATE_TIME_FORMAT = Intl.DateTimeFormat;
+      function browserByDefault(
+        locales?: Intl.LocalesArgument,
+        options?: Intl.DateTimeFormatOptions
+      ) {
+        return new REAL_DATE_TIME_FORMAT(locales ?? browser, options);
+      }
+      vi.spyOn(Intl, "DateTimeFormat").mockImplementation(browserByDefault);
+      const locale = {
+        ...mockLocale,
+        time_format: TimeFormat.system,
+        language,
+      };
+      expect(useAmPm(locale)).toBe(expected);
     }
-    vi.spyOn(Intl, "DateTimeFormat").mockImplementation(bengaliByDefault);
-    const locale = {
-      ...mockLocale,
-      time_format: TimeFormat.system,
-      language: "fr",
-    };
-    expect(useAmPm(locale)).toBe(true);
-  });
+  );
 
   it("should return false for language format with 24-hour clock", () => {
     const locale = {
