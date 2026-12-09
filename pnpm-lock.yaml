@@ -323,8 +323,8 @@ importers:
         specifier: 4.0.4
         version: 4.0.4
       '@vvo/tzdb':
-        specifier: 6.210.0
-        version: 6.210.0
+        specifier: 6.211.0
+        version: 6.211.0
       '@webcomponents/scoped-custom-element-registry':
         specifier: 0.0.11
         version: 0.0.11
@@ -4596,8 +4596,8 @@ packages:
   '@vscode/web-custom-data@0.4.13':
     resolution: {integrity: sha512-2ZUIRfhofZ/npLlf872EBnPmn27Kt4M2UssmQIfnJvgGgMYZJ5fvtHEDnttBBf2hnVtBgNCqZMVHJA+wsFVqTA==}
 
-  '@vvo/tzdb@6.210.0':
-    resolution: {integrity: sha512-OFeQ8y8BsnQHuSQJ/qYJskIFcyF3VJsFILuMFMvzPnSzGQ/vjxwfIeaKRN3F3oiHFXNUHPE1ybktrqYpQDv7cQ==}
+  '@vvo/tzdb@6.211.0':
+    resolution: {integrity: sha512-3nB5/0NhcAUB82lIGjQ3KjK7jCCVBr+48NwJ0/1zsTstIVvHuvU1/WZWUGkPfS0FvRaR/6t6c16CiLMdiZDKuA==}
 
   '@wc-toolkit/storybook-helpers@10.7.7':
     resolution: {integrity: sha512-0gxZELLBYUw2o6hoYihOWhyi5U1NUprJrt7hpyx2z91ZHb2NKGOq6pYUsDws+JfHF33CdnLiIVwDZK79+cAiGw==}
@@ -13413,7 +13413,7 @@ snapshots:
 
   '@vscode/web-custom-data@0.4.13': {}
 
-  '@vvo/tzdb@6.210.0': {}
+  '@vvo/tzdb@6.211.0': {}
 
   '@wc-toolkit/storybook-helpers@10.7.7(lit@3.3.3)(storybook@10.6.10(prettier@3.10.2)(react@19.3.1))':
     dependencies:
