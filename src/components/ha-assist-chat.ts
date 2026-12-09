@@ -707,14 +707,20 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
               this._conversationId = event.data.intent_output.conversation_id;
             }
           } else if (event.type === "run-end") {
-            this._stt_binary_handler_id = undefined;
+            // A newer voice turn owns the binary handler and the recorder
+            if (turn === this._turn) {
+              this._stt_binary_handler_id = undefined;
+            }
             removeUserMessageWithoutText();
             runEnded = true;
             unsub();
             continueConversation();
           } else if (event.type === "error") {
-            this._unloadAudio();
-            this._stt_binary_handler_id = undefined;
+            if (turn === this._turn) {
+              this._unloadAudio();
+              this._stt_binary_handler_id = undefined;
+              this._stopListening();
+            }
             if (!responseStarted) {
               userMessage.text = event.data.message;
               userMessage.error = true;
@@ -722,7 +728,6 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
               hassMessageProcesser.setError(event.data.message);
               removeUserMessageWithoutText();
             }
-            this._stopListening();
             this.requestUpdate("_conversation");
             unsub();
           }
