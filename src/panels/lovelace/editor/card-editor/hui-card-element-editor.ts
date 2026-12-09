@@ -17,6 +17,8 @@ import {
   EXTRAS_TAB,
   HuiCardConfigEditor,
   getConfigEditorContent,
+  getConfigEditorData,
+  schemaDependenciesChanged,
 } from "./hui-card-config-editor";
 import "./hui-card-layout-editor";
 import "./hui-card-visibility-editor";
@@ -91,17 +93,22 @@ export class HuiCardElementEditor extends HuiTypedElementEditor<LovelaceCardConf
       );
     }
 
-    const schema = await editor.getSchema(value, this.hass);
+    const data = getConfigEditorData(editor, value);
+    const content = configEditor.content;
+    if (
+      content &&
+      !schemaDependenciesChanged(editor.schemaDependencies, content.data, data)
+    ) {
+      return;
+    }
+
+    const schema = await editor.getSchema(data, this.hass);
     if (value !== this.value) {
       return;
     }
-    const actions = editor.getActions?.(value, this.hass);
+    const actions = editor.getActions?.(data, this.hass);
 
-    configEditor.content = getConfigEditorContent(
-      schema,
-      actions,
-      configEditor.content
-    );
+    configEditor.content = getConfigEditorContent(data, schema, actions);
     this.requestUpdate();
   }
 

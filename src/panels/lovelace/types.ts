@@ -127,13 +127,14 @@ export interface LovelaceConfigEditor<
 > {
   configStruct?: Struct<any, any>;
   editorStruct?: Struct<any, any>;
-  fromConfig?(config: T): D;
-  toConfig?(data: D): T;
+  schemaDependencies?: readonly string[];
+  configToData?(config: T): D;
+  dataToConfig?(data: D): T;
   getSchema(
-    config: T,
+    data: D,
     hass: HomeAssistant
   ): LovelaceConfigEditorSchema | Promise<LovelaceConfigEditorSchema>;
-  getActions?(config: T, hass: HomeAssistant): LovelaceConfigEditorActions;
+  getActions?(data: D, hass: HomeAssistant): LovelaceConfigEditorActions;
 }
 
 export interface LovelaceCardConstructor extends Constructor<LovelaceCard> {

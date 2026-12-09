@@ -5,7 +5,6 @@ import type { Struct } from "superstruct";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
-import { deepEqual } from "../../../../common/util/deep-equal";
 import { orderProperties } from "../../../../common/util/order-properties";
 import "../../../../components/ha-form/ha-form";
 import type { HaFormSchema } from "../../../../components/ha-form/types";
@@ -24,7 +23,8 @@ import { actionsSchema } from "./config-editor-actions";
 export const EXTRAS_TAB = "extras";
 
 export interface CardConfigEditorContent {
-  tabs: LovelaceConfigEditorTab[];
+  data: LovelaceCardConfig;
+  tabs: readonly LovelaceConfigEditorTab[];
   actions?: LovelaceConfigEditorActions;
 }
 
@@ -37,29 +37,39 @@ const getSchemaTabs = (
   return [{ name: "config", schema: schema.schema }];
 };
 
+export const getConfigEditorData = (
+  editor: LovelaceConfigEditor,
+  config: LovelaceCardConfig
+): LovelaceCardConfig => {
+  if (!editor.configToData) {
+    return config;
+  }
+  return editor.configToData(config);
+};
+
 export const getConfigEditorContent = (
+  data: LovelaceCardConfig,
   schema: LovelaceConfigEditorSchema,
-  actions: LovelaceConfigEditorActions | undefined,
-  previousContent: CardConfigEditorContent | undefined
+  actions: LovelaceConfigEditorActions | undefined
 ): CardConfigEditorContent => {
-  const previousTabs = previousContent?.tabs ?? [];
-
-  const tabs = getSchemaTabs(schema).map((tab) => {
-    const previousTab = previousTabs.find((item) => item.name === tab.name);
-    if (previousTab && deepEqual(previousTab.schema, tab.schema)) {
-      return previousTab;
-    }
-    return tab;
-  });
-
   const hasActions = !!actions && Object.keys(actions).length > 0;
-  const declaredActions = hasActions ? actions : undefined;
-  const sameActions = deepEqual(previousContent?.actions, declaredActions);
 
   return {
-    tabs,
-    actions: sameActions ? previousContent?.actions : declaredActions,
+    data,
+    tabs: getSchemaTabs(schema),
+    actions: hasActions ? actions : undefined,
   };
+};
+
+export const schemaDependenciesChanged = (
+  dependencies: readonly string[] | undefined,
+  previousData: LovelaceCardConfig,
+  data: LovelaceCardConfig
+): boolean => {
+  if (!dependencies) {
+    return false;
+  }
+  return dependencies.some((key) => previousData[key] !== data[key]);
 };
 
 const getKeyOrder = (struct?: Struct<any, any>): string[] | undefined => {
@@ -123,8 +133,8 @@ export class HuiCardConfigEditor
 
     const translations = this._translations(this._localize, this._config.type);
     const editor = this.editor;
-    const data = editor?.fromConfig
-      ? editor.fromConfig(this._config)
+    const data = editor
+      ? getConfigEditorData(editor, this._config)
       : this._config;
 
     return html`
@@ -143,8 +153,8 @@ export class HuiCardConfigEditor
   private _valueChanged(ev: ValueChangedEvent<LovelaceCardConfig>): void {
     ev.stopPropagation();
     const editor = this.editor;
-    const config = editor?.toConfig
-      ? editor.toConfig(ev.detail.value)
+    const config = editor?.dataToConfig
+      ? editor.dataToConfig(ev.detail.value)
       : ev.detail.value;
     const keyOrder = this._keyOrder(editor?.configStruct);
 

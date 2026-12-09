@@ -60,7 +60,9 @@ export class TileCardEditor implements LovelaceConfigEditor<
 > {
   public configStruct = cardConfigStruct;
 
-  public fromConfig(config: TileCardConfig): TileCardFormData {
+  public schemaDependencies = ["entity", "state_content"];
+
+  public configToData(config: TileCardConfig): TileCardFormData {
     const { vertical, ...rest } = config;
 
     const data: TileCardFormData = {
@@ -76,7 +78,7 @@ export class TileCardEditor implements LovelaceConfigEditor<
     return data;
   }
 
-  public toConfig(data: TileCardFormData): TileCardConfig {
+  public dataToConfig(data: TileCardFormData): TileCardConfig {
     const { content_layout, ...rest } = data;
 
     const config: TileCardConfig = {
@@ -84,7 +86,7 @@ export class TileCardEditor implements LovelaceConfigEditor<
       vertical: content_layout === "vertical",
     };
 
-    if (config.hide_state || !config.state_content) {
+    if (!config.state_content) {
       delete config.state_content;
     }
 
@@ -96,24 +98,20 @@ export class TileCardEditor implements LovelaceConfigEditor<
   }
 
   public getSchema(
-    config: TileCardConfig,
+    data: TileCardFormData,
     hass: HomeAssistant
   ): LovelaceConfigEditorSchema {
-    const entityId = config.entity;
+    const entityId = data.entity;
     const stateObj = entityId ? hass.states[entityId] : undefined;
 
     const hasTimestamp = stateContentHasTimestamp(
       entityId,
       stateObj,
-      config.state_content
+      data.state_content
     );
-    const hasDate = stateContentHasDate(
-      entityId,
-      stateObj,
-      config.state_content
-    );
+    const hasDate = stateContentHasDate(entityId, stateObj, data.state_content);
 
-    const timeFormatVisible = !config.hide_state && (hasTimestamp || hasDate);
+    const timeFormatVisible = hasTimestamp || hasDate;
 
     return {
       tabs: [
@@ -128,7 +126,6 @@ export class TileCardEditor implements LovelaceConfigEditor<
             },
             {
               name: "state_content",
-              visible: { field: "hide_state", operator: "not_eq", value: true },
               selector: { ui_state_content: { allow_context: true } },
               context: { filter_entity: "entity" },
             },
@@ -223,9 +220,9 @@ export class TileCardEditor implements LovelaceConfigEditor<
     };
   }
 
-  public getActions(config: TileCardConfig): LovelaceConfigEditorActions {
-    const defaultIconTapAction = config.entity
-      ? getEntityDefaultTileIconAction(config.entity)
+  public getActions(data: TileCardFormData): LovelaceConfigEditorActions {
+    const defaultIconTapAction = data.entity
+      ? getEntityDefaultTileIconAction(data.entity)
       : "more-info";
 
     return {
