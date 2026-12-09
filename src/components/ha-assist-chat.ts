@@ -616,6 +616,14 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
     // The audio of an agent that handles audio can end before intent-end
     // tells whether the conversation continues
     let audioEnded = false;
+    // An agent that handles audio may never send its transcript
+    const removeUserMessageWithoutText = () => {
+      if (userMessage.text === "…") {
+        this._conversation = this._conversation.filter(
+          (message) => message !== userMessage
+        );
+      }
+    };
     const startResponse = () => {
       if (responseStarted) {
         return;
@@ -686,6 +694,7 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
             }
           } else if (event.type === "run-end") {
             this._stt_binary_handler_id = undefined;
+            removeUserMessageWithoutText();
             unsub();
           } else if (event.type === "error") {
             this._unloadAudio();
@@ -695,6 +704,7 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
               userMessage.error = true;
             } else {
               hassMessageProcesser.setError(event.data.message);
+              removeUserMessageWithoutText();
             }
             this._stopListening();
             this.requestUpdate("_conversation");

@@ -69,6 +69,7 @@ A `LitElement` with a message list and a text input that runs an Assist pipeline
 - `behaviour.5` The greeting is in the pipeline language when a translation for it exists, else in the interface language.
 - `behaviour.6` After a spoken answer, it listens again when the agent continues the conversation.
 - `behaviour.7` New messages scroll into view when the last one isn't fully visible.
+- `behaviour.8` A spoken message that never gets a transcript is removed when the pipeline run ends.
 
 **Content**
 
