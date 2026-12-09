@@ -87,7 +87,6 @@ import {
   type StatesFilterContext,
 } from "./tools-state-filter";
 import {
-  STATE_LIST_NARROW_COLUMNS,
   STATE_LIST_SORT_COLUMNS,
   stateListColumnShown,
   type StateRow,
@@ -111,7 +110,8 @@ const STATES_REFRESH_INTERVAL = 1000;
 
 const SEARCH_DEBOUNCE = 150;
 
-const DEFAULT_SIDEBAR_WIDTH = 40;
+// In percent of the space beside the filters, so the table keeps most of it
+const DEFAULT_SIDEBAR_WIDTH = 30;
 
 const DEFAULT_SORT: ToolsStateSort = { column: "entityId", direction: "asc" };
 
@@ -312,6 +312,14 @@ class HaPanelDevState extends LitElement {
   }
 
   private _applyView(view: ToolsStateView | undefined) {
+    // A link's sort that isn't a column keeps the one picked before, as in the
+    // data tables
+    const linkedSort = STATE_LIST_SORT_COLUMNS.some(
+      (column) => column.id === view?.sort?.column
+    )
+      ? view?.sort
+      : undefined;
+
     const shown: Required<Omit<ToolsStateView, "open">> &
       Pick<ToolsStateView, "open"> = view
       ? {
@@ -319,7 +327,7 @@ class HaPanelDevState extends LitElement {
           filters: view.filters,
           open: view.open,
           view: view.view ?? "details",
-          sort: view.sort ?? this._storedSort,
+          sort: linkedSort ?? this._storedSort,
           sidebar: view.sidebar ?? this._storedSidebarWidth,
           showFilters: view.showFilters ?? false,
         }
@@ -343,21 +351,26 @@ class HaPanelDevState extends LitElement {
     this._sidebarWidth = shown.sidebar;
     this._showFilters = shown.showFilters;
 
-    // What was picked before goes back in the URL, so a copied link shows it
-    if (!view) {
-      this._writeUrl();
-    }
+    // As the data tables do, the URL is only written once something changes
   }
 
+  // Defaults stay out, so the URL only holds what was picked
   private _writeUrl(debounced = false) {
+    const defaultSort =
+      this._sort.column === DEFAULT_SORT.column &&
+      this._sort.direction === DEFAULT_SORT.direction;
+
     this._queryParams.write(
       toolsStateParamsFromView({
         search: this._search,
         filters: this._filters,
         open: this._openEntityId,
         view: this._sidebarView,
-        sort: this._sort,
-        sidebar: this._sidebarWidth,
+        sort: defaultSort ? undefined : this._sort,
+        sidebar:
+          Math.round(this._sidebarWidth) === DEFAULT_SIDEBAR_WIDTH
+            ? undefined
+            : this._sidebarWidth,
         showFilters: this._showFilters,
       }),
       debounced
@@ -762,13 +775,10 @@ class HaPanelDevState extends LitElement {
     `;
   }
 
+  // Every column, also on phones, as in the data tables
   private _renderSortMenu() {
     const localize = this._i18n.localize;
     const sortColumn = this._sort.column;
-
-    const columns = STATE_LIST_SORT_COLUMNS.filter(
-      (column) => !this.narrow || STATE_LIST_NARROW_COLUMNS.includes(column.id)
-    );
 
     const sorted = STATE_LIST_SORT_COLUMNS.find(
       (column) => column.id === sortColumn
@@ -785,7 +795,7 @@ class HaPanelDevState extends LitElement {
       >
         <ha-svg-icon slot="trailing-icon" .path=${mdiMenuDown}></ha-svg-icon>
       </ha-assist-chip>
-      ${columns.map(
+      ${STATE_LIST_SORT_COLUMNS.map(
         (column) =>
           html`<ha-dropdown-item
             .value=${column.id}
@@ -893,6 +903,11 @@ class HaPanelDevState extends LitElement {
   }
 
   private _sidebarResized(ev: HASSDomTargetEvent<HaSplitPanel>) {
+    // Popups inside the panels, like the sort menu, send the same event
+    if (ev.target !== ev.currentTarget) {
+      return;
+    }
+
     const width = 100 - ev.target.position;
 
     if (Math.round(width) === Math.round(this._sidebarWidth)) {
