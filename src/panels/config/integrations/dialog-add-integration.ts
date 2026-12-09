@@ -70,6 +70,7 @@ import {
   internationalizationContext,
 } from "../../../data/context";
 import type { DataEntryFlowProgress } from "../../../data/data_entry_flow";
+import type { IntegrationManifest } from "../../../data/integration";
 import {
   domainToName,
   fetchIntegrationManifest,
@@ -100,6 +101,7 @@ import {
 } from "../../../data/integration_category";
 import { haStyleDialog } from "../../../resources/styles";
 import { loadVirtualizer } from "../../../resources/virtualizer";
+import { getWsErrorMessage } from "../../../util/ws-error";
 import type {
   HomeAssistantApi,
   HomeAssistantConfig,
@@ -2158,11 +2160,10 @@ class AddIntegrationDialog extends DialogHistoryMixin<
       return;
     }
 
-    const manifest = await fetchIntegrationManifest(
-      this._api,
-      integration.domain
-    );
-    showYamlIntegrationDialog(this._dialogParent, { manifest });
+    const manifest = await this._fetchManifest(integration.domain);
+    if (manifest) {
+      showYamlIntegrationDialog(this._dialogParent, { manifest });
+    }
   }
 
   private async _createFlow(domain: string) {
@@ -2181,7 +2182,10 @@ class AddIntegrationDialog extends DialogHistoryMixin<
   }
 
   private async _showConfigFlow(domain: string, flowId?: string) {
-    const manifest = await fetchIntegrationManifest(this._api, domain);
+    const manifest = await this._fetchManifest(domain);
+    if (!manifest) {
+      return;
+    }
     // Its history entry must not go on top of this dialog's levels
     await this.closeDialog();
     showConfigFlowDialog(this._dialogParent, {
@@ -2190,6 +2194,28 @@ class AddIntegrationDialog extends DialogHistoryMixin<
       manifest,
       navigateToResult: this._navigateToResult,
     });
+  }
+
+  private async _fetchManifest(
+    domain: string
+  ): Promise<IntegrationManifest | undefined> {
+    try {
+      return await fetchIntegrationManifest(this._api, domain);
+    } catch (err: unknown) {
+      const retry = await showConfirmationDialog(this._dialogParent, {
+        title: this._i18n.localize(
+          "ui.panel.config.integrations.config_flow.manifest_error",
+          {
+            integration:
+              findIntegration(this._integrations, domain)?.name ||
+              domainToName(this._i18n.localize, domain),
+          }
+        ),
+        text: getWsErrorMessage(err),
+        confirmText: this._i18n.localize("ui.common.retry"),
+      });
+      return retry ? this._fetchManifest(domain) : undefined;
+    }
   }
 
   private _getFlowsInProgressForDomains(domains: string[]) {
