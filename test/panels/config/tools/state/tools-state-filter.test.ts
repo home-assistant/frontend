@@ -97,9 +97,13 @@ describe("filterStates", () => {
     ]);
   });
 
-  it("matches an attribute name, or a name and its value, with wildcards", () => {
+  it("matches an attribute name or value, or a name and its value, with wildcards", () => {
     expect(ids({ [ATTRIBUTE_FILTER]: ["BRIGHT*"] })).toEqual([
       "light.kitchen_ceiling",
+    ]);
+    // As in the original tool, plain text also finds values
+    expect(ids({ [ATTRIBUTE_FILTER]: ["hallway"] })).toEqual([
+      "sensor.temperature",
     ]);
     expect(ids({ [ATTRIBUTE_FILTER]: ["color_mode:color_temp"] })).toEqual([
       "light.kitchen_ceiling",
