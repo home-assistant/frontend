@@ -16,6 +16,7 @@ import {
   TimeFormat,
   TimeZone,
 } from "../../src/data/translation";
+import type { DelayAction } from "../../src/data/script";
 import { describeAction } from "../../src/data/script_i18n";
 import en from "../../src/translations/en.json";
 import type { HomeAssistant } from "../../src/types";
@@ -215,5 +216,17 @@ describe("describing durations given in seconds", () => {
         at: { entity_id: "sensor.alarm", offset: -300 },
       } as unknown as Trigger)
     ).toContain("offset by -5:00");
+  });
+});
+
+describe("describing delays", () => {
+  // Home Assistant also takes a template for each unit of a delay
+  it.each([
+    [{ minutes: "{{ states('input_number.delay') | int }}" }],
+    [{ hours: 1, minutes: "{{ states('input_number.delay') | int }}" }],
+  ])("describes a delay of %o as based on a template", (delay) => {
+    expect(describeAction(hass, [], { delay } as unknown as DelayAction)).toBe(
+      "Delay based on a template"
+    );
   });
 });

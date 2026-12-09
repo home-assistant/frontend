@@ -1,7 +1,7 @@
 import { ensureArray } from "../common/array/ensure-array";
 import { formatNumericDuration } from "../common/datetime/format_duration";
 import { formatListWithAnds } from "../common/string/format-list";
-import { isTemplate } from "../common/string/has-template";
+import { hasTemplate, isTemplate } from "../common/string/has-template";
 import type { HomeAssistant } from "../types";
 import type { Condition } from "./automation";
 import {
@@ -164,6 +164,10 @@ const tryDescribeAction = <T extends ActionType>(
                 ),
             }
           );
+    } else if (hasTemplate(config.delay)) {
+      duration = hass.localize(
+        `${actionTranslationBaseKey}.delay.description.duration_template`
+      );
     } else if (config.delay) {
       duration = hass.localize(
         `${actionTranslationBaseKey}.delay.description.duration_string`,
