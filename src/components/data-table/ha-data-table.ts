@@ -192,6 +192,12 @@ export class HaDataTable extends LitElement {
   @property({ type: Boolean, attribute: "flexible-row-height", reflect: true })
   public flexibleRowHeight = false;
 
+  /**
+   * The id of the row a page shows elsewhere, like in a sidebar beside the
+   * table. That row is marked as the current one. None by default.
+   */
+  @property({ attribute: false }) public activeRowId?: string;
+
   // eslint-disable-next-line lit/no-native-attributes
   @property({ type: String }) public id = "id";
 
@@ -461,7 +467,9 @@ export class HaDataTable extends LitElement {
 
     if (
       this._filteredData &&
-      (properties.has("selectable") || properties.has("hiddenColumns"))
+      (properties.has("selectable") ||
+        properties.has("hiddenColumns") ||
+        properties.has("activeRowId"))
     ) {
       this._filteredData = [...this._filteredData];
     }
@@ -907,6 +915,9 @@ export class HaDataTable extends LitElement {
     if (row.empty) {
       return html`<div class="mdc-data-table__row empty-row"></div>`;
     }
+    const active =
+      this.activeRowId !== undefined &&
+      String(row[this.id]) === this.activeRowId;
     return html`
       <div
         aria-rowindex=${index + (this.loadError ? 3 : 2)}
@@ -917,11 +928,13 @@ export class HaDataTable extends LitElement {
           "mdc-data-table__row--selected": this._checkedRows.includes(
             String(row[this.id])
           ),
+          "mdc-data-table__row--active": active,
           clickable: this.clickable,
         })}"
         aria-selected=${ifDefined(
           this._checkedRows.includes(String(row[this.id])) ? true : undefined
         )}
+        aria-current=${ifDefined(active ? "true" : undefined)}
         .selectable=${row.selectable !== false}
       >
         ${
@@ -1716,6 +1729,12 @@ export class HaDataTable extends LitElement {
 
         .mdc-data-table__row--selected {
           background-color: rgba(var(--rgb-primary-color), 0.04);
+        }
+
+        /* The same outline as the automation editor's row in its sidebar */
+        .mdc-data-table__row--active {
+          outline: 2px solid var(--primary-color);
+          outline-offset: -2px;
         }
 
         .mdc-data-table__row {
