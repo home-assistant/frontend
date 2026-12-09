@@ -144,6 +144,15 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
     this._config = config;
   }
 
+  public connectedCallback(): void {
+    super.connectedCallback();
+    // Fetch the energy settings again because they may have changed while the panel was in the background
+    if (this._homeBatteryStateOfChargeEntitiesRequested) {
+      this._homeBatteryStateOfChargeEntitiesRequested = false;
+      this.requestUpdate();
+    }
+  }
+
   protected willUpdate(changedProps: PropertyValues<this>): void {
     super.willUpdate(changedProps);
     if (
