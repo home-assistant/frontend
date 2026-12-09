@@ -194,16 +194,35 @@ class MoreInfoUpdate extends LitElement {
 
     const releaseUrl = sanitizeHttpUrl(this.stateObj.attributes.release_url);
     const backupInProgressMessage = this._backupInProgressMessage();
+    const manualAction = this.stateObj.attributes.manual_action;
     // The alert replaces the progress bar while the install waits for someone.
-    const waitingForUser =
-      this.stateObj.attributes.install_phase === "waiting_for_user" &&
-      !!this.stateObj.attributes.manual_action;
+    const waitingAction =
+      this.stateObj.attributes.install_phase === "waiting_for_user"
+        ? manualAction
+        : undefined;
+    const helpAlert =
+      manualAction && !waitingAction
+        ? html`<ha-alert
+            class="manual-action"
+            alert-type="warning"
+            .title=${this._localize(
+              "ui.dialogs.more_info_control.update.needs_help_title"
+            )}
+          >
+            ${localizeUpdateManualAction(
+              this._localize,
+              manualAction,
+              "description"
+            )}
+          </ha-alert>`
+        : nothing;
+    const releaseNotes = this._renderReleaseNotes(this.stateObj);
 
     return html`
       <div class="content">
         <div class="summary">
           ${
-            this.stateObj.attributes.in_progress && !waitingForUser
+            this.stateObj.attributes.in_progress && !waitingAction
               ? supportsFeature(this.stateObj, UpdateEntityFeature.PROGRESS) &&
                 this.stateObj.attributes.update_percentage !== null
                 ? html`<ha-progress-bar
@@ -214,20 +233,18 @@ class MoreInfoUpdate extends LitElement {
               : nothing
           }
           ${
-            this.stateObj.attributes.manual_action
+            waitingAction
               ? html`<ha-alert
                   class="manual-action"
                   alert-type="warning"
                   .title=${this._localize(
-                    waitingForUser
-                      ? "ui.dialogs.more_info_control.update.help_needed_now_title"
-                      : "ui.dialogs.more_info_control.update.needs_help_title"
+                    "ui.dialogs.more_info_control.update.help_needed_now_title"
                   )}
                 >
                   ${localizeUpdateManualAction(
                     this._localize,
-                    this.stateObj.attributes.manual_action,
-                    waitingForUser ? "instruction" : "description"
+                    waitingAction,
+                    "instruction"
                   )}
                 </ha-alert>`
               : nothing
@@ -282,61 +299,10 @@ class MoreInfoUpdate extends LitElement {
           }
         </div>
         ${
-          supportsFeature(this.stateObj!, UpdateEntityFeature.RELEASE_NOTES) &&
-          !this._error
-            ? this._releaseNotes === undefined
-              ? html`
-                  <hr />
-                  ${this._markdownLoading ? this._renderLoader() : nothing}
-                `
-              : this._releaseNotes.messages.length ||
-                  this._releaseNotes.release_notes
-                ? html`
-                    <hr />
-                    ${this._releaseNotes.messages.map(
-                      (message) => html`
-                        <ha-alert
-                          class="release-notes-message"
-                          alert-type=${message.severity}
-                        >
-                          <ha-markdown
-                            class=${classMap({
-                              rtl: estimateDirection(message.message) === "rtl",
-                            })}
-                            .content=${message.message}
-                          ></ha-markdown>
-                        </ha-alert>
-                      `
-                    )}
-                    ${
-                      this._releaseNotes.release_notes
-                        ? html`
-                            <ha-markdown
-                              @content-resize=${this._markdownLoaded}
-                              .content=${this._releaseNotes.release_notes}
-                              class=${this._markdownLoading ? "hidden" : ""}
-                            ></ha-markdown>
-                            ${
-                              this._markdownLoading
-                                ? this._renderLoader()
-                                : nothing
-                            }
-                          `
-                        : nothing
-                    }
-                  `
-                : nothing
-            : this.stateObj.attributes.release_summary
-              ? html`
-                  <hr />
-                  <ha-markdown
-                    @content-resize=${this._markdownLoaded}
-                    .content=${this.stateObj.attributes.release_summary}
-                    class=${this._markdownLoading ? "hidden" : ""}
-                  ></ha-markdown>
-                  ${this._markdownLoading ? this._renderLoader() : nothing}
-                `
-              : nothing
+          helpAlert !== nothing || releaseNotes !== nothing
+            ? html`<hr />
+                ${helpAlert}${releaseNotes}`
+            : nothing
         }
       </div>
       <div class="footer">
@@ -420,6 +386,62 @@ class MoreInfoUpdate extends LitElement {
           }
         </div>
       </div>
+    `;
+  }
+
+  private _renderReleaseNotes(stateObj: UpdateEntity) {
+    if (
+      !supportsFeature(stateObj, UpdateEntityFeature.RELEASE_NOTES) ||
+      this._error
+    ) {
+      return stateObj.attributes.release_summary
+        ? html`
+            <ha-markdown
+              @content-resize=${this._markdownLoaded}
+              .content=${stateObj.attributes.release_summary}
+              class=${this._markdownLoading ? "hidden" : ""}
+            ></ha-markdown>
+            ${this._markdownLoading ? this._renderLoader() : nothing}
+          `
+        : nothing;
+    }
+    if (this._releaseNotes === undefined) {
+      return html`${this._markdownLoading ? this._renderLoader() : nothing}`;
+    }
+    if (
+      !this._releaseNotes.messages.length &&
+      !this._releaseNotes.release_notes
+    ) {
+      return nothing;
+    }
+    return html`
+      ${this._releaseNotes.messages.map(
+        (message) => html`
+          <ha-alert
+            class="release-notes-message"
+            alert-type=${message.severity}
+          >
+            <ha-markdown
+              class=${classMap({
+                rtl: estimateDirection(message.message) === "rtl",
+              })}
+              .content=${message.message}
+            ></ha-markdown>
+          </ha-alert>
+        `
+      )}
+      ${
+        this._releaseNotes.release_notes
+          ? html`
+              <ha-markdown
+                @content-resize=${this._markdownLoaded}
+                .content=${this._releaseNotes.release_notes}
+                class=${this._markdownLoading ? "hidden" : ""}
+              ></ha-markdown>
+              ${this._markdownLoading ? this._renderLoader() : nothing}
+            `
+          : nothing
+      }
     `;
   }
 
@@ -655,10 +677,6 @@ class MoreInfoUpdate extends LitElement {
     .manual-action {
       display: block;
       margin-bottom: var(--ha-space-4);
-    }
-
-    ha-progress-bar + .manual-action {
-      margin-top: var(--ha-space-4);
     }
 
     .row {
