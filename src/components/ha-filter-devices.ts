@@ -136,10 +136,13 @@ export class HaFilterDevices extends LitElement {
   // a filter stored before
   private get _listValue(): ListFilterValue | undefined {
     const value = listFilterValue(this.value);
+
     if (this._hasNone || !value?.none) {
       return value;
     }
+
     const { none: _none, ...rest } = value;
+
     return rest;
   }
 
