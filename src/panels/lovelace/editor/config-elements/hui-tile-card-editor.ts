@@ -86,10 +86,11 @@ export class TileCardEditor implements LovelaceConfigEditor<
   public dataToConfig(data: TileCardFormData): TileCardConfig {
     const { content_layout, ...rest } = data;
 
-    const config: TileCardConfig = {
-      ...rest,
-      vertical: content_layout === "vertical",
-    };
+    const config: TileCardConfig = { ...rest };
+
+    if (content_layout === "vertical") {
+      config.vertical = true;
+    }
 
     if (!config.state_content) {
       delete config.state_content;

@@ -4,6 +4,7 @@ import memoizeOne from "memoize-one";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
+import { deepEqual } from "../../../../common/util/deep-equal";
 import { orderProperties } from "../../../../common/util/order-properties";
 import "../../../../components/ha-form/ha-form";
 import type { HaFormSchema } from "../../../../components/ha-form/types";
@@ -68,7 +69,7 @@ export const schemaDependenciesChanged = (
   if (!dependencies) {
     return false;
   }
-  return dependencies.some((key) => previousData[key] !== data[key]);
+  return dependencies.some((key) => !deepEqual(previousData[key], data[key]));
 };
 
 @customElement("hui-card-config-editor")
