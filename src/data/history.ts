@@ -535,7 +535,13 @@ const statisticAttributes = (
 };
 
 export const convertStatisticsToHistory = (
-  params: Parameters<typeof computeHistory>[0],
+  states: HassEntityStates,
+  entities: HomeAssistant["entities"],
+  config: HassConfig,
+  locale: FrontendLocaleData,
+  localize: LocalizeFunc,
+  formatEntityName: FormatEntityNameFunc,
+  rtl: boolean,
   statistics: Statistics,
   statisticIds: string[],
   splitDeviceClasses = false,
@@ -567,7 +573,13 @@ export const convertStatisticsToHistory = (
   });
 
   const statisticsHistory = computeHistory(
-    params,
+    states,
+    entities,
+    config,
+    locale,
+    localize,
+    formatEntityName,
+    rtl,
     statsHistoryStates,
     [],
     splitDeviceClasses,
@@ -595,23 +607,13 @@ export const limitedHistoryFromStateObj = (
   },
 ];
 export const computeHistory = (
-  {
-    states,
-    entities,
-    config,
-    locale,
-    localize,
-    formatEntityName,
-    rtl,
-  }: {
-    states: HassEntityStates;
-    entities: HomeAssistant["entities"];
-    config: HassConfig;
-    locale: FrontendLocaleData;
-    localize: LocalizeFunc;
-    formatEntityName: FormatEntityNameFunc;
-    rtl: boolean;
-  },
+  states: HassEntityStates,
+  entities: HomeAssistant["entities"],
+  config: HassConfig,
+  locale: FrontendLocaleData,
+  localize: LocalizeFunc,
+  formatEntityName: FormatEntityNameFunc,
+  rtl: boolean,
   stateHistory: HistoryStates,
   entityIds: string[],
   splitDeviceClasses = false,

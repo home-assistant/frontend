@@ -172,8 +172,15 @@ export class HuiHistoryGraphCard extends LitElement implements LovelaceCard {
           return;
         }
 
+        const hass = this.hass!;
         this._stateHistory = computeHistory(
-          this._historyParams(),
+          hass.states,
+          hass.entities,
+          hass.config,
+          hass.locale,
+          hass.localize,
+          hass.formatEntityName,
+          computeRTL(hass.language, hass.translationMetadata.translations),
           combinedHistory,
           this._entityIds,
           this._config?.split_device_classes
@@ -192,19 +199,6 @@ export class HuiHistoryGraphCard extends LitElement implements LovelaceCard {
     await this._fetchStatistics();
 
     this._setRedrawTimer();
-  }
-
-  private _historyParams() {
-    const hass = this.hass!;
-    return {
-      states: hass.states,
-      entities: hass.entities,
-      config: hass.config,
-      locale: hass.locale,
-      localize: hass.localize,
-      formatEntityName: hass.formatEntityName,
-      rtl: computeRTL(hass.language, hass.translationMetadata.translations),
-    };
   }
 
   private _mergeHistory() {
@@ -236,8 +230,15 @@ export class HuiHistoryGraphCard extends LitElement implements LovelaceCard {
       ["mean", "state"]
     );
 
+    const hass = this.hass!;
     this._statisticsHistory = convertStatisticsToHistory(
-      this._historyParams(),
+      hass.states,
+      hass.entities,
+      hass.config,
+      hass.locale,
+      hass.localize,
+      hass.formatEntityName,
+      computeRTL(hass.language, hass.translationMetadata.translations),
       statistics,
       this._entityIds,
       this._config?.split_device_classes

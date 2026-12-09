@@ -262,18 +262,13 @@ export class MoreInfoHistory extends LitElement {
         }
         const hass = this.hass!;
         this._stateHistory = computeHistory(
-          {
-            states: hass.states,
-            entities: hass.entities,
-            config: hass.config,
-            locale: hass.locale,
-            localize: hass.localize,
-            formatEntityName: hass.formatEntityName,
-            rtl: computeRTL(
-              hass.language,
-              hass.translationMetadata.translations
-            ),
-          },
+          hass.states,
+          hass.entities,
+          hass.config,
+          hass.locale,
+          hass.localize,
+          hass.formatEntityName,
+          computeRTL(hass.language, hass.translationMetadata.translations),
           combinedHistory,
           [this.entityId]
         );

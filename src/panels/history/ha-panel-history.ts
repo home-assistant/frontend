@@ -631,27 +631,21 @@ class HaPanelHistory extends LitElement {
     }
 
     this._statisticsHistory = convertStatisticsToHistory(
-      this._historyParams(),
+      this.hass.states,
+      this.hass.entities,
+      this.hass.config,
+      this.hass.locale,
+      this.hass.localize,
+      this.hass.formatEntityName,
+      computeRTL(
+        this.hass.language,
+        this.hass.translationMetadata.translations
+      ),
       statistics,
       statisticIds,
       true,
       Object.fromEntries(metadata.map((meta) => [meta.statistic_id, meta]))
     );
-  }
-
-  private _historyParams() {
-    return {
-      states: this.hass.states,
-      entities: this.hass.entities,
-      config: this.hass.config,
-      locale: this.hass.locale,
-      localize: this.hass.localize,
-      formatEntityName: this.hass.formatEntityName,
-      rtl: computeRTL(
-        this.hass.language,
-        this.hass.translationMetadata.translations
-      ),
-    };
   }
 
   private async _getHistory() {
@@ -688,7 +682,16 @@ class HaPanelHistory extends LitElement {
       lastApplied = Date.now();
       this._isLoading = false;
       this._stateHistory = computeHistory(
-        this._historyParams(),
+        this.hass.states,
+        this.hass.entities,
+        this.hass.config,
+        this.hass.locale,
+        this.hass.localize,
+        this.hass.formatEntityName,
+        computeRTL(
+          this.hass.language,
+          this.hass.translationMetadata.translations
+        ),
         history,
         entityIds,
         true

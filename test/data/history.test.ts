@@ -117,24 +117,25 @@ describe("HistoryStream.processMessage", () => {
   });
 });
 
-const historyParams = (hass: HomeAssistant, rtl = false) => ({
-  states: hass.states,
-  entities: hass.entities,
-  config: hass.config,
-  locale: hass.locale,
-  localize: hass.localize,
-  formatEntityName: hass.formatEntityName,
-  rtl,
-});
+const historyArgs = (hass: HomeAssistant, rtl = false) =>
+  [
+    hass.states,
+    hass.entities,
+    hass.config,
+    hass.locale,
+    hass.localize,
+    hass.formatEntityName,
+    rtl,
+  ] as const;
 
-const namedHistoryParams = (options: {
+const namedHistoryArgs = (options: {
   entityId: string;
   entityName?: string;
   deviceName: string;
   attributes?: Record<string, unknown>;
   rtl?: boolean;
 }) =>
-  historyParams(
+  historyArgs(
     createMockHass(
       {
         [options.entityId]: createMockEntityState(
@@ -189,7 +190,7 @@ describe("computeHistory entity names", () => {
   it("labels a timeline entity as Device ▸ Entity when the entity has its own name", () => {
     const entityId = "binary_sensor.allee_battery";
     const result = computeHistory(
-      namedHistoryParams({
+      ...namedHistoryArgs({
         entityId,
         entityName: "Battery state",
         deviceName: "Caméra Allée",
@@ -203,7 +204,7 @@ describe("computeHistory entity names", () => {
   it("labels a line entity as Device ▸ Entity when the entity has its own name", () => {
     const entityId = "sensor.allee_power";
     const result = computeHistory(
-      namedHistoryParams({
+      ...namedHistoryArgs({
         entityId,
         entityName: "Power",
         deviceName: "Caméra Allée",
@@ -221,7 +222,7 @@ describe("computeHistory entity names", () => {
   it("uses just the device name when the entity has no name of its own", () => {
     const entityId = "binary_sensor.desk";
     const result = computeHistory(
-      namedHistoryParams({
+      ...namedHistoryArgs({
         entityId,
         deviceName: "Desk",
         attributes: { friendly_name: "Desk" },
@@ -235,7 +236,7 @@ describe("computeHistory entity names", () => {
   it("falls back to friendly_name when the entity has no current state", () => {
     const entityId = "binary_sensor.removed";
     const result = computeHistory(
-      historyParams(createMockHass()),
+      ...historyArgs(createMockHass()),
       binaryHistory(entityId, "Gone sensor"),
       []
     );
@@ -245,7 +246,7 @@ describe("computeHistory entity names", () => {
   it("uses the RTL separator when the language is RTL", () => {
     const entityId = "binary_sensor.allee_battery";
     const result = computeHistory(
-      namedHistoryParams({
+      ...namedHistoryArgs({
         entityId,
         entityName: "Battery state",
         deviceName: "Caméra Allée",
@@ -278,7 +279,7 @@ describe("isTimelineEntity", () => {
       ])
     );
     const result = computeHistory(
-      historyParams(createMockHass(states)),
+      ...historyArgs(createMockHass(states)),
       Object.fromEntries(
         Object.values(states).map((stateObj) => [
           stateObj.entity_id,
@@ -318,7 +319,7 @@ describe("mergeHistoryResults", () => {
     const statisticIds = ["sensor.soc_a", "sensor.soc_b", "sensor.temperature"];
     // Statistics fetched before the entities were loaded have no unit
     const ltsResult = convertStatisticsToHistory(
-      historyParams(createMockHass()),
+      ...historyArgs(createMockHass()),
       Object.fromEntries(
         statisticIds.map((id) => [
           id,
@@ -329,7 +330,7 @@ describe("mergeHistoryResults", () => {
       true
     );
     const historyResult = computeHistory(
-      historyParams(createMockHass(states)),
+      ...historyArgs(createMockHass(states)),
       Object.fromEntries(
         Object.values(states).map((stateObj) => [
           stateObj.entity_id,
@@ -367,7 +368,7 @@ describe("convertStatisticsToHistory without an entity", () => {
 
   it("takes name and unit of an external statistic from its metadata", () => {
     const result = convertStatisticsToHistory(
-      historyParams(createMockHass()),
+      ...historyArgs(createMockHass()),
       statistics,
       [statisticId],
       true,
@@ -399,13 +400,13 @@ describe("convertStatisticsToHistory without an entity", () => {
       device_class: "temperature",
     };
     const historyResult = computeHistory(
-      historyParams(createMockHass()),
+      ...historyArgs(createMockHass()),
       { [entityId]: [{ s: "21", a: temperature, lu: 1_700_010_000 }] },
       [],
       true
     );
     const ltsResult = convertStatisticsToHistory(
-      historyParams(createMockHass()),
+      ...historyArgs(createMockHass()),
       {
         [entityId]: [
           { start: 1_700_000_000_000, end: 1_700_003_600_000, mean: 20 },
@@ -437,7 +438,7 @@ describe("convertStatisticsToHistory without an entity", () => {
 
   it("keeps the ID and no unit without metadata", () => {
     const result = convertStatisticsToHistory(
-      historyParams(createMockHass()),
+      ...historyArgs(createMockHass()),
       statistics,
       [statisticId],
       true

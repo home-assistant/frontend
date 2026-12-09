@@ -8,15 +8,15 @@ import { createMockHass } from "../fixtures/hass";
 import type { HistoryStates } from "../../src/data/history";
 
 const hass = createMockHass();
-const historyParams = {
-  states: hass.states,
-  entities: hass.entities,
-  config: hass.config,
-  locale: hass.locale,
-  localize: hass.localize,
-  formatEntityName: hass.formatEntityName,
-  rtl: false,
-};
+const historyArgs = [
+  hass.states,
+  hass.entities,
+  hass.config,
+  hass.locale,
+  hass.localize,
+  hass.formatEntityName,
+  false,
+] as const;
 
 const medium = generateMixedHistory(1, "medium");
 const large = generateMixedHistory(2, "large");
@@ -33,13 +33,13 @@ for (let i = 0; i < 20; i++) {
 describe("computeHistory", () => {
   test("mixed medium (10k states)", async ({ bench }) => {
     await bench("mixed medium (10k states)", () => {
-      computeHistory(historyParams, medium, []);
+      computeHistory(...historyArgs, medium, []);
     }).run();
   });
 
   test("mixed large (100k states)", async ({ bench }) => {
     await bench("mixed large (100k states)", () => {
-      computeHistory(historyParams, large, []);
+      computeHistory(...historyArgs, large, []);
     }).run({ time: 1000, warmupIterations: 2 });
   });
 
@@ -47,19 +47,19 @@ describe("computeHistory", () => {
     bench,
   }) => {
     await bench("mixed large with splitDeviceClasses (100k states)", () => {
-      computeHistory(historyParams, large, [], true);
+      computeHistory(...historyArgs, large, [], true);
     }).run({ time: 1000, warmupIterations: 2 });
   });
 
   test("single dense sensor (100k states)", async ({ bench }) => {
     await bench("single dense sensor (100k states)", () => {
-      computeHistory(historyParams, singleDense, []);
+      computeHistory(...historyArgs, singleDense, []);
     }).run({ time: 1000, warmupIterations: 2 });
   });
 
   test("many entities (20 x 5k states)", async ({ bench }) => {
     await bench("many entities (20 x 5k states)", () => {
-      computeHistory(historyParams, manyEntities, []);
+      computeHistory(...historyArgs, manyEntities, []);
     }).run({ time: 1000, warmupIterations: 2 });
   });
 });

@@ -22,20 +22,20 @@ import { generateStatistics } from "../../fixtures/statistics";
 
 const computedStyles = createMockComputedStyle();
 const hass = createMockHass();
-const historyParams = {
-  states: hass.states,
-  entities: hass.entities,
-  config: hass.config,
-  locale: hass.locale,
-  localize: hass.localize,
-  formatEntityName: hass.formatEntityName,
-  rtl: false,
-};
+const historyArgs = [
+  hass.states,
+  hass.entities,
+  hass.config,
+  hass.locale,
+  hass.localize,
+  hass.formatEntityName,
+  false,
+] as const;
 const dayMs = 24 * 60 * 60 * 1000;
 
 /** Run history fixtures through computeHistory to get LineChartEntity[] */
 const toLineChartEntities = (history) =>
-  computeHistory(historyParams, history, []).line.flatMap((unit) => unit.data);
+  computeHistory(...historyArgs, history, []).line.flatMap((unit) => unit.data);
 
 describe("generateStateHistoryChartLineData", () => {
   const baseParams = {
@@ -117,7 +117,7 @@ describe("generateStateHistoryChartLineData", () => {
 
   it("builds a visual map for entities backed by statistics", () => {
     const statsHistory = convertStatisticsToHistory(
-      historyParams,
+      ...historyArgs,
       generateStatistics(5, {
         ids: ["sensor.power_meter"],
         period: "hour",

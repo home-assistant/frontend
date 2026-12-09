@@ -12,15 +12,15 @@ import {
 import { generateStatistics } from "../fixtures/statistics";
 
 const hass = createMockHass();
-const historyParams = {
-  states: hass.states,
-  entities: hass.entities,
-  config: hass.config,
-  locale: hass.locale,
-  localize: hass.localize,
-  formatEntityName: hass.formatEntityName,
-  rtl: false,
-};
+const historyArgs = [
+  hass.states,
+  hass.entities,
+  hass.config,
+  hass.locale,
+  hass.localize,
+  hass.formatEntityName,
+  false,
+] as const;
 const dayMs = 24 * 60 * 60 * 1000;
 
 const idsFor = (count: number) =>
@@ -38,7 +38,7 @@ const fiveMinuteWeek = generateStatistics(2, {
 });
 
 const ltsResult = convertStatisticsToHistory(
-  historyParams,
+  ...historyArgs,
   generateStatistics(3, { ids: idsFor(10), period: "hour", days: 31 }),
   idsFor(10)
 );
@@ -49,18 +49,18 @@ idsFor(10).forEach((id, i) => {
     startMs: FIXED_EPOCH_MS + 31 * dayMs,
   });
 });
-const historyResult = computeHistory(historyParams, recentStates, []);
+const historyResult = computeHistory(...historyArgs, recentStates, []);
 
 describe("convertStatisticsToHistory", () => {
   test("hourly statistics, month, 5 entities", async ({ bench }) => {
     await bench("hourly statistics, month, 5 entities", () => {
-      convertStatisticsToHistory(historyParams, hourlyMonth, idsFor(5));
+      convertStatisticsToHistory(...historyArgs, hourlyMonth, idsFor(5));
     }).run();
   });
 
   test("5-minute statistics, week, 5 entities", async ({ bench }) => {
     await bench("5-minute statistics, week, 5 entities", () => {
-      convertStatisticsToHistory(historyParams, fiveMinuteWeek, idsFor(5));
+      convertStatisticsToHistory(...historyArgs, fiveMinuteWeek, idsFor(5));
     }).run();
   });
 });

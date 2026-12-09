@@ -11,19 +11,19 @@ import {
 
 const computedStyles = createMockComputedStyle();
 const hass = createMockHass();
-const historyParams = {
-  states: hass.states,
-  entities: hass.entities,
-  config: hass.config,
-  locale: hass.locale,
-  localize: hass.localize,
-  formatEntityName: hass.formatEntityName,
-  rtl: false,
-};
+const historyArgs = [
+  hass.states,
+  hass.entities,
+  hass.config,
+  hass.locale,
+  hass.localize,
+  hass.formatEntityName,
+  false,
+] as const;
 const dayMs = 24 * 60 * 60 * 1000;
 
 const toLineChartEntities = (history) =>
-  computeHistory(historyParams, history, []).line.flatMap((unit) => unit.data);
+  computeHistory(...historyArgs, history, []).line.flatMap((unit) => unit.data);
 
 const medium = toLineChartEntities(generateMixedHistory(1, "medium"));
 const large = toLineChartEntities(generateMixedHistory(2, "large"));
