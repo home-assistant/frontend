@@ -149,8 +149,9 @@ export const toolsStateParamsFromView = (
     attribute: attributeFilterText(filters[ATTRIBUTE_FILTER]),
     open: view.open,
     view: view.open && view.view === "set-state" ? "set_state" : undefined,
+    // As in the data tables, ascending is the default direction
     sort: view.sort?.direction ? view.sort.column : undefined,
-    direction: view.sort?.direction ?? undefined,
+    direction: view.sort?.direction === "desc" ? "desc" : undefined,
     sidebar:
       view.open && view.sidebar !== undefined
         ? String(Math.round(view.sidebar))
@@ -163,8 +164,8 @@ const parseSort = (
   column: string | undefined,
   direction: string | undefined
 ): ToolsStateSort | undefined =>
-  column && (direction === "asc" || direction === "desc")
-    ? { column, direction }
+  column
+    ? { column, direction: direction === "desc" ? "desc" : "asc" }
     : undefined;
 
 const parseSidebar = (value: string | undefined): number | undefined => {
