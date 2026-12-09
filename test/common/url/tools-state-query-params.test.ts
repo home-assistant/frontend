@@ -35,6 +35,39 @@ describe("tools state query params", () => {
     expect(toolsStateViewFromUrl(toQueryString(view))).toMatchObject(view);
   });
 
+  it("round trips patterns, the sort, the sidebar and the filter pane", () => {
+    const view: ToolsStateView = {
+      search: "",
+      filters: {
+        "ha-filter-entities": {
+          ids: ["light.lamp"],
+          patterns: ["sensor.*energy*"],
+        },
+        "ha-filter-devices": { ids: [], patterns: ["Washer, dryer"] },
+        "ha-filter-states": { ids: ["on"], patterns: ["heat*"] },
+      },
+      open: "light.lamp",
+      view: "set-state",
+      sort: { column: "entityId", direction: "desc" },
+      sidebar: 35,
+      showFilters: true,
+    };
+
+    expect(toQueryString(view)).toContain("entity_match=sensor.*energy*");
+    expect(toolsStateViewFromUrl(toQueryString(view))).toMatchObject(view);
+  });
+
+  it("keeps the sidebar's view and width out of the URL while it's closed", () => {
+    expect(
+      toQueryString({
+        search: "",
+        filters: {},
+        view: "set-state",
+        sidebar: 35,
+      })
+    ).toBe("");
+  });
+
   it("keeps commas and percent signs inside a state", () => {
     const view: ToolsStateView = {
       search: "",

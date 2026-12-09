@@ -71,6 +71,7 @@ A filter for the filter pane, built on `LitElement`. It lists floors with their 
 - `behaviour.5` Items without an area are worked out from the device and entity registries, and match the area column of each table.
 - `behaviour.6` The clear button removes the whole selection and clears the list.
 - `behaviour.7` `[open]` The search box's text is the floor and area tree's filter. See its `behaviour.6`.
+- `behaviour.8` `[review]` With `no-lookup`, it fires the filter change without looking anything up, for a page that matches the items itself. Off by default.
 
 **Content** `[review]`
 

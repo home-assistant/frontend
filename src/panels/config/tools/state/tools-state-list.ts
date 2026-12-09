@@ -1,13 +1,10 @@
 import type { ContextType } from "@lit/context";
-import { mdiInformationOutline, mdiPencil } from "@mdi/js";
-import type { HassEntityState } from "home-assistant-js-websocket";
-import { css, html, LitElement, nothing, type TemplateResult } from "lit";
+import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../common/decorators/consume";
 import {
   fireEvent,
-  type HASSDomCurrentTargetEvent,
   type HASSDomEvent,
 } from "../../../../common/dom/fire_event";
 import type {
@@ -21,33 +18,21 @@ import type {
   SortingDirection,
 } from "../../../../components/data-table/ha-data-table";
 import { showDataTableSettingsDialog } from "../../../../components/data-table/show-dialog-data-table-settings";
-import type { EntityDetailsDisplay } from "../../../../components/entity/ha-entity-details";
-import "../../../../components/ha-icon-button";
 import "../../../../components/ha-relative-time";
 import { internationalizationContext } from "../../../../data/context";
 
+/** Only text, so sorting in the worker copies little. */
 export interface StateRow {
   id: string;
-  stateObj: HassEntityState;
   name: string;
   state: string;
   stateTranslated: string;
   device?: string;
   area?: string;
   lastChanged: string;
-  /** Attribute keys and values, raw and translated, only while searching. */
+  /** Every attribute as `key: value` lines, only while that column shows. */
   attributes?: string;
 }
-
-// The search reads row fields that no column shows, or that a column only
-// shows in one display
-const SEARCH_FIELDS = [
-  "id",
-  "name",
-  "state",
-  "stateTranslated",
-  "attributes",
-] as const;
 
 export interface StateListSort {
   column?: string;
@@ -56,7 +41,9 @@ export interface StateListSort {
 
 const COLUMN_LABELS = {
   name: "ui.panel.config.tools.tabs.states.entity",
+  entityId: "ui.panel.config.generic.headers.entity_id",
   state: "ui.panel.config.tools.tabs.states.state",
+  rawState: "ui.panel.config.tools.tabs.states.raw_state",
   device: "ui.components.entity_details.device",
   area: "ui.components.entity_details.area",
   lastChanged: "ui.panel.config.tools.tabs.states.last_changed",
@@ -68,41 +55,38 @@ export const STATE_LIST_SORT_COLUMNS = Object.entries(COLUMN_LABELS).map(
 
 export const STATE_LIST_NARROW_COLUMNS = ["name", "state"];
 
-const renderText = (
-  main: string,
-  raw: string,
-  display: EntityDetailsDisplay
-): TemplateResult => {
-  if (display === "raw") {
-    return html`<div class="primary">
-      <code style="font-family: var(--ha-font-family-code)">${raw}</code>
-    </div>`;
+/** Columns hidden until turned on in the column settings. */
+const DEFAULT_HIDDEN_COLUMNS = [
+  "entityId",
+  "rawState",
+  "attributes",
+  "lastChanged",
+];
+
+/** Whether a column shows, by the same rule as `ha-data-table`. */
+export const stateListColumnShown = (
+  column: string,
+  hiddenColumns: readonly string[] | undefined,
+  columnOrder: readonly string[] | undefined
+): boolean => {
+  const defaultHidden = DEFAULT_HIDDEN_COLUMNS.includes(column);
+
+  if (!columnOrder?.includes(column)) {
+    return !defaultHidden;
   }
 
-  return html`<div class="primary">${main}</div>
-    ${
-      display === "both" && main !== raw
-        ? html`<div class="secondary">
-            <code style="font-family: var(--ha-font-family-code)">${raw}</code>
-          </div>`
-        : nothing
-    }`;
+  return !(hiddenColumns?.includes(column) ?? defaultHidden);
 };
 
 /**
  * @slot narrow-toolbar - Controls that replace the column headings on phones.
  * @fires tools-state-open - A row was pressed, to show its details.
- * @fires tools-state-set-state - A row's Set state button was pressed.
  * @fires tools-state-columns-changed - The column settings changed.
  * @fires sorting-changed - A heading was pressed, from the data table.
  */
 @customElement("tools-state-list")
 export class ToolsStateList extends LitElement {
   @property({ attribute: false }) public rows: StateRow[] = [];
-
-  @property() public search = "";
-
-  @property() public display: EntityDetailsDisplay = "both";
 
   @property({ type: Boolean, reflect: true }) public narrow = false;
 
@@ -120,7 +104,7 @@ export class ToolsStateList extends LitElement {
 
   public openSettings() {
     showDataTableSettingsDialog(this, {
-      columns: this._columns(this._i18n.localize, this.display),
+      columns: this._columns(this._i18n.localize),
       hiddenColumns: this.hiddenColumns,
       columnOrder: this.columnOrder,
       onUpdate: (columnOrder, hiddenColumns) => {
@@ -133,35 +117,53 @@ export class ToolsStateList extends LitElement {
   }
 
   private _columns = memoizeOne(
-    (
-      localize: LocalizeFunc,
-      display: EntityDetailsDisplay
-    ): DataTableColumnContainer<StateRow> => ({
+    (localize: LocalizeFunc): DataTableColumnContainer<StateRow> => ({
+      // Without a template, phones show the other visible columns under it
       name: {
         title: localize(COLUMN_LABELS.name),
         main: true,
         sortable: true,
-        valueColumn: display === "raw" ? "id" : "name",
         flex: 2,
-        template: (row) => renderText(row.name, row.id, display),
+      },
+      entityId: {
+        title: localize(COLUMN_LABELS.entityId),
+        sortable: true,
+        defaultHidden: true,
+        valueColumn: "id",
+        flex: 2,
+        template: (row) => html`<code>${row.id}</code>`,
       },
       state: {
         title: localize(COLUMN_LABELS.state),
         sortable: true,
         showNarrow: true,
-        valueColumn: display === "raw" ? "state" : "stateTranslated",
-        template: (row) => renderText(row.stateTranslated, row.state, display),
+        valueColumn: "stateTranslated",
+      },
+      rawState: {
+        title: localize(COLUMN_LABELS.rawState),
+        sortable: true,
+        defaultHidden: true,
+        valueColumn: "state",
+        template: (row) => html`<code>${row.state}</code>`,
       },
       device: {
         title: localize(COLUMN_LABELS.device),
         sortable: true,
-        filterable: true,
         flex: 1.4,
       },
       area: {
         title: localize(COLUMN_LABELS.area),
         sortable: true,
-        filterable: true,
+      },
+      attributes: {
+        title: localize("ui.panel.config.tools.tabs.states.attributes"),
+        defaultHidden: true,
+        wrap: true,
+        flex: 2,
+        template: (row) =>
+          row.attributes
+            ? html`<code class="attributes">${row.attributes}</code>`
+            : nothing,
       },
       lastChanged: {
         title: localize(COLUMN_LABELS.lastChanged),
@@ -173,40 +175,6 @@ export class ToolsStateList extends LitElement {
             capitalize
           ></ha-relative-time>`,
       },
-      setState: {
-        title: "",
-        label: localize("ui.panel.config.tools.tabs.states.set_state"),
-        type: "icon-button",
-        showNarrow: true,
-        lastFixed: true,
-        template: (row) =>
-          html`<ha-icon-button
-            .path=${mdiPencil}
-            .label=${localize("ui.panel.config.tools.tabs.states.set_state")}
-            .entityId=${row.id}
-            @click=${this._setStateClicked}
-          ></ha-icon-button>`,
-      },
-      moreInfo: {
-        title: "",
-        label: localize("ui.panel.config.tools.tabs.states.more_info"),
-        type: "icon-button",
-        showNarrow: true,
-        lastFixed: true,
-        template: (row) =>
-          html`<ha-icon-button
-            .path=${mdiInformationOutline}
-            .label=${localize("ui.panel.config.tools.tabs.states.more_info")}
-            .entityId=${row.id}
-            @click=${this._moreInfoClicked}
-          ></ha-icon-button>`,
-      },
-      ...Object.fromEntries(
-        SEARCH_FIELDS.map((field) => [
-          `search_${field}`,
-          { title: "", hidden: true, filterable: true, valueColumn: field },
-        ])
-      ),
     })
   );
 
@@ -216,10 +184,14 @@ export class ToolsStateList extends LitElement {
     return html`
       <ha-data-table
         clickable
+        .flexibleRowHeight=${stateListColumnShown(
+          "attributes",
+          this.hiddenColumns,
+          this.columnOrder
+        )}
         .narrow=${this.narrow}
-        .columns=${this._columns(localize, this.display)}
+        .columns=${this._columns(localize)}
         .data=${this.rows}
-        .filter=${this.search}
         .noDataText=${localize("ui.panel.config.tools.tabs.states.no_matches")}
         .hiddenColumns=${this.hiddenColumns}
         .columnOrder=${this.columnOrder}
@@ -243,20 +215,6 @@ export class ToolsStateList extends LitElement {
     fireEvent(this, "tools-state-open", { entityId: ev.detail.id });
   }
 
-  private _setStateClicked(
-    ev: HASSDomCurrentTargetEvent<HTMLElement & { entityId: string }>
-  ) {
-    fireEvent(this, "tools-state-set-state", {
-      entityId: ev.currentTarget.entityId,
-    });
-  }
-
-  private _moreInfoClicked(
-    ev: HASSDomCurrentTargetEvent<HTMLElement & { entityId: string }>
-  ) {
-    fireEvent(this, "hass-more-info", { entityId: ev.currentTarget.entityId });
-  }
-
   static styles = css`
     :host {
       display: flex;
@@ -277,6 +235,14 @@ export class ToolsStateList extends LitElement {
       --data-table-inset-left: var(--safe-area-inset-left, 0px);
     }
 
+    code {
+      font-family: var(--ha-font-family-code);
+    }
+
+    .attributes {
+      font-size: var(--ha-font-size-s);
+    }
+
     .narrow-header-row {
       display: flex;
       width: 100%;
@@ -291,7 +257,6 @@ declare global {
 
   interface HASSDomEvents {
     "tools-state-open": { entityId: string };
-    "tools-state-set-state": { entityId: string };
     "tools-state-columns-changed": {
       columnOrder?: string[];
       hiddenColumns?: string[];

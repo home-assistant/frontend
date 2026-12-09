@@ -2,16 +2,21 @@ import type {
   HassEntityState,
   HassEntityStates,
 } from "home-assistant-js-websocket";
+import { computeAreaName } from "../../../../common/entity/compute_area_name";
+import { computeDeviceName } from "../../../../common/entity/compute_device_name";
 import { computeDomain } from "../../../../common/entity/compute_domain";
 import { getEntityAreaId } from "../../../../common/entity/context/get_entity_context";
+import { stripDiacritics } from "../../../../common/string/strip-diacritics";
 import {
+  listFilterValue,
   matchesListFilter,
   wildcardRegExp,
-  type DataTableFiltersItems,
   type DataTableFiltersValue,
   type DataTableFiltersValues,
+  type FloorAreasFilterValue,
 } from "../../../../data/data_table_filters";
 import type { EntitySources } from "../../../../data/entity/entity_sources";
+import type { LabelRegistryEntry } from "../../../../data/label/label_registry";
 import type { HomeAssistantRegistries } from "../../../../types";
 
 export const ATTRIBUTE_FILTER = "tools-state-filter-attribute";
@@ -44,6 +49,28 @@ export const entityArea = (
   return areaId ? registries.areas[areaId] : undefined;
 };
 
+export const entityFloor = (
+  entityId: string,
+  registries: HomeAssistantRegistries
+) => {
+  const floorId = entityArea(entityId, registries)?.floor_id;
+
+  return floorId ? registries.floors[floorId] : undefined;
+};
+
+/** What the filters and the search read besides the states. */
+export interface StatesFilterContext {
+  registries: HomeAssistantRegistries;
+  entitySources?: EntitySources;
+  labels?: Record<string, LabelRegistryEntry>;
+  /** The translated name of a domain or integration */
+  domainName?: (domain: string) => string;
+  /** The entity's name as the table shows it */
+  entityName?: (stateObj: HassEntityState) => string;
+  /** The translated state */
+  stateName?: (stateObj: HassEntityState) => string;
+}
+
 /**
  * Ignores case and takes `*` as a wildcard: `key` matches an attribute name,
  * and `key:value` a name and its value as JSON.
@@ -71,75 +98,218 @@ export const attributeFilterFunc = (
     );
 };
 
+const floorAreasValue = (
+  value: DataTableFiltersValue
+): FloorAreasFilterValue | undefined =>
+  value && !Array.isArray(value) ? (value as FloorAreasFilterValue) : undefined;
+
 /**
- * Floors and areas, and devices, send the entities they match as items; the
- * other filters are matched here, as the entities table matches them.
+ * Areas match the entity's own area or its device's, and floors the floor of
+ * that area. Worked out from the registries, so no lookup is needed.
  */
+const matchesFloorAreas = (
+  value: DataTableFiltersValue,
+  entityId: string,
+  registries: HomeAssistantRegistries
+): boolean => {
+  const filter = floorAreasValue(value);
+
+  if (!filter?.areas?.length && !filter?.floors?.length && !filter?.no_area) {
+    return true;
+  }
+
+  const area = entityArea(entityId, registries);
+
+  if (!area) {
+    return !!filter.no_area;
+  }
+
+  return (
+    !!filter.areas?.includes(area.area_id) ||
+    (!!area.floor_id && !!filter.floors?.includes(area.floor_id))
+  );
+};
+
+/** Entities that pass every filter, sorted by entity ID. */
 export const filterStates = (
   states: HassEntityStates,
   filters: DataTableFiltersValues,
-  filteredItems: DataTableFiltersItems,
-  entities: HomeAssistantRegistries["entities"],
-  entitySources?: EntitySources
+  context: StatesFilterContext
 ): string[] => {
-  const picked = filters["ha-filter-entities"];
-  const domains = filters["ha-filter-domains"];
-  const integrations = filters["ha-filter-integrations"];
+  const { registries, entitySources, labels } = context;
+
   const attribute = attributeFilterText(filters[ATTRIBUTE_FILTER]);
 
   const matchesAttribute = attribute
     ? attributeFilterFunc(attribute)
     : undefined;
 
-  const items = Object.values(filteredItems).filter(
-    (set): set is Set<string> => !!set
-  );
-
   return Object.values(states)
     .filter((stateObj) => {
       const entityId = stateObj.entity_id;
-
-      if (items.some((set) => !set.has(entityId))) {
-        return false;
-      }
-
-      if (
-        Array.isArray(picked) &&
-        picked.length &&
-        !picked.includes(entityId)
-      ) {
-        return false;
-      }
-
-      if (
-        Array.isArray(domains) &&
-        domains.length &&
-        !domains.includes(computeDomain(entityId))
-      ) {
-        return false;
-      }
-
-      if (Array.isArray(integrations) && integrations.length) {
-        const integration =
-          entities[entityId]?.platform ?? entitySources?.[entityId]?.domain;
-
-        if (!integration || !integrations.includes(integration)) {
-          return false;
-        }
-      }
+      const entry = registries.entities[entityId];
+      const domain = computeDomain(entityId);
+      const integration = entry?.platform ?? entitySources?.[entityId]?.domain;
+      const device = entityDevice(entityId, registries);
+      const deviceClass = stateObj.attributes.device_class;
 
       return (
-        matchesListFilter(filters["ha-filter-device-classes"], [
-          stateObj.attributes.device_class,
-        ]) &&
+        matchesFloorAreas(
+          filters["ha-filter-floor-areas"],
+          entityId,
+          registries
+        ) &&
+        matchesListFilter(
+          filters["ha-filter-devices"],
+          [device?.id],
+          [device ? computeDeviceName(device) : undefined]
+        ) &&
+        matchesListFilter(
+          filters["ha-filter-entities"],
+          [entityId],
+          [entityId, context.entityName?.(stateObj)]
+        ) &&
+        matchesListFilter(
+          filters["ha-filter-domains"],
+          [domain],
+          [domain, context.domainName?.(domain)]
+        ) &&
+        matchesListFilter(
+          filters["ha-filter-integrations"],
+          [integration],
+          [
+            integration,
+            integration ? context.domainName?.(integration) : undefined,
+          ]
+        ) &&
+        matchesListFilter(
+          filters["ha-filter-device-classes"],
+          [deviceClass],
+          [deviceClass]
+        ) &&
         matchesListFilter(
           filters["ha-filter-labels"],
-          entities[entityId]?.labels
+          entry?.labels,
+          entry?.labels.map((labelId) => labels?.[labelId]?.name)
         ) &&
-        matchesListFilter(filters["ha-filter-states"], [stateObj.state]) &&
+        matchesListFilter(
+          filters["ha-filter-states"],
+          [stateObj.state],
+          [stateObj.state, context.stateName?.(stateObj)]
+        ) &&
         (!matchesAttribute || matchesAttribute(stateObj))
       );
     })
     .map((stateObj) => stateObj.entity_id)
     .sort();
+};
+
+/** Whether any filter has something picked. */
+export const hasStatesFilter = (filters: DataTableFiltersValues): boolean =>
+  Object.entries(filters).some(([key, value]) =>
+    key === "ha-filter-floor-areas"
+      ? !!(
+          floorAreasValue(value)?.areas?.length ||
+          floorAreasValue(value)?.floors?.length ||
+          floorAreasValue(value)?.no_area
+        )
+      : key === ATTRIBUTE_FILTER
+        ? !!attributeFilterText(value)
+        : !!(
+            listFilterValue(value)?.ids?.length ||
+            listFilterValue(value)?.none ||
+            listFilterValue(value)?.patterns?.length
+          )
+  );
+
+const normalize = (text: string) => stripDiacritics(text.toLowerCase());
+
+const attributeValueText = (value: unknown): string =>
+  value === null || value === undefined
+    ? ""
+    : typeof value === "object"
+      ? JSON.stringify(value)
+      : String(value);
+
+/**
+ * Everything the search box matches for an entity, as one lowercased string
+ * without diacritics: its names, where it is, what it is, its state and its
+ * attributes, raw and translated.
+ */
+export const entitySearchText = (
+  stateObj: HassEntityState,
+  context: StatesFilterContext & {
+    attributeName?: (stateObj: HassEntityState, key: string) => string;
+    attributeValue?: (stateObj: HassEntityState, key: string) => string;
+  }
+): string => {
+  const { registries, entitySources, labels } = context;
+  const entityId = stateObj.entity_id;
+  const entry = registries.entities[entityId];
+  const domain = computeDomain(entityId);
+  const integration = entry?.platform ?? entitySources?.[entityId]?.domain;
+  const device = entityDevice(entityId, registries);
+  const area = entityArea(entityId, registries);
+  const floor = entityFloor(entityId, registries);
+
+  const parts: (string | undefined)[] = [
+    entityId,
+    stateObj.attributes.friendly_name,
+    entry?.name,
+    context.entityName?.(stateObj),
+    device ? computeDeviceName(device) : undefined,
+    area ? computeAreaName(area) : undefined,
+    floor?.name,
+    domain,
+    context.domainName?.(domain),
+    integration,
+    integration ? context.domainName?.(integration) : undefined,
+    ...(entry?.labels.map((labelId) => labels?.[labelId]?.name) ?? []),
+    stateObj.attributes.device_class,
+    stateObj.state,
+    context.stateName?.(stateObj),
+  ];
+
+  for (const [key, value] of Object.entries(stateObj.attributes)) {
+    parts.push(
+      key,
+      context.attributeName?.(stateObj, key),
+      attributeValueText(value),
+      context.attributeValue?.(stateObj, key)
+    );
+  }
+
+  return normalize(parts.filter(Boolean).join(" "));
+};
+
+/**
+ * The ids whose search text holds every term of the search. Terms can match
+ * different parts, and `*` matches anything. There's no fuzzy fallback.
+ */
+export const searchIds = (
+  ids: readonly string[],
+  search: string,
+  searchText: (entityId: string) => string
+): string[] => {
+  const terms = normalize(search).trim().split(/\s+/).filter(Boolean);
+
+  if (!terms.length) {
+    return [...ids];
+  }
+
+  const matchers = terms.map((term) => {
+    if (!term.includes("*")) {
+      return (text: string) => text.includes(term);
+    }
+
+    const regExp = wildcardRegExp(term);
+
+    return (text: string) => regExp.test(text);
+  });
+
+  return ids.filter((entityId) => {
+    const text = searchText(entityId);
+
+    return matchers.every((matches) => matches(text));
+  });
 };

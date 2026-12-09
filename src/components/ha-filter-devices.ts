@@ -86,6 +86,9 @@ export class HaFilterDevices extends LitElement {
   @property({ type: Boolean, attribute: "include-disabled-entities" })
   public includeDisabledEntities = false;
 
+  /** The page matches the items itself, so no lookup is made for them */
+  @property({ type: Boolean, attribute: "no-lookup" }) public noLookup = false;
+
   @property({ type: Boolean, reflect: true }) public expanded = false;
 
   @property({ type: Boolean }) public narrow = false;
@@ -235,7 +238,7 @@ export class HaFilterDevices extends LitElement {
     const requestId = ++this._relatedRequestId;
     const value = this._listValue;
 
-    if (!value || !hasFilterSelection(value)) {
+    if (!value || !hasFilterSelection(value) || this.noLookup) {
       fireEvent(this, "data-table-filter-changed", {
         value: listFilterEventValue(value ?? {}),
         items: undefined,

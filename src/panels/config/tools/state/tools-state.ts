@@ -1,14 +1,17 @@
+import { ResizeController } from "@lit-labs/observers/resize-controller";
 import type { ContextType } from "@lit/context";
 import {
   mdiArrowDown,
   mdiArrowUp,
-  mdiEyeOutline,
   mdiFilterVariant,
   mdiMenuDown,
-  mdiPencil,
   mdiTableCog,
 } from "@mdi/js";
-import type { HassEntityStates } from "home-assistant-js-websocket";
+import type {
+  HassEntityState,
+  HassEntityStates,
+} from "home-assistant-js-websocket";
+import { dump } from "js-yaml";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
@@ -22,16 +25,18 @@ import type {
 } from "../../../../common/dom/fire_event";
 import { computeAreaName } from "../../../../common/entity/compute_area_name";
 import { computeDeviceName } from "../../../../common/entity/compute_device_name";
-import { createQueryString } from "../../../../common/url/query-params";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
+import { debounce } from "../../../../common/util/debounce";
 import {
   toolsStateParamsFromView,
   toolsStateQueryParamConfig,
   toolsStateViewFromUrl,
+  type ToolsStateSidebarView,
+  type ToolsStateSort,
   type ToolsStateView,
 } from "../../../../common/url/tools-state-query-params";
 import "../../../../components/chips/ha-assist-chip";
 import type { SortingChangedEvent } from "../../../../components/data-table/ha-data-table";
-import type { EntityDetailsDisplay } from "../../../../components/entity/ha-entity-details";
 import "../../../../components/ha-dropdown";
 import type { HaDropdownSelectEvent } from "../../../../components/ha-dropdown";
 import "../../../../components/ha-dropdown-item";
@@ -46,6 +51,9 @@ import "../../../../components/ha-filter-pane";
 import "../../../../components/ha-filter-pane-chip";
 import "../../../../components/ha-filter-states";
 import type { FilterStateOption } from "../../../../components/ha-filter-states";
+import "../../../../components/ha-snap-bottom-sheet";
+import "../../../../components/ha-split-panel";
+import type { HaSplitPanel } from "../../../../components/ha-split-panel";
 import "../../../../components/ha-svg-icon";
 import "../../../../components/input/ha-input-search";
 import type { HaInputSearch } from "../../../../components/input/ha-input-search";
@@ -53,45 +61,69 @@ import {
   apiContext,
   formattersContext,
   internationalizationContext,
+  labelsContext,
   registriesContext,
   statesContext,
 } from "../../../../data/context";
 import {
   countActiveFilters,
-  type DataTableFiltersItems,
   type DataTableFiltersValues,
 } from "../../../../data/data_table_filters";
 import {
   fetchEntitySourcesWithCache,
   type EntitySources,
 } from "../../../../data/entity/entity_sources";
-import { formatRawAttributeValue } from "../../../../data/entity/entity_details";
+import { domainToName } from "../../../../data/integration";
+import type { LabelRegistryEntry } from "../../../../data/label/label_registry";
 import { haStyle } from "../../../../resources/styles";
-import { showToolsStateEntityDialog } from "./show-dialog-tools-state-entity";
 import "./tools-state-filter-attribute";
 import {
-  ATTRIBUTE_FILTER,
   entityArea,
   entityDevice,
+  entitySearchText,
   filterStates,
+  hasStatesFilter,
+  searchIds,
+  type StatesFilterContext,
 } from "./tools-state-filter";
 import {
   STATE_LIST_NARROW_COLUMNS,
   STATE_LIST_SORT_COLUMNS,
-  type StateListSort,
+  stateListColumnShown,
   type StateRow,
   type ToolsStateList,
 } from "./tools-state-list";
-
-const DISPLAYS: EntityDetailsDisplay[] = ["both", "translated", "raw"];
+import "./tools-state-sidebar";
+import type { ToolsStateSidebar } from "./tools-state-sidebar";
 
 const TIMESTAMP_STATE = /^\d{4}-\d{2}-\d{2}/;
 
-const viewQueryString = (view: ToolsStateView) =>
-  createQueryString(toolsStateParamsFromView(view), toolsStateQueryParamConfig);
+// The filter pane's width, as on the entities page
+const FILTER_PANE_WIDTH = 250;
 
-const filtersQueryString = (filters: DataTableFiltersValues) =>
-  viewQueryString({ search: "", filters });
+// The table keeps at least this much room before the filter pane folds away,
+// the same width the entities page shows its pane from
+const MIN_TABLE_WIDTH = 750;
+
+// While a search or filter is active, state changes refresh the rows at most
+// this often, so a busy home doesn't keep the page busy
+const STATES_REFRESH_INTERVAL = 1000;
+
+const SEARCH_DEBOUNCE = 150;
+
+const DEFAULT_SIDEBAR_WIDTH = 40;
+
+const DEFAULT_SORT: ToolsStateSort = { column: "entityId", direction: "asc" };
+
+const attributeValueText = (value: unknown): string =>
+  value !== null && typeof value === "object"
+    ? `\n${dump(value).trimEnd()}`
+    : String(value);
+
+const attributesText = (stateObj: HassEntityState): string =>
+  Object.entries(stateObj.attributes)
+    .map(([key, value]) => `${key}: ${attributeValueText(value)}`)
+    .join("\n");
 
 @customElement("tools-state")
 class HaPanelDevState extends LitElement {
@@ -113,6 +145,10 @@ class HaPanelDevState extends LitElement {
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: ContextType<typeof internationalizationContext>;
 
+  @state()
+  @consume({ context: labelsContext, subscribe: true })
+  private _labels?: LabelRegistryEntry[];
+
   @consume({ context: apiContext, subscribe: true })
   private _api!: ContextType<typeof apiContext>;
 
@@ -122,54 +158,100 @@ class HaPanelDevState extends LitElement {
   @storage({ key: "devToolsStatesColumnOrder", state: true })
   private _columnOrder?: string[];
 
-  @storage({ key: "devToolsStatesSort", state: true })
-  private _sort: StateListSort = { direction: null };
+  // What the user last picked comes back on a refresh; a link shows its own
+  // values without storing them
 
-  @storage({ key: "devToolsStatesDisplay", state: true })
-  private _display: EntityDetailsDisplay = "both";
-
-  // What the user last picked; a link shows its own values without storing
-  // them
+  @storage({ key: "devToolsStatesSort", state: false, subscribe: false })
+  private _storedSort: ToolsStateSort = DEFAULT_SORT;
 
   @storage({ key: "devToolsStatesFilters", state: false, subscribe: false })
   private _storedFilters: DataTableFiltersValues = {};
 
+  @storage({ key: "devToolsStatesSearch", state: false, subscribe: false })
+  private _storedSearch = "";
+
+  @storage({ key: "devToolsStatesOpen", state: false, subscribe: false })
+  private _storedOpen = "";
+
+  @storage({ key: "devToolsStatesSidebarView", state: false, subscribe: false })
+  private _storedSidebarView: ToolsStateSidebarView = "details";
+
   @storage({
-    key: "devToolsStatesSearch",
-    storage: "sessionStorage",
+    key: "devToolsStatesSidebarWidth",
     state: false,
     subscribe: false,
   })
-  private _storedSearch = "";
+  private _storedSidebarWidth = DEFAULT_SIDEBAR_WIDTH;
+
+  @storage({ key: "devToolsStatesShowFilters", state: false, subscribe: false })
+  private _storedShowFilters = false;
+
+  @storage({ key: "devToolsStatesExpandedFilter", state: true })
+  private _expandedFilter?: string;
+
+  @state() private _sort: ToolsStateSort = DEFAULT_SORT;
+
+  /** What the search box holds; the search itself follows it debounced. */
+  @state() private _searchInput = "";
 
   @state() private _search = "";
 
   @state() private _filters: DataTableFiltersValues = {};
 
-  @state() private _filteredItems: DataTableFiltersItems = {};
-
   @state() private _showFilters = false;
 
-  @state() private _expandedFilter?: string;
+  // Shows the pane even when it leaves the table narrow, until the sidebar
+  // closes
+  @state() private _filtersUnfolded = false;
+
+  @state() private _openEntityId?: string;
+
+  @state() private _sidebarView: ToolsStateSidebarView = "details";
+
+  @state() private _sidebarWidth = DEFAULT_SIDEBAR_WIDTH;
 
   @state() private _entitySources?: EntitySources;
 
+  /** The states the rows are built from, refreshed less often while searching */
+  @state() private _shownStates?: HassEntityStates;
+
   @query("tools-state-list") private _list?: ToolsStateList;
+
+  @query("tools-state-sidebar") private _sidebar?: ToolsStateSidebar;
+
+  private _lastStatesRefresh = 0;
+
+  private _statesRefreshTimeout?: number;
+
+  private _width = new ResizeController(this, {
+    callback: (entries) => entries[0]?.contentRect.width,
+  });
 
   private _queryParams = new QueryParamsController(
     this,
     toolsStateQueryParamConfig,
     {
       enabled: () => true,
-      navigated: (ev) => this._navigated(ev),
+      navigated: () => this._applyView(this._urlView()),
     }
   );
 
-  protected willUpdate(changedProps: PropertyValues<this>): void {
+  private _applySearch = debounce((search: string) => {
+    this._search = search;
+    this._storedSearch = search;
+    this._writeUrl(true);
+  }, SEARCH_DEBOUNCE);
+
+  // Untyped, as it also checks private state
+  protected willUpdate(changedProps: PropertyValues): void {
     super.willUpdate(changedProps);
 
     if (!this.hasUpdated) {
       this._applyView(this._urlView());
+    }
+
+    if (changedProps.has("_states")) {
+      this._refreshStates();
     }
   }
 
@@ -180,6 +262,12 @@ class HaPanelDevState extends LitElement {
     if (this.hasUpdated) {
       this._fetchEntitySources();
     }
+  }
+
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
+    clearTimeout(this._statesRefreshTimeout);
+    this._statesRefreshTimeout = undefined;
   }
 
   protected firstUpdated(changedProps: PropertyValues<this>): void {
@@ -197,23 +285,24 @@ class HaPanelDevState extends LitElement {
     );
   }
 
-  // Closing a dialog goes back to the entry under it, which shows the view as
-  // it is: a linked view without filters would otherwise read as the bare page.
-  // The entry keeps its mark after the dialog closes, so the view must match.
-  private _navigated(ev?: Event) {
-    const view = this._urlView();
+  private _refreshStates() {
+    const active = !!this._search.trim() || hasStatesFilter(this._filters);
+    const wait =
+      STATES_REFRESH_INTERVAL - (Date.now() - this._lastStatesRefresh);
 
-    if (
-      ev instanceof PopStateEvent &&
-      ev.state?.opensDialog &&
-      !view?.open &&
-      viewQueryString(view ?? { search: "", filters: {} }) ===
-        viewQueryString({ search: this._search, filters: this._filters })
-    ) {
+    if (!active || wait <= 0 || !this._shownStates) {
+      clearTimeout(this._statesRefreshTimeout);
+      this._statesRefreshTimeout = undefined;
+      this._shownStates = this._states;
+      this._lastStatesRefresh = Date.now();
       return;
     }
 
-    this._applyView(view);
+    this._statesRefreshTimeout ??= window.setTimeout(() => {
+      this._statesRefreshTimeout = undefined;
+      this._shownStates = this._states;
+      this._lastStatesRefresh = Date.now();
+    }, wait);
   }
 
   private _urlView(): ToolsStateView | undefined {
@@ -223,29 +312,41 @@ class HaPanelDevState extends LitElement {
   }
 
   private _applyView(view: ToolsStateView | undefined) {
-    const shown = view ?? {
-      search: this._storedSearch,
-      filters: this._storedFilters,
-    };
+    const shown: Required<Omit<ToolsStateView, "open">> &
+      Pick<ToolsStateView, "open"> = view
+      ? {
+          search: view.search,
+          filters: view.filters,
+          open: view.open,
+          view: view.view ?? "details",
+          sort: view.sort ?? this._storedSort,
+          sidebar: view.sidebar ?? this._storedSidebarWidth,
+          showFilters: view.showFilters ?? false,
+        }
+      : {
+          search: this._storedSearch,
+          filters: this._storedFilters,
+          open: this._storedOpen || undefined,
+          view: this._storedSidebarView,
+          sort: this._storedSort,
+          sidebar: this._storedSidebarWidth,
+          showFilters: this._storedShowFilters,
+        };
 
+    this._applySearch.cancel();
     this._search = shown.search;
+    this._searchInput = shown.search;
     this._filters = shown.filters;
+    this._openEntityId = shown.open;
+    this._sidebarView = shown.view;
+    this._sort = shown.sort;
+    this._sidebarWidth = shown.sidebar;
+    this._showFilters = shown.showFilters;
 
-    if (shown.open) {
-      this._openLinkedDetails(shown.open);
-    } else if (!view) {
-      // What was picked before goes back in the URL, so a copied link shows it
+    // What was picked before goes back in the URL, so a copied link shows it
+    if (!view) {
       this._writeUrl();
     }
-  }
-
-  // Closing the dialog goes back in history, so `open` leaves the URL first
-  // to keep it from opening again
-  private async _openLinkedDetails(entityId: string) {
-    await this.updateComplete;
-    this._writeUrl();
-    this._queryParams.flush();
-    showToolsStateEntityDialog(this, { entityId });
   }
 
   private _writeUrl(debounced = false) {
@@ -253,42 +354,105 @@ class HaPanelDevState extends LitElement {
       toolsStateParamsFromView({
         search: this._search,
         filters: this._filters,
+        open: this._openEntityId,
+        view: this._sidebarView,
+        sort: this._sort,
+        sidebar: this._sidebarWidth,
+        showFilters: this._showFilters,
       }),
       debounced
     );
   }
 
+  private _filterContext = memoizeOne(
+    (
+      registries: ContextType<typeof registriesContext>,
+      entitySources: EntitySources | undefined,
+      labels: LabelRegistryEntry[] | undefined,
+      formatters: ContextType<typeof formattersContext>,
+      localize: LocalizeFunc
+    ): StatesFilterContext => ({
+      registries,
+      entitySources,
+      labels: Object.fromEntries(
+        (labels ?? []).map((label) => [label.label_id, label])
+      ),
+      domainName: (domain) => domainToName(localize, domain),
+      entityName: (stateObj) => formatters.formatEntityName(stateObj),
+      stateName: (stateObj) => formatters.formatEntityState(stateObj),
+    })
+  );
+
+  // A new cache whenever what the texts are made of changes. A state object
+  // is replaced on every change, so only changed entities are worked out again
+  private _searchTexts = memoizeOne(
+    (_context: StatesFilterContext) => new WeakMap<HassEntityState, string>()
+  );
+
+  private _attributeTexts = new WeakMap<HassEntityState, string>();
+
+  private _visibleIds = memoizeOne(filterStates);
+
+  private _searchedIds = memoizeOne(
+    (
+      ids: string[],
+      search: string,
+      states: HassEntityStates,
+      context: StatesFilterContext
+    ): string[] => {
+      const cache = this._searchTexts(context);
+      const formatters = this._formatters;
+
+      return searchIds(ids, search, (entityId) => {
+        const stateObj = states[entityId];
+        let text = cache.get(stateObj);
+
+        if (text === undefined) {
+          text = entitySearchText(stateObj, {
+            ...context,
+            attributeName: formatters.formatEntityAttributeName,
+            attributeValue: formatters.formatEntityAttributeValue,
+          });
+          cache.set(stateObj, text);
+        }
+
+        return text;
+      });
+    }
+  );
+
   private _rows(): StateRow[] {
-    const deviceShown = this._deviceColumnShown();
+    const states = this._shownStates ?? this._states;
+    const context = this._filterContext(
+      this._registries,
+      this._entitySources,
+      this._labels,
+      this._formatters,
+      this._i18n.localize
+    );
 
     return this._buildRows(
-      this._visibleIds(
-        this._states,
-        this._filters,
-        this._filteredItems,
-        this._registries.entities,
-        this._entitySources
+      this._searchedIds(
+        this._visibleIds(states, this._filters, context),
+        this._search,
+        states,
+        context
       ),
-      this._states,
+      states,
       this._registries,
       this._formatters,
-      deviceShown,
-      !!this._search.trim()
+      this._deviceColumnShown(),
+      stateListColumnShown("attributes", this._hiddenColumns, this._columnOrder)
     );
   }
 
   // Names leave out the device only when the Device column is beside them
   private _deviceColumnShown(): boolean {
-    if (this.narrow) {
-      return false;
-    }
-
-    return this._columnOrder?.includes("device")
-      ? !this._hiddenColumns?.includes("device")
-      : true;
+    return (
+      !this.narrow &&
+      stateListColumnShown("device", this._hiddenColumns, this._columnOrder)
+    );
   }
-
-  private _visibleIds = memoizeOne(filterStates);
 
   private _buildRows = memoizeOne(
     (
@@ -297,7 +461,7 @@ class HaPanelDevState extends LitElement {
       registries: ContextType<typeof registriesContext>,
       formatters: ContextType<typeof formattersContext>,
       deviceColumnShown: boolean,
-      searching: boolean
+      attributesShown: boolean
     ): StateRow[] =>
       ids.map((entityId) => {
         const stateObj = states[entityId];
@@ -305,24 +469,7 @@ class HaPanelDevState extends LitElement {
         const area = entityArea(entityId, registries);
 
         return {
-          // Only built while searching, as formatting every attribute of
-          // every entity on each state change is slow
-          attributes: searching
-            ? Object.entries(stateObj.attributes)
-                .map(
-                  ([key, value]) =>
-                    `${key} ${formatters.formatEntityAttributeName(
-                      stateObj,
-                      key
-                    )} ${formatRawAttributeValue(value)} ${formatters.formatEntityAttributeValue(
-                      stateObj,
-                      key
-                    )}`
-                )
-                .join(" ")
-            : undefined,
           id: entityId,
-          stateObj,
           name: formatters.formatEntityName(
             stateObj,
             deviceColumnShown ? { type: "entity" } : undefined
@@ -332,9 +479,23 @@ class HaPanelDevState extends LitElement {
           device: device ? computeDeviceName(device) : undefined,
           area: area ? computeAreaName(area) : undefined,
           lastChanged: stateObj.last_changed,
+          attributes: attributesShown
+            ? this._attributesText(stateObj)
+            : undefined,
         };
       })
   );
+
+  private _attributesText(stateObj: HassEntityState): string {
+    let text = this._attributeTexts.get(stateObj);
+
+    if (text === undefined) {
+      text = attributesText(stateObj);
+      this._attributeTexts.set(stateObj, text);
+    }
+
+    return text;
+  }
 
   // Readings like numbers and timestamps would bury the shared states, and the
   // search finds them. One raw state reads differently by domain, like on as
@@ -391,9 +552,21 @@ class HaPanelDevState extends LitElement {
     const localize = this._i18n.localize;
     const rows = this._rows();
     const filterCount = countActiveFilters(Object.values(this._filters));
+    const openEntityId = this._openEntityId;
+    const sidebarBeside = !!openEntityId && !this.narrow;
+
+    // The table's width with the pane and the sidebar beside it
+    const width = this._width.value;
+    const tableWidth =
+      sidebarBeside && width
+        ? ((width - FILTER_PANE_WIDTH) * (100 - this._sidebarWidth)) / 100
+        : Infinity;
+    const paneShown =
+      this._showFilters &&
+      (this.narrow || tableWidth >= MIN_TABLE_WIDTH || this._filtersUnfolded);
 
     const filterChip =
-      !this._showFilters || this.narrow
+      !paneShown || this.narrow
         ? html`<ha-filter-pane-chip
             .label=${localize("ui.components.subpage-data-table.filters")}
             .path=${mdiFilterVariant}
@@ -406,23 +579,10 @@ class HaPanelDevState extends LitElement {
     const searchBar = html`<ha-input-search
       appearance="outlined"
       .placeholder=${localize("ui.panel.config.tools.tabs.states.search")}
-      .value=${this._search}
+      .value=${this._searchInput}
       @input=${this._searchChanged}
       @blur=${this._flushUrl}
     ></ha-input-search>`;
-
-    const setStateChip = html`<ha-assist-chip
-      class=${this.narrow ? "icon-chip" : ""}
-      .label=${
-        this.narrow
-          ? ""
-          : localize("ui.panel.config.tools.tabs.states.set_state")
-      }
-      .title=${localize("ui.panel.config.tools.tabs.states.set_state")}
-      @click=${this._openSetStateFromToolbar}
-    >
-      <ha-svg-icon slot="icon" .path=${mdiPencil}></ha-svg-icon>
-    </ha-assist-chip>`;
 
     const settingsChip = html`<ha-assist-chip
       class="icon-chip"
@@ -434,17 +594,54 @@ class HaPanelDevState extends LitElement {
 
     const filters = this._renderFilters();
 
+    const table = html`
+      ${
+        this.narrow
+          ? html`<div class="search-toolbar">${searchBar}</div>`
+          : html`<div class="table-header">
+              ${filterChip}${searchBar}${this._renderSortMenu()}${settingsChip}
+            </div>`
+      }
+      <tools-state-list
+        .rows=${rows}
+        .narrow=${this.narrow}
+        .hiddenColumns=${this._hiddenColumns}
+        .columnOrder=${this._columnOrder}
+        .sortColumn=${this._sort.column}
+        .sortDirection=${this._sort.direction}
+        @tools-state-open=${this._openFromRow}
+        @tools-state-columns-changed=${this._columnsChanged}
+        @sorting-changed=${this._sortingChanged}
+      >
+        ${
+          this.narrow
+            ? html`<div slot="narrow-toolbar" class="narrow-toolbar">
+                ${filterChip}
+                <span class="spacer"></span>
+                ${this._renderSortMenu()}${settingsChip}
+              </div>`
+            : nothing
+        }
+      </tools-state-list>
+    `;
+
+    const sidebar = openEntityId
+      ? html`<tools-state-sidebar
+          .entityId=${openEntityId}
+          .view=${this._sidebarView}
+          @tools-state-sidebar-close=${this._closeSidebar}
+          @tools-state-sidebar-view-changed=${this._sidebarViewChanged}
+        ></tools-state-sidebar>`
+      : nothing;
+
     return html`
       <div class="main">
         ${
-          this._showFilters
+          paneShown
             ? html`<ha-filter-pane
                 .narrow=${this.narrow}
                 .count=${filterCount}
-                .resultCount=${
-                  // The table's search narrows the rows further, uncounted here
-                  this._search.trim() ? undefined : rows.length
-                }
+                .resultCount=${rows.length}
                 @close-filter-pane=${this._closeFilters}
                 @clear-filter=${this._clearFilters}
               >
@@ -454,49 +651,40 @@ class HaPanelDevState extends LitElement {
         }
         <div class="content-column">
           ${
-            this.narrow
-              ? html`<div class="search-toolbar">${searchBar}</div>`
-              : html`<div class="table-header">
-                  ${filterChip}${searchBar}${this._renderSortMenu()}${this._renderViewMenu()}${settingsChip}${setStateChip}
-                </div>`
+            sidebarBeside
+              ? html`<ha-split-panel
+                  .position=${100 - this._sidebarWidth}
+                  @wa-reposition=${this._sidebarResized}
+                >
+                  <div slot="start" class="table-pane">${table}</div>
+                  <div slot="end" class="sidebar-pane">${sidebar}</div>
+                </ha-split-panel>`
+              : table
           }
-          <tools-state-list
-            .rows=${rows}
-            .search=${this._search}
-            .display=${this._display}
-            .narrow=${this.narrow}
-            .hiddenColumns=${this._hiddenColumns}
-            .columnOrder=${this._columnOrder}
-            .sortColumn=${this._sort.column}
-            .sortDirection=${this._sort.direction}
-            @tools-state-open=${this._openDetailsFromRow}
-            @tools-state-set-state=${this._openSetStateFromRow}
-            @tools-state-columns-changed=${this._columnsChanged}
-            @sorting-changed=${this._sortingChanged}
-          >
-            ${
-              this.narrow
-                ? html`<div slot="narrow-toolbar" class="narrow-toolbar">
-                    ${filterChip}
-                    <span class="spacer"></span>
-                    ${this._renderSortMenu()}${this._renderViewMenu()}${settingsChip}${setStateChip}
-                  </div>`
-                : nothing
-            }
-          </tools-state-list>
         </div>
       </div>
+      ${
+        openEntityId && this.narrow
+          ? html`<ha-snap-bottom-sheet
+              dismissable
+              .label=${localize("ui.panel.config.tools.tabs.states.title")}
+              @bottom-sheet-closed=${this._closeSidebar}
+            >
+              ${sidebar}
+            </ha-snap-bottom-sheet>`
+          : nothing
+      }
     `;
   }
 
-  // Kept in the DOM while the pane is closed, so the floor, area and device
-  // filters still look up their entities
+  // Kept in the DOM while the pane is closed, so the filters keep their values
   private _renderFilters() {
     const localize = this._i18n.localize;
 
     return html`
       <ha-filter-floor-areas
         type="entity"
+        no-lookup
         .value=${this._filters["ha-filter-floor-areas"]}
         .narrow=${this.narrow}
         .expanded=${this._expandedFilter === "ha-filter-floor-areas"}
@@ -505,6 +693,8 @@ class HaPanelDevState extends LitElement {
       ></ha-filter-floor-areas>
       <ha-filter-devices
         type="entity"
+        no-lookup
+        allow-patterns
         .value=${this._filters["ha-filter-devices"]}
         .narrow=${this.narrow}
         .expanded=${this._expandedFilter === "ha-filter-devices"}
@@ -512,6 +702,7 @@ class HaPanelDevState extends LitElement {
         @expanded-changed=${this._filterExpanded}
       ></ha-filter-devices>
       <ha-filter-entities
+        allow-patterns
         .value=${this._filters["ha-filter-entities"]}
         .narrow=${this.narrow}
         .expanded=${this._expandedFilter === "ha-filter-entities"}
@@ -519,6 +710,7 @@ class HaPanelDevState extends LitElement {
         @expanded-changed=${this._filterExpanded}
       ></ha-filter-entities>
       <ha-filter-device-classes
+        allow-patterns
         .label=${localize("ui.panel.config.entities.picker.headers.device_class")}
         .value=${this._filters["ha-filter-device-classes"]}
         .narrow=${this.narrow}
@@ -527,6 +719,7 @@ class HaPanelDevState extends LitElement {
         @expanded-changed=${this._filterExpanded}
       ></ha-filter-device-classes>
       <ha-filter-domains
+        allow-patterns
         .value=${this._filters["ha-filter-domains"]}
         .narrow=${this.narrow}
         .expanded=${this._expandedFilter === "ha-filter-domains"}
@@ -534,6 +727,7 @@ class HaPanelDevState extends LitElement {
         @expanded-changed=${this._filterExpanded}
       ></ha-filter-domains>
       <ha-filter-integrations
+        allow-patterns
         .value=${this._filters["ha-filter-integrations"]}
         .narrow=${this.narrow}
         .expanded=${this._expandedFilter === "ha-filter-integrations"}
@@ -541,6 +735,7 @@ class HaPanelDevState extends LitElement {
         @expanded-changed=${this._filterExpanded}
       ></ha-filter-integrations>
       <ha-filter-labels
+        allow-patterns
         .value=${this._filters["ha-filter-labels"]}
         .narrow=${this.narrow}
         .expanded=${this._expandedFilter === "ha-filter-labels"}
@@ -548,6 +743,7 @@ class HaPanelDevState extends LitElement {
         @expanded-changed=${this._filterExpanded}
       ></ha-filter-labels>
       <ha-filter-states
+        allow-patterns
         .label=${localize("ui.panel.config.tools.tabs.states.state")}
         .value=${this._filters["ha-filter-states"]}
         .states=${this._stateOptions(this._states, this._formatters)}
@@ -557,37 +753,13 @@ class HaPanelDevState extends LitElement {
         @expanded-changed=${this._filterExpanded}
       ></ha-filter-states>
       <tools-state-filter-attribute
-        .value=${this._filters[ATTRIBUTE_FILTER]}
+        .value=${this._filters["tools-state-filter-attribute"]}
         .narrow=${this.narrow}
-        .expanded=${this._expandedFilter === ATTRIBUTE_FILTER}
+        .expanded=${this._expandedFilter === "tools-state-filter-attribute"}
         @data-table-filter-changed=${this._filterChanged}
         @expanded-changed=${this._filterExpanded}
       ></tools-state-filter-attribute>
     `;
-  }
-
-  private _renderViewMenu() {
-    const localize = this._i18n.localize;
-
-    return html`<ha-dropdown @wa-select=${this._viewMenuSelected}>
-      <ha-assist-chip
-        slot="trigger"
-        .label=${localize(`ui.panel.config.tools.tabs.states.show_${this._display}`)}
-        .title=${localize("ui.panel.config.tools.tabs.states.view")}
-      >
-        <ha-svg-icon slot="icon" .path=${mdiEyeOutline}></ha-svg-icon>
-        <ha-svg-icon slot="trailing-icon" .path=${mdiMenuDown}></ha-svg-icon>
-      </ha-assist-chip>
-      ${DISPLAYS.map(
-        (display) =>
-          html`<ha-dropdown-item
-            .value=${display}
-            .selected=${this._display === display}
-          >
-            ${localize(`ui.panel.config.tools.tabs.states.show_${display}`)}
-          </ha-dropdown-item>`
-      )}
-    </ha-dropdown>`;
   }
 
   private _renderSortMenu() {
@@ -638,21 +810,18 @@ class HaPanelDevState extends LitElement {
   }
 
   private _searchChanged(ev: HASSDomTargetEvent<HaInputSearch>) {
-    this._search = ev.target.value ?? "";
-    this._storedSearch = this._search;
-    this._writeUrl(true);
+    this._searchInput = ev.target.value ?? "";
+    this._applySearch(this._searchInput);
   }
 
   private _flushUrl() {
     this._queryParams.flush();
   }
 
-  private _viewMenuSelected(ev: HaDropdownSelectEvent) {
-    const display = DISPLAYS.find((item) => item === ev.detail.item.value);
-
-    if (display) {
-      this._display = display;
-    }
+  private _setSort(sort: ToolsStateSort) {
+    this._sort = sort;
+    this._storedSort = sort;
+    this._writeUrl();
   }
 
   private _sortBySelected(ev: HaDropdownSelectEvent) {
@@ -661,17 +830,17 @@ class HaPanelDevState extends LitElement {
 
     const column = String(ev.detail.item.value);
 
-    this._sort = {
+    this._setSort({
       column,
       direction:
         this._sort.column === column && this._sort.direction === "asc"
           ? "desc"
           : "asc",
-    };
+    });
   }
 
   private _sortingChanged(ev: HASSDomEvent<SortingChangedEvent>) {
-    this._sort = { column: ev.detail.column, direction: ev.detail.direction };
+    this._setSort({ column: ev.detail.column, direction: ev.detail.direction });
   }
 
   private _openSettings() {
@@ -685,27 +854,75 @@ class HaPanelDevState extends LitElement {
     this._hiddenColumns = ev.detail.hiddenColumns;
   }
 
-  private _openDetailsFromRow(ev: HASSDomEvent<{ entityId: string }>) {
-    showToolsStateEntityDialog(this, { entityId: ev.detail.entityId });
+  private async _openFromRow(ev: HASSDomEvent<{ entityId: string }>) {
+    const entityId = ev.detail.entityId;
+
+    if (entityId === this._openEntityId) {
+      return;
+    }
+
+    // Unsaved Set state changes are asked about before another entity opens
+    if (this._sidebar && !(await this._sidebar.confirmLeave())) {
+      return;
+    }
+
+    this._setOpen(entityId);
   }
 
-  private _openSetStateFromRow(ev: HASSDomEvent<{ entityId: string }>) {
-    showToolsStateEntityDialog(this, {
-      entityId: ev.detail.entityId,
-      view: "set-state",
-    });
+  private _closeSidebar() {
+    this._setOpen(undefined);
   }
 
-  private _openSetStateFromToolbar() {
-    showToolsStateEntityDialog(this, { view: "set-state" });
+  private _setOpen(entityId: string | undefined) {
+    this._openEntityId = entityId;
+    this._storedOpen = entityId ?? "";
+
+    if (!entityId) {
+      this._filtersUnfolded = false;
+    }
+
+    this._writeUrl();
   }
 
+  private _sidebarViewChanged(
+    ev: HASSDomEvent<HASSDomEvents["tools-state-sidebar-view-changed"]>
+  ) {
+    this._sidebarView = ev.detail.view;
+    this._storedSidebarView = ev.detail.view;
+    this._writeUrl();
+  }
+
+  private _sidebarResized(ev: HASSDomTargetEvent<HaSplitPanel>) {
+    const width = 100 - ev.target.position;
+
+    if (Math.round(width) === Math.round(this._sidebarWidth)) {
+      return;
+    }
+
+    this._sidebarWidth = width;
+    this._storedSidebarWidth = width;
+    this._writeUrl(true);
+  }
+
+  private _setShowFilters(show: boolean) {
+    this._showFilters = show;
+    this._storedShowFilters = show;
+    this._writeUrl();
+  }
+
+  // The chip also shows while the pane is folded away for the sidebar, and
+  // then brings it back
   private _toggleFilters() {
-    this._showFilters = !this._showFilters;
+    this._filtersUnfolded = true;
+
+    if (!this._showFilters) {
+      this._setShowFilters(true);
+    }
   }
 
   private _closeFilters() {
-    this._showFilters = false;
+    this._filtersUnfolded = false;
+    this._setShowFilters(false);
   }
 
   private _filterChanged(
@@ -715,16 +932,16 @@ class HaPanelDevState extends LitElement {
     const type = ev.target.localName;
     const filters = { ...this._filters, [type]: ev.detail.value };
 
-    // A filter also sends back the value it was given once it has found its
-    // items, which isn't the user's choice
-    if (filtersQueryString(filters) !== filtersQueryString(this._filters)) {
-      // Only this filter, so a link's other filters aren't stored as picked
+    // A filter also sends back the value it was given, which isn't the user's
+    // choice, so only a real change is stored
+    if (
+      JSON.stringify(filters[type] ?? null) !==
+      JSON.stringify(this._filters[type] ?? null)
+    ) {
       this._storedFilters = { ...this._storedFilters, [type]: ev.detail.value };
+      this._filters = filters;
+      this._writeUrl();
     }
-
-    this._filters = filters;
-    this._filteredItems = { ...this._filteredItems, [type]: ev.detail.items };
-    this._writeUrl();
   }
 
   private _filterExpanded(
@@ -739,7 +956,6 @@ class HaPanelDevState extends LitElement {
 
   private _clearFilters() {
     this._filters = {};
-    this._filteredItems = {};
     this._storedFilters = {};
     this._writeUrl();
   }
@@ -753,7 +969,7 @@ class HaPanelDevState extends LitElement {
           flex-direction: column;
           height: 100%;
           user-select: initial;
-          --ha-filter-pane-width: 340px;
+          --ha-filter-pane-width: ${FILTER_PANE_WIDTH}px;
         }
 
         .main {
@@ -769,6 +985,23 @@ class HaPanelDevState extends LitElement {
           min-width: 0;
         }
 
+        ha-split-panel {
+          flex: 1;
+          min-height: 0;
+          --ha-split-panel-min: 25%;
+          --ha-split-panel-max: 85%;
+          --ha-split-panel-divider-hit-area: var(--ha-space-4);
+        }
+
+        .table-pane,
+        .sidebar-pane {
+          display: flex;
+          flex-direction: column;
+          min-width: 0;
+          min-height: 0;
+          height: 100%;
+        }
+
         .table-header {
           display: flex;
           align-items: center;
@@ -778,7 +1011,7 @@ class HaPanelDevState extends LitElement {
           padding-inline: calc(
               var(--ha-space-4) + var(--safe-area-inset-left, 0px)
             )
-            calc(var(--ha-space-4) + var(--safe-area-inset-right, 0px));
+            var(--ha-space-4);
           box-sizing: border-box;
           border-bottom: 1px solid var(--divider-color);
           overflow-x: auto;
@@ -840,6 +1073,10 @@ class HaPanelDevState extends LitElement {
         tools-state-list {
           flex: 1;
           min-height: 0;
+        }
+
+        ha-snap-bottom-sheet {
+          --ha-bottom-sheet-surface-background: var(--card-background-color);
         }
       `,
     ];
