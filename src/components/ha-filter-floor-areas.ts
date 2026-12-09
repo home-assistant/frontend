@@ -80,6 +80,9 @@ export class HaFilterFloorAreas extends LitElement {
   @property({ type: Boolean, attribute: "include-disabled-entities" })
   public includeDisabledEntities = false;
 
+  /** The page matches the items itself, so no lookup is made for them */
+  @property({ type: Boolean, attribute: "no-lookup" }) public noLookup = false;
+
   @property({ type: Boolean }) public narrow = false;
 
   @property({ type: Boolean, reflect: true }) public expanded = false;
@@ -216,6 +219,14 @@ export class HaFilterFloorAreas extends LitElement {
       this.value = {};
       fireEvent(this, "data-table-filter-changed", {
         value: {},
+        items: undefined,
+      });
+      return;
+    }
+
+    if (this.noLookup) {
+      fireEvent(this, "data-table-filter-changed", {
+        value: this.value,
         items: undefined,
       });
       return;
