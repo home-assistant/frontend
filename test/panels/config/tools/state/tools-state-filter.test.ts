@@ -140,6 +140,10 @@ describe("filterStates", () => {
     expect(ids({ "ha-filter-floor-areas": { no_area: true } })).toEqual([
       "sensor.temperature",
     ]);
+    // Typed text matches area names, as the original tool's area box did
+    expect(ids({ "ha-filter-floor-areas": { patterns: ["LIVING*"] } })).toEqual(
+      ["light.lamp"]
+    );
   });
 
   it("matches devices and the entities without one", () => {

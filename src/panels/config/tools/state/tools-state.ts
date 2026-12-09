@@ -744,6 +744,7 @@ class HaPanelDevState extends LitElement {
       <ha-filter-floor-areas
         type="entity"
         no-lookup
+        allow-patterns
         .value=${this._filters["ha-filter-floor-areas"]}
         .narrow=${this.narrow}
         .expanded=${this._expandedFilter === "ha-filter-floor-areas"}
