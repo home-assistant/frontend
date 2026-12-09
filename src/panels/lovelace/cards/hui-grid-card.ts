@@ -27,7 +27,6 @@ class HuiGridCard extends HuiStackCard<GridCardConfig> {
 
     if (this.square) {
       const rowHeight = SQUARE_ROW_HEIGHTS_BY_COLUMNS[this.columns] || 1;
-      // A row that is only partly filled is as tall as a full one
       const rows = Math.max(Math.ceil(this._cards.length / this.columns), 1);
       return rows * rowHeight + (this._config.title ? 1 : 0);
     }
