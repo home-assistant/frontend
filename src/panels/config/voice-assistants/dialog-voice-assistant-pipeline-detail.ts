@@ -214,6 +214,7 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
             .hass=${this.hass}
             .data=${this._data}
             keys="conversation_engine,conversation_language,prefer_local_intents"
+            .agentHandlesAudio=${agentHandlesAudio}
             @value-changed=${this._valueChanged}
           ></assist-pipeline-detail-conversation>
           ${

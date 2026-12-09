@@ -13,13 +13,17 @@ export class AssistPipelineDetailConversation extends LitElement {
 
   @property({ attribute: false }) public data?: Partial<AssistPipeline>;
 
+  @property({ type: Boolean, attribute: "agent-handles-audio" })
+  public agentHandlesAudio = false;
+
   @state() private _supportedLanguages?: "*" | string[];
 
   private _schema = memoizeOne(
     (
       engine?: string,
       language?: string,
-      supportedLanguages?: "*" | string[]
+      supportedLanguages?: "*" | string[],
+      agentHandlesAudio?: boolean
     ) => {
       const fields: any = [
         {
@@ -49,7 +53,8 @@ export class AssistPipelineDetailConversation extends LitElement {
         });
       }
 
-      if (engine !== "conversation.home_assistant") {
+      // Core skips local intents when the agent handles audio
+      if (engine !== "conversation.home_assistant" && !agentHandlesAudio) {
         fields.push({
           name: "prefer_local_intents",
           default: true,
@@ -96,7 +101,8 @@ export class AssistPipelineDetailConversation extends LitElement {
           .schema=${this._schema(
             this.data?.conversation_engine,
             this.data?.language,
-            this._supportedLanguages
+            this._supportedLanguages,
+            this.agentHandlesAudio
           )}
           .data=${this.data}
           .hass=${this.hass}
