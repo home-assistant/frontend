@@ -1,0 +1,336 @@
+import type { ContextType } from "@lit/context";
+import type { TemplateResult } from "lit";
+import { css, html, LitElement, nothing } from "lit";
+import { customElement, property, query, state } from "lit/decorators";
+import { ifDefined } from "lit/directives/if-defined";
+import { repeat } from "lit/directives/repeat";
+import memoizeOne from "memoize-one";
+import { arrayWith, arrayWithout } from "../common/array/array-with";
+import { FILTER_SEARCH_MIN_OPTIONS } from "../common/controllers/filter-panel-controller";
+import { consume } from "../common/decorators/consume";
+import { fireEvent } from "../common/dom/fire_event";
+import { internationalizationContext } from "../data/context";
+import type { ListFilterValue } from "../data/data_table_filters";
+import { NO_VALUE_ID } from "../data/data_table_filters";
+import type { HaInputSearch } from "./input/ha-input-search";
+import "./input/ha-input-search";
+import "./item/ha-list-item-option";
+import "./list/ha-list-selectable";
+import "./list/ha-list-selectable-virtualized";
+import type { HaListVirtualizedItem } from "./list/ha-list-virtualized";
+
+export interface FilterListItem {
+  value: string;
+  label: string;
+  /** A second line under the label, matched by the search too */
+  secondary?: string;
+  /** More words the search matches, not shown */
+  keywords?: string[];
+  /** Rendered as it is, so it sets `slot="start"` itself */
+  icon?: TemplateResult;
+  /** Replaces the label in the headline, so it sets `slot="headline"` itself */
+  headline?: TemplateResult;
+  /** Replaces the secondary line, so it sets `slot="supporting-text"` itself */
+  supporting?: TemplateResult;
+}
+
+interface FilterListRow extends HaListVirtualizedItem {
+  kind: "item" | "none" | "match" | "pattern";
+  item?: FilterListItem;
+  /** The text of a match or pattern row */
+  text?: string;
+}
+
+const PATTERN_ID_PREFIX = "\u0000pattern:";
+
+declare global {
+  interface HASSDomEvents {
+    "filter-list-value-changed": { value: ListFilterValue };
+  }
+}
+
+@customElement("ha-filter-list")
+export class HaFilterList extends LitElement {
+  @consume({ context: internationalizationContext, subscribe: true })
+  @state()
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @property({ attribute: false }) public items: FilterListItem[] = [];
+
+  @property({ attribute: false }) public value?: ListFilterValue;
+
+  /** Adds an option for the items without any value, labelled with this */
+  @property({ attribute: "none-label" }) public noneLabel?: string;
+
+  @property({ type: Boolean }) public virtualized = false;
+
+  /** Lets the search text be picked as a pattern, where `*` matches anything */
+  @property({ type: Boolean, attribute: "allow-patterns" })
+  public allowPatterns = false;
+
+  /** The accessible name of the list */
+  @property() public label?: string;
+
+  @state() private _search = "";
+
+  @query("ha-list-selectable, ha-list-selectable-virtualized")
+  private _list?: HTMLElement;
+
+  protected updated(changedProps: Map<PropertyKey, unknown>) {
+    super.updated(changedProps);
+
+    // The rows don't change with the value, so render the selection again
+    if (changedProps.has("value") && this.virtualized) {
+      (
+        this._list as
+          (HTMLElement & { requestRowsUpdate?: () => void }) | undefined
+      )?.requestRowsUpdate?.();
+    }
+  }
+
+  protected render() {
+    const rows = this._currentRows();
+    return html`
+      ${
+        this._search || this.items.length > FILTER_SEARCH_MIN_OPTIONS
+          ? html`<ha-input-search
+              appearance="outlined"
+              .value=${this._search}
+              @input=${this._handleSearchChange}
+              @keydown=${this._handleSearchKeydown}
+            ></ha-input-search>`
+          : nothing
+      }
+      ${
+        this.allowPatterns
+          ? html`<p class="helper">
+              ${this._i18n.localize(
+                "ui.components.subpage-data-table.pattern_helper"
+              )}
+            </p>`
+          : nothing
+      }
+      ${
+        this.virtualized
+          ? html`<ha-list-selectable-virtualized
+              multi
+              aria-label=${ifDefined(this.label)}
+              .rows=${rows}
+              .rowRenderer=${this._renderRow}
+              @ha-list-item-selected=${this._handleToggled}
+              @ha-list-item-deselected=${this._handleToggled}
+            ></ha-list-selectable-virtualized>`
+          : html`<ha-list-selectable
+              multi
+              aria-label=${ifDefined(this.label)}
+              @ha-list-item-selected=${this._handleToggled}
+              @ha-list-item-deselected=${this._handleToggled}
+            >
+              ${repeat(
+                rows,
+                (row) => row.id,
+                (row) => this._renderOption(row, false)
+              )}
+            </ha-list-selectable>`
+      }
+    `;
+  }
+
+  private _renderRow = (row?: FilterListRow) =>
+    row ? this._renderOption(row, true) : nothing;
+
+  private _renderOption(row: FilterListRow, fill: boolean) {
+    return html`<ha-list-item-option
+      style=${ifDefined(fill ? "width: 100%;" : undefined)}
+      appearance="checkbox"
+      selection-position="end"
+      .value=${row.id}
+      .selected=${this._isSelected(row)}
+    >
+      ${this._renderContent(row)}
+    </ha-list-item-option>`;
+  }
+
+  private _renderContent(row: FilterListRow) {
+    if (row.kind === "none") {
+      return html`<span slot="headline">${this.noneLabel}</span>`;
+    }
+    if (row.kind === "match") {
+      return html`<span slot="headline"
+        >${this._i18n.localize(
+          "ui.components.subpage-data-table.match_pattern",
+          { pattern: row.text }
+        )}</span
+      >`;
+    }
+    if (row.kind === "pattern") {
+      return html`<span slot="headline">${row.text}</span>`;
+    }
+    const item = row.item!;
+    return html`${item.icon ?? nothing}
+    ${item.headline ?? html`<span slot="headline">${item.label}</span>`}
+    ${
+      item.supporting ??
+      (item.secondary
+        ? html`<span slot="supporting-text">${item.secondary}</span>`
+        : nothing)
+    }`;
+  }
+
+  private _isSelected(row: FilterListRow): boolean {
+    switch (row.kind) {
+      case "none":
+        return this.value?.none ?? false;
+      case "pattern":
+        return true;
+      case "match":
+        return false;
+      default:
+        return this.value?.ids?.includes(row.id) ?? false;
+    }
+  }
+
+  private _currentRows(): FilterListRow[] {
+    return this._rows(
+      this.items,
+      this._search,
+      this.noneLabel,
+      this.allowPatterns,
+      this.value?.patterns
+    );
+  }
+
+  private _rows = memoizeOne(
+    (
+      items: FilterListItem[],
+      search: string,
+      noneLabel: string | undefined,
+      allowPatterns: boolean,
+      patterns: string[] | undefined
+    ): FilterListRow[] => {
+      const filter = search.toLowerCase();
+      const rows: FilterListRow[] = [];
+
+      if (allowPatterns) {
+        const text = search.trim();
+        if (text && !patterns?.includes(text)) {
+          rows.push({
+            id: `${PATTERN_ID_PREFIX}match`,
+            interactive: true,
+            kind: "match",
+            text,
+          });
+        }
+        for (const pattern of patterns ?? []) {
+          rows.push({
+            id: `${PATTERN_ID_PREFIX}${pattern}`,
+            interactive: true,
+            kind: "pattern",
+            text: pattern,
+          });
+        }
+      }
+
+      if (noneLabel && noneLabel.toLowerCase().includes(filter)) {
+        rows.push({ id: NO_VALUE_ID, interactive: true, kind: "none" });
+      }
+
+      for (const item of items) {
+        if (
+          !filter ||
+          [item.value, item.label, item.secondary, ...(item.keywords ?? [])]
+            .join(" ")
+            .toLowerCase()
+            .includes(filter)
+        ) {
+          rows.push({
+            id: item.value,
+            interactive: true,
+            kind: "item",
+            item,
+          });
+        }
+      }
+      return rows;
+    }
+  );
+
+  private _handleToggled(ev: CustomEvent<number>) {
+    const row = this._currentRows()[ev.detail];
+    if (!row) {
+      return;
+    }
+    const selected = ev.type === "ha-list-item-selected";
+    const value = this.value ?? {};
+
+    let next: ListFilterValue;
+    if (row.kind === "none") {
+      next = { ...value, none: selected };
+    } else if (row.kind === "match") {
+      if (!selected) {
+        return;
+      }
+      next = { ...value, patterns: arrayWith(value.patterns, row.text!) };
+      this._search = "";
+    } else if (row.kind === "pattern") {
+      next = { ...value, patterns: arrayWithout(value.patterns, row.text!) };
+    } else {
+      next = {
+        ...value,
+        ids: selected
+          ? arrayWith(value.ids, row.id)
+          : arrayWithout(value.ids, row.id),
+      };
+    }
+    fireEvent(this, "filter-list-value-changed", { value: next });
+  }
+
+  private _handleSearchChange(ev: InputEvent) {
+    this._search = (ev.target as HaInputSearch).value ?? "";
+  }
+
+  private _handleSearchKeydown(ev: KeyboardEvent) {
+    if (ev.key === "ArrowDown" && this._list) {
+      ev.preventDefault();
+      this._list.focus();
+    }
+  }
+
+  static styles = css`
+    :host {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+    }
+    ha-input-search {
+      display: block;
+      padding: var(--ha-space-1) var(--ha-space-2) 0;
+    }
+    .helper {
+      margin: 0;
+      padding: var(--ha-space-1) var(--ha-space-4) 0;
+      color: var(--secondary-text-color);
+      font-size: var(--ha-font-size-s);
+    }
+    ha-list-selectable-virtualized {
+      flex: 1;
+      min-height: 0;
+    }
+    ha-list-selectable {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+    }
+    ha-list-selectable::part(base) {
+      flex: 1;
+      min-height: 0;
+    }
+  `;
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "ha-filter-list": HaFilterList;
+  }
+}
