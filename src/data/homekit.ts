@@ -310,15 +310,16 @@ export const fetchHomeKitEntityOptions = (hass: HomeKitApi, entityId: string) =>
     entity_id: entityId,
   });
 
+/** Saves only the options given, so other changes saved meanwhile stay; null removes one */
 export const updateHomeKitEntityOptions = (
   hass: HomeKitApi,
   entityId: string,
-  config: Record<string, unknown>
+  changes: Record<string, unknown>
 ) =>
   hass.callWS<undefined>({
     type: "homekit/entity_config/update",
     entity_id: entityId,
-    config,
+    changes,
   });
 
 export const fetchHomeKitTriggerDevices = (hass: HomeKitApi) =>

@@ -132,12 +132,15 @@ export class HaAppleHomeOptionRows extends LitElement {
     const rows: [string, boolean, boolean][] = [
       ["copy_video", this._value("video_codec") === "copy", false],
       ["support_audio", Boolean(this._value("support_audio")), false],
-      [
+    ];
+    // Not offered for a camera on a bridge, which cannot record
+    if (this.options!.fields.some((field) => field.name === "camera_mode")) {
+      rows.push([
         "secure_video",
         this._value("camera_mode") === "secure_video",
         !hasMotion,
-      ],
-    ];
+      ]);
+    }
     return rows.map(
       ([name, checked, disabled]) => html`
         <ha-list-item-switch
@@ -234,14 +237,12 @@ export class HaAppleHomeOptionRows extends LitElement {
   }
 
   private async _saveValues(changes: Record<string, unknown>) {
-    const values = { ...this.options!.values };
-    Object.entries(changes).forEach(([name, value]) => {
-      if (value === undefined || value === null || value === "") {
-        delete values[name];
-      } else {
-        values[name] = value;
-      }
-    });
+    const values = Object.fromEntries(
+      Object.entries(changes).map(([name, value]) => [
+        name,
+        value === undefined || value === "" ? null : value,
+      ])
+    );
     this._error = undefined;
     let saved = true;
     try {
