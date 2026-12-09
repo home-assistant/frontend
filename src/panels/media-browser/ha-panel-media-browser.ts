@@ -86,8 +86,6 @@ class PanelMediaBrowser extends LitElement {
 
   @state() private _loadingCollection = false;
 
-  private _collectionRequestPending = false;
-
   private _collectionUpdates?: Promise<UnsubscribeFunc>;
 
   @state() private _collectionCreationAvailable?: boolean;
@@ -210,7 +208,7 @@ class PanelMediaBrowser extends LitElement {
                     slot="start"
                     .path=${mdiFolderEdit}
                   ></ha-svg-icon>
-                  ${this.hass.localize("ui.components.media-browser.file_management.manage")}
+                  ${this.hass.localize("ui.panel.media-browser.collection.edit")}
                 </ha-button>
               `
             : nothing
@@ -329,13 +327,10 @@ class PanelMediaBrowser extends LitElement {
 
   private async _manageCollection() {
     const entryId = this._collectionEntryId;
-    if (!entryId || this._collectionRequestPending) {
+    if (!entryId || this._loadingCollection) {
       return;
     }
-    this._collectionRequestPending = true;
-    const loadingTimeout = window.setTimeout(() => {
-      this._loadingCollection = true;
-    }, 500);
+    this._loadingCollection = true;
     try {
       // A successful options flow can return before the entry reloads.
       this._collectionUpdates ??= this._subscribeCollectionReloads().catch(
@@ -360,8 +355,6 @@ class PanelMediaBrowser extends LitElement {
         });
       }
     } finally {
-      window.clearTimeout(loadingTimeout);
-      this._collectionRequestPending = false;
       this._loadingCollection = false;
     }
   }
@@ -387,32 +380,23 @@ class PanelMediaBrowser extends LitElement {
       return;
     }
     try {
-      await deleteConfigEntry(this.hass, entryId);
-      if (!this.isConnected) {
-        return;
-      }
       if (this._collectionEntryId === entryId) {
-        const collectionsUrl = createMediaPanelUrl(
-          this._entityId,
-          this._navigateIds.slice(0, -1)
+        await navigate(
+          createMediaPanelUrl(this._entityId, this._navigateIds.slice(0, -1)),
+          { replace: true }
         );
-        if (await navigate(collectionsUrl, { replace: true })) {
-          // The browser can reuse the cached parent when navigating up.
-          afterNextRender(() => {
-            if (
-              this.isConnected &&
-              this._navigateIds[this._navigateIds.length - 1]
-                ?.media_content_id === COLLECTIONS_MEDIA_SOURCE
-            ) {
-              this._refreshMedia();
-            }
-          });
-        }
-      } else if (
-        this._currentItem?.media_content_id === COLLECTIONS_MEDIA_SOURCE
-      ) {
-        this._refreshMedia();
       }
+      await deleteConfigEntry(this.hass, entryId);
+      // The browser can reuse the cached parent when navigating up.
+      afterNextRender(() => {
+        if (
+          this.isConnected &&
+          this._navigateIds[this._navigateIds.length - 1]?.media_content_id ===
+            COLLECTIONS_MEDIA_SOURCE
+        ) {
+          this._refreshMedia();
+        }
+      });
     } catch {
       if (this.isConnected) {
         showAlertDialog(this, {

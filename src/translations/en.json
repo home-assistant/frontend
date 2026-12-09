@@ -14791,6 +14791,7 @@
           "delete_confirm_title": "Delete collection?",
           "delete_confirm_text": "{name} will be permanently deleted. Its media files will stay in their original locations.",
           "delete_failed": "Failed to delete collection",
+          "edit": "Edit collection",
           "open_failed": "Failed to open collection settings"
         },
         "error": {
