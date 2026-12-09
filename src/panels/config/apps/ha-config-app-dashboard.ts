@@ -190,7 +190,7 @@ class HaConfigAppDashboard extends LitElement {
     slug: string,
     repositoryUrl: string
   ): Promise<void> {
-    const storeInfo = await fetchSupervisorStore(this.hass);
+    const storeInfo = await fetchSupervisorStore(this.hass.callWS);
     if (storeInfo.repositories.some((repo) => repo.source === repositoryUrl)) {
       // Repository is already installed, addon just doesn't exist
       return;

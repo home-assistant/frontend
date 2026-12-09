@@ -1,6 +1,6 @@
 import { ResizeController } from "@lit-labs/observers/resize-controller";
 import { mdiDotsVertical } from "@mdi/js";
-import type { HassConfig, HassEntity } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
@@ -83,7 +83,7 @@ export class HuiThermostatCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState;
 
   @state() @consumeLocalize() private _localize?: LocalizeFunc;
 

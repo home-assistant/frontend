@@ -263,24 +263,40 @@ const formatDateWeekdayShortDateMem = memoizeOne(
 );
 
 /**
- * Format a date as YYYY-MM-DD. Uses "en-CA" because it's the only
- * Intl locale that natively outputs ISO 8601 date format.
+ * Format a date as YYYY-MM-DD.
  * Locale/config are only used to resolve the time zone.
+ *
+ * The date is built from its parts, with Latin digits and the Gregorian
+ * calendar, instead of relying on the output of a locale. The polyfilled
+ * Intl.DateTimeFormat only has data for the user's language, so asking it for
+ * "en-CA" returns that language's date order and digits.
  */
 export const formatISODateOnly = (
   dateObj: Date,
   locale: FrontendLocaleData,
   config: HassConfig
 ) => {
-  const timeZone = resolveTimeZone(locale.time_zone, config.time_zone);
-  const formatter = new Intl.DateTimeFormat("en-CA", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    timeZone,
-  });
-  return formatter.format(dateObj);
+  const formatter = formatISODateOnlyMem(
+    resolveTimeZone(locale.time_zone, config.time_zone)
+  );
+  const parts: Partial<Record<Intl.DateTimeFormatPartTypes, string>> = {};
+  for (const part of formatter.formatToParts(dateObj)) {
+    parts[part.type] = part.value;
+  }
+  return `${parts.year}-${parts.month}-${parts.day}`;
 };
+
+const formatISODateOnlyMem = memoizeOne(
+  (timeZone: string) =>
+    new Intl.DateTimeFormat("en-CA", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      numberingSystem: "latn",
+      calendar: "gregory",
+      timeZone,
+    })
+);
 
 // 2026-08-10/2026-08-15
 export const formatCallyDateRange = (

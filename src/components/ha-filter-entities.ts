@@ -1,5 +1,5 @@
 import type { ContextType } from "@lit/context";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { mdiFilterVariantRemove } from "@mdi/js";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
@@ -8,6 +8,7 @@ import { createRef, ref } from "lit/directives/ref";
 import memoizeOne from "memoize-one";
 import { consume } from "../common/decorators/consume";
 import {
+  FILTER_SEARCH_MIN_OPTIONS,
   FilterPanelController,
   filterPanelStyles,
 } from "../common/controllers/filter-panel-controller";
@@ -34,7 +35,7 @@ import type { HaListSelectableVirtualized } from "./list/ha-list-selectable-virt
 import type { HaListVirtualizedItem } from "./list/ha-list-virtualized";
 
 interface EntityItem extends HaListVirtualizedItem {
-  stateObj: HassEntity;
+  stateObj: HassEntityState;
   name: string;
 }
 
@@ -130,12 +131,16 @@ export class HaFilterEntities extends LitElement {
         this._panel.showContent
           ? html`
               <div class="content" ${ref(this._content)}>
-                <ha-input-search
-                  appearance="outlined"
-                  .value=${this._filter}
-                  @input=${this._handleSearchChange}
-                >
-                </ha-input-search>
+                ${
+                  this._filter ||
+                  Object.keys(this._states).length > FILTER_SEARCH_MIN_OPTIONS
+                    ? html`<ha-input-search
+                        appearance="outlined"
+                        .value=${this._filter}
+                        @input=${this._handleSearchChange}
+                      ></ha-input-search>`
+                    : nothing
+                }
                 <ha-list-selectable-virtualized
                   multi
                   aria-label=${this._i18n.localize("ui.panel.config.entities.caption")}

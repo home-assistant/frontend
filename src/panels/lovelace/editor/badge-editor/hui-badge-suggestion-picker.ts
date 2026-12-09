@@ -6,7 +6,7 @@ import { classMap } from "lit/directives/class-map";
 import { repeat } from "lit/directives/repeat";
 import memoizeOne from "memoize-one";
 import type { ContextType } from "@lit/context";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { consume } from "../../../../common/decorators/consume";
 import { consumeEntityState } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
@@ -57,7 +57,7 @@ export class HuiBadgeSuggestionPicker extends LitElement {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_entityId"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState;
 
   @state()
   @consume({ context: registriesContext, subscribe: true })

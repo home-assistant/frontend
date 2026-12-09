@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property } from "lit/decorators";
@@ -9,7 +9,7 @@ import { haStyle } from "../resources/styles";
 
 @customElement("state-card-humidifier")
 class StateCardHumidifier extends LitElement {
-  @property({ attribute: false }) public stateObj!: HassEntity;
+  @property({ attribute: false }) public stateObj!: HassEntityState;
 
   @property({ attribute: "in-dialog", type: Boolean }) public inDialog = false;
 

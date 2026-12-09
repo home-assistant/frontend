@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
@@ -35,7 +35,7 @@ export class HaColorTempSelector extends LitElement {
 
   @state()
   @consumeEntityStates({ entityIdPath: ["context", "filter_entity"] })
-  private _filterEntityStates?: Record<string, HassEntity>;
+  private _filterEntityStates?: Record<string, HassEntityState>;
 
   protected render() {
     const { min, max } = this._bounds();

@@ -1,7 +1,7 @@
 import type { RenderItemFunction } from "@lit-labs/virtualizer/virtualize";
 import type { ContextType } from "@lit/context";
 import { mdiDragHorizontalVariant, mdiPlus, mdiRestore } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
@@ -101,7 +101,7 @@ export class HaEntityNamePicker extends LitElement {
 
   @state()
   @consumeEntityState({ entityIdPath: ["entityId"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState;
 
   @state()
   @consume({ context: registriesContext, subscribe: true })
@@ -423,7 +423,7 @@ export class HaEntityNamePicker extends LitElement {
 
   private _defaultItems = memoizeOne(
     (
-      stateObj: HassEntity | undefined,
+      stateObj: HassEntityState | undefined,
       registries: ContextType<typeof registriesContext>
     ): EntityNameItem[] => {
       if (!stateObj) {
@@ -470,7 +470,7 @@ export class HaEntityNamePicker extends LitElement {
 
   private _validTypes = memoizeOne(
     (
-      stateObj: HassEntity | undefined,
+      stateObj: HassEntityState | undefined,
       registries: ContextType<typeof registriesContext>
     ) => {
       if (!stateObj) {
@@ -497,7 +497,7 @@ export class HaEntityNamePicker extends LitElement {
 
   private _getItems = memoizeOne(
     (
-      stateObj: HassEntity | undefined,
+      stateObj: HassEntityState | undefined,
       registries: ContextType<typeof registriesContext>,
       localize: LocalizeFunc,
       formatEntityName: HomeAssistantFormatters["formatEntityName"]
@@ -631,7 +631,6 @@ export class HaEntityNamePicker extends LitElement {
 
     label {
       display: block;
-      font-weight: var(--ha-font-weight-medium);
     }
 
     .content {

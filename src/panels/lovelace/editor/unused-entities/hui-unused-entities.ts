@@ -123,7 +123,7 @@ export class HuiUnusedEntities extends LitElement {
 
   private _saveConfig = async (config: LovelaceConfig): Promise<void> => {
     await this.lovelace.saveConfig(config);
-    showSaveSuccessToast(this, this.hass);
+    showSaveSuccessToast(this, this._localize);
   };
 
   private _addToLovelaceView(): void {

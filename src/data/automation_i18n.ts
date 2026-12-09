@@ -1,5 +1,6 @@
 import { TZDate } from "@date-fns/tz";
-import type { HassConfig, HassEntity } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
+import memoizeOne from "memoize-one";
 import { ensureArray } from "../common/array/ensure-array";
 import { createDurationData } from "../common/datetime/create_duration_data";
 import { durationDataToSeconds } from "../common/datetime/duration_to_seconds";
@@ -22,7 +23,12 @@ import {
   formatListWithOrs,
 } from "../common/string/format-list";
 import { hasTemplate } from "../common/string/has-template";
-import type { HomeAssistant } from "../types";
+import type {
+  HomeAssistant,
+  HomeAssistantConfig,
+  HomeAssistantFormatters,
+  HomeAssistantInternationalization,
+} from "../types";
 import type {
   Condition,
   ForDict,
@@ -136,8 +142,39 @@ const numericThresholdSuffix = (config: {
   return undefined;
 };
 
+export type DescribeHass = Pick<
+  HomeAssistant,
+  | "localize"
+  | "locale"
+  | "states"
+  | "entities"
+  | "config"
+  | "formatEntityName"
+  | "formatEntityState"
+  | "formatEntityAttributeValue"
+>;
+
+export const describeHassFromContexts = memoizeOne(
+  (
+    i18n: HomeAssistantInternationalization,
+    states: HomeAssistant["states"],
+    entities: HomeAssistant["entities"],
+    config: HomeAssistantConfig,
+    formatters: HomeAssistantFormatters
+  ): DescribeHass => ({
+    localize: i18n.localize,
+    locale: i18n.locale,
+    states,
+    entities,
+    config: config.config,
+    formatEntityName: formatters.formatEntityName,
+    formatEntityState: formatters.formatEntityState,
+    formatEntityAttributeValue: formatters.formatEntityAttributeValue,
+  })
+);
+
 const formatNumericLimitValue = (
-  hass: HomeAssistant,
+  hass: DescribeHass,
   value?: number | string
 ) => {
   if (typeof value !== "string" || !isValidEntityId(value)) {
@@ -156,7 +193,7 @@ export interface DescribeOptions {
 
 export const describeTrigger = (
   trigger: Trigger,
-  hass: HomeAssistant,
+  hass: DescribeHass,
   entityRegistry: EntityRegistryEntry[],
   options?: DescribeOptions
 ): string => {
@@ -184,7 +221,7 @@ export const describeTrigger = (
 
 const tryDescribeTrigger = (
   trigger: Trigger,
-  hass: HomeAssistant,
+  hass: DescribeHass,
   entityRegistry: EntityRegistryEntry[],
   options?: DescribeOptions
 ) => {
@@ -232,7 +269,7 @@ const tryDescribeTrigger = (
 
 const describeLegacyTrigger = (
   trigger: LegacyTrigger,
-  hass: HomeAssistant,
+  hass: DescribeHass,
   entityRegistry: EntityRegistryEntry[]
 ) => {
   // Event Trigger
@@ -267,7 +304,7 @@ const describeLegacyTrigger = (
   if (trigger.trigger === "numeric_state") {
     const stateObj = Array.isArray(trigger.entity_id)
       ? hass.states[trigger.entity_id[0]]
-      : (hass.states[trigger.entity_id] as HassEntity | undefined);
+      : (hass.states[trigger.entity_id] as HassEntityState | undefined);
 
     const attribute = trigger.attribute
       ? stateObj
@@ -303,7 +340,8 @@ const describeLegacyTrigger = (
   if (trigger.trigger === "state") {
     const entityArray: string[] = ensureArray(trigger.entity_id);
 
-    const stateObj = hass.states[entityArray?.[0]] as HassEntity | undefined;
+    const stateObj = hass.states[entityArray?.[0]] as
+      HassEntityState | undefined;
 
     let attribute = "";
     if (trigger.attribute) {
@@ -493,7 +531,13 @@ const describeLegacyTrigger = (
 
   // Time Pattern Trigger
   if (trigger.trigger === "time_pattern") {
-    if (!trigger.seconds && !trigger.minutes && !trigger.hours) {
+    // 0 is a value, e.g. `minutes: 0` in YAML for every hour on the hour
+    const isUnset = (value?: number | string) => value == null || value === "";
+    if (
+      isUnset(trigger.seconds) &&
+      isUnset(trigger.minutes) &&
+      isUnset(trigger.hours)
+    ) {
       return hass.localize(
         `${triggerTranslationBaseKey}.time_pattern.description.initial`
       );
@@ -820,7 +864,7 @@ const describeLegacyTrigger = (
       return localized;
     }
     const stateObj = hass.states[config.entity_id as string] as
-      HassEntity | undefined;
+      HassEntityState | undefined;
     return `${stateObj ? hass.formatEntityName(stateObj) : config.entity_id} ${
       config.type
     }`;
@@ -862,7 +906,7 @@ const describeLegacyTrigger = (
 };
 
 const formatSunOffset = (
-  hass: HomeAssistant,
+  hass: DescribeHass,
   offset?: number | string | ForDict
 ): string => {
   if (!offset) {
@@ -892,7 +936,7 @@ const formatSunOffset = (
 
 export const describeCondition = (
   condition: Condition,
-  hass: HomeAssistant,
+  hass: DescribeHass,
   entityRegistry: EntityRegistryEntry[],
   options?: DescribeOptions
 ): string => {
@@ -920,7 +964,7 @@ export const describeCondition = (
 
 const tryDescribeCondition = (
   condition: Condition,
-  hass: HomeAssistant,
+  hass: DescribeHass,
   entityRegistry: EntityRegistryEntry[],
   options?: DescribeOptions
 ) => {
@@ -983,7 +1027,7 @@ const tryDescribeCondition = (
 
 const describeLegacyCondition = (
   condition: LegacyCondition,
-  hass: HomeAssistant,
+  hass: DescribeHass,
   entityRegistry: EntityRegistryEntry[]
 ) => {
   if (condition.condition === "or") {
@@ -1045,7 +1089,7 @@ const describeLegacyCondition = (
       Array.isArray(condition.entity_id)
         ? condition.entity_id[0]
         : condition.entity_id
-    ] as HassEntity | undefined;
+    ] as HassEntityState | undefined;
 
     let attribute = "";
     if (condition.attribute) {
@@ -1117,7 +1161,7 @@ const describeLegacyCondition = (
     const entity_ids = condition.entity_id
       ? ensureArray(condition.entity_id)
       : [];
-    const stateObj = hass.states[entity_ids[0]] as HassEntity | undefined;
+    const stateObj = hass.states[entity_ids[0]] as HassEntityState | undefined;
 
     const attribute = condition.attribute
       ? stateObj
@@ -1303,7 +1347,7 @@ const describeLegacyCondition = (
       return localized;
     }
     const stateObj = hass.states[config.entity_id as string] as
-      HassEntity | undefined;
+      HassEntityState | undefined;
     return `${stateObj ? hass.formatEntityName(stateObj) : config.entity_id} ${
       config.type
     }`;

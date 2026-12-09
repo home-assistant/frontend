@@ -1,5 +1,5 @@
 import { mdiDevices, mdiTextureBox } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -54,7 +54,7 @@ class HaMoreInfoRelated extends LitElement {
 
   @property({ attribute: false }) public params?: RelatedViewParams;
 
-  @state() private _stateObj?: HassEntity;
+  @state() private _stateObj?: HassEntityState;
 
   @consume({ context: labelsContext, subscribe: true })
   @state()

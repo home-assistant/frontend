@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property } from "lit/decorators";
 import { batteryLevelIcon } from "../../common/entity/battery_icon";
@@ -6,9 +6,10 @@ import "../ha-icon";
 
 @customElement("ha-battery-icon")
 export class HaBatteryIcon extends LitElement {
-  @property({ attribute: false }) public batteryStateObj?: HassEntity;
+  @property({ attribute: false }) public batteryStateObj?: HassEntityState;
 
-  @property({ attribute: false }) public batteryChargingStateObj?: HassEntity;
+  @property({ attribute: false })
+  public batteryChargingStateObj?: HassEntityState;
 
   protected render() {
     if (!this.batteryStateObj) return nothing;

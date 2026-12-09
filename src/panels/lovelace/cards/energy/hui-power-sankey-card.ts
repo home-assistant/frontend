@@ -1,4 +1,4 @@
-import type { HassConfig, HassEntities } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
@@ -125,9 +125,9 @@ class HuiPowerSankeyCard
 
   @state()
   @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntities, HassEntities>({
+  @transform<HassEntityStates, HassEntityStates>({
     transformer: function (this: HuiPowerSankeyCard, states) {
-      const tracked: HassEntities = {};
+      const tracked: HassEntityStates = {};
       const prefs = this._data?.prefs;
       if (states && prefs) {
         [
@@ -158,7 +158,7 @@ class HuiPowerSankeyCard
     },
     watch: ["_data"],
   })
-  private _states: HassEntities = {};
+  private _states: HassEntityStates = {};
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
@@ -422,6 +422,7 @@ class HuiPowerSankeyCard
       minThreshold: minPowerThreshold,
       maxDevices: this._config.max_devices ?? DEFAULT_MAX_SANKEY_DEVICES,
       untrackedFloor: 1,
+      showUntracked: this._config.show_untracked !== false,
       ceilOtherValue: true,
       initialUntracked: homeNode.value,
       getId: (device) => device.stat_rate,
@@ -433,7 +434,6 @@ class HuiPowerSankeyCard
 
     const { group_by_area, group_by_floor } = this._config;
     const layout = buildSankeyLayout({
-      states: this._states,
       registries: this._registries,
       computedStyle,
       localize: this._i18n.localize,
@@ -444,6 +444,7 @@ class HuiPowerSankeyCard
       groupByArea: !!group_by_area,
       untrackedConsumption,
       untrackedFloor: 1,
+      showUntracked: this._config.show_untracked !== false,
     });
     nodes.push(...layout.nodes);
     links.push(...layout.links);

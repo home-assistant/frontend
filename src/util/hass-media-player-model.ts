@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { supportsFeature } from "../common/entity/supports-feature";
 import {
   cleanupMediaTitle,
@@ -7,13 +7,16 @@ import {
 import type { HomeAssistant } from "../types";
 
 export default class MediaPlayerEntity {
-  public stateObj: HassEntity;
+  public stateObj: HassEntityState;
 
   private _callService: HomeAssistant["callService"];
 
   private _attr: Record<string, any>;
 
-  constructor(callService: HomeAssistant["callService"], stateObj: HassEntity) {
+  constructor(
+    callService: HomeAssistant["callService"],
+    stateObj: HassEntityState
+  ) {
     this._callService = callService;
     this.stateObj = stateObj;
     this._attr = stateObj.attributes;

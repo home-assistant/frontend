@@ -1,5 +1,8 @@
+import type { ContextType } from "@lit/context";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property } from "lit/decorators";
+import { consume } from "../../common/decorators/consume";
+import { internationalizationContext } from "../../data/context";
 import type { UiConditionSelector } from "../../data/selector";
 import "../../panels/lovelace/editor/conditions/ha-card-conditions-editor";
 import type { VisibilityCondition } from "../../panels/lovelace/common/validate-condition";
@@ -18,10 +21,13 @@ export class HaUiConditionSelector extends LitElement {
 
   @property({ type: Boolean }) public disabled = false;
 
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n?: ContextType<typeof internationalizationContext>;
+
   protected firstUpdated() {
     // The editor's labels come from the dashboard translations, which only
     // load with a dashboard; this selector can show anywhere.
-    this.hass.loadFragmentTranslation("lovelace");
+    this._i18n?.loadFragmentTranslation("lovelace");
   }
 
   protected render() {

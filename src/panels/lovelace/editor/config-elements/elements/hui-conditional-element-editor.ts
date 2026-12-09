@@ -1,5 +1,6 @@
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import memoizeOne from "memoize-one";
 import {
   any,
   array,
@@ -9,11 +10,14 @@ import {
   optional,
   string,
 } from "superstruct";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import type { HASSDomEvent } from "../../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import type { HomeAssistant } from "../../../../../types";
 import "../../../../../components/ha-form/ha-form";
 import type { LovelacePictureElementEditor } from "../../../types";
+import { editorTranslations } from "../../editor-translations";
 import type {
   ConditionalElementConfig,
   LovelaceElementConfig,
@@ -26,7 +30,6 @@ import type {
   SubElementEditorConfig,
 } from "../../types";
 import "../../hui-sub-element-editor";
-import type { SchemaUnion } from "../../../../../components/ha-form/types";
 
 const conditionalElementConfigStruct = object({
   type: literal("conditional"),
@@ -44,6 +47,10 @@ export class HuiConditionalElementEditor
 {
   @property({ attribute: false }) public hass?: HomeAssistant;
 
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
+
   @state() private _config?: ConditionalElementConfig;
 
   @state() private _subElementEditorConfig?: SubElementEditorConfig;
@@ -52,6 +59,13 @@ export class HuiConditionalElementEditor
     assert(config, conditionalElementConfigStruct);
     this._config = config;
   }
+
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(
+      localize,
+      "ui.panel.lovelace.editor.elements.conditional"
+    )
+  );
 
   protected render() {
     if (!this.hass || !this._config) {
@@ -70,12 +84,16 @@ export class HuiConditionalElementEditor
       `;
     }
 
+    const translations = this._translations(this._localize);
+
     return html`
       <ha-form
         .hass=${this.hass}
         .data=${this._config}
         .schema=${SCHEMA}
-        .computeLabel=${this._computeLabelCallback}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._formChanged}
       ></ha-form>
       <ha-card-conditions-editor
@@ -166,13 +184,6 @@ export class HuiConditionalElementEditor
     ev?.stopPropagation();
     this._subElementEditorConfig = undefined;
   }
-
-  private _computeLabelCallback = (schema: SchemaUnion<typeof SCHEMA>) =>
-    this.hass!.localize(
-      `ui.panel.lovelace.editor.card.generic.${schema.name}`
-    ) ||
-    this.hass!.localize(`ui.panel.lovelace.editor.elements.${schema.name}`) ||
-    schema.name;
 }
 
 declare global {

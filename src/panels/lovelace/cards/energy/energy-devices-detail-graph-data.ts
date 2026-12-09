@@ -1,6 +1,6 @@
 import type { BarSeriesOption } from "echarts/charts";
 import type { CallbackDataParams } from "echarts/types/dist/shared";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { getGraphColorByIndex } from "../../../../common/color/colors";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import { computeYAxisFractionDigits } from "../../../../components/chart/y-axis-fraction-digits";
@@ -16,7 +16,7 @@ import {
   energySourcesByType,
   getSuggestedPeriod,
   getSummedData,
-  getWaterGasDevices,
+  getWaterGasHeatDevices,
 } from "../../../../data/energy";
 import type { Statistics } from "../../../../data/recorder";
 import {
@@ -44,7 +44,7 @@ export interface EnergyDevicesDetailGraphDataParams {
   resource?: DeviceConsumptionResource;
   localize: LocalizeFunc;
   locale: FrontendLocaleData;
-  states: HassEntities;
+  states: HassEntityStates;
   formatEntityName: HomeAssistantFormatters["formatEntityName"];
   darkMode: boolean;
   energyData: EnergyData;
@@ -403,8 +403,13 @@ export function generateEnergyDevicesDetailGraphData(
   const isElectricity = resource === "electricity";
   const devices = isElectricity
     ? energyData.prefs.device_consumption
-    : getWaterGasDevices(energyData.prefs, resource);
-  const unit = isElectricity ? UNIT : energyData.gasUnit;
+    : getWaterGasHeatDevices(energyData.prefs, resource);
+  const unit =
+    resource === "water"
+      ? energyData.waterUnit
+      : resource === "gas"
+        ? energyData.gasUnit
+        : UNIT;
 
   const ctx: ProcessContext = {
     localize,

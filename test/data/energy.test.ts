@@ -13,6 +13,7 @@ import {
 } from "../../src/data/translation";
 import {
   calculateGridNetCost,
+  backfillPowerStatsFromHourly,
   computeConsumptionSingle,
   computeEnergyLabel,
   computeEnergyDeviceLabels,
@@ -30,6 +31,8 @@ import {
   EMPTY_PREFERENCES,
   CompareMode,
   computeConsumptionData,
+  getReferencedStatisticIdsPower,
+  energySourcesByType,
 } from "../../src/data/energy";
 import type {
   EnergyData,
@@ -42,7 +45,7 @@ import type {
 import type { DeviceRegistryEntry } from "../../src/data/device/device_registry";
 import type { EntityRegistryDisplayEntry } from "../../src/data/entity/entity_registry";
 import { StatisticMeanType } from "../../src/data/recorder";
-import type { StatisticsMetaData } from "../../src/data/recorder";
+import type { Statistics, StatisticsMetaData } from "../../src/data/recorder";
 import { createMockEntityState, createMockHass } from "../fixtures/hass";
 
 const checkConsumptionResult = (
@@ -2417,6 +2420,7 @@ describe("getEnergyDataCollection gas energy unit", () => {
   });
 
   const sharedSources: Record<string, EnergySource> = {
+    heat: { type: "heat", stat_energy_from: "integration:gas" },
     grid: {
       type: "grid",
       stat_energy_from: "integration:gas",
@@ -3044,6 +3048,169 @@ describe("getReferencedStatisticIds fixed costs", () => {
   });
 });
 
+describe("heat statistics", () => {
+  it("does not request unused heat power statistics alongside displayed rates", () => {
+    const prefs: EnergyPreferences = {
+      ...EMPTY_PREFERENCES,
+      energy_sources: [
+        {
+          type: "heat",
+          stat_energy_from: "sensor.heat",
+          stat_rate: "sensor.heat_power",
+        },
+        {
+          type: "gas",
+          stat_energy_from: "sensor.gas",
+          stat_rate: "sensor.gas_flow",
+          stat_cost: null,
+          entity_energy_price: null,
+          number_energy_price: null,
+        },
+        {
+          type: "water",
+          stat_energy_from: "sensor.water",
+          stat_rate: "sensor.water_flow",
+          stat_cost: null,
+          entity_energy_price: null,
+          number_energy_price: null,
+        },
+        {
+          type: "solar",
+          stat_energy_from: "sensor.solar",
+          stat_rate: "sensor.solar_power",
+          config_entry_solar_forecast: null,
+        },
+      ],
+    };
+
+    assert.deepEqual(getReferencedStatisticIdsPower(prefs), [
+      "sensor.gas_flow",
+      "sensor.water_flow",
+      "sensor.solar_power",
+    ]);
+    assert.deepEqual(
+      getReferencedStatisticIdsPower({
+        ...prefs,
+        energy_sources: [prefs.energy_sources[0]],
+      }),
+      []
+    );
+  });
+
+  it("requests consumption and configured or generated costs for heat", () => {
+    const prefs: EnergyPreferences = {
+      ...EMPTY_PREFERENCES,
+      energy_sources: [
+        {
+          type: "heat",
+          stat_energy_from: "sensor.heat",
+          number_energy_price: 0.5,
+        },
+        {
+          type: "heat",
+          stat_energy_from: "district:heat",
+          stat_cost: "district:cost",
+        },
+        {
+          type: "solar",
+          stat_energy_from: "sensor.solar",
+          config_entry_solar_forecast: null,
+        },
+      ],
+    };
+    const ids = getReferencedStatisticIds(
+      prefs,
+      {
+        cost_sensors: { "sensor.heat": "sensor.heat_cost" },
+        fixed_cost_sensors: {},
+        solar_forecast_domains: [],
+      },
+      ["heat"]
+    );
+    assert.deepEqual(ids, [
+      "sensor.heat",
+      "sensor.heat_cost",
+      "district:heat",
+      "district:cost",
+    ]);
+    assert.lengthOf(energySourcesByType(prefs).heat!, 2);
+  });
+
+  it("fetches heat in kWh for both periods with cost metadata", async () => {
+    const hass = createMockHass();
+    const requests: Record<string, unknown>[] = [];
+    const metadataIds: string[] = [];
+    const callWS = vi.fn(async (msg: Record<string, unknown>) => {
+      if (msg.type === "energy/info") {
+        return {
+          cost_sensors: { "sensor.heat": "sensor.heat_cost" },
+          fixed_cost_sensors: {},
+          solar_forecast_domains: [],
+        };
+      }
+      if (msg.type === "recorder/get_statistics_metadata") {
+        metadataIds.push(...(msg.statistic_ids as string[]));
+        return (msg.statistic_ids as string[]).map((id) => ({
+          statistic_id: id,
+          source: "test",
+          name: null,
+          statistics_unit_of_measurement: id === "sensor.heat" ? "GJ" : "EUR",
+          unit_class: id === "sensor.heat" ? "energy" : null,
+          mean_type: StatisticMeanType.NONE,
+          has_sum: true,
+        }));
+      }
+      if (msg.type === "recorder/statistics_during_period") {
+        requests.push(msg);
+        return {};
+      }
+      throw new Error(`unexpected ${msg.type}`);
+    });
+    Object.assign(hass, {
+      connection: {
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        connected: true,
+      },
+      callWS,
+    });
+    const collection = getEnergyDataCollection(hass.connection, {
+      callWS: hass.callWS,
+      entities: hass.entities,
+      states: hass.states,
+      locale: hass.locale,
+      config: hass.config,
+      panelUrl: hass.panelUrl,
+      key: "energy_heat_units",
+      prefs: {
+        ...EMPTY_PREFERENCES,
+        energy_sources: [
+          {
+            type: "heat",
+            stat_energy_from: "sensor.heat",
+            number_energy_price: 0.5,
+          },
+        ],
+      },
+    });
+    collection.setPeriod(
+      new Date(2026, 8, 18),
+      endOfDay(new Date(2026, 8, 18))
+    );
+    collection.setCompare(CompareMode.PREVIOUS);
+    await collection.refresh();
+    assert.includeMembers(metadataIds, ["sensor.heat", "sensor.heat_cost"]);
+    assert.lengthOf(requests, 2);
+    for (const request of requests) {
+      assert.deepInclude(request.units, { energy: "kWh" });
+      assert.includeMembers(request.statistic_ids as string[], [
+        "sensor.heat",
+        "sensor.heat_cost",
+      ]);
+    }
+  });
+});
+
 describe("calculateGridNetCost", () => {
   const grid = (
     overrides: Partial<GridSourceTypeEnergyPreference>
@@ -3113,5 +3280,102 @@ describe("calculateGridNetCost", () => {
         "sensor.import_cost": series(null),
       })
     );
+  });
+});
+
+describe("backfillPowerStatsFromHourly", () => {
+  const hourMs = 60 * 60 * 1000;
+  const fiveMinMs = 5 * 60 * 1000;
+  const baseStart = new Date("2026-06-20T00:00:00Z").getTime();
+
+  const fiveMinRange = (fromHour: number, hours: number, mean: number) =>
+    Array.from({ length: hours * 12 }, (_, idx) => {
+      const start = baseStart + fromHour * hourMs + idx * fiveMinMs;
+      return { start, end: start + fiveMinMs, mean };
+    });
+
+  const hourRange = (fromHour: number, hours: number, mean: number) =>
+    Array.from({ length: hours }, (_, idx) => {
+      const start = baseStart + (fromHour + idx) * hourMs;
+      return { start, end: start + hourMs, mean };
+    });
+
+  it("expands pre-gap and all-hourly power fallback into 5-minute buckets when another sensor has 5-minute data", () => {
+    const powerStats: Statistics = {
+      "sensor.grid_power": fiveMinRange(0, 3, 1.5),
+      "sensor.battery_power": fiveMinRange(2, 1, -0.5),
+      "sensor.solar_power": [],
+    };
+    const powerStatsHour = {
+      "sensor.grid_power": hourRange(0, 3, 1.5),
+      "sensor.battery_power": hourRange(0, 3, 2),
+      "sensor.solar_power": hourRange(0, 3, 3),
+    };
+
+    backfillPowerStatsFromHourly(
+      ["sensor.grid_power", "sensor.battery_power", "sensor.solar_power"],
+      powerStats,
+      powerStatsHour
+    );
+
+    // Battery back-fills hours 0..2 at 5-minute resolution before its 5-minute data starts
+    assert.lengthOf(powerStats["sensor.battery_power"], 36);
+    assert.equal(powerStats["sensor.battery_power"][0].start, baseStart);
+    assert.equal(
+      powerStats["sensor.battery_power"][0].end,
+      baseStart + fiveMinMs
+    );
+    assert.equal(powerStats["sensor.battery_power"][0].mean, 2);
+    assert.equal(
+      powerStats["sensor.battery_power"][23].end,
+      baseStart + 2 * hourMs
+    );
+    assert.equal(powerStats["sensor.battery_power"][24].mean, -0.5);
+
+    // Solar has no 5-minute data but aligns with the 5-minute grid timestamps
+    assert.lengthOf(powerStats["sensor.solar_power"], 36);
+    assert.deepEqual(
+      powerStats["sensor.solar_power"].map((p) => p.start),
+      powerStats["sensor.grid_power"].map((p) => p.start)
+    );
+  });
+
+  it("fills partial hours right up to a mid-hour first 5-minute bucket", () => {
+    const firstFiveMinStart = baseStart + 15 * fiveMinMs; // 01:15
+    const powerStats = {
+      "sensor.battery_power": [
+        {
+          start: firstFiveMinStart,
+          end: firstFiveMinStart + fiveMinMs,
+          mean: 1,
+        },
+      ],
+    };
+
+    backfillPowerStatsFromHourly(["sensor.battery_power"], powerStats, {
+      "sensor.battery_power": hourRange(0, 2, 4),
+    });
+
+    // 12 buckets for 00:00..01:00 + 3 buckets for 01:00..01:15 + 1 existing bucket
+    assert.lengthOf(powerStats["sensor.battery_power"], 16);
+    assert.equal(powerStats["sensor.battery_power"][14].end, firstFiveMinStart);
+  });
+
+  it("keeps hourly resolution when no power sensor has 5-minute data", () => {
+    const hourlyGrid = hourRange(0, 2, 1.2);
+    const hourlyBattery = hourRange(0, 2, 0.8);
+    const powerStats: Record<string, typeof hourlyGrid> = {};
+
+    backfillPowerStatsFromHourly(
+      ["sensor.grid_power", "sensor.battery_power"],
+      powerStats,
+      {
+        "sensor.grid_power": hourlyGrid,
+        "sensor.battery_power": hourlyBattery,
+      }
+    );
+
+    assert.deepEqual(powerStats["sensor.grid_power"], hourlyGrid);
+    assert.deepEqual(powerStats["sensor.battery_power"], hourlyBattery);
   });
 });

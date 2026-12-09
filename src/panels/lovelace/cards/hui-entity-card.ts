@@ -1,4 +1,4 @@
-import type { HassConfig, HassEntity } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -95,7 +95,7 @@ export class HuiEntityCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
@@ -119,7 +119,10 @@ export class HuiEntityCard extends LitElement implements LovelaceCard {
 
   private _footerElement?: HuiErrorCard | LovelaceHeaderFooter;
 
-  protected _getStateColor(stateObj: HassEntity, config: EntityCardConfig) {
+  protected _getStateColor(
+    stateObj: HassEntityState,
+    config: EntityCardConfig
+  ) {
     const domain = stateObj ? computeStateDomain(stateObj) : undefined;
     return (
       config &&
@@ -296,7 +299,7 @@ export class HuiEntityCard extends LitElement implements LovelaceCard {
   }
 
   protected _computeColor(
-    stateObj: HassEntity,
+    stateObj: HassEntityState,
     color?: string
   ): string | undefined {
     if (color && color !== "state") {

@@ -6,12 +6,9 @@ import { consumeLocalize } from "../../../../../common/decorators/consume-contex
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-form/ha-form";
-import type {
-  SchemaUnion,
-  HaFormSchema,
-} from "../../../../../components/ha-form/types";
-import type { HomeAssistant } from "../../../../../types";
+import type { HaFormSchema } from "../../../../../components/ha-form/types";
 import type { ScreenCondition } from "../../../common/validate-condition";
+import { editorTranslations } from "../../editor-translations";
 
 const BREAKPOINT_VALUES = [0, 768, 1024, 1280, Infinity];
 const BREAKPOINTS = ["mobile", "tablet", "desktop", "wide"] as const;
@@ -108,14 +105,12 @@ export class HaCardConditionScreen extends LitElement {
 
   protected static validateUIConfig(
     condition: ScreenCondition,
-    hass: HomeAssistant
+    localize: LocalizeFunc
   ) {
     const valid =
       !condition.media_query || mediaQueryReverseMap.has(condition.media_query);
     if (!valid) {
-      throw new Error(
-        hass.localize("ui.errors.config.media_query_not_supported")
-      );
+      throw new Error(localize("ui.errors.config.media_query_not_supported"));
     }
   }
 
@@ -150,6 +145,13 @@ export class HaCardConditionScreen extends LitElement {
       ] as const satisfies readonly HaFormSchema[]
   );
 
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(
+      localize,
+      "ui.panel.lovelace.editor.condition-editor.condition.screen"
+    )
+  );
+
   protected render() {
     const breakpoints = this.condition.media_query
       ? mediaQueryReverseMap.get(this.condition.media_query)
@@ -159,13 +161,17 @@ export class HaCardConditionScreen extends LitElement {
       breakpoints: breakpoints ?? [],
     };
 
+    const translations = this._translations(this._localize);
+
     return html`
       <ha-form
         .data=${data}
         .schema=${this._schema(this._localize)}
         .disabled=${this.disabled}
         @value-changed=${this._valueChanged}
-        .computeLabel=${this._computeLabelCallback}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
       ></ha-form>
     `;
   }
@@ -183,19 +189,6 @@ export class HaCardConditionScreen extends LitElement {
 
     fireEvent(this, "value-changed", { value: condition });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ): string => {
-    switch (schema.name) {
-      case "breakpoints":
-        return this._localize(
-          `ui.panel.lovelace.editor.condition-editor.condition.screen.${schema.name}`
-        );
-      default:
-        return "";
-    }
-  };
 }
 
 declare global {

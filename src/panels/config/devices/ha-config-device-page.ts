@@ -17,7 +17,7 @@ import {
   mdiTextureBox,
   mdiTools,
 } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -31,7 +31,7 @@ import { computeDomain } from "../../../common/entity/compute_domain";
 import { computeEntityEntryName } from "../../../common/entity/compute_entity_name_display";
 import { computeStateDomain } from "../../../common/entity/compute_state_domain";
 import { getDeviceArea } from "../../../common/entity/context/get_device_context";
-import { navigate } from "../../../common/navigate";
+import { goBack, navigate } from "../../../common/navigate";
 import { stringCompare } from "../../../common/string/compare";
 import { slugify } from "../../../common/string/slugify";
 import { computeRTL } from "../../../common/util/compute_rtl";
@@ -270,7 +270,7 @@ export class HaConfigDevicePage extends LitElement {
         )
   );
 
-  private _getEntitiesSorted = (entities: HassEntity[]) =>
+  private _getEntitiesSorted = (entities: HassEntityState[]) =>
     entities.sort((ent1, ent2) =>
       stringCompare(
         this.hass.formatEntityName(ent1) || `zzz${ent1.entity_id}`,
@@ -1213,7 +1213,9 @@ export class HaConfigDevicePage extends LitElement {
                   getWsErrorMessage(err) ??
                   this.hass.localize("ui.common.unknown_error"),
               });
+              return;
             }
+            goBack("/config/devices/dashboard");
           },
           classes: "warning",
           icon: mdiDelete,

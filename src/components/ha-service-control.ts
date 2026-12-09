@@ -1,3 +1,4 @@
+import type { ContextType } from "@lit/context";
 import { mdiHelpCircleOutline } from "@mdi/js";
 import type { HassService, HassServices } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
@@ -5,6 +6,8 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { ensureArray } from "../common/array/ensure-array";
+import { consume } from "../common/decorators/consume";
+import { transform } from "../common/decorators/transform";
 import {
   fireEvent,
   type HASSDomCurrentTargetEvent,
@@ -14,6 +17,14 @@ import { computeDomain } from "../common/entity/compute_domain";
 import { computeObjectId } from "../common/entity/compute_object_id";
 import { supportsFeature } from "../common/entity/supports-feature";
 import { hasTemplate } from "../common/string/has-template";
+import {
+  apiContext,
+  configContext,
+  internationalizationContext,
+  registriesContext,
+  servicesContext,
+  statesContext,
+} from "../data/context";
 import {
   fetchIntegrationManifest,
   type IntegrationManifest,
@@ -38,8 +49,13 @@ import {
   type ServiceField,
 } from "../data/service";
 import type { HassServiceTargetWithExclude } from "../data/target";
-import type { HomeAssistant, ValueChangedEvent } from "../types";
-import { documentationUrl } from "../util/documentation-url";
+import type {
+  HomeAssistant,
+  HomeAssistantConfig,
+  HomeAssistantRegistries,
+  ValueChangedEvent,
+} from "../types";
+import { documentationUrlForVersion } from "../util/documentation-url";
 import { getSelectorFallbackValue } from "./ha-form/get-selector-fallback-value";
 import type { HaFormDataContainer, HaFormVisible } from "./ha-form/types";
 import "./ha-checkbox";
@@ -140,14 +156,39 @@ export class HaServiceControl extends LitElement {
 
   @state() private _manifest?: IntegrationManifest;
 
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n?: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: servicesContext, subscribe: true })
+  private _services?: ContextType<typeof servicesContext>;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states?: ContextType<typeof statesContext>;
+
+  @state()
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries?: ContextType<typeof registriesContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, string | undefined>({
+    transformer: (value) => value?.config?.version,
+  })
+  private _haVersion?: string;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
   @query("ha-yaml-editor") private _yamlEditor?: HaYamlEditor;
 
   private _stickySelector: Record<string, Selector> = {};
 
-  protected willUpdate(changedProperties: PropertyValues<this>) {
-    if (!this.hasUpdated) {
-      this.hass.loadBackendTranslation("services");
-      this.hass.loadBackendTranslation("selector");
+  protected willUpdate(changedProperties: PropertyValues) {
+    if (changedProperties.has("_i18n") && !changedProperties.get("_i18n")) {
+      this._i18n?.loadBackendTranslation("services");
+      this._i18n?.loadBackendTranslation("selector");
     }
     if (!changedProperties.has("value")) {
       return;
@@ -161,7 +202,7 @@ export class HaServiceControl extends LitElement {
 
     const serviceData = this._getServiceInfo(
       this.value?.action,
-      this.hass.services
+      this._services
     );
 
     // Fetch the manifest if we have a service selected and the service domain changed.
@@ -213,7 +254,9 @@ export class HaServiceControl extends LitElement {
 
     if (oldValue?.action !== this.value?.action) {
       let updatedDefaultValue = false;
-      const service = getService(this.hass.services, this._value?.action);
+      const service = this._services
+        ? getService(this._services, this._value?.action)
+        : undefined;
       if (this._value && service) {
         const loadDefaults = this.value && !("data" in this.value);
         if (!this._value.data) {
@@ -319,7 +362,9 @@ export class HaServiceControl extends LitElement {
   );
 
   private _applyFieldVisibility(data: Record<string, any>) {
-    const service = getService(this.hass.services, this._value?.action);
+    const service = this._services
+      ? getService(this._services, this._value?.action)
+      : undefined;
     if (!service) {
       return data;
     }
@@ -335,7 +380,12 @@ export class HaServiceControl extends LitElement {
     return result.data;
   }
 
-  private _getTargetedEntities = memoizeOne((target, value) => {
+  private _getTargetedEntities = memoizeOne((target, value, registries) => {
+    const states = this._states;
+    if (!registries || !states) {
+      return null;
+    }
+    const { entities, devices, areas }: HomeAssistantRegistries = registries;
     const targetSelector = target ? { target } : { target: {} };
     if (
       hasTemplate(value?.target) ||
@@ -348,7 +398,7 @@ export class HaServiceControl extends LitElement {
       return null;
     }
     const isPrimaryEntity = (entityId: string) => {
-      const entity = this.hass.entities[entityId];
+      const entity = entities[entityId];
       return !entity?.entity_category && !entity?.hidden;
     };
     const targetEntities =
@@ -371,11 +421,11 @@ export class HaServiceControl extends LitElement {
     if (targetLabels) {
       targetLabels.forEach((labelId) => {
         const expanded = expandLabelTarget(
-          this.hass,
+          states,
           labelId,
-          this.hass.areas,
-          this.hass.devices,
-          this.hass.entities,
+          areas,
+          devices,
+          entities,
           targetSelector
         );
         targetDevices.push(...expanded.devices);
@@ -387,9 +437,11 @@ export class HaServiceControl extends LitElement {
     if (targetFloors) {
       targetFloors.forEach((floorId) => {
         const expanded = expandFloorTarget(
-          this.hass,
+          states,
           floorId,
-          this.hass.areas,
+          areas,
+          devices,
+          entities,
           targetSelector
         );
         targetAreas.push(...expanded.areas);
@@ -398,10 +450,10 @@ export class HaServiceControl extends LitElement {
     if (targetAreas.length) {
       targetAreas.forEach((areaId) => {
         const expanded = expandAreaTarget(
-          this.hass,
+          states,
           areaId,
-          this.hass.devices,
-          this.hass.entities,
+          devices,
+          entities,
           targetSelector
         );
         const primaryEntities = expanded.entities.filter(isPrimaryEntity);
@@ -412,9 +464,10 @@ export class HaServiceControl extends LitElement {
     if (targetDevices.length) {
       targetDevices.forEach((deviceId) => {
         const expanded = expandDeviceTarget(
-          this.hass,
+          states,
           deviceId,
-          this.hass.entities,
+          devices,
+          entities,
           targetSelector
         );
         const primaryEntities = expanded.entities.filter(isPrimaryEntity);
@@ -424,13 +477,7 @@ export class HaServiceControl extends LitElement {
     const exclude = value?.target?.exclude;
     if (exclude) {
       const excluded = new Set(
-        resolveEntityIDs(
-          this.hass,
-          exclude,
-          this.hass.entities,
-          this.hass.devices,
-          this.hass.areas
-        )
+        resolveEntityIDs(states, exclude, entities, devices, areas)
       );
       return targetEntities.filter((entityId) => !excluded.has(entityId));
     }
@@ -449,7 +496,11 @@ export class HaServiceControl extends LitElement {
     ) {
       return null;
     }
-    return this._getTargetedEntities(serviceData.target, this._value);
+    return this._getTargetedEntities(
+      serviceData.target,
+      this._value,
+      this._registries
+    );
   }
 
   private _filterField(
@@ -464,7 +515,7 @@ export class HaServiceControl extends LitElement {
     }
     if (
       targetEntities.some((entityId) => {
-        const entityState = this.hass.states[entityId];
+        const entityState = this._states?.[entityId];
         if (!entityState) {
           return false;
         }
@@ -514,7 +565,7 @@ export class HaServiceControl extends LitElement {
   protected render() {
     const serviceData = this._getServiceInfo(
       this._value?.action,
-      this.hass.services
+      this._services
     );
 
     const shouldRenderServiceDataYaml =
@@ -547,20 +598,23 @@ export class HaServiceControl extends LitElement {
 
     const descriptionPlaceholders =
       domain && serviceName
-        ? this.hass.services[domain]?.[serviceName]?.description_placeholders
+        ? this._services?.[domain]?.[serviceName]?.description_placeholders
         : undefined;
 
     const description =
       (serviceName &&
-        this.hass.localize(
+        this._i18n?.localize(
           `component.${domain}.services.${serviceName}.description`,
           descriptionPlaceholders
         )) ||
       serviceData?.description;
 
     const documentationLink =
-      this._manifest?.is_built_in && this._value?.action
-        ? documentationUrl(this.hass, `/actions/${this._value.action}`)
+      this._manifest?.is_built_in && this._value?.action && this._haVersion
+        ? documentationUrlForVersion(
+            this._haVersion,
+            `/actions/${this._value.action}`
+          )
         : this._manifest?.documentation;
 
     const targetSelector =
@@ -591,15 +645,17 @@ export class HaServiceControl extends LitElement {
                 documentationLink
                   ? html` <a
                       href=${documentationLink}
-                      title=${this.hass.localize(
-                        "ui.components.service-control.integration_doc"
-                      )}
+                      title=${
+                        this._i18n?.localize(
+                          "ui.components.service-control.integration_doc"
+                        ) ?? ""
+                      }
                       target="_blank"
                       rel="noreferrer"
                     >
                       <ha-icon-button
                         .path=${mdiHelpCircleOutline}
-                        .label=${this.hass.localize(
+                        .label=${this._i18n?.localize(
                           "ui.components.service-control.integration_doc"
                         )}
                         class="help-icon"
@@ -626,7 +682,7 @@ export class HaServiceControl extends LitElement {
               .disabled=${this.disabled}
               .value=${this._value?.data?.entity_id}
               .label=${
-                this.hass.localize(
+                this._i18n?.localize(
                   `component.${domain}.services.${serviceName}.fields.entity_id.description`,
                   descriptionPlaceholders
                 ) || entityId.description
@@ -639,7 +695,7 @@ export class HaServiceControl extends LitElement {
     ${
       shouldRenderServiceDataYaml
         ? html`<ha-yaml-editor
-            .label=${this.hass.localize(
+            .label=${this._i18n?.localize(
               "ui.components.service-control.action_data"
             )}
             .name=${"data"}
@@ -673,7 +729,7 @@ export class HaServiceControl extends LitElement {
                     fields.some((field) => this.dataErrors?.[field.key])
                   }
                   .header=${
-                    this.hass.localize(
+                    this._i18n?.localize(
                       `component.${domain}.services.${serviceName}.sections.${dataField.key}.name`,
                       descriptionPlaceholders
                     ) ||
@@ -716,10 +772,10 @@ export class HaServiceControl extends LitElement {
     domain: string | undefined,
     serviceName: string | undefined
   ) {
-    return this.hass!.localize(
+    return this._i18n?.localize(
       `component.${domain}.services.${serviceName}.sections.${dataField.key}.description`,
       domain && serviceName
-        ? this.hass.services[domain][serviceName].description_placeholders
+        ? this._services?.[domain]?.[serviceName]?.description_placeholders
         : undefined
     );
   }
@@ -769,10 +825,10 @@ export class HaServiceControl extends LitElement {
     const showOptional = showOptionalToggle(dataField);
     const descriptionPlaceholders =
       domain && serviceName
-        ? this.hass.services[domain][serviceName].description_placeholders
+        ? this._services?.[domain]?.[serviceName]?.description_placeholders
         : undefined;
     const fieldName =
-      this.hass.localize(
+      this._i18n?.localize(
         `component.${domain}.services.${serviceName}.fields.${dataField.key}.name`,
         descriptionPlaceholders
       ) ||
@@ -818,7 +874,7 @@ export class HaServiceControl extends LitElement {
               breaks
               allow-svg
               .content=${
-                this.hass.localize(
+                this._i18n?.localize(
                   `component.${domain}.services.${serviceName}.fields.${dataField.key}.description`,
                   descriptionPlaceholders
                 ) || dataField?.description
@@ -902,9 +958,11 @@ export class HaServiceControl extends LitElement {
     if (!this._value?.action) {
       return "";
     }
-    return this.hass.localize(
-      `component.${computeDomain(this._value.action)}.selector.${key}`,
-      values
+    return (
+      this._i18n?.localize(
+        `component.${computeDomain(this._value.action)}.selector.${key}`,
+        values
+      ) ?? ""
     );
   };
 
@@ -926,7 +984,7 @@ export class HaServiceControl extends LitElement {
       this._checkedKeys.add(key);
       const serviceData = this._getServiceInfo(
         this._value?.action,
-        this.hass.services
+        this._services
       );
       const field = serviceData?.flatFields.find(
         (_field) => _field.key === key
@@ -942,7 +1000,7 @@ export class HaServiceControl extends LitElement {
             ? Object.fromEntries(
                 entityIds.map((entityId) => [
                   entityId,
-                  this.hass.states[entityId],
+                  this._states?.[entityId],
                 ])
               )
             : undefined
@@ -982,7 +1040,7 @@ export class HaServiceControl extends LitElement {
     let target: HassServiceTargetWithExclude | undefined;
 
     if (newService) {
-      const serviceData = this._getServiceInfo(newService, this.hass.services);
+      const serviceData = this._getServiceInfo(newService, this._services);
       const currentTarget = this._value?.target;
       if (currentTarget && serviceData?.target) {
         const data = this._value!.data;
@@ -1120,7 +1178,7 @@ export class HaServiceControl extends LitElement {
   private async _fetchManifest(integration: string) {
     this._manifest = undefined;
     try {
-      this._manifest = await fetchIntegrationManifest(this.hass, integration);
+      this._manifest = await fetchIntegrationManifest(this._api, integration);
     } catch (_err: any) {
       // Ignore if loading manifest fails. Probably bad JSON in manifest
     }

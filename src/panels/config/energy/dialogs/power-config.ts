@@ -14,6 +14,8 @@ export type PowerType = "none" | "standard" | "inverted" | "two_sensors";
 
 export type BatteryMode = "total" | "directions";
 
+type EnergyKey = "stat_energy_from" | "stat_energy_to";
+
 export const BATTERY_DIRECTIONS = [
   {
     key: "from_grid",
@@ -111,6 +113,52 @@ export function isPowerConfigValid(
       return !!powerConfig.stat_rate_from && !!powerConfig.stat_rate_to;
     default:
       return false;
+  }
+}
+
+/**
+ * Checks whether the power type or power sensors differ from the saved ones.
+ */
+export function isPowerChanged(
+  powerType: PowerType,
+  powerConfig: PowerConfig,
+  savedConfig?: PowerConfig,
+  savedStatRate?: string
+): boolean {
+  return (
+    powerType !== getPowerTypeFromConfig(savedConfig, savedStatRate) ||
+    !deepEqual(powerConfig, getInitialPowerConfig(savedConfig, savedStatRate))
+  );
+}
+
+/**
+ * Checks whether the energy statistics differ from the saved ones.
+ */
+export function isEnergyChanged(
+  source: Partial<Record<EnergyKey, string | null>>,
+  saved?: Partial<Record<EnergyKey, string | null>>
+): boolean {
+  return (["stat_energy_from", "stat_energy_to"] as const).some(
+    (key) => (source[key] || undefined) !== (saved?.[key] || undefined)
+  );
+}
+
+/**
+ * Returns a power sensor of the power config, if the power type has one.
+ */
+export function getPowerSensor(
+  powerType: PowerType,
+  powerConfig: PowerConfig
+): string | undefined {
+  switch (powerType) {
+    case "standard":
+      return powerConfig.stat_rate;
+    case "inverted":
+      return powerConfig.stat_rate_inverted;
+    case "two_sensors":
+      return powerConfig.stat_rate_from || powerConfig.stat_rate_to;
+    default:
+      return undefined;
   }
 }
 

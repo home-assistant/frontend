@@ -1,5 +1,8 @@
 import type { ContextType } from "@lit/context";
-import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
+import type {
+  HassEntityStates,
+  HassEntityState,
+} from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -53,7 +56,7 @@ export class HaEntityStatesPicker extends LitElement {
 
   @state()
   @consumeEntityStates({ entityIdPath: ["entityId"] })
-  private _stateObjs?: Record<string, HassEntity>;
+  private _stateObjs?: Record<string, HassEntityState>;
 
   @consume({ context: statesContext, subscribe: true })
   private _states?: ContextType<typeof statesContext>;
@@ -68,7 +71,7 @@ export class HaEntityStatesPicker extends LitElement {
 
   private _chipsSelector = memoizeOne(
     (
-      states: HassEntities | null | undefined,
+      states: HassEntityStates | null | undefined,
       formatters: HomeAssistantFormatters,
       language: string,
       entityId: string | string[] | undefined,

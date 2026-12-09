@@ -1,5 +1,5 @@
 import { endOfToday, startOfToday } from "date-fns";
-import type { HassConfig, HassEntities } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
@@ -41,10 +41,7 @@ import type {
   HomeAssistantUI,
 } from "../../../../types";
 import type { LovelaceCard } from "../../types";
-import type {
-  EnergyCardDevicesDetailGraphConfig,
-  GasDevicesDetailGraphCardConfig,
-} from "../types";
+import type { EnergyCardDevicesDetailGraphConfig } from "../types";
 import { getCommonOptions } from "./common/energy-chart-options";
 import { storage } from "../../../../common/decorators/storage";
 import type { HaECOption } from "../../../../resources/echarts/echarts";
@@ -121,7 +118,7 @@ export class HuiEnergyDevicesDetailGraphCard
   private _hassConfig!: HassConfig;
 
   @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntities;
+  private _states!: HassEntityStates;
 
   @consume({ context: formattersContext, subscribe: true })
   private _formatters!: HomeAssistantFormatters;
@@ -379,29 +376,8 @@ export class HuiEnergyDevicesDetailGraphCard
   `;
 }
 
-@customElement("hui-gas-devices-detail-graph-card")
-export class HuiGasDevicesDetailGraphCard extends HuiEnergyDevicesDetailGraphCard {
-  protected readonly resource = "gas";
-
-  // Separate from electricity: the untracked series share their ids
-  @state()
-  @storage({
-    key: "gas-devices-hidden-stats",
-    state: true,
-    subscribe: false,
-  })
-  protected _hiddenStats: string[] = [];
-
-  public static getStubConfig(): GasDevicesDetailGraphCardConfig {
-    return {
-      type: "gas-devices-detail-graph",
-    };
-  }
-}
-
 declare global {
   interface HTMLElementTagNameMap {
     "hui-energy-devices-detail-graph-card": HuiEnergyDevicesDetailGraphCard;
-    "hui-gas-devices-detail-graph-card": HuiGasDevicesDetailGraphCard;
   }
 }

@@ -26,7 +26,7 @@ export type HaDropdownSelectEvent<TValue = string, TData = undefined> = [
  * @extends {Dropdown}
  *
  * @summary
- * A stylable dropdown component supporting Home Assistant theming, variants, and appearances based on webawesome dropdown.
+ * A dropdown based on the webawesome dropdown, with Home Assistant theming.
  *
  */
 @customElement("ha-dropdown")

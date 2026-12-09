@@ -1,5 +1,5 @@
 import { mdiCheck } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -28,7 +28,9 @@ import type {
   LovelaceCardFeatureContext,
 } from "./types";
 
-const supportsLockOpenDoorCardFeatureFromState = (stateObj: HassEntity) => {
+const supportsLockOpenDoorCardFeatureFromState = (
+  stateObj: HassEntityState
+) => {
   const domain = computeDomain(stateObj.entity_id);
   return domain === "lock" && supportsFeature(stateObj, LockEntityFeature.OPEN);
 };

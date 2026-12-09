@@ -5,7 +5,7 @@ import {
   mdiPlus,
 } from "@mdi/js";
 import type { ContextType } from "@lit/context";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
@@ -54,9 +54,9 @@ export class HuiHeadingBadgesEditor extends LitElement {
 
   @state()
   @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntities, HassEntities>({
+  @transform<HassEntityStates, HassEntityStates>({
     transformer: function (this: HuiHeadingBadgesEditor, states) {
-      const picked: HassEntities = {};
+      const picked: HassEntityStates = {};
       for (const badge of this.badges ?? []) {
         const entityId = (badge as EntityHeadingBadgeConfig | undefined)
           ?.entity;
@@ -68,7 +68,7 @@ export class HuiHeadingBadgesEditor extends LitElement {
     },
     watch: ["badges"],
   })
-  private _stateObjs: HassEntities = {};
+  private _stateObjs: HassEntityStates = {};
 
   @state()
   @consume({ context: registriesContext, subscribe: true })

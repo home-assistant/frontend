@@ -1,6 +1,7 @@
+import type { ContextType } from "@lit/context";
 import type { HassServiceTarget } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import {
   array,
@@ -12,10 +13,14 @@ import {
   optional,
   string,
 } from "superstruct";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import "../../../../components/ha-form/ha-form";
-import type { SchemaUnion } from "../../../../components/ha-form/types";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import "../../../../components/ha-target-picker";
+import { registriesContext, statesContext } from "../../../../data/context";
 import type { HaEntityPickerEntityFilterFunc } from "../../../../data/entity/entity";
 import { filterLogbookCompatibleEntities } from "../../../../data/logbook";
 import { targetStruct } from "../../../../data/script";
@@ -24,6 +29,7 @@ import type { HomeAssistant } from "../../../../types";
 import { DEFAULT_HOURS_TO_SHOW } from "../../cards/hui-logbook-card";
 import type { LogbookCardConfig } from "../../cards/types";
 import type { LovelaceCardEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
 
 const NAME_DETAILS = ["auto", "none", "entity", "device", "area"] as const;
@@ -41,52 +47,56 @@ const cardConfigStruct = assign(
   })
 );
 
+const SCHEMA = [
+  { name: "title", selector: { text: {} } },
+  {
+    name: "",
+    type: "grid",
+    schema: [
+      { name: "theme", selector: { theme: {} } },
+      {
+        name: "hours_to_show",
+        default: DEFAULT_HOURS_TO_SHOW,
+        selector: { number: { mode: "box", min: 1 } },
+      },
+    ],
+  },
+  {
+    name: "name_detail",
+    required: true,
+    selector: {
+      select: {
+        mode: "dropdown",
+        translation_key: "name_detail",
+        options: [...NAME_DETAILS],
+      },
+    },
+  },
+  {
+    name: "state_filter",
+    context: { filter_entity: "context_entities" },
+    selector: { state: { multiple: true } },
+  },
+] as const satisfies readonly HaFormSchema[];
+
 @customElement("hui-logbook-card-editor")
 export class HuiLogbookCardEditor
   extends LitElement
   implements LovelaceCardEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries?: ContextType<typeof registriesContext>;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states?: ContextType<typeof statesContext>;
 
   @state() private _config?: LogbookCardConfig;
 
-  private _schema = memoizeOne(
-    (localize: HomeAssistant["localize"]) =>
-      [
-        { name: "title", selector: { text: {} } },
-        {
-          name: "",
-          type: "grid",
-          schema: [
-            { name: "theme", selector: { theme: {} } },
-            {
-              name: "hours_to_show",
-              default: DEFAULT_HOURS_TO_SHOW,
-              selector: { number: { mode: "box", min: 1 } },
-            },
-          ],
-        },
-        {
-          name: "name_detail",
-          required: true,
-          selector: {
-            select: {
-              mode: "dropdown",
-              options: NAME_DETAILS.map((value) => ({
-                value,
-                label: localize(
-                  `ui.panel.lovelace.editor.card.logbook.name_detail_options.${value}`
-                ),
-              })),
-            },
-          },
-        },
-        {
-          name: "state_filter",
-          context: { filter_entity: "context_entities" },
-          selector: { state: { multiple: true } },
-        },
-      ] as const
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(localize, "ui.panel.lovelace.editor.card.logbook")
   );
 
   public setConfig(config: LogbookCardConfig): void {
@@ -111,22 +121,25 @@ export class HuiLogbookCardEditor
   }
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
+    const translations = this._translations(this._localize);
+
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${this._data(
           this._config,
           this._targetPicker,
-          this.hass.entities,
-          this.hass.devices,
-          this.hass.areas
+          this._registries?.entities,
+          this._registries?.devices,
+          this._registries?.areas
         )}
-        .schema=${this._schema(this.hass.localize)}
-        .computeLabel=${this._computeLabelCallback}
+        .schema=${SCHEMA}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
 
@@ -142,19 +155,16 @@ export class HuiLogbookCardEditor
     (
       config: LogbookCardConfig,
       target: HassServiceTarget,
-      entities: HomeAssistant["entities"],
-      devices: HomeAssistant["devices"],
-      areas: HomeAssistant["areas"]
+      entities: HomeAssistant["entities"] | undefined,
+      devices: HomeAssistant["devices"] | undefined,
+      areas: HomeAssistant["areas"] | undefined
     ) => ({
       ...config,
       name_detail: config.name_detail ?? "auto",
-      context_entities: resolveEntityIDs(
-        this.hass!,
-        target,
-        entities,
-        devices,
-        areas
-      ),
+      context_entities:
+        this._states && entities && devices && areas
+          ? resolveEntityIDs(this._states, target, entities, devices, areas)
+          : [],
     })
   );
 
@@ -171,31 +181,6 @@ export class HuiLogbookCardEditor
     delete newConfig.context_entities;
     fireEvent(this, "config-changed", { config: newConfig });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    switch (schema.name) {
-      case "theme":
-        return `${this.hass!.localize(
-          "ui.panel.lovelace.editor.card.generic.theme"
-        )} (${this.hass!.localize(
-          "ui.panel.lovelace.editor.card.config.optional"
-        )})`;
-      case "state_filter":
-        return this.hass!.localize(
-          "ui.panel.lovelace.editor.card.logbook.state_filter"
-        );
-      case "name_detail":
-        return this.hass!.localize(
-          "ui.panel.lovelace.editor.card.logbook.name_detail"
-        );
-      default:
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.generic.${schema.name}`
-        );
-    }
-  };
 
   static styles = css`
     ha-target-picker {

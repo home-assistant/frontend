@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { DOMAINS_TOGGLE } from "../../../../common/const";
 import { computeDomain } from "../../../../common/entity/compute_domain";
 import { cameraUrlWithWidthHeight } from "../../../../data/camera";
@@ -48,7 +48,7 @@ export const getTileIconActionConfig = (
 
 export const getTileImageUrl = (
   hassUrl: HomeAssistantConnection["hassUrl"],
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   size = 80
 ): string | undefined => {
   const entityPicture =

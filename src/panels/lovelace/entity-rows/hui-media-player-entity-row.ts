@@ -13,7 +13,7 @@ import {
   mdiVolumeOff,
   mdiVolumePlus,
 } from "@mdi/js";
-import type { HassConfig, HassEntity } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
@@ -367,7 +367,7 @@ class HuiMediaPlayerEntityRow extends LitElement implements LovelaceRow {
     this._veryNarrow = (this.clientWidth || 0) < 225;
   }
 
-  private _computeControlButton(stateObj: HassEntity): ControlButton {
+  private _computeControlButton(stateObj: HassEntityState): ControlButton {
     return stateObj.state === "on"
       ? { icon: mdiPlayPause, action: "media_play_pause" }
       : stateObj.state !== "playing"

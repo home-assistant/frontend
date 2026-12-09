@@ -1,4 +1,3 @@
-import type { LitElement } from "lit";
 import { fireEvent } from "../../../common/dom/fire_event";
 
 export interface SingleConfigEntryWarningDialogParams {
@@ -6,7 +5,7 @@ export interface SingleConfigEntryWarningDialogParams {
 }
 
 export const showSingleConfigEntryWarning = (
-  element: LitElement,
+  element: HTMLElement,
   params: SingleConfigEntryWarningDialogParams
 ) =>
   fireEvent(element, "show-dialog", {

@@ -1,8 +1,10 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { describe, expect, it } from "vitest";
 import { showNumberSlider } from "../../src/data/number";
 
-const makeStateObj = (attributes: Record<string, unknown>): HassEntity => ({
+const makeStateObj = (
+  attributes: Record<string, unknown>
+): HassEntityState => ({
   entity_id: "number.test",
   state: "0",
   last_changed: "2024-01-01T00:00:00Z",

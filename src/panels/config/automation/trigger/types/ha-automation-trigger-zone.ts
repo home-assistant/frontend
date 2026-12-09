@@ -1,6 +1,8 @@
 import { css, html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import { ensureArray } from "../../../../../common/array/ensure-array";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import { computeStateDomain } from "../../../../../common/entity/compute_state_domain";
 import { hasLocation } from "../../../../../common/entity/has_location";
@@ -10,7 +12,7 @@ import "../../../../../components/radio/ha-radio-group";
 import type { HaRadioGroup } from "../../../../../components/radio/ha-radio-group";
 import "../../../../../components/radio/ha-radio-option";
 import type { ZoneTrigger } from "../../../../../data/automation";
-import type { HomeAssistant, ValueChangedEvent } from "../../../../../types";
+import type { ValueChangedEvent } from "../../../../../types";
 
 function zoneAndLocationFilter(stateObj) {
   return hasLocation(stateObj) && computeStateDomain(stateObj) !== "zone";
@@ -20,7 +22,7 @@ const includeDomains = ["zone"];
 
 @customElement("ha-automation-trigger-zone")
 export class HaZoneTrigger extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public trigger!: ZoneTrigger;
 
@@ -39,7 +41,7 @@ export class HaZoneTrigger extends LitElement {
     const { entity_id, zone, event } = this.trigger;
     return html`
       <ha-entities-picker
-        .label=${this.hass.localize(
+        .label=${this._localize(
           "ui.panel.config.automation.editor.triggers.type.zone.entity"
         )}
         .value=${entity_id ? ensureArray(entity_id) : []}
@@ -48,7 +50,7 @@ export class HaZoneTrigger extends LitElement {
         .entityFilter=${zoneAndLocationFilter}
       ></ha-entities-picker>
       <ha-entity-picker
-        .label=${this.hass.localize(
+        .label=${this._localize(
           "ui.panel.config.automation.editor.triggers.type.zone.zone"
         )}
         .value=${zone}
@@ -59,7 +61,7 @@ export class HaZoneTrigger extends LitElement {
 
       <ha-radio-group
         orientation="horizontal"
-        .label=${this.hass.localize(
+        .label=${this._localize(
           "ui.panel.config.automation.editor.triggers.type.zone.event"
         )}
         .value=${event}
@@ -68,12 +70,12 @@ export class HaZoneTrigger extends LitElement {
         name="event"
       >
         <ha-radio-option value="enter">
-          ${this.hass.localize(
+          ${this._localize(
             "ui.panel.config.automation.editor.triggers.type.zone.enter"
           )}
         </ha-radio-option>
         <ha-radio-option value="leave">
-          ${this.hass.localize(
+          ${this._localize(
             "ui.panel.config.automation.editor.triggers.type.zone.leave"
           )}
         </ha-radio-option>

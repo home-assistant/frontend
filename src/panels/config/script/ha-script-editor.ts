@@ -520,6 +520,7 @@ export class HaScriptEditor extends SubscribeMixin(
                       .defaultValue=${this._preprocessYaml()}
                       .readOnly=${this.readOnly}
                       disable-fullscreen
+                      require-mapping
                       @value-changed=${this._yamlChanged}
                       @editor-save=${this._handleSaveScript}
                     ></ha-yaml-editor>
@@ -587,7 +588,10 @@ export class HaScriptEditor extends SubscribeMixin(
       // order. The defaults only fill in what is missing.
       const missingDefaults =
         initData && "sequence" in initData ? {} : baseConfig;
-      this.config = { ...initData, ...missingDefaults } as ScriptConfig;
+      this.config = {
+        ...(initData ? normalizeScriptConfig(initData) : initData),
+        ...missingDefaults,
+      } as ScriptConfig;
       this._initDirtyTracking(
         { type: "deep", compareKeyOrder: true },
         {
@@ -738,7 +742,7 @@ export class HaScriptEditor extends SubscribeMixin(
       return;
     }
     this.yamlErrors = undefined;
-    this.config = ev.detail.value;
+    this.config = normalizeScriptConfig(ev.detail.value ?? {});
     this._updateDirtyState({
       config: this.config!,
       entityRegistryUpdate: this.entityRegistryUpdate,

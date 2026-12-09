@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { supportsFeature } from "../common/entity/supports-feature";
 import type { HomeAssistant } from "../types";
 import { UNAVAILABLE } from "./entity/entity";
@@ -78,7 +78,7 @@ export const setWakeWords = (
   });
 
 export const assistSatelliteSupportsSetupFlow = (
-  assistSatelliteEntity: HassEntity | undefined
+  assistSatelliteEntity: HassEntityState | undefined
 ) =>
   assistSatelliteEntity &&
   assistSatelliteEntity.state !== UNAVAILABLE &&

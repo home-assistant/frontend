@@ -1,6 +1,6 @@
 import { svg } from "lit";
 import type { CoverShape } from "./shared";
-import { FRAME, ghost, valueAxis } from "./shared";
+import { FRAME, valueAxis } from "./shared";
 
 const TRAVEL = FRAME.width - 28;
 const GATE_TOP = FRAME.top + FRAME.height * 0.36;
@@ -50,8 +50,4 @@ export const slideShape: CoverShape = {
   valueAt: (x) => leadingEdge.valueAt(x),
   targetLine: (value) =>
     `M${leadingEdge.coordAt(value).toFixed(1)} ${GATE_TOP} V${GROUND}`,
-  targetShape: (value) =>
-    ghost(
-      svg`<rect x=${gateLeft(value)} y=${GATE_TOP} width=${FRAME.width} height=${GATE_HEIGHT} rx="2"></rect>`
-    ),
 };

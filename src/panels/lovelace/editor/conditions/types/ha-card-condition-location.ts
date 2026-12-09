@@ -13,7 +13,7 @@ import {
   optional,
   string,
 } from "superstruct";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { ensureArray } from "../../../../../common/array/ensure-array";
 import { consume } from "../../../../../common/decorators/consume";
 import { fireEvent } from "../../../../../common/dom/fire_event";
@@ -38,6 +38,7 @@ import {
   resolveLocationZones,
   type LocationCondition,
 } from "../../../common/validate-condition";
+import { editorTranslations } from "../../editor-translations";
 
 const locationConditionStruct = object({
   condition: literal("location"),
@@ -49,6 +50,29 @@ const locationConditionStruct = object({
 
 const LOCALIZE_PREFIX =
   "ui.panel.lovelace.editor.condition-editor.condition.location";
+
+const SCHEMA = [
+  {
+    name: "target",
+    selector: { target: { entity: { domain: "zone" } } },
+  },
+  {
+    name: "match_mode",
+    required: true,
+    selector: {
+      select: {
+        mode: "box",
+        box_max_columns: 1,
+        translation_key: "match_mode",
+        options: LOCATION_MATCH_MODES,
+      },
+    },
+  },
+  {
+    name: "away",
+    selector: { boolean: {} },
+  },
+] as const satisfies readonly HaFormSchema[];
 
 /**
  * Pick an unused zone ID for a name that matches no zone, adding `_2`, `_3`
@@ -165,7 +189,7 @@ export class HaCardConditionLocation extends LitElement {
   // The zone states `_data` was built from, including registered zones and
   // zones it names that have no state, so state updates that change no zone
   // skip the migration.
-  private _zoneStates?: Map<string, HassEntity | undefined>;
+  private _zoneStates?: Map<string, HassEntityState | undefined>;
 
   public static get defaultConfig(): LocationCondition {
     return { condition: "location", target: {} };
@@ -173,7 +197,7 @@ export class HaCardConditionLocation extends LitElement {
 
   protected static validateUIConfig(
     condition: LocationCondition,
-    hass: HomeAssistant
+    localize: LocalizeFunc
   ) {
     assert(condition, locationConditionStruct);
     // Converting would drop the target, so leave this invalid mix to YAML.
@@ -181,9 +205,7 @@ export class HaCardConditionLocation extends LitElement {
       condition.locations !== undefined &&
       (condition.target !== undefined || condition.match_mode !== undefined)
     ) {
-      throw new Error(
-        hass.localize("ui.errors.config.location_locations_combined")
-      );
+      throw new Error(localize("ui.errors.config.location_locations_combined"));
     }
   }
 
@@ -254,35 +276,9 @@ export class HaCardConditionLocation extends LitElement {
     return false;
   }
 
-  private _schema = memoizeOne((localize: LocalizeFunc): HaFormSchema[] => [
-    {
-      name: "target",
-      selector: { target: { entity: { domain: "zone" } } },
-    },
-    {
-      name: "match_mode",
-      required: true,
-      selector: {
-        select: {
-          mode: "box",
-          box_max_columns: 1,
-          options: LOCATION_MATCH_MODES.map((mode) => ({
-            value: mode,
-            label: localize(
-              `${LOCALIZE_PREFIX}.match_mode_options.${mode}.label`
-            ),
-            description: localize(
-              `${LOCALIZE_PREFIX}.match_mode_options.${mode}.description`
-            ),
-          })),
-        },
-      },
-    },
-    {
-      name: "away",
-      selector: { boolean: {} },
-    },
-  ]);
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(localize, LOCALIZE_PREFIX)
+  );
 
   // Shows the `any_zone` default as selected.
   private _formData = memoizeOne(
@@ -320,6 +316,7 @@ export class HaCardConditionLocation extends LitElement {
       return nothing;
     }
     const passiveZones = this._passiveZones();
+    const translations = this._translations(this._i18n.localize);
     return html`
       ${
         this._migrated
@@ -332,11 +329,12 @@ export class HaCardConditionLocation extends LitElement {
       }
       <ha-form
         .data=${this._formData(this._data)}
-        .schema=${this._schema(this._i18n.localize)}
+        .schema=${SCHEMA}
         .disabled=${this.disabled}
         @value-changed=${this._valueChanged}
-        .computeLabel=${this._computeLabelCallback}
-        .computeHelper=${this._computeHelperCallback}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
       ></ha-form>
       ${
         passiveZones.length
@@ -376,12 +374,6 @@ export class HaCardConditionLocation extends LitElement {
 
     fireEvent(this, "value-changed", { value: condition });
   }
-
-  private _computeLabelCallback = (schema: HaFormSchema): string =>
-    this._i18n.localize(`${LOCALIZE_PREFIX}.${schema.name}`);
-
-  private _computeHelperCallback = (schema: HaFormSchema): string =>
-    this._i18n.localize(`${LOCALIZE_PREFIX}.${schema.name}_helper`);
 
   static styles = css`
     :host {
