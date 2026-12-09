@@ -116,6 +116,8 @@ export interface DataTableColumnData<T = any> extends DataTableSortColumnData {
   forceLTR?: boolean;
   hidden?: boolean;
   lastFixed?: boolean;
+  /** With `flexibleRowHeight`, the cell wraps its text over several lines. */
+  wrap?: boolean;
 }
 
 export type ClonedDataTableColumnData = Omit<DataTableColumnData, "title"> & {
@@ -182,6 +184,10 @@ export class HaDataTable extends LitElement {
 
   @property({ type: Boolean, attribute: "auto-height" })
   public autoHeight = false;
+
+  /** Rows grow to fit their content instead of keeping one height. */
+  @property({ type: Boolean, attribute: "flexible-row-height", reflect: true })
+  public flexibleRowHeight = false;
 
   // eslint-disable-next-line lit/no-native-attributes
   @property({ type: String }) public id = "id";
@@ -1046,6 +1052,7 @@ export class HaDataTable extends LitElement {
     "mdc-data-table__cell--icon-button": column.type === "icon-button",
     "mdc-data-table__cell--overflow-menu": column.type === "overflow-menu",
     "mdc-data-table__cell--overflow": column.type === "overflow",
+    "mdc-data-table__cell--wrap": Boolean(column.wrap),
     forceLTR: Boolean(column.forceLTR),
   });
 
@@ -1712,6 +1719,22 @@ export class HaDataTable extends LitElement {
           box-sizing: border-box;
           height: var(--data-table-row-height, 52px);
           width: var(--table-row-width, 100%);
+        }
+
+        /* The virtualiser measures each row, so rows can differ in height */
+        :host([flexible-row-height]) .mdc-data-table__row {
+          height: auto;
+          min-height: var(--data-table-row-height, 52px);
+        }
+
+        :host([flexible-row-height]) .mdc-data-table__cell {
+          align-self: flex-start;
+          padding-block: var(--ha-space-3);
+        }
+
+        :host([flexible-row-height]) .mdc-data-table__cell--wrap {
+          white-space: pre-wrap;
+          word-break: break-word;
         }
 
         .mdc-data-table__row.empty-row {
