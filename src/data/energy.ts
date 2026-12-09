@@ -923,6 +923,72 @@ const getStatisticsRange = (
         end && shiftToServerTimeZone(end, locale, config),
       ];
 
+const FIVE_MINUTES_MS = 5 * 60 * 1000;
+
+const expandHourlyPowerStat = (
+  stat: StatisticValue,
+  maxEnd = stat.end
+): StatisticValue[] => {
+  const limit = Math.min(stat.end, maxEnd);
+  const buckets: StatisticValue[] = [];
+  for (
+    let bucketStart = stat.start;
+    bucketStart < limit;
+    bucketStart += FIVE_MINUTES_MS
+  ) {
+    buckets.push({
+      ...stat,
+      start: bucketStart,
+      end: Math.min(bucketStart + FIVE_MINUTES_MS, limit),
+    });
+  }
+  return buckets;
+};
+
+/**
+ * Back-fill missing 5-minute power statistics with hourly long-term statistics.
+ * When at least one power sensor has 5-minute buckets, hourly entries are split
+ * into 5-minute intervals so every series shares aligned bucket midpoints.
+ */
+export const backfillPowerStatsFromHourly = (
+  powerStatIds: string[],
+  powerStats: Statistics,
+  powerStatsHour: Statistics
+): void => {
+  if (!Object.keys(powerStatsHour).length) {
+    return;
+  }
+
+  const hasFiveMinuteStats = powerStatIds.some(
+    (powerId) => (powerStats[powerId]?.length ?? 0) > 0
+  );
+
+  for (const powerId of powerStatIds) {
+    if (!(powerId in powerStatsHour)) {
+      continue;
+    }
+
+    const powerStatHour = powerStatsHour[powerId];
+    const existing = powerStats[powerId];
+
+    if (existing?.length) {
+      const firstStart = existing[0].start;
+      const backfilled: StatisticValue[] = [];
+      for (const powerStat of powerStatHour) {
+        if (powerStat.start >= firstStart) {
+          break;
+        }
+        backfilled.push(...expandHourlyPowerStat(powerStat, firstStart));
+      }
+      powerStats[powerId] = [...backfilled, ...existing];
+    } else {
+      powerStats[powerId] = hasFiveMinuteStats
+        ? powerStatHour.flatMap((stat) => expandHourlyPowerStat(stat))
+        : powerStatHour;
+    }
+  }
+};
+
 const getEnergyData = async (
   options: EnergyCollectionOptions,
   prefs: EnergyPreferences,
@@ -1236,34 +1302,7 @@ const getEnergyData = async (
   ]);
 
   // Back-fill any missing power statistics from hourly data if present
-  if (Object.keys(powerStatsHour).length) {
-    powerStatIds.forEach((powerId) => {
-      if (powerId in powerStatsHour) {
-        // If we have extra hourly power statistics for an ID, we may need to
-        // insert data into statistics
-        if (powerId in powerStats && powerStats[powerId].length) {
-          // We have 5-minute data. Only insert hourly values for time periods
-          // before the first 5-minute value.
-          const powerStatFirst = powerStats[powerId][0];
-          const powerStatHour = powerStatsHour[powerId];
-          let powerStatHourLast = 0;
-          for (const powerStat of powerStatHour) {
-            if (powerStat.end > powerStatFirst.start) {
-              break;
-            }
-            powerStatHourLast++;
-          }
-          powerStats[powerId] = [
-            ...powerStatHour.slice(0, powerStatHourLast),
-            ...powerStats[powerId],
-          ];
-        } else {
-          // There was no 5-minute data, so simply insert full hourly data
-          powerStats[powerId] = powerStatsHour[powerId];
-        }
-      }
-    });
-  }
+  backfillPowerStatsFromHourly(powerStatIds, powerStats, powerStatsHour);
 
   const stats = {
     ...energyStats,
