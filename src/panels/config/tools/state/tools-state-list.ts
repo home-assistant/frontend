@@ -18,7 +18,6 @@ import type {
   SortingDirection,
 } from "../../../../components/data-table/ha-data-table";
 import { showDataTableSettingsDialog } from "../../../../components/data-table/show-dialog-data-table-settings";
-import "../../../../components/ha-relative-time";
 import { internationalizationContext } from "../../../../data/context";
 
 /** Only text, so sorting in the worker copies little. */
@@ -29,7 +28,6 @@ export interface StateRow {
   stateTranslated: string;
   device?: string;
   area?: string;
-  lastChanged: string;
   /** Every attribute as `key: value` lines, only while that column shows. */
   attributes?: string;
 }
@@ -46,7 +44,6 @@ const COLUMN_LABELS = {
   rawState: "ui.panel.config.tools.tabs.states.raw_state",
   device: "ui.components.entity_details.device",
   area: "ui.components.entity_details.area",
-  lastChanged: "ui.panel.config.tools.tabs.states.last_changed",
 } as const satisfies Record<string, LocalizeKeys>;
 
 export const STATE_LIST_SORT_COLUMNS = Object.entries(COLUMN_LABELS).map(
@@ -62,12 +59,7 @@ const CODE_STYLE = "font-family: var(--ha-font-family-code);";
 const ATTRIBUTES_STYLE = `${CODE_STYLE} font-size: var(--ha-font-size-s); white-space: pre-wrap;`;
 
 /** Columns hidden until turned on in the column settings. */
-const DEFAULT_HIDDEN_COLUMNS = [
-  "entityId",
-  "rawState",
-  "attributes",
-  "lastChanged",
-];
+const DEFAULT_HIDDEN_COLUMNS = ["entityId", "rawState", "attributes"];
 
 /** Whether a column shows, by the same rule as `ha-data-table`. */
 export const stateListColumnShown = (
@@ -172,16 +164,6 @@ export class ToolsStateList extends LitElement {
           row.attributes
             ? html`<code style=${ATTRIBUTES_STYLE}>${row.attributes}</code>`
             : nothing,
-      },
-      lastChanged: {
-        title: localize(COLUMN_LABELS.lastChanged),
-        sortable: true,
-        defaultHidden: true,
-        template: (row) =>
-          html`<ha-relative-time
-            .datetime=${row.lastChanged}
-            capitalize
-          ></ha-relative-time>`,
       },
     })
   );

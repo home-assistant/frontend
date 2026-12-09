@@ -519,7 +519,6 @@ class HaPanelDevState extends LitElement {
             stateTranslated: formatters.formatEntityState(stateObj),
             device: device ? computeDeviceName(device) : undefined,
             area: area ? computeAreaName(area) : undefined,
-            lastChanged: stateObj.last_changed,
             attributes: attributesShown
               ? this._attributesText(stateObj)
               : undefined,
