@@ -163,7 +163,8 @@ export class HuiHistoryGraphCard extends LitElement implements LovelaceCard {
     }
 
     this._subscribed = subscribeHistoryStatesTimeWindow(
-      this.hass!,
+      this.hass!.connection,
+      () => this.hass!.states,
       (combinedHistory) => {
         if (!this._subscribed) {
           // Message came in before we had a chance to unload

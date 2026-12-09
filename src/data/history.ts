@@ -98,11 +98,10 @@ export interface HistoryStreamMessage {
 }
 
 export const entityIdHistoryNeedsAttributes = (
-  hass: Pick<HomeAssistant, "states">,
+  states: HomeAssistant["states"],
   entityId: string
 ) =>
-  !hass.states[entityId] ||
-  NEED_ATTRIBUTE_DOMAINS.includes(computeDomain(entityId));
+  !states[entityId] || NEED_ATTRIBUTE_DOMAINS.includes(computeDomain(entityId));
 
 export const fetchDateWS = (
   hass: Pick<HomeAssistant, "states" | "callWS">,
@@ -119,7 +118,7 @@ export const fetchDateWS = (
     end_time: endTime.toISOString(),
     minimal_response: options.minimalResponse ?? true,
     no_attributes: !entityIds.some((entityId) =>
-      entityIdHistoryNeedsAttributes(hass, entityId)
+      entityIdHistoryNeedsAttributes(hass.states, entityId)
     ),
   };
   if (entityIds.length !== 0) {
@@ -161,14 +160,14 @@ export const subscribeHistory = (
   endTime: Date,
   entityIds: string[]
 ): Promise<() => Promise<void>> =>
-  subscribeHistoryStream(hass, callbackFunction, () => ({
+  subscribeHistoryStream(hass.connection, callbackFunction, () => ({
     type: "history/stream",
     entity_ids: entityIds,
     start_time: startTime.toISOString(),
     end_time: endTime.toISOString(),
     minimal_response: true,
     no_attributes: !entityIds.some((entityId) =>
-      entityIdHistoryNeedsAttributes(hass, entityId)
+      entityIdHistoryNeedsAttributes(hass.states, entityId)
     ),
   }));
 
@@ -268,7 +267,8 @@ export class HistoryStream {
 }
 
 export const subscribeHistoryStatesTimeWindow = (
-  hass: Pick<HomeAssistant, "connection" | "states">,
+  connection: HomeAssistant["connection"],
+  getStates: () => HomeAssistant["states"],
   callbackFunction: (data: HistoryStates) => void,
   hoursToShow: number,
   entityIds: string[],
@@ -277,7 +277,7 @@ export const subscribeHistoryStatesTimeWindow = (
   significantChangesOnly = true
 ): Promise<() => Promise<void>> =>
   subscribeHistoryStream(
-    hass,
+    connection,
     callbackFunction,
     () => ({
       type: "history/stream",
@@ -292,7 +292,7 @@ export const subscribeHistoryStatesTimeWindow = (
       no_attributes:
         noAttributes ??
         !entityIds.some((entityId) =>
-          entityIdHistoryNeedsAttributes(hass, entityId)
+          entityIdHistoryNeedsAttributes(getStates(), entityId)
         ),
     }),
     hoursToShow
@@ -310,7 +310,7 @@ export const subscribeHistoryStatesTimeWindow = (
  * a fresh `HistoryStream`, so consumers don't need to listen for reconnects.
  */
 const subscribeHistoryStream = async (
-  hass: Pick<HomeAssistant, "connection">,
+  connection: HomeAssistant["connection"],
   callbackFunction: (data: HistoryStates) => void,
   buildParams: () => MessageBase,
   hoursToShow?: number
@@ -320,7 +320,7 @@ const subscribeHistoryStream = async (
 
   const doSubscribe = async () => {
     const stream = new HistoryStream(hoursToShow);
-    const unsub = await hass.connection.subscribeMessage<HistoryStreamMessage>(
+    const unsub = await connection.subscribeMessage<HistoryStreamMessage>(
       (message) => callbackFunction(stream.processMessage(message)),
       buildParams(),
       { resubscribe: false }
@@ -341,11 +341,11 @@ const subscribeHistoryStream = async (
   };
 
   await doSubscribe();
-  hass.connection.addEventListener("ready", onReady);
+  connection.addEventListener("ready", onReady);
 
   return async () => {
     disposed = true;
-    hass.connection.removeEventListener("ready", onReady);
+    connection.removeEventListener("ready", onReady);
     if (currentUnsub) {
       await currentUnsub();
     }
