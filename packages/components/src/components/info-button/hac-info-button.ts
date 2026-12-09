@@ -1,14 +1,12 @@
 import type { Placement } from "@floating-ui/dom";
-import { css, html, LitElement, type PropertyValues, svg } from "lit";
+import { css, html, LitElement, type PropertyValues } from "lit";
 import { property, query } from "lit/decorators.js";
+import { infoOutlinePath } from "../../icons/info-outline";
 // The class only, for types: global.ts and scoped.ts register the element
 import "../popover/hac-popover";
 
 /** Tag name of the element. */
 export const TAG_NAME = "hac-info-button";
-
-// information-outline from Material Design Icons (Apache-2.0)
-const infoIcon = svg`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z"></path></svg>`;
 
 /**
  * Brings the button and the `hac-popover` in one shadow root, so the popover
@@ -101,7 +99,16 @@ export class HacInfoButton extends LitElement {
         aria-label=${this.label || this.defaultLabel()}
         ?disabled=${this.disabled}
       >
-        <slot name="icon">${infoIcon}</slot>
+        <slot name="icon">
+          <svg
+            class="icon"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path d=${infoOutlinePath}></path>
+          </svg>
+        </slot>
       </button>
       <hac-popover
         part="popover"
