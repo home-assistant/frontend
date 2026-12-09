@@ -77,11 +77,21 @@ export class HacInfoButton extends LitElement {
     return "More info";
   }
 
+  // Also on the popover, as `open` is stale while the popover opens or closes
+  // itself, so setting it then would change nothing
   public show(): void {
     this.open = true;
+    this._popover?.show();
   }
 
   public hide(): void {
+    this.open = false;
+    this._popover?.hide();
+  }
+
+  // The popover closes without events when it leaves the document
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
     this.open = false;
   }
 

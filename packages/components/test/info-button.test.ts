@@ -95,6 +95,46 @@ describe("hac-info-button", () => {
     expect(popover.open).toBe(true);
   });
 
+  it("keeps a request made while the popover closes itself", async () => {
+    const { infoButton, button, popover, settle } = await mount(
+      `<hac-info-button label="About logging in">Help</hac-info-button>`
+    );
+    infoButton.show();
+    await settle();
+
+    infoButton.addEventListener("hac-popover-hide", () => infoButton.show(), {
+      once: true,
+    });
+    button.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Escape",
+        bubbles: true,
+        composed: true,
+      })
+    );
+    await settle();
+    expect(infoButton.open).toBe(true);
+    expect(popover.open).toBe(true);
+  });
+
+  it("closes when it is moved", async () => {
+    const { infoButton, popover, settle } = await mount(
+      `<hac-info-button label="About logging in">Help</hac-info-button>`
+    );
+    infoButton.show();
+    await settle();
+
+    infoButton.remove();
+    document.body.append(infoButton);
+    await settle();
+    expect(popover.open).toBe(false);
+    expect(infoButton.open).toBe(false);
+
+    infoButton.show();
+    await settle();
+    expect(popover.open).toBe(true);
+  });
+
   it("follows the popover when another update is pending", async () => {
     const { infoButton, button, popover, settle } = await mount(
       `<hac-info-button label="About logging in">Help</hac-info-button>`
