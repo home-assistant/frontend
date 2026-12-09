@@ -30,6 +30,18 @@ export interface IntegrationListItem extends HaListVirtualizedItem {
 
 export type BrowseBy = "category" | "brand";
 
+export interface BrowseView {
+  brand?: string;
+  category?: string;
+  subcategory?: string;
+  discovered?: boolean;
+}
+
+export interface BrowseBrand {
+  item: IntegrationListItem;
+  count: number;
+}
+
 export type Connection = "local" | "cloud";
 
 export const CONNECTIONS: Connection[] = ["local", "cloud"];
