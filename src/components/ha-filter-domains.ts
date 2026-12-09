@@ -112,6 +112,7 @@ export class HaFilterDomains extends LitElement {
         .map((domain) => ({
           value: domain,
           label: domainToName(localize, domain),
+          keywords: [domain],
           icon: html`<ha-domain-icon
             slot="start"
             .domain=${domain}

@@ -65,6 +65,7 @@ export class HaFilterLabels extends LitElement {
         .map((label): FilterListItem => ({
           value: label.label_id,
           label: label.name,
+          keywords: [label.label_id],
           headline: html`<ha-label
             slot="headline"
             .color=${label.color}

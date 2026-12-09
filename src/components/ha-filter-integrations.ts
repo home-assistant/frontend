@@ -195,6 +195,7 @@ export class HaFilterIntegrations extends LitElement {
         .map((mnfst) => ({
           value: mnfst.domain,
           label: domainToName(localize, mnfst.domain, mnfst),
+          keywords: [mnfst.domain],
           icon: html`<ha-domain-icon
             slot="start"
             .domain=${mnfst.domain}

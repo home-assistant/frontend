@@ -159,6 +159,7 @@ export class HaFilterEntities extends LitElement {
         .map((stateObj) => ({
           value: stateObj.entity_id,
           label: formatters.formatEntityName(stateObj),
+          keywords: [stateObj.entity_id],
           icon: html`<ha-state-icon
             slot="start"
             .stateObj=${stateObj}

@@ -117,7 +117,7 @@ export class HaFilterStates extends LitElement {
       value: String(item.value),
       label: item.label ?? "",
       secondary: item.description,
-      keywords: item.keywords,
+      keywords: [String(item.value), ...(item.keywords ?? [])],
       icon: item.iconPath
         ? html`<ha-svg-icon slot="start" .path=${item.iconPath}></ha-svg-icon>`
         : item.icon
