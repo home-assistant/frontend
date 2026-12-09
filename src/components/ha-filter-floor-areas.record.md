@@ -75,7 +75,7 @@ A filter for the filter pane, built on `LitElement`. It lists floors with their 
 - `behaviour.6` The clear button removes the whole selection and clears the list.
 - `behaviour.7` `[open]` The search box's text is the floor and area tree's filter. See its `behaviour.6`.
 - `behaviour.8` `[review]` With `no-lookup`, it fires the filter change without looking anything up, for a page that matches the items itself. Off by default.
-- `behaviour.9` `[open]` With `allow-patterns`, the helper, the match option and the pattern options show above the tree, like in `ha-filter-list`. Ticking the match option adds the trimmed search text to the value's patterns and clears the search; the page matches area names against them. Off by default, and only with `no-lookup`.
+- `behaviour.9` `[open]` With `allow-patterns`, the search always shows, and the helper, the match option and the pattern options show above the tree, like in `ha-filter-list`. Ticking the match option adds the trimmed search text to the value's patterns and clears the search; the page matches area names against them. Off by default, and only with `no-lookup`.
 
 **Content** `[review]`
 

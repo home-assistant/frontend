@@ -175,6 +175,7 @@ export class HaFilterFloorAreas extends LitElement {
               <div class="content" ${ref(this._content)}>
                 ${
                   this._filter ||
+                  this.allowPatterns ||
                   Object.keys(this._floorsReg).length +
                     Object.keys(this._areasReg).length >
                     FILTER_SEARCH_MIN_OPTIONS
