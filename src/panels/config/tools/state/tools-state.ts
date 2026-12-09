@@ -993,6 +993,14 @@ class HaPanelDevState extends LitElement {
           --ha-split-panel-divider-hit-area: var(--ha-space-4);
         }
 
+        /* The panels are slots that clip, which the table's virtualiser reads
+           as a box of no size unless they're boxes themselves */
+        ha-split-panel::part(panel) {
+          display: block;
+          min-width: 0;
+          min-height: 0;
+        }
+
         .table-pane,
         .sidebar-pane {
           display: flex;
