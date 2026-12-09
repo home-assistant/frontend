@@ -19,6 +19,7 @@ import {
   connectionContext,
   devicesContext,
   entitiesContext,
+  entityStatesHubContext,
   floorsContext,
   formattersContext,
   internationalizationContext,
@@ -27,6 +28,7 @@ import {
   statesContext,
   uiContext,
 } from "../data/context";
+import { EntityStatesHub } from "../state/entity-states-hub";
 import { updateHassGroups } from "../data/context/updateContext";
 import type { IconCategory } from "../data/icons";
 import type { EntityRegistryDisplayEntry } from "../data/entity/entity_registry";
@@ -207,7 +209,16 @@ export const provideHass = (
       }
     : undefined;
 
+  const entityStatesHub = provideContexts ? new EntityStatesHub() : undefined;
+  if (entityStatesHub) {
+    new ContextProvider(baseEl(), {
+      context: entityStatesHubContext,
+      initialValue: entityStatesHub,
+    });
+  }
+
   const updateContextProviders = (newHass: HomeAssistant) => {
+    entityStatesHub?.syncFromRecord(newHass.states);
     if (contextProviders) {
       (
         Object.keys(contextProviders) as (keyof typeof contextProviders)[]

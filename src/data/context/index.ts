@@ -11,6 +11,7 @@ import type {
   HomeAssistantRegistries,
   HomeAssistantUI,
 } from "../../types";
+import type { EntityStatesHub } from "../../state/entity-states-hub";
 import type { RelatedIdSets } from "../../common/search/related-context";
 import type { ConditionDescriptions } from "../condition";
 import type { ConfigEntry } from "../config_entries";
@@ -30,6 +31,12 @@ export const registriesContext =
  * Live map of all entity states, keyed by entity ID.
  */
 export const statesContext = createContext<HomeAssistant["states"]>("states");
+
+/**
+ * Entity states hub with per-entity subscriptions.
+ */
+export const entityStatesHubContext =
+  createContext<EntityStatesHub>("entityStatesHub");
 
 /**
  * Provides the map of all available Home Assistant services, keyed by domain.

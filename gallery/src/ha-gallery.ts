@@ -29,6 +29,7 @@ import {
   connectionContext,
   devicesContext,
   entitiesContext,
+  entityStatesHubContext,
   floorsContext,
   formattersContext,
   internationalizationContext,
@@ -38,6 +39,7 @@ import {
   statesContext,
   uiContext,
 } from "../../src/data/context";
+import { EntityStatesHub } from "../../src/state/entity-states-hub";
 import { updateHassGroups } from "../../src/data/context/updateContext";
 import type { HomeAssistant, ThemeSettings } from "../../src/types";
 import { PAGES, SIDEBAR } from "../build/import-pages";
@@ -164,6 +166,11 @@ class HaGallery extends LitElement {
     floors: new ContextProvider(this, { context: floorsContext }),
   };
 
+  private _entityStatesHubProvider = new ContextProvider(this, {
+    context: entityStatesHubContext,
+    initialValue: new EntityStatesHub(),
+  });
+
   private _reducedMotionProvider = new ContextProvider(this, {
     context: reducedMotionContext,
     initialValue: false,
@@ -176,6 +183,7 @@ class HaGallery extends LitElement {
     // Refresh the fallback contexts before each render so theme/page changes in
     // the gallery hass propagate to consuming components.
     const hass = this._galleryHass;
+    this._entityStatesHubProvider.value.syncFromRecord(hass.states);
     (
       Object.keys(
         this._contextProviders

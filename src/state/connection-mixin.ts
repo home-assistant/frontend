@@ -3,11 +3,12 @@ import {
   callService,
   ERR_CONNECTION_LOST,
   ERR_INVALID_AUTH,
+  getEntityStatesStore,
   subscribeConfig,
-  subscribeEntityStates,
   subscribeServices,
 } from "home-assistant-js-websocket";
 import { fireEvent } from "../common/dom/fire_event";
+import { subscribeLegacyEntityStates } from "./entity-states-hub";
 import { computeEntityNameDisplayWithoutContext } from "../common/entity/compute_entity_name_display";
 import { promiseTimeout } from "../common/util/promise-timeout";
 import type { AreaRegistryEntry } from "../data/area/area_registry";
@@ -273,7 +274,9 @@ export const connectionMixin = <T extends Constructor<HassBaseEl>>(
         }
       });
 
-      subscribeEntityStates(conn, (states) => this._updateHass({ states }));
+      subscribeLegacyEntityStates(getEntityStatesStore(conn), (states) =>
+        this._updateHass({ states })
+      );
       // A refetch returns new objects for every entry. Putting the unchanged
       // previous ones back into the store's list keeps one copy, shared with
       // `hass`.
