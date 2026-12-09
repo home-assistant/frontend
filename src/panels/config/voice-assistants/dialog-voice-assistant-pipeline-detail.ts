@@ -5,6 +5,7 @@ import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { computeDomain } from "../../../common/entity/compute_domain";
+import { supportsFeature } from "../../../common/entity/supports-feature";
 import "../../../components/ha-button";
 import "../../../components/ha-dropdown-item";
 import "../../../components/ha-form/ha-form";
@@ -17,6 +18,7 @@ import type {
   AssistPipelineMutableParams,
 } from "../../../data/assist_pipeline";
 import { fetchAssistPipelineLanguages } from "../../../data/assist_pipeline";
+import { ConversationEntityFeature } from "../../../data/conversation";
 import { haStyleDialog } from "../../../resources/styles";
 import type { HomeAssistant } from "../../../types";
 import "./assist-pipeline-detail/assist-pipeline-detail-config";
@@ -128,10 +130,25 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
     Object.keys(states).some((entityId) => entityId.startsWith("wake_word."))
   );
 
+  // An agent that hears and speaks itself replaces speech-to-text and
+  // text-to-speech. Core only uses it like that when it supports both.
+  private _agentHandlesAudio(): boolean {
+    const stateObj = this._data?.conversation_engine
+      ? this.hass.states[this._data.conversation_engine]
+      : undefined;
+    return (
+      !!stateObj &&
+      supportsFeature(stateObj, ConversationEntityFeature.AUDIO_INPUT) &&
+      supportsFeature(stateObj, ConversationEntityFeature.AUDIO_OUTPUT)
+    );
+  }
+
   protected render() {
     if (!this._params || !this._data) {
       return nothing;
     }
+
+    const agentHandlesAudio = this._agentHandlesAudio();
 
     const isExistingPipeline =
       this._params.pipeline &&
@@ -196,6 +213,7 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
           ></assist-pipeline-detail-conversation>
           ${
             !this._cloudActive &&
+            !agentHandlesAudio &&
             (this._data.tts_engine === "cloud" ||
               this._data.stt_engine === "cloud")
               ? html`
@@ -216,12 +234,14 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
             .hass=${this.hass}
             .data=${this._data}
             keys="stt_engine,stt_language"
+            .handledByAgent=${agentHandlesAudio}
             @value-changed=${this._valueChanged}
           ></assist-pipeline-detail-stt>
           <assist-pipeline-detail-tts
             .hass=${this.hass}
             .data=${this._data}
             keys="tts_engine,tts_language,tts_voice"
+            .handledByAgent=${agentHandlesAudio}
             @value-changed=${this._valueChanged}
           ></assist-pipeline-detail-tts>
           ${
@@ -289,17 +309,18 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
     this._submitting = true;
     try {
       const data = this._data!;
+      const agentHandlesAudio = this._agentHandlesAudio();
       const values: AssistPipelineMutableParams = {
         name: data.name!,
         language: data.language!,
         conversation_engine: data.conversation_engine!,
         conversation_language: data.conversation_language ?? null,
         prefer_local_intents: data.prefer_local_intents ?? true,
-        stt_engine: data.stt_engine ?? null,
-        stt_language: data.stt_language ?? null,
-        tts_engine: data.tts_engine ?? null,
-        tts_language: data.tts_language ?? null,
-        tts_voice: data.tts_voice ?? null,
+        stt_engine: agentHandlesAudio ? null : (data.stt_engine ?? null),
+        stt_language: agentHandlesAudio ? null : (data.stt_language ?? null),
+        tts_engine: agentHandlesAudio ? null : (data.tts_engine ?? null),
+        tts_language: agentHandlesAudio ? null : (data.tts_language ?? null),
+        tts_voice: agentHandlesAudio ? null : (data.tts_voice ?? null),
         wake_word_entity: data.wake_word_entity ?? null,
         wake_word_id: data.wake_word_id ?? null,
       };

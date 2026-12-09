@@ -1,4 +1,4 @@
-import { css, html, LitElement } from "lit";
+import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { fireEvent } from "../../../../common/dom/fire_event";
@@ -12,6 +12,9 @@ export class AssistPipelineDetailSTT extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
 
   @property({ attribute: false }) public data?: Partial<AssistPipeline>;
+
+  @property({ type: Boolean, attribute: "handled-by-agent" })
+  public handledByAgent = false;
 
   @state() private _supportedLanguages?: string[];
 
@@ -61,18 +64,28 @@ export class AssistPipelineDetailSTT extends LitElement {
             )}
           </h3>
           <p>
-            ${this.hass.localize(
-              `ui.panel.config.voice_assistants.assistants.pipeline.detail.steps.stt.description`
-            )}
+            ${
+              this.handledByAgent
+                ? this.hass.localize(
+                    "ui.panel.config.voice_assistants.assistants.pipeline.detail.steps.stt.handled_by_agent"
+                  )
+                : this.hass.localize(
+                    `ui.panel.config.voice_assistants.assistants.pipeline.detail.steps.stt.description`
+                  )
+            }
           </p>
         </div>
-        <ha-form
-          .schema=${this._schema(this.data?.language, this._supportedLanguages)}
-          .data=${this.data}
-          .hass=${this.hass}
-          .computeLabel=${this._computeLabel}
-          @supported-languages-changed=${this._supportedLanguagesChanged}
-        ></ha-form>
+        ${
+          this.handledByAgent
+            ? nothing
+            : html`<ha-form
+                .schema=${this._schema(this.data?.language, this._supportedLanguages)}
+                .data=${this.data}
+                .hass=${this.hass}
+                .computeLabel=${this._computeLabel}
+                @supported-languages-changed=${this._supportedLanguagesChanged}
+              ></ha-form>`
+        }
       </div>
     `;
   }
@@ -102,6 +115,9 @@ export class AssistPipelineDetailSTT extends LitElement {
     }
     .intro {
       margin-bottom: 16px;
+    }
+    .intro:last-child {
+      margin-bottom: 0;
     }
     h3 {
       font-size: var(--ha-font-size-xl);

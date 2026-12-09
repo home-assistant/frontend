@@ -15,6 +15,9 @@ export class AssistPipelineDetailTTS extends LitElement {
 
   @property({ attribute: false }) public data?: Partial<AssistPipeline>;
 
+  @property({ type: Boolean, attribute: "handled-by-agent" })
+  public handledByAgent = false;
+
   @state() private _supportedLanguages?: string[];
 
   private _schema = memoizeOne(
@@ -72,25 +75,35 @@ export class AssistPipelineDetailTTS extends LitElement {
             )}
           </h3>
           <p>
-            ${this.hass.localize(
-              `ui.panel.config.voice_assistants.assistants.pipeline.detail.steps.tts.description`
-            )}
+            ${
+              this.handledByAgent
+                ? this.hass.localize(
+                    "ui.panel.config.voice_assistants.assistants.pipeline.detail.steps.tts.handled_by_agent"
+                  )
+                : this.hass.localize(
+                    `ui.panel.config.voice_assistants.assistants.pipeline.detail.steps.tts.description`
+                  )
+            }
           </p>
           </div>
-          <ha-form
-            .schema=${this._schema(
-              this.data?.language,
-              this._supportedLanguages
-            )}
-            .data=${this.data}
-            .hass=${this.hass}
-            .computeLabel=${this._computeLabel}
-            @supported-languages-changed=${this._supportedLanguagesChanged}
-          ></ha-form>
+          ${
+            this.handledByAgent
+              ? nothing
+              : html`<ha-form
+                  .schema=${this._schema(
+                    this.data?.language,
+                    this._supportedLanguages
+                  )}
+                  .data=${this.data}
+                  .hass=${this.hass}
+                  .computeLabel=${this._computeLabel}
+                  @supported-languages-changed=${this._supportedLanguagesChanged}
+                ></ha-form>`
+          }
         </div>
 
        ${
-         this.data?.tts_engine
+         this.data?.tts_engine && !this.handledByAgent
            ? html`<div class="footer">
                <ha-button @click=${this._preview}>
                  ${this.hass.localize(
@@ -147,6 +160,9 @@ export class AssistPipelineDetailTTS extends LitElement {
     }
     .intro {
       margin-bottom: 16px;
+    }
+    .intro:last-child {
+      margin-bottom: 0;
     }
     h3 {
       font-size: var(--ha-font-size-xl);

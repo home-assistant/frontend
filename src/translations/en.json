@@ -5831,11 +5831,13 @@
                   },
                   "stt": {
                     "title": "Speech-to-text",
-                    "description": "When you are controlling your assistant with voice, the speech-to-text engine turns your voice command into text."
+                    "description": "When you are controlling your assistant with voice, the speech-to-text engine turns your voice command into text.",
+                    "handled_by_agent": "The selected conversation agent listens to your voice itself. It does not use a speech-to-text engine."
                   },
                   "tts": {
                     "title": "Text-to-speech",
-                    "description": "When you are controlling your assistant with voice, the text-to-speech engine turns the conversation text responses into audio."
+                    "description": "When you are controlling your assistant with voice, the text-to-speech engine turns the conversation text responses into audio.",
+                    "handled_by_agent": "The selected conversation agent speaks its responses itself. It does not use a text-to-speech engine."
                   },
                   "wakeword": {
                     "title": "Streaming wake word engine",
