@@ -17,8 +17,7 @@ Container components may keep `hass` when they own it and feed providers. Leaf c
 
 - Context definitions: `src/data/context/index.ts`
 - `consume` decorator, `ContextSubscriptionController`, and `consumeContext` / `ContextController` for reactive controllers: `src/common/decorators/consume.ts` (use instead of `@lit/context`'s `consume` and `ContextConsumer`, enforced by ESLint)
-- Entity-scoped consume helpers and `@consumeAllEntityStates`: `src/common/decorators/consume-context-entry.ts`
-- Imperative entity states controller: `src/common/controllers/entity-states-controller.ts`
+- Entity-scoped consume helpers: `src/common/decorators/consume-context-entry.ts`
 - Entity states hub and legacy compatibility bridge: `src/state/entity-states-hub.ts`
 - Transform decorator: `src/common/decorators/transform.ts`
 - Canonical migration example: `src/panels/lovelace/cards/hui-button-card.ts`
@@ -26,22 +25,22 @@ Container components may keep `hass` when they own it and feed providers. Leaf c
 
 ## Context Selection
 
-| Context                                                              | Replaces                                                                                                                                                  |
-| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `entityStatesHubContext`                                             | persistent `Map`-backed `EntityStatesHub` (powers `@consumeEntityState`, `@consumeEntityStates`, `@consumeAllEntityStates`, and `EntityStatesController`) |
-| `statesContext`                                                      | legacy `hass.states` compatibility record (prefer `entityStatesHubContext` or entity-scoped helpers)                                                      |
-| `entitiesContext`, `devicesContext`, `areasContext`, `floorsContext` | `hass.entities`, `hass.devices`, `hass.areas`, `hass.floors`                                                                                              |
-| `registriesContext`                                                  | all four registries together                                                                                                                              |
-| `servicesContext`                                                    | `hass.services`                                                                                                                                           |
-| `internationalizationContext`                                        | `hass.localize`, `hass.locale`, `hass.language`                                                                                                           |
-| `formattersContext`                                                  | entity and attribute formatters                                                                                                                           |
-| `configContext`                                                      | `hass.config`, `hass.user`, `hass.auth`, `hass.userData`                                                                                                  |
-| `connectionContext`                                                  | `hass.connection`, `hass.connected`, `hass.debugConnection`, `hass.hassUrl`                                                                               |
-| `apiContext`                                                         | `hass.callService`, `hass.callApi`, `hass.callApiRaw`, `hass.callWS`, `hass.sendWS`, `hass.fetchWithAuth`                                                 |
-| `uiContext`                                                          | themes, selected theme, panels, sidebar, and UI state                                                                                                     |
-| `narrowViewportContext`                                              | narrow-layout boolean                                                                                                                                     |
-| `reducedMotionContext`                                               | `prefers-reduced-motion` media query                                                                                                                      |
-| `brandsAccessTokenContext`                                           | the `hass` rerender that brand images wait for to get their token                                                                                         |
+| Context                                                              | Replaces                                                                                                  |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `entityStatesHubContext`                                             | persistent `Map`-backed `EntityStatesHub` (powers `@consumeEntityState` and `@consumeEntityStates`)       |
+| `statesContext`                                                      | legacy `hass.states` compatibility record (prefer entity-scoped helpers)                                  |
+| `entitiesContext`, `devicesContext`, `areasContext`, `floorsContext` | `hass.entities`, `hass.devices`, `hass.areas`, `hass.floors`                                              |
+| `registriesContext`                                                  | all four registries together                                                                              |
+| `servicesContext`                                                    | `hass.services`                                                                                           |
+| `internationalizationContext`                                        | `hass.localize`, `hass.locale`, `hass.language`                                                           |
+| `formattersContext`                                                  | entity and attribute formatters                                                                           |
+| `configContext`                                                      | `hass.config`, `hass.user`, `hass.auth`, `hass.userData`                                                  |
+| `connectionContext`                                                  | `hass.connection`, `hass.connected`, `hass.debugConnection`, `hass.hassUrl`                               |
+| `apiContext`                                                         | `hass.callService`, `hass.callApi`, `hass.callApiRaw`, `hass.callWS`, `hass.sendWS`, `hass.fetchWithAuth` |
+| `uiContext`                                                          | themes, selected theme, panels, sidebar, and UI state                                                     |
+| `narrowViewportContext`                                              | narrow-layout boolean                                                                                     |
+| `reducedMotionContext`                                               | `prefers-reduced-motion` media query                                                                      |
+| `brandsAccessTokenContext`                                           | the `hass` rerender that brand images wait for to get their token                                         |
 
 Lazy contexts subscribe on first consumer and tear down after the last consumer: `labelsContext`, `fullEntitiesContext`, `configEntriesContext`, `manifestsContext`, `triggerDescriptionsContext`, and `conditionDescriptionsContext`.
 
@@ -89,8 +88,6 @@ For a single field from a grouped context, pair `@consume` with `@transform`:
 @transform<HomeAssistantUI, Themes>({ transformer: ({ themes }) => themes })
 private _themes!: Themes;
 ```
-
-Use `@consumeAllEntityStates()` when a component needs all states as a `ReadonlyMap<string, HassEntityState>` and should rerender on changes (pass `{ shouldUpdate(states, change) }` to filter cheaply on `change.changed`). For imperative reactions to state diffs, use `EntityStatesController`. For read-only lookups outside render, `@consume({ context: entityStatesHubContext })` without `@state()` stays current without subscribing.
 
 Use `@transform` with `watch` when the transformer depends on a host property, such as a computed entity ID. `consumeEntityState` and `consumeEntityStates` re-resolve `entityIdPath` on each host update via `entityStatesHubContext`.
 

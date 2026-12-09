@@ -1,8 +1,5 @@
 import { ContextProvider } from "@lit/context";
-import {
-  getEntityStatesStore,
-  type Connection,
-} from "home-assistant-js-websocket";
+import { getEntityStatesStore } from "home-assistant-js-websocket";
 import type { ConditionDescriptions } from "../data/condition";
 import { subscribeConditions } from "../data/condition";
 import {
@@ -253,12 +250,6 @@ export const contextMixin = <T extends Constructor<HassBaseEl>>(
       initialValue: new EntityStatesHub(),
     });
 
-    private __connection?: Connection;
-
-    private get __entityStatesHub(): EntityStatesHub {
-      return this.__entityStatesHubProvider.value;
-    }
-
     private __reducedMotionProvider = new ContextProvider(this, {
       context: reducedMotionContext,
       initialValue: false,
@@ -274,11 +265,6 @@ export const contextMixin = <T extends Constructor<HassBaseEl>>(
 
     public connectedCallback() {
       super.connectedCallback();
-      if (this.__connection && !this.__entityStatesHub.connected) {
-        this.__entityStatesHub.connect(
-          getEntityStatesStore(this.__connection, { batchUpdates: true })
-        );
-      }
       this.__unsubReducedMotion = listenMediaQuery(
         "(prefers-reduced-motion: reduce)",
         (matches) => this.__reducedMotionProvider.setValue(matches)
@@ -298,8 +284,7 @@ export const contextMixin = <T extends Constructor<HassBaseEl>>(
 
       // Provide connection to lazy providers so they can subscribe on demand
       const connection = this.hass!.connection!;
-      this.__connection = connection;
-      this.__entityStatesHub.connect(
+      this.__entityStatesHubProvider.value.connect(
         getEntityStatesStore(connection, { batchUpdates: true })
       );
       for (const provider of Object.values(this.__lazyContextProviders)) {
@@ -311,9 +296,6 @@ export const contextMixin = <T extends Constructor<HassBaseEl>>(
 
     protected _updateHass(obj: Partial<HomeAssistant>) {
       super._updateHass(obj);
-      if ("states" in obj && !this.__entityStatesHub.connected) {
-        this.__entityStatesHub.syncFromRecord(obj.states);
-      }
 
       for (const groupProvider of Object.keys(
         this.__hassContextProviderGroups
@@ -355,6 +337,5 @@ export const contextMixin = <T extends Constructor<HassBaseEl>>(
         provider.unsubscribe();
       }
       this.__relatedContextProvider.disconnect();
-      this.__entityStatesHub.disconnect();
     }
   };

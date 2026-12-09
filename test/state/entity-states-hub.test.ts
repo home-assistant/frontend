@@ -5,7 +5,6 @@ import type {
   EntityStatesStore,
   HassEntityState,
   HassEntityStates,
-  UnsubscribeFunc,
 } from "home-assistant-js-websocket";
 import {
   EntityStatesHub,
@@ -49,7 +48,6 @@ const createMockStore = () => {
       states.delete(entityId);
       store.emit({ replace: false, changed: new Map([[entityId, prev]]) });
     },
-    listenerCount: () => listeners.size,
   };
   return store satisfies EntityStatesStore;
 };
@@ -57,17 +55,15 @@ const createMockStore = () => {
 describe("EntityStatesHub", () => {
   it("routes store changes only to listeners of the changed entities", () => {
     const store = createMockStore();
-    const hub = new EntityStatesHub();
-    hub.connect(store);
+    const hub = new EntityStatesHub(store);
     store.replace({ "light.a": makeEntity("light.a", "on") });
-    expect(hub.connected).toBe(true);
     expect(hub.ready).toBe(true);
     expect(hub.get("light.a")?.state).toBe("on");
 
     const a = vi.fn();
     const b = vi.fn();
-    hub.subscribeEntity("light.a", a);
-    hub.subscribeEntity("light.b", b);
+    const unsubA = hub.subscribeEntities(["light.a"], a);
+    hub.subscribeEntities(["light.b"], b);
 
     store.set(makeEntity("light.a", "off"));
     expect(a).toHaveBeenCalledTimes(1);
@@ -76,92 +72,10 @@ describe("EntityStatesHub", () => {
     store.replace({});
     expect(a).toHaveBeenCalledTimes(2);
     expect(b).toHaveBeenCalledTimes(1);
-  });
 
-  it("calls a multi-entity listener once per batch", () => {
-    const hub = new EntityStatesHub();
-    hub.syncFromRecord({
-      "light.a": makeEntity("light.a", "on"),
-      "light.b": makeEntity("light.b", "on"),
-    });
-    const cb = vi.fn();
-    const unsub = hub.subscribeEntities(["light.a", "light.b", "light.a"], cb);
-
-    hub.syncFromRecord({
-      "light.a": makeEntity("light.a", "off"),
-      "light.b": makeEntity("light.b", "off"),
-    });
-    expect(cb).toHaveBeenCalledTimes(1);
-
-    unsub();
-    hub.syncFromRecord({});
-    expect(cb).toHaveBeenCalledTimes(1);
-  });
-
-  it("skips listeners unsubscribed during dispatch", () => {
-    const hub = new EntityStatesHub();
-    hub.syncFromRecord({ "light.a": makeEntity("light.a", "on") });
-    const second = vi.fn();
-    const unsubs: UnsubscribeFunc[] = [];
-    hub.subscribeEntity("light.a", () => unsubs.forEach((unsub) => unsub()));
-    unsubs.push(hub.subscribeEntity("light.a", second));
-
-    hub.syncFromRecord({ "light.a": makeEntity("light.a", "off") });
-    expect(second).not.toHaveBeenCalled();
-  });
-
-  it("diffs records into additions, changes and removals", () => {
-    const hub = new EntityStatesHub();
-    const a = makeEntity("light.a", "on");
-    const b = makeEntity("light.b", "on");
-    const changes: EntityStatesChange[] = [];
-    hub.subscribe((_states, change) => changes.push(change));
-
-    hub.syncFromRecord({ "light.a": a, "light.b": b });
-    expect(changes[0].replace).toBe(true);
-
-    hub.syncFromRecord({ "light.a": a, "light.b": b });
-    expect(changes).toHaveLength(1);
-
-    const c = makeEntity("light.c", "on");
-    hub.syncFromRecord({
-      "light.b": makeEntity("light.b", "off"),
-      "light.c": c,
-    });
-    expect(changes[1].replace).toBe(false);
-    expect(new Map(changes[1].changed)).toEqual(
-      new Map([
-        ["light.b", b],
-        ["light.c", undefined],
-        ["light.a", a],
-      ])
-    );
-    expect([...hub.states.keys()].sort()).toEqual(["light.b", "light.c"]);
-
-    hub.syncFromRecord(undefined);
-    expect(hub.ready).toBe(false);
-    expect(hub.states.size).toBe(0);
-    expect(changes[2].replace).toBe(true);
-  });
-
-  it("stops listening on disconnect and resumes on reconnect", () => {
-    const store = createMockStore();
-    const hub = new EntityStatesHub();
-    const cb = vi.fn();
-    hub.subscribeEntity("light.a", cb);
-    hub.connect(store);
-    store.replace({ "light.a": makeEntity("light.a", "on") });
-    expect(cb).toHaveBeenCalledTimes(1);
-
-    hub.disconnect();
-    expect(hub.connected).toBe(false);
-    expect(store.listenerCount()).toBe(0);
-    store.set(makeEntity("light.a", "off"));
-    expect(cb).toHaveBeenCalledTimes(1);
-
-    hub.connect(store);
+    unsubA();
     store.set(makeEntity("light.a", "on"));
-    expect(cb).toHaveBeenCalledTimes(2);
+    expect(a).toHaveBeenCalledTimes(2);
   });
 });
 

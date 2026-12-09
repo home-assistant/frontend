@@ -1,6 +1,9 @@
 import { ContextProvider } from "@lit/context";
 import { mdiCog, mdiMenu } from "@mdi/js";
-import type { Connection } from "home-assistant-js-websocket";
+import {
+  getEntityStatesStore,
+  type Connection,
+} from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, query, state } from "lit/decorators";
@@ -97,6 +100,12 @@ const galleryLocalize = (key: string) =>
   )[key] ?? key;
 
 const galleryConnection = {
+  addEventListener() {
+    // no-op
+  },
+  removeEventListener() {
+    // no-op
+  },
   subscribeMessage(
     callback: (message: unknown) => void,
     message: { type?: string }
@@ -105,6 +114,8 @@ const galleryConnection = {
       callback({ value: { panelOrder: [], hiddenPanels: [] } });
     } else if (message.type === "persistent_notification/subscribe") {
       callback({ type: "current", notifications: {} });
+    } else if (message.type === "subscribe_entities") {
+      callback({ a: {} });
     }
     return Promise.resolve(() => undefined);
   },
@@ -166,10 +177,15 @@ class HaGallery extends LitElement {
     floors: new ContextProvider(this, { context: floorsContext }),
   };
 
-  private _entityStatesHubProvider = new ContextProvider(this, {
-    context: entityStatesHubContext,
-    initialValue: new EntityStatesHub(),
-  });
+  constructor() {
+    super();
+    new ContextProvider(this, {
+      context: entityStatesHubContext,
+      initialValue: new EntityStatesHub(
+        getEntityStatesStore(galleryConnection)
+      ),
+    });
+  }
 
   private _reducedMotionProvider = new ContextProvider(this, {
     context: reducedMotionContext,
@@ -183,7 +199,6 @@ class HaGallery extends LitElement {
     // Refresh the fallback contexts before each render so theme/page changes in
     // the gallery hass propagate to consuming components.
     const hass = this._galleryHass;
-    this._entityStatesHubProvider.value.syncFromRecord(hass.states);
     (
       Object.keys(
         this._contextProviders

@@ -1,10 +1,9 @@
 import type { Context } from "@lit/context";
 import type {
-  EntityStatesChange,
   HassEntityState,
   UnsubscribeFunc,
 } from "home-assistant-js-websocket";
-import type { PropertyValues, ReactiveController, ReactiveElement } from "lit";
+import type { ReactiveController, ReactiveElement } from "lit";
 import type {
   HomeAssistant,
   HomeAssistantInternationalization,
@@ -85,39 +84,6 @@ const composeDecorator = <T, V>(
   };
 };
 
-const wrappedShouldUpdateProtos = new WeakSet<object>();
-const hostHubSyncs = new WeakMap<ReactiveElement, (() => void)[]>();
-
-const registerHostHubSync = (host: ReactiveElement, sync: () => void) => {
-  let syncs = hostHubSyncs.get(host);
-  if (!syncs) {
-    syncs = [];
-    hostHubSyncs.set(host, syncs);
-  }
-  syncs.push(sync);
-
-  const proto = Object.getPrototypeOf(host) as {
-    shouldUpdate: (changedProperties: PropertyValues) => boolean;
-  };
-  if (wrappedShouldUpdateProtos.has(proto)) {
-    return;
-  }
-  wrappedShouldUpdateProtos.add(proto);
-  const origShouldUpdate = proto.shouldUpdate;
-  proto.shouldUpdate = function (
-    this: ReactiveElement,
-    changedProperties: PropertyValues
-  ) {
-    const callbacks = hostHubSyncs.get(this);
-    if (callbacks) {
-      for (const callback of callbacks) {
-        callback();
-      }
-    }
-    return origShouldUpdate.call(this, changedProperties);
-  };
-};
-
 class EntityStatesHubController<V> implements ReactiveController {
   private _hub?: EntityStatesHub;
 
@@ -148,10 +114,11 @@ class EntityStatesHubController<V> implements ReactiveController {
       },
       false
     );
-    // Sync before `shouldUpdate` so a watched-path change still re-subscribes
-    // when the host rejects the update without `_stateObj` in `changedProps`.
-    registerHostHubSync(_host, () => this._sync(false));
     _host.addController(this);
+  }
+
+  public hostUpdate(): void {
+    this._sync(false);
   }
 
   public hostDisconnected(): void {
@@ -217,9 +184,6 @@ const addHubController =
  * Consumes `entityStatesHubContext` and narrows it to the `HassEntityState`
  * for the entity ID found at `entityIdPath` on the host (e.g.
  * `["_config", "entity"]`). Only changes to that entity update the host.
- *
- * The path is resolved again on every host update and short-circuits on
- * nullish values.
  */
 export const consumeEntityState = (config: ConsumeEntryConfig) =>
   addHubController<HassEntityState>(
@@ -257,52 +221,6 @@ export const consumeEntityStates = (config: ConsumeEntryConfig) =>
       return preserveUnchangedEntityStatesRecord(previous, result);
     }
   );
-
-/**
- * Assigns the live entity states map of the nearest `EntityStatesHub` to the
- * decorated property. The map is mutated in place, so the host is updated via
- * `requestUpdate` on every change, or only when `shouldUpdate` returns true.
- */
-export const consumeAllEntityStates =
-  (options?: {
-    shouldUpdate?: (
-      states: ReadonlyMap<string, HassEntityState>,
-      change: EntityStatesChange
-    ) => boolean;
-  }) =>
-  (proto: object, propertyKey: string): void => {
-    (proto.constructor as typeof ReactiveElement).addInitializer((host) => {
-      const fields = host as unknown as Record<PropertyKey, unknown>;
-      let unsub: UnsubscribeFunc | undefined;
-      new ContextSubscriptionController(
-        host,
-        entityStatesHubContext,
-        (hub) => {
-          unsub?.();
-          fields[propertyKey] = hub.states;
-          if (hub.ready) {
-            host.requestUpdate(propertyKey);
-          }
-          unsub = hub.subscribe((states, change) => {
-            fields[propertyKey] = states;
-            if (
-              !options?.shouldUpdate ||
-              options.shouldUpdate(states, change)
-            ) {
-              host.requestUpdate(propertyKey);
-            }
-          });
-        },
-        false
-      );
-      host.addController({
-        hostDisconnected: () => {
-          unsub?.();
-          unsub = undefined;
-        },
-      });
-    });
-  };
 
 /**
  * Consumes `entitiesContext` and narrows it to the
