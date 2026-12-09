@@ -33,6 +33,8 @@ export interface ESPHomeWizardEntity {
   /** Null when Home Assistant has no entity for it. */
   entity_id: string | null;
   description: string;
+  /** What the entity is for, such as "ble.enabled". Empty when unknown. */
+  role: string;
 }
 
 export interface ESPHomeWizardPage {

@@ -1,11 +1,14 @@
 import { ensureArray } from "../common/array/ensure-array";
 import { formatNumericDuration } from "../common/datetime/format_duration";
-import secondsToDuration from "../common/datetime/seconds_to_duration";
 import { formatListWithAnds } from "../common/string/format-list";
 import { isTemplate } from "../common/string/has-template";
 import type { HomeAssistant } from "../types";
 import type { Condition } from "./automation";
-import { describeCondition, type DescribeOptions } from "./automation_i18n";
+import {
+  describeCondition,
+  describeDuration,
+  type DescribeOptions,
+} from "./automation_i18n";
 import { localizeDeviceAutomationAction } from "./device/device_automation";
 import type { EntityRegistryEntry } from "./entity/entity_registry";
 import { domainToName } from "./integration";
@@ -89,6 +92,9 @@ const tryDescribeAction = <T extends ActionType>(
 
   if (actionType === "service") {
     const config = action as ActionTypes["service"];
+    // Configs that were not migrated, like the one in a trace, can still use
+    // the legacy `service` key.
+    const serviceId = config.action ?? (config as { service?: string }).service;
 
     const targets: string[] = [];
     const targetOrData = config.target || config.data;
@@ -101,10 +107,7 @@ const tryDescribeAction = <T extends ActionType>(
       );
     }
 
-    if (
-      config.service_template ||
-      (config.action && isTemplate(config.action))
-    ) {
+    if (config.service_template || (serviceId && isTemplate(serviceId))) {
       return hass.localize(
         targets.length
           ? `${actionTranslationBaseKey}.service.description.service_based_on_template`
@@ -115,8 +118,8 @@ const tryDescribeAction = <T extends ActionType>(
       );
     }
 
-    if (config.action) {
-      const [domain, serviceName] = config.action.split(".", 2);
+    if (serviceId) {
+      const [domain, serviceName] = serviceId.split(".", 2);
       const descriptionPlaceholders =
         hass.services[domain]?.[serviceName]?.description_placeholders;
       const service =
@@ -128,7 +131,7 @@ const tryDescribeAction = <T extends ActionType>(
       if (service && shouldShowDomainPrefix(domain, manifests)) {
         return `${domainToName(hass.localize, domain)}: ${service}`;
       }
-      return service || config.action;
+      return service || serviceId;
     }
     return hass.localize(
       `${actionTranslationBaseKey}.service.description.service`
@@ -143,7 +146,7 @@ const tryDescribeAction = <T extends ActionType>(
       duration = hass.localize(
         `${actionTranslationBaseKey}.delay.description.duration_string`,
         {
-          string: secondsToDuration(config.delay)!,
+          string: describeDuration(hass.locale, config.delay)!,
         }
       );
     } else if (typeof config.delay === "string") {
@@ -234,7 +237,7 @@ const tryDescribeAction = <T extends ActionType>(
   if (actionType === "stop") {
     const config = action as StopAction;
     return hass.localize(`${actionTranslationBaseKey}.stop.description.full`, {
-      hasReason: config.stop !== undefined ? "true" : "false",
+      hasReason: config.stop ? "true" : "false",
       reason: config.stop,
     });
   }

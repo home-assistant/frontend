@@ -654,6 +654,7 @@ export class HaAutomationEditor extends AutomationScriptEditorMixin<AutomationCo
                       @value-changed=${this._yamlChanged}
                       @editor-save=${this._handleSaveAutomation}
                       disable-fullscreen
+                      require-mapping
                     ></ha-yaml-editor>
                     <ha-button
                       slot="fab"
@@ -886,7 +887,7 @@ export class HaAutomationEditor extends AutomationScriptEditorMixin<AutomationCo
     this.yamlErrors = undefined;
     this.config = {
       id: this.config?.id,
-      ...normalizeAutomationConfig(ev.detail.value),
+      ...normalizeAutomationConfig(ev.detail.value ?? {}),
     };
     this._updateDirtyState({
       config: this.config!,

@@ -143,6 +143,19 @@ describe("describing numeric state triggers and conditions", () => {
     );
   });
 
+  it("leaves out a trigger duration of zero", () => {
+    expect(describeRowTrigger({ ...trigger, for: { minutes: 5 } })).toBe(
+      "Numeric state crossed above 20 for 5:00"
+    );
+    // The duration selector stores a cleared duration as zeros
+    expect(
+      describeRowTrigger({
+        ...trigger,
+        for: { hours: 0, minutes: 0, seconds: 0 },
+      })
+    ).toBe("Numeric state crossed above 20");
+  });
+
   it("falls back to the label without a threshold", () => {
     expect(
       describeRowTrigger({
@@ -173,5 +186,34 @@ describe("standalone trigger-condition descriptions", () => {
     expect(
       describeAction(hass, [], aliased, undefined, { ignoreAlias: true })
     ).toBe("Test: If triggered by");
+  });
+});
+
+describe("describing durations given in seconds", () => {
+  it.each([
+    [30, "30 seconds"],
+    [90, "1:30"],
+  ])("describes %i seconds as %s", (seconds, duration) => {
+    expect(
+      describeRowTrigger({
+        trigger: "state",
+        entity_id: "light.kitchen",
+        to: "on",
+        for: seconds,
+      })
+    ).toBe(`State changed to on for ${duration}`);
+    expect(describeAction(hass, [], { delay: seconds })).toBe(
+      `Delay for ${duration}`
+    );
+  });
+
+  // Home Assistant also takes a number of seconds for a time offset
+  it("keeps the sign of a negative number of seconds", () => {
+    expect(
+      describeRowTrigger({
+        trigger: "time",
+        at: { entity_id: "sensor.alarm", offset: -300 },
+      } as unknown as Trigger)
+    ).toContain("offset by -5:00");
   });
 });

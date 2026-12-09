@@ -189,6 +189,7 @@ export interface EnergyCardSankeyConfig extends EnergyCardConfig {
   group_by_area?: boolean;
   max_devices?: number;
   show_values?: boolean;
+  show_untracked?: boolean;
   combine_sources?: boolean;
 }
 
@@ -228,17 +229,47 @@ export interface GasFlowSankeyCardConfig extends EnergyCardSankeyConfig {
   type: "gas-flow-sankey";
 }
 
+export interface HeatSankeyCardConfig extends EnergyCardSankeyConfig {
+  type: "heat-sankey";
+}
+
+export interface EnergyHeatGraphCardConfig extends EnergyCardConfig {
+  type: "energy-heat-graph";
+  combine_sources?: boolean;
+}
+
 export interface EnergyWaterGraphCardConfig extends EnergyCardConfig {
   type: "energy-water-graph";
   combine_sources?: boolean;
 }
 
-export interface EnergyDevicesGraphCardConfig extends EnergyCardConfig {
-  type: "energy-devices-graph";
+export interface EnergyCardDevicesGraphConfig extends EnergyCardConfig {
   max_devices?: number;
   hide_compound_stats?: boolean;
   modes?: ("bar" | "pie")[];
   expand_legend?: boolean;
+}
+
+export type DevicesGraphCardConfig =
+  | EnergyDevicesGraphCardConfig
+  | GasDevicesGraphCardConfig
+  | HeatDevicesGraphCardConfig
+  | WaterDevicesGraphCardConfig;
+
+export interface EnergyDevicesGraphCardConfig extends EnergyCardDevicesGraphConfig {
+  type: "energy-devices-graph";
+}
+
+export interface GasDevicesGraphCardConfig extends EnergyCardDevicesGraphConfig {
+  type: "gas-devices-graph";
+}
+
+export interface HeatDevicesGraphCardConfig extends EnergyCardDevicesGraphConfig {
+  type: "heat-devices-graph";
+}
+
+export interface WaterDevicesGraphCardConfig extends EnergyCardDevicesGraphConfig {
+  type: "water-devices-graph";
 }
 
 export interface EnergyCardDevicesDetailGraphConfig extends EnergyCardConfig {
@@ -252,6 +283,14 @@ export interface EnergyDevicesDetailGraphCardConfig extends EnergyCardDevicesDet
 
 export interface GasDevicesDetailGraphCardConfig extends EnergyCardDevicesDetailGraphConfig {
   type: "gas-devices-detail-graph";
+}
+
+export interface HeatDevicesDetailGraphCardConfig extends EnergyCardDevicesDetailGraphConfig {
+  type: "heat-devices-detail-graph";
+}
+
+export interface WaterDevicesDetailGraphCardConfig extends EnergyCardDevicesDetailGraphConfig {
+  type: "water-devices-detail-graph";
 }
 
 export interface EnergySourcesTableCardConfig extends EnergyCardConfig {
@@ -310,7 +349,8 @@ export type SankeyCardConfig =
   | WaterSankeyCardConfig
   | WaterFlowSankeyCardConfig
   | GasSankeyCardConfig
-  | GasFlowSankeyCardConfig;
+  | GasFlowSankeyCardConfig
+  | HeatSankeyCardConfig;
 
 export interface EntityFilterCardConfig extends LovelaceCardConfig {
   type: "entity-filter";

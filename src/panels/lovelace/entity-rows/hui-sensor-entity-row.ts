@@ -14,6 +14,7 @@ import {
   SENSOR_DEVICE_CLASS_UPTIME,
   SENSOR_TIMESTAMP_DEVICE_CLASSES,
 } from "../../../data/sensor";
+import { parseDateState } from "../../../common/entity/parse_date_state";
 import type {
   HomeAssistantConfig,
   HomeAssistantFormatters,
@@ -75,17 +76,23 @@ class HuiSensorEntityRow extends LitElement implements LovelaceRow {
       `;
     }
 
+    const date = this._config.time_format
+      ? parseDateState(stateObj)
+      : undefined;
+
     return html`
       <hui-generic-entity-row .stateObj=${stateObj} .config=${this._config}>
         ${
-          SENSOR_TIMESTAMP_DEVICE_CLASSES.includes(
-            stateObj.attributes.device_class
-          ) &&
+          (date ||
+            SENSOR_TIMESTAMP_DEVICE_CLASSES.includes(
+              stateObj.attributes.device_class
+            )) &&
           stateObj.state !== UNAVAILABLE &&
           stateObj.state !== UNKNOWN
             ? html`
                 <hui-timestamp-display
-                  .ts=${new Date(stateObj.state)}
+                  .ts=${date ?? new Date(stateObj.state)}
+                  .dateOnly=${!!date}
                   .format=${
                     this._config.time_format ??
                     (stateObj.attributes.device_class ===

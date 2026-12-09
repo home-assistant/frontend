@@ -281,7 +281,7 @@ export class HaConfigAppsAvailable extends LitElement {
     try {
       const [addonInfo, store] = await Promise.all([
         addon ?? fetchHassioAddonsInfo(this.hass),
-        fetchSupervisorStore(this.hass),
+        fetchSupervisorStore(this.hass.callWS),
       ]);
 
       this._addon = addonInfo;
@@ -304,7 +304,7 @@ export class HaConfigAppsAvailable extends LitElement {
       if (collection === "addon") {
         this._addon = await fetchHassioAddonsInfo(this.hass);
       } else if (collection === "store") {
-        this._store = await fetchSupervisorStore(this.hass);
+        this._store = await fetchSupervisorStore(this.hass.callWS);
       }
     } catch (_err: any) {
       // Silently fail on refresh errors

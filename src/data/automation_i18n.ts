@@ -1,5 +1,6 @@
 import { TZDate } from "@date-fns/tz";
 import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
+import memoizeOne from "memoize-one";
 import { ensureArray } from "../common/array/ensure-array";
 import { createDurationData } from "../common/datetime/create_duration_data";
 import { durationDataToSeconds } from "../common/datetime/duration_to_seconds";
@@ -13,7 +14,6 @@ import {
   formatTimeWithSeconds,
 } from "../common/datetime/format_time";
 import { normalizeDuration } from "../common/datetime/normalize_duration";
-import secondsToDuration from "../common/datetime/seconds_to_duration";
 import { sortWeekdays } from "../common/datetime/sort_weekdays";
 import { computeAttributeNameDisplay } from "../common/entity/compute_attribute_display";
 import { isValidEntityId } from "../common/entity/valid_entity_id";
@@ -22,7 +22,12 @@ import {
   formatListWithOrs,
 } from "../common/string/format-list";
 import { hasTemplate } from "../common/string/has-template";
-import type { HomeAssistant } from "../types";
+import type {
+  HomeAssistant,
+  HomeAssistantConfig,
+  HomeAssistantFormatters,
+  HomeAssistantInternationalization,
+} from "../types";
 import type {
   Condition,
   ForDict,
@@ -48,13 +53,21 @@ const triggerTranslationBaseKey =
 const conditionsTranslationBaseKey =
   "ui.panel.config.automation.editor.conditions.type";
 
-const describeDuration = (
+export const describeDuration = (
   locale: FrontendLocaleData,
   forTime: number | string | ForDict
 ) => {
   let duration: string | null;
   if (typeof forTime === "number") {
-    duration = secondsToDuration(forTime);
+    // Split up like a dict, so durations under a minute keep their unit
+    const normalized = normalizeDuration(
+      { seconds: forTime },
+      { enableDay: false, enableSecond: true, enableMillisecond: false }
+    );
+    duration = formatNumericDuration(locale, normalized.duration);
+    if (duration && normalized.negative) {
+      duration = `-${duration}`;
+    }
   } else if (typeof forTime === "string") {
     duration = forTime;
   } else {
@@ -136,8 +149,39 @@ const numericThresholdSuffix = (config: {
   return undefined;
 };
 
+export type DescribeHass = Pick<
+  HomeAssistant,
+  | "localize"
+  | "locale"
+  | "states"
+  | "entities"
+  | "config"
+  | "formatEntityName"
+  | "formatEntityState"
+  | "formatEntityAttributeValue"
+>;
+
+export const describeHassFromContexts = memoizeOne(
+  (
+    i18n: HomeAssistantInternationalization,
+    states: HomeAssistant["states"],
+    entities: HomeAssistant["entities"],
+    config: HomeAssistantConfig,
+    formatters: HomeAssistantFormatters
+  ): DescribeHass => ({
+    localize: i18n.localize,
+    locale: i18n.locale,
+    states,
+    entities,
+    config: config.config,
+    formatEntityName: formatters.formatEntityName,
+    formatEntityState: formatters.formatEntityState,
+    formatEntityAttributeValue: formatters.formatEntityAttributeValue,
+  })
+);
+
 const formatNumericLimitValue = (
-  hass: HomeAssistant,
+  hass: DescribeHass,
   value?: number | string
 ) => {
   if (typeof value !== "string" || !isValidEntityId(value)) {
@@ -156,7 +200,7 @@ export interface DescribeOptions {
 
 export const describeTrigger = (
   trigger: Trigger,
-  hass: HomeAssistant,
+  hass: DescribeHass,
   entityRegistry: EntityRegistryEntry[],
   options?: DescribeOptions
 ): string => {
@@ -184,7 +228,7 @@ export const describeTrigger = (
 
 const tryDescribeTrigger = (
   trigger: Trigger,
-  hass: HomeAssistant,
+  hass: DescribeHass,
   entityRegistry: EntityRegistryEntry[],
   options?: DescribeOptions
 ) => {
@@ -232,7 +276,7 @@ const tryDescribeTrigger = (
 
 const describeLegacyTrigger = (
   trigger: LegacyTrigger,
-  hass: HomeAssistant,
+  hass: DescribeHass,
   entityRegistry: EntityRegistryEntry[]
 ) => {
   // Event Trigger
@@ -280,9 +324,8 @@ const describeLegacyTrigger = (
         : trigger.attribute
       : undefined;
 
-    const duration = trigger.for
-      ? describeDuration(hass.locale, trigger.for)
-      : undefined;
+    const duration =
+      (trigger.for && describeDuration(hass.locale, trigger.for)) || undefined;
 
     const suffix = numericThresholdSuffix(trigger);
     if (!suffix) {
@@ -494,7 +537,13 @@ const describeLegacyTrigger = (
 
   // Time Pattern Trigger
   if (trigger.trigger === "time_pattern") {
-    if (!trigger.seconds && !trigger.minutes && !trigger.hours) {
+    // 0 is a value, e.g. `minutes: 0` in YAML for every hour on the hour
+    const isUnset = (value?: number | string) => value == null || value === "";
+    if (
+      isUnset(trigger.seconds) &&
+      isUnset(trigger.minutes) &&
+      isUnset(trigger.hours)
+    ) {
       return hass.localize(
         `${triggerTranslationBaseKey}.time_pattern.description.initial`
       );
@@ -863,23 +912,21 @@ const describeLegacyTrigger = (
 };
 
 const formatSunOffset = (
-  hass: HomeAssistant,
+  hass: DescribeHass,
   offset?: number | string | ForDict
 ): string => {
   if (!offset) {
     return "";
   }
-  if (typeof offset === "number") {
-    return secondsToDuration(offset)!;
-  }
   if (typeof offset === "string") {
     return offset;
   }
-  if (!durationDataToSeconds(offset)) {
+  const duration = typeof offset === "number" ? { seconds: offset } : offset;
+  if (!durationDataToSeconds(duration)) {
     return "";
   }
   try {
-    const normalized = normalizeDuration(offset, {
+    const normalized = normalizeDuration(duration, {
       enableDay: false,
       enableSecond: true,
       enableMillisecond: true,
@@ -893,7 +940,7 @@ const formatSunOffset = (
 
 export const describeCondition = (
   condition: Condition,
-  hass: HomeAssistant,
+  hass: DescribeHass,
   entityRegistry: EntityRegistryEntry[],
   options?: DescribeOptions
 ): string => {
@@ -921,7 +968,7 @@ export const describeCondition = (
 
 const tryDescribeCondition = (
   condition: Condition,
-  hass: HomeAssistant,
+  hass: DescribeHass,
   entityRegistry: EntityRegistryEntry[],
   options?: DescribeOptions
 ) => {
@@ -984,7 +1031,7 @@ const tryDescribeCondition = (
 
 const describeLegacyCondition = (
   condition: LegacyCondition,
-  hass: HomeAssistant,
+  hass: DescribeHass,
   entityRegistry: EntityRegistryEntry[]
 ) => {
   if (condition.condition === "or") {

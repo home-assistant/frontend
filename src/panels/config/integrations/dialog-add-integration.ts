@@ -70,6 +70,7 @@ import {
   internationalizationContext,
 } from "../../../data/context";
 import type { DataEntryFlowProgress } from "../../../data/data_entry_flow";
+import type { IntegrationManifest } from "../../../data/integration";
 import {
   domainToName,
   fetchIntegrationManifest,
@@ -87,7 +88,7 @@ import {
   getIntegrationDescriptions,
 } from "../../../data/integrations";
 import { showConfigFlowDialog } from "../../../dialogs/config-flow/show-dialog-config-flow";
-import { DialogMixin } from "../../../dialogs/dialog-mixin";
+import { DialogHistoryMixin } from "../../../dialogs/dialog-history-mixin";
 import {
   showAlertDialog,
   showConfirmationDialog,
@@ -100,6 +101,7 @@ import {
 } from "../../../data/integration_category";
 import { haStyleDialog } from "../../../resources/styles";
 import { loadVirtualizer } from "../../../resources/virtualizer";
+import { getWsErrorMessage } from "../../../util/ws-error";
 import type {
   HomeAssistantApi,
   HomeAssistantConfig,
@@ -130,10 +132,19 @@ import type { AddIntegrationDialogParams } from "./show-add-integration-dialog";
 import { showYamlIntegrationDialog } from "./show-add-integration-dialog";
 import { showSingleConfigEntryWarning } from "./show-single-config-entry-warning";
 
+// A view the dialog went into, so Back returns from it
+interface AddIntegrationHistoryLevel {
+  drilled?: boolean;
+  subcategory?: string;
+  pickedBrand?: string;
+  discoveredDomain?: string;
+}
+
 @customElement("dialog-add-integration")
-class AddIntegrationDialog extends DialogMixin<AddIntegrationDialogParams>(
-  LitElement
-) {
+class AddIntegrationDialog extends DialogHistoryMixin<
+  AddIntegrationDialogParams,
+  AddIntegrationHistoryLevel
+>(LitElement) {
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: HomeAssistantInternationalization;
@@ -198,8 +209,6 @@ class AddIntegrationDialog extends DialogMixin<AddIntegrationDialogParams>(
   @state() private _listScrolled = false;
 
   @state() private _brand?: string;
-
-  @state() private _prevPickedBrand?: string;
 
   @state() private _flowsInProgress?: DataEntryFlowProgress[];
 
@@ -309,7 +318,54 @@ class AddIntegrationDialog extends DialogMixin<AddIntegrationDialogParams>(
     );
     this._narrowQuery.addEventListener("change", this._narrowChanged);
     this._narrow = this._narrowQuery.matches;
-    this._drilled = this._narrow && !!params?.category;
+    this._pushHistoryLevel();
+    if (this._narrow && params?.category) {
+      // Back returns to the categories, like after picking it there
+      this._drilled = true;
+      this._pushDrilledLevels(false);
+    }
+  }
+
+  private _pushHistoryLevel(level: AddIntegrationHistoryLevel = {}) {
+    this.pushHistoryLevel({
+      drilled: this._drilled,
+      subcategory: this._subcategory,
+      pickedBrand: this._pickedBrand,
+      discoveredDomain: this._discoveredDomain,
+      ...level,
+    });
+  }
+
+  // Back from a subcategory goes to its category first, also when it was
+  // picked from outside the category, like a search result
+  private _pushDrilledLevels(wasDrilled: boolean) {
+    if (this._subcategory && !wasDrilled) {
+      this._pushHistoryLevel({ subcategory: undefined });
+    }
+    this._pushHistoryLevel();
+  }
+
+  protected restoreHistoryLevel(level: AddIntegrationHistoryLevel | undefined) {
+    if (!level) {
+      return false;
+    }
+    if (this._narrow && this._drilled && !level.drilled) {
+      this._focusAfterDrill = "out";
+    }
+    const discoveredDomain = this._discoveredDomain;
+    this._drilled = !!level.drilled;
+    // Wide, the subcategory is picked in the browse pane, not a level
+    if (this._narrow) {
+      this._subcategory = level.subcategory;
+      // The category may have changed on wide since
+      this._dropEmptySelection();
+    }
+    this._pickedBrand = level.pickedBrand;
+    this._discoveredDomain = level.discoveredDomain;
+    if (discoveredDomain && !level.discoveredDomain) {
+      this._focusFlowGroupAfterBack(discoveredDomain);
+    }
+    return true;
   }
 
   private _pickProtocol(domain: string, brand?: string) {
@@ -1016,7 +1072,7 @@ class AddIntegrationDialog extends DialogMixin<AddIntegrationDialogParams>(
                   ? html`
                       <ha-icon-button-prev
                         slot="headerNavigationIcon"
-                        @click=${this._prevClicked}
+                        @click=${this.historyBack}
                       ></ha-icon-button-prev>
                     `
                   : nothing
@@ -1033,7 +1089,7 @@ class AddIntegrationDialog extends DialogMixin<AddIntegrationDialogParams>(
                 this._narrow && this._drilled
                   ? html`<ha-icon-button-prev
                       slot="headerNavigationIcon"
-                      @click=${this._drillOut}
+                      @click=${this.historyBack}
                     ></ha-icon-button-prev>`
                   : nothing
               }
@@ -1134,13 +1190,12 @@ class AddIntegrationDialog extends DialogMixin<AddIntegrationDialogParams>(
       .domain=${domain}
       .integration=${integration}
       .flowsInProgress=${flowsInProgress}
-      .navigateToResult=${this._navigateToResult}
       .showManageLink=${this._showDiscovered || this._showDiscoveredView}
       .boxed=${!integration}
       .groupFlows=${groupFlows}
       .brands=${this._integrations}
-      .dialogParent=${this._dialogParent}
       @close-dialog=${this._closeDialog}
+      @config-flow-picked=${this._handleConfigFlowPicked}
       @protocol-picked=${this._handleProtocolPicked}
       @supported-by=${this._handleSupportedByEvent}
       @select-brand=${this._handleSelectBrandEvent}
@@ -1152,17 +1207,24 @@ class AddIntegrationDialog extends DialogMixin<AddIntegrationDialogParams>(
     this.closeDialog();
   }
 
-  private _handleProtocolPicked(
+  private async _handleProtocolPicked(
     ev: HASSDomEvent<HASSDomEvents["protocol-picked"]>
   ) {
-    this.closeDialog();
+    await this.closeDialog();
     this._pickProtocol(ev.detail.domain, ev.detail.brand);
+  }
+
+  private _handleConfigFlowPicked(
+    ev: HASSDomEvent<HASSDomEvents["config-flow-picked"]>
+  ) {
+    this._showConfigFlow(ev.detail.domain, ev.detail.flowId);
   }
 
   private async _handleDiscoveredGroupPicked(
     ev: HASSDomEvent<HASSDomEvents["discovered-group-picked"]>
   ) {
     this._discoveredDomain = ev.detail.domain;
+    this._pushHistoryLevel();
     // The picked row is gone, and the back button renders after this element
     await nextRender();
     if (this._discoveredDomain) {
@@ -1171,8 +1233,8 @@ class AddIntegrationDialog extends DialogMixin<AddIntegrationDialogParams>(
   }
 
   private _handleSelectBrandEvent(ev: CustomEvent) {
-    this._prevPickedBrand = this._pickedBrand;
     this._pickedBrand = ev.detail.brand;
+    this._pushHistoryLevel();
   }
 
   private _handleSupportedByEvent(ev: CustomEvent) {
@@ -1196,8 +1258,8 @@ class AddIntegrationDialog extends DialogMixin<AddIntegrationDialogParams>(
             domainToName(this._i18n.localize, integration.supported_by),
         }
       ),
-      confirm: () => {
-        this.closeDialog();
+      confirm: async () => {
+        await this.closeDialog();
         if (PROTOCOL_INTEGRATIONS.includes(integration.supported_by)) {
           this._pickProtocol(integration.supported_by);
           return;
@@ -1556,17 +1618,10 @@ class AddIntegrationDialog extends DialogMixin<AddIntegrationDialogParams>(
     if (!this._narrow) {
       return;
     }
+    const wasDrilled = this._drilled;
     this._drilled = true;
     this._focusAfterDrill = "in";
-  }
-
-  private _drillOut() {
-    if (this._subcategory) {
-      this._subcategory = undefined;
-      return;
-    }
-    this._drilled = false;
-    this._focusAfterDrill = "out";
+    this._pushDrilledLevels(wasDrilled);
   }
 
   private _withEndSpace = memoizeOne(
@@ -1810,12 +1865,12 @@ class AddIntegrationDialog extends DialogMixin<AddIntegrationDialogParams>(
     this._browse({ discovered: true });
   }
 
-  private _protocolPicked(
+  private async _protocolPicked(
     ev: HASSDomCurrentTargetEvent<HaListItemButton & { protocol: string }>
   ) {
     const domain = ev.currentTarget.protocol;
+    await this.closeDialog();
     this._pickProtocol(domain);
-    this.closeDialog();
   }
 
   private _treeSelectionChanged(ev: WaSelectionChangeEvent) {
@@ -2034,19 +2089,20 @@ class AddIntegrationDialog extends DialogMixin<AddIntegrationDialogParams>(
     }
 
     if (integration.is_add) {
+      await this.closeDialog();
       this._pickProtocol(integration.domain);
-      this.closeDialog();
       return;
     }
 
     if (integration.is_helper) {
-      this.closeDialog();
+      await this.closeDialog();
       navigate(`/config/helpers/add?domain=${integration.domain}`);
       return;
     }
 
     if (integration.integrations) {
       this._pickedBrand = integration.domain;
+      this._pushHistoryLevel();
       return;
     }
 
@@ -2058,11 +2114,13 @@ class AddIntegrationDialog extends DialogMixin<AddIntegrationDialogParams>(
       this._hasProtocol(integration.domain)
     ) {
       this._pickedBrand = integration.domain;
+      this._pushHistoryLevel();
       return;
     }
 
     if (integration.iot_standards) {
       this._pickedBrand = integration.domain;
+      this._pushHistoryLevel();
       return;
     }
 
@@ -2071,9 +2129,10 @@ class AddIntegrationDialog extends DialogMixin<AddIntegrationDialogParams>(
         domain: integration.domain,
       });
       if (configEntries.length > 0) {
-        this.closeDialog();
-
-        showSingleConfigEntryWarning(this, { domain: integration.domain });
+        await this.closeDialog();
+        showSingleConfigEntryWarning(this._dialogParent, {
+          domain: integration.domain,
+        });
         return;
       }
     }
@@ -2087,7 +2146,7 @@ class AddIntegrationDialog extends DialogMixin<AddIntegrationDialogParams>(
       integration.domain === "cloud" &&
       isComponentLoaded(this._hassConfig, "cloud")
     ) {
-      this.closeDialog();
+      await this.closeDialog();
       navigate("/config/cloud");
       return;
     }
@@ -2096,16 +2155,15 @@ class AddIntegrationDialog extends DialogMixin<AddIntegrationDialogParams>(
       ["google_assistant", "alexa"].includes(integration.domain) &&
       isComponentLoaded(this._hassConfig, "cloud")
     ) {
-      this.closeDialog();
+      await this.closeDialog();
       navigate("/config/voice-assistants/assistants");
       return;
     }
 
-    const manifest = await fetchIntegrationManifest(
-      this._api,
-      integration.domain
-    );
-    showYamlIntegrationDialog(this._dialogParent, { manifest });
+    const manifest = await this._fetchManifest(integration.domain);
+    if (manifest) {
+      showYamlIntegrationDialog(this._dialogParent, { manifest });
+    }
   }
 
   private async _createFlow(domain: string) {
@@ -2116,18 +2174,48 @@ class AddIntegrationDialog extends DialogMixin<AddIntegrationDialogParams>(
 
     if (flowsInProgress.length) {
       this._pickedBrand = domain;
+      this._pushHistoryLevel();
       return;
     }
 
-    const manifest = await fetchIntegrationManifest(this._api, domain);
+    await this._showConfigFlow(domain);
+  }
 
-    this.closeDialog();
-
+  private async _showConfigFlow(domain: string, flowId?: string) {
+    const manifest = await this._fetchManifest(domain);
+    if (!manifest) {
+      return;
+    }
+    // Its history entry must not go on top of this dialog's levels
+    await this.closeDialog();
     showConfigFlowDialog(this._dialogParent, {
-      startFlowHandler: domain,
+      startFlowHandler: flowId ? undefined : domain,
+      continueFlowId: flowId,
       manifest,
       navigateToResult: this._navigateToResult,
     });
+  }
+
+  private async _fetchManifest(
+    domain: string
+  ): Promise<IntegrationManifest | undefined> {
+    try {
+      return await fetchIntegrationManifest(this._api, domain);
+    } catch (err: unknown) {
+      const retry = await showConfirmationDialog(this._dialogParent, {
+        title: this._i18n.localize(
+          "ui.panel.config.integrations.config_flow.manifest_error",
+          {
+            integration:
+              findIntegration(this._integrations, domain)?.name ||
+              domainToName(this._i18n.localize, domain),
+          }
+        ),
+        text: getWsErrorMessage(err),
+        confirmText: this._i18n.localize("ui.common.retry"),
+      });
+      return retry ? this._fetchManifest(domain) : undefined;
+    }
   }
 
   private _getFlowsInProgressForDomains(domains: string[]) {
@@ -2172,21 +2260,6 @@ class AddIntegrationDialog extends DialogMixin<AddIntegrationDialogParams>(
     } else if (row) {
       this._handleIntegrationPicked(row);
     }
-  }
-
-  private _prevClicked() {
-    if (this._pickedBrand) {
-      this._pickedBrand = this._prevPickedBrand;
-      this._prevPickedBrand = undefined;
-      return;
-    }
-    if (this._discoveredDomain) {
-      const domain = this._discoveredDomain;
-      this._discoveredDomain = undefined;
-      this._focusFlowGroupAfterBack(domain);
-      return;
-    }
-    this._showDiscovered = false;
   }
 
   private async _focusFlowGroupAfterBack(domain: string) {

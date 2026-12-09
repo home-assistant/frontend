@@ -33,7 +33,7 @@ export class HaAssistPipelineSelector extends LitElement {
   }
 
   static styles = css`
-    ha-conversation-agent-picker {
+    ha-assist-pipeline-picker {
       width: 100%;
     }
   `;

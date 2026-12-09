@@ -557,10 +557,12 @@ export const migrateAutomationAction = (
   return action;
 };
 
-export const normalizeScriptConfig = (
-  config: ScriptConfig,
+export const normalizeScriptConfig = <
+  T extends Partial<ScriptConfig> | ScriptConfig,
+>(
+  config: T,
   report?: AutomationMigrationReport
-): ScriptConfig => {
+): T => {
   // Normalize data: ensure sequence is a list
   // Happens when people copy paste their scripts into the config
   const value = config.sequence;

@@ -49,11 +49,6 @@ type DialogHideEvent = CustomEvent<{ source?: Element }>;
  * @slot - Dialog content body.
  * @slot footer - Dialog footer content.
  *
- * @csspart dialog - The dialog surface.
- * @csspart header - The header container.
- * @csspart body - The scrollable body container.
- * @csspart footer - The footer container.
- *
  * @cssprop --dialog-content-padding - Padding for the dialog content sections.
  * @cssprop --ha-dialog-show-duration - Show animation duration.
  * @cssprop --ha-dialog-hide-duration - Hide animation duration.
@@ -66,6 +61,14 @@ type DialogHideEvent = CustomEvent<{ source?: Element }>;
  * @cssprop --mdc-dialog-scrim-color - Dialog scrim color (legacy).
  * @cssprop --dialog-surface-margin-top - Top margin for the dialog surface.
  * @cssprop --ha-dialog-width-transition - Transition of the dialog surface's width, like when it follows the size of its content. Defaults to none.
+ * @cssprop --ha-dialog-width-sm - Width of the small preset. Defaults to `320px`.
+ * @cssprop --ha-dialog-width-md - Width of the medium preset. Defaults to `580px`.
+ * @cssprop --ha-dialog-width-lg - Width of the large preset. Defaults to `1024px`.
+ * @cssprop --ha-dialog-width-full - Width of the full preset.
+ * @cssprop --ha-dialog-min-height - Minimum height of the dialog surface.
+ * @cssprop --ha-dialog-max-width - Maximum width of the dialog surface.
+ * @cssprop --ha-dialog-max-height - Maximum height of the dialog surface.
+ * @cssprop --dialog-content-position - Position of the dialog body. Defaults to `relative`.
  *
  * @attr {boolean} open - Controls the dialog open state.
  * @attr {("alert"|"standard")} type - Dialog type. Defaults to "standard".
@@ -465,7 +468,7 @@ export class HaDialog extends ScrollableFadeMixin(LitElement) {
             --ha-dialog-scrim-backdrop-filter,
             var(--dialog-backdrop-filter, none)
           );
-          background-color: var(--mdc-dialog-scrim-color, none);
+          background-color: var(--mdc-dialog-scrim-color, transparent);
         }
 
         @media all and (max-width: 450px), all and (max-height: 500px) {

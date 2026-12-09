@@ -9,20 +9,49 @@ import {
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
-import type {
-  HaFormSchema,
-  SchemaUnion,
-} from "../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import { UNAVAILABLE, UNKNOWN } from "../../../../data/entity/entity";
 import type {
   LovelaceCardFeatureContext,
   SelectOptionsCardFeatureConfig,
 } from "../../card-features/types";
 import type { LovelaceCardFeatureEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 
 type SelectOptionsCardFeatureData = SelectOptionsCardFeatureConfig & {
   customize_options: boolean;
 };
+
+const SCHEMA = [
+  {
+    name: "style",
+    selector: {
+      select: {
+        multiple: false,
+        mode: "list",
+        translation_key: "style",
+        options: ["dropdown", "buttons"],
+      },
+    },
+  },
+  {
+    name: "customize_options",
+    selector: {
+      boolean: {},
+    },
+  },
+  {
+    name: "options",
+    visible: { field: "customize_options", value: true },
+    selector: {
+      state: {
+        multiple: true,
+        reorder: true,
+        hide_states: [UNAVAILABLE, UNKNOWN],
+      },
+    },
+  },
+] as const satisfies readonly HaFormSchema[];
 
 @customElement("hui-select-options-card-feature-editor")
 export class HuiSelectOptionsCardFeatureEditor
@@ -47,42 +76,11 @@ export class HuiSelectOptionsCardFeatureEditor
     filter_entity: entityId,
   }));
 
-  private _schema = memoizeOne(
-    (localize: LocalizeFunc) =>
-      [
-        {
-          name: "style",
-          selector: {
-            select: {
-              multiple: false,
-              mode: "list",
-              options: ["dropdown", "buttons"].map((value) => ({
-                value,
-                label: localize(
-                  `ui.panel.lovelace.editor.features.types.select-options.style_list.${value}`
-                ),
-              })),
-            },
-          },
-        },
-        {
-          name: "customize_options",
-          selector: {
-            boolean: {},
-          },
-        },
-        {
-          name: "options",
-          visible: { field: "customize_options", value: true },
-          selector: {
-            state: {
-              multiple: true,
-              reorder: true,
-              hide_states: [UNAVAILABLE, UNKNOWN],
-            },
-          },
-        },
-      ] as const satisfies readonly HaFormSchema[]
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(
+      localize,
+      "ui.panel.lovelace.editor.features.types.select-options"
+    )
   );
 
   protected render() {
@@ -96,14 +94,16 @@ export class HuiSelectOptionsCardFeatureEditor
       customize_options: this._config.options !== undefined,
     };
 
-    const schema = this._schema(this._localize);
+    const translations = this._translations(this._localize);
 
     return html`
       <ha-form
         .data=${data}
-        .schema=${schema}
+        .schema=${SCHEMA}
         .context=${this._formContext(this.context?.entity_id)}
-        .computeLabel=${this._computeLabelCallback}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -122,21 +122,6 @@ export class HuiSelectOptionsCardFeatureEditor
 
     fireEvent(this, "config-changed", { config: config });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    switch (schema.name) {
-      case "options":
-      case "customize_options":
-      case "style":
-        return this._localize(
-          `ui.panel.lovelace.editor.features.types.select-options.${schema.name}`
-        );
-      default:
-        return "";
-    }
-  };
 }
 
 declare global {

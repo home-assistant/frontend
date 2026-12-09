@@ -1,8 +1,16 @@
 {
   "name": "@home-assistant/components",
-  "version": "0.0.0",
+  "version": "0.1.0-beta.0",
   "description": "Home Assistant web components (hac-* elements) built with Lit",
+  "keywords": [
+    "home-assistant",
+    "web-components",
+    "custom-elements",
+    "lit"
+  ],
   "license": "Apache-2.0",
+  "homepage": "https://github.com/home-assistant/frontend/tree/dev/packages/components#readme",
+  "bugs": "https://github.com/home-assistant/frontend/issues",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/home-assistant/frontend.git",
@@ -21,15 +29,11 @@
       "import": "./dist/scoped.js"
     },
     "./package.json": "./package.json",
+    "./custom-elements.json": "./dist/custom-elements.json",
     "./*/scoped": {
       "ha-source": "./src/components/*/scoped.ts",
       "types": "./dist/components/*/scoped.d.ts",
       "import": "./dist/components/*/scoped.js"
-    },
-    "./*/info": {
-      "ha-source": "./src/components/*/info.ts",
-      "types": "./dist/components/*/info.d.ts",
-      "import": "./dist/components/*/info.js"
     },
     "./*": {
       "ha-source": "./src/components/*/global.ts",
@@ -38,7 +42,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "CHANGELOG.md"
   ],
   "publishConfig": {
     "access": "public"
@@ -46,15 +51,27 @@
   "scripts": {
     "build": "rslib build && cem analyze",
     "dev": "rslib build --watch",
-    "prepublishOnly": "pnpm run build"
+    "prepublishOnly": "pnpm run build",
+    "storybook": "cem analyze && storybook dev -p 6006",
+    "build-storybook": "cem analyze && storybook build"
+  },
+  "dependencies": {
+    "@floating-ui/dom": "^1.8.0"
   },
   "peerDependencies": {
     "lit": "^3.3.0"
   },
   "devDependencies": {
     "@custom-elements-manifest/analyzer": "0.11.0",
-    "@rslib/core": "1.1.0",
+    "@rslib/core": "1.1.1",
+    "@storybook/addon-a11y": "10.6.10",
+    "@storybook/addon-docs": "10.6.10",
+    "@storybook/web-components-vite": "10.6.10",
+    "@wc-toolkit/storybook-helpers": "10.7.7",
     "lit": "3.3.3",
-    "typescript": "6.0.3"
+    "prettier": "3.10.2",
+    "storybook": "10.6.10",
+    "typescript": "6.0.3",
+    "vite": "8.4.1"
   }
 }

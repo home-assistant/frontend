@@ -9,6 +9,8 @@ Use this skill when creating or reviewing Home Assistant UI components and commo
 
 Cross-load `ha-frontend-events` when component work includes event listener typing, custom event dispatch, or event-map declarations.
 
+Before creating, changing or renaming a component in `src/components/`, read its record and load `ha-frontend-component-records`.
+
 ## Dialogs
 
 Open dialogs through the fire-event pattern:
@@ -27,6 +29,7 @@ Dialog implementation requirements:
 - Use `DialogMixin`, which implements `HassDialogNext<T>`, for new dialogs. See `src/dialogs/dialog-mixin.ts`.
 - Read dialog parameters from the mixin's `params` property and render the dialog open. Return `nothing` while required parameters are absent.
 - Call the mixin's `closeDialog()` to close a new dialog. The mixin handles the `closed` event, fires `dialog-closed`, and removes the host element.
+- For a dialog with levels, like a list it drills into, use `DialogHistoryMixin` from `src/dialogs/dialog-history-mixin.ts` instead, so browser back goes up a level instead of closing the dialog. Push each level with `pushHistoryLevel()`, go up from a back button with `historyBack()`, and show the level in `restoreHistoryLevel()`. Await `closeDialog()` before opening a follow-up dialog. See `add-automation-element-dialog.ts`.
 - Existing dialogs may implement the legacy `HassDialog<T>` interface from `src/dialogs/make-dialog-manager.ts`.
 - Preserve the existing `showDialog()`, open-state, and close-event lifecycle when maintaining a legacy dialog; do not copy that lifecycle into a `DialogMixin` dialog.
 - Use `header-title` and `header-subtitle` for simple header text.
@@ -44,7 +47,7 @@ Axes:
 
 - `variant`: `brand`, `neutral`, `danger`, `warning`, `success`.
 - `appearance`: `accent`, `filled`, `outlined`, `plain`.
-- `size`: `xs`, `s`, `m`, `l`, `xl`.
+- `size`: `xs`, `s`, `m`, `l`.
 
 Common usage:
 

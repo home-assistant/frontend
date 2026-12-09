@@ -253,7 +253,13 @@ export class HuiLogbookCard extends LitElement implements LovelaceCard {
       devices: HomeAssistant["devices"],
       areas: HomeAssistant["areas"]
     ): string[] =>
-      resolveEntityIDs(this.hass, targetPickerValue, entities, devices, areas)
+      resolveEntityIDs(
+        this.hass.states,
+        targetPickerValue,
+        entities,
+        devices,
+        areas
+      )
   );
 
   private _getNameDetail(): LogbookNameDetail | undefined {

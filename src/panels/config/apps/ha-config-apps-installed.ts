@@ -7,8 +7,8 @@ import {
   mdiRefresh,
   mdiStorePlus,
 } from "@mdi/js";
-import type { CSSResultGroup, TemplateResult } from "lit";
-import { css, html, LitElement } from "lit";
+import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
+import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { navigate } from "../../../common/navigate";
@@ -84,6 +84,17 @@ export class HaConfigAppsInstalled extends LitElement {
     });
   }
 
+  protected willUpdate(changedProps: PropertyValues): void {
+    super.willUpdate(changedProps);
+    // Only needed without installed apps, so it isn't part of the page
+    if (
+      changedProps.has("_addonInfo") &&
+      this._addonInfo?.addons.length === 0
+    ) {
+      import("./components/supervisor-apps-empty-state");
+    }
+  }
+
   protected render(): TemplateResult {
     if (this._error) {
       return html`
@@ -103,6 +114,7 @@ export class HaConfigAppsInstalled extends LitElement {
       `;
     }
 
+    const hasApps = this._addonInfo.addons.length > 0;
     const addons = this._getAddons(this._addonInfo.addons, this._filter);
 
     return html`
@@ -122,85 +134,90 @@ export class HaConfigAppsInstalled extends LitElement {
             "ui.panel.config.apps.store.check_updates"
           )}
         ></ha-icon-button>
-        <div class="search">
-          <ha-input-search
-            appearance="outlined"
-            .value=${this._filter}
-            .placeholder=${this.hass.localize(
-              "ui.panel.config.apps.installed.search",
-              { number: this._addonInfo.addons.length }
-            )}
-            @input=${this._handleSearchChange}
-          >
-          </ha-input-search>
-        </div>
-        <div class="content">
-          ${
-            addons.length === 0
-              ? html`
-                  <ha-card outlined>
-                    <div class="card-content">
-                      <button class="link" @click=${this._openStore}>
+        ${
+          hasApps
+            ? html`
+                <div class="search">
+                  <ha-input-search
+                    appearance="outlined"
+                    .value=${this._filter}
+                    .placeholder=${this.hass.localize(
+                      "ui.panel.config.apps.installed.search",
+                      { number: this._addonInfo.addons.length }
+                    )}
+                    @input=${this._handleSearchChange}
+                  >
+                  </ha-input-search>
+                </div>
+                ${
+                  addons.length === 0
+                    ? html`<p class="no-results">
                         ${this.hass.localize(
-                          "ui.panel.config.apps.installed.no_apps"
+                          "ui.panel.config.apps.installed.no_results"
                         )}
-                      </button>
-                    </div>
-                  </ha-card>
-                `
-              : addons.map(
-                  (addon) => html`
-                    <ha-card
-                      role="button"
-                      tabindex="0"
-                      outlined
-                      .addon=${addon}
-                      @click=${this._addonTapped}
-                      aria-label=${getAppDisplayName(addon.name, addon.stage)}
-                    >
-                      <div class="card-content">
-                        <supervisor-apps-card-content
-                          .hass=${this.hass}
-                          .title=${addon.name}
-                          .stage=${addon.stage}
-                          .description=${addon.description}
-                          available
-                          .tags=${this._getAppTags(addon)}
-                          .state=${addon.state}
-                          .operation=${this._operations[addon.slug]}
-                          .icon=${
-                            addon.update_available
-                              ? mdiArrowUpBoldCircle
-                              : mdiPuzzle
-                          }
-                          .iconTitle=${
-                            addon.state !== "started"
-                              ? this.hass.localize(
-                                  "ui.panel.config.apps.installed.app_stopped"
-                                )
-                              : addon.update_available
-                                ? this.hass.localize(
-                                    "ui.panel.config.apps.installed.app_update_available"
-                                  )
-                                : this.hass.localize(
-                                    "ui.panel.config.apps.installed.app_running"
-                                  )
-                          }
-                          .appSlug=${addon.slug}
-                          .hasAppIcon=${addon.icon}
-                        ></supervisor-apps-card-content>
-                      </div>
-                    </ha-card>
-                  `
-                )
-          }
-        </div>
-
-        <ha-button size="l" href="/config/apps/available">
-          <ha-svg-icon slot="start" .path=${mdiStorePlus}></ha-svg-icon>
-          ${this.hass.localize("ui.panel.config.apps.installed.add_app")}
-        </ha-button>
+                      </p>`
+                    : html`<div class="content">
+                        ${addons.map((addon) => this._renderApp(addon))}
+                      </div>`
+                }
+              `
+            : html`<supervisor-apps-empty-state></supervisor-apps-empty-state>`
+        }
+        ${
+          hasApps
+            ? html`<ha-button
+                class="fab"
+                size="l"
+                href="/config/apps/available"
+              >
+                <ha-svg-icon slot="start" .path=${mdiStorePlus}></ha-svg-icon>
+                ${this.hass.localize("ui.panel.config.apps.installed.add_app")}
+              </ha-button>`
+            : nothing
+        }
       </hass-subpage>
+    `;
+  }
+
+  private _renderApp(addon: HassioAddonInfo) {
+    return html`
+      <ha-card
+        role="button"
+        tabindex="0"
+        outlined
+        .addon=${addon}
+        @click=${this._addonTapped}
+        aria-label=${getAppDisplayName(addon.name, addon.stage)}
+      >
+        <div class="card-content">
+          <supervisor-apps-card-content
+            .hass=${this.hass}
+            .title=${addon.name}
+            .stage=${addon.stage}
+            .description=${addon.description}
+            available
+            .tags=${this._getAppTags(addon)}
+            .state=${addon.state}
+            .operation=${this._operations[addon.slug]}
+            .icon=${addon.update_available ? mdiArrowUpBoldCircle : mdiPuzzle}
+            .iconTitle=${
+              addon.state !== "started"
+                ? this.hass.localize(
+                    "ui.panel.config.apps.installed.app_stopped"
+                  )
+                : addon.update_available
+                  ? this.hass.localize(
+                      "ui.panel.config.apps.installed.app_update_available"
+                    )
+                  : this.hass.localize(
+                      "ui.panel.config.apps.installed.app_running"
+                    )
+            }
+            .appSlug=${addon.slug}
+            .hasAppIcon=${addon.icon}
+          ></supervisor-apps-card-content>
+        </div>
+      </ha-card>
     `;
   }
 
@@ -345,10 +362,6 @@ export class HaConfigAppsInstalled extends LitElement {
     navigate(`/config/app/${addon.slug}/info`);
   }
 
-  private _openStore(): void {
-    navigate("/config/apps/available");
-  }
-
   private _getAppTags(addon: HassioAddonInfo): AppTag[] {
     const labels: AppTag[] = [];
 
@@ -426,18 +439,13 @@ export class HaConfigAppsInstalled extends LitElement {
         padding: var(--ha-space-4) var(--ha-space-4) var(--ha-space-2);
       }
 
-      button.link {
-        color: var(--primary-color);
-        background: none;
-        border: none;
-        padding: 0;
-        font: inherit;
-        text-align: left;
-        text-decoration: underline;
-        cursor: pointer;
+      .no-results {
+        margin: var(--ha-space-8) var(--ha-space-4);
+        text-align: center;
+        color: var(--secondary-text-color);
       }
 
-      ha-button[size="l"] {
+      ha-button.fab {
         position: fixed;
         right: calc(var(--ha-space-4) + var(--safe-area-inset-right));
         bottom: calc(var(--ha-space-4) + var(--safe-area-inset-bottom));

@@ -1,12 +1,17 @@
+import { mdiContentCopy } from "@mdi/js";
 import type { CSSResultGroup, TemplateResult, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { componentsWithService } from "../../../../common/config/components_with_service";
+import type { HASSDomCurrentTargetEvent } from "../../../../common/dom/fire_event";
 import { stringCompare } from "../../../../common/string/compare";
+import { copyToClipboard } from "../../../../common/util/copy-clipboard";
 import "../../../../components/buttons/ha-call-service-button";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-button";
 import "../../../../components/ha-card";
+import "../../../../components/ha-icon-button";
+import type { HaIconButton } from "../../../../components/ha-icon-button";
 import "../../../../components/ha-spinner";
 import type { CheckConfigResult } from "../../../../data/core";
 import { checkCoreConfig } from "../../../../data/core";
@@ -14,6 +19,7 @@ import { domainToName } from "../../../../data/integration";
 import { showRestartDialog } from "../../../../dialogs/restart/show-dialog-restart";
 import { haStyle } from "../../../../resources/styles";
 import type { HomeAssistant, Route, TranslationDict } from "../../../../types";
+import { showToast } from "../../../../util/toast";
 
 type ReloadableDomain = Exclude<
   keyof TranslationDict["ui"]["panel"]["config"]["tools"]["tabs"]["yaml"]["section"]["reloading"],
@@ -133,6 +139,15 @@ export class ToolsYamlConfig extends LitElement {
                             <pre class="validate-log">${
                               this._validateResult.errors
                             }</pre>
+                            <ha-icon-button
+                              slot="action"
+                              .path=${mdiContentCopy}
+                              .label=${this.hass.localize(
+                                "ui.panel.config.tools.tabs.yaml.section.validation.copy_errors"
+                              )}
+                              data-value=${this._validateResult.errors}
+                              @click=${this._copyLog}
+                            ></ha-icon-button>
                           </ha-alert>`
                         : ""
                     }
@@ -148,6 +163,15 @@ export class ToolsYamlConfig extends LitElement {
                             <pre class="validate-log">${
                               this._validateResult.warnings
                             }</pre>
+                            <ha-icon-button
+                              slot="action"
+                              .path=${mdiContentCopy}
+                              .label=${this.hass.localize(
+                                "ui.panel.config.tools.tabs.yaml.section.validation.copy_warnings"
+                              )}
+                              data-value=${this._validateResult.warnings}
+                              @click=${this._copyLog}
+                            ></ha-icon-button>
                           </ha-alert>`
                         : ""
                     }
@@ -216,6 +240,19 @@ export class ToolsYamlConfig extends LitElement {
     `;
   }
 
+  private async _copyLog(ev: HASSDomCurrentTargetEvent<HaIconButton>) {
+    const value = ev.currentTarget.dataset.value;
+
+    if (value === undefined) {
+      return;
+    }
+
+    await copyToClipboard(value);
+    showToast(this, {
+      message: this.hass.localize("ui.common.copied_clipboard"),
+    });
+  }
+
   private async _validateConfig() {
     this._validating = true;
     this._validateResult = undefined;
@@ -255,6 +292,11 @@ export class ToolsYamlConfig extends LitElement {
           white-space: pre-wrap;
           direction: ltr;
           margin: 0;
+        }
+
+        ha-alert + ha-alert {
+          display: block;
+          margin-top: var(--ha-space-2);
         }
 
         .content {
