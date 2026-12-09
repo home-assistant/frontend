@@ -151,6 +151,15 @@ export default class HaAutomationOptionRow extends LitElement {
   }
 
   protected willUpdate(changedProperties: PropertyValues) {
+    // Options the visual editor can't represent, like a templated `enabled`, open in YAML
+    if (
+      changedProperties.has("option") &&
+      !this._yamlMode &&
+      isConfigObject(this.option) &&
+      HaAutomationOptionRow.checkUiSupport(this._localize, this.option)
+    ) {
+      this._yamlMode = true;
+    }
     if (changedProperties.has("option") || changedProperties.has("_yamlMode")) {
       this._warnings =
         this._yamlMode && isConfigObject(this.option)
