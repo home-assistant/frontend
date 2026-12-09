@@ -24,7 +24,10 @@ export interface FilterListItem {
   label: string;
   /** A second line under the label, matched by the search too */
   secondary?: string;
-  /** More words the search matches, not shown */
+  /**
+   * More words the search matches, not shown. The value isn't matched, so a
+   * filter adds it here when it's readable, like an entity ID
+   */
   keywords?: string[];
   /** Rendered as it is, so it sets `slot="start"` itself */
   icon?: TemplateResult;
@@ -244,7 +247,7 @@ export class HaFilterList extends LitElement {
         if (
           !filter ||
           matchesSearch(
-            [item.value, item.label, item.secondary, ...(item.keywords ?? [])]
+            [item.label, item.secondary, ...(item.keywords ?? [])]
               .join(" ")
               .toLowerCase()
           )
