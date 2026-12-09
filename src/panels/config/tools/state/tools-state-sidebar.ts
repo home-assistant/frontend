@@ -4,6 +4,7 @@ import {
   mdiCodeBraces,
   mdiContentCopy,
   mdiFormatListBulleted,
+  mdiHelpCircleOutline,
   mdiHistory,
   mdiInformationOutline,
   mdiPencil,
@@ -28,6 +29,7 @@ import "../../../../components/ha-alert";
 import "../../../../components/ha-button";
 import "../../../../components/ha-button-toggle-group";
 import "../../../../components/ha-dialog-header";
+import "../../../../components/ha-empty-state";
 import "../../../../components/ha-icon-button";
 import "../../../../components/ha-icon-button-prev";
 import "../../../../components/ha-svg-icon";
@@ -175,15 +177,25 @@ export class ToolsStateSidebar extends PreventUnsavedMixin(
                 : this.entityId
           }
         </span>
-        <span slot="subtitle">${this.entityId}</span>
+        ${
+          setState || stateObj
+            ? html`<span slot="subtitle">${this.entityId}</span>`
+            : nothing
+        }
         ${stateObj ? this._renderActions(stateObj, setState) : nothing}
       </ha-dialog-header>
       <div class="content ha-scrollbar">
         ${
           !stateObj
-            ? html`<ha-alert alert-type="warning">
-                ${localize("ui.panel.config.tools.tabs.states.no_matches")}
-              </ha-alert>`
+            ? html`<ha-empty-state
+                .icon=${mdiHelpCircleOutline}
+                .heading=${localize(
+                  "ui.dialogs.more_info_control.unavailable.not_found_title"
+                )}
+                .description=${localize(
+                  "ui.dialogs.more_info_control.unavailable.not_found"
+                )}
+              ></ha-empty-state>`
             : setState
               ? this._renderSetState(stateObj)
               : this._renderDetails(stateObj)
