@@ -272,7 +272,11 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
     }
     return computePanels(
       this.hass.panels,
-      getDefaultPanelUrlPath(this.hass),
+      getDefaultPanelUrlPath(
+        this.hass.userData,
+        this.hass.systemData,
+        this.hass.panels
+      ),
       this._panelOrder,
       this._hiddenPanels,
       this.hass.locale
