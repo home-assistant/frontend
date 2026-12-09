@@ -138,6 +138,8 @@ export class ToolsStateList extends LitElement {
         sortable: true,
         showNarrow: true,
         valueColumn: "stateTranslated",
+        // The table shows a column's own key, so the translated state needs this
+        template: (row) => row.stateTranslated,
       },
       rawState: {
         title: localize(COLUMN_LABELS.rawState),
@@ -241,6 +243,7 @@ export class ToolsStateList extends LitElement {
 
     .attributes {
       font-size: var(--ha-font-size-s);
+      white-space: pre-wrap;
     }
 
     .narrow-header-row {
