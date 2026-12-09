@@ -11251,6 +11251,9 @@
             "tab_config": "Config",
             "tab_visibility": "Visibility",
             "tab_layout": "Layout",
+            "tab_essentials": "Essentials",
+            "tab_appearance": "Appearance",
+            "tab_extras": "Extras",
             "paste_condition": "Paste condition",
             "layout": {
               "recommended_size": "Use recommended size",
@@ -13548,14 +13551,14 @@
                 "vertical": "Vertical"
               },
               "sections": {
-                "content": {
-                  "name": "[%key:ui::panel::lovelace::editor::card::generic::content%]"
+                "icon_color": {
+                  "name": "Icon and color"
                 },
-                "features": {
-                  "name": "[%key:ui::panel::lovelace::editor::card::generic::features%]"
+                "structure": {
+                  "name": "Structure"
                 },
-                "interactions": {
-                  "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                "more": {
+                  "name": "More"
                 }
               },
               "data": {
@@ -13574,17 +13577,23 @@
                 "icon_hold_action": "[%key:ui::panel::lovelace::editor::card::tile::icon_hold_action%]",
                 "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]",
                 "icon_double_tap_action": "[%key:ui::panel::lovelace::editor::card::tile::icon_double_tap_action%]",
-                "features_position": "[%key:ui::panel::lovelace::editor::card::tile::features_position%]"
+                "features_position": "[%key:ui::panel::lovelace::editor::card::tile::features_position%]",
+                "features": "[%key:ui::panel::lovelace::editor::card::generic::features%]"
               },
               "data_description": {
                 "color": "[%key:ui::panel::lovelace::editor::card::tile::color_helper%]",
-                "features_position": "[%key:ui::panel::lovelace::editor::card::tile::features_position_helper_vertical%]"
+                "show_entity_picture": "Replaces the icon when the entity has a picture",
+                "hide_state": "Shows only the name, without the state under it"
               },
               "selector": {
                 "content_layout": {
                   "options": {
                     "horizontal": "[%key:ui::panel::lovelace::editor::card::tile::content_layout_options::horizontal%]",
                     "vertical": "[%key:ui::panel::lovelace::editor::card::tile::content_layout_options::vertical%]"
+                  },
+                  "options_description": {
+                    "horizontal": "Displays the icon next to the name",
+                    "vertical": "Displays the icon above the name"
                   }
                 },
                 "features_position": {

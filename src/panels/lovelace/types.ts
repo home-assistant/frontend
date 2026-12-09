@@ -1,4 +1,5 @@
 import type { HassEntityState } from "home-assistant-js-websocket";
+import type { Struct } from "superstruct";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import type { HaFormSchema } from "../../components/ha-form/types";
 import type { LovelaceBadgeConfig } from "../../data/lovelace/config/badge";
@@ -15,6 +16,7 @@ import type {
   LovelaceCardFeatureContext,
   LovelaceCardFeaturePosition,
 } from "./card-features/types";
+import type { UiAction } from "./components/hui-action-editor";
 import type { LovelaceElement, LovelaceElementConfig } from "./elements/types";
 import type { LovelaceRow, LovelaceRowConfig } from "./entity-rows/types";
 import type { LovelaceHeaderFooterConfig } from "./header-footer/types";
@@ -100,6 +102,40 @@ export interface LovelaceConfigForm {
   ) => string | undefined;
 }
 
+export interface LovelaceConfigEditorTab {
+  name: string;
+  schema: readonly HaFormSchema[];
+}
+
+export interface LovelaceConfigEditorAction {
+  default?: UiAction;
+  optional?: boolean;
+}
+
+export type LovelaceConfigEditorActions = Record<
+  string,
+  LovelaceConfigEditorAction
+>;
+
+export type LovelaceConfigEditorSchema =
+  | { schema: readonly HaFormSchema[] }
+  | { tabs: readonly LovelaceConfigEditorTab[] };
+
+export interface LovelaceConfigEditor<
+  T extends LovelaceCardConfig = LovelaceCardConfig,
+  D = T,
+> {
+  configStruct?: Struct<any, any>;
+  editorStruct?: Struct<any, any>;
+  fromConfig?(config: T): D;
+  toConfig?(data: D): T;
+  getSchema(
+    config: T,
+    hass: HomeAssistant
+  ): LovelaceConfigEditorSchema | Promise<LovelaceConfigEditorSchema>;
+  getActions?(config: T, hass: HomeAssistant): LovelaceConfigEditorActions;
+}
+
 export interface LovelaceCardConstructor extends Constructor<LovelaceCard> {
   getStubConfig?: (
     hass: HomeAssistant,
@@ -109,6 +145,7 @@ export interface LovelaceCardConstructor extends Constructor<LovelaceCard> {
   getDefaultConfig?: () => Partial<LovelaceCardConfig>;
   getConfigElement?: () => LovelaceCardEditor;
   getConfigForm?: () => LovelaceConfigForm;
+  getConfigEditor?: () => LovelaceConfigEditor | Promise<LovelaceConfigEditor>;
 }
 
 export interface LovelaceBadgeConstructor extends Constructor<LovelaceBadge> {
