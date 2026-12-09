@@ -38,16 +38,29 @@ export const maintenanceEntityFilters: EntityFilter[] = [
   },
 ];
 
-/**
- * Find the entities the maintenance view tracks.
- * `homeBatteryStateOfChargeEntities` are left out because a low charge on a home battery is normal operation.
- */
+/** Check whether an entity should be left out of the maintenance view. */
+export const isExcludedFromMaintenance = (
+  entities: HomeAssistant["entities"],
+  homeBatteryStateOfChargeEntities: Set<string>,
+  entityId: string
+): boolean =>
+  // A home battery runs low in normal operation, for example on winter days
+  homeBatteryStateOfChargeEntities.has(entityId) ||
+  // People charge their phones and tablets with the companion app themselves
+  entities[entityId]?.platform === "mobile_app";
+
+/** Find the entities the maintenance view tracks. */
 export const findMaintenanceEntities = (
   sources: EntityFilterSources,
   homeBatteryStateOfChargeEntities: Set<string>
 ): string[] =>
   findFilteredEntities(sources, maintenanceEntityFilters).filter(
-    (entityId) => !homeBatteryStateOfChargeEntities.has(entityId)
+    (entityId) =>
+      !isExcludedFromMaintenance(
+        sources.entities,
+        homeBatteryStateOfChargeEntities,
+        entityId
+      )
   );
 
 /** Return the state of charge sensors of the home batteries in the energy settings. */
