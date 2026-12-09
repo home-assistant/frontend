@@ -112,11 +112,17 @@ const listFilterFromUrl = (
     return ids.length ? ids : undefined;
   }
 
-  return {
-    ids,
-    ...(none ? { none: true } : {}),
-    ...(matches.length ? { patterns: matches } : {}),
-  };
+  const value: ListFilterValue = { ids };
+
+  if (none) {
+    value.none = true;
+  }
+
+  if (matches.length) {
+    value.patterns = matches;
+  }
+
+  return value;
 };
 
 // Areas can also hold patterns, which the shared params leave out
