@@ -26,6 +26,7 @@ import {
   localeContext,
   localizeContext,
   manifestsContext,
+  mapEntitiesContext,
   panelsContext,
   reducedMotionContext,
   registriesContext,
@@ -40,7 +41,10 @@ import {
 } from "../data/context";
 import { listenMediaQuery } from "../common/dom/media_query";
 import { updateHassGroups } from "../data/context/updateContext";
-import { subscribeEntityRegistry } from "../data/entity/entity_registry";
+import {
+  subscribeEntityRegistry,
+  subscribeMapEntityRegistry,
+} from "../data/entity/entity_registry";
 import { fetchIntegrationManifestsCollection } from "../data/integration";
 import { subscribeLabelRegistry } from "../data/label/label_registry";
 import type { TriggerDescriptions } from "../data/trigger";
@@ -197,6 +201,10 @@ export const contextMixin = <T extends Constructor<HassBaseEl>>(
         context: fullEntitiesContext,
         subscribeFn: (connection, setValue) =>
           subscribeEntityRegistry(connection, setValue),
+      }),
+      mapEntities: new LazyContextProvider(this, {
+        context: mapEntitiesContext,
+        subscribeFn: subscribeMapEntityRegistry,
       }),
       configEntries: new LazyContextProvider(this, {
         context: configEntriesContext,

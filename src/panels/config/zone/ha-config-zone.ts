@@ -27,7 +27,7 @@ import type {
 } from "../../../components/map/ha-locations-editor";
 import { saveCoreConfig } from "../../../data/core";
 import type { EntityRegistryEntry } from "../../../data/entity/entity_registry";
-import { subscribeEntityRegistry } from "../../../data/entity/entity_registry";
+import { subscribeMapEntityRegistry } from "../../../data/entity/entity_registry";
 import {
   HOME_ZONE_ENTITY_ID,
   zoneColor,
@@ -303,7 +303,7 @@ export class HaConfigZone extends SubscribeMixin(LitElement) {
 
   public hassSubscribe(): UnsubscribeFunc[] {
     return [
-      subscribeEntityRegistry(this.hass.connection!, (entities) => {
+      subscribeMapEntityRegistry(this.hass.connection!, (entities) => {
         this._entityReg = entities;
         this._regEntities = entities.map(
           (registryEntry) => registryEntry.entity_id

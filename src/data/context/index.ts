@@ -136,6 +136,13 @@ export const fullEntitiesContext =
   createContext<EntityRegistryEntry[]>("extendedEntities");
 
 /**
+ * Lazy loaded entity registry entries of zones, persons and device trackers,
+ * which map colors come from
+ */
+export const mapEntitiesContext =
+  createContext<EntityRegistryEntry[]>("mapEntities");
+
+/**
  * Lazy loaded config entries array
  */
 export const configEntriesContext =

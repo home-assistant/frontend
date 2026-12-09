@@ -341,6 +341,47 @@ export const subscribeEntityRegistry = (
     onChange
   );
 
+// Map colors come from the order of these entries, disabled ones included
+const MAP_DOMAINS = ["zone", "person", "device_tracker"];
+
+interface EntityRegistryUpdatedEvent {
+  data: { entity_id: string };
+}
+
+const fetchMapEntityRegistry = (conn: Connection) =>
+  conn.sendMessagePromise<EntityRegistryEntry[]>({
+    type: "config/entity_registry/list",
+    include: { domains: MAP_DOMAINS },
+  });
+
+/** The registry entries of zones, persons and device trackers, for map colors */
+export const subscribeMapEntityRegistry = (
+  conn: Connection,
+  onChange: (entities: EntityRegistryEntry[]) => void
+) =>
+  createCollection<EntityRegistryEntry[]>(
+    "_mapEntityRegistry",
+    fetchMapEntityRegistry,
+    (conn2, store) => {
+      const refetch = debounce(
+        () =>
+          fetchMapEntityRegistry(conn2).then((entities) =>
+            store.setState(entities, true)
+          ),
+        500,
+        true
+      );
+      // A rename keeps the domain, so the entity ID tells if the list changed
+      return conn2.subscribeEvents<EntityRegistryUpdatedEvent>((ev) => {
+        if (MAP_DOMAINS.includes(computeDomain(ev.data.entity_id))) {
+          refetch();
+        }
+      }, "entity_registry_updated");
+    },
+    conn,
+    onChange
+  );
+
 export const sortEntityRegistryByName = (
   entries: EntityRegistryEntry[],
   language: string

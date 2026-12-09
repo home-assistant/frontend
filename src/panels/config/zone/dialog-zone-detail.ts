@@ -20,7 +20,7 @@ import {
   nextZoneColor,
   zoneColor,
 } from "../../../common/map/entity-map-colors";
-import { fullEntitiesContext } from "../../../data/context";
+import { mapEntitiesContext } from "../../../data/context";
 import type { EntityRegistryEntry } from "../../../data/entity/entity_registry";
 
 @customElement("dialog-zone-detail")
@@ -31,7 +31,7 @@ class DialogZoneDetail extends DirtyStateProviderMixin<ZoneMutableParams>()(
 
   // Registry creation order decides the zone color
   @state()
-  @consume({ context: fullEntitiesContext, subscribe: true })
+  @consume({ context: mapEntitiesContext, subscribe: true })
   private _entityReg: EntityRegistryEntry[] = [];
 
   @state() private _error?: Record<string, string>;

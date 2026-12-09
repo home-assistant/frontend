@@ -54,8 +54,8 @@ import {
   configContext,
   connectionContext,
   formattersContext,
-  fullEntitiesContext,
   internationalizationContext,
+  mapEntitiesContext,
   statesContext,
 } from "../../../../data/context";
 import type { EntityRegistryEntry } from "../../../../data/entity/entity_registry";
@@ -141,7 +141,7 @@ export class HuiMapOverview extends LitElement {
 
   // Registry creation order decides the zone colors
   @state()
-  @consume({ context: fullEntitiesContext, subscribe: true })
+  @consume({ context: mapEntitiesContext, subscribe: true })
   private _entityReg: EntityRegistryEntry[] = [];
 
   @queryAll(".tablist button")
