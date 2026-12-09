@@ -275,7 +275,9 @@ export const contextMixin = <T extends Constructor<HassBaseEl>>(
     public connectedCallback() {
       super.connectedCallback();
       if (this.__connection && !this.__entityStatesHub.connected) {
-        this.__entityStatesHub.connect(getEntityStatesStore(this.__connection));
+        this.__entityStatesHub.connect(
+          getEntityStatesStore(this.__connection, { batchUpdates: true })
+        );
       }
       this.__unsubReducedMotion = listenMediaQuery(
         "(prefers-reduced-motion: reduce)",
@@ -297,7 +299,9 @@ export const contextMixin = <T extends Constructor<HassBaseEl>>(
       // Provide connection to lazy providers so they can subscribe on demand
       const connection = this.hass!.connection!;
       this.__connection = connection;
-      this.__entityStatesHub.connect(getEntityStatesStore(connection));
+      this.__entityStatesHub.connect(
+        getEntityStatesStore(connection, { batchUpdates: true })
+      );
       for (const provider of Object.values(this.__lazyContextProviders)) {
         provider.setConnection(connection);
       }

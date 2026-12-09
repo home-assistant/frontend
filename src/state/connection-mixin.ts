@@ -274,8 +274,9 @@ export const connectionMixin = <T extends Constructor<HassBaseEl>>(
         }
       });
 
-      subscribeLegacyEntityStates(getEntityStatesStore(conn), (states) =>
-        this._updateHass({ states })
+      subscribeLegacyEntityStates(
+        getEntityStatesStore(conn, { batchUpdates: true }),
+        (states) => this._updateHass({ states })
       );
       // A refetch returns new objects for every entry. Putting the unchanged
       // previous ones back into the store's list keeps one copy, shared with
