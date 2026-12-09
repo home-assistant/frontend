@@ -201,10 +201,13 @@ export const listFilterEventValue = (
   if (!hasFilterSelection(value)) {
     return undefined;
   }
+
   if (value.patterns?.length) {
     return value;
   }
+
   const { patterns: _patterns, ...rest } = value;
+
   return rest.none ? rest : rest.ids;
 };
 
@@ -259,16 +262,20 @@ export const matchesListFilter = (
     return true;
   }
   const ids = itemIds?.filter((id): id is string => !!id) ?? [];
+
   if (
     (!!filter.none && !ids.length) ||
     ids.some((id) => filter.ids?.includes(id))
   ) {
     return true;
   }
+
   if (!filter.patterns?.length) {
     return false;
   }
+
   const regExps = filter.patterns.map(wildcardRegExp);
+
   return (
     itemTexts?.some(
       (text) => !!text && regExps.some((regExp) => regExp.test(text))

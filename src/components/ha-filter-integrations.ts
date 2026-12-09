@@ -84,6 +84,7 @@ export class HaFilterIntegrations extends LitElement {
     const manifests = this._manifests
       ? this._manifestList(this._manifests)
       : undefined;
+
     const count = listFilterCount(listFilterValue(this.value));
 
     return html`

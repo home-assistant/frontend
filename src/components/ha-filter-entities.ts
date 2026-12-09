@@ -72,6 +72,7 @@ export class HaFilterEntities extends LitElement {
 
   public connectedCallback() {
     super.connectedCallback();
+
     // The config pages are cached, so an item may have been edited while this
     // filter was not on screen
     if (this.hasUpdated && hasFilterSelection(this.value)) {
