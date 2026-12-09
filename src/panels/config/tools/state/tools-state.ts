@@ -709,17 +709,19 @@ class HaPanelDevState extends LitElement {
             : html`<div hidden>${filters}</div>`
         }
         <div class="content-column">
-          ${
-            sidebarBeside
-              ? html`<ha-split-panel
-                  .position=${100 - this._sidebarWidth}
-                  @wa-reposition=${this._sidebarResized}
-                >
-                  <div slot="start" class="table-pane">${table}</div>
-                  <div slot="end" class="sidebar-pane">${sidebar}</div>
-                </ha-split-panel>`
-              : table
-          }
+          <!-- Always there, so opening the sidebar keeps the same table and its
+               scroll position; without the sidebar the table takes it all -->
+          <ha-split-panel
+            class=${sidebarBeside ? "" : "closed"}
+            .disabled=${!sidebarBeside}
+            .position=${sidebarBeside ? 100 - this._sidebarWidth : 100}
+            @wa-reposition=${this._sidebarResized}
+          >
+            <div slot="start" class="table-pane">${table}</div>
+            <div slot="end" class="sidebar-pane">
+              ${sidebarBeside ? sidebar : nothing}
+            </div>
+          </ha-split-panel>
         </div>
       </div>
       ${
@@ -953,8 +955,9 @@ class HaPanelDevState extends LitElement {
   }
 
   private _sidebarResized(ev: HASSDomTargetEvent<HaSplitPanel>) {
-    // Popups inside the panels, like the sort menu, send the same event
-    if (ev.target !== ev.currentTarget) {
+    // Popups inside the panels, like the sort menu, send the same event, and
+    // without the sidebar beside the table there's no width to keep
+    if (ev.target !== ev.currentTarget || ev.target.disabled) {
       return;
     }
 
@@ -1056,6 +1059,12 @@ class HaPanelDevState extends LitElement {
           --ha-split-panel-min: 25%;
           --ha-split-panel-max: 85%;
           --ha-split-panel-divider-hit-area: var(--ha-space-4);
+        }
+
+        ha-split-panel.closed {
+          --ha-split-panel-max: 100%;
+          --ha-split-panel-divider-width: 0px;
+          --ha-split-panel-divider-hit-area: 0px;
         }
 
         /* The panels are slots that clip, which the table's virtualiser reads
