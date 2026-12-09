@@ -1,21 +1,23 @@
 import type { Context } from "@lit/context";
 import type {
-  HassEntityStates,
   HassEntityState,
+  UnsubscribeFunc,
 } from "home-assistant-js-websocket";
+import type { ReactiveController, ReactiveElement } from "lit";
 import type {
   HomeAssistant,
   HomeAssistantInternationalization,
 } from "../../types";
 import {
   entitiesContext,
+  entityStatesHubContext,
   internationalizationContext,
-  statesContext,
 } from "../../data/context";
+import type { EntityStatesHub } from "../../state/entity-states-hub";
 import type { EntityRegistryDisplayEntry } from "../../data/entity/entity_registry";
 import type { LocalizeFunc } from "../translations/localize";
 import { ensureArray } from "../array/ensure-array";
-import { consume } from "./consume";
+import { consume, ContextSubscriptionController } from "./consume";
 import { transform } from "./transform";
 
 interface ConsumeEntryConfig {
@@ -82,22 +84,114 @@ const composeDecorator = <T, V>(
   };
 };
 
+class EntityStatesHubController<V> implements ReactiveController {
+  private _hub?: EntityStatesHub;
+
+  private _ids?: readonly string[];
+
+  private _synced = false;
+
+  private _unsub?: UnsubscribeFunc;
+
+  constructor(
+    private readonly _host: ReactiveElement,
+    private readonly _propertyKey: PropertyKey,
+    private readonly _resolveIds: (
+      host: unknown
+    ) => readonly string[] | undefined,
+    private readonly _select: (
+      hub: EntityStatesHub,
+      ids: readonly string[] | undefined,
+      previous: V | undefined
+    ) => V | undefined
+  ) {
+    new ContextSubscriptionController(
+      _host,
+      entityStatesHubContext,
+      (hub) => {
+        this._hub = hub;
+        this._sync(true);
+      },
+      false
+    );
+    _host.addController(this);
+  }
+
+  public hostUpdate(): void {
+    this._sync(false);
+  }
+
+  public hostDisconnected(): void {
+    this._unsub?.();
+    this._unsub = undefined;
+    this._hub = undefined;
+    this._ids = undefined;
+    this._synced = false;
+  }
+
+  private _sync(force: boolean): void {
+    const hub = this._hub;
+    if (!hub) {
+      return;
+    }
+    const ids = this._resolveIds(this._host);
+    if (!force && this._synced && sameIds(this._ids, ids)) {
+      return;
+    }
+    this._unsub?.();
+    this._ids = ids;
+    this._synced = true;
+    this._unsub = ids?.length
+      ? hub.subscribeEntities(ids, () => this._assign())
+      : undefined;
+    this._assign();
+  }
+
+  private _assign(): void {
+    const host = this._host as unknown as Record<PropertyKey, unknown>;
+    const previous = host[this._propertyKey] as V | undefined;
+    const next = this._select(this._hub!, this._ids, previous);
+    if (next === previous) {
+      return;
+    }
+    host[this._propertyKey] = next;
+  }
+}
+
+const sameIds = (
+  a: readonly string[] | undefined,
+  b: readonly string[] | undefined
+) =>
+  a === b ||
+  (!!a && !!b && a.length === b.length && a.every((id, i) => id === b[i]));
+
+const addHubController =
+  <V>(
+    resolveIds: (host: unknown) => readonly string[] | undefined,
+    select: (
+      hub: EntityStatesHub,
+      ids: readonly string[] | undefined,
+      previous: V | undefined
+    ) => V | undefined
+  ) =>
+  (proto: object, propertyKey: string): void => {
+    (proto.constructor as typeof ReactiveElement).addInitializer((host) => {
+      new EntityStatesHubController<V>(host, propertyKey, resolveIds, select);
+    });
+  };
+
 /**
- * Consumes `statesContext` and narrows it to the `HassEntityState` for the entity
- * ID found at `entityIdPath` on the host (e.g. `["_config", "entity"]`).
- *
- * The first path segment is watched on the host — changes to it re-run the
- * lookup. Deeper segments are traversed at lookup time and short-circuit on
- * nullish values.
+ * Consumes `entityStatesHubContext` and narrows it to the `HassEntityState`
+ * for the entity ID found at `entityIdPath` on the host (e.g.
+ * `["_config", "entity"]`). Only changes to that entity update the host.
  */
 export const consumeEntityState = (config: ConsumeEntryConfig) =>
-  composeDecorator<HassEntityStates, HassEntityState>(
-    statesContext,
-    config.entityIdPath[0],
-    function (states) {
-      const id = resolveAtPath(this, config.entityIdPath);
-      return typeof id === "string" ? states?.[id] : undefined;
-    }
+  addHubController<HassEntityState>(
+    (host) => {
+      const id = resolveAtPath(host, config.entityIdPath);
+      return typeof id === "string" ? [id] : [];
+    },
+    (hub, ids) => (ids?.length ? hub.get(ids[0]) : undefined)
   );
 
 /**
@@ -107,43 +201,26 @@ export const consumeEntityState = (config: ConsumeEntryConfig) =>
  * entities (missing entities and non-string IDs are filtered out). Returns the
  * previous record when none of the selected entities changed.
  */
-export const consumeEntityStates = (config: ConsumeEntryConfig) => {
-  const watchKey = config.entityIdPath[0];
-  const buildRecord = function (this: unknown, states: HassEntityStates) {
-    const ids = ensureArray(resolveAtPath(this, config.entityIdPath));
-    if (!ids || !states) return undefined;
-    const result: Record<string, HassEntityState> = {};
-    for (const id of ids) {
-      if (typeof id !== "string") continue;
-      const state = states[id];
-      if (state !== undefined) result[id] = state;
+export const consumeEntityStates = (config: ConsumeEntryConfig) =>
+  addHubController<Record<string, HassEntityState>>(
+    (host) => {
+      const ids = ensureArray(resolveAtPath(host, config.entityIdPath));
+      return Array.isArray(ids)
+        ? ids.filter((id): id is string => typeof id === "string")
+        : undefined;
+    },
+    (hub, ids, previous) => {
+      if (!ids || !hub.ready) {
+        return undefined;
+      }
+      const result: Record<string, HassEntityState> = {};
+      for (const id of ids) {
+        const stateObj = hub.get(id);
+        if (stateObj !== undefined) result[id] = stateObj;
+      }
+      return preserveUnchangedEntityStatesRecord(previous, result);
     }
-    return result;
-  };
-
-  return (proto: unknown, propertyKey: string) => {
-    const key = String(propertyKey);
-    const transformDec = transform<
-      HassEntityStates,
-      Record<string, HassEntityState> | undefined
-    >({
-      transformer: function (this: unknown, states: HassEntityStates) {
-        const next = buildRecord.call(this, states);
-        if (next === undefined) {
-          return undefined;
-        }
-        const previous = (this as Record<string, unknown>)[
-          `__transform_${key}`
-        ] as Record<string, HassEntityState> | undefined;
-        return preserveUnchangedEntityStatesRecord(previous, next);
-      },
-      watch: watchKey ? [watchKey] : [],
-    });
-    const consumeDec = subscribeContext<HassEntityStates>(statesContext);
-    transformDec(proto as never, propertyKey);
-    consumeDec(proto as never, propertyKey);
-  };
-};
+  );
 
 /**
  * Consumes `entitiesContext` and narrows it to the

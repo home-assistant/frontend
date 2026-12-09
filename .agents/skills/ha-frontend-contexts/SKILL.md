@@ -18,6 +18,7 @@ Container components may keep `hass` when they own it and feed providers. Leaf c
 - Context definitions: `src/data/context/index.ts`
 - `consume` decorator, `ContextSubscriptionController`, and `consumeContext` / `ContextController` for reactive controllers: `src/common/decorators/consume.ts` (use instead of `@lit/context`'s `consume` and `ContextConsumer`, enforced by ESLint)
 - Entity-scoped consume helpers: `src/common/decorators/consume-context-entry.ts`
+- Entity states hub: `src/state/entity-states-hub.ts`
 - Transform decorator: `src/common/decorators/transform.ts`
 - Canonical migration example: `src/panels/lovelace/cards/hui-button-card.ts`
 - Providers are wired by `contextMixin` on `HassBaseEl`; consumers do not wire providers manually.
@@ -26,7 +27,8 @@ Container components may keep `hass` when they own it and feed providers. Leaf c
 
 | Context                                                              | Replaces                                                                                                  |
 | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `statesContext`                                                      | `hass.states`                                                                                             |
+| `entityStatesHubContext`                                             | persistent `Map`-backed `EntityStatesHub` (powers `@consumeEntityState` and `@consumeEntityStates`)       |
+| `statesContext`                                                      | legacy `hass.states` compatibility record (prefer entity-scoped helpers)                                  |
 | `entitiesContext`, `devicesContext`, `areasContext`, `floorsContext` | `hass.entities`, `hass.devices`, `hass.areas`, `hass.floors`                                              |
 | `registriesContext`                                                  | all four registries together                                                                              |
 | `servicesContext`                                                    | `hass.services`                                                                                           |
@@ -87,7 +89,7 @@ For a single field from a grouped context, pair `@consume` with `@transform`:
 private _themes!: Themes;
 ```
 
-Use `@transform` with `watch` when the transformer depends on a host property, such as a computed entity ID. `consumeEntityState` and `consumeEntityStates` only watch the first path segment.
+Use `@transform` with `watch` when the transformer depends on a host property, such as a computed entity ID. `consumeEntityState` and `consumeEntityStates` re-resolve `entityIdPath` on each host update via `entityStatesHubContext`.
 
 To consume a whole group untransformed, omit `@transform` and type the field as `ContextType<typeof statesContext>` or the matching context type.
 

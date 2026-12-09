@@ -1,4 +1,5 @@
 import { ContextProvider } from "@lit/context";
+import { getEntityStatesStore } from "home-assistant-js-websocket";
 import type { ConditionDescriptions } from "../data/condition";
 import { subscribeConditions } from "../data/condition";
 import {
@@ -18,6 +19,7 @@ import {
   connectionSingleContext,
   devicesContext,
   entitiesContext,
+  entityStatesHubContext,
   floorsContext,
   formattersContext,
   fullEntitiesContext,
@@ -52,6 +54,7 @@ import type {
 } from "../types";
 import { subscribeBrandsAccessToken } from "../util/brands-url";
 import type { HassBaseEl } from "./hass-base-mixin";
+import { EntityStatesHub } from "./entity-states-hub";
 import { LazyContextProvider } from "./lazy-context-provider";
 import { RelatedContextProvider } from "./related-context-provider";
 
@@ -242,6 +245,11 @@ export const contextMixin = <T extends Constructor<HassBaseEl>>(
 
     private __relatedContextProvider = new RelatedContextProvider(this);
 
+    private __entityStatesHubProvider = new ContextProvider(this, {
+      context: entityStatesHubContext,
+      initialValue: new EntityStatesHub(),
+    });
+
     private __reducedMotionProvider = new ContextProvider(this, {
       context: reducedMotionContext,
       initialValue: false,
@@ -276,6 +284,9 @@ export const contextMixin = <T extends Constructor<HassBaseEl>>(
 
       // Provide connection to lazy providers so they can subscribe on demand
       const connection = this.hass!.connection!;
+      this.__entityStatesHubProvider.value.connect(
+        getEntityStatesStore(connection, { batchUpdates: true })
+      );
       for (const provider of Object.values(this.__lazyContextProviders)) {
         provider.setConnection(connection);
       }

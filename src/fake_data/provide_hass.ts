@@ -1,7 +1,8 @@
 import { ContextProvider } from "@lit/context";
-import type {
-  HassEntityStates,
-  HassEntityState,
+import {
+  getEntityStatesStore,
+  type HassEntityStates,
+  type HassEntityState,
 } from "home-assistant-js-websocket";
 import {
   applyThemesOnElement,
@@ -19,6 +20,7 @@ import {
   connectionContext,
   devicesContext,
   entitiesContext,
+  entityStatesHubContext,
   floorsContext,
   formattersContext,
   internationalizationContext,
@@ -27,6 +29,7 @@ import {
   statesContext,
   uiContext,
 } from "../data/context";
+import { EntityStatesHub } from "../state/entity-states-hub";
 import { updateHassGroups } from "../data/context/updateContext";
 import type { IconCategory } from "../data/icons";
 import type { EntityRegistryDisplayEntry } from "../data/entity/entity_registry";
@@ -733,6 +736,80 @@ export const provideHass = (
     }
   );
 
+  const toCompressedState = (stateObj: HassEntityState) => {
+    const lc = Date.parse(stateObj.last_changed) / 1000 || 0;
+    return {
+      s: stateObj.state,
+      a: stateObj.attributes ?? {},
+      c: stateObj.context ?? context,
+      lc,
+      lu: Date.parse(stateObj.last_updated) / 1000 || lc,
+    };
+  };
+
+  let syncedStates: HassEntityStates = {};
+  const entityStateSubscribers = new Set<(updates: unknown) => void>();
+
+  hassObj.mockWS("subscribe_entities", (_msg, currentHass, onChange) => {
+    const current = (currentHass ?? hassObj).states ?? {};
+    const a: Record<string, ReturnType<typeof toCompressedState>> = {};
+    for (const [id, stateObj] of Object.entries(current)) {
+      if (stateObj) {
+        a[id] = toCompressedState(stateObj);
+      }
+    }
+    syncedStates = { ...current };
+    if (onChange) {
+      entityStateSubscribers.add(onChange);
+      onChange({ a });
+    }
+    return () => {
+      if (onChange) {
+        entityStateSubscribers.delete(onChange);
+      }
+    };
+  });
+
+  const syncEntityStateSubscribers = (nextStates: HassEntityStates) => {
+    if (!entityStateSubscribers.size) {
+      return;
+    }
+    const storeStates = getEntityStatesStore(hassObj.connection).states;
+    let a: Record<string, ReturnType<typeof toCompressedState>> | undefined;
+    let r: string[] | undefined;
+    for (const [id, next] of Object.entries(nextStates)) {
+      if (next && syncedStates[id] !== next && storeStates.get(id) !== next) {
+        (a ??= {})[id] = toCompressedState(next);
+      }
+    }
+    for (const id of Object.keys(syncedStates)) {
+      if (!Object.prototype.hasOwnProperty.call(nextStates, id)) {
+        (r ??= []).push(id);
+      }
+    }
+    syncedStates = { ...nextStates };
+    if (!a && !r) {
+      return;
+    }
+    const updates: { a?: typeof a; r?: string[] } = {};
+    if (a) {
+      updates.a = a;
+    }
+    if (r) {
+      updates.r = r;
+    }
+    entityStateSubscribers.forEach((cb) => cb(updates));
+  };
+
+  if (provideContexts) {
+    new ContextProvider(baseEl(), {
+      context: entityStatesHubContext,
+      initialValue: new EntityStatesHub(
+        getEntityStatesStore(hassObj.connection)
+      ),
+    });
+  }
+
   // Check the conditions again after each state update, also when the host
   // passed its own updateHass, as the demo does
   const applyUpdate = hassObj.updateHass;
@@ -740,6 +817,7 @@ export const provideHass = (
     applyUpdate(obj);
 
     if (obj.states) {
+      syncEntityStateSubscribers(obj.states);
       conditionChecks.forEach((check) => check());
     }
   };
