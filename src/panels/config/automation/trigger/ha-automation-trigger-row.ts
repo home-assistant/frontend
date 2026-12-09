@@ -927,7 +927,10 @@ export default class HaAutomationTriggerRow extends LitElement {
           value: portTrigger(
             trigger,
             createTrigger(value, target),
-            this.hass,
+            this.hass.states,
+            this.hass.entities,
+            this.hass.devices,
+            this.hass.areas,
             this.triggerDescriptions
           ),
         });
