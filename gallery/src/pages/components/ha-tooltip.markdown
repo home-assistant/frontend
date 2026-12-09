@@ -18,6 +18,13 @@ This is a tooltip
 </ha-tooltip>
 ```
 
+Text is centered. A tooltip with wrapped text is only as wide as its longest line.
+
+<ha-button id="hover-long">Hover Me</ha-button>
+<ha-tooltip for="hover-long">
+This is a tooltip with a text that is too long for a single line
+</ha-tooltip>
+
 ## Documentation
 
 This element is based on webawesome `wa-tooltip` it only sets some css tokens and has a custom show/hide animation.

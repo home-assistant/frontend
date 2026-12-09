@@ -1,5 +1,5 @@
 import Tooltip from "@home-assistant/webawesome/dist/components/tooltip/tooltip";
-import type { CSSResultGroup } from "lit";
+import type { CSSResultGroup, PropertyValues } from "lit";
 import { css } from "lit";
 import { customElement, property } from "lit/decorators";
 
@@ -10,6 +10,40 @@ export class HaTooltip extends Tooltip {
 
   /** The amount of time to wait before hiding the tooltip when the user mouses out.. */
   @property({ attribute: "hide-delay", type: Number }) hideDelay = 150;
+
+  protected updated(changedProps: PropertyValues): void {
+    super.updated(changedProps);
+    if (changedProps.has("open") && this.open) {
+      this._fitWidth();
+    }
+  }
+
+  /**
+   * Narrows the tooltip to its longest line. A box of wrapped text takes its
+   * maximum width, which leaves empty space next to the text.
+   */
+  private async _fitWidth(): Promise<void> {
+    // the content is laid out once the popup is shown
+    await this.popup.updateComplete;
+    const body = this.body;
+    body.style.width = "";
+    const range = document.createRange();
+    range.selectNodeContents(this);
+    const textWidth = Math.ceil(range.getBoundingClientRect().width);
+    if (!this.open || !textWidth) {
+      return;
+    }
+    const style = getComputedStyle(body);
+    const spare =
+      body.clientWidth -
+      parseFloat(style.paddingLeft) -
+      parseFloat(style.paddingRight) -
+      textWidth;
+    if (spare >= 1) {
+      body.style.width = `${parseFloat(style.width) - spare}px`;
+      this.popup.reposition();
+    }
+  }
 
   static get styles(): CSSResultGroup {
     return [
@@ -56,6 +90,8 @@ export class HaTooltip extends Tooltip {
 
         .body {
           box-shadow: var(--ha-tooltip-box-shadow, var(--ha-box-shadow-m));
+          text-align: center;
+          text-wrap: balance;
         }
       `,
     ];
