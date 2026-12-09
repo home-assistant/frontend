@@ -5,9 +5,11 @@ import {
   mdiCommentTextOutline,
   mdiDelete,
   mdiDotsVertical,
+  mdiPlayCircleOutline,
   mdiPlaylistEdit,
   mdiPlusCircleMultipleOutline,
   mdiRename,
+  mdiStopCircleOutline,
 } from "@mdi/js";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
@@ -25,6 +27,7 @@ import { capitalizeFirstLetter } from "../../../../common/string/capitalize-firs
 import { truncateWithEllipsis } from "../../../../common/string/truncate-with-ellipsis";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/automation/ha-automation-row";
+import "../../../../components/automation/ha-automation-row-event-chip";
 import type { HaAutomationRow } from "../../../../components/automation/ha-automation-row";
 import "../../../../components/ha-card";
 import "../../../../components/ha-dropdown";
@@ -278,7 +281,21 @@ export default class HaAutomationOptionRow extends LitElement {
             : nothing
         }
       </h3>
-
+      ${
+        this.option
+          ? html`<ha-automation-row-event-chip
+              .show=${this.option.enabled === false}
+              slot="event"
+              variant="neutral"
+              class="event-chip"
+              aria-live="polite"
+            >
+              ${this._localize(
+                "ui.panel.config.automation.editor.actions.disabled"
+              )}
+            </ha-automation-row-event-chip>`
+          : nothing
+      }
       ${renderRowErrorIcon(
         this._localize,
         this.pathController.errors,
@@ -390,6 +407,22 @@ export default class HaAutomationOptionRow extends LitElement {
                       `
                     : nothing
                 }
+
+                <ha-dropdown-item value="disable" .disabled=${this.disabled}>
+                  <ha-svg-icon
+                    slot="icon"
+                    .path=${
+                      this.option.enabled === false
+                        ? mdiPlayCircleOutline
+                        : mdiStopCircleOutline
+                    }
+                  ></ha-svg-icon>
+                  ${this._renderOverflowLabel(
+                    this._localize(
+                      `ui.panel.config.automation.editor.actions.${this.option.enabled === false ? "enable" : "disable"}`
+                    )
+                  )}
+                </ha-dropdown-item>
 
                 <ha-dropdown-item
                   value="delete"
@@ -512,6 +545,7 @@ export default class HaAutomationOptionRow extends LitElement {
           this.optionsInSidebar
             ? html`<ha-automation-row
                 left-chevron
+                .disabled=${this.option?.enabled === false}
                 .collapsed=${this._collapsed}
                 .selected=${this._selected}
                 .sortSelected=${this.sortSelected}
@@ -597,6 +631,9 @@ export default class HaAutomationOptionRow extends LitElement {
       case "edit_note":
         this._editNoteOption();
         break;
+      case "disable":
+        this._onDisable();
+        break;
       case "delete":
         this._removeOption();
         break;
@@ -634,6 +671,23 @@ export default class HaAutomationOptionRow extends LitElement {
           },
         },
       });
+    }
+  };
+
+  private _onDisable = () => {
+    if (!this.option) {
+      return;
+    }
+    const value: Option = {
+      ...this.option,
+      enabled: !(this.option.enabled ?? true),
+    };
+    fireEvent(this, "value-changed", { value });
+
+    if (this._selected) {
+      this.openSidebar(value); // refresh sidebar
+    } else if (this._yamlMode) {
+      this._yamlEditor?.setValue(value);
     }
   };
 
@@ -753,6 +807,7 @@ export default class HaAutomationOptionRow extends LitElement {
         this._renameOption();
       },
       editNote: this._editNoteOption,
+      disable: this._onDisable,
       delete: this._removeOption,
       duplicate: this._duplicateOption,
       toggleYamlMode: (yamlMode?: boolean) => {
