@@ -171,6 +171,8 @@ class AddIntegrationDialog extends DialogHistoryMixin<
 
   @state() private _subcategory?: string;
 
+  @state() private _expanded = new Set<string>();
+
   @state() private _categoryIcons?: IntegrationCategoryIcons;
 
   @state() private _showDiscoveredView = false;
@@ -261,6 +263,7 @@ class AddIntegrationDialog extends DialogHistoryMixin<
       const [category, subcategory] = params.category.split(".");
       this._category = category;
       this._subcategory = subcategory || undefined;
+      this._expanded = new Set([category]);
     }
     const loadPromise = this._load(params?.integrationFilter);
 
@@ -1313,7 +1316,7 @@ class AddIntegrationDialog extends DialogHistoryMixin<
               </div>`
       }
       <div class=${classMap({ content: true, single: this._narrow })}>
-        ${browse ? this._renderBrowsePane(!showBrowse) : nothing}
+        ${showBrowse ? this._renderBrowsePane() : nothing}
         ${
           showItems
             ? html`<div class="items">
@@ -1504,6 +1507,9 @@ class AddIntegrationDialog extends DialogHistoryMixin<
     this._brand = view.brand;
     this._category = view.category;
     this._subcategory = view.subcategory;
+    if (view.category) {
+      this._expanded = new Set([...this._expanded, view.category]);
+    }
     this._drillIn();
   }
 
@@ -1596,11 +1602,9 @@ class AddIntegrationDialog extends DialogHistoryMixin<
     PROTOCOL_INTEGRATIONS.filter((domain) => components.includes(domain))
   );
 
-  // Hidden, not removed, so it keeps the expanded categories
-  private _renderBrowsePane(hidden: boolean) {
+  private _renderBrowsePane() {
     const counts = this._getCounts();
     return html`<ha-integration-browse-pane
-      ?hidden=${hidden}
       .narrow=${this._narrow}
       .browseBy=${this._browseBy}
       .brands=${
@@ -1622,9 +1626,23 @@ class AddIntegrationDialog extends DialogHistoryMixin<
       .category=${this._category}
       .subcategory=${this._subcategory}
       .discovered=${this._showDiscoveredView}
+      .expanded=${this._expanded}
       @browse-view-picked=${this._browseViewPicked}
       @protocol-picked=${this._handleProtocolPicked}
+      @category-expanded=${this._categoryExpanded}
     ></ha-integration-browse-pane>`;
+  }
+
+  private _categoryExpanded(
+    ev: HASSDomEvent<HASSDomEvents["category-expanded"]>
+  ) {
+    const expanded = new Set(this._expanded);
+    if (ev.detail.expanded) {
+      expanded.add(ev.detail.category);
+    } else {
+      expanded.delete(ev.detail.category);
+    }
+    this._expanded = expanded;
   }
 
   private _browseViewPicked(

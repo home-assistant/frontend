@@ -46,6 +46,7 @@ import type {
  * @fires browse-view-picked - A brand, category, all integrations or the
  * discovered devices were picked.
  * @fires protocol-picked - A protocol to add a device with was picked.
+ * @fires category-expanded - A category in the tree was expanded or collapsed.
  */
 @customElement("ha-integration-browse-pane")
 export class HaIntegrationBrowsePane extends LitElement {
@@ -74,11 +75,12 @@ export class HaIntegrationBrowsePane extends LitElement {
 
   @property({ attribute: false }) public discovered = false;
 
+  @property({ attribute: false }) public expanded: ReadonlySet<string> =
+    new Set();
+
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: ContextType<typeof internationalizationContext>;
-
-  @state() private _expanded = new Set<string>();
 
   @query(".selected, wa-tree-item[selected]")
   private _selectedRow?: HTMLElement;
@@ -88,17 +90,6 @@ export class HaIntegrationBrowsePane extends LitElement {
     await this.updateComplete;
     this._selectedRow?.focus();
     return !!this._selectedRow;
-  }
-
-  protected willUpdate(changedProps: PropertyValues<this>) {
-    super.willUpdate(changedProps);
-    if (
-      this.category &&
-      (changedProps.has("category") || changedProps.has("subcategory")) &&
-      !this._expanded.has(this.category)
-    ) {
-      this._expanded = new Set([...this._expanded, this.category]);
-    }
   }
 
   protected updated(changedProps: PropertyValues<this>) {
@@ -266,7 +257,7 @@ export class HaIntegrationBrowsePane extends LitElement {
         return html`<wa-tree-item
           .category=${category.slug}
           .selected=${live(current && !this.subcategory)}
-          .expanded=${live(this._expanded.has(category.slug))}
+          .expanded=${live(this.expanded.has(category.slug))}
         >
           ${this._renderIcon(category.slug)}
           <span class="name">${category.name}</span>
@@ -336,16 +327,9 @@ export class HaIntegrationBrowsePane extends LitElement {
   ) {
     const { category } = ev.target;
     const open = ev.type === "wa-expand";
-    if (this._expanded.has(category) === open) {
-      return;
+    if (this.expanded.has(category) !== open) {
+      fireEvent(this, "category-expanded", { category, expanded: open });
     }
-    const expanded = new Set(this._expanded);
-    if (open) {
-      expanded.add(category);
-    } else {
-      expanded.delete(category);
-    }
-    this._expanded = expanded;
   }
 
   static styles = css`
@@ -355,9 +339,6 @@ export class HaIntegrationBrowsePane extends LitElement {
       overflow: auto;
       border-radius: var(--ha-border-radius-xl);
       border: 1px solid var(--ha-color-border-neutral-quiet);
-    }
-    :host([hidden]) {
-      display: none;
     }
     ha-list-item-button {
       --ha-row-item-padding-block: var(--ha-space-1);
@@ -449,5 +430,6 @@ declare global {
 
   interface HASSDomEvents {
     "browse-view-picked": BrowseView;
+    "category-expanded": { category: string; expanded: boolean };
   }
 }
