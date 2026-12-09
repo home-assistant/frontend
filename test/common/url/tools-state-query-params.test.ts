@@ -45,6 +45,7 @@ describe("tools state query params", () => {
         },
         "ha-filter-devices": { ids: [], patterns: ["Washer, dryer"] },
         "ha-filter-states": { ids: ["on"], patterns: ["heat*"] },
+        "ha-filter-floor-areas": { patterns: ["kitch*"] },
       },
       open: "light.lamp",
       view: "set-state",

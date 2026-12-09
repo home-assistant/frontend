@@ -2,6 +2,7 @@ import type { SortingDirection } from "../../components/data-table/ha-data-table
 import type {
   DataTableFiltersValue,
   DataTableFiltersValues,
+  FloorAreasFilterValue,
   ListFilterValue,
 } from "../../data/data_table_filters";
 import { listFilterValue } from "../../data/data_table_filters";
@@ -38,6 +39,7 @@ export const toolsStateQueryParamConfig = {
   list: [
     "floor",
     "area",
+    "area_match",
     "device",
     "device_match",
     "entity",
@@ -117,6 +119,13 @@ const listFilterFromUrl = (
   };
 };
 
+// Areas can also hold patterns, which the shared params leave out
+const floorAreasFromUrl = (
+  value: FloorAreasFilterValue | undefined,
+  matches: string[]
+): FloorAreasFilterValue | undefined =>
+  matches.length ? { ...value, patterns: matches } : value;
+
 export const toolsStateParamsFromView = (
   view: ToolsStateView
 ): ToolsStateQueryParams => {
@@ -125,6 +134,7 @@ export const toolsStateParamsFromView = (
   return {
     search: view.search,
     ...floorAreasFilterParams(filters["ha-filter-floor-areas"]),
+    area_match: patterns(filters["ha-filter-floor-areas"])?.map(escapeItem),
     device: listFilterIds(filters["ha-filter-devices"]),
     device_match: patterns(filters["ha-filter-devices"])?.map(escapeItem),
     no_device: listFilterNone(filters["ha-filter-devices"]),
@@ -191,10 +201,13 @@ export const toolsStateViewFromUrl = (
   return {
     search: params.search ?? "",
     filters: {
-      "ha-filter-floor-areas": floorAreasFilterFromParams(
-        values("floor"),
-        values("area"),
-        params.no_area
+      "ha-filter-floor-areas": floorAreasFromUrl(
+        floorAreasFilterFromParams(
+          values("floor"),
+          values("area"),
+          params.no_area
+        ),
+        values("area_match")
       ),
       "ha-filter-devices": listFilterFromUrl(
         values("device"),

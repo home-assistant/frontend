@@ -111,29 +111,39 @@ const floorAreasValue = (
   value && !Array.isArray(value) ? (value as FloorAreasFilterValue) : undefined;
 
 /**
- * Areas match the entity's own area or its device's, and floors the floor of
- * that area. Worked out from the registries, so no lookup is needed.
+ * Areas match the entity's own area or its device's, floors the floor of that
+ * area, and patterns the area's name. Worked out from the registries, so no
+ * lookup is needed.
  */
 const matchesFloorAreas = (
   value: DataTableFiltersValue,
+  patterns: RegExp[],
   entityId: string,
   registries: HomeAssistantRegistries
 ): boolean => {
   const filter = floorAreasValue(value);
 
-  if (!filter?.areas?.length && !filter?.floors?.length && !filter?.no_area) {
+  if (
+    !filter?.areas?.length &&
+    !filter?.floors?.length &&
+    !filter?.no_area &&
+    !patterns.length
+  ) {
     return true;
   }
 
   const area = entityArea(entityId, registries);
 
   if (!area) {
-    return !!filter.no_area;
+    return !!filter?.no_area;
   }
 
+  const areaName = computeAreaName(area) ?? "";
+
   return (
-    !!filter.areas?.includes(area.area_id) ||
-    (!!area.floor_id && !!filter.floors?.includes(area.floor_id))
+    !!filter?.areas?.includes(area.area_id) ||
+    (!!area.floor_id && !!filter?.floors?.includes(area.floor_id)) ||
+    patterns.some((regExp) => regExp.test(areaName))
   );
 };
 
@@ -161,8 +171,11 @@ export const filterStates = (
   const floorAreas = picked("ha-filter-floor-areas");
 
   if (floorAreas) {
+    const patterns =
+      floorAreasValue(floorAreas)?.patterns?.map(wildcardRegExp) ?? [];
+
     checks.push((stateObj) =>
-      matchesFloorAreas(floorAreas, stateObj.entity_id, registries)
+      matchesFloorAreas(floorAreas, patterns, stateObj.entity_id, registries)
     );
   }
 
@@ -284,7 +297,8 @@ export const hasStatesFilter = (filters: DataTableFiltersValues): boolean =>
       ? !!(
           floorAreasValue(value)?.areas?.length ||
           floorAreasValue(value)?.floors?.length ||
-          floorAreasValue(value)?.no_area
+          floorAreasValue(value)?.no_area ||
+          floorAreasValue(value)?.patterns?.length
         )
       : key === ATTRIBUTE_FILTER
         ? !!attributeFilterText(value)
