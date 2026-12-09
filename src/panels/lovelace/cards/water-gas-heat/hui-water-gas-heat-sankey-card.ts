@@ -99,7 +99,7 @@ abstract class HuiWaterGasHeatSankeyCard
   @consume({ context: registriesContext, subscribe: true })
   private _registries!: HomeAssistantRegistries;
 
-  // Not @state: labels and area grouping refresh with _data, not per state.
+  // Not @state: labels refresh with _data, not per state.
   @consume({ context: statesContext, subscribe: true })
   private _states!: HassEntityStates;
 
@@ -294,7 +294,6 @@ abstract class HuiWaterGasHeatSankeyCard
 
     const { group_by_area, group_by_floor } = this._config;
     const layout = buildSankeyLayout({
-      states: this._states,
       registries: this._registries,
       computedStyle,
       localize: this._i18n.localize,

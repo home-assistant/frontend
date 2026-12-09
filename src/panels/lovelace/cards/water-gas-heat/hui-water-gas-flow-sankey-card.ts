@@ -338,7 +338,6 @@ abstract class HuiWaterGasFlowSankeyCard
 
     const { group_by_area, group_by_floor, layout, title } = this._config;
     const sankeyLayout = buildSankeyLayout({
-      states: this._states,
       registries: this._registries,
       computedStyle,
       localize: this._i18n.localize,

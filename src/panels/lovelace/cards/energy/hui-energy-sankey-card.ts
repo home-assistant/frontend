@@ -126,7 +126,7 @@ class HuiEnergySankeyCard
   })
   private _darkMode!: boolean;
 
-  // Not @state: labels and area grouping refresh with _data, not per state.
+  // Not @state: labels refresh with _data, not per state.
   @consume({ context: statesContext, subscribe: true })
   private _states!: HassEntityStates;
 
@@ -391,7 +391,6 @@ class HuiEnergySankeyCard
 
     const { group_by_area, group_by_floor } = this._config;
     const layout = buildSankeyLayout({
-      states: this._states,
       registries: this._registries,
       computedStyle,
       localize: this._i18n.localize,
