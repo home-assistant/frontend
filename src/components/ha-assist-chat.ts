@@ -613,6 +613,9 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
     // An agent that handles audio can send its transcript after the response
     // starts, so the response also starts at intent-start
     let responseStarted = false;
+    // The audio of an agent that handles audio can end before intent-end
+    // tells whether the conversation continues
+    let audioEnded = false;
     const startResponse = () => {
       if (responseStarted) {
         return;
@@ -636,6 +639,7 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
             );
             this._audio.play();
             this._audio.addEventListener("ended", () => {
+              audioEnded = true;
               this._unloadAudio();
               if (hassMessageProcesser.continueConversation) {
                 this._startListening();
@@ -676,6 +680,9 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
             hassMessageProcesser.processEvent(event);
             if (event.type === "intent-end") {
               this._conversationId = event.data.intent_output.conversation_id;
+              if (audioEnded && hassMessageProcesser.continueConversation) {
+                this._startListening();
+              }
             }
           } else if (event.type === "run-end") {
             this._stt_binary_handler_id = undefined;
