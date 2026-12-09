@@ -989,12 +989,7 @@ export class HaServiceControl extends LitElement {
     if (newService) {
       const serviceData = this._getServiceInfo(newService, this._services);
       const currentTarget = this._value?.target;
-      if (
-        currentTarget &&
-        serviceData?.target &&
-        this._states &&
-        this._registries
-      ) {
+      if (currentTarget && serviceData?.target) {
         const data = this._value!.data;
         target = filterTargetForSelector(
           {
@@ -1006,10 +1001,10 @@ export class HaServiceControl extends LitElement {
             exclude: currentTarget.exclude,
           },
           { target: { ...serviceData.target } },
-          this._states,
-          this._registries.entities,
-          this._registries.devices,
-          this._registries.areas
+          this._states!,
+          this._registries!.entities,
+          this._registries!.devices,
+          this._registries!.areas
         );
       }
     }
