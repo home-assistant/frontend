@@ -1,7 +1,6 @@
 import type { PropertyValues, TemplateResult } from "lit";
 import { css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
-import { assert } from "superstruct";
 import { handleStructError } from "../../../../common/structs/handle-errors";
 import "../../../../components/ha-tab-group";
 import "../../../../components/ha-tab-group-tab";
@@ -78,12 +77,7 @@ export class HuiCardElementEditor extends HuiTypedElementEditor<LovelaceCardConf
     }
 
     try {
-      if (editor.configStruct) {
-        assert(value, editor.configStruct);
-      }
-      if (editor.editorStruct) {
-        assert(value, editor.editorStruct);
-      }
+      editor.assertConfig?.(value);
     } catch (err: any) {
       const msgs = handleStructError(this._localize, err);
       throw new GUISupportError(

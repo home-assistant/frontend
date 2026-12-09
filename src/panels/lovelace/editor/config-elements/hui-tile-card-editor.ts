@@ -1,6 +1,7 @@
 import {
   any,
   array,
+  assert,
   assign,
   boolean,
   enums,
@@ -58,9 +59,13 @@ export class TileCardEditor implements LovelaceConfigEditor<
   TileCardConfig,
   TileCardFormData
 > {
-  public configStruct = cardConfigStruct;
+  public configKeyOrder = Object.keys(cardConfigStruct.schema);
 
   public schemaDependencies = ["entity", "state_content"];
+
+  public assertConfig(config: TileCardConfig): void {
+    assert(config, cardConfigStruct);
+  }
 
   public configToData(config: TileCardConfig): TileCardFormData {
     const { vertical, ...rest } = config;

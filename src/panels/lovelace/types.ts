@@ -1,5 +1,4 @@
 import type { HassEntityState } from "home-assistant-js-websocket";
-import type { Struct } from "superstruct";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import type { HaFormSchema } from "../../components/ha-form/types";
 import type { LovelaceBadgeConfig } from "../../data/lovelace/config/badge";
@@ -125,9 +124,9 @@ export interface LovelaceConfigEditor<
   T extends LovelaceCardConfig = LovelaceCardConfig,
   D = T,
 > {
-  configStruct?: Struct<any, any>;
-  editorStruct?: Struct<any, any>;
+  configKeyOrder?: readonly string[];
   schemaDependencies?: readonly string[];
+  assertConfig?(config: T): void;
   configToData?(config: T): D;
   dataToConfig?(data: D): T;
   getSchema(

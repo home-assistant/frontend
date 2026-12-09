@@ -1,7 +1,6 @@
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
-import type { Struct } from "superstruct";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
@@ -72,13 +71,6 @@ export const schemaDependenciesChanged = (
   return dependencies.some((key) => previousData[key] !== data[key]);
 };
 
-const getKeyOrder = (struct?: Struct<any, any>): string[] | undefined => {
-  if (struct?.type !== "object") {
-    return undefined;
-  }
-  return Object.keys(struct.schema as Record<string, unknown>);
-};
-
 @customElement("hui-card-config-editor")
 export class HuiCardConfigEditor
   extends LitElement
@@ -105,8 +97,6 @@ export class HuiCardConfigEditor
   );
 
   private _actionsSchema = memoizeOne(actionsSchema);
-
-  private _keyOrder = memoizeOne(getKeyOrder);
 
   protected render() {
     if (!this.content || !this._config) {
@@ -156,7 +146,7 @@ export class HuiCardConfigEditor
     const config = editor?.dataToConfig
       ? editor.dataToConfig(ev.detail.value)
       : ev.detail.value;
-    const keyOrder = this._keyOrder(editor?.configStruct);
+    const keyOrder = editor?.configKeyOrder;
 
     if (!keyOrder) {
       fireEvent(this, "config-changed", { config });
