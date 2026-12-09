@@ -8,6 +8,7 @@ import { computeDomain } from "../../../../common/entity/compute_domain";
 import { getEntityAreaId } from "../../../../common/entity/context/get_entity_context";
 import { stripDiacritics } from "../../../../common/string/strip-diacritics";
 import {
+  hasFilterSelection,
   listFilterValue,
   matchesListFilter,
   wildcardRegExp,
@@ -130,76 +131,142 @@ const matchesFloorAreas = (
   );
 };
 
-/** Entities that pass every filter, sorted by entity ID. */
+type StateCheck = (stateObj: HassEntityState) => boolean;
+
+/**
+ * Entities that pass every filter, sorted by entity ID. Only the filters with
+ * something picked are checked, so names are only worked out when one needs
+ * them; the list is built again on every state change.
+ */
 export const filterStates = (
   states: HassEntityStates,
   filters: DataTableFiltersValues,
   context: StatesFilterContext
 ): string[] => {
   const { registries, entitySources, labels } = context;
+  const checks: StateCheck[] = [];
+
+  const picked = (key: string) => {
+    const value = filters[key];
+
+    return hasFilterSelection(value) ? value : undefined;
+  };
+
+  const floorAreas = picked("ha-filter-floor-areas");
+
+  if (floorAreas) {
+    checks.push((stateObj) =>
+      matchesFloorAreas(floorAreas, stateObj.entity_id, registries)
+    );
+  }
+
+  const devices = picked("ha-filter-devices");
+
+  if (devices) {
+    checks.push((stateObj) => {
+      const device = entityDevice(stateObj.entity_id, registries);
+
+      return matchesListFilter(
+        devices,
+        [device?.id],
+        [device ? computeDeviceName(device) : undefined]
+      );
+    });
+  }
+
+  const entities = picked("ha-filter-entities");
+
+  if (entities) {
+    checks.push((stateObj) =>
+      matchesListFilter(
+        entities,
+        [stateObj.entity_id],
+        [stateObj.entity_id, context.entityName?.(stateObj)]
+      )
+    );
+  }
+
+  const domains = picked("ha-filter-domains");
+
+  if (domains) {
+    checks.push((stateObj) => {
+      const domain = computeDomain(stateObj.entity_id);
+
+      return matchesListFilter(
+        domains,
+        [domain],
+        [domain, context.domainName?.(domain)]
+      );
+    });
+  }
+
+  const integrations = picked("ha-filter-integrations");
+
+  if (integrations) {
+    checks.push((stateObj) => {
+      const entityId = stateObj.entity_id;
+
+      const integration =
+        registries.entities[entityId]?.platform ??
+        entitySources?.[entityId]?.domain;
+
+      return matchesListFilter(
+        integrations,
+        [integration],
+        [
+          integration,
+          integration ? context.domainName?.(integration) : undefined,
+        ]
+      );
+    });
+  }
+
+  const deviceClasses = picked("ha-filter-device-classes");
+
+  if (deviceClasses) {
+    checks.push((stateObj) =>
+      matchesListFilter(
+        deviceClasses,
+        [stateObj.attributes.device_class],
+        [stateObj.attributes.device_class]
+      )
+    );
+  }
+
+  const labelFilter = picked("ha-filter-labels");
+
+  if (labelFilter) {
+    checks.push((stateObj) => {
+      const entry = registries.entities[stateObj.entity_id];
+
+      return matchesListFilter(
+        labelFilter,
+        entry?.labels,
+        entry?.labels.map((labelId) => labels?.[labelId]?.name)
+      );
+    });
+  }
+
+  const stateFilter = picked("ha-filter-states");
+
+  if (stateFilter) {
+    checks.push((stateObj) =>
+      matchesListFilter(
+        stateFilter,
+        [stateObj.state],
+        [stateObj.state, context.stateName?.(stateObj)]
+      )
+    );
+  }
 
   const attribute = attributeFilterText(filters[ATTRIBUTE_FILTER]);
 
-  const matchesAttribute = attribute
-    ? attributeFilterFunc(attribute)
-    : undefined;
+  if (attribute) {
+    checks.push(attributeFilterFunc(attribute));
+  }
 
   return Object.values(states)
-    .filter((stateObj) => {
-      const entityId = stateObj.entity_id;
-      const entry = registries.entities[entityId];
-      const domain = computeDomain(entityId);
-      const integration = entry?.platform ?? entitySources?.[entityId]?.domain;
-      const device = entityDevice(entityId, registries);
-      const deviceClass = stateObj.attributes.device_class;
-
-      return (
-        matchesFloorAreas(
-          filters["ha-filter-floor-areas"],
-          entityId,
-          registries
-        ) &&
-        matchesListFilter(
-          filters["ha-filter-devices"],
-          [device?.id],
-          [device ? computeDeviceName(device) : undefined]
-        ) &&
-        matchesListFilter(
-          filters["ha-filter-entities"],
-          [entityId],
-          [entityId, context.entityName?.(stateObj)]
-        ) &&
-        matchesListFilter(
-          filters["ha-filter-domains"],
-          [domain],
-          [domain, context.domainName?.(domain)]
-        ) &&
-        matchesListFilter(
-          filters["ha-filter-integrations"],
-          [integration],
-          [
-            integration,
-            integration ? context.domainName?.(integration) : undefined,
-          ]
-        ) &&
-        matchesListFilter(
-          filters["ha-filter-device-classes"],
-          [deviceClass],
-          [deviceClass]
-        ) &&
-        matchesListFilter(
-          filters["ha-filter-labels"],
-          entry?.labels,
-          entry?.labels.map((labelId) => labels?.[labelId]?.name)
-        ) &&
-        matchesListFilter(
-          filters["ha-filter-states"],
-          [stateObj.state],
-          [stateObj.state, context.stateName?.(stateObj)]
-        ) &&
-        (!matchesAttribute || matchesAttribute(stateObj))
-      );
-    })
+    .filter((stateObj) => checks.every((check) => check(stateObj)))
     .map((stateObj) => stateObj.entity_id)
     .sort();
 };
