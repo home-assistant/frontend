@@ -84,7 +84,7 @@ export class HaAutomationConditionLiveTest extends LitElement {
     if (this._conditionUnsub) {
       this._conditionUnsub.then(
         (unsub) => unsub(),
-        () => {}
+        () => undefined
       );
       this._conditionUnsub = undefined;
     }
