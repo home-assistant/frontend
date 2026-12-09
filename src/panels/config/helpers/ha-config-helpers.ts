@@ -1403,7 +1403,7 @@ ${rejected
     const url = getConfigEntryDiagnosticsDownloadUrl(
       helper.configEntry!.entry_id
     );
-    const signedUrl = await getSignedPath(this.hass, url);
+    const signedUrl = await getSignedPath(this.hass.callWS, url);
     fileDownload(signedUrl.path);
   }
 

@@ -18,7 +18,7 @@ export const downloadBackupFile = async (
   encryptionKey?: string | null
 ) => {
   const signedUrl = await getSignedPath(
-    hass,
+    hass.callWS,
     getBackupDownloadUrl(backupId, preferedAgent, encryptionKey)
   );
   fileDownload(signedUrl.path);

@@ -737,7 +737,7 @@ export class HaConfigEntryRow extends LitElement {
     const anchor = ev.currentTarget;
     ev.preventDefault();
     const signedUrl = await getSignedPath(
-      this.hass,
+      this.hass.callWS,
       anchor.getAttribute("href")
     );
     fileDownload(signedUrl.path);

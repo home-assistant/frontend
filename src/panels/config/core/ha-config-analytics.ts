@@ -314,7 +314,10 @@ class ConfigAnalytics extends SubscribeMixin(LitElement) {
   }
 
   private async _downloadDeviceInfo(): Promise<void> {
-    const signedPath = await getSignedPath(this.hass, "/api/analytics/devices");
+    const signedPath = await getSignedPath(
+      this.hass.callWS,
+      "/api/analytics/devices"
+    );
     fileDownload(signedPath.path);
   }
 

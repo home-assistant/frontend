@@ -589,7 +589,7 @@ class ErrorLogCard extends LitElement {
           ? `${this.provider}_${timeString}.log`
           : `home-assistant_${timeString}.log`;
 
-      const signedUrl = await getSignedPath(this._api, downloadUrl);
+      const signedUrl = await getSignedPath(this._api.callWS, downloadUrl);
       fileDownload(signedUrl.path, logFileName);
     }
   }

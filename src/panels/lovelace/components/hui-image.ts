@@ -171,7 +171,7 @@ export class HuiImage extends LitElement {
     const firstHass = changedProps.has("hass") && !changedProps.get("hass");
     if (this.hass && (changedProps.has("image") || firstHass)) {
       if (this.image && isMediaSourceContentId(this.image)) {
-        resolveMediaSource(this.hass, this.image).then((result) => {
+        resolveMediaSource(this.hass.callWS, this.image).then((result) => {
           this._resolvedImageSrc = result.url;
         });
       } else {
@@ -180,9 +180,11 @@ export class HuiImage extends LitElement {
     }
     if (this.hass && (changedProps.has("darkModeImage") || firstHass)) {
       if (this.darkModeImage && isMediaSourceContentId(this.darkModeImage)) {
-        resolveMediaSource(this.hass, this.darkModeImage).then((result) => {
-          this._resolvedDarkModeImageSrc = result.url;
-        });
+        resolveMediaSource(this.hass.callWS, this.darkModeImage).then(
+          (result) => {
+            this._resolvedDarkModeImageSrc = result.url;
+          }
+        );
       } else {
         this._resolvedDarkModeImageSrc = this.darkModeImage;
       }
@@ -196,7 +198,7 @@ export class HuiImage extends LitElement {
           (typeof value === "object" && value.media_content_id) ||
           (value as string | undefined);
         if (isMediaSourceContentId(image)) {
-          resolveMediaSource(this.hass!, image).then((result) => {
+          resolveMediaSource(this.hass!.callWS, image).then((result) => {
             this._resolvedStateImages = {
               ...this._resolvedStateImages,
               [key]: result.url,
@@ -485,7 +487,8 @@ export class HuiImage extends LitElement {
       height = Math.ceil(this._lastImageHeight * devicePixelRatio);
     }
     this._cameraImageSrc = await fetchThumbnailUrlWithCache(
-      this.hass,
+      this.hass.callWS,
+      this.hass.hassUrl,
       this.cameraImage,
       width,
       height
