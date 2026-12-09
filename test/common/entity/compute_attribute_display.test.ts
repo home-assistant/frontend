@@ -100,6 +100,24 @@ describe("computeAttributeValueDisplay", () => {
     expect(result).toBe("42%");
   });
 
+  it("should format a media duration with fractions of a second", () => {
+    const stateObj = {
+      entity_id: "media_player.test",
+      attributes: {
+        media_duration: 213.787,
+      },
+    } as unknown as HassEntityStateBase;
+    const result = computeAttributeValueDisplay(
+      localizeMock,
+      stateObj,
+      localeMock,
+      configMock,
+      entitiesMock,
+      "media_duration"
+    );
+    expect(result).toBe("03:33");
+  });
+
   it("should return formatted date for date string", () => {
     const result = computeAttributeValueDisplay(
       localizeMock,

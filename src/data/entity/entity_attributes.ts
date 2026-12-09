@@ -73,9 +73,12 @@ export const DOMAIN_ATTRIBUTES_FORMATERS: Record<
   media_player: {
     volume_level: (value) => Math.round(value * 100).toString(),
     media_duration: (value, locale) => {
-      const hours = Math.floor(value / 3600);
-      const minutes = Math.floor((value % 3600) / 60);
-      const seconds = value % 60;
+      // Players like Cast report fractions of a second, which
+      // Intl.DurationFormat rejects
+      const totalSeconds = Math.floor(value);
+      const hours = Math.floor(totalSeconds / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const seconds = totalSeconds % 60;
       return formatDurationDigital(locale, { hours, minutes, seconds })!;
     },
   },
