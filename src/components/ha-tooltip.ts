@@ -47,19 +47,28 @@ export class HaTooltip extends Tooltip {
     if (right <= left) {
       return;
     }
-    // the show animation can scale the popup, which scales the measured lines
-    const scale = body.getBoundingClientRect().width / body.offsetWidth;
-    const textWidth = Math.ceil((right - left) / scale);
     const style = getComputedStyle(body);
-    const spare =
-      body.clientWidth -
-      parseFloat(style.paddingLeft) -
-      parseFloat(style.paddingRight) -
-      textWidth;
-    if (spare >= 1) {
-      body.style.width = `${parseFloat(style.width) - spare}px`;
-      this.popup.reposition();
+    const width = parseFloat(style.width);
+    const edges =
+      parseFloat(style.paddingLeft) +
+      parseFloat(style.paddingRight) +
+      parseFloat(style.borderLeftWidth) +
+      parseFloat(style.borderRightWidth);
+    const outerWidth = style.boxSizing === "border-box" ? width : width + edges;
+    // the show animation can scale the popup, which scales the measured lines
+    const scale = body.getBoundingClientRect().width / outerWidth;
+    const spare = Math.floor(outerWidth - edges - (right - left) / scale);
+    if (!Number.isFinite(spare) || spare < 1) {
+      return;
     }
+    const height = body.offsetHeight;
+    body.style.width = `${width - spare}px`;
+    if (body.offsetHeight > height || body.scrollWidth > body.clientWidth) {
+      // content other than text needs the room, like an icon or a padded element
+      body.style.width = "";
+      return;
+    }
+    this.popup.reposition();
   }
 
   static get styles(): CSSResultGroup {
