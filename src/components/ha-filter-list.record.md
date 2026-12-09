@@ -55,7 +55,7 @@ The content of a list filter in the filter pane: a search box and a multi-select
 
 **States** `[review]`
 
-- `state.1` The search only shows with more items than `FILTER_SEARCH_MIN_OPTIONS`, or while it has text.
+- `state.1` The search only shows with more items than `FILTER_SEARCH_MIN_OPTIONS`, while it has text, or always with `allow-patterns`, where it is the only way to type a pattern.
 - `state.2` The match option only shows while the search has text that is not a picked pattern.
 
 **Behaviour** `[review]`

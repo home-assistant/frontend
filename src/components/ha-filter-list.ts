@@ -95,7 +95,9 @@ export class HaFilterList extends LitElement {
     const rows = this._currentRows();
     return html`
       ${
-        this._search || this.items.length > FILTER_SEARCH_MIN_OPTIONS
+        this._search ||
+        this.allowPatterns ||
+        this.items.length > FILTER_SEARCH_MIN_OPTIONS
           ? html`<ha-input-search
               appearance="outlined"
               .value=${this._search}
