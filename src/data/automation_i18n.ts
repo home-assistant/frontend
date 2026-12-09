@@ -14,7 +14,6 @@ import {
   formatTimeWithSeconds,
 } from "../common/datetime/format_time";
 import { normalizeDuration } from "../common/datetime/normalize_duration";
-import secondsToDuration from "../common/datetime/seconds_to_duration";
 import { sortWeekdays } from "../common/datetime/sort_weekdays";
 import { computeAttributeNameDisplay } from "../common/entity/compute_attribute_display";
 import { isValidEntityId } from "../common/entity/valid_entity_id";
@@ -54,13 +53,21 @@ const triggerTranslationBaseKey =
 const conditionsTranslationBaseKey =
   "ui.panel.config.automation.editor.conditions.type";
 
-const describeDuration = (
+export const describeDuration = (
   locale: FrontendLocaleData,
   forTime: number | string | ForDict
 ) => {
   let duration: string | null;
   if (typeof forTime === "number") {
-    duration = secondsToDuration(forTime);
+    // Split up like a dict, so durations under a minute keep their unit
+    const normalized = normalizeDuration(
+      { seconds: forTime },
+      { enableDay: false, enableSecond: true, enableMillisecond: false }
+    );
+    duration = formatNumericDuration(locale, normalized.duration);
+    if (duration && normalized.negative) {
+      duration = `-${duration}`;
+    }
   } else if (typeof forTime === "string") {
     duration = forTime;
   } else {
@@ -912,17 +919,15 @@ const formatSunOffset = (
   if (!offset) {
     return "";
   }
-  if (typeof offset === "number") {
-    return secondsToDuration(offset)!;
-  }
   if (typeof offset === "string") {
     return offset;
   }
-  if (!durationDataToSeconds(offset)) {
+  const duration = typeof offset === "number" ? { seconds: offset } : offset;
+  if (!durationDataToSeconds(duration)) {
     return "";
   }
   try {
-    const normalized = normalizeDuration(offset, {
+    const normalized = normalizeDuration(duration, {
       enableDay: false,
       enableSecond: true,
       enableMillisecond: true,
