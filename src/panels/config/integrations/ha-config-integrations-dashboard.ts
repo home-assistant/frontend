@@ -82,16 +82,16 @@ import type { HaIntegrationCard } from "./ha-integration-card";
 import "./ha-integration-overflow-menu";
 import { showAddIntegrationDialog } from "./show-add-integration-dialog";
 import { showSingleConfigEntryWarning } from "./show-single-config-entry-warning";
-import { DISCOVERY_SOURCES, ignoreConfigFlow } from "../../../data/config_flow";
+import {
+  canIgnoreConfigFlow,
+  ignoreConfigFlow,
+} from "../../../data/config_flow";
 import { hasRejectedItems } from "../../../common/util/promise-all-settled-results";
 
 export interface ConfigEntryExtended extends Omit<ConfigEntry, "entry_id"> {
   entry_id?: string;
   localized_domain_name?: string;
 }
-
-const isIgnorableFlow = (flow: DataEntryFlowProgressExtended) =>
-  DISCOVERY_SOURCES.includes(flow.context.source) && !!flow.context.unique_id;
 
 const groupByIntegration = (
   entries: ConfigEntryExtended[]
@@ -514,7 +514,7 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
       this._improvDiscovered,
       this._filter
     );
-    const ignorableFlows = configEntriesInProgress.filter(isIgnorableFlow);
+    const ignorableFlows = configEntriesInProgress.filter(canIgnoreConfigFlow);
 
     const showDisabledBadge =
       !this._showDisabled && this.narrow && disabledConfigEntries.length > 0;
@@ -948,7 +948,7 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
       this.configEntriesInProgress!,
       this._improvDiscovered,
       this._filter
-    ).filter(isIgnorableFlow);
+    ).filter(canIgnoreConfigFlow);
     let ignoreFailed = false;
     const confirmed = await showConfirmationDialog(this, {
       title: this.hass.localize(
@@ -961,7 +961,6 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
       confirmText: this.hass.localize(
         "ui.panel.config.integrations.ignore.ignore_all"
       ),
-      destructive: true,
       action: async () => {
         const results = await Promise.allSettled(
           ignorable.map((flow) =>
