@@ -1,0 +1,226 @@
+import type { Placement } from "@floating-ui/dom";
+import { css, html, LitElement, type PropertyValues, svg } from "lit";
+import { property, query } from "lit/decorators.js";
+// The class only, for types: global.ts and scoped.ts register the element
+import "../popover/hac-popover";
+
+/** Tag name of the element. */
+export const TAG_NAME = "hac-info-button";
+
+// information-outline from Material Design Icons (Apache-2.0)
+const infoIcon = svg`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z"></path></svg>`;
+
+/**
+ * Brings the button and the `hac-popover` in one shadow root, so the popover
+ * follows its button for Tab and screen readers, and `aria-expanded` is on
+ * the button itself.
+ *
+ * - Name the button with `label`, like "About logging in". With several on
+ *   one page, include what it is about, so the names in a screen reader's
+ *   list of buttons stay apart.
+ * - The icon is decoration: the name always comes from `label`.
+ * - Keep the content to text and a few links, like for `hac-popover`.
+ *
+ * @element hac-info-button
+ *
+ * @summary
+ * Icon button that opens help text, which can contain links, in a popover.
+ *
+ * @slot - The popover's content.
+ * @slot icon - Replaces the (i) icon, like with a question mark.
+ *
+ * @csspart button - The `button` element.
+ * @csspart popover - The `hac-popover` element.
+ * @csspart popover-body - The popover's container.
+ *
+ * @cssprop {<length>} [--hac-info-button-size=28px] - Width and height of the button.
+ * @cssprop {<length>} [--hac-info-button-icon-size=18px] - Width and height of the icon.
+ * @cssprop {<length>} [--hac-info-button-border-radius=12px] - Corner radius of the button.
+ * @cssprop {<color>} --hac-info-button-color - Color of the icon.
+ * @cssprop {<color>} --hac-info-button-hover-color - Color of the icon on hover and while open.
+ * @cssprop {<color>} --hac-info-button-hover-background - Background on hover and while open.
+ *
+ * @fires hac-popover-show - The popover is about to open. Cancelable.
+ * @fires hac-popover-after-show - The popover opened.
+ * @fires hac-popover-hide - The popover is about to close. Cancelable. `detail.reason` says why.
+ * @fires hac-popover-after-hide - The popover closed. `detail.reason` says why.
+ */
+export class HacInfoButton extends LitElement {
+  /** Accessible name of the button. Defaults to "More info". */
+  @property() public label?: string;
+
+  /**
+   * What opens the popover. `hover` also opens it while a mouse rests on the
+   * button; a click pins it, for touch and keyboard. `click` only opens it
+   * on a click.
+   */
+  @property() public trigger: "click" | "hover" = "hover";
+
+  /**
+   * Preferred placement of the popover: `top`, `right`, `bottom` or `left`,
+   * optionally followed by `-start` or `-end`. Flips to the other side when
+   * there is no room.
+   */
+  @property({ reflect: true }) public placement: Placement = "bottom-start";
+
+  /** Whether the popover is shown. */
+  @property({ type: Boolean, reflect: true }) public open = false;
+
+  /** Disables the button, so the popover can't open. */
+  @property({ type: Boolean, reflect: true }) public disabled = false;
+
+  @query("button", true) private _button?: HTMLButtonElement;
+
+  @query("hac-popover", true)
+  private _popover?: HTMLElementTagNameMap["hac-popover"];
+
+  /** Name used without `label`. Subclasses can translate it. */
+  protected defaultLabel(): string {
+    return "More info";
+  }
+
+  public show(): void {
+    this.open = true;
+  }
+
+  public hide(): void {
+    this.open = false;
+  }
+
+  /** Focuses the button. */
+  public focus(options?: FocusOptions): void {
+    this._button?.focus(options);
+  }
+
+  protected render() {
+    return html`
+      <button
+        id="button"
+        part="button"
+        type="button"
+        aria-label=${this.label || this.defaultLabel()}
+        ?disabled=${this.disabled}
+      >
+        <slot name="icon">${infoIcon}</slot>
+      </button>
+      <hac-popover
+        part="popover"
+        exportparts="body:popover-body"
+        for="button"
+        .trigger=${this.trigger}
+        .placement=${this.placement}
+        .open=${this.open}
+        .disabled=${this.disabled}
+        @hac-popover-after-show=${this._followPopover}
+        @hac-popover-after-hide=${this._followPopover}
+      >
+        <slot></slot>
+      </hac-popover>
+    `;
+  }
+
+  protected updated(changedProps: PropertyValues<this>): void {
+    super.updated(changedProps);
+    if (changedProps.has("open") || changedProps.has("disabled")) {
+      this._popover?.updateComplete.then(this._followPopover);
+    }
+  }
+
+  // The popover also opens and closes on its own, like on Escape, and can
+  // refuse to, like when a listener cancels it. A newer request on the host
+  // wins.
+  private _followPopover = (): void => {
+    if (this._popover && !this.isUpdatePending) {
+      this.open = this._popover.open;
+    }
+  };
+
+  static styles = css`
+    :host {
+      display: inline-flex;
+      vertical-align: middle;
+    }
+
+    :host([hidden]) {
+      display: none !important;
+    }
+
+    button {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-sizing: border-box;
+      width: var(--hac-info-button-size, 28px);
+      height: var(--hac-info-button-size, 28px);
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: var(
+        --hac-info-button-border-radius,
+        var(--ha-border-radius-lg, 12px)
+      );
+      background: none;
+      color: var(
+        --hac-info-button-color,
+        var(--secondary-text-color, var(--ha-color-text-secondary, #5e5e5e))
+      );
+      font: inherit;
+      cursor: pointer;
+    }
+
+    /* A tint of the icon color shows on light and dark backgrounds alike, like
+       ha-icon-button. Without color-mix it stays transparent. */
+    button[aria-expanded="true"] {
+      background-color: var(
+        --hac-info-button-hover-background,
+        color-mix(in srgb, currentColor 10%, transparent)
+      );
+      color: var(
+        --hac-info-button-hover-color,
+        var(--primary-text-color, var(--ha-color-text-primary, #141414))
+      );
+    }
+
+    @media (hover: hover) {
+      button:hover:not(:disabled) {
+        background-color: var(
+          --hac-info-button-hover-background,
+          color-mix(in srgb, currentColor 10%, transparent)
+        );
+        color: var(
+          --hac-info-button-hover-color,
+          var(--primary-text-color, var(--ha-color-text-primary, #141414))
+        );
+      }
+    }
+
+    button:focus-visible {
+      outline: 2px solid
+        var(--primary-color, var(--ha-color-border-primary-loud, #009ac7));
+      outline-offset: -2px;
+    }
+
+    button:disabled {
+      color: var(--ha-color-text-disabled, #8a8a8a);
+      cursor: default;
+    }
+
+    .icon,
+    slot[name="icon"]::slotted(*) {
+      flex: none;
+      width: var(--hac-info-button-icon-size, 18px);
+      height: var(--hac-info-button-icon-size, 18px);
+    }
+
+    .icon {
+      fill: currentColor;
+    }
+  `;
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "hac-info-button": HacInfoButton;
+  }
+}
