@@ -115,10 +115,17 @@ const DEFAULT_SIDEBAR_WIDTH = 30;
 
 const DEFAULT_SORT: ToolsStateSort = { column: "entityId", direction: "asc" };
 
-const attributeValueText = (value: unknown): string =>
-  value !== null && typeof value === "object"
-    ? `\n${dump(value).trimEnd()}`
-    : String(value);
+/** A state attribute's value, as parsed from Home Assistant's JSON */
+type AttributeValue = HassEntityState["attributes"][string];
+
+// As in the original tool, a list of plain values stays on one line, so long
+// lists like effects don't fill the table. Anything nested is YAML under its key
+const attributeValueText = (value: AttributeValue): string =>
+  Array.isArray(value) && !value.some((item) => item instanceof Object)
+    ? value.join(", ")
+    : value instanceof Object
+      ? `\n${dump(value).trimEnd().replace(/^/gm, "  ")}`
+      : String(value);
 
 const attributesText = (stateObj: HassEntityState): string =>
   Object.entries(stateObj.attributes)

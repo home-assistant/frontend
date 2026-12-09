@@ -53,6 +53,14 @@ export const STATE_LIST_SORT_COLUMNS = Object.entries(COLUMN_LABELS).map(
   ([id, label]) => ({ id, label })
 );
 
+// Cells render in the data table's shadow root, which the styles here don't
+// reach, so their content carries its own
+const CODE_STYLE = "font-family: var(--ha-font-family-code);";
+
+// Keeps the line breaks between attributes, as the data table asks of content
+// that has them
+const ATTRIBUTES_STYLE = `${CODE_STYLE} font-size: var(--ha-font-size-s); white-space: pre-wrap;`;
+
 /** Columns hidden until turned on in the column settings. */
 const DEFAULT_HIDDEN_COLUMNS = [
   "entityId",
@@ -129,7 +137,7 @@ export class ToolsStateList extends LitElement {
         defaultHidden: true,
         valueColumn: "id",
         flex: 2,
-        template: (row) => html`<code>${row.id}</code>`,
+        template: (row) => html`<code style=${CODE_STYLE}>${row.id}</code>`,
       },
       state: {
         title: localize(COLUMN_LABELS.state),
@@ -144,7 +152,7 @@ export class ToolsStateList extends LitElement {
         sortable: true,
         defaultHidden: true,
         valueColumn: "state",
-        template: (row) => html`<code>${row.state}</code>`,
+        template: (row) => html`<code style=${CODE_STYLE}>${row.state}</code>`,
       },
       device: {
         title: localize(COLUMN_LABELS.device),
@@ -162,7 +170,7 @@ export class ToolsStateList extends LitElement {
         flex: 2,
         template: (row) =>
           row.attributes
-            ? html`<code class="attributes">${row.attributes}</code>`
+            ? html`<code style=${ATTRIBUTES_STYLE}>${row.attributes}</code>`
             : nothing,
       },
       lastChanged: {
@@ -233,15 +241,6 @@ export class ToolsStateList extends LitElement {
 
     :host([narrow]) ha-data-table {
       --data-table-inset-left: var(--safe-area-inset-left, 0px);
-    }
-
-    code {
-      font-family: var(--ha-font-family-code);
-    }
-
-    .attributes {
-      font-size: var(--ha-font-size-s);
-      white-space: pre-wrap;
     }
 
     .narrow-header-row {
