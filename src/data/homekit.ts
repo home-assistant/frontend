@@ -125,6 +125,8 @@ export interface HomeKitEntityOptions {
   values: Record<string, unknown>;
   defaults: Record<string, unknown>;
   detected: Record<string, unknown>;
+  /** Bridges from before Apple Home use different options; chosen in Repairs */
+  conflict: boolean;
 }
 
 export interface HomeKitEntryUpdate {

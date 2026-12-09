@@ -5,6 +5,7 @@ import { consume } from "../../../../common/decorators/consume";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { computeDomain } from "../../../../common/entity/compute_domain";
 import "../../../../components/ha-alert";
+import "../../../../components/ha-button";
 import "../../../../components/ha-selector/ha-selector";
 import "../../../../components/item/ha-list-item-switch";
 import "../../../../components/item/ha-row-item";
@@ -119,6 +120,14 @@ export class HaAppleHomeOptionRows extends LitElement {
         !this.exclude.includes(field.name) &&
         !(cameraSwitches && CAMERA_SWITCHES.includes(field.name))
     );
+    if (this.options.conflict) {
+      return html`<ha-alert alert-type="warning">
+        ${this.hass.localize("ui.panel.config.apple_home.options.conflict")}
+        <ha-button slot="action" href="/config/repairs" size="s">
+          ${this.hass.localize("ui.panel.config.apple_home.options.open_repairs")}
+        </ha-button>
+      </ha-alert>`;
+    }
     return html`
       ${this._error ? html`<ha-alert alert-type="error">${this._error}</ha-alert>` : nothing}
       ${cameraSwitches ? this._renderCameraSwitches() : nothing}
