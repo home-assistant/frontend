@@ -116,6 +116,9 @@ export class HaAssistChat extends LitElement {
 
   @state() private _processing = false;
 
+  // A new turn or pipeline stops an older voice run from listening again
+  private _turn = 0;
+
   @state()
   @consumeLocalize()
   private _localize!: LocalizeFunc;
@@ -159,6 +162,7 @@ export class HaAssistChat extends LitElement {
       (changedProperties.has("pipeline") &&
         assistPipelineChanged(changedProperties.get("pipeline"), this.pipeline))
     ) {
+      this._turn++;
       this._conversation = [];
       this._loadGreeting();
     }
@@ -567,6 +571,7 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
   }
 
   private async _startListening() {
+    const turn = ++this._turn;
     this._unloadAudio();
     this._processing = true;
     if (!this._audioRecorder) {
@@ -623,6 +628,7 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
         audioEnded &&
         runEnded &&
         hassMessageProcesser.continueConversation &&
+        turn === this._turn &&
         this.isConnected &&
         !this._audioRecorder?.active
       ) {
@@ -787,6 +793,7 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
   };
 
   private async _processText(text: string) {
+    this._turn++;
     this._unloadAudio();
     this._processing = true;
     this._addMessage({ who: "user", text, thinking: "", tool_calls: {} });
