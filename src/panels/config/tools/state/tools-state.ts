@@ -665,6 +665,7 @@ class HaPanelDevState extends LitElement {
         .narrow=${this.narrow}
         .hiddenColumns=${this._hiddenColumns}
         .columnOrder=${this._columnOrder}
+        .openEntityId=${openEntityId}
         .sortColumn=${this._sort.column}
         .sortDirection=${this._sort.direction}
         @tools-state-open=${this._openFromRow}

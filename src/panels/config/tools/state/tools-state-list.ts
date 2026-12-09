@@ -92,6 +92,9 @@ export class ToolsStateList extends LitElement {
 
   @property({ attribute: false }) public columnOrder?: string[];
 
+  /** The entity open in the sidebar, marked in the table */
+  @property({ attribute: false }) public openEntityId?: string;
+
   @property({ attribute: false }) public sortColumn?: string;
 
   @property({ attribute: false }) public sortDirection: SortingDirection = null;
@@ -185,6 +188,7 @@ export class ToolsStateList extends LitElement {
         .noDataText=${localize("ui.panel.config.tools.tabs.states.no_matches")}
         .hiddenColumns=${this.hiddenColumns}
         .columnOrder=${this.columnOrder}
+        .activeRowId=${this.openEntityId}
         .sortColumn=${this.sortColumn}
         .sortDirection=${this.sortDirection}
         @row-click=${this._rowClicked}

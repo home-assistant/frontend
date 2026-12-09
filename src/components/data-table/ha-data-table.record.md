@@ -67,6 +67,7 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 - `state.4` Selected rows are marked and carry `aria-selected`. Rows that can't be selected have a disabled checkbox.
 - `state.5` Clickable: the main value is a button and rows react to clicks.
 - `state.6` Collapsed groups hide their rows.
+- `state.7` `[open]` Current row: the row whose id is `activeRowId` has a primary outline, like the automation editor's row in its sidebar, and carries `aria-current`. None by default. For pages that show a row beside the table, such as the States tool's sidebar.
 
 **Behaviour** `[review]`
 
