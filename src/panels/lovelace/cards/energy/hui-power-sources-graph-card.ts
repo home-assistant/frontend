@@ -278,8 +278,6 @@ export class HuiPowerSourcesGraphCard
       states: this._states,
       energyData,
       computedStyles: getComputedStyle(this),
-      start: this._start,
-      end: this._end,
       now: Date.now(),
       combineSources:
         this._config?.combine_sources ?? energyData.combineSources ?? true,

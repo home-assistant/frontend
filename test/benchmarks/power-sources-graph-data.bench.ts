@@ -117,8 +117,6 @@ const base = {
   formatPower: (w: number) => `${w} W`,
   states: {},
   computedStyles,
-  start: new Date(FIXED_EPOCH_MS),
-  end: new Date(FIXED_EPOCH_MS + 30 * dayMs),
   now: FIXED_EPOCH_MS + 60 * dayMs,
 } as const;
 
