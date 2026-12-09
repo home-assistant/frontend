@@ -614,8 +614,20 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
     // starts, so the response also starts at intent-start
     let responseStarted = false;
     // The audio of an agent that handles audio can end before intent-end
-    // tells whether the conversation continues
+    // tells whether the conversation continues. Listen again only after the
+    // run ends, because its run-end clears the binary handler.
     let audioEnded = false;
+    let runEnded = false;
+    const continueConversation = () => {
+      if (
+        audioEnded &&
+        runEnded &&
+        hassMessageProcesser.continueConversation &&
+        !this._audioRecorder?.active
+      ) {
+        this._startListening();
+      }
+    };
     // An agent that handles audio may never send its transcript
     const removeUserMessageWithoutText = () => {
       if (userMessage.text === "…") {
@@ -649,9 +661,7 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
             this._audio.addEventListener("ended", () => {
               audioEnded = true;
               this._unloadAudio();
-              if (hassMessageProcesser.continueConversation) {
-                this._startListening();
-              }
+              continueConversation();
             });
             this._audio.addEventListener("pause", this._unloadAudio);
             this._audio.addEventListener("canplaythrough", () =>
@@ -688,14 +698,13 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
             hassMessageProcesser.processEvent(event);
             if (event.type === "intent-end") {
               this._conversationId = event.data.intent_output.conversation_id;
-              if (audioEnded && hassMessageProcesser.continueConversation) {
-                this._startListening();
-              }
             }
           } else if (event.type === "run-end") {
             this._stt_binary_handler_id = undefined;
             removeUserMessageWithoutText();
+            runEnded = true;
             unsub();
+            continueConversation();
           } else if (event.type === "error") {
             this._unloadAudio();
             this._stt_binary_handler_id = undefined;
