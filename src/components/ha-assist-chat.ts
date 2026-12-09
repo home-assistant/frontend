@@ -683,7 +683,7 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
           } else if (event.type === "error") {
             this._unloadAudio();
             this._stt_binary_handler_id = undefined;
-            if (userMessage.text === "…") {
+            if (!responseStarted) {
               userMessage.text = event.data.message;
               userMessage.error = true;
             } else {
