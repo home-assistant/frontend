@@ -21,6 +21,14 @@ describe("useAmPm", () => {
     expect(useAmPm(locale)).toBe(true);
   });
 
+  it("should return true for a 12-hour clock language with its own digits", () => {
+    const locale = {
+      time_format: TimeFormat.language,
+      language: "bn",
+    } as any;
+    expect(useAmPm(locale)).toBe(true);
+  });
+
   it("should return false for language format with 24-hour clock", () => {
     const locale = {
       time_format: TimeFormat.language,
