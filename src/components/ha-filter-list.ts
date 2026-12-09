@@ -11,7 +11,7 @@ import { consume } from "../common/decorators/consume";
 import { fireEvent } from "../common/dom/fire_event";
 import { internationalizationContext } from "../data/context";
 import type { ListFilterValue } from "../data/data_table_filters";
-import { NO_VALUE_ID } from "../data/data_table_filters";
+import { NO_VALUE_ID, wildcardRegExp } from "../data/data_table_filters";
 import type { HaInputSearch } from "./input/ha-input-search";
 import "./input/ha-input-search";
 import "./item/ha-list-item-option";
@@ -209,6 +209,11 @@ export class HaFilterList extends LitElement {
       patterns: string[] | undefined
     ): FilterListRow[] => {
       const filter = search.toLowerCase();
+      // While typing a pattern, the list shows what it would match
+      const matchesSearch =
+        allowPatterns && filter.includes("*")
+          ? (text: string) => wildcardRegExp(filter.trim()).test(text)
+          : (text: string) => text.includes(filter);
       const rows: FilterListRow[] = [];
 
       if (allowPatterns) {
@@ -238,10 +243,11 @@ export class HaFilterList extends LitElement {
       for (const item of items) {
         if (
           !filter ||
-          [item.value, item.label, item.secondary, ...(item.keywords ?? [])]
-            .join(" ")
-            .toLowerCase()
-            .includes(filter)
+          matchesSearch(
+            [item.value, item.label, item.secondary, ...(item.keywords ?? [])]
+              .join(" ")
+              .toLowerCase()
+          )
         ) {
           rows.push({
             id: item.value,
