@@ -116,9 +116,6 @@ export class HaAssistChat extends LitElement {
 
   @state() private _processing = false;
 
-  // A new turn or pipeline stops an older voice run from listening again
-  private _turn = 0;
-
   @state()
   @consumeLocalize()
   private _localize!: LocalizeFunc;
@@ -162,7 +159,6 @@ export class HaAssistChat extends LitElement {
       (changedProperties.has("pipeline") &&
         assistPipelineChanged(changedProperties.get("pipeline"), this.pipeline))
     ) {
-      this._turn++;
       this._conversation = [];
       this._loadGreeting();
     }
@@ -571,7 +567,6 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
   }
 
   private async _startListening() {
-    const turn = ++this._turn;
     this._unloadAudio();
     this._processing = true;
     if (!this._audioRecorder) {
@@ -618,23 +613,6 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
     // An agent that handles audio can send its transcript after the response
     // starts, so the response also starts at intent-start
     let responseStarted = false;
-    // The audio of an agent that handles audio can end before intent-end
-    // tells whether the conversation continues. Listen again only after the
-    // run ends, because its run-end clears the binary handler.
-    let audioEnded = false;
-    let runEnded = false;
-    const continueConversation = () => {
-      if (
-        audioEnded &&
-        runEnded &&
-        hassMessageProcesser.continueConversation &&
-        turn === this._turn &&
-        this.isConnected &&
-        !this._audioRecorder?.active
-      ) {
-        this._startListening();
-      }
-    };
     // An agent that handles audio may never send its transcript
     const removeUserMessageWithoutText = () => {
       if (userMessage.text === "…") {
@@ -666,9 +644,10 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
             );
             this._audio.play();
             this._audio.addEventListener("ended", () => {
-              audioEnded = true;
               this._unloadAudio();
-              continueConversation();
+              if (hassMessageProcesser.continueConversation) {
+                this._startListening();
+              }
             });
             this._audio.addEventListener("pause", this._unloadAudio);
             this._audio.addEventListener("canplaythrough", () =>
@@ -707,20 +686,12 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
               this._conversationId = event.data.intent_output.conversation_id;
             }
           } else if (event.type === "run-end") {
-            // A newer voice turn owns the binary handler and the recorder
-            if (turn === this._turn) {
-              this._stt_binary_handler_id = undefined;
-            }
+            this._stt_binary_handler_id = undefined;
             removeUserMessageWithoutText();
-            runEnded = true;
             unsub();
-            continueConversation();
           } else if (event.type === "error") {
-            if (turn === this._turn) {
-              this._unloadAudio();
-              this._stt_binary_handler_id = undefined;
-              this._stopListening();
-            }
+            this._unloadAudio();
+            this._stt_binary_handler_id = undefined;
             if (!responseStarted) {
               userMessage.text = event.data.message;
               userMessage.error = true;
@@ -728,6 +699,7 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
               hassMessageProcesser.setError(event.data.message);
               removeUserMessageWithoutText();
             }
+            this._stopListening();
             this.requestUpdate("_conversation");
             unsub();
           }
@@ -798,7 +770,6 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
   };
 
   private async _processText(text: string) {
-    this._turn++;
     this._unloadAudio();
     this._processing = true;
     this._addMessage({ who: "user", text, thinking: "", tool_calls: {} });
