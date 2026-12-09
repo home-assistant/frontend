@@ -10724,7 +10724,10 @@
             "why_lock": "As an accessory, you can lock and unlock it from the Apple Home app.",
             "why_tv": "As an accessory, the Apple Home app gets a remote and inputs.",
             "why_on_bridge": "Gets a remote and inputs as an accessory. Add it again in the Apple Home app.",
-            "add": "Add"
+            "add": "Add",
+            "leave_bridge_title": "Add {name} on its own?",
+            "leave_bridge_text": "It leaves {bridges}, so the Apple Home app removes it there, with its room, scenes and automations. Once you add the accessory in the Apple Home app, set those up again.",
+            "leave_bridge_confirm": "Add on its own"
           },
           "shared": {
             "title": "Shared through {bridge}",

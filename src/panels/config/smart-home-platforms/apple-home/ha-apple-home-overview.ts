@@ -32,6 +32,7 @@ import type {
 } from "../../../../data/homekit";
 import {
   createHomeKitAccessory,
+  fetchHomeKitEntities,
   previewHomeKitManagement,
   setHomeKitEnabled,
   setHomeKitManagement,
@@ -439,6 +440,7 @@ class HaAppleHomeOverview extends LitElement {
           slot="end"
           appearance="plain"
           .entityId=${suggestion.entity_id}
+          .reason=${suggestion.reason}
           @click=${this._addAccessory}
         >
           ${localize("ui.panel.config.apple_home.accessories.add")}
@@ -526,10 +528,50 @@ class HaAppleHomeOverview extends LitElement {
   }
 
   private async _addAccessory(ev) {
-    const result = await createHomeKitAccessory(this.hass, ev.target.entityId);
+    const entityId: string = ev.target.entityId;
+    if (
+      ev.target.reason === "on_bridge" &&
+      !(await this._confirmLeavingPairedBridge(entityId))
+    ) {
+      return;
+    }
+    const result = await createHomeKitAccessory(this.hass, entityId);
     if (result.entry_id) {
       navigate(`${APPLE_HOME_PATH}/accessory/${result.entry_id}`);
     }
+  }
+
+  private async _confirmLeavingPairedBridge(entityId: string) {
+    const info = (await fetchHomeKitEntities(this.hass, [entityId]))[entityId];
+    // On a bridge the Apple Home app does not know yet, nothing is lost
+    const paired = (this.overview?.bridges ?? []).filter(
+      (bridge) => bridge.paired && info?.entry_ids.includes(bridge.entry_id)
+    );
+    if (!paired.length) {
+      return true;
+    }
+    const localize = this.hass.localize;
+    return showConfirmationDialog(this, {
+      title: localize(
+        "ui.panel.config.apple_home.accessories.leave_bridge_title",
+        {
+          name: entityName(this.hass, entityId),
+        }
+      ),
+      text: localize(
+        "ui.panel.config.apple_home.accessories.leave_bridge_text",
+        {
+          bridges: formatListWithAnds(
+            this.hass.locale,
+            paired.map((bridge) => bridge.title)
+          ),
+        }
+      ),
+      confirmText: localize(
+        "ui.panel.config.apple_home.accessories.leave_bridge_confirm"
+      ),
+      destructive: true,
+    });
   }
 
   static get styles(): CSSResultGroup {
