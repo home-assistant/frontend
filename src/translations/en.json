@@ -8556,6 +8556,7 @@
             },
             "error": "Error",
             "could_not_load": "Config flow could not be loaded",
+            "manifest_error": "Couldn't load {integration}",
             "not_loaded": "The integration could not be loaded, try to restart Home Assistant.",
             "supported_brand_flow": "Support for {supported_brand} devices is provided by {flow_domain_name}. Do you want to continue?",
             "missing_zwave_zigbee_title": "{integration} is not set up",
