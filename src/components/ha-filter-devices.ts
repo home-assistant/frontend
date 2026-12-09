@@ -2,16 +2,16 @@ import type { ContextType } from "@lit/context";
 import { mdiFilterVariantRemove } from "@mdi/js";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, query, state } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { createRef, ref } from "lit/directives/ref";
 import memoizeOne from "memoize-one";
 import { consume } from "../common/decorators/consume";
 import { transform } from "../common/decorators/transform";
 import {
-  FILTER_SEARCH_MIN_OPTIONS,
   FilterPanelController,
   filterPanelStyles,
 } from "../common/controllers/filter-panel-controller";
+import type { HASSDomEvent } from "../common/dom/fire_event";
 import { fireEvent } from "../common/dom/fire_event";
 import { computeDeviceNameDisplay } from "../common/entity/compute_device_name";
 import { stringCompare } from "../common/string/compare";
@@ -27,6 +27,7 @@ import {
 import type { ListFilterValue } from "../data/data_table_filters";
 import {
   hasFilterSelection,
+  listFilterCount,
   listFilterEventValue,
   listFilterValue,
   sameListFilterValue,
@@ -34,16 +35,8 @@ import {
 import type { RelatedResult } from "../data/search";
 import { findRelated } from "../data/search";
 import "./ha-expansion-panel";
-import "./input/ha-input-search";
-import type { HaInputSearch } from "./input/ha-input-search";
-import "./item/ha-list-item-option";
-import "./list/ha-list-selectable-virtualized";
-import type { HaListSelectableVirtualized } from "./list/ha-list-selectable-virtualized";
-import type { HaListVirtualizedItem } from "./list/ha-list-virtualized";
-
-interface HaFilterDevicesItem extends HaListVirtualizedItem {
-  name: string;
-}
+import "./ha-filter-list";
+import type { FilterListItem } from "./ha-filter-list";
 
 @customElement("ha-filter-devices")
 export class HaFilterDevices extends LitElement {
@@ -96,10 +89,9 @@ export class HaFilterDevices extends LitElement {
 
   @property({ type: Boolean }) public narrow = false;
 
-  @state() private _filter?: string;
-
-  @query("ha-list-selectable-virtualized")
-  private _listElement?: HaListSelectableVirtualized;
+  /** Lets free text be picked too */
+  @property({ type: Boolean, attribute: "allow-patterns" })
+  public allowPatterns = false;
 
   private _content = createRef<HTMLElement>();
 
@@ -134,18 +126,6 @@ export class HaFilterDevices extends LitElement {
     }
   }
 
-  protected updated(properties: PropertyValues<this>) {
-    super.updated(properties);
-
-    // The rows don't change with the value, so render the selection again
-    if (properties.has("value")) {
-      this._listElement?.requestRowsUpdate();
-    }
-  }
-
-  // The id of the No device option, which can't be a device id
-  private static readonly _noneId = "__none__";
-
   // Only entities and helpers have "No device", which the registries tell.
   // For automations, scripts and scenes it would take a search for each item.
   private get _hasNone(): boolean {
@@ -156,12 +136,16 @@ export class HaFilterDevices extends LitElement {
   // a filter stored before
   private get _listValue(): ListFilterValue | undefined {
     const value = listFilterValue(this.value);
-    return this._hasNone || !value?.none ? value : { ids: value.ids };
+    if (this._hasNone || !value?.none) {
+      return value;
+    }
+    const { none: _none, ...rest } = value;
+    return rest;
   }
 
   protected render() {
     const value = this._listValue;
-    const count = (value?.ids?.length || 0) + (value?.none ? 1 : 0);
+    const count = listFilterCount(value);
     return html`
       <ha-expansion-panel
         left-chevron
@@ -188,132 +172,51 @@ export class HaFilterDevices extends LitElement {
       ${
         this._panel.showContent
           ? html`<div class="content" ${ref(this._content)}>
-              ${
-                this._filter ||
-                Object.keys(this._devicesReg).length > FILTER_SEARCH_MIN_OPTIONS
-                  ? html`<ha-input-search
-                      appearance="outlined"
-                      .value=${this._filter}
-                      @input=${this._handleSearchChange}
-                      @keydown=${this._handleSearchKeydown}
-                    ></ha-input-search>`
-                  : nothing
-              }
-              <ha-list-selectable-virtualized
-                multi
-                .rows=${this._devices(
+              <ha-filter-list
+                virtualized
+                .items=${this._devices(
                   this._devicesReg,
-                  this._filter || "",
                   this._i18n.localize,
-                  this._i18n.locale.language,
-                  this._hasNone
+                  this._i18n.locale.language
                 )}
-                .rowRenderer=${this._renderItem}
-                @ha-list-item-selected=${this._handleAdded}
-                @ha-list-item-deselected=${this._handleRemoved}
-              ></ha-list-selectable-virtualized>
+                .value=${value}
+                .noneLabel=${
+                  this._hasNone
+                    ? this._i18n.localize(
+                        "ui.components.subpage-data-table.no_device"
+                      )
+                    : undefined
+                }
+                .label=${this._i18n.localize("ui.panel.config.devices.caption")}
+                .allowPatterns=${this.allowPatterns}
+                @filter-list-value-changed=${this._valueChanged}
+              ></ha-filter-list>
             </div>`
           : nothing
       }
     `;
   }
 
-  private _renderItem = (item?: HaFilterDevicesItem) =>
-    !item
-      ? nothing
-      : html`<ha-list-item-option
-          style="width: 100%;"
-          appearance="checkbox"
-          selection-position="end"
-          .value=${item.id}
-          .selected=${this._isSelected(item.id)}
-        >
-          <span slot="headline">${item.name}</span>
-        </ha-list-item-option>`;
-
-  private _isSelected(id: string): boolean {
-    const value = this._listValue;
-    return id === HaFilterDevices._noneId
-      ? (value?.none ?? false)
-      : (value?.ids?.includes(id) ?? false);
-  }
-
-  private _handleAdded(ev: CustomEvent<number>) {
-    this._toggle(ev.detail, true);
-  }
-
-  private _handleRemoved(ev: CustomEvent<number>) {
-    this._toggle(ev.detail, false);
-  }
-
-  private _toggle(index: number, selected: boolean) {
-    const id = this._devices(
-      this._devicesReg,
-      this._filter || "",
-      this._i18n.localize,
-      this._i18n.locale.language,
-      this._hasNone
-    )[index]?.id;
-    if (!id) {
-      return;
-    }
-    const value = this._listValue ?? {};
-    if (id === HaFilterDevices._noneId) {
-      this.value = { ...value, none: selected };
-      return;
-    }
-    const ids = (value.ids ?? []).filter((deviceId) => deviceId !== id);
-    this.value = { ...value, ids: selected ? [...ids, id] : ids };
+  private _valueChanged(ev: HASSDomEvent<{ value: ListFilterValue }>) {
+    this.value = ev.detail.value;
   }
 
   private _expandedChanged(ev) {
     this.expanded = ev.detail.expanded;
   }
 
-  private _handleSearchChange(ev: InputEvent) {
-    const target = ev.target as HaInputSearch;
-    this._filter = target.value ?? "";
-  }
-
-  private _handleSearchKeydown(ev: KeyboardEvent) {
-    if (ev.key === "ArrowDown" && this._listElement) {
-      ev.preventDefault();
-      this._listElement.focus();
-    }
-  }
-
   private _devices = memoizeOne(
     (
       devices: ContextType<typeof devicesContext>,
-      filter: string,
       localize: LocalizeFunc,
-      language: string | undefined,
-      hasNone: boolean
-    ): HaFilterDevicesItem[] => {
-      const values = Object.values(devices);
-      const noDevice: HaFilterDevicesItem[] = hasNone
-        ? [
-            {
-              id: HaFilterDevices._noneId,
-              interactive: true,
-              name: localize("ui.components.subpage-data-table.no_device"),
-            },
-          ]
-        : [];
-      return [
-        ...noDevice,
-        ...values
-          .map((device) => ({
-            id: device.id,
-            interactive: true,
-            name: computeDeviceNameDisplay(device, localize),
-          }))
-          .sort((a, b) => stringCompare(a.name, b.name, language)),
-      ].filter(
-        ({ name }) =>
-          !filter || name.toLowerCase().includes(filter.toLowerCase())
-      );
-    }
+      language: string | undefined
+    ): FilterListItem[] =>
+      Object.values(devices)
+        .map((device) => ({
+          value: device.id,
+          label: computeDeviceNameDisplay(device, localize),
+        }))
+        .sort((a, b) => stringCompare(a.label, b.label, language))
   );
 
   private async _findRelated() {
@@ -400,10 +303,6 @@ export class HaFilterDevices extends LitElement {
   static styles = [
     filterPanelStyles,
     css`
-      ha-list-selectable-virtualized {
-        flex: 1;
-        min-height: 0;
-      }
       .header {
         display: flex;
         align-items: center;
@@ -427,10 +326,6 @@ export class HaFilterDevices extends LitElement {
         text-align: center;
         padding: 0px 2px;
         color: var(--text-primary-color);
-      }
-      ha-input-search {
-        display: block;
-        padding: var(--ha-space-1) var(--ha-space-2) 0;
       }
     `,
   ];

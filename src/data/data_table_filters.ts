@@ -1,4 +1,5 @@
 import { arrayWith, arrayWithout } from "../common/array/array-with";
+import { escapeRegExp } from "../common/string/escape_regexp";
 import { deepEqual } from "../common/util/deep-equal";
 
 export interface DataTableFilter {
@@ -22,7 +23,13 @@ export interface ListFilterValue {
   ids?: string[];
   /** Also match the items that have none */
   none?: boolean;
+  /** Text to match, where `*` matches anything, ignoring case */
+  patterns?: string[];
 }
+
+/** A regular expression for text where `*` matches anything, ignoring case. */
+export const wildcardRegExp = (filter: string): RegExp =>
+  RegExp(escapeRegExp(filter).replace(/\\\*/g, ".*"), "i");
 
 /** The value of a filter's "No …" option, which no real id can have */
 export const NO_VALUE_ID = "__none__";
@@ -194,8 +201,18 @@ export const listFilterEventValue = (
   if (!hasFilterSelection(value)) {
     return undefined;
   }
-  return value.none ? value : value.ids;
+  if (value.patterns?.length) {
+    return value;
+  }
+  const { patterns: _patterns, ...rest } = value;
+  return rest.none ? rest : rest.ids;
 };
+
+/** The number of options a list filter value has picked, patterns included. */
+export const listFilterCount = (value: ListFilterValue | undefined): number =>
+  (value?.ids?.length || 0) +
+  (value?.none ? 1 : 0) +
+  (value?.patterns?.length || 0);
 
 /**
  * Whether two list filter values select the same. The page sends the value
@@ -234,15 +251,28 @@ export const countActiveFilters = (
  */
 export const matchesListFilter = (
   value: DataTableFiltersValue,
-  itemIds: readonly (string | null | undefined)[] | undefined
+  itemIds: readonly (string | null | undefined)[] | undefined,
+  itemTexts?: readonly (string | null | undefined)[]
 ): boolean => {
   const filter = listFilterValue(value);
   if (!filter || !hasFilterSelection(filter)) {
     return true;
   }
   const ids = itemIds?.filter((id): id is string => !!id) ?? [];
+  if (
+    (!!filter.none && !ids.length) ||
+    ids.some((id) => filter.ids?.includes(id))
+  ) {
+    return true;
+  }
+  if (!filter.patterns?.length) {
+    return false;
+  }
+  const regExps = filter.patterns.map(wildcardRegExp);
   return (
-    (!!filter.none && !ids.length) || ids.some((id) => filter.ids?.includes(id))
+    itemTexts?.some(
+      (text) => !!text && regExps.some((regExp) => regExp.test(text))
+    ) ?? false
   );
 };
 

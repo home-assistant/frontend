@@ -4,33 +4,29 @@ import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { createRef, ref } from "lit/directives/ref";
-import { repeat } from "lit/directives/repeat";
 import memoizeOne from "memoize-one";
 import { consume } from "../common/decorators/consume";
 import {
-  FILTER_SEARCH_MIN_OPTIONS,
   FilterPanelController,
   filterPanelStyles,
 } from "../common/controllers/filter-panel-controller";
-import { arrayWith, arrayWithout } from "../common/array/array-with";
-import type {
-  HASSDomCurrentTargetEvent,
-  HASSDomEvent,
-} from "../common/dom/fire_event";
+import type { HASSDomEvent } from "../common/dom/fire_event";
 import { fireEvent } from "../common/dom/fire_event";
 import { computeDomain } from "../common/entity/compute_domain";
 import { stringCompare } from "../common/string/compare";
 import type { LocalizeFunc } from "../common/translations/localize";
 import { internationalizationContext, statesContext } from "../data/context";
+import type { ListFilterValue } from "../data/data_table_filters";
+import {
+  hasFilterSelection,
+  listFilterCount,
+  listFilterValue,
+} from "../data/data_table_filters";
 import { domainToName } from "../data/integration";
 import "./ha-domain-icon";
 import "./ha-expansion-panel";
-import "./item/ha-list-item-option";
-import type { HaListItemOption } from "./item/ha-list-item-option";
-import "./list/ha-list-selectable";
-import type { HaListSelectable } from "./list/ha-list-selectable";
-import "./input/ha-input-search";
-import type { HaInputSearch } from "./input/ha-input-search";
+import "./ha-filter-list";
+import type { FilterListItem } from "./ha-filter-list";
 
 @customElement("ha-filter-domains")
 export class HaFilterDomains extends LitElement {
@@ -42,19 +38,23 @@ export class HaFilterDomains extends LitElement {
   @state()
   private _i18n!: ContextType<typeof internationalizationContext>;
 
-  @property({ attribute: false }) public value?: string[];
+  // A plain list of domains is sent while patterns are off
+  @property({ attribute: false }) public value?: string[] | ListFilterValue;
 
   @property({ type: Boolean }) public narrow = false;
 
   @property({ type: Boolean, reflect: true }) public expanded = false;
 
-  @state() private _filter?: string;
+  /** Lets free text be picked too, which sends a list filter value */
+  @property({ type: Boolean, attribute: "allow-patterns" })
+  public allowPatterns = false;
 
   private _content = createRef<HTMLElement>();
 
   private _panel = new FilterPanelController(this, this._content);
 
   protected render() {
+    const count = listFilterCount(listFilterValue(this.value));
     return html`
       <ha-expansion-panel
         left-chevron
@@ -64,8 +64,8 @@ export class HaFilterDomains extends LitElement {
         <div slot="header" class="header">
           ${this._i18n.localize("ui.panel.config.domains.caption")}
           ${
-            this.value?.length
-              ? html`<div class="badge">${this.value?.length}</div>
+            count
+              ? html`<div class="badge">${count}</div>
                   <ha-icon-button
                     .path=${mdiFilterVariantRemove}
                     .label=${this._i18n.localize(
@@ -80,66 +80,29 @@ export class HaFilterDomains extends LitElement {
       ${
         this._panel.showContent
           ? html`<div class="content" ${ref(this._content)}>
-              ${
-                this._filter ||
-                this._domainCount(this._states) > FILTER_SEARCH_MIN_OPTIONS
-                  ? html`<ha-input-search
-                      appearance="outlined"
-                      .value=${this._filter}
-                      @input=${this._handleSearchChange}
-                    ></ha-input-search>`
-                  : nothing
-              }
-              <ha-list-selectable
-                multi
-                aria-label=${this._i18n.localize("ui.panel.config.domains.caption")}
-                @ha-list-item-selected=${this._handleItemToggled}
-                @ha-list-item-deselected=${this._handleItemToggled}
-              >
-                ${repeat(
-                  this._domains(
-                    this._states,
-                    this._i18n.localize,
-                    this._i18n.locale.language,
-                    this._filter
-                  ),
-                  (i) => i,
-                  (domain) =>
-                    html`<ha-list-item-option
-                      appearance="checkbox"
-                      selection-position="end"
-                      .value=${domain}
-                      .selected=${this.value?.includes(domain) ?? false}
-                    >
-                      <ha-domain-icon
-                        slot="start"
-                        .domain=${domain}
-                        brand-fallback
-                      ></ha-domain-icon>
-                      <span slot="headline"
-                        >${domainToName(this._i18n.localize, domain)}</span
-                      >
-                    </ha-list-item-option>`
+              <ha-filter-list
+                .items=${this._domains(
+                  this._states,
+                  this._i18n.localize,
+                  this._i18n.locale.language
                 )}
-              </ha-list-selectable>
+                .value=${listFilterValue(this.value)}
+                .label=${this._i18n.localize("ui.panel.config.domains.caption")}
+                .allowPatterns=${this.allowPatterns}
+                @filter-list-value-changed=${this._valueChanged}
+              ></ha-filter-list>
             </div>`
           : nothing
       }
     `;
   }
 
-  private _domainCount = memoizeOne(
-    (states: ContextType<typeof statesContext>) =>
-      new Set(Object.keys(states).map(computeDomain)).size
-  );
-
   private _domains = memoizeOne(
     (
       states: ContextType<typeof statesContext>,
       localize: LocalizeFunc,
-      language: string | undefined,
-      filter: string | undefined
-    ) => {
+      language: string | undefined
+    ): FilterListItem[] => {
       const domains = new Set<string>();
       Object.keys(states).forEach((entityId) => {
         domains.add(computeDomain(entityId));
@@ -147,17 +110,15 @@ export class HaFilterDomains extends LitElement {
 
       return Array.from(domains.values())
         .map((domain) => ({
-          domain,
-          name: domainToName(localize, domain),
+          value: domain,
+          label: domainToName(localize, domain),
+          icon: html`<ha-domain-icon
+            slot="start"
+            .domain=${domain}
+            brand-fallback
+          ></ha-domain-icon>`,
         }))
-        .filter(
-          (entry) =>
-            !filter ||
-            entry.domain.toLowerCase().includes(filter) ||
-            entry.name.toLowerCase().includes(filter)
-        )
-        .sort((a, b) => stringCompare(a.name, b.name, language))
-        .map((entry) => entry.domain);
+        .sort((a, b) => stringCompare(a.label, b.label, language));
     }
   );
 
@@ -165,23 +126,16 @@ export class HaFilterDomains extends LitElement {
     this.expanded = ev.detail.expanded;
   }
 
-  private _handleItemToggled(
-    ev: HASSDomEvent<number> & HASSDomCurrentTargetEvent<HaListSelectable>
-  ) {
-    const domain = (
-      ev.currentTarget.items[ev.detail] as HaListItemOption | undefined
-    )?.value;
-    if (!domain) {
-      return;
-    }
-
-    this.value =
-      ev.type === "ha-list-item-selected"
-        ? arrayWith(this.value, domain)
-        : arrayWithout(this.value, domain);
+  private _valueChanged(ev: HASSDomEvent<{ value: ListFilterValue }>) {
+    const value = ev.detail.value;
+    this.value = this.allowPatterns ? value : (value.ids ?? []);
 
     fireEvent(this, "data-table-filter-changed", {
-      value: this.value.length ? this.value : undefined,
+      value: hasFilterSelection(value)
+        ? this.allowPatterns
+          ? value
+          : value.ids
+        : undefined,
       items: undefined,
     });
   }
@@ -195,24 +149,10 @@ export class HaFilterDomains extends LitElement {
     });
   }
 
-  private _handleSearchChange(ev: InputEvent) {
-    const target = ev.target as HaInputSearch;
-    this._filter = (target.value ?? "").toLowerCase();
-  }
-
   static get styles(): CSSResultGroup {
     return [
       filterPanelStyles,
       css`
-        ha-list-selectable {
-          display: flex;
-          flex: 1;
-          min-height: 0;
-        }
-        ha-list-selectable::part(base) {
-          flex: 1;
-          min-height: 0;
-        }
         .header {
           display: flex;
           align-items: center;
@@ -236,10 +176,6 @@ export class HaFilterDomains extends LitElement {
           text-align: center;
           padding: 0px 2px;
           color: var(--text-primary-color);
-        }
-        ha-input-search {
-          display: block;
-          padding: var(--ha-space-1) var(--ha-space-2) 0;
         }
       `,
     ];
