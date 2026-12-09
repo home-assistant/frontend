@@ -10,11 +10,7 @@ import {
 import { StatisticMeanType } from "../../src/data/recorder";
 import type { HomeAssistant } from "../../src/types";
 import { mockDevice, mockEntity } from "../common/entity/context/context-mock";
-import {
-  createMockEntityState,
-  createMockHass,
-  mockLocalize,
-} from "../fixtures/hass";
+import { createMockEntityState, createMockHass } from "../fixtures/hass";
 
 describe("HistoryStream.processMessage", () => {
   it("should delete lc from boundary state when pruning expired history", () => {
@@ -121,48 +117,50 @@ describe("HistoryStream.processMessage", () => {
   });
 });
 
-const namedHistoryHass = (options: {
+const historyParams = (hass: HomeAssistant, rtl = false) => ({
+  states: hass.states,
+  entities: hass.entities,
+  config: hass.config,
+  locale: hass.locale,
+  localize: hass.localize,
+  formatEntityName: hass.formatEntityName,
+  rtl,
+});
+
+const namedHistoryParams = (options: {
   entityId: string;
   entityName?: string;
   deviceName: string;
   attributes?: Record<string, unknown>;
   rtl?: boolean;
-}): HomeAssistant => {
-  const hass = createMockHass(
-    {
-      [options.entityId]: createMockEntityState(
-        options.entityId,
-        "on",
-        options.attributes ?? { friendly_name: "Caméra Allée Battery state" }
-      ),
-    },
-    {
-      entities: {
-        [options.entityId]: mockEntity({
-          entity_id: options.entityId,
-          name: options.entityName,
-          device_id: "device_1",
-        }),
+}) =>
+  historyParams(
+    createMockHass(
+      {
+        [options.entityId]: createMockEntityState(
+          options.entityId,
+          "on",
+          options.attributes ?? { friendly_name: "Caméra Allée Battery state" }
+        ),
       },
-      devices: {
-        device_1: mockDevice({
-          id: "device_1",
-          name: options.deviceName,
-        }),
-      },
-    }
+      {
+        entities: {
+          [options.entityId]: mockEntity({
+            entity_id: options.entityId,
+            name: options.entityName,
+            device_id: "device_1",
+          }),
+        },
+        devices: {
+          device_1: mockDevice({
+            id: "device_1",
+            name: options.deviceName,
+          }),
+        },
+      }
+    ),
+    options.rtl
   );
-  if (options.rtl) {
-    hass.language = "he";
-    hass.translationMetadata = {
-      fragments: [],
-      translations: {
-        he: { nativeName: "Hebrew", isRTL: true, hash: "" },
-      },
-    };
-  }
-  return hass;
-};
 
 const binaryHistory = (entityId: string, friendlyName?: string) => ({
   [entityId]: [
@@ -191,14 +189,13 @@ describe("computeHistory entity names", () => {
   it("labels a timeline entity as Device ▸ Entity when the entity has its own name", () => {
     const entityId = "binary_sensor.allee_battery";
     const result = computeHistory(
-      namedHistoryHass({
+      namedHistoryParams({
         entityId,
         entityName: "Battery state",
         deviceName: "Caméra Allée",
       }),
       binaryHistory(entityId),
-      [],
-      mockLocalize
+      []
     );
     expect(result.timeline[0]?.name).toBe("Caméra Allée ▸ Battery state");
   });
@@ -206,7 +203,7 @@ describe("computeHistory entity names", () => {
   it("labels a line entity as Device ▸ Entity when the entity has its own name", () => {
     const entityId = "sensor.allee_power";
     const result = computeHistory(
-      namedHistoryHass({
+      namedHistoryParams({
         entityId,
         entityName: "Power",
         deviceName: "Caméra Allée",
@@ -216,8 +213,7 @@ describe("computeHistory entity names", () => {
         },
       }),
       numericHistory(entityId),
-      [],
-      mockLocalize
+      []
     );
     expect(result.line[0]?.data[0]?.name).toBe("Caméra Allée ▸ Power");
   });
@@ -225,14 +221,13 @@ describe("computeHistory entity names", () => {
   it("uses just the device name when the entity has no name of its own", () => {
     const entityId = "binary_sensor.desk";
     const result = computeHistory(
-      namedHistoryHass({
+      namedHistoryParams({
         entityId,
         deviceName: "Desk",
         attributes: { friendly_name: "Desk" },
       }),
       binaryHistory(entityId),
-      [],
-      mockLocalize
+      []
     );
     expect(result.timeline[0]?.name).toBe("Desk");
   });
@@ -240,10 +235,9 @@ describe("computeHistory entity names", () => {
   it("falls back to friendly_name when the entity has no current state", () => {
     const entityId = "binary_sensor.removed";
     const result = computeHistory(
-      createMockHass(),
+      historyParams(createMockHass()),
       binaryHistory(entityId, "Gone sensor"),
-      [],
-      mockLocalize
+      []
     );
     expect(result.timeline[0]?.name).toBe("Gone sensor");
   });
@@ -251,15 +245,14 @@ describe("computeHistory entity names", () => {
   it("uses the RTL separator when the language is RTL", () => {
     const entityId = "binary_sensor.allee_battery";
     const result = computeHistory(
-      namedHistoryHass({
+      namedHistoryParams({
         entityId,
         entityName: "Battery state",
         deviceName: "Caméra Allée",
         rtl: true,
       }),
       binaryHistory(entityId),
-      [],
-      mockLocalize
+      []
     );
     expect(result.timeline[0]?.name).toBe("Caméra Allée ◂ Battery state");
   });
@@ -285,15 +278,14 @@ describe("isTimelineEntity", () => {
       ])
     );
     const result = computeHistory(
-      createMockHass(states),
+      historyParams(createMockHass(states)),
       Object.fromEntries(
         Object.values(states).map((stateObj) => [
           stateObj.entity_id,
           [{ s: stateObj.state, a: stateObj.attributes, lu: 1_700_000_000 }],
         ])
       ),
-      [],
-      mockLocalize
+      []
     );
     const timelineIds = result.timeline.map((entity) => entity.entity_id);
 
@@ -326,7 +318,7 @@ describe("mergeHistoryResults", () => {
     const statisticIds = ["sensor.soc_a", "sensor.soc_b", "sensor.temperature"];
     // Statistics fetched before the entities were loaded have no unit
     const ltsResult = convertStatisticsToHistory(
-      createMockHass(),
+      historyParams(createMockHass()),
       Object.fromEntries(
         statisticIds.map((id) => [
           id,
@@ -337,7 +329,7 @@ describe("mergeHistoryResults", () => {
       true
     );
     const historyResult = computeHistory(
-      createMockHass(states),
+      historyParams(createMockHass(states)),
       Object.fromEntries(
         Object.values(states).map((stateObj) => [
           stateObj.entity_id,
@@ -345,7 +337,6 @@ describe("mergeHistoryResults", () => {
         ])
       ),
       [],
-      mockLocalize,
       true
     );
 
@@ -376,7 +367,7 @@ describe("convertStatisticsToHistory without an entity", () => {
 
   it("takes name and unit of an external statistic from its metadata", () => {
     const result = convertStatisticsToHistory(
-      createMockHass(),
+      historyParams(createMockHass()),
       statistics,
       [statisticId],
       true,
@@ -408,14 +399,13 @@ describe("convertStatisticsToHistory without an entity", () => {
       device_class: "temperature",
     };
     const historyResult = computeHistory(
-      createMockHass(),
+      historyParams(createMockHass()),
       { [entityId]: [{ s: "21", a: temperature, lu: 1_700_010_000 }] },
       [],
-      mockLocalize,
       true
     );
     const ltsResult = convertStatisticsToHistory(
-      createMockHass(),
+      historyParams(createMockHass()),
       {
         [entityId]: [
           { start: 1_700_000_000_000, end: 1_700_003_600_000, mean: 20 },
@@ -447,7 +437,7 @@ describe("convertStatisticsToHistory without an entity", () => {
 
   it("keeps the ID and no unit without metadata", () => {
     const result = convertStatisticsToHistory(
-      createMockHass(),
+      historyParams(createMockHass()),
       statistics,
       [statisticId],
       true

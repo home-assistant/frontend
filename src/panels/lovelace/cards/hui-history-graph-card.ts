@@ -6,6 +6,7 @@ import type { HassEntityState } from "home-assistant-js-websocket";
 import { theme2hex } from "../../../common/color/convert-color";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { createSearchParam } from "../../../common/url/search-params";
+import { computeRTL } from "../../../common/util/compute_rtl";
 import "../../../components/chart/state-history-charts";
 import "../../../components/ha-alert";
 import "../../../components/ha-card";
@@ -172,10 +173,9 @@ export class HuiHistoryGraphCard extends LitElement implements LovelaceCard {
         }
 
         this._stateHistory = computeHistory(
-          this.hass!,
+          this._historyParams(),
           combinedHistory,
           this._entityIds,
-          this.hass!.localize,
           this._config?.split_device_classes
         );
 
@@ -192,6 +192,19 @@ export class HuiHistoryGraphCard extends LitElement implements LovelaceCard {
     await this._fetchStatistics();
 
     this._setRedrawTimer();
+  }
+
+  private _historyParams() {
+    const hass = this.hass!;
+    return {
+      states: hass.states,
+      entities: hass.entities,
+      config: hass.config,
+      locale: hass.locale,
+      localize: hass.localize,
+      formatEntityName: hass.formatEntityName,
+      rtl: computeRTL(hass.language, hass.translationMetadata.translations),
+    };
   }
 
   private _mergeHistory() {
@@ -224,7 +237,7 @@ export class HuiHistoryGraphCard extends LitElement implements LovelaceCard {
     );
 
     this._statisticsHistory = convertStatisticsToHistory(
-      this.hass!,
+      this._historyParams(),
       statistics,
       this._entityIds,
       this._config?.split_device_classes

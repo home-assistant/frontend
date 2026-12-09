@@ -4,10 +4,19 @@ import {
   generateMixedHistory,
   generateNumericSensorStates,
 } from "../fixtures/history-states";
-import { createMockHass, mockLocalize } from "../fixtures/hass";
+import { createMockHass } from "../fixtures/hass";
 import type { HistoryStates } from "../../src/data/history";
 
 const hass = createMockHass();
+const historyParams = {
+  states: hass.states,
+  entities: hass.entities,
+  config: hass.config,
+  locale: hass.locale,
+  localize: hass.localize,
+  formatEntityName: hass.formatEntityName,
+  rtl: false,
+};
 
 const medium = generateMixedHistory(1, "medium");
 const large = generateMixedHistory(2, "large");
@@ -24,13 +33,13 @@ for (let i = 0; i < 20; i++) {
 describe("computeHistory", () => {
   test("mixed medium (10k states)", async ({ bench }) => {
     await bench("mixed medium (10k states)", () => {
-      computeHistory(hass, medium, [], mockLocalize);
+      computeHistory(historyParams, medium, []);
     }).run();
   });
 
   test("mixed large (100k states)", async ({ bench }) => {
     await bench("mixed large (100k states)", () => {
-      computeHistory(hass, large, [], mockLocalize);
+      computeHistory(historyParams, large, []);
     }).run({ time: 1000, warmupIterations: 2 });
   });
 
@@ -38,19 +47,19 @@ describe("computeHistory", () => {
     bench,
   }) => {
     await bench("mixed large with splitDeviceClasses (100k states)", () => {
-      computeHistory(hass, large, [], mockLocalize, true);
+      computeHistory(historyParams, large, [], true);
     }).run({ time: 1000, warmupIterations: 2 });
   });
 
   test("single dense sensor (100k states)", async ({ bench }) => {
     await bench("single dense sensor (100k states)", () => {
-      computeHistory(hass, singleDense, [], mockLocalize);
+      computeHistory(historyParams, singleDense, []);
     }).run({ time: 1000, warmupIterations: 2 });
   });
 
   test("many entities (20 x 5k states)", async ({ bench }) => {
     await bench("many entities (20 x 5k states)", () => {
-      computeHistory(hass, manyEntities, [], mockLocalize);
+      computeHistory(historyParams, manyEntities, []);
     }).run({ time: 1000, warmupIterations: 2 });
   });
 });

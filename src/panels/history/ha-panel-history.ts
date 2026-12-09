@@ -36,6 +36,7 @@ import {
   extractSearchParamsObject,
   removeSearchParam,
 } from "../../common/url/search-params";
+import { computeRTL } from "../../common/util/compute_rtl";
 import { shallowEqual } from "../../common/util/shallow-equal";
 import {
   DEFAULT_CHART_WIDTH,
@@ -630,12 +631,27 @@ class HaPanelHistory extends LitElement {
     }
 
     this._statisticsHistory = convertStatisticsToHistory(
-      this.hass!,
+      this._historyParams(),
       statistics,
       statisticIds,
       true,
       Object.fromEntries(metadata.map((meta) => [meta.statistic_id, meta]))
     );
+  }
+
+  private _historyParams() {
+    return {
+      states: this.hass.states,
+      entities: this.hass.entities,
+      config: this.hass.config,
+      locale: this.hass.locale,
+      localize: this.hass.localize,
+      formatEntityName: this.hass.formatEntityName,
+      rtl: computeRTL(
+        this.hass.language,
+        this.hass.translationMetadata.translations
+      ),
+    };
   }
 
   private async _getHistory() {
@@ -672,16 +688,16 @@ class HaPanelHistory extends LitElement {
       lastApplied = Date.now();
       this._isLoading = false;
       this._stateHistory = computeHistory(
-        this.hass,
+        this._historyParams(),
         history,
         entityIds,
-        this.hass.localize,
         true
       );
     };
 
     this._subscribed = subscribeHistory(
-      this.hass,
+      this.hass.connection,
+      () => this.hass.states,
       (history) => {
         // A replaced subscription can still deliver until its unsubscribe is acknowledged
         if (generation !== this._historyGeneration) {
