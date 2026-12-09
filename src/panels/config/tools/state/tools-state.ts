@@ -294,6 +294,7 @@ class HaPanelDevState extends LitElement {
 
   private _refreshStates() {
     const active = !!this._search.trim() || hasStatesFilter(this._filters);
+
     const wait =
       STATES_REFRESH_INTERVAL - (Date.now() - this._lastStatesRefresh);
 
@@ -443,6 +444,7 @@ class HaPanelDevState extends LitElement {
 
   private _rows(): StateRow[] {
     const states = this._shownStates ?? this._states;
+
     const context = this._filterContext(
       this._registries,
       this._entitySources,
@@ -615,10 +617,12 @@ class HaPanelDevState extends LitElement {
 
     // The table's width with the pane and the sidebar beside it
     const width = this._width.value;
+
     const tableWidth =
       sidebarBeside && width
         ? ((width - FILTER_PANE_WIDTH) * (100 - this._sidebarWidth)) / 100
         : Infinity;
+
     const paneShown =
       this._showFilters &&
       (this.narrow || tableWidth >= MIN_TABLE_WIDTH || this._filtersUnfolded);
