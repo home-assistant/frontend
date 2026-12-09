@@ -6,10 +6,7 @@ import type {
   HassEntityState,
   HassEntityStates,
 } from "home-assistant-js-websocket";
-import {
-  EntityStatesHub,
-  subscribeLegacyEntityStates,
-} from "../../src/state/entity-states-hub";
+import { EntityStatesHub } from "../../src/state/entity-states-hub";
 
 const makeEntity = (entityId: string, state: string): HassEntityState =>
   ({ entity_id: entityId, state, attributes: {} }) as HassEntityState;
@@ -76,29 +73,5 @@ describe("EntityStatesHub", () => {
     unsubA();
     store.set(makeEntity("light.a", "on"));
     expect(a).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe("subscribeLegacyEntityStates", () => {
-  it("keeps an immutable record in sync with the store", () => {
-    const store = createMockStore();
-    const records: HassEntityStates[] = [];
-    subscribeLegacyEntityStates(store, (states) => records.push(states));
-
-    const a = makeEntity("light.a", "on");
-    store.replace({ "light.a": a });
-    expect(records[0]).toEqual({ "light.a": a });
-
-    const b = makeEntity("light.b", "on");
-    store.set(b);
-    const a2 = makeEntity("light.a", "off");
-    store.set(a2);
-    store.remove("light.b");
-
-    expect(records[1]).toEqual({ "light.a": a, "light.b": b });
-    expect(records[2]).toEqual({ "light.a": a2, "light.b": b });
-    expect(records[3]).toEqual({ "light.a": a2 });
-    expect(records[0]).toEqual({ "light.a": a });
-    expect(new Set(records).size).toBe(4);
   });
 });

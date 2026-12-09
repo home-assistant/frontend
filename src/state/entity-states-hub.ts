@@ -2,7 +2,6 @@ import type {
   EntityStatesChange,
   EntityStatesStore,
   HassEntityState,
-  HassEntityStates,
   UnsubscribeFunc,
 } from "home-assistant-js-websocket";
 
@@ -84,9 +83,3 @@ export class EntityStatesHub {
     }
   }
 }
-
-export const subscribeLegacyEntityStates = (
-  store: EntityStatesStore,
-  onChange: (states: HassEntityStates) => void
-): UnsubscribeFunc =>
-  store.subscribe((states) => onChange(Object.fromEntries(states)));
