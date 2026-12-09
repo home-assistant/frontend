@@ -1,4 +1,6 @@
+import type { HassEntity } from "home-assistant-js-websocket";
 import { ensureArray } from "../common/array/ensure-array";
+import { supportsFeature } from "../common/entity/supports-feature";
 import type { HomeAssistant } from "../types";
 
 export enum ConversationEntityFeature {
@@ -6,6 +8,15 @@ export enum ConversationEntityFeature {
   AUDIO_INPUT = 2,
   AUDIO_OUTPUT = 4,
 }
+
+// An agent that hears and speaks itself replaces speech-to-text and
+// text-to-speech. Core only uses it like that when it supports both.
+export const conversationAgentHandlesAudio = (
+  stateObj: HassEntity | undefined
+): boolean =>
+  !!stateObj &&
+  supportsFeature(stateObj, ConversationEntityFeature.AUDIO_INPUT) &&
+  supportsFeature(stateObj, ConversationEntityFeature.AUDIO_OUTPUT);
 
 interface IntentTarget {
   type:

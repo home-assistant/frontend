@@ -5,7 +5,6 @@ import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { computeDomain } from "../../../common/entity/compute_domain";
-import { supportsFeature } from "../../../common/entity/supports-feature";
 import "../../../components/ha-button";
 import "../../../components/ha-dropdown-item";
 import "../../../components/ha-form/ha-form";
@@ -18,7 +17,7 @@ import type {
   AssistPipelineMutableParams,
 } from "../../../data/assist_pipeline";
 import { fetchAssistPipelineLanguages } from "../../../data/assist_pipeline";
-import { ConversationEntityFeature } from "../../../data/conversation";
+import { conversationAgentHandlesAudio } from "../../../data/conversation";
 import { haStyleDialog } from "../../../resources/styles";
 import type { HomeAssistant } from "../../../types";
 import "./assist-pipeline-detail/assist-pipeline-detail-config";
@@ -130,16 +129,11 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
     Object.keys(states).some((entityId) => entityId.startsWith("wake_word."))
   );
 
-  // An agent that hears and speaks itself replaces speech-to-text and
-  // text-to-speech. Core only uses it like that when it supports both.
   private _agentHandlesAudio(): boolean {
-    const stateObj = this._data?.conversation_engine
-      ? this.hass.states[this._data.conversation_engine]
-      : undefined;
-    return (
-      !!stateObj &&
-      supportsFeature(stateObj, ConversationEntityFeature.AUDIO_INPUT) &&
-      supportsFeature(stateObj, ConversationEntityFeature.AUDIO_OUTPUT)
+    return conversationAgentHandlesAudio(
+      this._data?.conversation_engine
+        ? this.hass.states[this._data.conversation_engine]
+        : undefined
     );
   }
 

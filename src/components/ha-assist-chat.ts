@@ -31,7 +31,10 @@ import {
   internationalizationContext,
   statesContext,
 } from "../data/context";
-import { ConversationEntityFeature } from "../data/conversation";
+import {
+  ConversationEntityFeature,
+  conversationAgentHandlesAudio,
+} from "../data/conversation";
 import { showAlertDialog } from "../dialogs/generic/show-dialog-box";
 import { haStyleScrollbar } from "../resources/styles";
 import type {
@@ -198,8 +201,7 @@ export class HaAssistChat extends LitElement {
     super.firstUpdated(changedProperties);
     if (
       this.startListening &&
-      this.pipeline &&
-      this.pipeline.stt_engine &&
+      this._pipelineHasSpeechInput() &&
       AudioRecorder.isSupported
     ) {
       this._toggleListening();
@@ -234,6 +236,19 @@ export class HaAssistChat extends LitElement {
     this._unloadAudio();
   }
 
+  private _agentHandlesAudio(): boolean {
+    return (
+      !!this.pipeline &&
+      conversationAgentHandlesAudio(
+        this._states[this.pipeline.conversation_engine]
+      )
+    );
+  }
+
+  private _pipelineHasSpeechInput(): boolean {
+    return !!this.pipeline?.stt_engine || this._agentHandlesAudio();
+  }
+
   protected render(): TemplateResult {
     const controlHA = !this.pipeline
       ? false
@@ -245,7 +260,7 @@ export class HaAssistChat extends LitElement {
             )
           : true);
     const supportsMicrophone = AudioRecorder.isSupported;
-    const supportsSTT = this.pipeline?.stt_engine && !this.disableSpeech;
+    const supportsSTT = this._pipelineHasSpeechInput() && !this.disableSpeech;
 
     return html`
       <div class="messages ha-scrollbar">
@@ -664,7 +679,10 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
         },
         {
           start_stage: "stt",
-          end_stage: this.pipeline?.tts_engine ? "tts" : "intent",
+          end_stage:
+            this.pipeline?.tts_engine || this._agentHandlesAudio()
+              ? "tts"
+              : "intent",
           input: { sample_rate: this._audioRecorder.sampleRate! },
           pipeline: this.pipeline?.id,
           conversation_id: this._conversationId,
