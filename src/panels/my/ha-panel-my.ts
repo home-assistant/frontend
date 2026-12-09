@@ -147,6 +147,7 @@ const toolsStateParams = {
   search: "string?",
   floor: "string?",
   area: "string?",
+  area_match: "string?",
   device: "string?",
   device_match: "string?",
   entity: "string?",
