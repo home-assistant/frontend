@@ -9,7 +9,7 @@ import { connectionContext } from "../../src/data/context";
 
 // Cards that lost `hass` subscribe through this controller instead of
 // `SubscribeMixin`. These rules keep a single live subscription per host:
-// one per connection, closed on disconnect, and only while enabled.
+// one per connection and key, closed on disconnect, and only while enabled.
 
 type Subscribe = (
   connection: Connection
@@ -25,12 +25,15 @@ declare global {
 class TestHost extends LitElement {
   @property({ attribute: false }) public enabled = true;
 
+  @property({ attribute: false }) public subscriptionKey?: string;
+
   public subscribe: Subscribe = () => () => undefined;
 
   constructor() {
     super();
     new ConnectionSubscriptionController(this, {
       enabled: () => this.enabled,
+      key: () => this.subscriptionKey,
       subscribe: (connection) => this.subscribe(connection),
     });
   }
@@ -142,6 +145,22 @@ describe("ConnectionSubscriptionController", () => {
     expect(unsub).toHaveBeenCalledTimes(1);
 
     host.enabled = true;
+    await host.updateComplete;
+    expect(subscribe).toHaveBeenCalledTimes(2);
+  });
+
+  it("replaces the subscription when the key changes", async () => {
+    const unsub = vi.fn();
+    const subscribe = vi.fn(() => unsub);
+    const { host } = await mount(subscribe);
+
+    host.subscriptionKey = "light.kitchen";
+    await host.updateComplete;
+    expect(unsub).toHaveBeenCalledTimes(1);
+    expect(subscribe).toHaveBeenCalledTimes(2);
+
+    // Another update with the same key keeps the live subscription
+    host.requestUpdate();
     await host.updateComplete;
     expect(subscribe).toHaveBeenCalledTimes(2);
   });

@@ -9,6 +9,8 @@ import { connectionContext } from "./context";
 export interface ConnectionSubscriptionControllerOptions {
   /** Subscribed only while this returns true; re-evaluated after each host update. */
   enabled?: () => boolean;
+  /** Subscribed again when this returns a different value; re-evaluated after each host update. */
+  key?: () => unknown;
   subscribe: (
     connection: Connection
   ) => UnsubscribeFunc | Promise<UnsubscribeFunc>;
@@ -32,6 +34,8 @@ export class ConnectionSubscriptionController extends ContextController {
   private _connected = false;
 
   private _subscribedConnection?: Connection;
+
+  private _subscribedKey?: unknown;
 
   private _unsub?: UnsubscribeFunc | Promise<UnsubscribeFunc>;
 
@@ -70,11 +74,17 @@ export class ConnectionSubscriptionController extends ContextController {
       this._unsubscribe();
       return;
     }
-    if (this._unsub && this._subscribedConnection === this._connection) {
+    const key = this._options.key?.();
+    if (
+      this._unsub &&
+      this._subscribedConnection === this._connection &&
+      this._subscribedKey === key
+    ) {
       return;
     }
     this._unsubscribe();
     this._subscribedConnection = this._connection;
+    this._subscribedKey = key;
     this._unsub = this._options.subscribe(this._connection);
   }
 

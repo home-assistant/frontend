@@ -200,6 +200,18 @@ export class HaEmbedProvider extends LitElement {
         return extEntry(entry);
       }
     );
+    hass.mockWS(
+      "config/entity_registry/get_entries",
+      (msg: { entity_ids: string[] }, currentHass: MockHomeAssistant) => {
+        const entries = registryEntries(currentHass);
+        return Object.fromEntries(
+          msg.entity_ids.map((entityId) => {
+            const entry = entries.find((item) => item.entity_id === entityId);
+            return [entityId, entry ? extEntry(entry) : null];
+          })
+        );
+      }
+    );
     mockExtractFromTarget(hass);
     hass.mockWS("energy/get_prefs", (): EnergyPreferences => ({
       ...EMPTY_PREFERENCES,

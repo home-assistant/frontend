@@ -1,9 +1,5 @@
 import { mdiTimerOutline } from "@mdi/js";
-import type {
-  Connection,
-  HassEntityState,
-  UnsubscribeFunc,
-} from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -21,20 +17,16 @@ import type { HaControlButton } from "../../../components/ha-control-button";
 import "../../../components/ha-control-button-group";
 import "../../../components/ha-control-select-menu";
 import "../../../components/ha-svg-icon";
-import {
-  apiContext,
-  connectionContext,
-  internationalizationContext,
-} from "../../../data/context";
+import { ConnectionSubscriptionController } from "../../../data/connection-subscription-controller";
+import { apiContext, internationalizationContext } from "../../../data/context";
 import { UNAVAILABLE } from "../../../data/entity/entity";
 import type { EntityRegistryEntry } from "../../../data/entity/entity_registry";
-import { subscribeEntityRegistry } from "../../../data/entity/entity_registry";
+import { subscribeEntityRegistryEntries } from "../../../data/entity/entity_registry";
 import { normalizeTimerPresets, timerPresetLabel } from "../../../data/timer";
 import type { FrontendLocaleData } from "../../../data/translation";
 import type {
   HomeAssistant,
   HomeAssistantApi,
-  HomeAssistantConnection,
   HomeAssistantInternationalization,
 } from "../../../types";
 import type { LovelaceCardFeature, LovelaceCardFeatureEditor } from "../types";
@@ -82,13 +74,6 @@ class HuiTimerPresetsCardFeature
   private _api!: HomeAssistantApi;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: ({ connection }) => connection,
-  })
-  private _connection?: Connection;
-
-  @state()
   @consume({ context: internationalizationContext, subscribe: true })
   @transform<HomeAssistantInternationalization, FrontendLocaleData>({
     transformer: ({ locale }) => locale,
@@ -101,47 +86,25 @@ class HuiTimerPresetsCardFeature
 
   @state() private _presets: number[] = [];
 
-  private _unsubEntityRegistry?: UnsubscribeFunc;
-
-  public connectedCallback() {
-    super.connectedCallback();
-    this._subscribeEntityEntry();
-  }
-
-  public disconnectedCallback() {
-    super.disconnectedCallback();
-    this._unsubscribeEntityRegistry();
-  }
-
-  private _unsubscribeEntityRegistry() {
-    if (this._unsubEntityRegistry) {
-      this._unsubEntityRegistry();
-      this._unsubEntityRegistry = undefined;
-    }
-  }
-
-  private _subscribeEntityEntry() {
-    if (this._connection && this.context?.entity_id) {
-      const id = this.context.entity_id;
-      try {
-        this._unsubEntityRegistry = subscribeEntityRegistry(
-          this._connection,
+  constructor() {
+    super();
+    new ConnectionSubscriptionController(this, {
+      enabled: () => Boolean(this.context?.entity_id),
+      key: () => this.context?.entity_id,
+      subscribe: (connection) => {
+        const entityId = this.context!.entity_id!;
+        return subscribeEntityRegistryEntries(
+          connection,
+          [entityId],
           (entries) => {
-            this._entry = entries.find((e) => e.entity_id === id) ?? null;
+            this._entry = entries[entityId];
           }
         );
-      } catch (_e) {
-        this._entry = null;
-      }
-    }
+      },
+    });
   }
 
   protected updated(changedProps: PropertyValues): void {
-    if (changedProps.has("context") || changedProps.has("_connection")) {
-      this._unsubscribeEntityRegistry();
-      this._subscribeEntityEntry();
-    }
-
     if (changedProps.has("_entry")) {
       this._presets = normalizeTimerPresets(
         this._entry?.options?.timer?.presets

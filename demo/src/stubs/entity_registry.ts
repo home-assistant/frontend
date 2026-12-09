@@ -139,7 +139,10 @@ export const mockEntityRegistry = (
           },
         });
       }
-      currentHass.mockEvent("entity_registry_updated");
+      currentHass.mockEvent("entity_registry_updated", {
+        action: "update",
+        entity_id: entityId,
+      });
       return { entity_entry: extEntry(entry) };
     }
   );
@@ -199,7 +202,10 @@ export const removeEntityRegistryEntry = (
   entityId: string
 ) => {
   entries = entries.filter((e) => e.entity_id !== entityId);
-  hass.mockEvent("entity_registry_updated");
+  hass.mockEvent("entity_registry_updated", {
+    action: "remove",
+    entity_id: entityId,
+  });
 };
 
 export const removeLabelFromEntityRegistry = (
@@ -244,7 +250,10 @@ export const addEntityRegistryEntry = (
     ...entries.filter((e) => e.entity_id !== entry.entity_id),
     newEntry(entry),
   ];
-  hass.mockEvent("entity_registry_updated");
+  hass.mockEvent("entity_registry_updated", {
+    action: "create",
+    entity_id: entry.entity_id,
+  });
 };
 
 // The app refetches the display registry on entity_registry_updated events.

@@ -1,4 +1,3 @@
-import type { UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { classMap } from "lit/directives/class-map";
@@ -11,9 +10,9 @@ import "../../../components/ha-spinner";
 import type { Calendar } from "../../../data/calendar";
 import { getCalendarColors } from "../../../data/calendar";
 import { CalendarEventsController } from "../../../data/calendar-events-controller";
-import type { EntityRegistryEntry } from "../../../data/entity/entity_registry";
-import { subscribeEntityRegistry } from "../../../data/entity/entity_registry";
-import { SubscribeMixin } from "../../../mixins/subscribe-mixin";
+import { ConnectionSubscriptionController } from "../../../data/connection-subscription-controller";
+import type { ExtEntityRegistryEntry } from "../../../data/entity/entity_registry";
+import { subscribeEntityRegistryEntries } from "../../../data/entity/entity_registry";
 import type {
   CalendarViewChanged,
   FullCalendarView,
@@ -30,10 +29,7 @@ import type {
 import type { CalendarCardConfig } from "./types";
 
 @customElement("hui-calendar-card")
-export class HuiCalendarCard
-  extends SubscribeMixin(LitElement)
-  implements LovelaceCard
-{
+export class HuiCalendarCard extends LitElement implements LovelaceCard {
   public static async getConfigElement(): Promise<LovelaceCardEditor> {
     await import("../editor/config-elements/hui-calendar-card-editor");
     return document.createElement("hui-calendar-card-editor");
@@ -69,7 +65,10 @@ export class HuiCalendarCard
 
   @state() private _narrow = false;
 
-  @state() private _entityRegistry?: EntityRegistryEntry[];
+  @state() private _registryEntries?: Record<
+    string,
+    ExtEntityRegistryEntry | null
+  >;
 
   @state() private _eventsLoaded = false;
 
@@ -80,6 +79,22 @@ export class HuiCalendarCard
   private _resizeObserver?: ResizeObserver;
 
   private _events = new CalendarEventsController(this);
+
+  constructor() {
+    super();
+    new ConnectionSubscriptionController(this, {
+      enabled: () => Boolean(this._config),
+      key: () => this._config?.entities.join(),
+      subscribe: (connection) =>
+        subscribeEntityRegistryEntries(
+          connection,
+          this._config!.entities,
+          (entries) => {
+            this._registryEntries = entries;
+          }
+        ),
+    });
+  }
 
   public setConfig(config: CalendarCardConfig): void {
     if (!config.entities?.length) {
@@ -101,33 +116,27 @@ export class HuiCalendarCard
   public willUpdate(changedProps: PropertyValues): void {
     super.willUpdate(changedProps);
 
-    // Don't build calendars until entity registry is loaded
-    if (!this._entityRegistry) {
+    // Don't build calendars until the registry entries are loaded
+    if (!this._registryEntries) {
       return;
     }
 
-    // Reset loading state when config changes or entity registry updates
-    if (changedProps.has("_config") || changedProps.has("_entityRegistry")) {
+    // Reset loading state when config changes or registry entries update
+    if (changedProps.has("_config") || changedProps.has("_registryEntries")) {
       this._eventsLoaded = false;
     }
 
     if (
       !this.hasUpdated ||
       (changedProps.has("_config") && this._config?.entities) ||
-      changedProps.has("_entityRegistry")
+      changedProps.has("_registryEntries")
     ) {
       const computedStyles = getComputedStyle(this);
-      const entityOptionsMap = new Map(
-        this._entityRegistry?.map((entry) => [
-          entry.entity_id,
-          entry.options,
-        ]) ?? []
-      );
       if (this._config?.entities) {
         this._calendars = this._config.entities.map((entity, idx) => ({
           entity_id: entity,
           ...getCalendarColors(
-            entityOptionsMap.get(entity)?.calendar?.color,
+            this._registryEntries?.[entity]?.options?.calendar?.color,
             idx,
             computedStyles
           ),
@@ -149,14 +158,6 @@ export class HuiCalendarCard
     };
   }
 
-  public hassSubscribe(): UnsubscribeFunc[] {
-    return [
-      subscribeEntityRegistry(this.hass!.connection!, (entities) => {
-        this._entityRegistry = entities;
-      }),
-    ];
-  }
-
   public connectedCallback(): void {
     super.connectedCallback();
     this.updateComplete.then(() => this._attachObserver());
@@ -174,7 +175,7 @@ export class HuiCalendarCard
       return nothing;
     }
 
-    const loading = !this._entityRegistry || !this._eventsLoaded;
+    const loading = !this._registryEntries || !this._eventsLoaded;
     const rows = this._config.grid_options
       ? this._config.grid_options.rows
       : this._config.layout_options?.grid_rows;
@@ -237,8 +238,8 @@ export class HuiCalendarCard
       return;
     }
 
-    // Resubscribe when entity registry changes (to update colors)
-    if (changedProps.has("_entityRegistry") && this._entityRegistry) {
+    // Resubscribe when the registry entries change (to update colors)
+    if (changedProps.has("_registryEntries") && this._registryEntries) {
       this._events.unsubscribeAll().then(() => {
         this._subscribeCalendarEvents();
       });
@@ -246,7 +247,7 @@ export class HuiCalendarCard
 
     // If no calendars configured, mark events as loaded to hide spinner
     if (
-      this._entityRegistry &&
+      this._registryEntries &&
       !this._calendars.length &&
       !this._eventsLoaded
     ) {
