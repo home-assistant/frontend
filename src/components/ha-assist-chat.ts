@@ -236,9 +236,12 @@ export class HaAssistChat extends LitElement {
     this._unloadAudio();
   }
 
+  // Core only lets the agent handle audio when the pipeline has no speech engines
   private _agentHandlesAudio(): boolean {
     return (
       !!this.pipeline &&
+      !this.pipeline.stt_engine &&
+      !this.pipeline.tts_engine &&
       conversationAgentHandlesAudio(
         this._states[this.pipeline.conversation_engine]
       )
@@ -607,6 +610,20 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
 
     const hassMessageProcesser = this._createAddHassMessageProcessor();
 
+    // An agent that handles audio can send its transcript after the response
+    // starts, so the response also starts at intent-start
+    let responseStarted = false;
+    const startResponse = () => {
+      if (responseStarted) {
+        return;
+      }
+      responseStarted = true;
+      this._stt_binary_handler_id = undefined;
+      this._stopListening();
+      // Add the response message placeholder to the chat when we know the STT is done
+      hassMessageProcesser.addMessage();
+    };
+
     try {
       const unsub = await runAssistPipeline(
         this._connection,
@@ -649,13 +666,13 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
 
           // Stop recording if the server is done with STT stage
           else if (event.type === "stt-end") {
-            this._stt_binary_handler_id = undefined;
-            this._stopListening();
             userMessage.text = event.data.stt_output.text;
             this.requestUpdate("_conversation");
-            // Add the response message placeholder to the chat when we know the STT is done
-            hassMessageProcesser.addMessage();
+            startResponse();
           } else if (event.type.startsWith("intent-")) {
+            if (event.type === "intent-start") {
+              startResponse();
+            }
             hassMessageProcesser.processEvent(event);
             if (event.type === "intent-end") {
               this._conversationId = event.data.intent_output.conversation_id;

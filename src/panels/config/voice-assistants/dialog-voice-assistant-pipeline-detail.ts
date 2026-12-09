@@ -166,6 +166,7 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
         ${
           !this._hideWakeWord ||
           this._params.hideWakeWord ||
+          agentHandlesAudio ||
           !this._hasWakeWorkEntities(this.hass.states)
             ? nothing
             : html`<ha-dropdown
@@ -239,7 +240,7 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
             @value-changed=${this._valueChanged}
           ></assist-pipeline-detail-tts>
           ${
-            this._hideWakeWord
+            this._hideWakeWord || agentHandlesAudio
               ? nothing
               : html`<assist-pipeline-detail-wakeword
                   .hass=${this.hass}
@@ -315,8 +316,11 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
         tts_engine: agentHandlesAudio ? null : (data.tts_engine ?? null),
         tts_language: agentHandlesAudio ? null : (data.tts_language ?? null),
         tts_voice: agentHandlesAudio ? null : (data.tts_voice ?? null),
-        wake_word_entity: data.wake_word_entity ?? null,
-        wake_word_id: data.wake_word_id ?? null,
+        // Core runs a streaming wake word only with speech engines
+        wake_word_entity: agentHandlesAudio
+          ? null
+          : (data.wake_word_entity ?? null),
+        wake_word_id: agentHandlesAudio ? null : (data.wake_word_id ?? null),
       };
       if (
         this._params!.pipeline &&
