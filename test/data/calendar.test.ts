@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  colorCalendarEvents,
   getCalendarColors,
   normalizeSubscriptionEventData,
 } from "../../src/data/calendar";
@@ -67,5 +68,35 @@ describe("normalizeSubscriptionEventData", () => {
       { entity_id: "calendar.home", backgroundColor: "rgba(0, 0, 0, 0.1)" }
     );
     expect(event?.contrastColor).toBe("");
+  });
+});
+
+// The calendar card does not subscribe again when a calendar's color changes
+// in the registry, so the events it already has must take the new color.
+describe("colorCalendarEvents", () => {
+  it("gives events the current colors of their calendar", () => {
+    const event = normalizeSubscriptionEventData(
+      { summary: "Event", start: "2026-10-15", end: "2026-10-16" },
+      { entity_id: "calendar.home", backgroundColor: "#000000" }
+    )!;
+    const other = { ...event, calendar: "calendar.other" };
+
+    const [recolored, untouched] = colorCalendarEvents(
+      [event, other],
+      [
+        {
+          entity_id: "calendar.home",
+          backgroundColor: "#ff0000",
+          textColor: "#ffffff",
+        },
+      ]
+    );
+
+    expect(recolored).toEqual({
+      ...event,
+      color: "#ff0000",
+      contrastColor: "#ffffff",
+    });
+    expect(untouched).toBe(other);
   });
 });
