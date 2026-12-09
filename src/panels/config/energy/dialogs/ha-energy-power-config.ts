@@ -137,6 +137,7 @@ export class HaEnergyPowerConfig extends LitElement {
           ? html`
               <ha-statistic-picker
                 .disabled=${this.disabled}
+                entities-only
                 .includeUnitClass=${powerUnitClasses}
                 .value=${this.powerConfig.stat_rate_inverted}
                 .label=${this._localize(
@@ -161,6 +162,7 @@ export class HaEnergyPowerConfig extends LitElement {
           ? html`
               <ha-statistic-picker
                 .disabled=${this.disabled}
+                entities-only
                 .includeUnitClass=${powerUnitClasses}
                 .value=${this.powerConfig.stat_rate_from}
                 .label=${this._localize(
@@ -176,6 +178,7 @@ export class HaEnergyPowerConfig extends LitElement {
               ></ha-statistic-picker>
               <ha-statistic-picker
                 .disabled=${this.disabled}
+                entities-only
                 .includeUnitClass=${powerUnitClasses}
                 .value=${this.powerConfig.stat_rate_to}
                 .label=${this._localize(

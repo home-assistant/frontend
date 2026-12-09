@@ -152,7 +152,6 @@ export class LovelacePanel extends LitElement {
       return html`
         <hui-editor
           .narrow=${this.narrow}
-          .hass=${this.hass}
           .lovelace=${this.lovelace}
           .closeEditor=${this._closeEditor}
         ></hui-editor>
@@ -322,8 +321,13 @@ export class LovelacePanel extends LitElement {
     }
     if (!resourcesLoaded) {
       resourcesLoaded = true;
-      (preloadWindow.llResProm || fetchResources(this.hass!.connection)).then(
-        (resources) => loadLovelaceResources(resources, this.hass!)
+      const fetchDashboardResources = () =>
+        fetchResources(this.hass!.connection);
+      const resourcesProm =
+        preloadWindow.llResProm?.catch(fetchDashboardResources) ??
+        fetchDashboardResources();
+      resourcesProm.then((resources) =>
+        loadLovelaceResources(resources, this.hass!)
       );
     }
     // Refreshing a YAML config can trigger an update event. We will ignore

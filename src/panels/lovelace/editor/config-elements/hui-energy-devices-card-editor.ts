@@ -23,6 +23,9 @@ import type {
   EnergyDevicesDetailGraphCardConfig,
   EnergyDevicesGraphCardConfig,
   GasDevicesDetailGraphCardConfig,
+  GasDevicesGraphCardConfig,
+  WaterDevicesDetailGraphCardConfig,
+  WaterDevicesGraphCardConfig,
 } from "../../cards/types";
 import type { LovelaceCardEditor } from "../../types";
 import { editorTranslations } from "../editor-translations";
@@ -40,6 +43,11 @@ const cardConfigStruct = assign(
       literal("energy-devices-graph"),
       literal("energy-devices-detail-graph"),
       literal("gas-devices-detail-graph"),
+      literal("water-devices-detail-graph"),
+      literal("gas-devices-graph"),
+      literal("water-devices-graph"),
+      literal("heat-devices-detail-graph"),
+      literal("heat-devices-graph"),
     ]),
     title: optional(string()),
     collection_key: optional(string()),
@@ -59,7 +67,16 @@ const SCHEMA = [
       {
         name: "modes",
         required: false,
-        visible: { field: "type", value: "energy-devices-graph" },
+        visible: {
+          field: "type",
+          operator: "in",
+          value: [
+            "energy-devices-graph",
+            "gas-devices-graph",
+            "water-devices-graph",
+            "heat-devices-graph",
+          ],
+        },
         selector: {
           select: {
             multiple: true,
@@ -72,7 +89,16 @@ const SCHEMA = [
       {
         name: "hide_compound_stats",
         required: false,
-        visible: { field: "type", value: "energy-devices-graph" },
+        visible: {
+          field: "type",
+          operator: "in",
+          value: [
+            "energy-devices-graph",
+            "gas-devices-graph",
+            "water-devices-graph",
+            "heat-devices-graph",
+          ],
+        },
         selector: { boolean: {} },
       },
       {
@@ -94,7 +120,10 @@ type EnergyDevicesCardConfig =
   | EnergyCardConfig
   | EnergyDevicesGraphCardConfig
   | EnergyDevicesDetailGraphCardConfig
-  | GasDevicesDetailGraphCardConfig;
+  | GasDevicesDetailGraphCardConfig
+  | WaterDevicesDetailGraphCardConfig
+  | GasDevicesGraphCardConfig
+  | WaterDevicesGraphCardConfig;
 @customElement("hui-energy-devices-card-editor")
 export class HuiEnergyDevicesCardEditor
   extends LitElement

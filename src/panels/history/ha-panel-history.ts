@@ -791,7 +791,7 @@ class HaPanelHistory extends LitElement {
     ): string[] => {
       const picked = new Set(ensureArray(targetPickerValue.entity_id));
       return resolveEntityIDs(
-        this.hass,
+        this.hass.states,
         targetPickerValue,
         entities,
         devices,

@@ -15,10 +15,7 @@ import {
   string,
 } from "superstruct";
 import { consume } from "../../../../common/decorators/consume";
-import {
-  fireEvent,
-  type HASSDomEvent,
-} from "../../../../common/dom/fire_event";
+import { fireEvent } from "../../../../common/dom/fire_event";
 import { generateEntityFilter } from "../../../../common/entity/entity_filter";
 import { getEntityIds } from "../../../../common/entity/get_entity_ids";
 import { caseInsensitiveStringCompare } from "../../../../common/string/compare";
@@ -37,10 +34,7 @@ import type {
   HomeAssistantInternationalization,
   HomeAssistantRegistries,
 } from "../../../../types";
-import type {
-  LovelaceCardFeatureConfig,
-  LovelaceCardFeatureContext,
-} from "../../card-features/types";
+import type { LovelaceCardFeatureContext } from "../../card-features/types";
 import {
   DEVICE_CLASSES,
   SUM_DEVICE_CLASSES,
@@ -52,7 +46,6 @@ import { actionConfigStruct } from "../structs/action-struct";
 import { ACTION_RELATED_CONTEXT } from "../../components/hui-action-editor";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
 import { editorTranslations } from "../editor-translations";
-import type { EditDetailElementEvent, EditSubElementEvent } from "../types";
 import { configElementStyle } from "./config-elements-style";
 import { getSupportedFeaturesType } from "./hui-card-features-editor";
 
@@ -109,7 +102,9 @@ export class HuiAreaCardEditor
     (
       camera: boolean,
       binaryClasses: SelectOption[],
-      sensorClasses: SelectOption[]
+      sensorClasses: SelectOption[],
+      vertical: boolean,
+      hasCompatibleFeatures: boolean
     ) =>
       [
         { name: "area", selector: { area: {} } },
@@ -217,6 +212,45 @@ export class HuiAreaCardEditor
                 },
               },
               context: ACTION_RELATED_CONTEXT,
+            },
+          ],
+        },
+        {
+          name: "features",
+          type: "expandable",
+          flatten: true,
+          iconPath: mdiListBox,
+          schema: [
+            {
+              name: "features",
+              selector: { ui_card_features: {} },
+              context: {
+                area_id: "area",
+                exclude_entities: "exclude_entities",
+              },
+            },
+            {
+              name: "features_position",
+              required: true,
+              visible: hasCompatibleFeatures && {
+                field: "features",
+                operator: "exists",
+              },
+              selector: {
+                select: {
+                  mode: "box",
+                  translation_key: "features_position",
+                  options: ["bottom", "inline"].map((value) => ({
+                    value,
+                    image: {
+                      src: `/static/images/form/tile_features_position_${value}.svg`,
+                      src_dark: `/static/images/form/tile_features_position_${value}_dark.svg`,
+                      flip_rtl: true,
+                    },
+                    disabled: vertical && value === "inline",
+                  })),
+                },
+              },
             },
           ],
         },
@@ -384,31 +418,6 @@ export class HuiAreaCardEditor
     };
   }
 
-  private _featuresSchema = memoizeOne(
-    (vertical: boolean) =>
-      [
-        {
-          name: "features_position",
-          required: true,
-          selector: {
-            select: {
-              mode: "box",
-              translation_key: "features_position",
-              options: ["bottom", "inline"].map((value) => ({
-                value,
-                image: {
-                  src: `/static/images/form/tile_features_position_${value}.svg`,
-                  src_dark: `/static/images/form/tile_features_position_${value}_dark.svg`,
-                  flip_rtl: true,
-                },
-                disabled: vertical && value === "inline",
-              })),
-            },
-          },
-        },
-      ] as const satisfies readonly HaFormSchema[]
-  );
-
   private _hasCompatibleFeatures = memoizeOne(
     (context: LovelaceCardFeatureContext) =>
       getSupportedFeaturesType(this.hass!, context).length > 0
@@ -461,15 +470,21 @@ export class HuiAreaCardEditor
       this._config.display_type ||
       (this._config.show_camera ? "camera" : "picture");
 
+    const vertical = Boolean(
+      this._config.vertical && displayType === "compact"
+    );
+
+    const hasCompatibleFeatures = this._hasCompatibleFeatures(
+      this._featureContext
+    );
+
     const schema = this._schema(
       displayType === "camera",
       binarySelectOptions,
-      sensorSelectOptions
+      sensorSelectOptions,
+      vertical,
+      hasCompatibleFeatures
     );
-
-    const vertical = this._config.vertical && displayType === "compact";
-
-    const featuresSchema = this._featuresSchema(Boolean(vertical));
 
     const translations = this._translations(localize);
 
@@ -490,14 +505,14 @@ export class HuiAreaCardEditor
       };
     }
 
+    if (!data.features?.length) {
+      delete data.features;
+    }
+
     // Default features position to bottom and force it to bottom in vertical mode
     if (!data.features_position || vertical) {
       data.features_position = "bottom";
     }
-
-    const hasCompatibleFeatures = this._hasCompatibleFeatures(
-      this._featureContext
-    );
 
     return html`
       <ha-form
@@ -509,46 +524,17 @@ export class HuiAreaCardEditor
         .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
-      <ha-expansion-panel outlined>
-        <ha-svg-icon slot="leading-icon" .path=${mdiListBox}></ha-svg-icon>
-        <h3 slot="header">
-          ${localize("ui.panel.lovelace.editor.card.generic.features")}
-        </h3>
-        <div class="content">
-          ${
-            hasCompatibleFeatures
-              ? html`
-                  <ha-form
-                    class="features-form"
-                    .data=${data}
-                    .schema=${featuresSchema}
-                    .computeLabel=${translations.computeLabel}
-                    .computeHelper=${translations.computeHelper}
-                    .localizeValue=${translations.localizeValue}
-                    @value-changed=${this._valueChanged}
-                  ></ha-form>
-                `
-              : nothing
-          }
-          <hui-card-features-editor
-            .hass=${this.hass}
-            .context=${this._featureContext}
-            .features=${this._config!.features ?? []}
-            @features-changed=${this._featuresChanged}
-            @edit-detail-element=${this._editDetailElement}
-          ></hui-card-features-editor>
-        </div>
-      </ha-expansion-panel>
     `;
   }
 
   private _valueChanged(ev: CustomEvent): void {
     const newConfig = ev.detail.value as AreaCardConfig;
 
-    const config: AreaCardConfig = {
-      features: this._config!.features,
-      ...newConfig,
-    };
+    const config: AreaCardConfig = { ...newConfig };
+
+    if (!config.features) {
+      delete config.features;
+    }
 
     // Clean up navigation_path if tap_action is set
     if (config.tap_action && config.navigation_path) {
@@ -579,49 +565,6 @@ export class HuiAreaCardEditor
     fireEvent(this, "config-changed", { config });
   }
 
-  private _featuresChanged(ev: CustomEvent) {
-    ev.stopPropagation();
-    if (!this._config) {
-      return;
-    }
-
-    const features = ev.detail.features as LovelaceCardFeatureConfig[];
-    const config: AreaCardConfig = {
-      ...this._config,
-      features,
-    };
-
-    if (features.length === 0) {
-      delete config.features;
-    }
-
-    fireEvent(this, "config-changed", { config });
-  }
-
-  private _editDetailElement(ev: HASSDomEvent<EditDetailElementEvent>): void {
-    const index = ev.detail.subElementConfig.index;
-    const config = this._config!.features![index!];
-
-    fireEvent(this, "edit-sub-element", {
-      config: config,
-      saveConfig: (newConfig) => this._updateFeature(index!, newConfig),
-      context: this._featureContext,
-      type: "feature",
-    } as EditSubElementEvent<
-      LovelaceCardFeatureConfig,
-      LovelaceCardFeatureContext
-    >);
-  }
-
-  private _updateFeature(index: number, feature: LovelaceCardFeatureConfig) {
-    const features = this._config!.features!.concat();
-    features[index] = feature;
-    const config = { ...this._config!, features };
-    fireEvent(this, "config-changed", {
-      config: config,
-    });
-  }
-
   static get styles() {
     return [
       configElementStyle,
@@ -629,9 +572,6 @@ export class HuiAreaCardEditor
         ha-form {
           display: block;
           margin-bottom: 24px;
-        }
-        .features-form {
-          margin-bottom: 8px;
         }
       `,
     ];

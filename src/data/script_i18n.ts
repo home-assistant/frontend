@@ -1,11 +1,14 @@
 import { ensureArray } from "../common/array/ensure-array";
 import { formatNumericDuration } from "../common/datetime/format_duration";
-import secondsToDuration from "../common/datetime/seconds_to_duration";
 import { formatListWithAnds } from "../common/string/format-list";
 import { isTemplate } from "../common/string/has-template";
 import type { HomeAssistant } from "../types";
 import type { Condition } from "./automation";
-import { describeCondition, type DescribeOptions } from "./automation_i18n";
+import {
+  describeCondition,
+  describeDuration,
+  type DescribeOptions,
+} from "./automation_i18n";
 import { localizeDeviceAutomationAction } from "./device/device_automation";
 import type { EntityRegistryEntry } from "./entity/entity_registry";
 import { domainToName } from "./integration";
@@ -143,7 +146,7 @@ const tryDescribeAction = <T extends ActionType>(
       duration = hass.localize(
         `${actionTranslationBaseKey}.delay.description.duration_string`,
         {
-          string: secondsToDuration(config.delay)!,
+          string: describeDuration(hass.locale, config.delay)!,
         }
       );
     } else if (typeof config.delay === "string") {
@@ -234,7 +237,7 @@ const tryDescribeAction = <T extends ActionType>(
   if (actionType === "stop") {
     const config = action as StopAction;
     return hass.localize(`${actionTranslationBaseKey}.stop.description.full`, {
-      hasReason: config.stop !== undefined ? "true" : "false",
+      hasReason: config.stop ? "true" : "false",
       reason: config.stop,
     });
   }

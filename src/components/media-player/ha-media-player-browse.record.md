@@ -67,7 +67,7 @@ Built on `LitElement`. Browses the media of a media player or of the local media
 
 **Behaviour** `[review]`
 
-- `behaviour.1` Search shows below the root when the source can search. It runs on Enter or the search button. Emptying the field goes back to browsing.
+- `behaviour.1` Search shows when the source can search. It runs on Enter or the search button. Emptying the field goes back to browsing.
 - `behaviour.2` A media class filter refines search results.
 - `behaviour.3` Folders with many items get a filter field when their source can't search. It ignores case and accents.
 - `behaviour.4` With accepted types, items that can't be played are left out. Folders stay.
@@ -120,3 +120,4 @@ A `LitElement` with `lit-virtualizer` for the grid and `ha-list-virtualized` for
 | before record | Late search responses are ignored                         | A newer search may have started, or the user navigated away                                     | code comment |
 | before record | Embedded media sources search themselves                  | A player's tree can embed media sources, and everything else uses ids only the entity knows     | code comment |
 | before record | The list scroll is observed once the list has rendered    | The list scrolls inside its virtualiser, which only exists then                                 | code comment |
+| 2026-12-08    | Virtualized grid and list wait until the dialog is shown  | Wait for the dialog's opening scale animation to finish so the virtualizer measures unscaled    | #56667       |

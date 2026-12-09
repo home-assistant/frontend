@@ -109,8 +109,15 @@ class ZHAConfigDashboard extends LitElement {
 
   private async _load(): Promise<void> {
     await this._fetchConfigEntry();
+    if (!this.isConnected) {
+      return;
+    }
+    if (!this._configEntry) {
+      navigate("/config/integrations/integration/zha", { replace: true });
+      return;
+    }
     // Core only has the ZHA commands once the config entry is loaded
-    if (!this._configEntry || this._configEntry.state !== "loaded") {
+    if (this._configEntry.state !== "loaded") {
       return;
     }
     this._fetchConfiguration();

@@ -52,6 +52,8 @@ export default class HaAutomationSidebar extends LitElement {
   @property({ type: Number, attribute: "sidebar-key" })
   public sidebarKey?: number;
 
+  @property({ attribute: false }) public refreshKey = 0;
+
   @state() private _yamlMode = false;
 
   @state() private _resizing = false;
@@ -157,7 +159,7 @@ export default class HaAutomationSidebar extends LitElement {
           .narrow=${this.narrow}
           .disabled=${this.disabled}
           .yamlMode=${this._yamlMode}
-          .sidebarKey=${this.sidebarKey}
+          .sidebarKey=${`${this.sidebarKey}-${this.refreshKey}`}
           @toggle-yaml-mode=${this._toggleYamlMode}
           @close-sidebar=${this.triggerCloseSidebar}
         ></ha-automation-sidebar-trigger>
@@ -173,7 +175,7 @@ export default class HaAutomationSidebar extends LitElement {
           .narrow=${this.narrow}
           .disabled=${this.disabled}
           .yamlMode=${this._yamlMode}
-          .sidebarKey=${this.sidebarKey}
+          .sidebarKey=${`${this.sidebarKey}-${this.refreshKey}`}
           @toggle-yaml-mode=${this._toggleYamlMode}
           @close-sidebar=${this.triggerCloseSidebar}
         ></ha-automation-sidebar-condition>
@@ -190,7 +192,7 @@ export default class HaAutomationSidebar extends LitElement {
           .narrow=${this.narrow}
           .disabled=${this.disabled}
           .yamlMode=${this._yamlMode}
-          .sidebarKey=${this.sidebarKey}
+          .sidebarKey=${`${this.sidebarKey}-${this.refreshKey}`}
           @toggle-yaml-mode=${this._toggleYamlMode}
           @close-sidebar=${this.triggerCloseSidebar}
         ></ha-automation-sidebar-action>
@@ -200,13 +202,12 @@ export default class HaAutomationSidebar extends LitElement {
       return html`
         <ha-automation-sidebar-option
           class="sidebar-content"
-          .hass=${this.hass}
           .config=${this.config}
           .isWide=${this.isWide}
           .narrow=${this.narrow}
           .disabled=${this.disabled}
           .yamlMode=${this._yamlMode}
-          .sidebarKey=${this.sidebarKey}
+          .sidebarKey=${`${this.sidebarKey}-${this.refreshKey}`}
           @toggle-yaml-mode=${this._toggleYamlMode}
           @close-sidebar=${this.triggerCloseSidebar}
         ></ha-automation-sidebar-option>
@@ -222,7 +223,7 @@ export default class HaAutomationSidebar extends LitElement {
           .narrow=${this.narrow}
           .disabled=${this.disabled}
           .yamlMode=${this._yamlMode}
-          .sidebarKey=${this.sidebarKey}
+          .sidebarKey=${`${this.sidebarKey}-${this.refreshKey}`}
           @toggle-yaml-mode=${this._toggleYamlMode}
           @close-sidebar=${this.triggerCloseSidebar}
         ></ha-automation-sidebar-script-field-selector>
@@ -232,13 +233,12 @@ export default class HaAutomationSidebar extends LitElement {
       return html`
         <ha-automation-sidebar-script-field
           class="sidebar-content"
-          .hass=${this.hass}
           .config=${this.config}
           .isWide=${this.isWide}
           .narrow=${this.narrow}
           .disabled=${this.disabled}
           .yamlMode=${this._yamlMode}
-          .sidebarKey=${this.sidebarKey}
+          .sidebarKey=${`${this.sidebarKey}-${this.refreshKey}`}
           @toggle-yaml-mode=${this._toggleYamlMode}
           @close-sidebar=${this.triggerCloseSidebar}
         ></ha-automation-sidebar-script-field>

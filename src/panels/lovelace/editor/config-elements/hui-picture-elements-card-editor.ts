@@ -14,6 +14,7 @@ import {
   type,
   union,
 } from "superstruct";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import "../../../../components/ha-alert";
@@ -71,6 +72,8 @@ export class HuiPictureElementsCardEditor
   @property({ attribute: false }) public hass?: HomeAssistant;
 
   @state() private _config?: PictureElementsCardConfig;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _subElementEditorConfig?: SubElementEditorConfig;
 
@@ -225,7 +228,7 @@ export class HuiPictureElementsCardEditor
   );
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
@@ -239,7 +242,7 @@ export class HuiPictureElementsCardEditor
           isMovableElement(elementConfig)
             ? html`
                 <ha-alert alert-type="info">
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.lovelace.editor.card.picture-elements.move_hint"
                   )}
                 </ha-alert>
@@ -261,14 +264,13 @@ export class HuiPictureElementsCardEditor
       `;
     }
 
-    const translations = this._translations(this.hass.localize);
+    const translations = this._translations(this._localize);
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${this._processData(this._config)}
         .schema=${this._schema(
-          this.hass.localize(
+          this._localize(
             "ui.panel.lovelace.editor.card.picture.content_id_helper"
           )
         )}
@@ -281,7 +283,7 @@ export class HuiPictureElementsCardEditor
         this._config.elements.length
           ? html`
               <ha-alert alert-type="info">
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.lovelace.editor.card.picture-elements.select_hint"
                 )}
               </ha-alert>
@@ -309,7 +311,7 @@ export class HuiPictureElementsCardEditor
 
   private _formChanged(ev: ValueChangedEvent<PictureElementsCardConfig>): void {
     ev.stopPropagation();
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return;
     }
 
@@ -342,7 +344,7 @@ export class HuiPictureElementsCardEditor
     ev: UIConfigChangedEvent<LovelaceElementConfig>
   ): void {
     ev.stopPropagation();
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return;
     }
 

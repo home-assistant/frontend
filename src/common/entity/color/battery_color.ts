@@ -8,7 +8,7 @@ export const batteryStateColorProperty = (
   if (value >= 70) {
     return "--state-sensor-battery-high-color";
   }
-  if (value >= 30) {
+  if (value > 20) {
     return "--state-sensor-battery-medium-color";
   }
   return "--state-sensor-battery-low-color";

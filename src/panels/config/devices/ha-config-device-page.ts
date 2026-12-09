@@ -31,7 +31,7 @@ import { computeDomain } from "../../../common/entity/compute_domain";
 import { computeEntityEntryName } from "../../../common/entity/compute_entity_name_display";
 import { computeStateDomain } from "../../../common/entity/compute_state_domain";
 import { getDeviceArea } from "../../../common/entity/context/get_device_context";
-import { navigate } from "../../../common/navigate";
+import { goBack, navigate } from "../../../common/navigate";
 import { stringCompare } from "../../../common/string/compare";
 import { slugify } from "../../../common/string/slugify";
 import { computeRTL } from "../../../common/util/compute_rtl";
@@ -1213,7 +1213,9 @@ export class HaConfigDevicePage extends LitElement {
                   getWsErrorMessage(err) ??
                   this.hass.localize("ui.common.unknown_error"),
               });
+              return;
             }
+            goBack("/config/devices/dashboard");
           },
           classes: "warning",
           icon: mdiDelete,

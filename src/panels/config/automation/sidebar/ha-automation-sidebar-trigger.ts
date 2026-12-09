@@ -17,6 +17,8 @@ import type { PropertyValues } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { keyed } from "lit/directives/keyed";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { handleStructError } from "../../../../common/structs/handle-errors";
 import type { HaDropdownSelectEvent } from "../../../../components/ha-dropdown";
@@ -47,6 +49,8 @@ import { renderCtrlOrCmd } from "../../../../common/keyboard/ctrl-or-cmd";
 export default class HaAutomationSidebarTrigger extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
   @property({ attribute: false }) public config!: TriggerSidebarConfig;
 
   @property({ type: Boolean, attribute: "wide" }) public isWide = false;
@@ -57,8 +61,8 @@ export default class HaAutomationSidebarTrigger extends LitElement {
 
   @property({ type: Boolean }) public narrow = false;
 
-  @property({ type: Number, attribute: "sidebar-key" })
-  public sidebarKey?: number;
+  @property({ attribute: "sidebar-key" })
+  public sidebarKey?: string;
 
   @state() private _warnings?: string[];
 
@@ -89,7 +93,7 @@ export default class HaAutomationSidebarTrigger extends LitElement {
       ? getRowNote(this.config.config.note)
       : undefined;
 
-    const subtitle = this.hass.localize(
+    const subtitle = this._localize(
       "ui.panel.config.automation.editor.triggers.trigger"
     );
 
@@ -101,28 +105,23 @@ export default class HaAutomationSidebarTrigger extends LitElement {
     const triggerName = platform && getTriggerObjectId(platform);
 
     const typeTitle =
-      this.hass.localize(
+      this._localize(
         `ui.panel.config.automation.editor.triggers.type.${type as LegacyTrigger["trigger"]}.label`
-      ) ||
-      this.hass.localize(`component.${domain}.triggers.${triggerName}.name`);
+      ) || this._localize(`component.${domain}.triggers.${triggerName}.name`);
 
     const alias = !isTriggerList(this.config.config)
       ? this.config.config.alias
       : undefined;
     const title = alias || typeTitle;
     const subtitleText = alias
-      ? this.hass.localize(
-          "ui.panel.config.automation.editor.sidebar_subtitle",
-          {
-            name: typeTitle,
-            type: subtitle,
-          }
-        )
+      ? this._localize("ui.panel.config.automation.editor.sidebar_subtitle", {
+          name: typeTitle,
+          type: subtitle,
+        })
       : subtitle;
 
     return html`
       <ha-automation-sidebar-card
-        .hass=${this.hass}
         .isWide=${this.isWide}
         .yamlMode=${this.yamlMode}
         .warnings=${this._warnings}
@@ -133,7 +132,7 @@ export default class HaAutomationSidebarTrigger extends LitElement {
         <span slot="subtitle"
           >${subtitleText}${
             rowDisabled
-              ? ` (${this.hass.localize("ui.panel.config.automation.editor.actions.disabled")})`
+              ? ` (${this._localize("ui.panel.config.automation.editor.actions.disabled")})`
               : ""
           }</span
         >
@@ -149,7 +148,7 @@ export default class HaAutomationSidebarTrigger extends LitElement {
                   .path=${mdiSwapHorizontal}
                 ></ha-svg-icon>
                 <div class="overflow-label">
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.automation.editor.triggers.replace"
                   )}
                   <span
@@ -166,7 +165,7 @@ export default class HaAutomationSidebarTrigger extends LitElement {
         >
           <ha-svg-icon slot="icon" .path=${mdiRename}></ha-svg-icon>
           <div class="overflow-label">
-            ${this.hass.localize(
+            ${this._localize(
               "ui.panel.config.automation.editor.triggers.rename"
             )}
             <span class="shortcut-placeholder ${isMac ? "mac" : ""}"></span>
@@ -184,7 +183,7 @@ export default class HaAutomationSidebarTrigger extends LitElement {
                     .path=${mdiCommentEditOutline}
                   ></ha-svg-icon>
                   <div class="overflow-label">
-                    ${this.hass.localize(
+                    ${this._localize(
                       `ui.panel.config.automation.editor.note.${(this.config.config as Exclude<Trigger, TriggerList>).note ? "edit" : "add"}`
                     )}
                     <span
@@ -199,7 +198,7 @@ export default class HaAutomationSidebarTrigger extends LitElement {
                 >
                   <ha-svg-icon slot="icon" .path=${mdiIdentifier}></ha-svg-icon>
                   <div class="overflow-label">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.automation.editor.triggers.edit_id"
                     )}
                     <span
@@ -216,7 +215,7 @@ export default class HaAutomationSidebarTrigger extends LitElement {
           value="duplicate"
           .disabled=${this.disabled}
         >
-          ${this.hass.localize(
+          ${this._localize(
             "ui.panel.config.automation.editor.triggers.duplicate"
           )}
           <ha-svg-icon
@@ -228,13 +227,11 @@ export default class HaAutomationSidebarTrigger extends LitElement {
         <ha-dropdown-item slot="menu-items" value="copy">
           <ha-svg-icon slot="icon" .path=${mdiContentCopy}></ha-svg-icon>
           <div class="overflow-label">
-            ${this.hass.localize(
-              "ui.panel.config.automation.editor.triggers.copy"
-            )}
+            ${this._localize("ui.panel.config.automation.editor.triggers.copy")}
             ${
               !this.narrow
                 ? html`<span class="shortcut">
-                    <span>${renderCtrlOrCmd(this.hass.localize)}</span>
+                    <span>${renderCtrlOrCmd(this._localize)}</span>
                     <span>+</span>
                     <span>C</span>
                   </span>`
@@ -250,13 +247,11 @@ export default class HaAutomationSidebarTrigger extends LitElement {
         >
           <ha-svg-icon slot="icon" .path=${mdiContentCut}></ha-svg-icon>
           <div class="overflow-label">
-            ${this.hass.localize(
-              "ui.panel.config.automation.editor.triggers.cut"
-            )}
+            ${this._localize("ui.panel.config.automation.editor.triggers.cut")}
             ${
               !this.narrow
                 ? html`<span class="shortcut">
-                    <span>${renderCtrlOrCmd(this.hass.localize)}</span>
+                    <span>${renderCtrlOrCmd(this._localize)}</span>
                     <span>+</span>
                     <span>X</span>
                   </span>`
@@ -277,13 +272,13 @@ export default class HaAutomationSidebarTrigger extends LitElement {
                     .path=${mdiContentPaste}
                   ></ha-svg-icon>
                   <div class="overflow-label">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.automation.editor.actions.paste"
                     )}
                     ${
                       !this.narrow
                         ? html`<span class="shortcut">
-                            <span>${renderCtrlOrCmd(this.hass.localize)}</span>
+                            <span>${renderCtrlOrCmd(this._localize)}</span>
                             <span>+</span>
                             <span>V</span>
                           </span>`
@@ -301,13 +296,13 @@ export default class HaAutomationSidebarTrigger extends LitElement {
         >
           <ha-svg-icon slot="icon" .path=${mdiPlaylistEdit}></ha-svg-icon>
           <div class="overflow-label">
-            ${this.hass.localize(
+            ${this._localize(
               `ui.panel.config.automation.editor.edit_${!this.yamlMode ? "yaml" : "ui"}`
             )}
             ${
               !this.narrow
                 ? html`<span class="shortcut">
-                    <span>${renderCtrlOrCmd(this.hass.localize)}</span>
+                    <span>${renderCtrlOrCmd(this._localize)}</span>
                     <span>+</span>
                     <span>Shift</span>
                     <span>+</span>
@@ -328,7 +323,7 @@ export default class HaAutomationSidebarTrigger extends LitElement {
             .path=${rowDisabled ? mdiPlayCircleOutline : mdiStopCircleOutline}
           ></ha-svg-icon>
           <div class="overflow-label">
-            ${this.hass.localize(
+            ${this._localize(
               `ui.panel.config.automation.editor.actions.${rowDisabled ? "enable" : "disable"}`
             )}
             <span class="shortcut-placeholder ${isMac ? "mac" : ""}"></span>
@@ -342,16 +337,16 @@ export default class HaAutomationSidebarTrigger extends LitElement {
         >
           <ha-svg-icon slot="icon" .path=${mdiDelete}></ha-svg-icon>
           <div class="overflow-label">
-            ${this.hass.localize(
+            ${this._localize(
               "ui.panel.config.automation.editor.actions.delete"
             )}
             ${
               !this.narrow
                 ? html`<span class="shortcut">
-                    <span>${renderCtrlOrCmd(this.hass.localize)}</span>
+                    <span>${renderCtrlOrCmd(this._localize)}</span>
                     <span>+</span>
                     <span
-                      >${this.hass.localize(
+                      >${this._localize(
                         "ui.panel.config.automation.editor.del"
                       )}</span
                     >
@@ -389,7 +384,7 @@ export default class HaAutomationSidebarTrigger extends LitElement {
   }
 
   private _handleUiModeNotAvailable(ev: CustomEvent) {
-    this._warnings = handleStructError(this.hass.localize, ev.detail).warnings;
+    this._warnings = handleStructError(this._localize, ev.detail).warnings;
     if (!this.yamlMode) {
       this.yamlMode = true;
     }
@@ -426,7 +421,7 @@ export default class HaAutomationSidebarTrigger extends LitElement {
       return undefined;
     }
     return getUiSupportWarnings(
-      this.hass.localize,
+      this._localize,
       `ha-automation-trigger-${trigger.trigger}`,
       trigger
     );

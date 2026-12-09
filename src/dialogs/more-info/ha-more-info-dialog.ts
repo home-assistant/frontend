@@ -1097,8 +1097,6 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
                                   : this._currView === "details"
                                     ? html`
                                         <ha-more-info-details
-                                          .hass=${this.hass}
-                                          .entry=${this._entry}
                                           .params=${{ entityId }}
                                           .yamlMode=${this._detailsYamlMode}
                                         ></ha-more-info-details>
@@ -1335,6 +1333,12 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
              otherwise width-dependent content can flicker at the overflow
              threshold (#53228). */
           scrollbar-gutter: stable;
+        }
+
+        /* The camera's picture is sized to fit, so its view doesn't scroll.
+           A reserved gutter would only leave a strip beside the picture. */
+        ha-adaptive-dialog[edge-to-edge] .content {
+          scrollbar-gutter: auto;
         }
 
         .content-wrapper.settings-view .fade-bottom {

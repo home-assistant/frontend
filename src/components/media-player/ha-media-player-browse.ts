@@ -43,7 +43,8 @@ import type {
 import {
   browseMediaPlayer,
   BROWSER_PLAYER,
-  MediaClassBrowserSettings,
+  getMediaClassBrowserSetting,
+  getMediaItemIcon,
   searchMediaPlayer,
 } from "../../data/media-player";
 import {
@@ -148,6 +149,14 @@ export class HaMediaPlayerBrowse extends LitElement {
   public preferredLayout: MediaPlayerLayoutType = "auto";
 
   @property({ type: Boolean }) public dialog = false;
+
+  /**
+   * Whether the surface holding the browser is done animating in. Defaults to
+   * true so direct embedders render immediately; dialogs set it once their
+   * show animation finishes so the virtualizer never measures through the
+   * opening animation's scale.
+   */
+  @property({ type: Boolean }) public shown = true;
 
   @property({ attribute: false }) public navigateIds: MediaPlayerItemId[] = [];
 
@@ -422,14 +431,18 @@ export class HaMediaPlayerBrowse extends LitElement {
 
     this._observeListScroll();
 
-    if (changedProps.has("_scrolled") || changedProps.has("_currentItem")) {
+    if (
+      changedProps.has("_scrolled") ||
+      changedProps.has("_currentItem") ||
+      changedProps.has("shown")
+    ) {
       // Re-measure across frames rather than once: the search input sizes
       // asynchronously, so a single measurement can be too small and the
       // content would clip under the header.
       this._animateHeaderHeight();
     }
 
-    if (changedProps.has("_currentItem")) {
+    if (changedProps.has("_currentItem") || changedProps.has("shown")) {
       // This fixes a race condition for resizing of the cards using the grid layout
       if (this._observed) {
         return;
@@ -501,10 +514,9 @@ export class HaMediaPlayerBrowse extends LitElement {
       });
     }
 
-    // Search and filter are available on non-root pages, aside from the
+    // Search and filter are available on all pages, aside from the
     // manual-entry and TTS pseudo-sources.
     const allowsSearchOrFilter =
-      this.navigateIds.length > 1 &&
       !isManualMediaSourceContentId(currentItem.media_content_id) &&
       !isTTSMediaSource(currentItem.media_content_id);
     const showSearch = allowsSearchOrFilter && currentItem.can_search;
@@ -532,9 +544,9 @@ export class HaMediaPlayerBrowse extends LitElement {
           )
         : [];
 
-    const childrenMediaClass = currentItem.children_media_class
-      ? MediaClassBrowserSettings[currentItem.children_media_class]
-      : MediaClassBrowserSettings.directory;
+    const childrenMediaClass = getMediaClassBrowserSetting(
+      currentItem.children_media_class
+    );
 
     const canPickCurrent =
       currentItem?.can_play ||
@@ -671,7 +683,7 @@ export class HaMediaPlayerBrowse extends LitElement {
             @touchmove=${this._scroll}
           >
             ${
-              this._searching
+              this._searching || !this.shown
                 ? html`
                     <div class="container">
                       <ha-spinner></ha-spinner>
@@ -1039,14 +1051,7 @@ export class HaMediaPlayerBrowse extends LitElement {
                     <div class="icon-holder image">
                       <ha-svg-icon
                         class=${child.iconPath ? "icon" : "folder"}
-                        .path=${
-                          child.iconPath ||
-                          MediaClassBrowserSettings[
-                            child.media_class === "directory"
-                              ? child.children_media_class || child.media_class
-                              : child.media_class
-                          ].icon
-                        }
+                        .path=${child.iconPath || getMediaItemIcon(child)}
                       ></ha-svg-icon>
                     </div>
                   `
@@ -1082,8 +1087,9 @@ export class HaMediaPlayerBrowse extends LitElement {
 
   private _renderListItem = (row: HaListVirtualizedItem): TemplateResult => {
     const listRow = row as MediaBrowseListRow;
-    const mediaClass =
-      MediaClassBrowserSettings[this._currentItem!.media_class];
+    const mediaClass = getMediaClassBrowserSetting(
+      this._currentItem!.media_class
+    );
     const showImages = mediaClass.show_list_images === true;
 
     if (listRow.type === "not-shown") {
@@ -1127,13 +1133,7 @@ export class HaMediaPlayerBrowse extends LitElement {
               ? nothing
               : html`<ha-svg-icon
                   slot="start"
-                  .path=${
-                    MediaClassBrowserSettings[
-                      child.media_class === "directory"
-                        ? child.children_media_class || child.media_class
-                        : child.media_class
-                    ].icon
-                  }
+                  .path=${getMediaItemIcon(child)}
                 ></ha-svg-icon>`
         }
         <span slot="headline" class="title">${child.title}</span>

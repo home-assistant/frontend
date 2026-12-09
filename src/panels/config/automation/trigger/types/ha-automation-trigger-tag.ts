@@ -1,19 +1,32 @@
+import type { ContextType } from "@lit/context";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import { caseInsensitiveStringCompare } from "../../../../../common/string/compare";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-select";
 import type { HaSelectSelectEvent } from "../../../../../components/ha-select";
 import type { TagTrigger } from "../../../../../data/automation";
+import {
+  apiContext,
+  internationalizationContext,
+} from "../../../../../data/context";
 import type { Tag } from "../../../../../data/tag";
 import { fetchTags } from "../../../../../data/tag";
-import type { HomeAssistant } from "../../../../../types";
 import type { TriggerElement } from "../ha-automation-trigger-row";
 
 @customElement("ha-automation-trigger-tag")
 export class HaTagTrigger extends LitElement implements TriggerElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
 
   @property({ attribute: false }) public trigger!: TagTrigger;
 
@@ -36,7 +49,7 @@ export class HaTagTrigger extends LitElement implements TriggerElement {
     }
     return html`
       <ha-select
-        .label=${this.hass.localize(
+        .label=${this._localize(
           "ui.panel.config.automation.editor.triggers.type.tag.label"
         )}
         .disabled=${this.disabled || this._tags.length === 0}
@@ -52,11 +65,11 @@ export class HaTagTrigger extends LitElement implements TriggerElement {
   }
 
   private async _fetchTags() {
-    this._tags = (await fetchTags(this.hass)).sort((a, b) =>
+    this._tags = (await fetchTags(this._api.callWS)).sort((a, b) =>
       caseInsensitiveStringCompare(
         a.name || a.id,
         b.name || b.id,
-        this.hass.locale.language
+        this._i18n.locale.language
       )
     );
   }

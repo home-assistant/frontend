@@ -1,5 +1,6 @@
 import { endOfDay, startOfDay } from "date-fns";
 import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
+import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
@@ -21,6 +22,7 @@ import "../../../components/tile/ha-tile-container";
 import "../../../components/tile/ha-tile-icon";
 import "../../../components/tile/ha-tile-info";
 import {
+  apiContext,
   configContext,
   internationalizationContext,
   registriesContext,
@@ -36,6 +38,7 @@ import { EnergyCollectionController } from "../../../data/energy-collection-cont
 import { filterGroupsWithListedMembers } from "../../../data/group";
 import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
 import type {
+  HomeAssistantApi,
   HomeAssistantConfig,
   HomeAssistantInternationalization,
   HomeAssistantRegistries,
@@ -49,6 +52,7 @@ import {
   type HomeSummary,
 } from "../strategies/home/helpers/home-summaries";
 import {
+  fetchHomeBatteryStateOfChargeEntities,
   filterLowBatteryEntities,
   filterProblemEntities,
   filterUnavailableBatteryEntities,
@@ -78,6 +82,13 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
 
   @state() private _energyData?: EnergyData;
 
+  @state() private _homeBatteryStateOfChargeEntities?: Set<string>;
+
+  private _homeBatteryStateOfChargeEntitiesRequested = false;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
+
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: HomeAssistantInternationalization;
@@ -98,7 +109,13 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
     transformer: function (this: HuiHomeSummaryCard, states) {
       return this._computeSummaryState(states);
     },
-    watch: ["_config", "_registries", "_i18n", "_energyData"],
+    watch: [
+      "_config",
+      "_registries",
+      "_i18n",
+      "_energyData",
+      "_homeBatteryStateOfChargeEntities",
+    ],
   })
   private _summaryState?: string;
 
@@ -125,6 +142,36 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
 
   public setConfig(config: HomeSummaryCard): void {
     this._config = config;
+  }
+
+  public connectedCallback(): void {
+    super.connectedCallback();
+    // Fetch the energy settings again because they may have changed while the panel was in the background
+    if (this._homeBatteryStateOfChargeEntitiesRequested) {
+      this._homeBatteryStateOfChargeEntitiesRequested = false;
+      this.requestUpdate();
+    }
+  }
+
+  protected willUpdate(changedProps: PropertyValues<this>): void {
+    super.willUpdate(changedProps);
+    if (
+      this._config?.summary === "maintenance" &&
+      this._api &&
+      this._hassConfig &&
+      !this._homeBatteryStateOfChargeEntitiesRequested
+    ) {
+      this._loadHomeBatteryStateOfChargeEntities();
+    }
+  }
+
+  private async _loadHomeBatteryStateOfChargeEntities() {
+    this._homeBatteryStateOfChargeEntitiesRequested = true;
+    this._homeBatteryStateOfChargeEntities =
+      await fetchHomeBatteryStateOfChargeEntities(
+        this._api.callWS,
+        this._hassConfig
+      );
   }
 
   public getCardSize(): number {
@@ -164,8 +211,13 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
   }
 
   private _computeSecondaryLoading = memoizeOne(
-    (summary: HomeSummary, energyData: EnergyData | undefined): boolean =>
-      summary === "energy" && !energyData
+    (
+      summary: HomeSummary,
+      energyData: EnergyData | undefined,
+      homeBatteryStateOfChargeEntities: Set<string> | undefined
+    ): boolean =>
+      (summary === "energy" && !energyData) ||
+      (summary === "maintenance" && !homeBatteryStateOfChargeEntities)
   );
 
   private _computeSummaryState(states: HassEntityStates | undefined): string {
@@ -206,8 +258,8 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
           .filter(Boolean);
 
         const sensorsValues = areaSensors
-          .map((entityId) => parseFloat(states[entityId!]?.state) || NaN)
-          .filter((value) => !isNaN(value));
+          .map((entityId) => parseFloat(states[entityId!]?.state))
+          .filter((value) => Number.isFinite(value));
 
         if (sensorsValues.length === 0) {
           return "";
@@ -311,7 +363,14 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
           : localize("ui.card.home-summary.no_media_playing");
       }
       case "maintenance": {
-        const maintenanceEntities = findSummaryEntities("maintenance");
+        const homeBatteryStateOfChargeEntities =
+          this._homeBatteryStateOfChargeEntities;
+        if (!homeBatteryStateOfChargeEntities) {
+          return "";
+        }
+        const maintenanceEntities = findSummaryEntities("maintenance").filter(
+          (entityId) => !homeBatteryStateOfChargeEntities.has(entityId)
+        );
 
         const lowBatteryEntities = filterLowBatteryEntities(
           states,
@@ -411,7 +470,8 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
     const secondary = this._summaryState;
     const secondaryLoading = this._computeSecondaryLoading(
       summary,
-      this._energyData
+      this._energyData,
+      this._homeBatteryStateOfChargeEntities
     );
 
     const label = getSummaryLabel(this._i18n.localize, summary);

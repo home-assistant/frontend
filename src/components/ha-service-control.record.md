@@ -85,7 +85,7 @@ Built on `LitElement`. Edits an action call: the action, its target and its data
 
 **Integration** `[review]`
 
-- `integration.1` Uses the legacy `hass` property instead of context.
+- `integration.1` Reads actions, entity states, registries, translations and the Home Assistant version from context. Still takes `hass` to pass to its selectors and pickers, because a field can use any selector.
 - `integration.2` Loads the integration manifest for the documentation link.
 
 ### Ruled out

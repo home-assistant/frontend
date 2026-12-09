@@ -1,7 +1,9 @@
 import type { CSSResultGroup } from "lit";
 import { html, LitElement } from "lit";
-import { customElement, property, query } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import type { RepeatAction } from "../../../../../data/script";
 import { haStyle } from "../../../../../resources/styles";
@@ -39,6 +41,8 @@ export class HaRepeatAction extends LitElement implements ActionElement {
   });
 
   @property({ attribute: false }) public hass!: HomeAssistant;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ type: Boolean }) public disabled = false;
 
@@ -237,30 +241,30 @@ export class HaRepeatAction extends LitElement implements ActionElement {
   ): string => {
     switch (schema.name) {
       case "count":
-        return this.hass.localize(
+        return this._localize(
           "ui.panel.config.automation.editor.actions.type.repeat.type.count.label"
         );
       case "while":
         return (
-          this.hass.localize(
+          this._localize(
             "ui.panel.config.automation.editor.actions.type.repeat.type.while.conditions"
           ) + ":"
         );
       case "until":
         return (
-          this.hass.localize(
+          this._localize(
             "ui.panel.config.automation.editor.actions.type.repeat.type.until.conditions"
           ) + ":"
         );
       case "for_each":
         return (
-          this.hass.localize(
+          this._localize(
             "ui.panel.config.automation.editor.actions.type.repeat.type.for_each.items"
           ) + ":"
         );
       case "sequence":
         return (
-          this.hass.localize(
+          this._localize(
             "ui.panel.config.automation.editor.actions.type.repeat.sequence"
           ) + ":"
         );

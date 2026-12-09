@@ -1,9 +1,12 @@
+import type { ContextType } from "@lit/context";
 import { ContextProvider } from "@lit/context";
+import type { HassConfig } from "home-assistant-js-websocket";
 import { dump } from "js-yaml";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../common/decorators/consume";
+import { transform } from "../../common/decorators/transform";
 import { formatDateTimeWithSeconds } from "../../common/datetime/format_date_time";
 import type { Trigger, TriggerCondition } from "../../data/automation";
 import { migrateAutomationTrigger } from "../../data/automation";
@@ -11,14 +14,15 @@ import { describeCondition, describeTrigger } from "../../data/automation_i18n";
 import type { ConditionDescriptions } from "../../data/condition";
 import {
   conditionDescriptionsContext,
+  configContext,
   fullEntitiesContext,
-  labelsContext,
+  internationalizationContext,
   manifestsContext,
+  servicesContext,
   triggerDescriptionsContext,
 } from "../../data/context";
 import type { EntityRegistryEntry } from "../../data/entity/entity_registry";
 import type { DomainManifestLookup } from "../../data/integration";
-import type { LabelRegistryEntry } from "../../data/label/label_registry";
 import type { LogbookEntry } from "../../data/logbook";
 import { describeAction } from "../../data/script_i18n";
 import type {
@@ -42,7 +46,7 @@ import {
 } from "../../panels/config/automation/trigger/automation-trigger-id";
 import "../../panels/config/automation/trigger/ha-automation-trigger-references";
 import "../../panels/logbook/ha-logbook-renderer";
-import type { HomeAssistant } from "../../types";
+import type { HomeAssistant, HomeAssistantConfig } from "../../types";
 import "../ha-alert";
 import "../ha-code-editor";
 import "../ha-icon-button";
@@ -88,12 +92,23 @@ export class HaTracePathDetails extends LitElement {
   @state() private _view: (typeof TRACE_PATH_TABS)[number] = "step_config";
 
   @state()
-  @consume({ context: fullEntitiesContext, subscribe: true })
-  _entityReg: EntityRegistryEntry[] = [];
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: labelsContext, subscribe: true })
-  _labelReg!: LabelRegistryEntry[];
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig>({
+    transformer: ({ config }) => config,
+  })
+  private _config!: HassConfig;
+
+  @state()
+  @consume({ context: servicesContext, subscribe: true })
+  private _services?: ContextType<typeof servicesContext>;
+
+  @state()
+  @consume({ context: fullEntitiesContext, subscribe: true })
+  _entityReg: EntityRegistryEntry[] = [];
 
   @state()
   @consume({ context: manifestsContext, subscribe: true })
@@ -142,7 +157,7 @@ export class HaTracePathDetails extends LitElement {
               .active=${this._view === view}
               .panel=${view}
             >
-              ${this.hass!.localize(
+              ${this._i18n.localize(
                 `ui.panel.config.automation.trace.tabs.${view}`
               )}
             </ha-tab-group-tab>
@@ -169,7 +184,7 @@ export class HaTracePathDetails extends LitElement {
       return nothing;
     }
     return html`<ha-alert alert-type="info">
-      ${this.hass!.localize(
+      ${this._i18n.localize(
         "ui.panel.config.automation.trace.path.not_triggered"
       )}
     </ha-alert>`;
@@ -179,7 +194,7 @@ export class HaTracePathDetails extends LitElement {
     const paths = this.trace.trace;
 
     if (!this.selected?.path) {
-      return this.hass!.localize(
+      return this._i18n.localize(
         "ui.panel.config.automation.trace.path.choose"
       );
     }
@@ -192,14 +207,14 @@ export class HaTracePathDetails extends LitElement {
       ] as ChooseActionTraceStep[];
 
       if (parentTraceInfo && parentTraceInfo[0]?.result?.choice === "default") {
-        return this.hass!.localize(
+        return this._i18n.localize(
           "ui.panel.config.automation.trace.path.default_action_executed"
         );
       }
     }
 
     if (!(this.selected.path in paths)) {
-      return this.hass!.localize(
+      return this._i18n.localize(
         "ui.panel.config.automation.trace.path.no_further_execution"
       );
     }
@@ -245,7 +260,7 @@ export class HaTracePathDetails extends LitElement {
           } = trace as any;
 
           if (result?.enabled === false) {
-            return html`${this.hass!.localize(
+            return html`${this._i18n.localize(
               "ui.panel.config.automation.trace.path.disabled_step"
             )}`;
           }
@@ -256,20 +271,20 @@ export class HaTracePathDetails extends LitElement {
               data.length === 1
                 ? nothing
                 : html`<h3>
-                    ${this.hass!.localize(
+                    ${this._i18n.localize(
                       "ui.panel.config.automation.trace.path.iteration",
                       { number: iterationNumber(trace, idx) }
                     )}
                   </h3>`
             }
             ${this._renderNestedCondition(curPath, currentDetail)}
-            ${this.hass!.localize(
+            ${this._i18n.localize(
               "ui.panel.config.automation.trace.path.executed",
               {
                 time: formatDateTimeWithSeconds(
                   new Date(timestamp),
-                  this.hass.locale,
-                  this.hass.config
+                  this._i18n.locale,
+                  this._config
                 ),
               }
             )}
@@ -286,7 +301,7 @@ export class HaTracePathDetails extends LitElement {
             ${
               error
                 ? html`<div class="error">
-                    ${this.hass!.localize(
+                    ${this._i18n.localize(
                       "ui.panel.config.automation.trace.path.error",
                       {
                         error: error,
@@ -298,7 +313,7 @@ export class HaTracePathDetails extends LitElement {
             ${
               template_errors?.length
                 ? html`<div class="error">
-                    ${this.hass!.localize(
+                    ${this._i18n.localize(
                       "ui.panel.config.automation.trace.path.template_errors"
                     )}
                     <ul>
@@ -312,7 +327,7 @@ export class HaTracePathDetails extends LitElement {
             }
             ${
               result
-                ? html`${this.hass!.localize(
+                ? html`${this._i18n.localize(
                       "ui.panel.config.automation.trace.path.result"
                     )}
                     <pre>${dump(result)}</pre>`
@@ -369,7 +384,7 @@ export class HaTracePathDetails extends LitElement {
                 this._manifests
               )
             : selectedType === "chooseOption"
-              ? this.hass.localize(
+              ? this._i18n.localize(
                   "ui.panel.config.automation.editor.actions.type.choose.option",
                   { number: pathParts[pathParts.length - 1] }
                 )
@@ -406,7 +421,6 @@ export class HaTracePathDetails extends LitElement {
     }
     return html`<ha-automation-trigger-references
       .condition=${config as TriggerCondition}
-      .hass=${this.hass}
     ></ha-automation-trigger-references>`;
   }
 
@@ -447,7 +461,7 @@ export class HaTracePathDetails extends LitElement {
     }
     if (type === "action" && typeof config.action === "string") {
       const [domain, service] = config.action.split(".", 2);
-      return this.hass.services?.[domain]?.[service]?.target;
+      return this._services?.[domain]?.[service]?.target;
     }
     return undefined;
   }
@@ -463,7 +477,7 @@ export class HaTracePathDetails extends LitElement {
           read-only
           dir="ltr"
         ></ha-code-editor>`
-      : this.hass!.localize(
+      : this._i18n.localize(
           "ui.panel.config.automation.trace.path.unable_to_find_config"
         );
   }
@@ -474,7 +488,7 @@ export class HaTracePathDetails extends LitElement {
 
     if (data === undefined) {
       return html`<div class="padded-box">
-        ${this.hass!.localize(
+        ${this._i18n.localize(
           "ui.panel.config.automation.trace.path.step_not_executed"
         )}
       </div>`;
@@ -487,7 +501,7 @@ export class HaTracePathDetails extends LitElement {
             ${
               data.length > 1
                 ? html`<p>
-                    ${this.hass!.localize(
+                    ${this._i18n.localize(
                       "ui.panel.config.automation.trace.path.iteration",
                       { number: iterationNumber(trace, idx) }
                     )}
@@ -496,7 +510,7 @@ export class HaTracePathDetails extends LitElement {
             }
             ${
               Object.keys(trace.changed_variables || {}).length === 0
-                ? this.hass!.localize(
+                ? this._i18n.localize(
                     "ui.panel.config.automation.trace.path.no_variables_changed"
                   )
                 : html`<ha-code-editor
@@ -521,7 +535,7 @@ export class HaTracePathDetails extends LitElement {
     // no start timestamp to slice the logbook with.
     if (index === -1 || !startTrace) {
       return html`<div class="padded-box">
-        ${this.hass!.localize(
+        ${this._i18n.localize(
           "ui.panel.config.automation.trace.path.step_not_executed"
         )}
       </div>`;
@@ -573,7 +587,7 @@ export class HaTracePathDetails extends LitElement {
           <hat-logbook-note .domain=${this.trace.domain}></hat-logbook-note>
         `
       : html`<div class="padded-box">
-          ${this.hass!.localize(
+          ${this._i18n.localize(
             "ui.panel.config.automation.trace.path.no_logbook_entries"
           )}
         </div>`;

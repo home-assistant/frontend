@@ -136,7 +136,7 @@ class StateInfo extends LitElement {
     .row {
       display: flex;
       flex-direction: row;
-      flex-wrap: no-wrap;
+      flex-wrap: nowrap;
       width: 100%;
       justify-content: space-between;
       margin: 0 2px 4px 0;

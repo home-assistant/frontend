@@ -603,6 +603,7 @@
           "pick_media_player": "Select media player",
           "browse_not_supported": "Media player does not support browsing media.",
           "pick_media": "Pick media",
+          "reorder": "Reorder {name}",
           "browse_media": "Browse media",
           "manual": "Manually enter media ID",
           "media_content_id": "Media content ID",
@@ -853,6 +854,10 @@
           "ran": "Ran",
           "command_sent": "Command sent"
         }
+      },
+      "entity_details": {
+        "device": "[%key:ui::components::device-picker::device%]",
+        "area": "[%key:ui::components::area-picker::area%]"
       },
       "entity": {
         "entity-picker": {
@@ -1725,6 +1730,7 @@
         "syntax_error": "YAML syntax error",
         "error": "Error in parsing YAML: {reason}",
         "error_location": "line: {line}, column: {column}",
+        "error_not_mapping": "The YAML must be a mapping of keys and values",
         "reasons": {
           "duplicated_mapping_key": "Duplicated mapping key",
           "bad_mapping_indentation": "Bad indentation of a mapping entry",
@@ -2034,6 +2040,7 @@
         "parent_device": "[%key:ui::components::device-picker::parent_device%]",
         "entity_id": "ID",
         "copy_value": "Copy {label}: {value}",
+        "copy_label": "Copy {label}",
         "labels": "Labels",
         "toggle_yaml_mode": "Toggle YAML mode",
         "back_to_info": "Back to info",
@@ -4591,18 +4598,33 @@
               "description2": "If the entity belongs to a device, there will be no actual communication with that device.",
               "entity": "Entity",
               "state": "State",
-              "attributes": "Attributes",
+              "current_state": "Current state",
               "state_attributes": "State attributes (YAML, optional)",
               "set_state": "Set state",
+              "set_failed": "The state could not be set",
+              "discard_title": "Discard changes?",
+              "discard_text": "The state you were setting hasn't been set yet.",
+              "search": "Search entities, states and attributes",
+              "no_matches": "No entities match",
+              "attribute": "Attribute",
+              "attribute_filter_hint": "An attribute name, or name:value. * matches anything.",
+              "view": "View",
+              "show_both": "Translated and raw",
+              "show_translated": "Translated",
+              "show_raw": "Raw",
+              "visual": "Visual",
+              "yaml": "YAML",
+              "history": "History",
+              "more_info": "[%key:ui::common::more_info%]",
+              "last_updated": "[%key:ui::dialogs::more_info_control::last_updated%]",
+              "last_changed": "[%key:ui::dialogs::more_info_control::last_changed%]",
+              "attributes": "Attributes",
               "current_entities": "Current entity states",
               "filter_entities": "Filter entities",
               "filter_states": "Filter states",
               "filter_attributes": "Filter attributes",
               "no_entities": "No entities",
-              "more_info": "[%key:ui::common::more_info%]",
               "alert_entity_field": "Entity is a mandatory field",
-              "last_updated": "[%key:ui::dialogs::more_info_control::last_updated%]",
-              "last_changed": "[%key:ui::dialogs::more_info_control::last_changed%]",
               "copy_id": "Copy ID to clipboard"
             },
             "templates": {
@@ -4614,6 +4636,7 @@
               "editor": "Template editor",
               "result": "Result",
               "result_placeholder": "Your template result will appear here.",
+              "copy_result": "Copy result",
               "layout_stacked": "Drag to resize, click for stacked view",
               "layout_side_by_side": "Drag to resize, click for side-by-side view",
               "reset": "Reset to demo template",
@@ -4792,7 +4815,9 @@
                   "valid": "Configuration will not prevent Home Assistant from starting!",
                   "invalid": "Configuration invalid!",
                   "warnings": "Configuration warnings",
-                  "errors": "Configuration errors"
+                  "errors": "Configuration errors",
+                  "copy_warnings": "Copy warnings",
+                  "copy_errors": "Copy errors"
                 },
                 "reloading": {
                   "all": "All YAML configuration",
@@ -4851,7 +4876,8 @@
           "tabs": {
             "electricity": "Electricity",
             "gas": "Gas",
-            "water": "Water"
+            "water": "Water",
+            "heat": "Heat"
           },
           "customise": {
             "toolbar_action": "Customize cards",
@@ -4953,7 +4979,9 @@
               "helper_sensor_in_use": "[%key:ui::panel::config::energy::battery::dialog::helper_sensor_in_use%]",
               "energy_sensors_needed": "To track the energy you import and export, you need energy sensors.",
               "imported_energy_name": "{name} imported energy",
-              "exported_energy_name": "{name} exported energy"
+              "exported_energy_name": "{name} exported energy",
+              "imported_power_name": "{name} import power",
+              "exported_power_name": "{name} export power"
             },
             "flow_dialog": {
               "from": {
@@ -5050,6 +5078,8 @@
               "energy_sensors_needed": "To track your battery, you need sensors for the energy charged into and discharged from it.",
               "discharged_energy_name": "{name} discharged energy",
               "charged_energy_name": "{name} charged energy",
+              "discharged_power_name": "{name} discharge power",
+              "charged_power_name": "{name} charge power",
               "measurement_intro": "Some batteries only measure the electricity that goes in and comes out. Others also measure where it comes from (grid or solar) and where it goes (home or grid). Check your battery's sensors and pick what they measure.",
               "measurement": "What does your battery measure?",
               "measurement_total": "Only total in and out",
@@ -5216,6 +5246,23 @@
               "flow_rate_energy_sources": "[%key:ui::panel::config::energy::gas::dialog::flow_rate_energy_sources%]"
             }
           },
+          "device_consumption_heat": {
+            "title": "Individual heat devices",
+            "sub": "Tracking the heat usage of individual devices allows Home Assistant to break down your heat usage by device.",
+            "learn_more": "[%key:ui::panel::config::energy::device_consumption::learn_more%]",
+            "add_device": "[%key:ui::panel::config::energy::device_consumption::add_device%]",
+            "dialog": {
+              "header": "Add a heat device",
+              "display_name": "[%key:ui::panel::config::energy::device_consumption::dialog::display_name%]",
+              "device_consumption_energy": "Device heat consumption",
+              "device_consumption_power": "Device heat power",
+              "selected_stat_intro": "Select the sensor that measures the device's heat usage in either of {unit}.",
+              "included_in_device": "[%key:ui::panel::config::energy::device_consumption::dialog::included_in_device%]",
+              "included_in_device_helper": "If this device is already counted by another device (such as a radiator measured by a heat meter), selecting the upstream device prevents duplicate heat tracking.",
+              "no_upstream_devices": "[%key:ui::panel::config::energy::device_consumption::dialog::no_upstream_devices%]",
+              "energy_sensor_needed": "[%key:ui::panel::config::energy::device_consumption::dialog::energy_sensor_needed%]"
+            }
+          },
           "fixed_costs": {
             "title": "Fixed costs",
             "sub": "Track costs that don't depend on how much you use, like a standing charge. Each one is added at the start of its period.",
@@ -5250,6 +5297,7 @@
               "create_title": "{count, plural,\n one {Create energy sensor?}\n other {Create energy sensors?}\n}",
               "use_title": "{count, plural,\n one {Use existing energy sensor?}\n other {Use existing energy sensors?}\n}",
               "create_item": "Home Assistant can create {name}, which calculates the energy from {rate}.",
+              "create_items": "Home Assistant can create {first} and {second}, which calculate the energy from {rate}.",
               "use_item": "{total} already calculates the energy from {rate}.",
               "sensor_name": "{name} energy"
             },
@@ -5270,6 +5318,32 @@
             "counting_note": "New sensors start counting now, so earlier values are not included.",
             "use": "{count, plural,\n one {Use sensor}\n other {Use sensors}\n}",
             "create_failed": "Failed to create the sensor."
+          },
+          "heat": {
+            "title": "Heat consumption",
+            "sub": "Let Home Assistant monitor the heat supplied to your home, for example by a district heating network.",
+            "learn_more": "More information on how to get started",
+            "delete_heat_source": "Remove heat source",
+            "add_heat_source": "Add heat source",
+            "dialog": {
+              "header": "Configure heat consumption",
+              "paragraph": "Track the heat supplied to your home using a sensor that measures thermal energy.",
+              "entity_para": "Pick a sensor which measures heat consumption in either of {unit}.",
+              "display_name": "[%key:ui::panel::config::energy::device_consumption::dialog::display_name%]",
+              "cost_tracking": "[%key:ui::panel::config::energy::grid::dialog::import_cost%]",
+              "cost_para": "Select how Home Assistant should keep track of the costs of the consumed heat.",
+              "no_cost": "[%key:ui::panel::config::energy::grid::flow_dialog::from::no_cost%]",
+              "cost_stat": "[%key:ui::panel::config::energy::grid::flow_dialog::from::cost_stat%]",
+              "cost_stat_input": "[%key:ui::panel::config::energy::grid::flow_dialog::from::cost_stat_input%]",
+              "cost_entity": "[%key:ui::panel::config::energy::grid::flow_dialog::from::cost_entity%]",
+              "cost_entity_input": "[%key:ui::panel::config::energy::grid::flow_dialog::from::cost_entity_input%]",
+              "cost_entity_helper": "Any entity with a unit of {currency}/(valid energy unit) (like {currency}/kWh or {currency}/GJ) may be used and will be automatically converted.",
+              "cost_number": "[%key:ui::panel::config::energy::grid::flow_dialog::from::cost_number%]",
+              "cost_number_input": "[%key:ui::panel::config::energy::grid::flow_dialog::from::cost_number%]",
+              "heat_usage": "Heat consumption",
+              "heat_power": "Heat power",
+              "power_para": "Pick a sensor which measures the thermal power supplied to your home. This is optional."
+            }
           }
         },
         "helpers": {
@@ -8388,12 +8462,13 @@
               "entities": "{available} of {total} entities available",
               "entities_link": "View entities",
               "and_more": "and {count} more",
-              "repairs": "{count, plural,\n  =0 {No open repairs for {integration}}\n  one {1 open repair for {integration}}\n  other {# open repairs for {integration}}\n}",
+              "repairs": "{count, plural,\n  =0 {No open repairs for {integration}}\n  one {# open repair for {integration}}\n  other {# open repairs for {integration}}\n}",
               "repairs_link": "View repairs",
-              "logs": "{errors, plural,\n  one {1 error}\n  other {# errors}\n} and {warnings, plural,\n  one {1 warning}\n  other {# warnings}\n} from {integration} in the recent log",
+              "logs": "{errors, plural,\n  one {# error}\n  other {# errors}\n} and {warnings, plural,\n  one {# warning}\n  other {# warnings}\n} from {integration} in the recent log",
               "logs_link": "View logs",
               "setup_time": "{integration} took {seconds} s to start",
-              "setup_time_fast": "{integration} took less than 0.1 s to start"
+              "setup_time_fast": "{integration} took less than 0.1 s to start",
+              "system_health": "Reported by {integration}"
             },
             "restart_confirm": "Restart Home Assistant to finish removing this integration",
             "marketplace_uninstall": {
@@ -8499,6 +8574,7 @@
             },
             "error": "Error",
             "could_not_load": "Config flow could not be loaded",
+            "manifest_error": "Couldn't load {integration}",
             "not_loaded": "The integration could not be loaded, try to restart Home Assistant.",
             "supported_brand_flow": "Support for {supported_brand} devices is provided by {flow_domain_name}. Do you want to continue?",
             "missing_zwave_zigbee_title": "{integration} is not set up",
@@ -10807,7 +10883,8 @@
               "named_battery_charged": "{name} charged",
               "named_battery_discharged": "{name} discharged",
               "named_grid_imported": "{name} imported",
-              "named_grid_exported": "{name} exported"
+              "named_grid_exported": "{name} exported",
+              "heat_total": "Heat total"
             },
             "energy_solar_graph": {
               "production": "Production {name}",
@@ -10854,11 +10931,14 @@
               "solar": "Solar",
               "low_carbon": "Low-carbon",
               "battery": "Battery",
-              "go_to_energy_dashboard": "Go to the energy dashboard"
+              "go_to_energy_dashboard": "Go to the energy dashboard",
+              "heat": "Heat"
             },
             "energy_devices_graph": {
               "energy_usage": "Energy",
               "previous_energy_usage": "Previous energy",
+              "consumption": "Consumption",
+              "previous_consumption": "Previous consumption",
               "total_energy_usage": "Total",
               "change_chart_type": "Change chart type",
               "untracked_consumption": "Untracked consumption",
@@ -10891,7 +10971,10 @@
             },
             "power_total_title": "Power usage",
             "water_total_title": "[%key:ui::panel::config::energy::water::dialog::water_flow_rate%]",
-            "gas_total_title": "[%key:ui::panel::config::energy::gas::dialog::gas_flow_rate%]"
+            "gas_total_title": "[%key:ui::panel::config::energy::gas::dialog::gas_flow_rate%]",
+            "energy_heat_graph": {
+              "total_consumed": "[%key:ui::panel::lovelace::cards::energy::energy_gas_graph::total_consumed%]"
+            }
           },
           "distribution": {
             "no_entities": "No entities specified",
@@ -11660,6 +11743,9 @@
                 "content": {
                   "name": "[%key:ui::panel::lovelace::editor::card::generic::content%]"
                 },
+                "features": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::features%]"
+                },
                 "interactions": {
                   "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
                 }
@@ -12218,6 +12304,7 @@
                 "solar": "Solar",
                 "battery": "Battery",
                 "gas": "Gas",
+                "heat": "Heat",
                 "water": "Water",
                 "home": "Home"
               },
@@ -12266,6 +12353,7 @@
               "max_devices": "Maximum devices per parent",
               "max_devices_description": "Devices beyond this limit are grouped into an \"Other\" node, smallest first. The limit applies per upstream device, not per floor or area. Defaults to 20.",
               "show_values": "Show values",
+              "show_untracked": "Show untracked consumption",
               "layout": "Graph direction",
               "layout_directions": {
                 "auto": "Automatic",
@@ -12278,6 +12366,7 @@
                 "group_by_floor": "[%key:ui::panel::lovelace::editor::card::energy-sankey::group_by_floor%]",
                 "group_by_area": "[%key:ui::panel::lovelace::editor::card::energy-sankey::group_by_area%]",
                 "show_values": "[%key:ui::panel::lovelace::editor::card::energy-sankey::show_values%]",
+                "show_untracked": "[%key:ui::panel::lovelace::editor::card::energy-sankey::show_untracked%]",
                 "combine_sources": "[%key:ui::panel::lovelace::editor::card::generic::combine_sources%]",
                 "max_devices": "[%key:ui::panel::lovelace::editor::card::energy-sankey::max_devices%]",
                 "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key%]"
@@ -12308,6 +12397,18 @@
               "name": "Water flow Sankey graph",
               "description": "This card shows the real-time flow of water in your home."
             },
+            "water-devices-detail-graph": {
+              "name": "Device water detail graph",
+              "description": "This card shows water usage per device over time."
+            },
+            "water-devices-graph": {
+              "name": "Device water graph",
+              "description": "This card shows the water usage per device, it is sorted by usage."
+            },
+            "gas-devices-graph": {
+              "name": "Device gas graph",
+              "description": "This card shows the gas usage per device, it is sorted by usage."
+            },
             "gas-devices-detail-graph": {
               "name": "Device gas detail graph",
               "description": "This card shows gas usage per device over time."
@@ -12319,6 +12420,18 @@
             "gas-flow-sankey": {
               "name": "Gas flow Sankey graph",
               "description": "This card shows the real-time flow of gas in your home."
+            },
+            "heat-devices-graph": {
+              "name": "Device heat graph",
+              "description": "This card shows the heat usage per device, it is sorted by usage."
+            },
+            "heat-devices-detail-graph": {
+              "name": "Device heat detail graph",
+              "description": "This card shows heat usage per device over time."
+            },
+            "heat-sankey": {
+              "name": "Heat Sankey graph",
+              "description": "This card shows the distribution of heat consumption in your home on a Sankey graph."
             },
             "energy-solar-consumed-gauge": {
               "name": "Solar consumed gauge",
@@ -12529,6 +12642,11 @@
               "name": "Humidifier",
               "description": "This card gives control of a humidifier entity for humidifying or dehumidifying, allowing you to set its mode and desired humidity.",
               "show_current_as_primary": "Show current humidity as primary information",
+              "sections": {
+                "features": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::features%]"
+                }
+              },
               "data": {
                 "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
                 "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
@@ -13397,6 +13515,11 @@
               "name": "Thermostat",
               "description": "This card gives control of a climate or water heater entity for heating or cooling, allowing you to set its mode and desired temperature.",
               "show_current_as_primary": "Show current temperature as primary information",
+              "sections": {
+                "features": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::features%]"
+                }
+              },
               "data": {
                 "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
                 "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
@@ -13431,6 +13554,9 @@
               "sections": {
                 "content": {
                   "name": "[%key:ui::panel::lovelace::editor::card::generic::content%]"
+                },
+                "features": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::features%]"
                 },
                 "interactions": {
                   "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
@@ -13532,6 +13658,10 @@
                   }
                 }
               }
+            },
+            "energy-heat-graph": {
+              "name": "Heat consumption graph",
+              "description": "This card shows the amount of heat consumed per source."
             }
           },
           "elements": {
@@ -15465,7 +15595,8 @@
           "electricity": "Electricity",
           "gas": "Gas",
           "water": "Water",
-          "now": "Now"
+          "now": "Now",
+          "heat": "Heat"
         },
         "configure": "[%key:ui::dialogs::quick-bar::commands::navigation::energy%]",
         "setup": {
@@ -15497,12 +15628,14 @@
           "power_sankey_title": "Current power flow",
           "water_flow_sankey_title": "Current water flow",
           "gas_flow_sankey_title": "Current gas flow",
+          "heat_sankey_title": "Heat flow",
           "power_sources_graph_title": "Power profile",
           "energy_grid_balance_title": "Grid energy balance",
           "energy_grid_neutrality_gauge_title": "Grid neutrality gauge",
           "energy_solar_consumed_gauge_title": "Solar consumed gauge",
           "energy_self_sufficiency_gauge_title": "Self-sufficiency gauge",
-          "energy_carbon_consumed_gauge_title": "Carbon consumed gauge"
+          "energy_carbon_consumed_gauge_title": "Carbon consumed gauge",
+          "energy_heat_graph_title": "Heat consumption"
         }
       },
       "history": {

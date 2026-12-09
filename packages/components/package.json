@@ -51,7 +51,9 @@
   "scripts": {
     "build": "rslib build && cem analyze",
     "dev": "rslib build --watch",
-    "prepublishOnly": "pnpm run build"
+    "prepublishOnly": "pnpm run build",
+    "storybook": "cem analyze && storybook dev -p 6006",
+    "build-storybook": "cem analyze && storybook build"
   },
   "dependencies": {
     "@floating-ui/dom": "^1.8.0"
@@ -61,8 +63,15 @@
   },
   "devDependencies": {
     "@custom-elements-manifest/analyzer": "0.11.0",
-    "@rslib/core": "1.1.0",
+    "@rslib/core": "1.1.1",
+    "@storybook/addon-a11y": "10.6.10",
+    "@storybook/addon-docs": "10.6.10",
+    "@storybook/web-components-vite": "10.6.10",
+    "@wc-toolkit/storybook-helpers": "10.7.7",
     "lit": "3.3.3",
-    "typescript": "6.0.3"
+    "prettier": "3.10.2",
+    "storybook": "10.6.10",
+    "typescript": "6.0.3",
+    "vite": "8.4.1"
   }
 }

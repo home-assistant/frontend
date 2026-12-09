@@ -1,11 +1,14 @@
 import type { LitElement } from "lit";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { deepActiveElement } from "../../src/common/dom/deep-active-element";
 import { fireEvent } from "../../src/common/dom/fire_event";
 import { nextRender } from "../../src/common/util/render-status";
 import {
+  closeLastDialog,
   DIALOG_WAIT_TIMEOUT,
   getTopOpenDialogTag,
+  isDialogHistoryEntry,
+  isEntryOfDialogBelow,
   showDialog,
 } from "../../src/dialogs/make-dialog-manager";
 import type { ProvideHassElement } from "../../src/mixins/provide-hass-lit-mixin";
@@ -46,11 +49,26 @@ class TestFlowDialog extends TestNextDialog {}
 
 class TestHistoryDialog extends TestNextDialog {}
 
+class TestTopDialog extends TestNextDialog {}
+
+// Like a confirmation, which only closes from its buttons
+class TestRefusingDialog extends TestNextDialog {
+  public closeDialog() {
+    return false;
+  }
+}
+
+// Closing a dialog restores the focus after a frame, which must not run
+// after the test environment is gone
+afterEach(() => nextRender());
+
 customElements.define("test-manager-dialog", TestDialog);
 customElements.define("test-manager-nested-dialog", TestNestedDialog);
 customElements.define("test-manager-next-dialog", TestNextDialog);
 customElements.define("test-manager-flow-dialog", TestFlowDialog);
 customElements.define("test-manager-history-dialog", TestHistoryDialog);
+customElements.define("test-manager-top-dialog", TestTopDialog);
+customElements.define("test-manager-refusing-dialog", TestRefusingDialog);
 
 declare global {
   interface HTMLElementTagNameMap {
@@ -59,6 +77,8 @@ declare global {
     "test-manager-next-dialog": TestNextDialog;
     "test-manager-flow-dialog": TestFlowDialog;
     "test-manager-history-dialog": TestHistoryDialog;
+    "test-manager-top-dialog": TestTopDialog;
+    "test-manager-refusing-dialog": TestRefusingDialog;
   }
 }
 
@@ -210,7 +230,7 @@ describe("dialog manager focus restore", () => {
 // back from it, must not keep the next dialog from ever opening.
 describe("dialog manager history wait", () => {
   it("works", async () => {
-    vi.useFakeTimers();
+    vi.useFakeTimers({ toFake: ["setTimeout", "Date"] });
     try {
       window.history.replaceState({ dialog: "test-manager-gone-dialog" }, "");
       const element = host();
@@ -225,6 +245,135 @@ describe("dialog manager history wait", () => {
       element.shadowRoot!.querySelector("test-manager-history-dialog")!.close();
     } finally {
       vi.useRealTimers();
+      window.history.replaceState(null, "");
+    }
+  });
+});
+
+// A dialog opened over a level of another dialog (see DialogHistoryMixin)
+// must keep the number of history entries and give the level back, or Back
+// and closing the lower dialog land on the wrong entry.
+describe("dialog manager over a dialog level", () => {
+  it("works", async () => {
+    const element = host();
+    const showWithHistory = async (dialogTag: string) => {
+      await showDialog(element, dialogTag, {}, () => Promise.resolve());
+      return element.shadowRoot!.querySelector(dialogTag) as TestNextDialog;
+    };
+    const popstate = () =>
+      new Promise((resolve) => {
+        window.addEventListener("popstate", resolve, { once: true });
+      });
+    const level = (depth: number) => ({
+      dialogData: { dialogId: "lower", depth },
+    });
+    try {
+      window.history.replaceState({ opener: true }, "");
+      const lower = await showWithHistory("test-manager-next-dialog");
+      window.history.pushState(level(1), "");
+      window.history.pushState(level(2), "");
+      const { length } = window.history;
+      expect(isDialogHistoryEntry()).toBe(true);
+
+      let upper = await showWithHistory("test-manager-flow-dialog");
+      expect(window.history.state).toEqual({
+        dialog: "test-manager-flow-dialog",
+      });
+      expect(window.history.length).toBe(length);
+      upper.close();
+      expect(window.history.state).toEqual(level(2));
+
+      upper = await showWithHistory("test-manager-flow-dialog");
+      window.history.back();
+      await popstate();
+      // Like the url-sync mixin
+      await closeLastDialog(window.history.state);
+      expect(window.history.state).toEqual(level(2));
+      upper.close();
+
+      // Three dialogs over the level, Back closes one at a time
+      upper = await showWithHistory("test-manager-flow-dialog");
+      let top = await showWithHistory("test-manager-top-dialog");
+      const third = await showWithHistory("test-manager-history-dialog");
+      window.history.back();
+      await popstate();
+      await closeLastDialog(window.history.state);
+      third.close();
+      expect(window.history.state).toEqual({
+        dialog: "test-manager-top-dialog",
+      });
+      window.history.back();
+      await popstate();
+      await closeLastDialog(window.history.state);
+      top.close();
+      expect(window.history.state).toEqual({
+        dialog: "test-manager-flow-dialog",
+      });
+      window.history.back();
+      await popstate();
+      await closeLastDialog(window.history.state);
+      upper.close();
+      expect(window.history.state).toEqual(level(2));
+
+      // Shown again, then the next dialog takes over the entry
+      upper = await showWithHistory("test-manager-flow-dialog");
+      upper = await showWithHistory("test-manager-flow-dialog");
+      top = await showWithHistory("test-manager-top-dialog");
+      upper.close();
+      top.close();
+      expect(window.history.state).toEqual(level(2));
+
+      // Shown again from below the next dialog
+      upper = await showWithHistory("test-manager-flow-dialog");
+      top = await showWithHistory("test-manager-top-dialog");
+      upper = await showWithHistory("test-manager-flow-dialog");
+      upper.close();
+      expect(window.history.state).toEqual({
+        dialog: "test-manager-top-dialog",
+      });
+      top.close();
+      expect(window.history.state).toEqual(level(2));
+
+      // Refusing Back keeps the dialog's entry
+      let refusing = await showWithHistory("test-manager-refusing-dialog");
+      window.history.back();
+      await popstate();
+      expect(await closeLastDialog(window.history.state)).toBe(false);
+      expect(window.history.state).toEqual({
+        dialog: "test-manager-refusing-dialog",
+      });
+      refusing.close();
+      expect(window.history.state).toEqual(level(2));
+
+      // Also over another dialog
+      upper = await showWithHistory("test-manager-flow-dialog");
+      refusing = await showWithHistory("test-manager-refusing-dialog");
+      window.history.back();
+      await popstate();
+      expect(await closeLastDialog(window.history.state)).toBe(false);
+      expect(window.history.state).toEqual({
+        dialog: "test-manager-refusing-dialog",
+      });
+      refusing.close();
+      upper.close();
+      expect(window.history.state).toEqual(level(2));
+      expect(window.history.length).toBe(length);
+
+      // Over the first level, Back lands on the lower dialog's own entry
+      window.history.back();
+      await popstate();
+      upper = await showWithHistory("test-manager-flow-dialog");
+      window.history.back();
+      await popstate();
+      expect(isEntryOfDialogBelow(window.history.state)).toBe(true);
+      await closeLastDialog(window.history.state);
+      expect(window.history.state).toEqual(level(1));
+      upper.close();
+
+      lower.close();
+      // Left behind, like after a page reload
+      expect(isDialogHistoryEntry()).toBe(false);
+    } finally {
       window.history.replaceState(null, "");
     }
   });
