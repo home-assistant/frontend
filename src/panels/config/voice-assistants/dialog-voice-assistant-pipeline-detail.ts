@@ -66,21 +66,6 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
       this._hideWakeWord =
         this._params.hideWakeWord || !this._data.wake_word_entity;
       this._initDirtyTracking({ type: "deep" }, this._data);
-      // The saved engines may predate the agent's audio support. Clear them,
-      // so the dialog matches what it shows and Update can save it.
-      if (this._agentHandlesAudio()) {
-        this._data = {
-          ...this._data,
-          stt_engine: null,
-          stt_language: null,
-          tts_engine: null,
-          tts_language: null,
-          tts_voice: null,
-          wake_word_entity: null,
-          wake_word_id: null,
-        };
-        this._updateDirtyState(this._data);
-      }
       return;
     }
 
@@ -149,6 +134,16 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
       this._data?.conversation_engine
         ? this.hass.states[this._data.conversation_engine]
         : undefined
+    );
+  }
+
+  // Settings saved before the agent handled audio. Saving clears them.
+  private _hasSavedSpeechSettings(): boolean {
+    const pipeline = this._params?.pipeline;
+    return !!(
+      pipeline?.stt_engine ||
+      pipeline?.tts_engine ||
+      pipeline?.wake_word_entity
     );
   }
 
@@ -277,7 +272,10 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
             slot="primaryAction"
             @click=${this._updatePipeline}
             .loading=${this._submitting}
-            .disabled=${!this.isDirtyState}
+            .disabled=${
+              !this.isDirtyState &&
+              !(agentHandlesAudio && this._hasSavedSpeechSettings())
+            }
           >
             ${
               isExistingPipeline
