@@ -94,4 +94,59 @@ describe("hac-info-button", () => {
     expect(infoButton.open).toBe(true);
     expect(popover.open).toBe(true);
   });
+
+  it("follows the popover when another update is pending", async () => {
+    const { infoButton, button, popover, settle } = await mount(
+      `<hac-info-button label="About logging in">Help</hac-info-button>`
+    );
+    infoButton.show();
+    await settle();
+
+    infoButton.addEventListener(
+      "hac-popover-hide",
+      () => {
+        infoButton.label = "About signing in";
+      },
+      { once: true }
+    );
+    button.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Escape",
+        bubbles: true,
+        composed: true,
+      })
+    );
+    await settle();
+    expect(popover.open).toBe(false);
+    expect(infoButton.open).toBe(false);
+
+    infoButton.show();
+    await settle();
+    expect(popover.open).toBe(true);
+  });
+
+  // The content is slotted through the info button, so it is focused in the
+  // tree around it, not in the popover's own tree
+  it("returns focus to the button on Escape from a link in the content", async () => {
+    const { infoButton, button, settle } = await mount(
+      `<hac-info-button label="About logging in"
+        >Help <a href="#">Learn more</a></hac-info-button
+      >`
+    );
+    infoButton.show();
+    await settle();
+
+    const link = infoButton.querySelector("a")!;
+    link.focus();
+    link.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Escape",
+        bubbles: true,
+        composed: true,
+      })
+    );
+    await settle();
+    expect(infoButton.open).toBe(false);
+    expect(infoButton.shadowRoot!.activeElement).toBe(button);
+  });
 });

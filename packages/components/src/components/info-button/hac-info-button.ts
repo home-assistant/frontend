@@ -128,9 +128,8 @@ export class HacInfoButton extends LitElement {
 
   protected updated(changedProps: PropertyValues<this>): void {
     super.updated(changedProps);
-    if (changedProps.has("open") || changedProps.has("disabled")) {
-      this._popover?.updateComplete.then(this._followPopover);
-    }
+    // After every update, as a pending update for any property skips the sync
+    this._popover?.updateComplete.then(this._followPopover);
   }
 
   // The popover also opens and closes on its own, like on Escape, and can
