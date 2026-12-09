@@ -4599,7 +4599,7 @@
               "search": "Search entities, states and attributes",
               "no_matches": "No entities match",
               "attribute": "Attribute",
-              "attribute_filter_hint": "An attribute name, or name:value. * matches anything.",
+              "attribute_filter_hint": "An attribute name or value, or name:value. * matches anything.",
               "raw_state": "Raw state",
               "copy_entity_id": "Copy entity ID",
               "visual": "Visual",

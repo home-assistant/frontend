@@ -22,6 +22,9 @@ import type { HomeAssistantRegistries } from "../../../../types";
 
 export const ATTRIBUTE_FILTER = "tools-state-filter-attribute";
 
+/** A state attribute's value, as parsed from Home Assistant's JSON */
+type StateAttributeValue = HassEntityState["attributes"][string];
+
 export const attributeFilterText = (
   value: DataTableFiltersValue
 ): string | undefined =>
@@ -73,8 +76,9 @@ export interface StatesFilterContext {
 }
 
 /**
- * Ignores case and takes `*` as a wildcard: `key` matches an attribute name,
- * and `key:value` a name and its value as JSON.
+ * Ignores case and takes `*` as a wildcard, as the original tool did: text
+ * matches an attribute name or its value as JSON, and `key:value` a name and
+ * its value.
  */
 export const attributeFilterFunc = (
   filter: string
@@ -88,14 +92,16 @@ export const attributeFilterFunc = (
 
   const valueRegExp = withValue
     ? wildcardRegExp(filter.substring(colonIndex + 1).trim())
-    : undefined;
+    : keyRegExp;
+
+  const matchesValue = (value: StateAttributeValue) =>
+    value !== undefined && valueRegExp.test(JSON.stringify(value));
 
   return (stateObj) =>
-    Object.entries(stateObj.attributes).some(
-      ([key, value]) =>
-        keyRegExp.test(key) &&
-        (!valueRegExp ||
-          (value !== undefined && valueRegExp.test(JSON.stringify(value))))
+    Object.entries(stateObj.attributes).some(([key, value]) =>
+      withValue
+        ? keyRegExp.test(key) && matchesValue(value)
+        : keyRegExp.test(key) || matchesValue(value)
     );
 };
 
