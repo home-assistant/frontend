@@ -179,23 +179,34 @@ export const rulesTarget = (
   return { rules: overview.rules };
 };
 
-/** For example "Paired", "Not paired" or "Paused". */
+/**
+ * For example "Paired", "Not paired" or "Paused". The pairing is only known
+ * while it runs, so a stopped one is not called "Not paired".
+ */
 export const pairingStatus = (
   localize: HomeAssistant["localize"],
   entry: HomeKitBridge | HomeKitAccessory,
   short = false
-) =>
-  localize(
-    entry.disabled
-      ? "ui.panel.config.apple_home.pairing.paused"
-      : entry.paired
-        ? short
-          ? "ui.panel.config.apple_home.pairing.paired_short"
-          : "ui.panel.config.apple_home.pairing.paired"
-        : short
-          ? "ui.panel.config.apple_home.pairing.not_paired_short"
-          : "ui.panel.config.apple_home.pairing.not_paired"
+) => {
+  if (entry.disabled || entry.status === "paused") {
+    return localize("ui.panel.config.apple_home.pairing.paused");
+  }
+  if (entry.status === "starting") {
+    return localize("ui.panel.config.apple_home.pairing.starting");
+  }
+  if (entry.status !== "running") {
+    return localize("ui.panel.config.apple_home.pairing.not_running");
+  }
+  return localize(
+    entry.paired
+      ? short
+        ? "ui.panel.config.apple_home.pairing.paired_short"
+        : "ui.panel.config.apple_home.pairing.paired"
+      : short
+        ? "ui.panel.config.apple_home.pairing.not_paired_short"
+        : "ui.panel.config.apple_home.pairing.not_paired"
   );
+};
 
 /** Entities shown as another type, of one bridge or all of them */
 export const showAsChangedIds = (

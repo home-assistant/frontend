@@ -10710,6 +10710,7 @@
             "not_paired_short": "Not paired",
             "paused": "Paused",
             "starting": "Starting…",
+            "not_running": "Not running",
             "instructions": "Open the Apple Home app, tap Add accessory and scan this code. You can also enter the code by hand.",
             "qr_alt": "Pairing QR code",
             "pair_bridge": "Pair {bridge}"

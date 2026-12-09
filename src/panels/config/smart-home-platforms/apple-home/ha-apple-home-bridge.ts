@@ -17,7 +17,12 @@ import "../../../../layouts/hass-loading-screen";
 import "../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../resources/styles";
 import type { HomeAssistant } from "../../../../types";
-import { APPLE_HOME_PATH, entityName, rulesTarget } from "./apple-home-helpers";
+import {
+  APPLE_HOME_PATH,
+  entityName,
+  pairingStatus,
+  rulesTarget,
+} from "./apple-home-helpers";
 import { appleHomePageStyles } from "./apple-home-styles";
 import "./ha-apple-home-cards";
 import "./ha-apple-home-pairing";
@@ -70,11 +75,7 @@ class HaAppleHomeBridge extends LitElement {
                 <p class="secondary">
                   <span class="dot ${bridge.paired ? "on" : "off"}"></span>
                   ${localize("ui.panel.config.apple_home.bridge.status", {
-                    status: localize(
-                      bridge.paired
-                        ? "ui.panel.config.apple_home.pairing.paired"
-                        : "ui.panel.config.apple_home.pairing.not_paired"
-                    ),
+                    status: pairingStatus(localize, bridge),
                     count: bridge.entity_count,
                     capacity: bridge.capacity,
                   })}

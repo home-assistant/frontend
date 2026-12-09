@@ -20,9 +20,15 @@ export class HaAppleHomePairing extends LitElement {
   protected render() {
     const localize = this._i18n.localize;
     const entry = this.entry;
-    if (entry.disabled) {
+    if (entry.disabled || entry.status === "paused") {
       return html`<p class="status">
         ${localize("ui.panel.config.apple_home.pairing.paused")}
+      </p>`;
+    }
+    // Its pairing is only known while it runs
+    if (entry.status === "stopped") {
+      return html`<p class="status">
+        ${localize("ui.panel.config.apple_home.pairing.not_running")}
       </p>`;
     }
     if (entry.paired) {

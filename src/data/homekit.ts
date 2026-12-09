@@ -21,7 +21,8 @@ export interface HomeKitRules {
   never_globs: string[];
 }
 
-export type HomeKitStatus = "stopped" | "starting" | "running";
+/** "paused" is set up but not started while Apple Home is switched off */
+export type HomeKitStatus = "stopped" | "starting" | "running" | "paused";
 
 interface HomeKitEntryStatus {
   entry_id: string;
