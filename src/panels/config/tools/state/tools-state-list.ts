@@ -53,8 +53,6 @@ export const STATE_LIST_SORT_COLUMNS = Object.entries(COLUMN_LABELS).map(
   ([id, label]) => ({ id, label })
 );
 
-export const STATE_LIST_NARROW_COLUMNS = ["name", "state"];
-
 /** Columns hidden until turned on in the column settings. */
 const DEFAULT_HIDDEN_COLUMNS = [
   "entityId",
