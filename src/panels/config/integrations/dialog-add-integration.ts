@@ -1313,10 +1313,7 @@ class AddIntegrationDialog extends DialogHistoryMixin<
               </div>`
       }
       <div class=${classMap({ content: true, single: this._narrow })}>
-        ${
-          // Hidden, not removed, so it keeps the expanded categories
-          browse ? this._renderBrowsePane(!showBrowse) : nothing
-        }
+        ${browse ? this._renderBrowsePane(!showBrowse) : nothing}
         ${
           showItems
             ? html`<div class="items">
@@ -1599,6 +1596,7 @@ class AddIntegrationDialog extends DialogHistoryMixin<
     PROTOCOL_INTEGRATIONS.filter((domain) => components.includes(domain))
   );
 
+  // Hidden, not removed, so it keeps the expanded categories
   private _renderBrowsePane(hidden: boolean) {
     const counts = this._getCounts();
     return html`<ha-integration-browse-pane
