@@ -27,12 +27,29 @@ export class HaTooltip extends Tooltip {
     await this.popup.updateComplete;
     const body = this.body;
     body.style.width = "";
-    const range = document.createRange();
-    range.selectNodeContents(this);
-    const textWidth = Math.ceil(range.getBoundingClientRect().width);
-    if (!this.open || !textWidth) {
+    if (!this.open || !body.offsetWidth) {
       return;
     }
+    // only the lines of text - an element in the content can be as wide as the body
+    const range = document.createRange();
+    const walker = document.createTreeWalker(this, NodeFilter.SHOW_TEXT);
+    let left = Infinity;
+    let right = -Infinity;
+    while (walker.nextNode()) {
+      range.selectNodeContents(walker.currentNode);
+      for (const rect of range.getClientRects()) {
+        if (rect.width) {
+          left = Math.min(left, rect.left);
+          right = Math.max(right, rect.right);
+        }
+      }
+    }
+    if (right <= left) {
+      return;
+    }
+    // the show animation can scale the popup, which scales the measured lines
+    const scale = body.getBoundingClientRect().width / body.offsetWidth;
+    const textWidth = Math.ceil((right - left) / scale);
     const style = getComputedStyle(body);
     const spare =
       body.clientWidth -

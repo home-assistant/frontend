@@ -70,6 +70,8 @@ Built on the Web Awesome tooltip, from the Home Assistant fork `@home-assistant/
 **Content** `[review]`
 
 - `content.1` Long text wraps at a narrow maximum width.
+- `content.2` Text is centered. Wrapped lines are balanced to a similar length.
+- `content.3` A tooltip with wrapped text is only as wide as its longest line. The width is fitted when the tooltip opens, not when its content changes while it is open.
 
 **Accessibility** `[review]`
 
@@ -95,6 +97,7 @@ Built on the Web Awesome tooltip, from the Home Assistant fork `@home-assistant/
 `[review]`
 
 - Extends the Web Awesome tooltip and maps its variables to Home Assistant tokens for colours, font, padding, radius and shadow.
+- Measures the lines of its text when it opens and narrows the body to the longest one (`content.3`). CSS alone leaves a body with wrapped text at its maximum width.
 - Theme-facing custom properties are public API.
 
 ## 4. Usage
