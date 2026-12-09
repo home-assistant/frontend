@@ -670,7 +670,10 @@ export default class HaAutomationConditionRow extends LitElement {
           value: portCondition(
             condition,
             createCondition(value, target),
-            this.hass,
+            this.hass.states,
+            this.hass.entities,
+            this.hass.devices,
+            this.hass.areas,
             this.conditionDescriptions
           ),
         });

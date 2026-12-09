@@ -758,11 +758,6 @@ export const resolveSelectorContext = (
   return context;
 };
 
-export type TargetRegistries = Pick<
-  HomeAssistant,
-  "states" | "entities" | "devices" | "areas"
->;
-
 export const expandLabelTarget = (
   states: HomeAssistant["states"],
   labelId: string,
@@ -1011,9 +1006,11 @@ export const entityMeetsTargetSelector = (
 export const filterTargetForSelector = (
   target: HassServiceTargetWithExclude,
   targetSelector: TargetSelector,
-  registries: TargetRegistries
+  states: HomeAssistant["states"],
+  entities: HomeAssistant["entities"],
+  devices: HomeAssistant["devices"],
+  areas: HomeAssistant["areas"]
 ): HassServiceTargetWithExclude => {
-  const { states, entities, devices, areas } = registries;
   const entityIds = getServiceCallEntityIds(undefined, target).filter((id) =>
     entityMeetsTargetSelector(
       states[id],

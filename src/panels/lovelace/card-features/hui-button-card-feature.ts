@@ -15,8 +15,8 @@ import "../../../components/ha-control-button-group";
 import { apiContext, servicesContext } from "../../../data/context";
 import { forwardHaptic } from "../../../data/haptics";
 import {
-  hasRequiredScriptFieldsForServices,
-  requiredScriptFieldsFilledForServices,
+  hasRequiredScriptFields,
+  requiredScriptFieldsFilled,
 } from "../../../data/script";
 import { showMoreInfoDialog } from "../../../dialogs/more-info/show-ha-more-info-dialog";
 import type { HomeAssistant, HomeAssistantApi } from "../../../types";
@@ -77,8 +77,8 @@ class HuiButtonCardFeature extends LitElement implements LovelaceCardFeature {
     if (domain === "script") {
       const entityId = this._stateObj.entity_id;
       if (
-        hasRequiredScriptFieldsForServices(this._services, entityId) &&
-        !requiredScriptFieldsFilledForServices(
+        hasRequiredScriptFields(this._services, entityId) &&
+        !requiredScriptFieldsFilled(
           this._services,
           entityId,
           this._config?.data

@@ -1061,7 +1061,15 @@ export default class HaAutomationActionRow extends LitElement {
           return;
         }
         fireEvent(this, "replace-item", {
-          value: portAction(action, createAction(value, target), this.hass),
+          value: portAction(
+            action,
+            createAction(value, target),
+            this.hass.states,
+            this.hass.entities,
+            this.hass.devices,
+            this.hass.areas,
+            this._services
+          ),
         });
         showReplacedToast(this, this._localize);
       },
