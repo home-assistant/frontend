@@ -251,8 +251,8 @@ importers:
         specifier: 0.13.3
         version: 0.13.3
       '@formatjs/intl-getcanonicallocales':
-        specifier: 3.4.2
-        version: 3.4.2
+        specifier: 4.0.0
+        version: 4.0.0
       '@formatjs/intl-listformat':
         specifier: 9.1.3
         version: 9.1.3
@@ -2210,9 +2210,6 @@ packages:
 
   '@formatjs/intl-durationformat@0.13.3':
     resolution: {integrity: sha512-eer9mCYlwayKWQYWBhaTibexwiIiie8RqOC4l3YVpewpct6IbYxG3CSNVedjmNfYlP2dbJMyd495skBZWwz/vQ==}
-
-  '@formatjs/intl-getcanonicallocales@3.4.2':
-    resolution: {integrity: sha512-b0Ywtqh1DS5bc3NXqm2VMbtDN9mYQPVVIEDPkxIi8SlV5eq7NkE0ZET0IHDWgl1lLh74hjGJv8iPy7D/y/SNNA==}
 
   '@formatjs/intl-getcanonicallocales@4.0.0':
     resolution: {integrity: sha512-Q+2YXE4CGsIyfVAlvn6VHLlprjZXa8gAVFrZn/UV1sNNQcl4NAhfct5Ltha7szRJgo8rKoKL1fcnfNQFOt7CpA==}
@@ -11049,8 +11046,6 @@ snapshots:
     dependencies:
       '@formatjs/bigdecimal': 0.2.12
       '@formatjs/intl-localematcher': 0.10.4
-
-  '@formatjs/intl-getcanonicallocales@3.4.2': {}
 
   '@formatjs/intl-getcanonicallocales@4.0.0': {}
 
