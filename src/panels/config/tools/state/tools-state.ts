@@ -474,6 +474,17 @@ class HaPanelDevState extends LitElement {
     );
   }
 
+  // A new cache whenever what rows are made of changes. A state object is
+  // replaced on every change, so a refresh only builds the changed rows
+  private _rowCache = memoizeOne(
+    (
+      _registries: ContextType<typeof registriesContext>,
+      _formatters: ContextType<typeof formattersContext>,
+      _deviceColumnShown: boolean,
+      _attributesShown: boolean
+    ) => new WeakMap<HassEntityState, StateRow>()
+  );
+
   private _buildRows = memoizeOne(
     (
       ids: string[],
@@ -482,28 +493,43 @@ class HaPanelDevState extends LitElement {
       formatters: ContextType<typeof formattersContext>,
       deviceColumnShown: boolean,
       attributesShown: boolean
-    ): StateRow[] =>
-      ids.map((entityId) => {
-        const stateObj = states[entityId];
-        const device = entityDevice(entityId, registries);
-        const area = entityArea(entityId, registries);
+    ): StateRow[] => {
+      const cache = this._rowCache(
+        registries,
+        formatters,
+        deviceColumnShown,
+        attributesShown
+      );
 
-        return {
-          id: entityId,
-          name: formatters.formatEntityName(
-            stateObj,
-            deviceColumnShown ? { type: "entity" } : undefined
-          ),
-          state: stateObj.state,
-          stateTranslated: formatters.formatEntityState(stateObj),
-          device: device ? computeDeviceName(device) : undefined,
-          area: area ? computeAreaName(area) : undefined,
-          lastChanged: stateObj.last_changed,
-          attributes: attributesShown
-            ? this._attributesText(stateObj)
-            : undefined,
-        };
-      })
+      return ids.map((entityId) => {
+        const stateObj = states[entityId];
+        let row = cache.get(stateObj);
+
+        if (!row) {
+          const device = entityDevice(entityId, registries);
+          const area = entityArea(entityId, registries);
+
+          row = {
+            id: entityId,
+            name: formatters.formatEntityName(
+              stateObj,
+              deviceColumnShown ? { type: "entity" } : undefined
+            ),
+            state: stateObj.state,
+            stateTranslated: formatters.formatEntityState(stateObj),
+            device: device ? computeDeviceName(device) : undefined,
+            area: area ? computeAreaName(area) : undefined,
+            lastChanged: stateObj.last_changed,
+            attributes: attributesShown
+              ? this._attributesText(stateObj)
+              : undefined,
+          };
+          cache.set(stateObj, row);
+        }
+
+        return row;
+      });
+    }
   );
 
   private _attributesText(stateObj: HassEntityState): string {
@@ -517,6 +543,13 @@ class HaPanelDevState extends LitElement {
     return text;
   }
 
+  // Translated states by state object, so only changed entities are worked
+  // out again
+  private _stateLabels = memoizeOne(
+    (_formatters: ContextType<typeof formattersContext>) =>
+      new WeakMap<HassEntityState, string>()
+  );
+
   // Readings like numbers and timestamps would bury the shared states, and the
   // search finds them. One raw state reads differently by domain, like on as
   // On or Open, so the label is the most used one and the others are keywords
@@ -526,6 +559,7 @@ class HaPanelDevState extends LitElement {
       formatters: ContextType<typeof formattersContext>
     ): FilterStateOption[] => {
       const counts = new Map<string, Map<string, number>>();
+      const labels = this._stateLabels(formatters);
 
       for (const stateObj of Object.values(states)) {
         const value = stateObj.state;
@@ -539,7 +573,12 @@ class HaPanelDevState extends LitElement {
         }
 
         const translations = counts.get(value) ?? new Map<string, number>();
-        const translated = formatters.formatEntityState(stateObj);
+        let translated = labels.get(stateObj);
+
+        if (translated === undefined) {
+          translated = formatters.formatEntityState(stateObj);
+          labels.set(stateObj, translated);
+        }
 
         translations.set(translated, (translations.get(translated) ?? 0) + 1);
         counts.set(value, translations);
@@ -766,7 +805,10 @@ class HaPanelDevState extends LitElement {
         allow-patterns
         .label=${localize("ui.panel.config.tools.tabs.states.state")}
         .value=${this._filters["ha-filter-states"]}
-        .states=${this._stateOptions(this._states, this._formatters)}
+        .states=${this._stateOptions(
+          this._shownStates ?? this._states,
+          this._formatters
+        )}
         .narrow=${this.narrow}
         .expanded=${this._expandedFilter === "ha-filter-states"}
         @data-table-filter-changed=${this._filterChanged}
