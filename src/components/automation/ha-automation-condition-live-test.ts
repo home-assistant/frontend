@@ -3,6 +3,7 @@ import type { UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { hasInvalidConditionEntityId } from "../../common/condition/has-invalid-condition-entity-id";
 import { consume } from "../../common/decorators/consume";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import type { LocalizeFunc } from "../../common/translations/localize";
@@ -81,7 +82,10 @@ export class HaAutomationConditionLiveTest extends LitElement {
       ),
     };
     if (this._conditionUnsub) {
-      this._conditionUnsub.then((unsub) => unsub());
+      this._conditionUnsub.then(
+        (unsub) => unsub(),
+        () => {}
+      );
       this._conditionUnsub = undefined;
     }
   }
@@ -97,10 +101,17 @@ export class HaAutomationConditionLiveTest extends LitElement {
     if (!this.condition) {
       return;
     }
+    if (hasInvalidConditionEntityId(this.condition)) {
+      this._handleLiveTestError({ code: "invalid_format" });
+      return;
+    }
 
     const conditionUnsub = subscribeCondition(
       this._connection.connection,
       (result) => {
+        if (this._conditionUnsub !== conditionUnsub) {
+          return;
+        }
         if (result.error) {
           this._handleLiveTestError(result.error);
         } else {
@@ -114,18 +125,21 @@ export class HaAutomationConditionLiveTest extends LitElement {
       },
       this.condition
     );
-    conditionUnsub.catch((err: any) => {
-      this._handleLiveTestError(err);
+    conditionUnsub.catch((err: unknown) => {
       if (this._conditionUnsub === conditionUnsub) {
+        this._handleLiveTestError(err);
         this._conditionUnsub = undefined;
       }
     });
     this._conditionUnsub = conditionUnsub;
   }
 
-  private _handleLiveTestError(error: any) {
+  private _handleLiveTestError(error: unknown) {
     const invalid =
-      typeof error !== "string" && error.code === "invalid_format";
+      !!error &&
+      typeof error === "object" &&
+      "code" in error &&
+      error.code === "invalid_format";
     this._liveTestResult = {
       state: invalid ? "invalid" : "unknown",
       message: this._localize(

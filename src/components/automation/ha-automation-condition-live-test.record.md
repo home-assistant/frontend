@@ -54,12 +54,12 @@ Built on `LitElement`. Wraps slotted content and adds an `ha-automation-row-live
 **States** `[review]`
 
 - `state.1` Unknown: before a result arrives, when there is no condition, or when the subscription fails.
-- `state.2` Invalid: when the server answers that the condition has an invalid format.
+- `state.2` Invalid: when a state or numeric state condition has a malformed entity reference, or when the server answers that the condition has an invalid format.
 
 **Behaviour** `[review]`
 
 - `behaviour.1` Subscribes when it is connected and unsubscribes when it is disconnected.
-- `behaviour.2` When the condition changes, the result resets to unknown and it subscribes again after a short debounce.
+- `behaviour.2` When the condition changes, the result resets to unknown and it subscribes again after a short debounce if the entity references pass the local check.
 
 **Content** `[review]`
 
