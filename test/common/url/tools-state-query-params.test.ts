@@ -57,6 +57,20 @@ describe("tools state query params", () => {
     expect(toolsStateViewFromUrl(toQueryString(view))).toMatchObject(view);
   });
 
+  it("writes the sort direction only when descending, like the data tables", () => {
+    expect(
+      toQueryString({
+        search: "",
+        filters: {},
+        sort: { column: "name", direction: "asc" },
+      })
+    ).toBe("sort=name");
+    expect(toolsStateViewFromUrl("sort=name")?.sort).toEqual({
+      column: "name",
+      direction: "asc",
+    });
+  });
+
   it("keeps the sidebar's view and width out of the URL while it's closed", () => {
     expect(
       toQueryString({
