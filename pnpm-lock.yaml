@@ -678,8 +678,8 @@ importers:
         specifier: 1.33.0
         version: 1.33.0
       lint-staged:
-        specifier: 17.6.3
-        version: 17.6.3
+        specifier: 17.7.0
+        version: 17.7.0
       lit-analyzer:
         specifier: 2.0.3
         version: 2.0.3
@@ -6444,6 +6444,7 @@ packages:
   html-minifier-next@8.1.0:
     resolution: {integrity: sha512-/TBb8lYGDyZmjrFkWlE2Tpad1R9WptC1rIHnALbIK9oDbthZUc4CfDUvS8pDPol2mCMvwKnbW59S5DuLoImIFA==}
     engines: {node: '>=22.13'}
+    deprecated: Continued as html-minifier; see https://meiert.com/blog/html-minifier-next-to-html-minifier/
     hasBin: true
     peerDependencies:
       '@swc/core': ^1.15.7
@@ -7057,8 +7058,8 @@ packages:
     resolution: {integrity: sha512-wM1+Z03eypVAVUCE7QdSqpVIvelbOakn1M0bPDoA4SGWPx3sNDVUiMo3L6To6WWGClB7VyXnhQ4Sn7gxiJbE6A==}
     engines: {node: ^12.20.0 || ^14.13.1 || >=16.0.0}
 
-  lint-staged@17.6.3:
-    resolution: {integrity: sha512-MuBskhLFmGK37UlEVMRS5GrMEE3lDZsnCuI9jF0zlxJ+sTSeNiTKaPcx3ewVmAHYXQmrQZapeVuC1RMpDARWsQ==}
+  lint-staged@17.7.0:
+    resolution: {integrity: sha512-Sd6NxkMgy7tSRicpCTSUWxnE6gIdAdaZvHGqo/AVlhkosx5YbN+TGAY5Vz8qMn/4KKTceXRQidrkYd6paMybRw==}
     engines: {node: '>=22.22.1'}
     hasBin: true
 
@@ -15981,7 +15982,7 @@ snapshots:
 
   lines-and-columns@2.0.4: {}
 
-  lint-staged@17.6.3:
+  lint-staged@17.7.0:
     dependencies:
       picomatch: 4.0.7
       string-argv: 0.4.0
