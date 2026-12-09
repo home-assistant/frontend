@@ -39,6 +39,7 @@ import type {
 } from "../../../components/trace/hat-script-graph";
 import {
   fireRelatedContext,
+  formattersContext,
   fullEntitiesContext,
   manifestsContext,
 } from "../../../data/context";
@@ -54,7 +55,11 @@ import { TraceRunController } from "../../../data/trace-run-controller";
 import { showAlertDialog } from "../../../dialogs/generic/show-dialog-box";
 import "../../../layouts/hass-subpage";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistant, Route } from "../../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantFormatters,
+  Route,
+} from "../../../types";
 import { fileDownload } from "../../../util/file_download";
 import "../../../components/ha-trace-picker";
 import "../../../components/ha-split-panel";
@@ -87,6 +92,9 @@ export class HaScriptTrace extends LitElement {
   @consume({ context: fullEntitiesContext, subscribe: true })
   _entityRegistry?: EntityRegistryEntry[];
 
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: HomeAssistantFormatters;
+
   @state() private _entityId?: string;
 
   @state() private _traces?: ScriptTrace[];
@@ -115,14 +123,21 @@ export class HaScriptTrace extends LitElement {
   });
 
   /**
-   * `hass` is replaced on every state update, so comparing it would rebuild
-   * every label on every state event. The run already happened, so only the
-   * trace and the registries the descriptions read can change the result.
+   * `states` changes on every state event, so comparing it would rebuild every
+   * label each time. The run already happened, so only the trace, the
+   * registries the descriptions read and the language can change the result.
    */
   private _traceLabels = memoizeOne(
     buildTraceLabels,
-    ([trace, , entities, manifests], [pTrace, , pEntities, pManifests]) =>
-      trace === pTrace && entities === pEntities && manifests === pManifests
+    (
+      [trace, entityRegistry, localize, , , , , , formatters, manifests],
+      [pTrace, pEntityRegistry, pLocalize, , , , , , pFormatters, pManifests]
+    ) =>
+      trace === pTrace &&
+      entityRegistry === pEntityRegistry &&
+      localize === pLocalize &&
+      formatters === pFormatters &&
+      manifests === pManifests
   );
 
   protected render(): TemplateResult {
@@ -293,8 +308,14 @@ export class HaScriptTrace extends LitElement {
             this._trace
               ? this._traceLabels(
                   this._trace,
-                  this.hass,
                   this._entityRegistry,
+                  this.hass.localize,
+                  this.hass.locale,
+                  this.hass.config,
+                  this.hass.states,
+                  this.hass.entities,
+                  this.hass.services,
+                  this._formatters,
                   this._manifests
                 )
               : undefined

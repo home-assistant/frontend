@@ -15,11 +15,13 @@ import { consume } from "../../common/decorators/consume";
 import { formatDateTimeWithSeconds } from "../../common/datetime/format_date_time";
 import { relativeTime } from "../../common/datetime/relative_time";
 import { fireEvent } from "../../common/dom/fire_event";
-import { fullEntitiesContext } from "../../data/context";
+import { formattersContext, fullEntitiesContext } from "../../data/context";
 import type { EntityRegistryEntry } from "../../data/entity/entity_registry";
 import type { LogbookEntry } from "../../data/logbook";
 import { localizeTriggerSource } from "../../data/logbook";
 import type {
+  ActionType,
+  ActionTypes,
   ChooseAction,
   IfAction,
   Option,
@@ -39,7 +41,7 @@ import type {
   TriggerTraceStep,
 } from "../../data/trace";
 import { getDataFromPath, isTriggerPath } from "../../data/trace";
-import type { HomeAssistant } from "../../types";
+import type { HomeAssistant, HomeAssistantFormatters } from "../../types";
 import "./ha-timeline";
 import type { HaTimeline } from "./ha-timeline";
 import { childTraceLinkStyles, renderChildTraceLink } from "./trace-child-link";
@@ -195,12 +197,31 @@ class ActionRenderer {
   constructor(
     private hass: HomeAssistant,
     private entityReg: EntityRegistryEntry[],
+    private formatters: HomeAssistantFormatters,
     private entries: TemplateResult[],
     private trace: AutomationTraceExtended,
     private logbookRenderer: LogbookRenderer,
     private timeTracker: RenderedTimeTracker
   ) {
     this.keys = Object.keys(trace.trace);
+  }
+
+  private _describeAction<T extends ActionType>(
+    action: ActionTypes[T],
+    actionType?: T
+  ) {
+    return describeAction(
+      action,
+      this.entityReg,
+      this.hass.localize,
+      this.hass.locale,
+      this.hass.config,
+      this.hass.states,
+      this.hass.entities,
+      this.hass.services,
+      this.formatters,
+      actionType
+    );
   }
 
   get curItem() {
@@ -309,7 +330,7 @@ class ActionRenderer {
 
     this._renderEntry(
       path,
-      describeAction(this.hass, this.entityReg, data, actionType),
+      this._describeAction(data, actionType),
       undefined,
       data.enabled === false,
       (value as CallServiceActionTraceStep).child_id
@@ -493,9 +514,7 @@ class ActionRenderer {
     ) as RepeatAction;
     const disabled = repeatConfig.enabled === false;
 
-    const name =
-      repeatConfig.alias ||
-      describeAction(this.hass, this.entityReg, repeatConfig);
+    const name = repeatConfig.alias || this._describeAction(repeatConfig);
 
     this._renderEntry(repeatPath, name, undefined, disabled);
 
@@ -588,8 +607,7 @@ class ActionRenderer {
 
     this._renderEntry(
       sequencePath,
-      sequenceConfig.alias ||
-        describeAction(this.hass, this.entityReg, sequenceConfig, "sequence"),
+      sequenceConfig.alias || this._describeAction(sequenceConfig, "sequence"),
       undefined,
       sequenceConfig.enabled === false
     );
@@ -691,6 +709,9 @@ export class HaAutomationTracer extends LitElement {
   @consume({ context: fullEntitiesContext, subscribe: true })
   _entityReg: EntityRegistryEntry[] = [];
 
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: HomeAssistantFormatters;
+
   protected render() {
     if (!this.trace) {
       return nothing;
@@ -707,6 +728,7 @@ export class HaAutomationTracer extends LitElement {
     const actionRenderer = new ActionRenderer(
       this.hass,
       this._entityReg,
+      this._formatters,
       entries,
       this.trace,
       logbookRenderer,

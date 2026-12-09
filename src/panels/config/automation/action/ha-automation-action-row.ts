@@ -76,6 +76,7 @@ import { CONDITION_BUILDING_BLOCKS } from "../../../../data/condition";
 import { validateConfig } from "../../../../data/config";
 import {
   conditionDescriptionsContext,
+  formattersContext,
   fullEntitiesContext,
   manifestsContext,
   servicesContext,
@@ -98,7 +99,7 @@ import {
   showAlertDialog,
   showPromptDialog,
 } from "../../../../dialogs/generic/show-dialog-box";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistant, HomeAssistantFormatters } from "../../../../types";
 import { isMac } from "../../../../util/is_mac";
 import {
   createAction,
@@ -224,6 +225,9 @@ export default class HaAutomationActionRow extends LitElement {
   @state()
   @consume({ context: fullEntitiesContext, subscribe: true })
   _entityReg: EntityRegistryEntry[] = [];
+
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: HomeAssistantFormatters;
 
   @state() private _uiModeAvailable = true;
 
@@ -420,9 +424,15 @@ export default class HaAutomationActionRow extends LitElement {
       <h3 slot="header">
         ${capitalizeFirstLetter(
           describeAction(
-            this.hass,
-            this._entityReg,
             this.action,
+            this._entityReg,
+            this.hass.localize,
+            this.hass.locale,
+            this.hass.config,
+            this.hass.states,
+            this.hass.entities,
+            this.hass.services,
+            this._formatters,
             undefined,
             undefined,
             this._manifests
@@ -1114,9 +1124,15 @@ export default class HaAutomationActionRow extends LitElement {
       inputType: "string",
       placeholder: capitalizeFirstLetter(
         describeAction(
-          this.hass,
-          this._entityReg,
           this.action,
+          this._entityReg,
+          this.hass.localize,
+          this.hass.locale,
+          this.hass.config,
+          this.hass.states,
+          this.hass.entities,
+          this.hass.services,
+          this._formatters,
           undefined,
           { ignoreAlias: true },
           this._manifests

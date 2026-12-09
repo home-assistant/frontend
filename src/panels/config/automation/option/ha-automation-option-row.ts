@@ -42,12 +42,15 @@ import type {
 } from "../../../../data/automation";
 import { getRowNote } from "../../../../data/automation";
 import { describeCondition } from "../../../../data/automation_i18n";
-import { fullEntitiesContext } from "../../../../data/context";
+import {
+  formattersContext,
+  fullEntitiesContext,
+} from "../../../../data/context";
 import type { EntityRegistryEntry } from "../../../../data/entity/entity_registry";
 import type { Action, Option } from "../../../../data/script";
 import { migrateAutomationAction } from "../../../../data/script";
 import { showPromptDialog } from "../../../../dialogs/generic/show-dialog-box";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistant, HomeAssistantFormatters } from "../../../../types";
 import { isMac } from "../../../../util/is_mac";
 import "../action/ha-automation-action";
 import type HaAutomationAction from "../action/ha-automation-action";
@@ -117,6 +120,9 @@ export default class HaAutomationOptionRow extends LitElement {
   @state()
   @consume({ context: fullEntitiesContext, subscribe: true })
   _entityReg: EntityRegistryEntry[] = [];
+
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: HomeAssistantFormatters;
 
   @query("ha-automation-condition")
   private _conditionElement?: HaAutomationCondition;
@@ -191,7 +197,16 @@ export default class HaAutomationOptionRow extends LitElement {
     if (typeof conditions[0] === "string") {
       str += conditions[0];
     } else {
-      str += describeCondition(conditions[0], this.hass, this._entityReg);
+      str += describeCondition(
+        conditions[0],
+        this._entityReg,
+        this.hass.localize,
+        this.hass.locale,
+        this.hass.config,
+        this.hass.states,
+        this.hass.entities,
+        this._formatters
+      );
     }
     // When chips are rendered, the additional-condition count follows them.
     if (conditions.length > 1 && !withTriggerReferences) {
