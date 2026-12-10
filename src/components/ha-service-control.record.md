@@ -54,6 +54,7 @@ Built on `LitElement`. Edits an action call: the action, its target and its data
 - `function.1` Fires `value-changed` with the action, target and data.
 - `function.2` When the action changes, field defaults are filled in.
 - `function.3` Entity, device and area IDs in the data are moved to the target.
+- `function.4` When a new action is picked, hidden fields get no default.
 
 **Variants**
 
@@ -67,11 +68,15 @@ Built on `LitElement`. Edits an action call: the action, its target and its data
 
 **Behaviour** `[review]`
 
-- `behaviour.1` Fields are only shown when an entity in the target supports them, by feature or attribute. With a template target, all fields are shown.
+- `behaviour.1` Fields are only shown when an entity in the target supports them, by feature or attribute. With a template target, this check is skipped, but `behaviour.6` still applies.
 - `behaviour.2` A field with a template switches to a template or object selector and keeps it until the field is cleared.
 - `behaviour.3` Clicking a field name or description toggles its checkbox.
 - `behaviour.4` In narrow mode, fields stack below their name, except switches. Target-like selectors always stack.
 - `behaviour.5` Errors for fields that aren't shown are listed at the end with the field key.
+- `behaviour.6` A field or section with a `visible` condition is hidden while the condition does not match the other fields' values. A condition that reads a field holding a template is ignored.
+- `behaviour.7` When an edit hides a field, its value is removed from the data.
+- `behaviour.8` When an edit shows a required field again, its default is restored.
+- `behaviour.9` Values of hidden fields in an existing action are kept when it is loaded, and removed at the next edit of a field.
 
 **Content** `[review]`
 
