@@ -15,17 +15,11 @@ import { renderClimateBadge } from "./tile-badge-climate";
 import { renderHumidifierBadge } from "./tile-badge-humidifier";
 import { renderPersonBadge } from "./tile-badge-person";
 
-export type RenderBadgeFunction = (
+export const renderTileBadge = (
   stateObj: HassEntityState,
   zoneStates: HassEntityStates | undefined,
   formatEntityAttributeValue: HomeAssistantFormatters["formatEntityAttributeValue"]
-) => TemplateResult | typeof nothing;
-
-export const renderTileBadge: RenderBadgeFunction = (
-  stateObj,
-  zoneStates,
-  formatEntityAttributeValue
-) => {
+): TemplateResult | typeof nothing => {
   if (stateObj.state === UNKNOWN) {
     return nothing;
   }
@@ -44,23 +38,11 @@ export const renderTileBadge: RenderBadgeFunction = (
   switch (domain) {
     case "person":
     case "device_tracker":
-      return renderPersonBadge(
-        stateObj,
-        zoneStates,
-        formatEntityAttributeValue
-      );
+      return renderPersonBadge(stateObj, zoneStates);
     case "climate":
-      return renderClimateBadge(
-        stateObj,
-        zoneStates,
-        formatEntityAttributeValue
-      );
+      return renderClimateBadge(stateObj, formatEntityAttributeValue);
     case "humidifier":
-      return renderHumidifierBadge(
-        stateObj,
-        zoneStates,
-        formatEntityAttributeValue
-      );
+      return renderHumidifierBadge(stateObj, formatEntityAttributeValue);
     default:
       return nothing;
   }

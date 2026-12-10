@@ -10,7 +10,6 @@ import "../../../../../components/ha-icon";
 import "../../../../../components/ha-svg-icon";
 import "../../../../../components/tile/ha-tile-badge";
 import { computeZoneTrackerState } from "../../../../../data/zone";
-import type { RenderBadgeFunction } from "./tile-badge";
 
 function getZone(
   entity: HassEntityState,
@@ -30,9 +29,9 @@ function getZone(
     .find((zone) => zone && state === computeZoneTrackerState(zone));
 }
 
-export const renderPersonBadge: RenderBadgeFunction = (
-  stateObj,
-  zoneStates
+export const renderPersonBadge = (
+  stateObj: HassEntityState,
+  zoneStates: HassEntityStates | undefined
 ) => {
   const zone = getZone(stateObj, zoneStates);
 
