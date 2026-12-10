@@ -1376,7 +1376,9 @@ class AddIntegrationDialog extends DialogHistoryMixin<
                                   </div>
                                   ${
                                     !this._integrationFilter
-                                      ? this._renderMarketplaceHint()
+                                      ? html`<ha-list-base>
+                                          ${this._renderMarketplaceHint()}
+                                        </ha-list-base>`
                                       : nothing
                                   }`
                               : nothing
@@ -1645,6 +1647,7 @@ class AddIntegrationDialog extends DialogHistoryMixin<
               id: "marketplace-hint",
               domain: "",
               name: "",
+              interactive: true,
               is_marketplace_hint: true,
             },
           ]
@@ -1656,23 +1659,20 @@ class AddIntegrationDialog extends DialogHistoryMixin<
   );
 
   private _renderMarketplaceHint() {
-    return html`<div
-      style="box-sizing: border-box; padding: var(--ha-space-2) var(--ha-space-4) var(--ha-space-4)"
+    if (!isComponentLoaded(this._hassConfig, "marketplace")) {
+      return nothing;
+    }
+    return html`<ha-list-item-button
+      wrap-headline
+      style="margin: var(--ha-space-2) var(--ha-space-4) var(--ha-space-4); border: 1px solid var(--ha-color-border-neutral-quiet); border-radius: var(--ha-border-radius-lg)"
+      @click=${this._openMarketplace}
     >
-      <ha-list-base
-        style="border: 1px solid var(--ha-color-border-neutral-quiet); border-radius: var(--ha-border-radius-lg); overflow: hidden"
-      >
-        <ha-list-item-button @click=${this._openMarketplace}>
-          <ha-svg-icon slot="start" .path=${mdiStorefrontOutline}></ha-svg-icon>
-          <span slot="headline">
-            ${this._i18n.localize(
-              "ui.panel.config.integrations.search_marketplace"
-            )}
-          </span>
-          <ha-icon-next slot="end"></ha-icon-next>
-        </ha-list-item-button>
-      </ha-list-base>
-    </div>`;
+      <ha-svg-icon slot="start" .path=${mdiStorefrontOutline}></ha-svg-icon>
+      <span slot="headline">
+        ${this._i18n.localize("ui.panel.config.integrations.search_marketplace")}
+      </span>
+      <ha-icon-next slot="end"></ha-icon-next>
+    </ha-list-item-button>`;
   }
 
   private _openMarketplace = async () => {
