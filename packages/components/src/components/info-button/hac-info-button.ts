@@ -3,6 +3,9 @@ import { css, html, LitElement, type PropertyValues } from "lit";
 import { property, query } from "lit/decorators.js";
 import { infoOutlinePath } from "../../icons/info-outline";
 import type { HacPopover } from "../popover/hac-popover";
+// lit-analyzer's no-missing-import needs a value import. It doesn't register
+// the element: global.ts and scoped.ts do.
+import "../popover/hac-popover";
 
 /** Tag name of the element. */
 export const TAG_NAME = "hac-info-button";
