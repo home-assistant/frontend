@@ -82,6 +82,34 @@ export const mockEntityRegistry = (
     }
   );
   hass.mockWS(
+    "config/entity_registry/subscribe_entries",
+    (
+      msg: { entity_ids: string[] },
+      currentHass: MockHomeAssistant,
+      onChange?: (event: Record<string, ExtEntityRegistryEntry | null>) => void
+    ) => {
+      const entityIds = new Set(msg.entity_ids);
+      const send = (ids: Iterable<string>) =>
+        onChange!(
+          Object.fromEntries(
+            [...ids].map((entityId) => {
+              const entry = entries.find((e) => e.entity_id === entityId);
+              return [entityId, entry ? extEntry(entry) : null];
+            })
+          )
+        );
+      send(entityIds);
+      // The demo never renames, so an update only names the entity ID
+      return currentHass.connection.subscribeEvents<{
+        data: { entity_id: string };
+      }>((event) => {
+        if (entityIds.has(event.data.entity_id)) {
+          send([event.data.entity_id]);
+        }
+      }, "entity_registry_updated");
+    }
+  );
+  hass.mockWS(
     "config/entity_registry/update",
     (
       msg: Pick<
