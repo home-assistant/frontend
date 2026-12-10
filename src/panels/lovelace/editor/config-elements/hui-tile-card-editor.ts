@@ -12,10 +12,10 @@ import {
 } from "superstruct";
 import { computeDomain } from "../../../../common/entity/compute_domain";
 import {
-  getDefaultStateContentItems,
-  removeEmptyEntityContentItems,
+  getDefaultStateContentParts,
+  removeEmptyEntityContentParts,
   type EntityContent,
-  type EntityContentItem,
+  type EntityContentPart,
 } from "../../../../common/entity/entity_content";
 import {
   entityContentHasDate,
@@ -64,17 +64,17 @@ const cardConfigStruct = assign(
   })
 );
 
-const getLineItems = (
+const getLineParts = (
   content: EntityContent | undefined,
-  defaultItems: EntityContentItem[]
-): EntityContentItem[] => {
+  defaultParts: EntityContentPart[]
+): EntityContentPart[] => {
   if (content === undefined) {
-    return defaultItems;
+    return defaultParts;
   }
   if (!Array.isArray(content)) {
     return [];
   }
-  return removeEmptyEntityContentItems(content);
+  return removeEmptyEntityContentParts(content);
 };
 
 interface TileCardFormData extends TileCardConfig {
@@ -140,19 +140,19 @@ export class TileCardEditor implements LovelaceConfigEditor<
     const entityId = data.entity;
     const stateObj = entityId ? hass.states[entityId] : undefined;
 
-    const defaultStateItems = entityId
-      ? getDefaultStateContentItems(computeDomain(entityId))
+    const defaultStateParts = entityId
+      ? getDefaultStateContentParts(computeDomain(entityId))
       : [];
     const lines = [
-      getLineItems(data.primary, []),
-      getLineItems(data.secondary, defaultStateItems),
+      getLineParts(data.primary, []),
+      getLineParts(data.secondary, defaultStateParts),
     ];
 
-    const hasTimestamp = lines.some((items) =>
-      entityContentHasTimestamp(entityId, stateObj, items)
+    const hasTimestamp = lines.some((parts) =>
+      entityContentHasTimestamp(entityId, stateObj, parts)
     );
-    const hasDate = lines.some((items) =>
-      entityContentHasDate(stateObj, items)
+    const hasDate = lines.some((parts) =>
+      entityContentHasDate(stateObj, parts)
     );
 
     const timeFormatVisible = hasTimestamp || hasDate;
