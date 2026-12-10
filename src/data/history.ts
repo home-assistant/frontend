@@ -776,7 +776,8 @@ export const expectedHistoryCharts = (
 
   let timelineRows = 0;
 
-  entityIds.forEach((entityId) => {
+  // computeHistory draws each entity once, however often it's listed
+  new Set(entityIds).forEach((entityId) => {
     const domain = computeDomain(entityId);
 
     const stateObj: HassEntityState | undefined = states[entityId];
