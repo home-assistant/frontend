@@ -55,7 +55,7 @@ type StateAttributes = HassEntityState["attributes"];
 
 export type ToolsStateSidebarView = "details" | "set-state";
 
-interface SetStateForm {
+export interface SetStateForm {
   entityId: string;
   state: string;
   attributes: StateAttributes;
@@ -70,6 +70,7 @@ interface SetStateForm {
  *
  * @fires tools-state-sidebar-close - The close button was pressed.
  * @fires tools-state-sidebar-view-changed - Details or Set state was picked.
+ * @fires tools-state-sidebar-dirty-changed - Set state has unsaved changes, or no longer does.
  */
 @customElement("tools-state-sidebar")
 export class ToolsStateSidebar extends PreventUnsavedMixin(
@@ -114,6 +115,19 @@ export class ToolsStateSidebar extends PreventUnsavedMixin(
 
   @query("ha-yaml-editor") private _yamlEditor?: HaYamlEditor;
 
+  /**
+   * Unsaved Set state changes to carry over from another sidebar, so they
+   * survive the page changing layout. Only read when this sidebar is created.
+   */
+  @property({ attribute: false }) public restore?: SetStateForm;
+
+  private _reportedDirty = false;
+
+  /** The unsaved Set state changes, if there are any. */
+  public unsavedForm(): SetStateForm | undefined {
+    return this.isDirtyState ? this._form() : undefined;
+  }
+
   /** Resolves false when the user keeps unsaved Set state changes. */
   public async confirmLeave(): Promise<boolean> {
     if (!this.isDirtyState) {
@@ -133,7 +147,26 @@ export class ToolsStateSidebar extends PreventUnsavedMixin(
     super.willUpdate(changedProps);
 
     if (changedProps.has("entityId")) {
+      const restore = this.hasUpdated ? undefined : this.restore;
+
       this._loadForm(this.entityId);
+
+      if (restore?.entityId === this.entityId) {
+        this._state = restore.state;
+        this._attributes = restore.attributes;
+        this._updateDirtyState(this._form());
+      }
+    }
+  }
+
+  protected updated(changedProps: PropertyValues<this>) {
+    super.updated(changedProps);
+
+    if (this.isDirtyState !== this._reportedDirty) {
+      this._reportedDirty = this.isDirtyState;
+      fireEvent(this, "tools-state-sidebar-dirty-changed", {
+        dirty: this._reportedDirty,
+      });
     }
   }
 
@@ -578,5 +611,6 @@ declare global {
   interface HASSDomEvents {
     "tools-state-sidebar-close": undefined;
     "tools-state-sidebar-view-changed": { view: ToolsStateSidebarView };
+    "tools-state-sidebar-dirty-changed": { dirty: boolean };
   }
 }
