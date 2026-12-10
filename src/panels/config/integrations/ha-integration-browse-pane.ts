@@ -30,7 +30,10 @@ import { internationalizationContext } from "../../../data/context";
 import type { IntegrationCategoryIcons } from "../../../data/icons";
 import { integrationCategoryIcon } from "../../../data/integration_category";
 import type { IntegrationCollection } from "../../../data/integration_collections";
-import { INTEGRATION_COLLECTIONS } from "../../../data/integration_collections";
+import {
+  INTEGRATION_COLLECTIONS,
+  integrationCollectionName,
+} from "../../../data/integration_collections";
 import type {
   BrowseBrand,
   BrowseBy,
@@ -175,9 +178,7 @@ export class HaIntegrationBrowsePane extends LitElement {
                 .path=${INTEGRATION_COLLECTIONS[collection].icon}
               ></ha-svg-icon>
               <span slot="headline">
-                ${this._i18n.localize(
-                  `ui.panel.config.integrations.${collection}`
-                )}
+                ${integrationCollectionName(collection, this._i18n.localize)}
               </span>
               ${this.narrow ? html`<ha-icon-next slot="end"></ha-icon-next>` : nothing}
             </ha-list-item-button>`
