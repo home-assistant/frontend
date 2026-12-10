@@ -26,6 +26,7 @@ import {
   hasFilterSelection,
   listFilterCount,
   listFilterValue,
+  matchesListFilter,
 } from "../data/data_table_filters";
 import type { RelatedResult } from "../data/search";
 import { findRelated } from "../data/search";
@@ -191,8 +192,29 @@ export class HaFilterEntities extends LitElement {
       return;
     }
 
-    for (const entityId of value?.ids ?? []) {
-      if (this.type) {
+    if (this.type) {
+      const ids = new Set(value?.ids);
+      // Patterns match the texts the list shows: the name and the entity ID
+      if (value?.patterns?.length) {
+        const patterns = { patterns: value.patterns };
+        for (const item of this._entities(
+          this._states,
+          this._formatters,
+          this.type,
+          this._i18n.locale.language
+        )) {
+          if (
+            matchesListFilter(
+              patterns,
+              [],
+              [item.label, ...(item.keywords ?? [])]
+            )
+          ) {
+            ids.add(item.value);
+          }
+        }
+      }
+      for (const entityId of ids) {
         relatedPromises.push(findRelated(this._api, "entity", entityId));
       }
     }
