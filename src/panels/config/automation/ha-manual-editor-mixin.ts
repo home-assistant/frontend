@@ -1,4 +1,4 @@
-import { provide } from "@lit/context";
+import { type ContextType, provide } from "@lit/context";
 import { mdiContentSave } from "@mdi/js";
 import {
   html,
@@ -10,6 +10,7 @@ import {
 import { property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { styleMap } from "lit/directives/style-map";
+import { internationalizationContext } from "../../../data/context";
 import { consume } from "../../../common/decorators/consume";
 import { storage } from "../../../common/decorators/storage";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
@@ -76,6 +77,10 @@ export const ManualEditorMixin = <TConfig>(
     @consume({ context: dirtyStateContext, subscribe: true })
     @state()
     private _dirtyState?: DirtyStateContext;
+
+    @state()
+    @consume({ context: internationalizationContext, subscribe: true })
+    protected _i18n!: ContextType<typeof internationalizationContext>;
 
     protected get dirty(): boolean {
       return this._dirtyState?.isDirty ?? false;
@@ -196,7 +201,7 @@ export const ManualEditorMixin = <TConfig>(
         return nothing;
       }
       return renderErrorsAlert(
-        this.hass.localize,
+        this._i18n.localize,
         this._shownErrors.filter(
           (error) => !errorOwner(this.rowRegistry, error)
         )
@@ -242,7 +247,7 @@ export const ManualEditorMixin = <TConfig>(
                 @click=${this.saveConfig}
               >
                 <ha-svg-icon slot="start" .path=${mdiContentSave}></ha-svg-icon>
-                ${this.hass.localize("ui.common.save")}
+                ${this._i18n.localize("ui.common.save")}
               </ha-button>
             </div>
           </div>
