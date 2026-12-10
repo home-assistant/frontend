@@ -612,14 +612,15 @@ export class TraceTree {
       if (result?.enabled === false) {
         return true;
       }
-      // A wait with on_complete/on_timeout actions is only finished once the
-      // branch it took is, which the caller checks like other blocks.
+      // A wait whose taken branch has actions is only finished once that
+      // branch is, which the caller checks like other blocks.
       if (
         result?.wait &&
         !(
           "wait_for_trigger" in action &&
-          (ensureArray(action.on_complete ?? []).length ||
-            ensureArray(action.on_timeout ?? []).length)
+          ensureArray(
+            (result.wait.trigger ? action.on_complete : action.on_timeout) ?? []
+          ).length
         )
       ) {
         return true;

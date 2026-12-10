@@ -386,6 +386,29 @@ describe("TraceTree branch completion", () => {
     }
   );
 
+  it.each([
+    [
+      "on_complete",
+      "on_timeout",
+      { completed: true, remaining: 5, trigger: {} },
+    ],
+    ["on_timeout", "on_complete", { completed: false, remaining: 0 }],
+  ] as const)(
+    "only defers a wait_for_trigger on its taken %s slot",
+    (taken, other, wait) => {
+      // A parallel sibling may still be running, so the wait must stand on
+      // its own: an empty taken slot finishes it even if the other has actions.
+      const finishedWith = (slot: string) =>
+        thenBranchOf(
+          [{ wait_for_trigger: [], [slot]: [{ delay: 1 }] } as Action],
+          [{ ...step, result: { wait } }],
+          { state: "running" }
+        ).finished;
+      expect(finishedWith(other)).toBe(true);
+      expect(finishedWith(taken)).toBe(false);
+    }
+  );
+
   it.each(["aborted", "cancelled", "error"] as const)(
     "does not complete the terminal branch when execution is %s",
     (scriptExecution) => {
