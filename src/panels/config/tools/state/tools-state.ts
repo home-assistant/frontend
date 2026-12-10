@@ -239,6 +239,11 @@ class HaPanelDevState extends LitElement {
 
   private _statesRefreshTimeout?: number;
 
+  // Whether the page shows a link's view, which isn't saved. Its URL keeps the
+  // sort then, so it never becomes bare and a refresh doesn't bring back the
+  // saved view instead.
+  private _linked = false;
+
   private _width = new ResizeController(this, {
     callback: (entries) => entries[0]?.contentRect.width,
   });
@@ -288,9 +293,11 @@ class HaPanelDevState extends LitElement {
   public connectedCallback(): void {
     super.connectedCallback();
 
-    // The page is cached, and entities may have been added since
+    // The page is cached, and entities may have been added since. Leaving
+    // cancelled any pending refresh of the shown states.
     if (this.hasUpdated) {
       this._fetchEntitySources();
+      this._refreshStates();
     }
   }
 
@@ -372,6 +379,7 @@ class HaPanelDevState extends LitElement {
           showFilters: this._storedShowFilters,
         };
 
+    this._linked = view !== undefined;
     this._applySearch.cancel();
     this._search = shown.search;
     this._searchInput = shown.search;
@@ -403,7 +411,9 @@ class HaPanelDevState extends LitElement {
         open: this._openEntityId,
         view: this._sidebarView,
         sort:
-          isDefaultSort(this._sort) && isDefaultSort(this._storedSort)
+          !this._linked &&
+          isDefaultSort(this._sort) &&
+          isDefaultSort(this._storedSort)
             ? undefined
             : this._sort,
         sidebar:
@@ -1117,7 +1127,8 @@ class HaPanelDevState extends LitElement {
           flex: 1;
           min-height: 0;
           --ha-split-panel-min: 25%;
-          --ha-split-panel-max: 85%;
+          /* The sidebar stays wide enough for its header's buttons */
+          --ha-split-panel-max: min(85%, 100% - 320px);
           --ha-split-panel-divider-hit-area: var(--ha-space-4);
         }
 
@@ -1227,6 +1238,8 @@ class HaPanelDevState extends LitElement {
         ha-snap-bottom-sheet tools-state-sidebar {
           box-sizing: border-box;
           padding-top: var(--ha-space-5);
+          /* The sheet reaches the bottom of the screen */
+          padding-bottom: var(--safe-area-inset-bottom, 0px);
         }
       `,
     ];
