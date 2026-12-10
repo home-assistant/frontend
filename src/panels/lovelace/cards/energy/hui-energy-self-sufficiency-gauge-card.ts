@@ -86,7 +86,9 @@ class HuiEnergySelfSufficiencyGaugeCard
       return html`<ha-card>
         ${renderEnergyGaugeLoading(
           this._i18n.locale,
-          this._i18n.localize("ui.panel.lovelace.cards.energy.loading")
+          this._i18n.localize(
+            "ui.panel.lovelace.cards.energy.self_sufficiency_gauge.self_sufficiency_quota"
+          )
         )}
       </ha-card>`;
     }

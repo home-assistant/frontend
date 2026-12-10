@@ -139,7 +139,9 @@ class HuiEnergyCarbonGaugeCard extends LitElement implements LovelaceCard {
       return html`<ha-card>
         ${renderEnergyGaugeLoading(
           this._i18n.locale,
-          this._i18n.localize("ui.panel.lovelace.cards.energy.loading")
+          this._i18n.localize(
+            "ui.panel.lovelace.cards.energy.carbon_consumed_gauge.low_carbon_energy_consumed"
+          )
         )}
       </ha-card>`;
     }

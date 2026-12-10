@@ -82,7 +82,9 @@ class HuiEnergySolarGaugeCard extends LitElement implements LovelaceCard {
       return html`<ha-card>
         ${renderEnergyGaugeLoading(
           this._i18n.locale,
-          this._i18n.localize("ui.panel.lovelace.cards.energy.loading")
+          this._i18n.localize(
+            "ui.panel.lovelace.cards.energy.solar_consumed_gauge.self_consumed_solar_energy"
+          )
         )}
       </ha-card>`;
     }

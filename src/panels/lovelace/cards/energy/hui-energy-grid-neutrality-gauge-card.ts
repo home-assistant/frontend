@@ -83,7 +83,11 @@ class HuiEnergyGridGaugeCard extends LitElement implements LovelaceCard {
       return html`<ha-card>
         ${renderEnergyGaugeLoading(
           this._i18n.locale,
-          this._i18n.localize("ui.panel.lovelace.cards.energy.loading")
+          // Which caption shows depends on the data, so the usual one holds
+          // its place
+          this._i18n.localize(
+            "ui.panel.lovelace.cards.energy.grid_neutrality_gauge.net_consumed_grid"
+          )
         )}
       </ha-card>`;
     }
