@@ -90,6 +90,8 @@ import {
   integrationCategoryIcon,
   integrationCategoryName,
 } from "../../../data/integration_category";
+import type { IntegrationCollection } from "../../../data/integration_collections";
+import { INTEGRATION_COLLECTIONS } from "../../../data/integration_collections";
 import { haStyleDialog } from "../../../resources/styles";
 import { loadVirtualizer } from "../../../resources/virtualizer";
 import { getWsErrorMessage } from "../../../util/ws-error";
@@ -203,6 +205,8 @@ class AddIntegrationDialog extends DialogHistoryMixin<
   @state() private _listScrolled = false;
 
   @state() private _brand?: string;
+
+  @state() private _collection?: IntegrationCollection;
 
   @state() private _flowsInProgress?: DataEntryFlowProgress[];
 
@@ -427,6 +431,7 @@ class AddIntegrationDialog extends DialogHistoryMixin<
       changedProps.has("_subcategory") ||
       changedProps.has("_browseBy") ||
       changedProps.has("_brand") ||
+      changedProps.has("_collection") ||
       changedProps.has("_showDiscoveredView") ||
       changedProps.has("_searchSection") ||
       changedProps.has("_connection")
@@ -570,7 +575,8 @@ class AddIntegrationDialog extends DialogHistoryMixin<
       subcategory?: string,
       byBrand = false,
       brand?: string,
-      connection?: Connection
+      connection?: Connection,
+      collection?: IntegrationCollection
     ): IntegrationListItem[] => {
       const { integrations, helpers } = this._getListItems(
         allIntegrations,
@@ -587,6 +593,26 @@ class AddIntegrationDialog extends DialogHistoryMixin<
         );
       const ofCategory = (item: IntegrationListItem) =>
         inCategory(item.categories, category, subcategory);
+
+      if (collection) {
+        const { domains } = INTEGRATION_COLLECTIONS[collection];
+        return integrations
+          .flatMap((item) =>
+            domains.includes(item.domain)
+              ? [item]
+              : this._brandRows(item).filter(
+                  (row) =>
+                    !row.is_header &&
+                    !row.is_add &&
+                    domains.includes(row.domain)
+                )
+          )
+          .filter(
+            (row, index, rows) =>
+              rows.findIndex((other) => other.domain === row.domain) === index
+          )
+          .sort(byName);
+      }
 
       if (byBrand) {
         return [...integrations]
@@ -806,7 +832,8 @@ class AddIntegrationDialog extends DialogHistoryMixin<
       this._subcategory,
       this._byBrand(),
       this._brand,
-      this._connection
+      this._connection,
+      this._collection
     );
   }
 
@@ -1077,6 +1104,11 @@ class AddIntegrationDialog extends DialogHistoryMixin<
     if (this._showDiscoveredView) {
       return this._i18n.localize("ui.panel.config.integrations.discovered");
     }
+    if (this._collection) {
+      return this._i18n.localize(
+        `ui.panel.config.integrations.${this._collection}`
+      );
+    }
     if (this._brand) {
       return (
         this._integrations?.[this._brand]?.name ||
@@ -1267,7 +1299,9 @@ class AddIntegrationDialog extends DialogHistoryMixin<
     const rows = integrations;
     // A phone has it in the dialog's title
     const listTitle =
-      !this._narrow && !this._filter && (this._category || this._brand)
+      !this._narrow &&
+      !this._filter &&
+      (this._category || this._brand || this._collection)
         ? this._browsingTitle()
         : undefined;
     const sections = this._filter && browse;
@@ -1504,6 +1538,7 @@ class AddIntegrationDialog extends DialogHistoryMixin<
     this._filter = "";
     this._searchSection = undefined;
     this._showDiscoveredView = !!view.discovered;
+    this._collection = view.collection;
     this._brand = view.brand;
     this._category = view.category;
     this._subcategory = view.subcategory;
@@ -1622,6 +1657,7 @@ class AddIntegrationDialog extends DialogHistoryMixin<
       .categoryIcons=${this._categoryIcons}
       .discoveredCount=${this._flowsInProgress?.length || 0}
       .protocols=${this._getProtocols(this._hassConfig.components)}
+      .collection=${this._collection}
       .brand=${this._brand}
       .category=${this._category}
       .subcategory=${this._subcategory}
@@ -1658,6 +1694,7 @@ class AddIntegrationDialog extends DialogHistoryMixin<
     this._category = undefined;
     this._subcategory = undefined;
     this._brand = undefined;
+    this._collection = undefined;
   }
 
   private _categoryPicked(
@@ -1761,6 +1798,7 @@ class AddIntegrationDialog extends DialogHistoryMixin<
       !integrationFilter &&
       !this._narrow &&
       !this._category &&
+      !this._collection &&
       this._flowsInProgress.length > 0;
 
     // Load translations for discovered flow handlers
