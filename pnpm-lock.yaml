@@ -701,6 +701,9 @@ importers:
       prettier:
         specifier: 3.10.2
         version: 3.10.2
+      prettier-plugin-sort-json:
+        specifier: 4.3.0
+        version: 4.3.0(prettier@3.10.2)
       rspack-manifest-plugin:
         specifier: 5.2.2
         version: 5.2.2(@rspack/core@2.3.6(@swc/helpers@0.5.24))
@@ -7796,6 +7799,12 @@ packages:
   presentable-error@0.0.1:
     resolution: {integrity: sha512-E6rsNU1QNJgB3sjj7OANinGncFKuK+164sLXw1/CqBjj/EkXSoSdHCtWQGBNlREIGLnL7IEUEGa08YFVUbrhVg==}
     engines: {node: '>=16'}
+
+  prettier-plugin-sort-json@4.3.0:
+    resolution: {integrity: sha512-pH0+aCOHLvu6ketEQb/Kjdcu4TrwmgHSDCCZMdlm/lrZzXnW5ieyuaT9Hn1RtITgAmpyX6bJIG4fiyQiw3Hpbw==}
+    engines: {node: '>=18.0.0'}
+    peerDependencies:
+      prettier: ^3.0.0
 
   prettier@3.10.2:
     resolution: {integrity: sha512-VQGIFOC0JNYLvfT57+Tre9wvgpc1Njx0JcnTDwRD6IFQGPTfPMghvi2A7gSwa/I0emKTK4KpBIN4mWYHyCDNDQ==}
@@ -16872,6 +16881,10 @@ snapshots:
   prelude-ls@1.2.1: {}
 
   presentable-error@0.0.1: {}
+
+  prettier-plugin-sort-json@4.3.0(prettier@3.10.2):
+    dependencies:
+      prettier: 3.10.2
 
   prettier@3.10.2: {}
 
