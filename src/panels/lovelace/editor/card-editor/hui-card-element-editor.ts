@@ -165,7 +165,6 @@ export class HuiCardElementEditor extends HuiTypedElementEditor<LovelaceCardConf
   private _renderVisibility() {
     return html`
       <hui-card-visibility-editor
-        .hass=${this.hass}
         .config=${this.value}
         .entityId=${this.value ? getConfigEntityId(this.value) : undefined}
         @value-changed=${this._configChanged}

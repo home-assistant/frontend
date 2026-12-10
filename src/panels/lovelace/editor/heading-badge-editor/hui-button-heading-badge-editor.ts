@@ -151,7 +151,6 @@ export class HuiButtonHeadingBadgeEditor
             )}
           </p>
           <ha-card-conditions-editor
-            .hass=${this.hass}
             .conditions=${conditions}
             @value-changed=${this._conditionChanged}
           >

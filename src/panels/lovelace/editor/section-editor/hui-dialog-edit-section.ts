@@ -252,7 +252,6 @@ export class HuiDialogEditSection
         case "tab-visibility":
           content = html`
             <hui-section-visibility-editor
-              .hass=${this.hass}
               .config=${this._config}
               @value-changed=${this._configChanged}
             >

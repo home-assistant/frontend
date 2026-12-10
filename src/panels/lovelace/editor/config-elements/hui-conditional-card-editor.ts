@@ -158,7 +158,6 @@ export class HuiConditionalCardEditor
                 .conditions=${this._config.conditions ?? []}
               ></ha-visibility-status>
               <ha-card-conditions-editor
-                .hass=${this.hass}
                 .conditions=${this._config.conditions}
                 @value-changed=${this._conditionChanged}
               >
