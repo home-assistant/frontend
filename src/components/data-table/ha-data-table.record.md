@@ -94,6 +94,7 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 - `accessibility.5` After a mouse click on a heading, focus moves to the scroller. A keyboard click keeps focus on the sort button.
 - `accessibility.6` The sticky copy of a group header hides its button and name from assistive technology, and its button is inert.
 - `accessibility.7` Focused rows stay clear of the sticky group header.
+- `accessibility.8` A page can return focus to a clickable row with `focusRow`, without scrolling. When the row isn't rendered, focus goes to the scroller.
 
 **Integration**
 
