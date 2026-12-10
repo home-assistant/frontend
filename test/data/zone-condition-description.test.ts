@@ -11,7 +11,7 @@ import {
   TimeZone,
 } from "../../src/data/translation";
 import en from "../../src/translations/en.json";
-import type { HomeAssistant } from "../../src/types";
+import type { HomeAssistant, HomeAssistantFormatters } from "../../src/types";
 
 type TranslationNode = string | { [key: string]: TranslationNode };
 
@@ -51,9 +51,12 @@ const hass = {
     "zone.home": entity("zone.home", "Home"),
     "zone.work": entity("zone.work", "Work"),
   },
+} as unknown as HomeAssistant;
+
+const formatters = {
   formatEntityName: (stateObj: HassEntityState) =>
     stateObj.attributes.friendly_name,
-} as unknown as HomeAssistant;
+} as unknown as HomeAssistantFormatters;
 
 describe("describing zone conditions", () => {
   // Home Assistant only passes the condition when every entity is in a zone
@@ -68,8 +71,13 @@ describe("describing zone conditions", () => {
           entity_id: ["person.anne", "person.bob"],
           zone,
         } as Condition,
-        hass,
-        []
+        [],
+        hass.localize,
+        hass.locale,
+        hass.config,
+        hass.states,
+        hass.entities,
+        formatters
       )
     ).toBe(expected);
   });
