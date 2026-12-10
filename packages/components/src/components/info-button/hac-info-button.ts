@@ -2,8 +2,7 @@ import type { Placement } from "@floating-ui/dom";
 import { css, html, LitElement, type PropertyValues } from "lit";
 import { property, query } from "lit/decorators.js";
 import { infoOutlinePath } from "../../icons/info-outline";
-// The class only, for types: global.ts and scoped.ts register the element
-import "../popover/hac-popover";
+import type { HacPopover } from "../popover/hac-popover";
 
 /** Tag name of the element. */
 export const TAG_NAME = "hac-info-button";
@@ -69,8 +68,7 @@ export class HacInfoButton extends LitElement {
 
   @query("button", true) private _button?: HTMLButtonElement;
 
-  @query("hac-popover", true)
-  private _popover?: HTMLElementTagNameMap["hac-popover"];
+  @query("hac-popover", true) private _popover?: HacPopover;
 
   /** Name used without `label`. Subclasses can translate it. */
   protected defaultLabel(): string {
