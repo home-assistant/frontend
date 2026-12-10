@@ -27,7 +27,10 @@ import { fetchCloudStatus } from "../../data/cloud";
 import { updateDeviceRegistryEntry } from "../../data/device/device_registry";
 import type { InputSelectEntity } from "../../data/input_select";
 import { setSelectOption } from "../../data/select";
-import { showEntityConfigFlowOrMoreInfo } from "../config-flow/entity-config-flow";
+import {
+  fetchEntityConfigFlow,
+  showEntityConfigFlow,
+} from "../config-flow/entity-config-flow";
 import { showVoiceAssistantPipelineDetailDialog } from "../../panels/config/voice-assistants/show-dialog-voice-assistant-pipeline-detail";
 import type { HomeAssistant } from "../../types";
 import { getTranslation } from "../../util/common-translation";
@@ -340,7 +343,14 @@ export class HaVoiceAssistantSetupStepSuccess extends LitElement {
 
     if (isConversationEntityPipeline(pipeline)) {
       // The integration of the entity holds its settings
-      showEntityConfigFlowOrMoreInfo(this, this.hass, pipeline.id);
+      const configFlow = await fetchEntityConfigFlow(
+        this.hass,
+        this.hass.entities,
+        pipeline.id
+      );
+      if (configFlow) {
+        showEntityConfigFlow(this, this.hass, configFlow);
+      }
       return;
     }
 

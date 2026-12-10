@@ -1,4 +1,3 @@
-import { fireEvent } from "../../common/dom/fire_event";
 import type { ConfigEntry, SubEntry } from "../../data/config_entries";
 import { getConfigEntry, getSubEntries } from "../../data/config_entries";
 import { getExtendedEntityRegistryEntry } from "../../data/entity/entity_registry";
@@ -41,26 +40,6 @@ export const fetchEntityConfigFlow = async (
     }
   }
   return entry.supports_options ? { entry } : undefined;
-};
-
-// Open the settings of the integration that provides the entity. An entity
-// without such settings opens its more info dialog.
-export const showEntityConfigFlowOrMoreInfo = async (
-  element: HTMLElement,
-  hass: HomeAssistant,
-  entityId: string
-) => {
-  let configFlow: EntityConfigFlow | undefined;
-  try {
-    configFlow = await fetchEntityConfigFlow(hass, hass.entities, entityId);
-  } catch (_err) {
-    configFlow = undefined;
-  }
-  if (configFlow) {
-    showEntityConfigFlow(element, hass, configFlow);
-    return;
-  }
-  fireEvent(element, "hass-more-info", { entityId });
 };
 
 export const showEntityConfigFlow = async (

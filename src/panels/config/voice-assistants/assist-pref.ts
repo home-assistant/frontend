@@ -47,7 +47,10 @@ import {
   setExposeNewEntities,
 } from "../../../data/expose";
 import { domainToName } from "../../../data/integration";
-import { showEntityConfigFlowOrMoreInfo } from "../../../dialogs/config-flow/entity-config-flow";
+import {
+  fetchEntityConfigFlow,
+  showEntityConfigFlow,
+} from "../../../dialogs/config-flow/entity-config-flow";
 import {
   showAlertDialog,
   showConfirmationDialog,
@@ -395,13 +398,20 @@ export class AssistPref extends LitElement {
     this._pipelines = this._pipelines!.filter((res) => res !== pipeline);
   }
 
-  private _editPipeline(ev) {
+  private async _editPipeline(ev) {
     const id = ev.currentTarget.id as string;
 
     const pipeline = this._pipelines.find((res) => res.id === id);
     if (pipeline && isConversationEntityPipeline(pipeline)) {
       // The integration of the entity holds its settings
-      showEntityConfigFlowOrMoreInfo(this, this.hass, pipeline.id);
+      const configFlow = await fetchEntityConfigFlow(
+        this.hass,
+        this.hass.entities,
+        pipeline.id
+      );
+      if (configFlow) {
+        showEntityConfigFlow(this, this.hass, configFlow);
+      }
       return;
     }
     this._openDialog(pipeline);
