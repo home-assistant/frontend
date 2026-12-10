@@ -1414,7 +1414,15 @@ class AddIntegrationDialog extends DialogHistoryMixin<
                                 : nothing
                             }
                             <ha-list-virtualized
-                              .rows=${this._withEndRows(rows, !this._integrationFilter, !this._filter)}
+                              .rows=${this._withEndRows(
+                                rows,
+                                !this._integrationFilter &&
+                                  isComponentLoaded(
+                                    this._hassConfig,
+                                    "marketplace"
+                                  ),
+                                !this._filter
+                              )}
                               .rowRenderer=${this._renderRow}
                               style=${styleMap({
                                 display:
@@ -1664,7 +1672,7 @@ class AddIntegrationDialog extends DialogHistoryMixin<
     }
     return html`<ha-list-item-button
       wrap-headline
-      style="margin: var(--ha-space-2) var(--ha-space-4) var(--ha-space-4); border: 1px solid var(--ha-color-border-neutral-quiet); border-radius: var(--ha-border-radius-lg)"
+      style="margin: var(--ha-space-2) var(--ha-space-4) var(--ha-space-4); width: calc(100% - 2 * var(--ha-space-4)); box-sizing: border-box; border: 1px solid var(--ha-color-border-neutral-quiet); border-radius: var(--ha-border-radius-lg)"
       @click=${this._openMarketplace}
     >
       <ha-svg-icon slot="start" .path=${mdiStorefrontOutline}></ha-svg-icon>
