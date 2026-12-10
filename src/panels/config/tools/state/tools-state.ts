@@ -1219,6 +1219,14 @@ class HaPanelDevState extends LitElement {
 
         ha-snap-bottom-sheet {
           --ha-bottom-sheet-surface-background: var(--card-background-color);
+          /* The sidebar's header actions sit under the handle, so it can't
+             reach over them */
+          --ha-bottom-sheet-handle-padding: var(--ha-space-2);
+        }
+
+        ha-snap-bottom-sheet tools-state-sidebar {
+          box-sizing: border-box;
+          padding-top: var(--ha-space-5);
         }
       `,
     ];

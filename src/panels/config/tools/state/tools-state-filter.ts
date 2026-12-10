@@ -187,9 +187,11 @@ export const filterStates = (
     checks.push((stateObj) => {
       const device = entityDevice(stateObj.entity_id, registries);
 
+      // Picking a device also picks its child devices, as the related search
+      // in Core does
       return matchesListFilter(
         devices,
-        [device?.id],
+        [device?.id, device?.parent_device_id],
         [device ? computeDeviceName(device) : undefined]
       );
     });
