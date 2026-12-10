@@ -299,6 +299,22 @@ describe("describing durations given as text", () => {
       )
     ).toBe(`Delay for ${duration}`);
   });
+
+  it("describes a zero delay given as text as it is", () => {
+    expect(
+      describeAction(
+        { delay: "00:00:00" },
+        [],
+        hass.localize,
+        hass.locale,
+        hass.config,
+        hass.states,
+        hass.entities,
+        hass.services,
+        formatters
+      )
+    ).toBe("Delay for 00:00:00");
+  });
 });
 
 describe("describing durations given in seconds", () => {

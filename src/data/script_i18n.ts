@@ -180,8 +180,10 @@ const tryDescribeAction = <T extends ActionType>(
         : localize(
             `${actionTranslationBaseKey}.delay.description.duration_string`,
             {
+              // A zero delay such as "00:00:00" describes to nothing
               string:
                 describeDuration(locale, config.delay) ||
+                config.delay ||
                 localize(
                   `${actionTranslationBaseKey}.delay.description.duration_unknown`
                 ),
