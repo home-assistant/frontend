@@ -94,7 +94,7 @@ export class HuiImage extends LitElement {
   @state()
   @consume({ context: uiContext, subscribe: true })
   @transform<HomeAssistantUI, boolean>({
-    transformer: ({ themes }) => themes.darkMode,
+    transformer: ({ themes }) => themes?.darkMode,
   })
   private _darkMode?: boolean;
 
