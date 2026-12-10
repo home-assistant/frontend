@@ -328,7 +328,7 @@ export const hasStatesFilter = (filters: DataTableFiltersValues): boolean =>
 const normalize = (text: string) => stripDiacritics(text.toLowerCase());
 
 const attributeValueText = (value: StateAttributeValue): string =>
-  value instanceof Object ? JSON.stringify(value) : String(value ?? "");
+  value instanceof Object ? JSON.stringify(value) : String(value);
 
 /**
  * Everything the search box matches for an entity, as one lowercased string
