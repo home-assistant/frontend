@@ -413,8 +413,8 @@ importers:
         specifier: 1.4.0
         version: 1.4.0(marked@18.4.0)
       marked-gfm-heading-id:
-        specifier: 4.1.4
-        version: 4.1.4(marked@18.4.0)
+        specifier: 4.1.5
+        version: 4.1.5(marked@18.4.0)
       memoize-one:
         specifier: 7.0.0
         version: 7.0.0
@@ -7166,8 +7166,8 @@ packages:
     peerDependencies:
       marked: '>=7.0.0'
 
-  marked-gfm-heading-id@4.1.4:
-    resolution: {integrity: sha512-CspnvVfHSkb/znqdPS4jUR8HtCjq3M/DnrsJCrfLBLvdrgbemmoINKpeWKQYkBiXAoBGejw0cV7xzqrPdup3WA==}
+  marked-gfm-heading-id@4.1.5:
+    resolution: {integrity: sha512-Qv/k3kXnD/gayPsG0xXCke6vWPxs/rAKfqpu6HUE5/hJCD75TCRQJjcCLwXwR3YlFKT8WGi3l3zreIMLSDRV+Q==}
     peerDependencies:
       marked: '>=13 <19'
 
@@ -16149,7 +16149,7 @@ snapshots:
     dependencies:
       marked: 18.4.0
 
-  marked-gfm-heading-id@4.1.4(marked@18.4.0):
+  marked-gfm-heading-id@4.1.5(marked@18.4.0):
     dependencies:
       github-slugger: 2.0.0
       marked: 18.4.0
