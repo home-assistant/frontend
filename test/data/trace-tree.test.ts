@@ -398,14 +398,27 @@ describe("TraceTree branch completion", () => {
     (taken, other, wait) => {
       // A parallel sibling may still be running, so the wait must stand on
       // its own: an empty taken slot finishes it even if the other has actions.
-      const finishedWith = (slot: string) =>
+      const finishedWith = (slot: string, records: ActionTraceStep[] = []) =>
         thenBranchOf(
           [{ wait_for_trigger: [], [slot]: [{ delay: 1 }] } as Action],
-          [{ ...step, result: { wait } }],
+          [{ ...step, result: { wait } }, ...records],
           { state: "running" }
         ).finished;
+      const slotDelay = (slotTimestamp: string): ActionTraceStep => ({
+        path: `${lastPath}/${taken}/0`,
+        timestamp: slotTimestamp,
+        result: { delay: 1, done: true },
+      });
       expect(finishedWith(other)).toBe(true);
       expect(finishedWith(taken)).toBe(false);
+      // The taken slot finishing finishes the wait, without waiting on the run.
+      expect(finishedWith(taken, [slotDelay("2026-09-17T00:00:01Z")])).toBe(
+        true
+      );
+      // A slot that finished in an earlier invocation says nothing about this one.
+      expect(finishedWith(taken, [slotDelay("2026-09-16T23:59:59Z")])).toBe(
+        false
+      );
     }
   );
 
