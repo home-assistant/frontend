@@ -148,18 +148,16 @@ export class HaFilterList extends LitElement {
           ? html`<ha-input-search
               appearance="outlined"
               .value=${this.search}
+              .hint=${
+                this.allowPatterns
+                  ? this._i18n.localize(
+                      "ui.components.subpage-data-table.pattern_helper"
+                    )
+                  : undefined
+              }
               @input=${this._handleSearchChange}
               @keydown=${this._handleSearchKeydown}
             ></ha-input-search>`
-          : nothing
-      }
-      ${
-        this.allowPatterns
-          ? html`<p class="helper">
-              ${this._i18n.localize(
-                "ui.components.subpage-data-table.pattern_helper"
-              )}
-            </p>`
           : nothing
       }
       ${
@@ -385,12 +383,6 @@ export class HaFilterList extends LitElement {
     ha-input-search {
       display: block;
       padding: var(--ha-space-1) var(--ha-space-2) 0;
-    }
-    .helper {
-      margin: 0;
-      padding: var(--ha-space-1) var(--ha-space-4) 0;
-      color: var(--secondary-text-color);
-      font-size: var(--ha-font-size-s);
     }
     ha-list-selectable-virtualized {
       flex: 1;
