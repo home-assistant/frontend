@@ -642,6 +642,7 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
         audioEnded &&
         runEnded &&
         hassMessageProcesser.continueConversation &&
+        this.isConnected &&
         !this._audioRecorder?.active
       ) {
         this._startListening();
