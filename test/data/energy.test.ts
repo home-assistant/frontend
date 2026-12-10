@@ -13,6 +13,7 @@ import {
 } from "../../src/data/translation";
 import {
   calculateGridNetCost,
+  backfillPowerStatsFromHourly,
   computeConsumptionSingle,
   computeEnergyLabel,
   computeEnergyDeviceLabels,
@@ -44,7 +45,7 @@ import type {
 import type { DeviceRegistryEntry } from "../../src/data/device/device_registry";
 import type { EntityRegistryDisplayEntry } from "../../src/data/entity/entity_registry";
 import { StatisticMeanType } from "../../src/data/recorder";
-import type { StatisticsMetaData } from "../../src/data/recorder";
+import type { Statistics, StatisticsMetaData } from "../../src/data/recorder";
 import { createMockEntityState, createMockHass } from "../fixtures/hass";
 
 const checkConsumptionResult = (
@@ -3279,5 +3280,102 @@ describe("calculateGridNetCost", () => {
         "sensor.import_cost": series(null),
       })
     );
+  });
+});
+
+describe("backfillPowerStatsFromHourly", () => {
+  const hourMs = 60 * 60 * 1000;
+  const fiveMinMs = 5 * 60 * 1000;
+  const baseStart = new Date("2026-06-20T00:00:00Z").getTime();
+
+  const fiveMinRange = (fromHour: number, hours: number, mean: number) =>
+    Array.from({ length: hours * 12 }, (_, idx) => {
+      const start = baseStart + fromHour * hourMs + idx * fiveMinMs;
+      return { start, end: start + fiveMinMs, mean };
+    });
+
+  const hourRange = (fromHour: number, hours: number, mean: number) =>
+    Array.from({ length: hours }, (_, idx) => {
+      const start = baseStart + (fromHour + idx) * hourMs;
+      return { start, end: start + hourMs, mean };
+    });
+
+  it("expands pre-gap and all-hourly power fallback into 5-minute buckets when another sensor has 5-minute data", () => {
+    const powerStats: Statistics = {
+      "sensor.grid_power": fiveMinRange(0, 3, 1.5),
+      "sensor.battery_power": fiveMinRange(2, 1, -0.5),
+      "sensor.solar_power": [],
+    };
+    const powerStatsHour = {
+      "sensor.grid_power": hourRange(0, 3, 1.5),
+      "sensor.battery_power": hourRange(0, 3, 2),
+      "sensor.solar_power": hourRange(0, 3, 3),
+    };
+
+    backfillPowerStatsFromHourly(
+      ["sensor.grid_power", "sensor.battery_power", "sensor.solar_power"],
+      powerStats,
+      powerStatsHour
+    );
+
+    // Battery back-fills hours 0..2 at 5-minute resolution before its 5-minute data starts
+    assert.lengthOf(powerStats["sensor.battery_power"], 36);
+    assert.equal(powerStats["sensor.battery_power"][0].start, baseStart);
+    assert.equal(
+      powerStats["sensor.battery_power"][0].end,
+      baseStart + fiveMinMs
+    );
+    assert.equal(powerStats["sensor.battery_power"][0].mean, 2);
+    assert.equal(
+      powerStats["sensor.battery_power"][23].end,
+      baseStart + 2 * hourMs
+    );
+    assert.equal(powerStats["sensor.battery_power"][24].mean, -0.5);
+
+    // Solar has no 5-minute data but aligns with the 5-minute grid timestamps
+    assert.lengthOf(powerStats["sensor.solar_power"], 36);
+    assert.deepEqual(
+      powerStats["sensor.solar_power"].map((p) => p.start),
+      powerStats["sensor.grid_power"].map((p) => p.start)
+    );
+  });
+
+  it("fills partial hours right up to a mid-hour first 5-minute bucket", () => {
+    const firstFiveMinStart = baseStart + 15 * fiveMinMs; // 01:15
+    const powerStats = {
+      "sensor.battery_power": [
+        {
+          start: firstFiveMinStart,
+          end: firstFiveMinStart + fiveMinMs,
+          mean: 1,
+        },
+      ],
+    };
+
+    backfillPowerStatsFromHourly(["sensor.battery_power"], powerStats, {
+      "sensor.battery_power": hourRange(0, 2, 4),
+    });
+
+    // 12 buckets for 00:00..01:00 + 3 buckets for 01:00..01:15 + 1 existing bucket
+    assert.lengthOf(powerStats["sensor.battery_power"], 16);
+    assert.equal(powerStats["sensor.battery_power"][14].end, firstFiveMinStart);
+  });
+
+  it("keeps hourly resolution when no power sensor has 5-minute data", () => {
+    const hourlyGrid = hourRange(0, 2, 1.2);
+    const hourlyBattery = hourRange(0, 2, 0.8);
+    const powerStats: Record<string, typeof hourlyGrid> = {};
+
+    backfillPowerStatsFromHourly(
+      ["sensor.grid_power", "sensor.battery_power"],
+      powerStats,
+      {
+        "sensor.grid_power": hourlyGrid,
+        "sensor.battery_power": hourlyBattery,
+      }
+    );
+
+    assert.deepEqual(powerStats["sensor.grid_power"], hourlyGrid);
+    assert.deepEqual(powerStats["sensor.battery_power"], hourlyBattery);
   });
 });

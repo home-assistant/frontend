@@ -69,6 +69,7 @@ A `LitElement` that lists floors with their areas as a tree of checkbox options,
 - `behaviour.3` Selecting the last unselected area of a floor selects the floor instead.
 - `behaviour.4` Each change is reported with the whole new value. The tree doesn't keep the value itself: a checkbox only changes when the value it is given does.
 - `behaviour.5` Floors and areas update when the registries change.
+- `behaviour.6` `[open]` Given a filter, it only shows what matches, ignoring case. A floor whose name matches shows with all its areas; otherwise only its matching areas show, and a floor with none is hidden. The no area option shows when its label matches. A floor's checkbox still reflects all its areas, not only those shown.
 
 **Content** `[review]`
 

@@ -197,16 +197,28 @@ class HuiPictureGlanceCard extends LitElement implements LovelaceCard {
     if (this._config.image_entity) {
       const stateObj = this._stateObjs?.[this._config.image_entity] as
         ImageEntity | PersonEntity | undefined;
-      const domain: string = computeDomain(this._config.image_entity);
-      switch (domain) {
-        case "image":
-          image = computeImageUrl(stateObj as ImageEntity);
-          break;
-        case "person":
-          if ((stateObj as PersonEntity).attributes.entity_picture) {
-            image = (stateObj as PersonEntity).attributes.entity_picture;
-          }
-          break;
+      if (stateObj) {
+        const domain: string = computeDomain(this._config.image_entity);
+        switch (domain) {
+          case "image":
+            image = computeImageUrl(stateObj as ImageEntity) ?? image;
+            break;
+          case "person":
+            if ((stateObj as PersonEntity).attributes?.entity_picture) {
+              image = (stateObj as PersonEntity).attributes.entity_picture;
+            }
+            break;
+        }
+      } else if (
+        !image &&
+        !this._config.camera_image &&
+        !this._config.state_image
+      ) {
+        return html`
+          <hui-warning>
+            ${createEntityNotFoundWarning(this._localize, this._hassConfig)}
+          </hui-warning>
+        `;
       }
     }
 

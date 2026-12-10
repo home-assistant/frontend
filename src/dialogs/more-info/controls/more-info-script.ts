@@ -214,9 +214,9 @@ class MoreInfoScript extends LitElement {
 
   private _canRun() {
     if (
-      !hasRequiredScriptFields(this.hass, this.stateObj!.entity_id) ||
+      !hasRequiredScriptFields(this.hass.services, this.stateObj!.entity_id) ||
       (requiredScriptFieldsFilled(
-        this.hass,
+        this.hass.services,
         this.stateObj!.entity_id,
         this._scriptData.data
       ) &&

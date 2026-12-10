@@ -631,7 +631,6 @@ export class HaEntityNamePicker extends LitElement {
 
     label {
       display: block;
-      font-weight: var(--ha-font-weight-medium);
     }
 
     .content {
@@ -668,9 +667,9 @@ export class HaEntityNamePicker extends LitElement {
         --mdc-text-field-idle-line-color,
         rgba(0, 0, 0, 0.42)
       );
-      transform:
-        height 180ms ease-in-out,
-        background-color 180ms ease-in-out;
+      transition:
+        height var(--wa-transition-normal) ease-in-out,
+        background-color var(--wa-transition-normal) ease-in-out;
     }
     :host([disabled]) .field:after {
       background-color: var(

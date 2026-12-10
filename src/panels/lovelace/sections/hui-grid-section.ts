@@ -5,8 +5,10 @@ import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { repeat } from "lit/directives/repeat";
 import { styleMap } from "lit/directives/style-map";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import type { ConfigPath } from "../../../common/util/config-path";
 import { fireEvent } from "../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-ripple";
 import "../../../components/ha-sortable";
 import type { HaSortableOptions } from "../../../components/ha-sortable";
@@ -14,7 +16,6 @@ import type { LovelaceSectionElement } from "../../../data/lovelace";
 import type { LovelaceCardConfig } from "../../../data/lovelace/config/card";
 import type { LovelaceSectionConfig } from "../../../data/lovelace/config/section";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
 import type { HuiCard } from "../cards/hui-card";
 import { computeCardGridSize } from "../common/compute-card-grid-size";
 import "../components/hui-card-edit-mode";
@@ -40,8 +41,6 @@ const IMPORT_MODE_CARD_SORTABLE_OPTIONS: HaSortableOptions = {
 
 @customElement("hui-grid-section")
 export class GridSection extends LitElement implements LovelaceSectionElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public lovelace?: Lovelace;
 
   @property({ attribute: false }) public path?: ConfigPath;
@@ -56,6 +55,8 @@ export class GridSection extends LitElement implements LovelaceSectionElement {
   @state() _config?: LovelaceSectionConfig;
 
   @state() _dragging = false;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   public setConfig(config: LovelaceSectionConfig): void {
     this._config = config;
@@ -153,10 +154,10 @@ export class GridSection extends LitElement implements LovelaceSectionElement {
                   <button
                     class="add"
                     @click=${this._addCard}
-                    aria-label=${this.hass.localize(
+                    aria-label=${this._localize(
                       "ui.panel.lovelace.editor.section.add_card"
                     )}
-                    .title=${this.hass.localize(
+                    .title=${this._localize(
                       "ui.panel.lovelace.editor.section.add_card"
                     )}
                   >

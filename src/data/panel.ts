@@ -37,21 +37,29 @@ export const getLegacyDefaultPanelUrlPath = (): string | null => {
   return defaultPanel ? JSON.parse(defaultPanel) : null;
 };
 
-export const getDefaultPanelUrlPath = (hass: HomeAssistant): string => {
+export const getDefaultPanelUrlPath = (
+  userData: HomeAssistant["userData"],
+  systemData: HomeAssistant["systemData"],
+  panels: Panels
+): string => {
   const defaultPanel =
-    hass.userData?.default_panel ||
-    hass.systemData?.default_panel ||
+    userData?.default_panel ||
+    systemData?.default_panel ||
     getLegacyDefaultPanelUrlPath() ||
     DEFAULT_PANEL;
   // If default panel is lovelace and no old overview exists, fall back to home
-  if (defaultPanel === LOVELACE_PANEL && !hasLegacyOverviewPanel(hass)) {
+  if (defaultPanel === LOVELACE_PANEL && !panels.lovelace?.config) {
     return DEFAULT_PANEL;
   }
   return defaultPanel;
 };
 
 export const getDefaultPanel = (hass: HomeAssistant): PanelInfo => {
-  const panel = getDefaultPanelUrlPath(hass);
+  const panel = getDefaultPanelUrlPath(
+    hass.userData,
+    hass.systemData,
+    hass.panels
+  );
 
   return (
     (panel ? hass.panels[panel] : undefined) ??

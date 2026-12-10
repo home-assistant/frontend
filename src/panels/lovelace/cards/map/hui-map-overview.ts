@@ -428,7 +428,8 @@ export class HuiMapOverview extends LitElement {
   ): Promise<HistoryStates | undefined | null> {
     try {
       return await fetchDateWS(
-        { states: this._states, callWS: this._api.callWS },
+        this._api.callWS,
+        this._states,
         new Date(since),
         new Date(),
         entityIds,

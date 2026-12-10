@@ -36,6 +36,7 @@ import {
   extractSearchParamsObject,
   removeSearchParam,
 } from "../../common/url/search-params";
+import { computeRTL } from "../../common/util/compute_rtl";
 import { shallowEqual } from "../../common/util/shallow-equal";
 import {
   DEFAULT_CHART_WIDTH,
@@ -630,7 +631,16 @@ class HaPanelHistory extends LitElement {
     }
 
     this._statisticsHistory = convertStatisticsToHistory(
-      this.hass!,
+      this.hass.states,
+      this.hass.entities,
+      this.hass.config,
+      this.hass.locale,
+      this.hass.localize,
+      this.hass.formatEntityName,
+      computeRTL(
+        this.hass.language,
+        this.hass.translationMetadata.translations
+      ),
       statistics,
       statisticIds,
       true,
@@ -672,16 +682,25 @@ class HaPanelHistory extends LitElement {
       lastApplied = Date.now();
       this._isLoading = false;
       this._stateHistory = computeHistory(
-        this.hass,
+        this.hass.states,
+        this.hass.entities,
+        this.hass.config,
+        this.hass.locale,
+        this.hass.localize,
+        this.hass.formatEntityName,
+        computeRTL(
+          this.hass.language,
+          this.hass.translationMetadata.translations
+        ),
         history,
         entityIds,
-        this.hass.localize,
         true
       );
     };
 
     this._subscribed = subscribeHistory(
-      this.hass,
+      this.hass.connection,
+      () => this.hass.states,
       (history) => {
         // A replaced subscription can still deliver until its unsubscribe is acknowledged
         if (generation !== this._historyGeneration) {
@@ -791,7 +810,7 @@ class HaPanelHistory extends LitElement {
     ): string[] => {
       const picked = new Set(ensureArray(targetPickerValue.entity_id));
       return resolveEntityIDs(
-        this.hass,
+        this.hass.states,
         targetPickerValue,
         entities,
         devices,

@@ -27,6 +27,8 @@ import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import { consume } from "../../../../common/decorators/consume";
 import { ensureArray } from "../../../../common/array/ensure-array";
 import { storage } from "../../../../common/decorators/storage";
@@ -67,7 +69,10 @@ import {
 import { describeTrigger } from "../../../../data/automation_i18n";
 import { portTrigger } from "../../../../data/automation_replace";
 import { validateConfig } from "../../../../data/config";
-import { fullEntitiesContext } from "../../../../data/context";
+import {
+  formattersContext,
+  fullEntitiesContext,
+} from "../../../../data/context";
 import type { EntityRegistryEntry } from "../../../../data/entity/entity_registry";
 import type { TargetSelector } from "../../../../data/selector";
 import type { TriggerDescriptions } from "../../../../data/trigger";
@@ -76,7 +81,7 @@ import {
   showAlertDialog,
   showPromptDialog,
 } from "../../../../dialogs/generic/show-dialog-box";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistant, HomeAssistantFormatters } from "../../../../types";
 import { documentationUrl } from "../../../../util/documentation-url";
 import { isMac } from "../../../../util/is_mac";
 import {
@@ -158,6 +163,8 @@ export default class HaAutomationTriggerRow extends LitElement {
 
   @property({ attribute: false }) public hass!: HomeAssistant;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
   @property({ attribute: false }) public trigger!: Trigger;
 
   @property({ type: Boolean }) public disabled = false;
@@ -216,6 +223,10 @@ export default class HaAutomationTriggerRow extends LitElement {
   @state()
   @consume({ context: fullEntitiesContext, subscribe: true })
   _entityReg: EntityRegistryEntry[] = [];
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: HomeAssistantFormatters;
 
   @state()
   @consume({ context: automationTriggerContext, subscribe: true })
@@ -289,7 +300,7 @@ export default class HaAutomationTriggerRow extends LitElement {
                   class="trigger-index-badge ${
                     this._triggers?.showIndices ? "" : "hidden"
                   }"
-                  aria-label=${this.hass.localize(
+                  aria-label=${this._localize(
                     "ui.panel.config.automation.editor.triggers.trigger_index_aria_label",
                     { number: triggerIndex + 1 }
                   )}
@@ -300,7 +311,7 @@ export default class HaAutomationTriggerRow extends LitElement {
                   this._triggers?.showIndices
                     ? html`<ha-tooltip for="trigger-index-badge-${triggerIndex}"
                         ><p>
-                          ${this.hass.localize(
+                          ${this._localize(
                             "ui.panel.config.automation.editor.triggers.trigger_index_tooltip"
                           )}
                         </p></ha-tooltip
@@ -325,7 +336,16 @@ export default class HaAutomationTriggerRow extends LitElement {
       </div>
       <h3 slot="header">
         ${capitalizeFirstLetter(
-          describeTrigger(this.trigger, this.hass, this._entityReg)
+          describeTrigger(
+            this.trigger,
+            this._entityReg,
+            this.hass.localize,
+            this.hass.locale,
+            this.hass.config,
+            this.hass.states,
+            this.hass.entities,
+            this._formatters
+          )
         )}
         ${
           type === "platform"
@@ -359,7 +379,7 @@ export default class HaAutomationTriggerRow extends LitElement {
                   tabindex="0"
                   id="note-icon"
                   .path=${mdiCommentTextOutline}
-                  .label=${this.hass.localize(
+                  .label=${this._localize(
                     "ui.panel.config.automation.editor.note.label"
                   )}
                   class="note-indicator"
@@ -382,9 +402,7 @@ export default class HaAutomationTriggerRow extends LitElement {
         class="event-chip"
         aria-live="polite"
       >
-        ${this.hass.localize(
-          "ui.panel.config.automation.editor.actions.disabled"
-        )}
+        ${this._localize("ui.panel.config.automation.editor.actions.disabled")}
       </ha-automation-row-event-chip>
 
       <ha-automation-row-event-chip
@@ -396,16 +414,16 @@ export default class HaAutomationTriggerRow extends LitElement {
         @click=${this._showTriggeredInfo}
         @keydown=${this._showTriggeredInfo}
       >
-        ${this.hass.localize(
+        ${this._localize(
           "ui.panel.config.automation.editor.triggers.triggered"
         )}
       </ha-automation-row-event-chip>
 
       ${renderRowErrorIcon(
-        this.hass.localize,
+        this._localize,
         this.pathController.errors,
         this.pathController.path,
-        this.hass.localize("ui.panel.config.automation.editor.errors.label")
+        this._localize("ui.panel.config.automation.editor.errors.label")
       )}
       <slot name="icons" slot="icons"></slot>
 
@@ -418,7 +436,7 @@ export default class HaAutomationTriggerRow extends LitElement {
       >
         <ha-icon-button
           slot="trigger"
-          .label=${this.hass.localize("ui.common.menu")}
+          .label=${this._localize("ui.common.menu")}
           .path=${mdiDotsVertical}
         ></ha-icon-button>
         ${
@@ -429,7 +447,7 @@ export default class HaAutomationTriggerRow extends LitElement {
                   .path=${mdiSwapHorizontal}
                 ></ha-svg-icon>
                 ${this._renderOverflowLabel(
-                  this.hass.localize(
+                  this._localize(
                     "ui.panel.config.automation.editor.triggers.replace"
                   )
                 )}
@@ -442,9 +460,7 @@ export default class HaAutomationTriggerRow extends LitElement {
         >
           <ha-svg-icon slot="icon" .path=${mdiRename}></ha-svg-icon>
           ${this._renderOverflowLabel(
-            this.hass.localize(
-              "ui.panel.config.automation.editor.triggers.rename"
-            )
+            this._localize("ui.panel.config.automation.editor.triggers.rename")
           )}
         </ha-dropdown-item>
         ${
@@ -455,7 +471,7 @@ export default class HaAutomationTriggerRow extends LitElement {
                     .path=${mdiCommentEditOutline}
                   ></ha-svg-icon>
                   ${this._renderOverflowLabel(
-                    this.hass.localize(
+                    this._localize(
                       `ui.panel.config.automation.editor.note.${(this.trigger as Exclude<Trigger, TriggerList>).note ? "edit" : "add"}`
                     )
                   )}
@@ -463,7 +479,7 @@ export default class HaAutomationTriggerRow extends LitElement {
                 <ha-dropdown-item value="edit_id" .disabled=${this.disabled}>
                   <ha-svg-icon slot="icon" .path=${mdiIdentifier}></ha-svg-icon>
                   ${this._renderOverflowLabel(
-                    this.hass.localize(
+                    this._localize(
                       "ui.panel.config.automation.editor.triggers.edit_id"
                     )
                   )}
@@ -479,7 +495,7 @@ export default class HaAutomationTriggerRow extends LitElement {
           ></ha-svg-icon>
 
           ${this._renderOverflowLabel(
-            this.hass.localize(
+            this._localize(
               "ui.panel.config.automation.editor.actions.duplicate"
             )
           )}
@@ -488,11 +504,9 @@ export default class HaAutomationTriggerRow extends LitElement {
         <ha-dropdown-item value="copy" .disabled=${this.disabled}>
           <ha-svg-icon slot="icon" .path=${mdiContentCopy}></ha-svg-icon>
           ${this._renderOverflowLabel(
-            this.hass.localize(
-              "ui.panel.config.automation.editor.triggers.copy"
-            ),
+            this._localize("ui.panel.config.automation.editor.triggers.copy"),
             html`<span class="shortcut">
-              <span>${renderCtrlOrCmd(this.hass.localize)}</span>
+              <span>${renderCtrlOrCmd(this._localize)}</span>
               <span>+</span>
               <span>C</span>
             </span>`
@@ -502,11 +516,9 @@ export default class HaAutomationTriggerRow extends LitElement {
         <ha-dropdown-item value="cut" .disabled=${this.disabled}>
           <ha-svg-icon slot="icon" .path=${mdiContentCut}></ha-svg-icon>
           ${this._renderOverflowLabel(
-            this.hass.localize(
-              "ui.panel.config.automation.editor.triggers.cut"
-            ),
+            this._localize("ui.panel.config.automation.editor.triggers.cut"),
             html`<span class="shortcut">
-              <span>${renderCtrlOrCmd(this.hass.localize)}</span>
+              <span>${renderCtrlOrCmd(this._localize)}</span>
               <span>+</span>
               <span>X</span>
             </span>`
@@ -522,11 +534,11 @@ export default class HaAutomationTriggerRow extends LitElement {
                     .path=${mdiContentPaste}
                   ></ha-svg-icon>
                   ${this._renderOverflowLabel(
-                    this.hass.localize(
+                    this._localize(
                       "ui.panel.config.automation.editor.actions.paste"
                     ),
                     html`<span class="shortcut">
-                      <span>${renderCtrlOrCmd(this.hass.localize)}</span>
+                      <span>${renderCtrlOrCmd(this._localize)}</span>
                       <span>+</span>
                       <span>V</span>
                     </span>`
@@ -542,16 +554,14 @@ export default class HaAutomationTriggerRow extends LitElement {
                   value="move_up"
                   .disabled=${this.disabled || !!this.first}
                 >
-                  ${this.hass.localize(
-                    "ui.panel.config.automation.editor.move_up"
-                  )}
+                  ${this._localize("ui.panel.config.automation.editor.move_up")}
                   <ha-svg-icon slot="icon" .path=${mdiArrowUp}></ha-svg-icon
                 ></ha-dropdown-item>
                 <ha-dropdown-item
                   value="move_down"
                   .disabled=${this.disabled || !!this.last}
                 >
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.automation.editor.move_down"
                   )}
                   <ha-svg-icon slot="icon" .path=${mdiArrowDown}></ha-svg-icon
@@ -566,12 +576,12 @@ export default class HaAutomationTriggerRow extends LitElement {
         >
           <ha-svg-icon slot="icon" .path=${mdiPlaylistEdit}></ha-svg-icon>
           ${this._renderOverflowLabel(
-            this.hass.localize(
+            this._localize(
               `ui.panel.config.automation.editor.edit_${!yamlMode ? "yaml" : "ui"}`
             ),
             this._selected
               ? html`<span class="shortcut">
-                  <span>${renderCtrlOrCmd(this.hass.localize)}</span>
+                  <span>${renderCtrlOrCmd(this._localize)}</span>
                   <span>+</span>
                   <span>Shift</span>
                   <span>+</span>
@@ -597,7 +607,7 @@ export default class HaAutomationTriggerRow extends LitElement {
           ></ha-svg-icon>
 
           ${this._renderOverflowLabel(
-            this.hass.localize(
+            this._localize(
               `ui.panel.config.automation.editor.actions.${"enabled" in this.trigger && this.trigger.enabled === false ? "enable" : "disable"}`
             )
           )}
@@ -613,14 +623,12 @@ export default class HaAutomationTriggerRow extends LitElement {
             .path=${mdiDelete}
           ></ha-svg-icon>
           ${this._renderOverflowLabel(
-            this.hass.localize(
-              "ui.panel.config.automation.editor.actions.delete"
-            ),
+            this._localize("ui.panel.config.automation.editor.actions.delete"),
             html`<span class="shortcut">
-              <span>${renderCtrlOrCmd(this.hass.localize)}</span>
+              <span>${renderCtrlOrCmd(this._localize)}</span>
               <span>+</span>
               <span
-                >${this.hass.localize(
+                >${this._localize(
                   "ui.panel.config.automation.editor.del"
                 )}</span
               >
@@ -633,7 +641,7 @@ export default class HaAutomationTriggerRow extends LitElement {
           ? html`${
                 this._warnings
                   ? html`<ha-automation-editor-warning
-                      .localize=${this.hass.localize}
+                      .localize=${this._localize}
                       .warnings=${this._warnings}
                     >
                     </ha-automation-editor-warning>`
@@ -740,7 +748,7 @@ export default class HaAutomationTriggerRow extends LitElement {
       !isTriggerList(this.trigger)
     ) {
       this._warnings = getUiSupportWarnings(
-        this.hass.localize,
+        this._localize,
         `ha-automation-trigger-${this.trigger.trigger}`,
         this.trigger
       );
@@ -825,7 +833,7 @@ export default class HaAutomationTriggerRow extends LitElement {
   }, 5000);
 
   private _handleUiModeNotAvailable(ev: CustomEvent) {
-    this._warnings = handleStructError(this.hass.localize, ev.detail).warnings;
+    this._warnings = handleStructError(this._localize, ev.detail).warnings;
     if (!this._yamlMode) {
       this._yamlMode = true;
     }
@@ -935,11 +943,14 @@ export default class HaAutomationTriggerRow extends LitElement {
           value: portTrigger(
             trigger,
             createTrigger(value, target),
-            this.hass,
+            this.hass.states,
+            this.hass.entities,
+            this.hass.devices,
+            this.hass.areas,
             this.triggerDescriptions
           ),
         });
-        showReplacedToast(this, this.hass.localize);
+        showReplacedToast(this, this._localize);
       },
     });
   };
@@ -952,10 +963,10 @@ export default class HaAutomationTriggerRow extends LitElement {
     }
 
     showEditorToast(this, {
-      message: this.hass.localize("ui.common.successfully_deleted"),
+      message: this._localize("ui.common.successfully_deleted"),
       duration: 4000,
       action: {
-        text: this.hass.localize("ui.common.undo"),
+        text: this._localize("ui.common.undo"),
         action: () => {
           fireEvent(window, "undo-change");
         },
@@ -995,7 +1006,7 @@ export default class HaAutomationTriggerRow extends LitElement {
     ev.stopPropagation();
 
     showAlertDialog(this, {
-      title: this.hass.localize(
+      title: this._localize(
         "ui.panel.config.automation.editor.triggers.triggering_event_detail"
       ),
       text: html`
@@ -1011,21 +1022,29 @@ export default class HaAutomationTriggerRow extends LitElement {
   private _renameTrigger = async (): Promise<void> => {
     if (isTriggerList(this.trigger)) return;
     const alias = await showPromptDialog(this, {
-      title: this.hass.localize(
+      title: this._localize(
         "ui.panel.config.automation.editor.triggers.change_alias"
       ),
-      inputLabel: this.hass.localize(
+      inputLabel: this._localize(
         "ui.panel.config.automation.editor.triggers.alias"
       ),
       inputType: "string",
       placeholder: capitalizeFirstLetter(
-        describeTrigger(this.trigger, this.hass, this._entityReg, {
-          ignoreAlias: true,
-        })
+        describeTrigger(
+          this.trigger,
+          this._entityReg,
+          this.hass.localize,
+          this.hass.locale,
+          this.hass.config,
+          this.hass.states,
+          this.hass.entities,
+          this._formatters,
+          { ignoreAlias: true }
+        )
       ),
       defaultValue: this.trigger.alias,
       inputWithClear: true,
-      confirmText: this.hass.localize("ui.common.submit"),
+      confirmText: this._localize("ui.common.submit"),
     });
 
     if (alias !== null) {
@@ -1051,11 +1070,11 @@ export default class HaAutomationTriggerRow extends LitElement {
     if (isTriggerList(this.trigger)) return;
     const trigger = this.trigger;
     const result = await showPromptDialog(this, {
-      title: this.hass.localize(
+      title: this._localize(
         "ui.panel.config.automation.editor.triggers.edit_id_title"
       ),
       textBelowInput: html`<ha-alert alert-type="info">
-        ${this.hass.localize(
+        ${this._localize(
           "ui.panel.config.automation.editor.triggers.edit_id_info",
           {
             link: html`<a
@@ -1065,23 +1084,23 @@ export default class HaAutomationTriggerRow extends LitElement {
               )}
               target="_blank"
               rel="noreferrer"
-              >${this.hass.localize(
+              >${this._localize(
                 "ui.panel.config.automation.editor.triggers.edit_id_learn_more"
               )}</a
             >`,
           }
         )}
       </ha-alert>`,
-      inputLabel: this.hass.localize(
+      inputLabel: this._localize(
         "ui.panel.config.automation.editor.triggers.id"
       ),
       inputType: "string",
-      placeholder: this.hass.localize(
+      placeholder: this._localize(
         "ui.panel.config.automation.editor.triggers.edit_id_placeholder"
       ),
       defaultValue: trigger.id,
       showCloseButton: true,
-      confirmText: this.hass.localize("ui.common.submit"),
+      confirmText: this._localize("ui.common.submit"),
     });
     if (result === null) {
       return;
@@ -1114,15 +1133,15 @@ export default class HaAutomationTriggerRow extends LitElement {
     if (isTriggerList(this.trigger)) return;
     const trigger = this.trigger;
     const note = await showPromptDialog(this, {
-      title: this.hass.localize(
+      title: this._localize(
         `ui.panel.config.automation.editor.note.${trigger.note ? "edit" : "add"}`
       ),
-      inputLabel: this.hass.localize(
+      inputLabel: this._localize(
         "ui.panel.config.automation.editor.note.label"
       ),
       inputType: "string",
       defaultValue: trigger.note,
-      confirmText: this.hass.localize("ui.common.submit"),
+      confirmText: this._localize("ui.common.submit"),
       multiline: true,
     });
     if (note !== null) {
@@ -1162,7 +1181,7 @@ export default class HaAutomationTriggerRow extends LitElement {
       this.openSidebar(); // refresh sidebar
     }
     showEditorToast(this, {
-      message: this.hass.localize(
+      message: this._localize(
         "ui.panel.config.automation.editor.triggers.copied_to_clipboard"
       ),
       duration: 2000,
@@ -1176,12 +1195,12 @@ export default class HaAutomationTriggerRow extends LitElement {
       fireEvent(this, "close-sidebar");
     }
     showEditorToast(this, {
-      message: this.hass.localize(
+      message: this._localize(
         "ui.panel.config.automation.editor.triggers.cut_to_clipboard"
       ),
       duration: 4000,
       action: {
-        text: this.hass.localize("ui.common.undo"),
+        text: this._localize("ui.common.undo"),
         action: () => {
           fireEvent(window, "undo-change");
         },

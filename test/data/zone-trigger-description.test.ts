@@ -11,7 +11,7 @@ import {
   TimeZone,
 } from "../../src/data/translation";
 import en from "../../src/translations/en.json";
-import type { HomeAssistant } from "../../src/types";
+import type { HomeAssistant, HomeAssistantFormatters } from "../../src/types";
 
 type TranslationNode = string | { [key: string]: TranslationNode };
 
@@ -51,12 +51,24 @@ const hass = {
       attributes: { friendly_name: "Home" },
     },
   },
-  formatEntityName: (stateObj: HassEntityState) =>
-    stateObj.attributes.friendly_name,
 } as unknown as HomeAssistant;
 
+const formatters = {
+  formatEntityName: (stateObj: HassEntityState) =>
+    stateObj.attributes.friendly_name,
+} as unknown as HomeAssistantFormatters;
+
 const describeRowTrigger = (trigger: Trigger) =>
-  describeTrigger(trigger, hass, []);
+  describeTrigger(
+    trigger,
+    [],
+    hass.localize,
+    hass.locale,
+    hass.config,
+    hass.states,
+    hass.entities,
+    formatters
+  );
 
 describe("describing zone and geo location triggers", () => {
   it("describes the configured event", () => {

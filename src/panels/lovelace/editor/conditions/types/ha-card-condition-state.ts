@@ -15,10 +15,7 @@ import "../../../../../components/ha-form/ha-form";
 import type { HaFormSchema } from "../../../../../components/ha-form/types";
 import { formattersContext, statesContext } from "../../../../../data/context";
 import { STATE_CONDITION_HIDDEN_ATTRIBUTES } from "../../../../../data/entity/entity_attributes";
-import type {
-  HomeAssistant,
-  HomeAssistantFormatters,
-} from "../../../../../types";
+import type { HomeAssistantFormatters } from "../../../../../types";
 import type { StateCondition } from "../../../common/validate-condition";
 import type { ConditionsEntityContext } from "../context";
 import { conditionsEntityContext } from "../context";
@@ -47,8 +44,6 @@ interface StateConditionData {
 // Base for the entity-filter (no-entity) state editor. Not registered itself;
 // dashboard editing uses the automation condition editor.
 export class HaCardConditionState extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public condition!: StateCondition;
 
   @property({ type: Boolean }) public disabled = false;
@@ -189,7 +184,6 @@ export class HaCardConditionState extends LitElement {
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
         .schema=${this._schema(
           this._localize,

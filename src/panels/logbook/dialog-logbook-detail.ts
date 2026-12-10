@@ -122,9 +122,13 @@ class DialogLogbookDetail
     const end = new Date(entry.when * 1000);
     const start = new Date(end.getTime() - 1);
     try {
-      const states = await fetchDateWS(this.hass, start, end, [
-        entry.entity_id,
-      ]);
+      const states = await fetchDateWS(
+        this.hass.callWS,
+        this.hass.states,
+        start,
+        end,
+        [entry.entity_id]
+      );
       return states[entry.entity_id]?.[0]?.s;
     } catch {
       // The row is still useful without an old state.

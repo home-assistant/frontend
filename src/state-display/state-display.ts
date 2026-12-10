@@ -10,6 +10,10 @@ import { consume } from "../common/decorators/consume";
 import type { EntityNameType } from "../common/entity/compute_entity_name_display";
 import { computeStateDomain } from "../common/entity/compute_state_domain";
 import {
+  hasDateState,
+  parseDateState,
+} from "../common/entity/parse_date_state";
+import {
   STRINGS_SEPARATOR_DOT,
   TIMESTAMP_STATE_DOMAINS,
 } from "../common/const";
@@ -19,10 +23,8 @@ import {
   internationalizationContext,
 } from "../data/context";
 import {
-  SENSOR_DEVICE_CLASS_DATE,
   SENSOR_TIMESTAMP_DEVICE_CLASSES,
   SENSOR_DEVICE_CLASS_UPTIME,
-  parseDateSensorState,
 } from "../data/sensor";
 import type { UpdateEntity } from "../data/update";
 import { computeUpdateStateDisplay } from "../data/update";
@@ -114,8 +116,8 @@ export const stateContentHasDate = (
   content?: StateContent
 ): boolean =>
   !!entityId &&
-  computeDomain(entityId) === "sensor" &&
-  stateObj?.attributes.device_class === SENSOR_DEVICE_CLASS_DATE &&
+  !!stateObj &&
+  hasDateState(stateObj) &&
   (!content || ensureArray(content).includes("state"));
 
 export const stateContentHasTimestamp = (
@@ -213,10 +215,7 @@ class StateDisplay extends LitElement {
       if (this.dashUnavailable && noValue) {
         return "—";
       }
-      const date =
-        domain === "sensor" && this.timeFormat
-          ? parseDateSensorState(stateObj)
-          : undefined;
+      const date = this.timeFormat ? parseDateState(stateObj) : undefined;
       if (
         (date ||
           SENSOR_TIMESTAMP_DEVICE_CLASSES.includes(

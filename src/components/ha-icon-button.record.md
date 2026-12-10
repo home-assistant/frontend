@@ -75,7 +75,7 @@ Built on `ha-button`, with the plain appearance and the neutral variant, and on 
 
 **Integration** `[review]`
 
-- `integration.2` Mismatch: the fallback for the inline padding is written `--ha-space-2` instead of `var(--ha-space-2)`, so it likely doesn't apply when the theme doesn't set the padding.
+- `integration.2` The inline padding falls back to the small theme spacing when it isn't set.
 
 ### Ruled out
 
@@ -98,7 +98,8 @@ Built on `ha-button`, with the plain appearance and the neutral variant, and on 
 
 ## 5. Decision log
 
-| Date          | Decision                                                         | Reason                                                                                        | By           |
-| ------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------ |
-| before record | The label is passed to `ha-button` as properties, not attributes | As attributes on the `ha-button` host, screen readers also announce the host as a named group | code comment |
-| before record | `aria-haspopup` and `aria-pressed` are set as properties         | So only the inner `<button>` gets the attribute                                               | code comment |
+| Date          | Decision                                                         | Reason                                                                                        | By             |
+| ------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | -------------- |
+| before record | The label is passed to `ha-button` as properties, not attributes | As attributes on the `ha-button` host, screen readers also announce the host as a named group | code comment   |
+| before record | `aria-haspopup` and `aria-pressed` are set as properties         | So only the inner `<button>` gets the attribute                                               | code comment   |
+| 2026-12-08    | Invalid CSS fixed                                                | Fallback wrapped in `var()`                                                                   | matthiasdebaat |

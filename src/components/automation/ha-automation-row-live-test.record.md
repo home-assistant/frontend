@@ -49,7 +49,6 @@ Built on `LitElement`. A status icon that sits on the corner of its positioned p
 **States** `[review]`
 
 - `state.1` State: `pass`, `fail`, `invalid`, `unknown` (default). Each state has its own icon and colour.
-- `state.2` Mismatch: the JSDoc calls it a status dot. The code renders an icon for each state.
 
 **Behaviour**
 
@@ -87,5 +86,6 @@ A `LitElement` that renders an `ha-svg-icon`. No custom properties of its own.
 
 ## 5. Decision log
 
-| Date | Decision | Reason | By  |
-| ---- | -------- | ------ | --- |
+| Date       | Decision                          | Reason                                         | By             |
+| ---------- | --------------------------------- | ---------------------------------------------- | -------------- |
+| 2026-12-05 | JSDoc corrected to match the code | Mismatch fixed in the JSDoc: `state.2` removed | matthiasdebaat |

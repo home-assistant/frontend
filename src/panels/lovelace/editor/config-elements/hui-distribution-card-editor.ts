@@ -167,7 +167,6 @@ export class HuiDistributionCardEditor
         @value-changed=${this._valueChanged}
       ></ha-form>
       <hui-entity-editor
-        .hass=${this.hass}
         can-edit
         .entities=${this._configEntities}
         .entityFilter=${entityFilter}

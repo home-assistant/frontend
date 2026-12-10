@@ -425,6 +425,12 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
       }
 
       @media (prefers-reduced-motion: reduce) {
+        ha-tile-icon[data-domain="alarm_control_panel"][data-state="pending"],
+        ha-tile-icon[data-domain="alarm_control_panel"][data-state="arming"],
+        ha-tile-icon[data-domain="alarm_control_panel"][data-state="triggered"],
+        ha-tile-icon[data-domain="lock"][data-state="jammed"] {
+          animation: none;
+        }
         ha-tile-icon.timer-finished {
           animation-duration: var(--ha-animation-duration-none);
         }

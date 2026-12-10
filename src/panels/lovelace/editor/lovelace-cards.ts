@@ -240,6 +240,18 @@ export const energyCards: Card[] = [
     showElement: false,
   },
   {
+    type: "heat-devices-graph",
+    showElement: false,
+  },
+  {
+    type: "heat-devices-detail-graph",
+    showElement: false,
+  },
+  {
+    type: "heat-sankey",
+    showElement: false,
+  },
+  {
     type: "energy-solar-consumed-gauge",
     showElement: false,
   },
