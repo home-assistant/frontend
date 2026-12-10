@@ -127,6 +127,9 @@ export class ToolsStateSidebar extends PreventUnsavedMixin(
 
   private _restoreYaml?: string;
 
+  // Counts form loads, so a save that ends after one leaves the new form alone
+  private _formLoads = 0;
+
   /** The unsaved Set state changes, if there are any. */
   public unsavedForm(): SetStateForm | undefined {
     if (!this.isDirtyState) {
@@ -199,9 +202,10 @@ export class ToolsStateSidebar extends PreventUnsavedMixin(
   protected async promptDiscardChanges(): Promise<boolean> {
     const discard = await this._confirmDiscard(false);
 
-    // The navigation removes the sidebar next, which would otherwise ask again
+    // The page stays cached after leaving, so the form goes back to the entity
+    // as it is. Being clean also keeps the navigation from asking again
     if (discard) {
-      this._discardDirtyStateChanges();
+      this._loadForm(this.entityId);
     }
 
     return discard;
@@ -472,6 +476,7 @@ export class ToolsStateSidebar extends PreventUnsavedMixin(
   private _loadForm(entityId: string) {
     const stateObj = entityId ? this._states?.[entityId] : undefined;
 
+    this._formLoads += 1;
     this._state = stateObj?.state ?? "";
     this._attributes = { ...stateObj?.attributes };
     this._validYaml = true;
@@ -516,17 +521,25 @@ export class ToolsStateSidebar extends PreventUnsavedMixin(
     this._saving = true;
 
     const submitted = this._form();
+    const formLoads = this._formLoads;
 
     try {
       await this._api.callApi("POST", `states/${submitted.entityId}`, {
         state: submitted.state,
         attributes: submitted.attributes,
       });
+      // The form was loaded again meanwhile, maybe for another entity
+      if (formLoads !== this._formLoads) {
+        return;
+      }
       // The form stays open so a state can be set again. What was sent is the
       // new baseline, so edits made meanwhile stay dirty.
       this._initDirtyTracking({ type: "deep" }, submitted);
       this._updateDirtyState(this._form());
     } catch (err: any) {
+      if (formLoads !== this._formLoads) {
+        return;
+      }
       this._error =
         err?.body?.message ||
         this._i18n.localize("ui.panel.config.tools.tabs.states.set_failed");
