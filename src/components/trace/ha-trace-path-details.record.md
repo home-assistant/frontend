@@ -73,7 +73,7 @@ Built on `LitElement`. Shows the details of the selected step of a trace, with t
 **Integration** `[review]`
 
 - `integration.1` Renders components from `src/panels/config/automation/` and `src/panels/logbook/`.
-- `integration.2` Takes the `hass` object.
+- `integration.2` Reads translations, config, states, entity registries, services, formatters, manifests and trigger and condition descriptions from context, so it only works inside the app's context providers.
 - `integration.3` Used by the automation and script trace pages.
 
 ### Ruled out

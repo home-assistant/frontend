@@ -15,11 +15,13 @@ import type { ConditionDescriptions } from "../../data/condition";
 import {
   conditionDescriptionsContext,
   configContext,
+  entitiesContext,
   formattersContext,
   fullEntitiesContext,
   internationalizationContext,
   manifestsContext,
   servicesContext,
+  statesContext,
   triggerDescriptionsContext,
 } from "../../data/context";
 import type { EntityRegistryEntry } from "../../data/entity/entity_registry";
@@ -47,11 +49,7 @@ import {
 } from "../../panels/config/automation/trigger/automation-trigger-id";
 import "../../panels/config/automation/trigger/ha-automation-trigger-references";
 import "../../panels/logbook/ha-logbook-renderer";
-import type {
-  HomeAssistant,
-  HomeAssistantConfig,
-  HomeAssistantFormatters,
-} from "../../types";
+import type { HomeAssistantConfig, HomeAssistantFormatters } from "../../types";
 import "../ha-alert";
 import "../ha-code-editor";
 import "../ha-icon-button";
@@ -76,8 +74,6 @@ const iterationNumber = (trace: ActionTraceStep, index: number): number =>
 
 @customElement("ha-trace-path-details")
 export class HaTracePathDetails extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean, reflect: true }) public narrow = false;
 
   @property({ attribute: false }) public trace!: TraceExtended;
@@ -109,7 +105,7 @@ export class HaTracePathDetails extends LitElement {
 
   @state()
   @consume({ context: servicesContext, subscribe: true })
-  private _services?: ContextType<typeof servicesContext>;
+  private _services!: ContextType<typeof servicesContext>;
 
   @state()
   @consume({ context: fullEntitiesContext, subscribe: true })
@@ -122,6 +118,14 @@ export class HaTracePathDetails extends LitElement {
   @state()
   @consume({ context: formattersContext, subscribe: true })
   private _formatters!: HomeAssistantFormatters;
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: ContextType<typeof statesContext>;
+
+  @state()
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities!: ContextType<typeof entitiesContext>;
 
   @state()
   @consume({ context: triggerDescriptionsContext, subscribe: true })
@@ -301,7 +305,9 @@ export class HaTracePathDetails extends LitElement {
             ${
               child_id
                 ? html`${renderChildTraceLink(
-                      this.hass,
+                      this._i18n.localize,
+                      this._states,
+                      this._formatters.formatEntityName,
                       this._entityReg,
                       child_id
                     )}<br />`
@@ -379,34 +385,34 @@ export class HaTracePathDetails extends LitElement {
         ? describeTrigger(
             migrateAutomationTrigger({ ...currentDetail }) as Trigger,
             this._entityReg,
-            this.hass.localize,
-            this.hass.locale,
-            this.hass.config,
-            this.hass.states,
-            this.hass.entities,
+            this._i18n.localize,
+            this._i18n.locale,
+            this._config,
+            this._states,
+            this._entities,
             this._formatters
           )
         : selectedType === "condition"
           ? describeCondition(
               currentDetail,
               this._entityReg,
-              this.hass.localize,
-              this.hass.locale,
-              this.hass.config,
-              this.hass.states,
-              this.hass.entities,
+              this._i18n.localize,
+              this._i18n.locale,
+              this._config,
+              this._states,
+              this._entities,
               this._formatters
             )
           : selectedType === "action"
             ? describeAction(
                 currentDetail,
                 this._entityReg,
-                this.hass.localize,
-                this.hass.locale,
-                this.hass.config,
-                this.hass.states,
-                this.hass.entities,
-                this.hass.services,
+                this._i18n.localize,
+                this._i18n.locale,
+                this._config,
+                this._states,
+                this._entities,
+                this._services,
                 this._formatters,
                 undefined,
                 undefined,
@@ -441,11 +447,11 @@ export class HaTracePathDetails extends LitElement {
       ${describeCondition(
         currentDetail,
         this._entityReg,
-        this.hass.localize,
-        this.hass.locale,
-        this.hass.config,
-        this.hass.states,
-        this.hass.entities,
+        this._i18n.localize,
+        this._i18n.locale,
+        this._config,
+        this._states,
+        this._entities,
         this._formatters
       )}
       ${this._renderTriggerReferences(currentDetail)}

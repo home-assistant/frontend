@@ -366,7 +366,6 @@ export class HaScriptTrace extends LitElement {
             : this._view === "details"
               ? html`
                   <ha-trace-path-details
-                    .hass=${this.hass}
                     .narrow=${this.narrow}
                     .trace=${this._trace}
                     .selected=${this._selected}
@@ -395,7 +394,6 @@ export class HaScriptTrace extends LitElement {
                       `
                     : html`
                         <ha-trace-timeline
-                          .hass=${this.hass}
                           .trace=${this._trace}
                           .logbookEntries=${this._logbookEntries}
                           .selected=${this._selected}
