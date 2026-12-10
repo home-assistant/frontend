@@ -371,6 +371,11 @@ export const subscribeEntityRegistryEntries = (
     });
 };
 
+// The part of core's `entity_registry_updated` event data read here.
+interface EntityRegistryUpdatedEvent {
+  data: { entity_id: string };
+}
+
 // Map colors come from the order of these entries, disabled ones included
 const MAP_DOMAINS = ["zone", "person", "device_tracker"];
 
