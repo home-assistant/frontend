@@ -76,6 +76,8 @@ export class HaFilterIntegrations extends LitElement {
       Object.values(manifests)
   );
 
+  @state() private _search = "";
+
   private _content = createRef<HTMLElement>();
 
   private _panel = new FilterPanelController(this, this._content);
@@ -125,7 +127,9 @@ export class HaFilterIntegrations extends LitElement {
                       .label=${this._i18n.localize(
                         "ui.panel.config.integrations.caption"
                       )}
+                      .search=${this._search}
                       .allowPatterns=${this.allowPatterns}
+                      @filter-list-search-changed=${this._searchChanged}
                       @filter-list-value-changed=${this._valueChanged}
                     ></ha-filter-list>`
                   : nothing
@@ -206,6 +210,10 @@ export class HaFilterIntegrations extends LitElement {
         }))
         .sort((a, b) => stringCompare(a.label, b.label, language))
   );
+
+  private _searchChanged(ev: HASSDomEvent<{ search: string }>) {
+    this._search = ev.detail.search;
+  }
 
   private _valueChanged(ev: HASSDomEvent<{ value: ListFilterValue }>) {
     const value = ev.detail.value;

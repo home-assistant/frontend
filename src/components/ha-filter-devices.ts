@@ -93,6 +93,8 @@ export class HaFilterDevices extends LitElement {
   @property({ type: Boolean, attribute: "allow-patterns" })
   public allowPatterns = false;
 
+  @state() private _search = "";
+
   private _content = createRef<HTMLElement>();
 
   private _panel = new FilterPanelController(this, this._content);
@@ -191,13 +193,19 @@ export class HaFilterDevices extends LitElement {
                     : undefined
                 }
                 .label=${this._i18n.localize("ui.panel.config.devices.caption")}
+                .search=${this._search}
                 .allowPatterns=${this.allowPatterns}
+                @filter-list-search-changed=${this._searchChanged}
                 @filter-list-value-changed=${this._valueChanged}
               ></ha-filter-list>
             </div>`
           : nothing
       }
     `;
+  }
+
+  private _searchChanged(ev: HASSDomEvent<{ search: string }>) {
+    this._search = ev.detail.search;
   }
 
   private _valueChanged(ev: HASSDomEvent<{ value: ListFilterValue }>) {

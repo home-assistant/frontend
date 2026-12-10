@@ -52,6 +52,8 @@ export class HaFilterLabels extends LitElement {
   @state()
   private _labels?: LabelRegistryEntry[];
 
+  @state() private _search = "";
+
   private _content = createRef<HTMLElement>();
 
   private _panel = new FilterPanelController(this, this._content);
@@ -116,7 +118,9 @@ export class HaFilterLabels extends LitElement {
                   "ui.components.subpage-data-table.no_label"
                 )}
                 .label=${this._i18n.localize("ui.panel.config.labels.caption")}
+                .search=${this._search}
                 .allowPatterns=${this.allowPatterns}
+                @filter-list-search-changed=${this._searchChanged}
                 @filter-list-value-changed=${this._valueChanged}
               ></ha-filter-list>
               <ha-list-base>
@@ -139,6 +143,10 @@ export class HaFilterLabels extends LitElement {
 
   private _expandedChanged(ev) {
     this.expanded = ev.detail.expanded;
+  }
+
+  private _searchChanged(ev: HASSDomEvent<{ search: string }>) {
+    this._search = ev.detail.search;
   }
 
   private _valueChanged(ev: HASSDomEvent<{ value: ListFilterValue }>) {

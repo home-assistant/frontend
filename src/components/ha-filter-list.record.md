@@ -60,10 +60,11 @@ The content of a list filter in the filter pane: a search box and a multi-select
 
 **Behaviour** `[review]`
 
-- `behaviour.1` The search matches an item's label, secondary text and keywords, ignoring case. It doesn't match the value, which can be an ID nobody reads, like a device's; a filter whose values are readable adds them to the keywords.
+- `behaviour.1` The search matches an item's label, secondary text and keywords, ignoring case. It doesn't match the value, which can be an ID nobody reads, like a device's; a filter whose values are readable adds them to the keywords. With `allow-patterns`, a search with `*` matches each of those texts on its own, as a picked pattern does.
 - `behaviour.2` The none option shows only when its label matches the search.
 - `behaviour.3` The down arrow key in the search moves focus into the list.
 - `behaviour.4` Ticking the match option adds the trimmed search text to the value's patterns and clears the search.
+- `behaviour.5` The search text is the `search` property, reported as `filter-list-search-changed`, so a filter can keep it while the list is removed on collapse.
 
 **Content** `[review]`
 

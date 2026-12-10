@@ -46,9 +46,12 @@ interface FilterListRow extends HaListVirtualizedItem {
 
 const PATTERN_ID_PREFIX = "\u0000pattern:";
 
+const MATCH_ID = "\u0000match";
+
 declare global {
   interface HASSDomEvents {
     "filter-list-value-changed": { value: ListFilterValue };
+    "filter-list-search-changed": { search: string };
   }
 }
 
@@ -74,7 +77,8 @@ export class HaFilterList extends LitElement {
   /** The accessible name of the list */
   @property() public label?: string;
 
-  @state() private _search = "";
+  /** The search text. A filter keeps it, as the list is removed on collapse */
+  @property() public search = "";
 
   @query("ha-list-selectable, ha-list-selectable-virtualized")
   private _list?: HTMLElement;
@@ -95,12 +99,12 @@ export class HaFilterList extends LitElement {
     const rows = this._currentRows();
     return html`
       ${
-        this._search ||
+        this.search ||
         this.allowPatterns ||
         this.items.length > FILTER_SEARCH_MIN_OPTIONS
           ? html`<ha-input-search
               appearance="outlined"
-              .value=${this._search}
+              .value=${this.search}
               @input=${this._handleSearchChange}
               @keydown=${this._handleSearchKeydown}
             ></ha-input-search>`
@@ -198,7 +202,7 @@ export class HaFilterList extends LitElement {
   private _currentRows(): FilterListRow[] {
     return this._rows(
       this.items,
-      this._search,
+      this.search,
       this.noneLabel,
       this.allowPatterns,
       this.value?.patterns
@@ -214,18 +218,23 @@ export class HaFilterList extends LitElement {
       patterns: string[] | undefined
     ): FilterListRow[] => {
       const filter = search.toLowerCase();
-      // While typing a pattern, the list shows what it would match
-      const matchesSearch =
+      // While typing a pattern, the list shows what it would match, which
+      // tests each text on its own, as the filter does
+      const regExp =
         allowPatterns && filter.includes("*")
-          ? (text: string) => wildcardRegExp(filter.trim()).test(text)
-          : (text: string) => text.includes(filter);
+          ? wildcardRegExp(filter.trim())
+          : undefined;
+      const matchesSearch = (texts: string[]) =>
+        regExp
+          ? texts.some((text) => regExp.test(text))
+          : texts.join(" ").includes(filter);
       const rows: FilterListRow[] = [];
 
       if (allowPatterns) {
         const text = search.trim();
         if (text && !patterns?.includes(text)) {
           rows.push({
-            id: `${PATTERN_ID_PREFIX}match`,
+            id: MATCH_ID,
             interactive: true,
             kind: "match",
             text,
@@ -250,8 +259,8 @@ export class HaFilterList extends LitElement {
           !filter ||
           matchesSearch(
             [item.label, item.secondary, ...(item.keywords ?? [])]
-              .join(" ")
-              .toLowerCase()
+              .filter((text): text is string => !!text)
+              .map((text) => text.toLowerCase())
           )
         ) {
           rows.push({
@@ -282,7 +291,7 @@ export class HaFilterList extends LitElement {
         return;
       }
       next = { ...value, patterns: arrayWith(value.patterns, row.text!) };
-      this._search = "";
+      this._setSearch("");
     } else if (row.kind === "pattern") {
       next = { ...value, patterns: arrayWithout(value.patterns, row.text!) };
     } else {
@@ -297,7 +306,12 @@ export class HaFilterList extends LitElement {
   }
 
   private _handleSearchChange(ev: InputEvent) {
-    this._search = (ev.target as HaInputSearch).value ?? "";
+    this._setSearch((ev.target as HaInputSearch).value ?? "");
+  }
+
+  private _setSearch(search: string) {
+    this.search = search;
+    fireEvent(this, "filter-list-search-changed", { search });
   }
 
   private _handleSearchKeydown(ev: KeyboardEvent) {
