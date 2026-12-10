@@ -215,7 +215,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
   };
 
   /* The cards and badges `_layoutObserver` watches, besides the view */
-  private _layoutWatched = new WeakSet<Element>();
+  private _layoutWatched = new Set<Element>();
 
   private _undoRedoController = new UndoRedoController<UndoStackItem>(this, {
     apply: (config) => this._applyUndoRedo(config),
@@ -1481,7 +1481,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
 
   private _stopRememberingLayout() {
     this._layoutObserver.disconnect();
-    this._layoutWatched = new WeakSet();
+    this._layoutWatched.clear();
     clearTimeout(this._rememberLayoutTimeout);
     this._rememberLayoutTimeout = undefined;
   }
@@ -1509,8 +1509,19 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
     // A view as tall as the window keeps its size while what's inside moves,
     // such as a card arriving late or a badge hidden, so each card and badge
     // is watched too. Watching one again would report it again, and remember
-    // the layout again, so only new ones are watched.
-    viewBlockElements(view).forEach((element) => {
+    // the layout again, so only new ones are watched. Ones no longer in the
+    // view, such as cards a saved view replaced, stop being watched, so the
+    // observer doesn't keep them.
+    const elements = new Set(viewBlockElements(view));
+
+    this._layoutWatched.forEach((element) => {
+      if (!elements.has(element)) {
+        this._layoutWatched.delete(element);
+        this._layoutObserver.unobserve(element);
+      }
+    });
+
+    elements.forEach((element) => {
       if (!this._layoutWatched.has(element)) {
         this._layoutWatched.add(element);
         this._layoutObserver.observe(element);
