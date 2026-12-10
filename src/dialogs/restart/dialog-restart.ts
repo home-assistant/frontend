@@ -20,22 +20,14 @@ import "../../components/item/ha-list-item-button";
 import type { HaListItemButton } from "../../components/item/ha-list-item-button";
 import "../../components/list/ha-list-base";
 import "../../components/progress/ha-progress-bar";
-import {
-  extractApiErrorMessage,
-  ignoreSupervisorError,
-} from "../../data/hassio/common";
 import type { HassioHostInfo } from "../../data/hassio/host";
-import {
-  fetchHassioHostInfo,
-  rebootHost,
-  shutdownHost,
-} from "../../data/hassio/host";
+import { fetchHassioHostInfo } from "../../data/hassio/host";
 import { haStyle, haStyleDialog } from "../../resources/styles";
 import type { HomeAssistant } from "../../types";
-import { HOST_ACTION_TOAST_ID, showToast } from "../../util/toast";
+import { showToast } from "../../util/toast";
 import { showAlertDialog } from "../generic/show-dialog-box";
 import {
-  confirmRestartAction,
+  showHostActionConfirmation,
   showRestartConfirmation,
   type RestartAction,
 } from "./show-restart-confirmation";
@@ -269,36 +261,6 @@ class DialogRestart extends LitElement {
     }
   }
 
-  private _hostAction =
-    (toastMessage: string, action: "reboot" | "shutdown") => async () => {
-      showToast(this, {
-        id: HOST_ACTION_TOAST_ID,
-        message: toastMessage,
-        duration: -1,
-      });
-
-      try {
-        if (action === "reboot") {
-          await rebootHost(this.hass);
-        } else {
-          await shutdownHost(this.hass);
-        }
-      } catch (err: any) {
-        // Ignore connection errors, these are all expected
-        if (this.hass.connection.connected && !ignoreSupervisorError(err)) {
-          showToast(this, {
-            id: HOST_ACTION_TOAST_ID,
-            message: "",
-            duration: 0,
-          });
-          showAlertDialog(this, {
-            title: this.hass.localize(`ui.dialogs.restart.${action}.failed`),
-            text: extractApiErrorMessage(err),
-          });
-        }
-      }
-    };
-
   private async _handleAction(
     ev: HASSDomCurrentTargetEvent<HaListItemButton & { action: RestartAction }>
   ) {
@@ -311,15 +273,7 @@ class DialogRestart extends LitElement {
       const confirmed =
         action === "restart" || action === "restart-safe-mode"
           ? await showRestartConfirmation(this, this.hass, action)
-          : await confirmRestartAction(
-              this,
-              this.hass,
-              action,
-              this._hostAction(
-                this.hass.localize(`ui.dialogs.restart.${action}.action_toast`),
-                action
-              )
-            );
+          : await showHostActionConfirmation(this, this.hass, action);
       if (confirmed) {
         this._dialogOpen = false;
       }
