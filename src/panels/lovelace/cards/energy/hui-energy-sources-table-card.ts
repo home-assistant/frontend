@@ -734,6 +734,15 @@ export class HuiEnergySourcesTableCard
           type in hasCosts &&
           (source.stat_cost || data.info.cost_sensors[source.stat_energy_from]);
 
+        // Before the data, a source set up with a price has a cost too, as
+        // the cost sensor made from that price isn't known yet
+        const hasCost =
+          !!cost_stat ||
+          (placeholder &&
+            "number_energy_price" in source &&
+            (!!source.entity_energy_price ||
+              source.number_energy_price != null));
+
         const { hasData, energy, energyCompare, cost, costCompare } =
           _extractStatData(source.stat_energy_from, cost_stat || null);
 
@@ -743,7 +752,7 @@ export class HuiEnergySourcesTableCard
 
         totals[type] += energy;
         totalsCompare[type] += energyCompare;
-        if (cost_stat) {
+        if (hasCost) {
           hasCosts[type] = true;
           totalCosts[type] += cost;
           totalCostsCompare[type] += costCompare;
@@ -761,8 +770,8 @@ export class HuiEnergySourcesTableCard
           energy,
           energyCompare,
           units[type],
-          cost_stat ? cost : null,
-          cost_stat ? costCompare : null,
+          hasCost ? cost : null,
+          hasCost ? costCompare : null,
           showCosts,
           compare,
           source.name
