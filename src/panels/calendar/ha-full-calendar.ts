@@ -40,6 +40,7 @@ import type {
 import { CalendarEntityFeature } from "../../data/calendar";
 import { internationalizationContext } from "../../data/context";
 import { TimeZone } from "../../data/translation";
+import { fullCalendarLocale } from "../../resources/fullcalendar-locale";
 import {
   fullCalendarStyles,
   fullCalendarTheme,
@@ -417,7 +418,10 @@ export class HAFullCalendar extends LitElement {
       ContextType<typeof internationalizationContext> | undefined;
 
     if (oldI18n && oldI18n.language !== this._i18n.language) {
-      this.calendar.setOption("locale", this._i18n.language);
+      this.calendar.setOption(
+        "locale",
+        fullCalendarLocale(this._i18n.language)
+      );
     }
   }
 
@@ -429,7 +433,7 @@ export class HAFullCalendar extends LitElement {
   private _loadCalendar(initialView: FullCalendarView) {
     const config: CalendarOptions = {
       ...defaultFullCalendarConfig,
-      locale: this.hass.language,
+      locale: fullCalendarLocale(this.hass.language),
       timeZone:
         this.hass.locale.time_zone === TimeZone.local
           ? "local"
