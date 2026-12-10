@@ -545,7 +545,7 @@ class HaPanelDevAction extends MatchMinHeightMixin(
         result,
         media:
           result && "media_source_id" in result
-            ? resolveMediaSource(this.hass, result.media_source_id).then(
+            ? resolveMediaSource(this.hass.callWS, result.media_source_id).then(
                 (resolved) =>
                   resolved.mime_type.startsWith("image/")
                     ? html`<img src=${resolved.url} alt="Media content" />`

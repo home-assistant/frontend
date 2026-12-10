@@ -43,9 +43,9 @@ export const autocompleteLoginFields = (schema: HaFormSchema[]) =>
   });
 
 export const getSignedPath = (
-  hass: Pick<HomeAssistant, "callWS">,
+  callWS: HomeAssistant["callWS"],
   path: string
-): Promise<SignedPath> => hass.callWS({ type: "auth/sign_path", path });
+): Promise<SignedPath> => callWS({ type: "auth/sign_path", path });
 
 export const fetchAuthProviders = () =>
   fetch("/auth/providers", {
