@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Action } from "../../src/data/script";
+import { getActionType } from "../../src/data/script";
 import { describeAction } from "../../src/data/script_i18n";
 import type { AutomationTraceExtended } from "../../src/data/trace";
 import { buildTraceLabels } from "../../src/data/trace-labels";
@@ -11,6 +12,8 @@ const DESCRIPTION_KEY =
 const TRANSLATIONS: Record<string, string> = {
   "component.light.title": "Light",
   "component.light.services.turn_on.name": "Turn on",
+  "component.scene.title": "Scene",
+  "component.scene.services.turn_on.name": "Activate",
 };
 
 /** Echoes the key for UI strings, so assertions skip English copy. */
@@ -23,7 +26,7 @@ const hass = {
   },
   locale: { language: "en" },
   states: {},
-  services: { light: { turn_on: {} } },
+  services: { light: { turn_on: {} }, scene: { turn_on: {} } },
   entities: {},
   config: {},
 } as unknown as HomeAssistant;
@@ -122,3 +125,42 @@ describe.each(["action", "service"])(
     });
   }
 );
+
+// The editor migrates the legacy `scene` shorthand to the scene.turn_on
+// action, but a trace keeps it as written.
+describe("describing the legacy scene shorthand", () => {
+  const sceneAction = { scene: "scene.romantic" } as unknown as Action;
+
+  it("names the scene.turn_on action", () => {
+    expect(
+      describeAction(
+        sceneAction,
+        [],
+        hass.localize,
+        hass.locale,
+        hass.config,
+        hass.states,
+        hass.entities,
+        hass.services,
+        formatters
+      )
+    ).toBe("Scene: Activate");
+  });
+
+  it("names the scene.turn_on action when given the type the trace timeline detects", () => {
+    expect(
+      describeAction(
+        sceneAction,
+        [],
+        hass.localize,
+        hass.locale,
+        hass.config,
+        hass.states,
+        hass.entities,
+        hass.services,
+        formatters,
+        getActionType(sceneAction)
+      )
+    ).toBe("Scene: Activate");
+  });
+});

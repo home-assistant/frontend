@@ -115,6 +115,13 @@ const tryDescribeAction = <T extends ActionType>(
     actionType = getActionType(action) as T;
   }
 
+  // Configs that were not migrated, like the one in a trace, can still use
+  // the legacy `scene` shorthand for the scene.turn_on action.
+  if (actionType === "unknown" && "scene" in action) {
+    action = { action: "scene.turn_on" } as ActionTypes[T];
+    actionType = "service" as T;
+  }
+
   if (actionType === "service") {
     const config = action as ActionTypes["service"];
     // Configs that were not migrated, like the one in a trace, can still use
