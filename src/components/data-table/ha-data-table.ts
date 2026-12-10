@@ -250,10 +250,12 @@ export class HaDataTable extends LitElement {
 
   private _stickyGroupFrame?: number;
 
-  // Resizing doesn't scroll, but changes the width of the sticky group header
-  private _resizeObserver = new ResizeObserver(() =>
-    this._scheduleStickyGroupUpdate()
-  );
+  // Resizing doesn't scroll or render, but changes the width of the sticky
+  // group header and whether the columns overflow
+  private _resizeObserver = new ResizeObserver(() => {
+    this._scheduleStickyGroupUpdate();
+    this._updateRowWidth();
+  });
 
   private _firstVisibleIndex = 0;
 
@@ -331,14 +333,7 @@ export class HaDataTable extends LitElement {
       return;
     }
 
-    if (this._headerRow.scrollWidth > this._headerRow.clientWidth) {
-      this.style.setProperty(
-        "--table-row-width",
-        `${this._headerRow.scrollWidth}px`
-      );
-    } else {
-      this.style.removeProperty("--table-row-width");
-    }
+    this._updateRowWidth();
 
     const activeElement = deepActiveElement();
 
@@ -1452,6 +1447,22 @@ export class HaDataTable extends LitElement {
 
   private _retryLoad() {
     fireEvent(this, "retry-load");
+  }
+
+  // Rows match the header row's width when its columns overflow, so they
+  // scroll sideways with it, and fill the table otherwise
+  private _updateRowWidth() {
+    if (!this._headerRow) {
+      return;
+    }
+    if (this._headerRow.scrollWidth > this._headerRow.clientWidth) {
+      this.style.setProperty(
+        "--table-row-width",
+        `${this._headerRow.scrollWidth}px`
+      );
+    } else {
+      this.style.removeProperty("--table-row-width");
+    }
   }
 
   private async _calcTableHeight() {
