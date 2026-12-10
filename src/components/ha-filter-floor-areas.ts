@@ -2,7 +2,7 @@ import type { ContextType } from "@lit/context";
 import { mdiFilterVariantRemove } from "@mdi/js";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
 import { createRef, ref } from "lit/directives/ref";
 import { repeat } from "lit/directives/repeat";
 import memoizeOne from "memoize-one";
@@ -36,6 +36,7 @@ import "./ha-expansion-panel";
 import "./ha-floor-area-tree";
 import "./ha-icon-button";
 import "./item/ha-list-item-option";
+import type { HaListBase } from "./list/ha-list-base";
 import "./list/ha-list-selectable";
 import "./input/ha-input-search";
 import type { HaInputSearch } from "./input/ha-input-search";
@@ -100,6 +101,15 @@ export class HaFilterFloorAreas extends LitElement {
 
   @state() private _filter = "";
 
+  @query("ha-list-selectable") private _patternList?: HaListBase;
+
+  @query("ha-input-search") private _searchInput?: HaInputSearch;
+
+  // The pattern row to focus once the value changes, as the focused match or
+  // pattern row is removed: the new pattern's row, or else the row that takes
+  // the removed one's place
+  private _refocus?: { text?: string; index: number };
+
   private _content = createRef<HTMLElement>();
 
   private _panel = new FilterPanelController(this, this._content);
@@ -137,6 +147,34 @@ export class HaFilterFloorAreas extends LitElement {
         (properties.has("_areasReg") || properties.has("_floorsReg")))
     ) {
       this._findRelated();
+    }
+  }
+
+  protected updated(properties: PropertyValues) {
+    super.updated(properties);
+
+    if (properties.has("value") && this._refocus) {
+      this._focusPatternRow(this._refocus);
+      this._refocus = undefined;
+    }
+  }
+
+  private async _focusPatternRow(target: { text?: string; index: number }) {
+    await this._patternList?.updateComplete;
+    // Focus moved on, like to the search, so leave it there
+    if (this.shadowRoot?.activeElement) {
+      return;
+    }
+    const rows = this._patternRows();
+    const byText = target.text
+      ? rows.findIndex((row) => !row.match && row.text === target.text)
+      : -1;
+    const index =
+      byText !== -1 ? byText : Math.min(target.index, rows.length - 1);
+    if (this._patternList && index >= 0) {
+      this._patternList.focusItemAtIndex(index);
+    } else {
+      this._searchInput?.focus();
     }
   }
 
@@ -262,6 +300,16 @@ export class HaFilterFloorAreas extends LitElement {
     }
 
     const value = this.value ?? {};
+
+    if (
+      (!row.match || ev.type === "ha-list-item-selected") &&
+      this._patternList?.matches(":focus-within")
+    ) {
+      this._refocus = {
+        text: row.match ? row.text : undefined,
+        index: ev.detail,
+      };
+    }
 
     if (row.match) {
       if (ev.type !== "ha-list-item-selected") {
