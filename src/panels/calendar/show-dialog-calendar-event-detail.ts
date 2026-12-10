@@ -1,5 +1,5 @@
 import { fireEvent } from "../../common/dom/fire_event";
-import type { CalendarEventData } from "../../data/calendar";
+import type { AlternateDate, CalendarEventData } from "../../data/calendar";
 
 export interface CalendarEventDetailDialogParams {
   calendarId: string;
@@ -8,6 +8,8 @@ export interface CalendarEventDetailDialogParams {
   canEdit?: boolean;
   updated: () => void;
   color?: string;
+  alternateDates?: AlternateDate[];
+  alternateCalendarNames?: Record<string, string>;
 }
 
 export const loadCalendarEventDetailDialog = () =>
