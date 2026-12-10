@@ -31,21 +31,34 @@ const durationSensor = (unit: string): HassEntityState => ({
   context: { id: "1", parent_id: null, user_id: null },
 });
 
+const formatters = () =>
+  computeFormatFunctions(
+    (() => "") as LocalizeFunc,
+    locale,
+    demoConfig,
+    {},
+    {},
+    {},
+    {}
+  );
+
 describe("computeEntityUnitDisplay", () => {
   it.each(["s", "ms"])("shows the unit of a duration in %s", async (unit) => {
-    const formatters = await computeFormatFunctions(
-      (() => "") as LocalizeFunc,
-      locale,
-      demoConfig,
-      {},
-      {},
-      {},
-      {}
-    );
     expect(
-      computeEntityUnitDisplay(formatters, durationSensor(unit), {
+      computeEntityUnitDisplay(await formatters(), durationSensor(unit), {
         entity: "sensor.duration",
       })
     ).toBe(unit);
   });
+
+  it.each(["min", "h", "d"])(
+    "shows no unit for a duration in %s, which is formatted with its units",
+    async (unit) => {
+      expect(
+        computeEntityUnitDisplay(await formatters(), durationSensor(unit), {
+          entity: "sensor.duration",
+        })
+      ).toBe("");
+    }
+  );
 });
