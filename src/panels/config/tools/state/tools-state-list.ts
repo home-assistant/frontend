@@ -300,11 +300,20 @@ export class ToolsStateList extends LitElement {
     return html`
       <ha-data-table
         clickable
-        .flexibleRowHeight=${stateListColumnShown(
-          "attributes",
-          this.hiddenColumns,
-          this.columnOrder
-        )}
+        .flexibleRowHeight=${
+          stateListColumnShown(
+            "attributes",
+            this.hiddenColumns,
+            this.columnOrder
+          ) ||
+          // On a phone, labels add a line under the name
+          (this.narrow &&
+            stateListColumnShown(
+              "labels",
+              this.hiddenColumns,
+              this.columnOrder
+            ))
+        }
         .narrow=${this.narrow}
         .columns=${this._columns(localize)}
         .data=${this.rows}
