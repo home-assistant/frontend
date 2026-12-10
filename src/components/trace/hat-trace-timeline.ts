@@ -607,8 +607,7 @@ class ActionRenderer {
     const waitTrace = this._getItem(index)[0] as WaitActionTraceStep;
     const waitConfig = this._getDataFromPath(waitPath) as WaitForTriggerAction;
     const name =
-      waitConfig.alias ||
-      describeAction(this.hass, this.entityReg, waitConfig, "wait_for_trigger");
+      waitConfig.alias || this.describeStep(waitConfig, "wait_for_trigger");
     const choice = waitTrace.result?.wait?.trigger
       ? "on_complete"
       : waitTrace.result?.timeout || waitTrace.result?.wait?.remaining === 0
@@ -618,7 +617,7 @@ class ActionRenderer {
     this._renderEntry(
       waitPath,
       choice
-        ? `${name}: ${this.hass.localize(
+        ? `${name}: ${this.localize(
             `ui.panel.config.automation.editor.actions.type.wait_for_trigger.${choice}`
           )}`
         : name,
