@@ -13,7 +13,30 @@ vi.mock(
   "../../../../src/panels/lovelace/create-element/create-card-element",
   () => ({
     tryCreateCardElement,
+    estimatedCardHeight: () => undefined,
   })
+);
+
+// The skeleton overlay around each card observes its size
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe = vi.fn();
+
+    unobserve = vi.fn();
+
+    disconnect = vi.fn();
+  }
+);
+vi.stubGlobal(
+  "IntersectionObserver",
+  class {
+    observe = vi.fn();
+
+    unobserve = vi.fn();
+
+    disconnect = vi.fn();
+  }
 );
 
 const makeTestCard = () => {
@@ -40,7 +63,6 @@ describe("hui-card visibility initialization", () => {
     });
 
     const card = document.createElement("hui-card") as HuiCard;
-    const appendSpy = vi.spyOn(card, "appendChild");
     card.hass = hass;
     card.config = {
       type: "picture",
@@ -52,7 +74,7 @@ describe("hui-card visibility initialization", () => {
     // Load while detached, matching how hui-view builds cards before mounting.
     card.load();
 
-    expect(appendSpy).not.toHaveBeenCalled();
+    expect(card.contains(child)).toBe(false);
     expect(card.hidden).toBe(true);
     expect(child.parentElement).toBeNull();
 
@@ -66,7 +88,7 @@ describe("hui-card visibility initialization", () => {
       "light.kitchen": createMockEntityState("light.kitchen", "on"),
     });
     expect(card.hidden).toBe(false);
-    expect(child.parentElement).toBe(card);
+    expect(child.parentElement).toBe(card.querySelector("ha-skeleton-overlay"));
   });
 
   it("evaluates entity_id shorthand visibility when hass is set after load", () => {
@@ -74,7 +96,6 @@ describe("hui-card visibility initialization", () => {
     tryCreateCardElement.mockReturnValue(child);
 
     const card = document.createElement("hui-card") as HuiCard;
-    const appendSpy = vi.spyOn(card, "appendChild");
     card.config = {
       type: "entities",
       entity: "light.kitchen",
@@ -82,13 +103,13 @@ describe("hui-card visibility initialization", () => {
     } as LovelaceCardConfig;
 
     card.load();
-    expect(appendSpy).not.toHaveBeenCalled();
+    expect(card.contains(child)).toBe(false);
 
     card.hass = createMockHass({
       "light.kitchen": createMockEntityState("light.kitchen", "off"),
     });
 
-    expect(appendSpy).not.toHaveBeenCalled();
+    expect(card.contains(child)).toBe(false);
     expect(card.hidden).toBe(true);
     expect(child.parentElement).toBeNull();
   });

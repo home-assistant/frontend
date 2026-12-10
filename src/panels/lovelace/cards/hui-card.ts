@@ -213,6 +213,11 @@ export class HuiCard extends ConditionalListenerMixin<LovelaceCardConfig>(
       this.removeChild(this.lastChild);
     }
 
+    // Initialize visibility conditions before attaching the child so a hidden
+    // card is never appended while detached and then removed on connect.
+    this._syncConditionContext();
+    this.setupConditionalListeners();
+
     this._overlay.replaceChildren();
     this._setSkeletonKeys(config);
     this.appendChild(this._overlay);
