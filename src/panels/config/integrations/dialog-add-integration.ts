@@ -91,7 +91,10 @@ import {
   integrationCategoryName,
 } from "../../../data/integration_category";
 import type { IntegrationCollection } from "../../../data/integration_collections";
-import { INTEGRATION_COLLECTIONS } from "../../../data/integration_collections";
+import {
+  INTEGRATION_COLLECTIONS,
+  integrationCollectionName,
+} from "../../../data/integration_collections";
 import { haStyleDialog } from "../../../resources/styles";
 import { loadVirtualizer } from "../../../resources/virtualizer";
 import { getWsErrorMessage } from "../../../util/ws-error";
@@ -1105,9 +1108,7 @@ class AddIntegrationDialog extends DialogHistoryMixin<
       return this._i18n.localize("ui.panel.config.integrations.discovered");
     }
     if (this._collection) {
-      return this._i18n.localize(
-        `ui.panel.config.integrations.${this._collection}`
-      );
+      return integrationCollectionName(this._collection, this._i18n.localize);
     }
     if (this._brand) {
       return (
