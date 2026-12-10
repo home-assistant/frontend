@@ -1,8 +1,10 @@
 import { mdiPencil, mdiPlus } from "@mdi/js";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import type { ConfigPath } from "../../../common/util/config-path";
 import { DragScrollController } from "../../../common/controllers/drag-scroll-controller";
 import {
@@ -30,6 +32,8 @@ export const DEFAULT_VIEW_HEADER_BADGES_WRAP = "wrap";
 @customElement("hui-view-header")
 export class HuiViewHeader extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public lovelace!: Lovelace;
 
@@ -123,7 +127,7 @@ export class HuiViewHeader extends LitElement {
     const cardConfig: LovelaceCardConfig = {
       type: "markdown",
       text_only: true,
-      content: this.hass.localize(
+      content: this._localize(
         "ui.panel.lovelace.editor.edit_view_header.default_title",
         { user: "{{ user }}" }
       ),
@@ -184,7 +188,7 @@ export class HuiViewHeader extends LitElement {
               <div class="actions-container">
                 <div class="actions">
                   <ha-icon-button
-                    .label=${this.hass.localize("ui.common.edit")}
+                    .label=${this._localize("ui.common.edit")}
                     @click=${this._configure}
                     .path=${mdiPencil}
                   ></ha-icon-button>
@@ -224,7 +228,7 @@ export class HuiViewHeader extends LitElement {
                               <button class="add" @click=${this._addCard}>
                                 <ha-ripple></ha-ripple>
                                 <ha-svg-icon .path=${mdiPlus}></ha-svg-icon>
-                                ${this.hass.localize(
+                                ${this._localize(
                                   "ui.panel.lovelace.editor.edit_view_header.add_title"
                                 )}
                               </button>

@@ -1,3 +1,4 @@
+import type { Connection } from "home-assistant-js-websocket";
 import {
   computeCssColor,
   isValidColorString,
@@ -227,13 +228,13 @@ export interface CalendarEventSubscription {
 }
 
 export const subscribeCalendarEvents = (
-  hass: HomeAssistant,
+  connection: Connection,
   entity_id: string,
   start: Date,
   end: Date,
   callback: (update: CalendarEventSubscription) => void
 ) =>
-  hass.connection.subscribeMessage<CalendarEventSubscription>(callback, {
+  connection.subscribeMessage<CalendarEventSubscription>(callback, {
     type: "calendar/event/subscribe",
     entity_id,
     start: start.toISOString(),
@@ -254,27 +255,6 @@ const getCalendarDate = (dateObj: CalendarDateValue): string | undefined => {
   }
 
   return undefined;
-};
-
-// The colors fullcalendar draws the events of a calendar with
-const calendarEventColors = (calendar: Calendar) => ({
-  color: calendar.backgroundColor,
-  // FullCalendar reads undefined as the text "undefined", and empty as unset
-  contrastColor: calendar.textColor ?? "",
-});
-
-/** Gives events the current colors of their calendars. */
-export const colorCalendarEvents = (
-  events: CalendarEvent[],
-  calendars: Calendar[]
-): CalendarEvent[] => {
-  const byId = new Map(
-    calendars.map((calendar) => [calendar.entity_id, calendar])
-  );
-  return events.map((event) => {
-    const calendar = byId.get(event.calendar);
-    return calendar ? { ...event, ...calendarEventColors(calendar) } : event;
-  });
 };
 
 /**
@@ -309,7 +289,9 @@ export const normalizeSubscriptionEventData = (
     start: eventStart,
     end: eventEnd,
     title: eventData.summary,
-    ...calendarEventColors(calendar),
+    color: calendar.backgroundColor,
+    // FullCalendar reads undefined as the text "undefined", and empty as unset
+    contrastColor: calendar.textColor ?? "",
     // Only a tentative event is drawn differently. A confirmed event and one
     // without a status look the same, as most integrations report none.
     className: eventData.status === "tentative" ? "tentative" : undefined,

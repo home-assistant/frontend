@@ -1,9 +1,11 @@
 import { mdiPencil, mdiPlus } from "@mdi/js";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { styleMap } from "lit/directives/style-map";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import type { ConfigPath } from "../../../common/util/config-path";
 import "../../../components/ha-ripple";
 import "../../../components/ha-svg-icon";
@@ -23,6 +25,8 @@ import type { Lovelace } from "../types";
 @customElement("hui-view-footer")
 export class HuiViewFooter extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public lovelace!: Lovelace;
 
@@ -170,7 +174,7 @@ export class HuiViewFooter extends LitElement {
                 <div class="actions-container">
                   <div class="actions">
                     <ha-icon-button
-                      .label=${this.hass.localize("ui.common.edit")}
+                      .label=${this._localize("ui.common.edit")}
                       @click=${this._configure}
                       .path=${mdiPencil}
                     ></ha-icon-button>
@@ -188,7 +192,7 @@ export class HuiViewFooter extends LitElement {
                     <button class="add" @click=${this._addCard}>
                       <ha-ripple></ha-ripple>
                       <ha-svg-icon .path=${mdiPlus}></ha-svg-icon>
-                      ${this.hass.localize(
+                      ${this._localize(
                         "ui.panel.lovelace.editor.edit_view_footer.add"
                       )}
                     </button>

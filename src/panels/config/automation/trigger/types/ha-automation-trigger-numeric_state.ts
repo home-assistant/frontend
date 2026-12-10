@@ -9,7 +9,6 @@ import "../../../../../components/ha-form/ha-form";
 import { AutomationFieldErrorsController } from "../../automation-field-errors";
 import type { SchemaUnion } from "../../../../../components/ha-form/types";
 import type { NumericStateTrigger } from "../../../../../data/automation";
-import type { HomeAssistant } from "../../../../../types";
 
 const SCHEMA = [
   {
@@ -197,8 +196,6 @@ export class HaNumericStateTrigger extends LitElement {
     ],
   });
 
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public trigger!: NumericStateTrigger;
@@ -248,7 +245,6 @@ export class HaNumericStateTrigger extends LitElement {
       <ha-form
         .error=${this._fieldErrors.fields}
         .computeError=${this._fieldErrors.formError(this._computeLabelCallback)}
-        .hass=${this.hass}
         .data=${data}
         .schema=${SCHEMA}
         .disabled=${this.disabled}

@@ -82,6 +82,30 @@ export const mockEntityRegistry = (
     }
   );
   hass.mockWS(
+    "config/entity_registry/subscribe_entries",
+    (
+      msg: { entity_ids: string[] },
+      currentHass: MockHomeAssistant,
+      onChange?: (event: Record<string, ExtEntityRegistryEntry | null>) => void
+    ) => {
+      const send = () =>
+        onChange!(
+          Object.fromEntries(
+            msg.entity_ids.map((entityId) => {
+              const entry = entries.find((e) => e.entity_id === entityId);
+              return [entityId, entry ? extEntry(entry) : null];
+            })
+          )
+        );
+      send();
+      // The demo's registry events don't name the entity, so send all again
+      return currentHass.connection.subscribeEvents(
+        send,
+        "entity_registry_updated"
+      );
+    }
+  );
+  hass.mockWS(
     "config/entity_registry/update",
     (
       msg: Pick<
@@ -139,10 +163,7 @@ export const mockEntityRegistry = (
           },
         });
       }
-      currentHass.mockEvent("entity_registry_updated", {
-        action: "update",
-        entity_id: entityId,
-      });
+      currentHass.mockEvent("entity_registry_updated");
       return { entity_entry: extEntry(entry) };
     }
   );
@@ -202,10 +223,7 @@ export const removeEntityRegistryEntry = (
   entityId: string
 ) => {
   entries = entries.filter((e) => e.entity_id !== entityId);
-  hass.mockEvent("entity_registry_updated", {
-    action: "remove",
-    entity_id: entityId,
-  });
+  hass.mockEvent("entity_registry_updated");
 };
 
 export const removeLabelFromEntityRegistry = (
@@ -250,10 +268,7 @@ export const addEntityRegistryEntry = (
     ...entries.filter((e) => e.entity_id !== entry.entity_id),
     newEntry(entry),
   ];
-  hass.mockEvent("entity_registry_updated", {
-    action: "create",
-    entity_id: entry.entity_id,
-  });
+  hass.mockEvent("entity_registry_updated");
 };
 
 // The app refetches the display registry on entity_registry_updated events.

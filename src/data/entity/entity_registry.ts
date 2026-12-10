@@ -341,62 +341,34 @@ export const subscribeEntityRegistry = (
     onChange
   );
 
-// The parts of core's `entity_registry_updated` event data read here.
-interface EntityRegistryUpdatedEvent {
-  data: { entity_id: string; old_entity_id?: string };
-}
-
 /**
  * Follows the registry entries of a few entities without loading the whole
- * registry: fetches them, then again only when an update concerns one of
- * them. An entity missing from the registry is `null`.
+ * registry. Core sends every requested entry first, then only the ones that
+ * change. An entity missing from the registry is `null`.
  */
 export const subscribeEntityRegistryEntries = (
   conn: Connection,
   entityIds: string[],
   onChange: (entries: Record<string, ExtEntityRegistryEntry | null>) => void
-): UnsubscribeFunc => {
-  let active = true;
-  const refresh = () =>
-    conn
-      .sendMessagePromise<Record<string, ExtEntityRegistryEntry | null>>({
-        type: "config/entity_registry/get_entries",
+): Promise<UnsubscribeFunc> => {
+  let entries: Record<string, ExtEntityRegistryEntry | null> = {};
+  return conn
+    .subscribeMessage<Record<string, ExtEntityRegistryEntry | null>>(
+      (changes) => {
+        entries = { ...entries, ...changes };
+        onChange(entries);
+      },
+      {
+        type: "config/entity_registry/subscribe_entries",
         entity_ids: entityIds,
-      })
-      .then(
-        (entries) => {
-          if (active) {
-            onChange(entries);
-          }
-        },
-        () => {
-          // A lost connection fetches again on "ready". Any other error, such
-          // as an invalid entity ID, reads as no entries.
-          if (active && conn.connected) {
-            onChange(Object.fromEntries(entityIds.map((id) => [id, null])));
-          }
-        }
-      );
-  const debouncedRefresh = debounce(refresh, 500, true);
-  const unsubEvents = conn.subscribeEvents<EntityRegistryUpdatedEvent>(
-    ({ data }) => {
-      if (
-        entityIds.includes(data.entity_id) ||
-        (data.old_entity_id && entityIds.includes(data.old_entity_id))
-      ) {
-        debouncedRefresh();
       }
-    },
-    "entity_registry_updated"
-  );
-  conn.addEventListener("ready", refresh);
-  refresh();
-  return () => {
-    active = false;
-    debouncedRefresh.cancel();
-    conn.removeEventListener("ready", refresh);
-    unsubEvents.then((unsub) => unsub());
-  };
+    )
+    .catch(() => {
+      // Core answered with an error, such as a Core without the command: the
+      // entities read as having no entries, so cards stop waiting for them.
+      onChange(Object.fromEntries(entityIds.map((id) => [id, null])));
+      return () => undefined;
+    });
 };
 
 // Map colors come from the order of these entries, disabled ones included

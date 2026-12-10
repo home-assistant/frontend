@@ -1,3 +1,4 @@
+import type { ContextType } from "@lit/context";
 import { mdiContentSave } from "@mdi/js";
 import type { HassEntityState } from "home-assistant-js-websocket";
 import { css, html, nothing, type CSSResultGroup } from "lit";
@@ -9,6 +10,7 @@ import "../../../components/ha-button";
 import "../../../components/ha-markdown";
 import type { BlueprintAutomationConfig } from "../../../data/automation";
 import { fetchBlueprints } from "../../../data/blueprint";
+import { apiContext, internationalizationContext } from "../../../data/context";
 import {
   dirtyStateContext,
   type DirtyStateContext,
@@ -28,6 +30,13 @@ export class HaBlueprintAutomationEditor extends HaBlueprintGenericEditor {
   @state()
   private _dirtyState?: DirtyStateContext;
 
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
   protected get _config(): BlueprintAutomationConfig {
     return this.config;
   }
@@ -39,7 +48,7 @@ export class HaBlueprintAutomationEditor extends HaBlueprintGenericEditor {
         this.stateObj?.state === "off"
           ? html`
               <ha-alert alert-type="info">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.automation.editor.disabled"
                 )}
                 <ha-button
@@ -48,7 +57,7 @@ export class HaBlueprintAutomationEditor extends HaBlueprintGenericEditor {
                   slot="action"
                   @click=${this._enable}
                 >
-                  ${this.hass.localize(
+                  ${this._i18n.localize(
                     "ui.panel.config.automation.editor.enable"
                   )}
                 </ha-button>
@@ -75,7 +84,7 @@ export class HaBlueprintAutomationEditor extends HaBlueprintGenericEditor {
         @click=${this._saveAutomation}
       >
         <ha-svg-icon slot="start" .path=${mdiContentSave}></ha-svg-icon>
-        ${this.hass.localize("ui.common.save")}
+        ${this._i18n.localize("ui.common.save")}
       </ha-button>
     `;
   }
@@ -85,14 +94,14 @@ export class HaBlueprintAutomationEditor extends HaBlueprintGenericEditor {
   }
 
   protected async _getBlueprints() {
-    this._blueprints = await fetchBlueprints(this.hass.callWS, "automation");
+    this._blueprints = await fetchBlueprints(this._api.callWS, "automation");
   }
 
   private async _enable(): Promise<void> {
-    if (!this.hass || !this.stateObj) {
+    if (!this.stateObj) {
       return;
     }
-    await this.hass.callService("automation", "turn_on", {
+    await this._api.callService("automation", "turn_on", {
       entity_id: this.stateObj.entity_id,
     });
   }

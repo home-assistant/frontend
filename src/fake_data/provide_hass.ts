@@ -127,7 +127,7 @@ export interface MockHomeAssistant extends HomeAssistant {
     shouldLoad: (commandOrPath: string) => boolean,
     loader: () => Promise<unknown>
   );
-  mockEvent(event: string, data?: Record<string, unknown>);
+  mockEvent(event);
   mockTheme(
     theme: Record<string, unknown> | null,
     selectedTheme?: ThemeSettings
@@ -637,9 +637,9 @@ export const provideHass = (
     mockService(domain, service, callback) {
       serviceMocks[`${domain}.${service}`] = callback;
     },
-    mockEvent(event, data = {}) {
+    mockEvent(event) {
       (eventListeners[event] || []).forEach((fn) => {
-        fn({ event_type: event, data });
+        fn(event);
       });
     },
     mockTheme(theme, selectedTheme) {

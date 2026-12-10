@@ -56,6 +56,7 @@ import {
   filterLowBatteryEntities,
   filterProblemEntities,
   filterUnavailableBatteryEntities,
+  isExcludedFromMaintenance,
 } from "../../maintenance/strategies/maintenance-view-strategy";
 import {
   isSecurityAlertActive,
@@ -369,7 +370,12 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
           return "";
         }
         const maintenanceEntities = findSummaryEntities("maintenance").filter(
-          (entityId) => !homeBatteryStateOfChargeEntities.has(entityId)
+          (entityId) =>
+            !isExcludedFromMaintenance(
+              entities,
+              homeBatteryStateOfChargeEntities,
+              entityId
+            )
         );
 
         const lowBatteryEntities = filterLowBatteryEntities(

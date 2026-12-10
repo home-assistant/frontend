@@ -12,6 +12,7 @@ import "./gather-static.js";
 import "./gen-demo-core-data.js";
 import "./gen-device-classes.js";
 import "./gen-icons-json.js";
+import "./gen-integration-collections.js";
 import "./gen-sensor-entity-constants.js";
 import "./landing-page.js";
 import "./locale-data.js";
