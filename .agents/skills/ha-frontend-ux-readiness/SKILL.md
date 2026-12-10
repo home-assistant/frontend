@@ -40,6 +40,10 @@ For **UI/UX review recommended**, the proposed change is in the record as an `[o
 - Built: <what the PR already builds as a proposal, or "nothing yet">
 ```
 
+## What UX review is for
+
+UX review asks product owners and designers to decide a design direction. It is not a visual check. Confirming that a fix works, that a change matches its specification or an established pattern, or that screenshots look right is frontend review, which a maintainer or developer does without UX review. Only an unsettled design decision gets the **UX review requested** section.
+
 ## Routes
 
 - **Frontend review sufficient:** The change preserves the established experience, or the evidence settles the material visual and interaction choices. Cite that evidence and continue with `ha-frontend-review`.
