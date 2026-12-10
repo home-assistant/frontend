@@ -261,10 +261,10 @@ export class HaFilterList extends LitElement {
       patterns: string[] | undefined
     ): FilterListRow[] => {
       const filter = search.toLowerCase();
-      // While typing a pattern, the list shows what it would match, which
+      // With patterns, the list shows what "Match …" would match, which
       // tests each text on its own, as the filter does
       const regExp =
-        allowPatterns && filter.includes("*")
+        allowPatterns && filter.trim()
           ? wildcardRegExp(filter.trim())
           : undefined;
       const matchesSearch = (texts: string[]) =>
