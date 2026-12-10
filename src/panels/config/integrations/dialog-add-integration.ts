@@ -594,7 +594,6 @@ class AddIntegrationDialog extends DialogHistoryMixin<
       const ofCategory = (item: IntegrationListItem) =>
         inCategory(item.categories, category, subcategory);
 
-      // A brand in it as one row, otherwise only its integrations in it
       if (collection) {
         const domains = INTEGRATION_COLLECTIONS[collection];
         return integrations
