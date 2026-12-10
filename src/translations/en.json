@@ -13597,12 +13597,9 @@
               },
               "data": {
                 "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
-                "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
                 "icon": "[%key:ui::panel::lovelace::editor::card::generic::icon%]",
                 "color": "[%key:ui::panel::lovelace::editor::card::tile::color%]",
                 "show_entity_picture": "[%key:ui::panel::lovelace::editor::card::tile::show_entity_picture%]",
-                "hide_state": "[%key:ui::panel::lovelace::editor::card::tile::hide_state%]",
-                "state_content": "[%key:ui::panel::lovelace::editor::card::tile::state_content%]",
                 "primary": "[%key:ui::panel::lovelace::editor::card::tile::primary%]",
                 "secondary": "[%key:ui::panel::lovelace::editor::card::tile::secondary%]",
                 "time_format": "[%key:ui::panel::lovelace::editor::card::generic::time_format%]",
@@ -13618,8 +13615,7 @@
               },
               "data_description": {
                 "color": "[%key:ui::panel::lovelace::editor::card::tile::color_helper%]",
-                "show_entity_picture": "Replaces the icon when the entity has a picture",
-                "hide_state": "Shows only the name, without the state under it"
+                "show_entity_picture": "Replaces the icon when the entity has a picture"
               },
               "selector": {
                 "content_layout": {

@@ -403,7 +403,7 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
         style=${styleMap(style)}
         class=${classMap({ active })}
         role=${ifDefined(hasFeatures ? "group" : undefined)}
-        aria-labelledby=${ifDefined(hasFeatures ? "name" : undefined)}
+        aria-label=${ifDefined(hasFeatures ? name : undefined)}
       >
         <ha-tile-container
           .featurePosition=${featurePosition}
@@ -455,7 +455,6 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
             <ha-entity-content
               slot="primary"
               class="primary"
-              id="name"
               default-content="name"
               .stateObj=${stateObj}
               .content=${primary}
