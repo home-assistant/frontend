@@ -15,6 +15,7 @@ import { computeDomain } from "../../../common/entity/compute_domain";
 import {
   createEntityFinder,
   type EntityFinder,
+  excludeEntities,
 } from "../../../common/entity/entity_filter";
 import { formatNumber } from "../../../common/number/format_number";
 import "../../../components/ha-card";
@@ -369,7 +370,10 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
         if (!homeBatteryStateOfChargeEntities) {
           return "";
         }
-        const maintenanceEntities = findSummaryEntities("maintenance").filter(
+        const maintenanceEntities = excludeEntities(
+          findSummaryEntities("maintenance"),
+          this._config.hidden_entities
+        ).filter(
           (entityId) =>
             !isExcludedFromMaintenance(
               entities,

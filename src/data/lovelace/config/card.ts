@@ -4,6 +4,16 @@ import type {
   LovelaceLayoutOptions,
 } from "../../../panels/lovelace/types";
 
+/**
+ * Set by a strategy on the cards it generates in edit mode, for the controls
+ * the panel showing them applies: `hideable` adds a show/hide toggle that
+ * fires `item-visibility-changed` with `id`.
+ */
+export interface LovelaceItemMetadata {
+  id: string;
+  hideable?: boolean;
+}
+
 export interface LovelaceCardConfig {
   index?: number;
   view_index?: number;
@@ -15,4 +25,5 @@ export interface LovelaceCardConfig {
   [key: string]: any;
   visibility?: VisibilityCondition[];
   disabled?: boolean;
+  metadata?: LovelaceItemMetadata;
 }

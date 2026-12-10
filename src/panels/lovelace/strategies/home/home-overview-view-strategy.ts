@@ -61,6 +61,7 @@ import { OTHER_DEVICES_FILTERS } from "./helpers/other-devices-filters";
 export interface HomeOverviewViewStrategyConfig {
   type: "home-overview";
   alert_entities?: SecurityAlertEntityConfig[];
+  maintenance_hidden_entities?: string[];
   favorite_entities?: string[];
   home_panel?: boolean;
   hide_welcome_message?: boolean;
@@ -377,7 +378,8 @@ export class HomeOverviewViewStrategy extends ReactiveElement {
       hass.panels.maintenance &&
       findMaintenanceEntities(
         hass,
-        getHomeBatteryStateOfChargeEntities(energyPrefs)
+        getHomeBatteryStateOfChargeEntities(energyPrefs),
+        config.maintenance_hidden_entities
       ).length > 0;
 
     const alertEntities = config.alert_entities ?? [];
@@ -473,6 +475,9 @@ export class HomeOverviewViewStrategy extends ReactiveElement {
           ? ({
               type: "home-summary",
               summary: "maintenance",
+              hidden_entities: config.maintenance_hidden_entities?.length
+                ? config.maintenance_hidden_entities
+                : undefined,
               tap_action: {
                 action: "navigate",
                 navigation_path: config.home_panel

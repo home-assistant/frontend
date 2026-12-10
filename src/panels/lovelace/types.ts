@@ -49,7 +49,20 @@ export interface Lovelace {
    * window's history and scroll position.
    */
   embedded?: boolean;
+  /**
+   * Ids of the generated items that are hidden. In edit mode they are still
+   * shown, with their visibility toggle off.
+   */
+  hiddenIds?: string[];
+  /**
+   * The host applies the controls that generated items declare in their
+   * `metadata`, so strategies add it in edit mode.
+   */
+  strategyEditSupport?: boolean;
 }
+
+export const strategyEditMode = (lovelace?: Lovelace): boolean =>
+  Boolean(lovelace?.editMode && lovelace.strategyEditSupport);
 
 export interface LovelaceBadge extends HTMLElement {
   hass?: HomeAssistant;
