@@ -59,7 +59,7 @@ describe("convertStatisticsToHistory", () => {
 describe("mergeHistoryResults", () => {
   test("month of LTS + recent history, 10 entities", async ({ bench }) => {
     await bench("month of LTS + recent history, 10 entities", () => {
-      mergeHistoryResults(historyResult, ltsResult);
+      mergeHistoryResults(historyResult, ltsResult, hass);
     }).run();
   });
 });

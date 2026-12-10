@@ -199,6 +199,7 @@ export class HuiHistoryGraphCard extends LitElement implements LovelaceCard {
       this._history = mergeHistoryResults(
         this._stateHistory,
         this._statisticsHistory,
+        this.hass!,
         this._config?.split_device_classes
       );
     }
