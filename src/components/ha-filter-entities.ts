@@ -1,5 +1,5 @@
 import type { ContextType } from "@lit/context";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { mdiFilterVariantRemove } from "@mdi/js";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
@@ -8,15 +8,14 @@ import { createRef, ref } from "lit/directives/ref";
 import memoizeOne from "memoize-one";
 import { consume } from "../common/decorators/consume";
 import {
+  FILTER_SEARCH_MIN_OPTIONS,
   FilterPanelController,
   filterPanelStyles,
 } from "../common/controllers/filter-panel-controller";
-import { consumeLocalize } from "../common/decorators/consume-context-entry";
 import { arrayWith, arrayWithout } from "../common/array/array-with";
 import { fireEvent } from "../common/dom/fire_event";
 import { computeStateDomain } from "../common/entity/compute_state_domain";
 import { stringCompare } from "../common/string/compare";
-import type { LocalizeFunc } from "../common/translations/localize";
 import { deepEqual } from "../common/util/deep-equal";
 import {
   apiContext,
@@ -36,16 +35,12 @@ import type { HaListSelectableVirtualized } from "./list/ha-list-selectable-virt
 import type { HaListVirtualizedItem } from "./list/ha-list-virtualized";
 
 interface EntityItem extends HaListVirtualizedItem {
-  stateObj: HassEntity;
+  stateObj: HassEntityState;
   name: string;
 }
 
 @customElement("ha-filter-entities")
 export class HaFilterEntities extends LitElement {
-  @state()
-  @consumeLocalize()
-  private _localize!: LocalizeFunc;
-
   @consume({ context: statesContext, subscribe: true })
   @state()
   private _states!: ContextType<typeof statesContext>;
@@ -80,6 +75,15 @@ export class HaFilterEntities extends LitElement {
 
   private _relatedRequestId = 0;
 
+  public connectedCallback() {
+    super.connectedCallback();
+    // The config pages are cached, so an item may have been edited while this
+    // filter was not on screen
+    if (this.hasUpdated && this.value?.length) {
+      this._findRelated();
+    }
+  }
+
   public willUpdate(properties: PropertyValues<this>) {
     super.willUpdate(properties);
 
@@ -108,12 +112,15 @@ export class HaFilterEntities extends LitElement {
         @expanded-changed=${this._expandedChanged}
       >
         <div slot="header" class="header">
-          ${this._localize("ui.panel.config.entities.caption")}
+          ${this._i18n.localize("ui.panel.config.entities.caption")}
           ${
             this.value?.length
               ? html`<div class="badge">${this.value?.length}</div>
                   <ha-icon-button
                     .path=${mdiFilterVariantRemove}
+                    .label=${this._i18n.localize(
+                      "ui.components.subpage-data-table.clear_filter"
+                    )}
                     @click=${this._clearFilter}
                   ></ha-icon-button>`
               : nothing
@@ -124,15 +131,19 @@ export class HaFilterEntities extends LitElement {
         this._panel.showContent
           ? html`
               <div class="content" ${ref(this._content)}>
-                <ha-input-search
-                  appearance="outlined"
-                  .value=${this._filter}
-                  @input=${this._handleSearchChange}
-                >
-                </ha-input-search>
+                ${
+                  this._filter ||
+                  Object.keys(this._states).length > FILTER_SEARCH_MIN_OPTIONS
+                    ? html`<ha-input-search
+                        appearance="outlined"
+                        .value=${this._filter}
+                        @input=${this._handleSearchChange}
+                      ></ha-input-search>`
+                    : nothing
+                }
                 <ha-list-selectable-virtualized
                   multi
-                  aria-label=${this._localize("ui.panel.config.entities.caption")}
+                  aria-label=${this._i18n.localize("ui.panel.config.entities.caption")}
                   .rows=${this._currentEntities()}
                   .rowRenderer=${this._renderItem}
                   @ha-list-item-selected=${this._handleItemToggled}

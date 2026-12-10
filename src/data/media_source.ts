@@ -9,10 +9,10 @@ export interface ResolvedMediaSource {
 }
 
 export const resolveMediaSource = (
-  hass: Pick<HomeAssistant, "callWS">,
+  callWS: HomeAssistant["callWS"],
   media_content_id: string
 ) =>
-  hass.callWS<ResolvedMediaSource>({
+  callWS<ResolvedMediaSource>({
     type: "media_source/resolve_media",
     media_content_id,
   });
@@ -22,17 +22,29 @@ export const resolveMediaSource = (
 // browser cache, so reuse the resolved URL for just under its validity.
 export const RESOLVE_CACHE_TIME = 23 * 60 * 60 * 1000; // 23 hours
 
+const resolveCaches = new WeakMap<HomeAssistant["callWS"], object>();
+
 export const resolveMediaSourceWithCache = (
-  hass: Pick<HomeAssistant, "callWS" | "hassUrl">,
+  callWS: HomeAssistant["callWS"],
   media_content_id: string
-): Promise<ResolvedMediaSource> =>
-  timeCacheEntityPromiseFunc(
+): Promise<ResolvedMediaSource> => {
+  let cache = resolveCaches.get(callWS);
+  if (!cache) {
+    cache = {};
+    resolveCaches.set(callWS, cache);
+  }
+  return timeCacheEntityPromiseFunc(
     "_resolvedMediaSource",
     RESOLVE_CACHE_TIME,
-    resolveMediaSource,
-    hass,
+    (_cache, contentId) =>
+      callWS<ResolvedMediaSource>({
+        type: "media_source/resolve_media",
+        media_content_id: contentId,
+      }),
+    cache,
     media_content_id
   );
+};
 
 export const browseLocalMediaPlayer = (
   callWS: HomeAssistant["callWS"],

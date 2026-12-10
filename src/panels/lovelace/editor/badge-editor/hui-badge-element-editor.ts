@@ -78,7 +78,7 @@ export class HuiBadgeElementEditor extends HuiTypedElementEditor<LovelaceBadgeCo
               .panel=${tab}
               .active=${this._currTab === tab}
             >
-              ${this.hass!.localize(
+              ${this._localize(
                 `ui.panel.lovelace.editor.edit_badge.tab_${tab}`
               )}
             </ha-tab-group-tab>

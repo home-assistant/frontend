@@ -1,6 +1,6 @@
 import type { ContextType } from "@lit/context";
 import { mdiSpeaker, mdiSpeakerPause, mdiSpeakerPlay } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { type CSSResultGroup, LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
@@ -30,7 +30,7 @@ class HaMediaPlayerToggle extends LitElement {
 
   @state()
   @consumeEntityState({ entityIdPath: ["entityId"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState;
 
   @consume({ context: entitiesContext, subscribe: true })
   @state()
@@ -59,7 +59,7 @@ class HaMediaPlayerToggle extends LitElement {
       areas: ContextType<typeof areasContext>,
       floors: ContextType<typeof floorsContext>,
       i18n: ContextType<typeof internationalizationContext>,
-      stateObj: HassEntity
+      stateObj: HassEntityState
     ) =>
       computeEntityPickerDisplay(
         {
@@ -104,6 +104,7 @@ class HaMediaPlayerToggle extends LitElement {
         <div class="secondary-text">${secondary}</div>
       </div>
       <ha-switch
+        .accessibleLabel=${primary}
         .disabled=${this.disabled}
         .checked=${this.checked}
         @change=${this._handleChange}

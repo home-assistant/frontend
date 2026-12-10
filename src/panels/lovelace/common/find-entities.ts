@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import type { HomeAssistant } from "../../../types";
 
@@ -37,7 +37,7 @@ export const findEntities = (
   entities: string[],
   entitiesFallback: string[],
   includeDomains?: string[],
-  entityFilter?: (stateObj: HassEntity) => boolean
+  entityFilter?: (stateObj: HassEntityState) => boolean
 ) => {
   const conditions: ((value: string) => boolean)[] = [];
 

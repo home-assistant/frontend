@@ -38,7 +38,6 @@ const LAZY_LOAD_TYPES = {
   area: () => import("../cards/hui-area-card"),
   calendar: () => import("../cards/hui-calendar-card"),
   conditional: () => import("../cards/hui-conditional-card"),
-  "entity-visibility": () => import("../cards/hui-entity-visibility-card"),
   "empty-state": () => import("../cards/hui-empty-state-card"),
   "energy-compare": () => import("../cards/energy/hui-energy-compare-card"),
   "energy-carbon-consumed-gauge": () =>
@@ -52,9 +51,26 @@ const LAZY_LOAD_TYPES = {
   "energy-distribution": () =>
     import("../cards/energy/hui-energy-distribution-card"),
   "energy-gas-graph": () => import("../cards/energy/hui-energy-gas-graph-card"),
-  "gas-sankey": () => import("../cards/water-gas/hui-water-gas-sankey-card"),
+  "energy-heat-graph": () =>
+    import("../cards/energy/hui-energy-heat-graph-card"),
+  "gas-devices-detail-graph": () =>
+    import("../cards/water-gas-heat/hui-water-gas-heat-devices-detail-graph-card"),
+  "water-devices-detail-graph": () =>
+    import("../cards/water-gas-heat/hui-water-gas-heat-devices-detail-graph-card"),
+  "gas-devices-graph": () =>
+    import("../cards/water-gas-heat/hui-water-gas-heat-devices-graph-card"),
+  "water-devices-graph": () =>
+    import("../cards/water-gas-heat/hui-water-gas-heat-devices-graph-card"),
+  "gas-sankey": () =>
+    import("../cards/water-gas-heat/hui-water-gas-heat-sankey-card"),
   "gas-flow-sankey": () =>
-    import("../cards/water-gas/hui-water-gas-flow-sankey-card"),
+    import("../cards/water-gas-heat/hui-water-gas-flow-sankey-card"),
+  "heat-devices-detail-graph": () =>
+    import("../cards/water-gas-heat/hui-water-gas-heat-devices-detail-graph-card"),
+  "heat-devices-graph": () =>
+    import("../cards/water-gas-heat/hui-water-gas-heat-devices-graph-card"),
+  "heat-sankey": () =>
+    import("../cards/water-gas-heat/hui-water-gas-heat-sankey-card"),
   "energy-water-graph": () =>
     import("../cards/energy/hui-energy-water-graph-card"),
   "energy-grid-neutrality-gauge": () =>
@@ -72,9 +88,10 @@ const LAZY_LOAD_TYPES = {
   "energy-usage-graph": () =>
     import("../cards/energy/hui-energy-usage-graph-card"),
   "energy-sankey": () => import("../cards/energy/hui-energy-sankey-card"),
-  "water-sankey": () => import("../cards/water-gas/hui-water-gas-sankey-card"),
+  "water-sankey": () =>
+    import("../cards/water-gas-heat/hui-water-gas-heat-sankey-card"),
   "water-flow-sankey": () =>
-    import("../cards/water-gas/hui-water-gas-flow-sankey-card"),
+    import("../cards/water-gas-heat/hui-water-gas-flow-sankey-card"),
   "power-sources-graph": () =>
     import("../cards/energy/hui-power-sources-graph-card"),
   "power-sankey": () => import("../cards/energy/hui-power-sankey-card"),
@@ -106,6 +123,7 @@ const LAZY_LOAD_TYPES = {
   "recovery-mode": () => import("../cards/hui-recovery-mode-card"),
   "toggle-group": () => import("../cards/hui-toggle-group-card"),
   "todo-list": () => import("../cards/hui-todo-list-card"),
+  "timer-list": () => import("../cards/hui-timer-list-card"),
   "shopping-list": () => import("../cards/hui-shopping-list-card"),
   starting: () => import("../cards/hui-starting-card"),
   "statistics-graph": () => import("../cards/hui-statistics-graph-card"),

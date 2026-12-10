@@ -27,7 +27,6 @@ import { HaTimeTrigger } from "../../../../src/panels/config/automation/trigger/
 import { HaTimePatternTrigger } from "../../../../src/panels/config/automation/trigger/types/ha-automation-trigger-time_pattern";
 import { HaWebhookTrigger } from "../../../../src/panels/config/automation/trigger/types/ha-automation-trigger-webhook";
 import { HaZoneTrigger } from "../../../../src/panels/config/automation/trigger/types/ha-automation-trigger-zone";
-import type { HomeAssistant } from "../../../../src/types";
 import "../../components/demo-black-white-row";
 
 const SCHEMAS: { name: string; triggers: Trigger[] }[] = [
@@ -130,8 +129,6 @@ const SCHEMAS: { name: string; triggers: Trigger[] }[] = [
 
 @customElement("demo-automation-editor-trigger")
 export class DemoAutomationEditorTrigger extends LitElement {
-  @state() private hass!: HomeAssistant;
-
   @state() private _disabled = false;
 
   private data: any = SCHEMAS.map((info) => info.triggers);
@@ -170,7 +167,6 @@ export class DemoAutomationEditorTrigger extends LitElement {
               (slot) => html`
                 <ha-automation-trigger
                   slot=${slot}
-                  .hass=${this.hass}
                   .triggers=${this.data[sampleIdx]}
                   .sampleIdx=${sampleIdx}
                   .disabled=${this._disabled}

@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { describe, expect, it } from "vitest";
 import type { DeviceRegistryEntry } from "../../src/data/device/device_registry";
 import {
@@ -12,7 +12,7 @@ const entity = {
   entity_id: "light.living_room",
   state: "on",
   attributes: {},
-} as HassEntity;
+} as HassEntityState;
 
 const entityRegistry = {
   "light.living_room": { device_id: "device_1" },
@@ -137,6 +137,75 @@ describe("filterSelectorEntities device filter", () => {
   });
 });
 
+describe("filterSelectorEntities capabilities filter", () => {
+  const button = {
+    entity_id: "event.button",
+    state: "unknown",
+    attributes: {
+      event_types: ["single_press", "long_press_start", "long_press_end"],
+      mode: "auto",
+    },
+  } as unknown as HassEntityState;
+
+  const matches = (
+    capabilities: Record<string, (string | string[])[]>,
+    stateObj: HassEntityState = button
+  ) => filterSelectorEntities({ capabilities }, stateObj);
+
+  it("matches when the entity has one of the listed values", () => {
+    expect(matches({ event_types: ["multi_press", "single_press"] })).toBe(
+      true
+    );
+    expect(matches({ event_types: ["multi_press", "press_start"] })).toBe(
+      false
+    );
+  });
+
+  it("requires every value of a nested list", () => {
+    expect(
+      matches({ event_types: [["long_press_start", "long_press_end"]] })
+    ).toBe(true);
+    expect(matches({ event_types: [["long_press_start", "press_end"]] })).toBe(
+      false
+    );
+  });
+
+  it("matches a nested list as one of the alternatives", () => {
+    expect(
+      matches({ event_types: ["multi_press", ["single_press", "press_end"]] })
+    ).toBe(false);
+    expect(
+      matches({
+        event_types: ["multi_press", ["long_press_start", "long_press_end"]],
+      })
+    ).toBe(true);
+  });
+
+  it("matches a scalar attribute against the listed values", () => {
+    expect(matches({ mode: ["auto", "manual"] })).toBe(true);
+    expect(matches({ mode: ["manual"] })).toBe(false);
+  });
+
+  it("requires every capability to match", () => {
+    expect(matches({ event_types: ["single_press"], mode: ["auto"] })).toBe(
+      true
+    );
+    expect(matches({ event_types: ["single_press"], mode: ["manual"] })).toBe(
+      false
+    );
+  });
+
+  it("does not match when the attribute is missing or null", () => {
+    expect(matches({ hvac_modes: ["heat"] })).toBe(false);
+    expect(
+      matches({ event_types: ["single_press"] }, {
+        ...button,
+        attributes: { event_types: null },
+      } as unknown as HassEntityState)
+    ).toBe(false);
+  });
+});
+
 describe("resolveEntityIDs", () => {
   const areaHass = {
     states: {
@@ -165,7 +234,7 @@ describe("resolveEntityIDs", () => {
 
   const resolve = (target) =>
     resolveEntityIDs(
-      areaHass,
+      areaHass.states,
       target,
       areaHass.entities,
       areaHass.devices,

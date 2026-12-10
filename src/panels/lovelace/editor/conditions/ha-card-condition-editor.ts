@@ -15,6 +15,7 @@ import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { ensureArray } from "../../../../common/array/ensure-array";
 import {
   isLogicalCondition,
@@ -27,6 +28,7 @@ import { dynamicElement } from "../../../../common/dom/dynamic-element-directive
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { stopPropagation } from "../../../../common/dom/stop_propagation";
 import { capitalizeFirstLetter } from "../../../../common/string/capitalize-first-letter";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import { handleStructError } from "../../../../common/structs/handle-errors";
 import "../../../../components/automation/ha-automation-condition-summary";
 import "../../../../components/automation/ha-automation-row-event-chip";
@@ -50,7 +52,7 @@ import "../../../config/automation/condition/types/ha-automation-condition-sun";
 import "../../../config/automation/condition/types/ha-automation-condition-template";
 import "../../../config/automation/condition/types/ha-automation-condition-zone";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistant, HomeAssistantFormatters } from "../../../../types";
 import type {
   NumericStateCondition as CoreNumericStateCondition,
   StateCondition as CoreStateCondition,
@@ -63,6 +65,7 @@ import { describeCondition } from "../../../../data/automation_i18n";
 import type { ConditionDescriptions } from "../../../../data/condition";
 import {
   conditionDescriptionsContext,
+  formattersContext,
   fullEntitiesContext,
 } from "../../../../data/context";
 import type { EntityRegistryEntry } from "../../../../data/entity/entity_registry";
@@ -236,11 +239,17 @@ export class HaCardConditionEditor extends LitElement {
 
   @property({ type: Boolean }) public last = false;
 
+  @property({ type: Boolean, reflect: true }) public disabled = false;
+
   @property({ attribute: false }) public sortableData?: VisibilityCondition;
 
   @state()
   @consume({ context: fullEntitiesContext, subscribe: true })
   private _entityReg: EntityRegistryEntry[] = [];
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: HomeAssistantFormatters;
 
   @state()
   @consume({ context: conditionDescriptionsContext, subscribe: true })
@@ -249,6 +258,8 @@ export class HaCardConditionEditor extends LitElement {
   @state()
   @consume({ context: conditionsEntityContext, subscribe: true })
   private _entityContext?: ConditionsEntityContext;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   private get _noEntity(): boolean {
     return this._entityContext?.mode === "filter";
@@ -349,12 +360,12 @@ export class HaCardConditionEditor extends LitElement {
         const validator = this._editor?.validateUIConfig;
         if (validator) {
           try {
-            validator(this._condition, this.hass);
+            validator(this._condition, this._localize);
             this._uiAvailable = true;
             this._uiWarnings = [];
           } catch (err) {
             this._uiWarnings = handleStructError(
-              this.hass.localize,
+              this._localize,
               err as Error
             ).warnings;
             this._uiAvailable = false;
@@ -370,7 +381,10 @@ export class HaCardConditionEditor extends LitElement {
       }
     }
 
-    if (changedProperties.has("condition") || changedProperties.has("hass")) {
+    if (
+      changedProperties.has("condition") ||
+      (changedProperties as Map<string, unknown>).has("_localize")
+    ) {
       this._updateLiveTest();
     }
   }
@@ -394,7 +408,7 @@ export class HaCardConditionEditor extends LitElement {
       this._hideLiveTest(this._condition)
     ) {
       this._override = "unknown";
-      this._conditionEvaluator.observe(undefined, this.hass);
+      this._conditionEvaluator.observe(undefined);
       this._liveTestResult = { state: "unknown" };
       return;
     }
@@ -415,10 +429,10 @@ export class HaCardConditionEditor extends LitElement {
 
     if (this.__clientInvalid) {
       this._override = "invalid";
-      this._conditionEvaluator.observe(undefined, this.hass);
+      this._conditionEvaluator.observe(undefined);
       this._liveTestResult = {
         state: "invalid",
-        message: this.hass.localize(
+        message: this._localize(
           "ui.panel.lovelace.editor.condition-editor.live_test_state.invalid"
         ),
       };
@@ -430,7 +444,7 @@ export class HaCardConditionEditor extends LitElement {
       this._override = undefined;
       this._liveTestResult = { state: "unknown" };
     }
-    this._conditionEvaluator.observe(this.__observed, this.hass, () =>
+    this._conditionEvaluator.observe(this.__observed, () =>
       this._liveTestContext()
     );
   }
@@ -447,7 +461,7 @@ export class HaCardConditionEditor extends LitElement {
       result === "visible" ? "pass" : result === "hidden" ? "fail" : "unknown";
     this._liveTestResult = {
       state: liveState,
-      message: this.hass.localize(
+      message: this._localize(
         `ui.panel.lovelace.editor.condition-editor.live_test_state.${liveState}`
       ),
     };
@@ -486,7 +500,7 @@ export class HaCardConditionEditor extends LitElement {
                 ? nothing
                 : html`<ha-automation-row-live-test
                     .state=${this._liveTestResult.state}
-                    .label=${this.hass.localize(
+                    .label=${this._localize(
                       `ui.panel.lovelace.editor.condition-editor.live_test_state.${this._liveTestResult.state}`
                     )}
                   ></ha-automation-row-live-test>`
@@ -512,11 +526,16 @@ export class HaCardConditionEditor extends LitElement {
                 ? capitalizeFirstLetter(
                     describeCondition(
                       summaryCondition,
-                      this.hass,
-                      this._entityReg
+                      this._entityReg,
+                      this.hass.localize,
+                      this.hass.locale,
+                      this.hass.config,
+                      this.hass.states,
+                      this.hass.entities,
+                      this._formatters
                     )
                   )
-                : this.hass.localize(
+                : this._localize(
                     `ui.panel.lovelace.editor.condition-editor.condition.${condition.condition}.label`
                   ) || condition.condition
             }
@@ -530,94 +549,22 @@ export class HaCardConditionEditor extends LitElement {
           >
             ${
               this._testingResult
-                ? this.hass.localize(
+                ? this._localize(
                     "ui.panel.lovelace.editor.condition-editor.testing_pass"
                   )
-                : this.hass.localize(
+                : this._localize(
                     "ui.panel.lovelace.editor.condition-editor.testing_error"
                   )
             }
           </ha-automation-row-event-chip>
           <slot name="drag-handle" slot="icons"></slot>
-          <ha-dropdown
-            slot="icons"
-            @wa-select=${this._handleAction}
-            @click=${stopPropagation}
-            placement="bottom-end"
-          >
-            <ha-icon-button
-              slot="trigger"
-              .label=${this.hass.localize("ui.common.menu")}
-              .path=${mdiDotsVertical}
-            >
-            </ha-icon-button>
-
-            ${
-              hideLiveTest
-                ? nothing
-                : html`<ha-dropdown-item value="test">
-                    ${this.hass.localize(
-                      "ui.panel.lovelace.editor.condition-editor.test"
-                    )}
-                    <ha-svg-icon slot="icon" .path=${mdiFlask}></ha-svg-icon>
-                  </ha-dropdown-item>`
-            }
-
-            <ha-dropdown-item value="duplicate">
-              ${this.hass.localize(
-                "ui.panel.lovelace.editor.edit_card.duplicate"
-              )}
-              <ha-svg-icon
-                slot="icon"
-                .path=${mdiContentDuplicate}
-              ></ha-svg-icon>
-            </ha-dropdown-item>
-
-            <ha-dropdown-item value="copy">
-              ${this.hass.localize("ui.panel.lovelace.editor.edit_card.copy")}
-              <ha-svg-icon slot="icon" .path=${mdiContentCopy}></ha-svg-icon>
-            </ha-dropdown-item>
-
-            <ha-dropdown-item value="cut">
-              ${this.hass.localize("ui.panel.lovelace.editor.edit_card.cut")}
-              <ha-svg-icon slot="icon" .path=${mdiContentCut}></ha-svg-icon>
-            </ha-dropdown-item>
-
-            <ha-dropdown-item value="move_up" .disabled=${this.first}>
-              ${this.hass.localize("ui.panel.config.automation.editor.move_up")}
-              <ha-svg-icon slot="icon" .path=${mdiArrowUp}></ha-svg-icon>
-            </ha-dropdown-item>
-
-            <ha-dropdown-item value="move_down" .disabled=${this.last}>
-              ${this.hass.localize(
-                "ui.panel.config.automation.editor.move_down"
-              )}
-              <ha-svg-icon slot="icon" .path=${mdiArrowDown}></ha-svg-icon>
-            </ha-dropdown-item>
-
-            <ha-dropdown-item
-              value="toggle_yaml"
-              .disabled=${!this._uiAvailable}
-            >
-              ${this.hass.localize(
-                `ui.panel.lovelace.editor.edit_view.edit_${!this._yamlMode ? "yaml" : "ui"}`
-              )}
-              <ha-svg-icon slot="icon" .path=${mdiPlaylistEdit}></ha-svg-icon>
-            </ha-dropdown-item>
-
-            <wa-divider></wa-divider>
-
-            <ha-dropdown-item variant="danger" value="delete">
-              ${this.hass!.localize("ui.common.delete")}
-              <ha-svg-icon slot="icon" .path=${mdiDelete}></ha-svg-icon>
-            </ha-dropdown-item>
-          </ha-dropdown>
+          ${this.disabled ? nothing : this._renderMenu(hideLiveTest)}
           ${
             !this._uiAvailable
               ? html`
                   <ha-alert
                     alert-type="warning"
-                    .title=${this.hass.localize(
+                    .title=${this._localize(
                       "ui.errors.config.editor_not_supported"
                     )}
                   >
@@ -633,9 +580,7 @@ export class HaCardConditionEditor extends LitElement {
                           `
                         : nothing
                     }
-                    ${this.hass.localize(
-                      "ui.errors.config.edit_in_yaml_supported"
-                    )}
+                    ${this._localize("ui.errors.config.edit_in_yaml_supported")}
                   </ha-alert>
                 `
               : nothing
@@ -646,15 +591,16 @@ export class HaCardConditionEditor extends LitElement {
                 ? html`
                     <ha-yaml-editor
                       .defaultValue=${this.condition}
+                      .readOnly=${this.disabled}
                       @value-changed=${this._onYamlChange}
                     ></ha-yaml-editor>
                   `
                 : this._usesAutomationEditor
                   ? html`
                       <ha-automation-condition-editor
-                        .hass=${this.hass}
                         .condition=${condition}
                         .uiSupported=${true}
+                        .disabled=${this.disabled}
                         @ui-mode-not-available=${this._handleUiModeNotAvailable}
                       ></ha-automation-condition-editor>
                     `
@@ -667,6 +613,7 @@ export class HaCardConditionEditor extends LitElement {
                         {
                           hass: this.hass,
                           condition: condition,
+                          disabled: this.disabled,
                         }
                       )}
                     `
@@ -674,6 +621,74 @@ export class HaCardConditionEditor extends LitElement {
           </div>
         </ha-expansion-panel>
       </div>
+    `;
+  }
+
+  private _renderMenu(hideLiveTest: boolean) {
+    return html`
+      <ha-dropdown
+        slot="icons"
+        @wa-select=${this._handleAction}
+        @click=${stopPropagation}
+        placement="bottom-end"
+      >
+        <ha-icon-button
+          slot="trigger"
+          .label=${this._localize("ui.common.menu")}
+          .path=${mdiDotsVertical}
+        >
+        </ha-icon-button>
+
+        ${
+          hideLiveTest
+            ? nothing
+            : html`<ha-dropdown-item value="test">
+                ${this._localize(
+                  "ui.panel.lovelace.editor.condition-editor.test"
+                )}
+                <ha-svg-icon slot="icon" .path=${mdiFlask}></ha-svg-icon>
+              </ha-dropdown-item>`
+        }
+
+        <ha-dropdown-item value="duplicate">
+          ${this._localize("ui.panel.lovelace.editor.edit_card.duplicate")}
+          <ha-svg-icon slot="icon" .path=${mdiContentDuplicate}></ha-svg-icon>
+        </ha-dropdown-item>
+
+        <ha-dropdown-item value="copy">
+          ${this._localize("ui.panel.lovelace.editor.edit_card.copy")}
+          <ha-svg-icon slot="icon" .path=${mdiContentCopy}></ha-svg-icon>
+        </ha-dropdown-item>
+
+        <ha-dropdown-item value="cut">
+          ${this._localize("ui.panel.lovelace.editor.edit_card.cut")}
+          <ha-svg-icon slot="icon" .path=${mdiContentCut}></ha-svg-icon>
+        </ha-dropdown-item>
+
+        <ha-dropdown-item value="move_up" .disabled=${this.first}>
+          ${this._localize("ui.panel.config.automation.editor.move_up")}
+          <ha-svg-icon slot="icon" .path=${mdiArrowUp}></ha-svg-icon>
+        </ha-dropdown-item>
+
+        <ha-dropdown-item value="move_down" .disabled=${this.last}>
+          ${this._localize("ui.panel.config.automation.editor.move_down")}
+          <ha-svg-icon slot="icon" .path=${mdiArrowDown}></ha-svg-icon>
+        </ha-dropdown-item>
+
+        <ha-dropdown-item value="toggle_yaml" .disabled=${!this._uiAvailable}>
+          ${this._localize(
+            `ui.panel.lovelace.editor.edit_view.edit_${!this._yamlMode ? "yaml" : "ui"}`
+          )}
+          <ha-svg-icon slot="icon" .path=${mdiPlaylistEdit}></ha-svg-icon>
+        </ha-dropdown-item>
+
+        <wa-divider></wa-divider>
+
+        <ha-dropdown-item variant="danger" value="delete">
+          ${this._localize("ui.common.delete")}
+          <ha-svg-icon slot="icon" .path=${mdiDelete}></ha-svg-icon>
+        </ha-dropdown-item>
+      </ha-dropdown>
     `;
   }
 
@@ -762,10 +777,7 @@ export class HaCardConditionEditor extends LitElement {
   // Automation editors emit this when UI mode can't handle the config.
   private _handleUiModeNotAvailable(ev: CustomEvent) {
     ev.stopPropagation();
-    this._uiWarnings = handleStructError(
-      this.hass.localize,
-      ev.detail
-    ).warnings;
+    this._uiWarnings = handleStructError(this._localize, ev.detail).warnings;
     this._uiAvailable = false;
     if (!this._yamlMode) {
       this._yamlMode = true;
@@ -787,6 +799,14 @@ export class HaCardConditionEditor extends LitElement {
         position: relative;
         color: var(--secondary-text-color);
         opacity: 0.9;
+      }
+      :host([disabled]) ha-expansion-panel::part(summary) {
+        color: var(--ha-color-text-disabled);
+      }
+      :host([disabled]) .icon-badge-wrapper,
+      :host([disabled]) ha-automation-condition-summary {
+        color: var(--ha-color-text-disabled);
+        opacity: 0.8;
       }
       .content {
         padding: 12px;

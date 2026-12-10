@@ -108,7 +108,7 @@ class HaPanelToolsActionHistory extends LitElement {
       userIdToName: Record<string, string>,
       systemUserIds: Set<string>,
       services: HomeAssistant["services"],
-      _entities: HomeAssistant["entities"],
+      entities: HomeAssistant["entities"],
       devices: HomeAssistant["devices"],
       areas: HomeAssistant["areas"],
       floors: HomeAssistant["floors"]
@@ -118,7 +118,13 @@ class HaPanelToolsActionHistory extends LitElement {
         const user = computeUserCause(call, userIdToName, systemUserIds);
         // Names come from the registries, which are inputs. The states are
         // not, so the rows are not rebuilt on every state change.
-        const cause = computeContextCause(this.hass, call) ?? user;
+        const cause =
+          computeContextCause(
+            this.hass.states,
+            { entities, devices, areas, floors },
+            localize,
+            call
+          ) ?? user;
         const data = call.service_data;
         return {
           id: String(index),
@@ -314,7 +320,7 @@ class HaPanelToolsActionHistory extends LitElement {
       const [calls, traceContexts] = await Promise.all([
         fetch,
         isComponentLoaded(this.hass.config, "trace")
-          ? loadTraceContexts(this.hass).catch(() => this._traceContexts)
+          ? loadTraceContexts(this.hass.callWS).catch(() => this._traceContexts)
           : this._traceContexts,
       ]);
       if (this._fetch === fetch) {

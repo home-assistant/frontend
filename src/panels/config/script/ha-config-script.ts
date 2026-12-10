@@ -1,4 +1,4 @@
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators";
 import memoizeOne from "memoize-one";
@@ -61,7 +61,7 @@ class HaConfigScript extends HassRouterPage {
   }, 10);
 
   private _getScripts = memoizeOne(
-    (states: HassEntities): ScriptEntity[] =>
+    (states: HassEntityStates): ScriptEntity[] =>
       Object.values(states).filter(
         (entity) =>
           computeStateDomain(entity) === "script" && !entity.attributes.restored

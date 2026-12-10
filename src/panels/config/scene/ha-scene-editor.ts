@@ -14,7 +14,7 @@ import {
   mdiPlaylistEdit,
   mdiTag,
 } from "@mdi/js";
-import type { HassEntity, HassEvent } from "home-assistant-js-websocket";
+import type { HassEntityState, HassEvent } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
@@ -432,8 +432,8 @@ export class HaSceneEditor extends DirtyStateProviderMixin<number>()(
                 ${devices.map(
                   (device) => html`
                     <ha-card outlined>
-                      <h1 class="card-header">
-                        ${device.name}
+                      <div class="card-header">
+                        <h1>${device.name}</h1>
                         <ha-icon-button
                           .path=${mdiDelete}
                           .label=${this.hass.localize(
@@ -442,7 +442,7 @@ export class HaSceneEditor extends DirtyStateProviderMixin<number>()(
                           .device=${device.id}
                           @click=${this._deleteDevice}
                         ></ha-icon-button>
-                      </h1>
+                      </div>
                       <ha-list-base>
                         ${device.entities.map((entityId) => {
                           const entityStateObj = this.hass.states[entityId];
@@ -1241,7 +1241,7 @@ export class HaSceneEditor extends DirtyStateProviderMixin<number>()(
   // Memoized per config so re-renders reuse the same object references and
   // the state badges skip work when nothing changed.
   private _sceneStateObjs = memoizeOne((config?: SceneConfig) => {
-    const objs: Record<string, HassEntity | undefined> = {};
+    const objs: Record<string, HassEntityState | undefined> = {};
     for (const entityId of Object.keys(config?.entities ?? {})) {
       objs[entityId] = sceneEntityStateObj(
         entityId,
@@ -1258,8 +1258,8 @@ export class HaSceneEditor extends DirtyStateProviderMixin<number>()(
   // target.
   private _badgeStateObj(
     entityId: string,
-    entityStateObj: HassEntity
-  ): HassEntity | undefined {
+    entityStateObj: HassEntityState
+  ): HassEntityState | undefined {
     return this._mode === "live"
       ? entityStateObj
       : this._sceneStateObjs(this._config)[entityId];
@@ -1475,10 +1475,21 @@ export class HaSceneEditor extends DirtyStateProviderMixin<number>()(
         ha-card ha-icon-button {
           color: var(--secondary-text-color);
         }
-        .card-header > ha-icon-button {
-          float: right;
-          position: relative;
-          top: -8px;
+        .card-header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding-top: var(--ha-space-3);
+          padding-bottom: var(--ha-space-3);
+        }
+        .card-header h1 {
+          margin: 0;
+          min-width: 0;
+          font: inherit;
+          overflow-wrap: anywhere;
+        }
+        .card-header ha-icon-button {
+          flex: none;
         }
         span[slot="introduction"] a {
           color: var(--primary-color);

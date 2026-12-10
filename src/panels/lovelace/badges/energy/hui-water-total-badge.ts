@@ -1,5 +1,5 @@
 import { mdiWater } from "@mdi/js";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { consume } from "../../../../common/decorators/consume";
@@ -23,9 +23,9 @@ import type { WaterTotalBadgeConfig } from "../types";
 export class HuiWaterTotalBadge extends LitElement implements LovelaceBadge {
   @state()
   @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntities, HassEntities>({
+  @transform<HassEntityStates, HassEntityStates>({
     transformer: function (this: HuiWaterTotalBadge, states) {
-      const tracked: HassEntities = {};
+      const tracked: HassEntityStates = {};
       this._data?.prefs.energy_sources.forEach((source) => {
         if (
           source.type === "water" &&
@@ -39,7 +39,7 @@ export class HuiWaterTotalBadge extends LitElement implements LovelaceBadge {
     },
     watch: ["_data"],
   })
-  private _states: HassEntities = {};
+  private _states: HassEntityStates = {};
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })

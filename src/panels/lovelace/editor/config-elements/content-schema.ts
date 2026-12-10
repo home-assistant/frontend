@@ -1,5 +1,4 @@
 import { mdiTextShort } from "@mdi/js";
-import type { LocalizeFunc } from "../../../../common/translations/localize";
 import type { HaFormSchema } from "../../../../components/ha-form/types";
 
 export interface TileContentFormConfig {
@@ -17,7 +16,7 @@ export interface BadgeContentFormConfig {
   displayed_elements?: string[];
 }
 
-const colorSchema = {
+export const colorSchema = {
   name: "color",
   selector: {
     ui_color: {
@@ -27,115 +26,38 @@ const colorSchema = {
   },
 } as const satisfies HaFormSchema;
 
-export const contentLayoutSchema = (localize: LocalizeFunc) =>
-  ({
-    name: "content_layout",
-    required: true,
-    selector: {
-      select: {
-        mode: "box",
-        options: ["horizontal", "vertical"].map((value) => ({
-          label: localize(
-            `ui.panel.lovelace.editor.card.tile.content_layout_options.${value}`
-          ),
-          value,
-          image: {
-            src: `/static/images/form/tile_content_layout_${value}.svg`,
-            src_dark: `/static/images/form/tile_content_layout_${value}_dark.svg`,
-            flip_rtl: true,
-          },
-        })),
-      },
+export const contentLayoutSchema = {
+  name: "content_layout",
+  required: true,
+  selector: {
+    select: {
+      mode: "box",
+      translation_key: "content_layout",
+      options: ["horizontal", "vertical"].map((value) => ({
+        value,
+        image: {
+          src: `/static/images/form/tile_content_layout_${value}.svg`,
+          src_dark: `/static/images/form/tile_content_layout_${value}_dark.svg`,
+          flip_rtl: true,
+        },
+      })),
     },
-  }) as const satisfies HaFormSchema;
+  },
+} as const satisfies HaFormSchema;
 
-export const displayedElementsSchema = (localize: LocalizeFunc) =>
-  ({
-    name: "displayed_elements",
-    selector: {
-      select: {
-        mode: "list",
-        multiple: true,
-        options: (["name", "state", "icon"] as const).map((value) => ({
-          value,
-          label: localize(
-            `ui.panel.lovelace.editor.badge.entity.displayed_elements_options.${value}`
-          ),
-        })),
-      },
+export const displayedElementsSchema = {
+  name: "displayed_elements",
+  selector: {
+    select: {
+      mode: "list",
+      multiple: true,
+      translation_key: "displayed_elements",
+      options: ["name", "state", "icon"],
     },
-  }) as const satisfies HaFormSchema;
+  },
+} as const satisfies HaFormSchema;
 
-export const tileContentSchema = (
-  localize: LocalizeFunc,
-  showTimeFormat: boolean
-) =>
-  ({
-    name: "content",
-    flatten: true,
-    type: "expandable",
-    iconPath: mdiTextShort,
-    schema: [
-      {
-        name: "name",
-        selector: {
-          entity_name: {},
-        },
-        context: { entity: "entity" },
-      },
-      {
-        name: "",
-        type: "grid",
-        schema: [
-          {
-            name: "icon",
-            selector: {
-              icon: {},
-            },
-            context: { icon_entity: "entity" },
-          },
-          colorSchema,
-          {
-            name: "show_entity_picture",
-            selector: {
-              boolean: {},
-            },
-          },
-          {
-            name: "hide_state",
-            selector: {
-              boolean: {},
-            },
-          },
-        ],
-      },
-      {
-        name: "state_content",
-        visible: { field: "hide_state", operator: "not_eq", value: true },
-        selector: {
-          ui_state_content: {
-            allow_context: true,
-          },
-        },
-        context: {
-          filter_entity: "entity",
-        },
-      },
-      {
-        name: "time_format",
-        visible: showTimeFormat,
-        selector: {
-          ui_time_format: {},
-        },
-      },
-      contentLayoutSchema(localize),
-    ],
-  }) as const satisfies HaFormSchema;
-
-export const badgeContentSchema = (
-  localize: LocalizeFunc,
-  showTimeFormat: boolean
-) =>
+export const badgeContentSchema = (showTimeFormat: boolean, dateOnly = false) =>
   ({
     name: "content",
     type: "expandable",
@@ -169,7 +91,7 @@ export const badgeContentSchema = (
           },
         ],
       },
-      displayedElementsSchema(localize),
+      displayedElementsSchema,
       {
         name: "state_content",
         selector: {
@@ -185,7 +107,7 @@ export const badgeContentSchema = (
         name: "time_format",
         visible: showTimeFormat,
         selector: {
-          ui_time_format: {},
+          ui_time_format: { date_only: dateOnly },
         },
       },
     ],

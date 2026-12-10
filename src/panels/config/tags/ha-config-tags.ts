@@ -295,7 +295,7 @@ export class HaConfigTags extends SubscribeMixin(LitElement) {
 
   private async _fetchTags() {
     try {
-      this._tags = await fetchTags(this.hass);
+      this._tags = await fetchTags(this.hass.callWS);
       this._loadFailed = false;
     } catch {
       this._loadFailed = true;

@@ -242,7 +242,6 @@ export class HaPanelLogbook extends LitElement {
               </div>
 
               <ha-logbook
-                .hass=${this.hass}
                 .time=${this._time}
                 .entityIds=${this._shownEntityIds}
                 .causeFilter=${this._shownCauses}
@@ -438,7 +437,13 @@ export class HaPanelLogbook extends LitElement {
       devices: HomeAssistant["devices"],
       areas: HomeAssistant["areas"]
     ): string[] =>
-      resolveEntityIDs(this.hass, targetPickerValue, entities, devices, areas)
+      resolveEntityIDs(
+        this.hass.states,
+        targetPickerValue,
+        entities,
+        devices,
+        areas
+      )
   );
 
   // Same rules as the target picker, so that the chip and the picker agree.

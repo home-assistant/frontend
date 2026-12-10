@@ -19,7 +19,7 @@ import {
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
@@ -77,8 +77,11 @@ import type {
 } from "../../../data/data_table_filters";
 import {
   deserializeFilters,
+  countActiveFilters,
   isFilterUsed,
   isRelatedItemsFilterUsed,
+  listFilterValue,
+  matchesListFilter,
   serializeFilters,
 } from "../../../data/data_table_filters";
 import { UNAVAILABLE } from "../../../data/entity/entity";
@@ -105,6 +108,7 @@ import {
 } from "../../../dialogs/generic/show-dialog-box";
 import { showMoreInfoDialog } from "../../../dialogs/more-info/show-ha-more-info-dialog";
 import "../../../layouts/hass-tabs-subpage-data-table";
+import type { HaTabsSubpageDataTable } from "../../../layouts/hass-tabs-subpage-data-table";
 import { SubscribeMixin } from "../../../mixins/subscribe-mixin";
 import { haStyle } from "../../../resources/styles";
 import type { HomeAssistant, Route } from "../../../types";
@@ -156,6 +160,9 @@ class HaScriptPicker extends SubscribeMixin(LitElement) {
   @property({ attribute: false }) public cloudStatus?: CloudStatus;
 
   @state() private _selected: string[] = [];
+
+  @query("hass-tabs-subpage-data-table", true)
+  private _dataTable!: HaTabsSubpageDataTable;
 
   @state() private _activeFilters?: string[];
 
@@ -470,16 +477,9 @@ class HaScriptPicker extends SubscribeMixin(LitElement) {
         selectable
         .selected=${this._selected.length}
         @selection-changed=${this._handleSelectionChanged}
-        .filters=${
-          Object.values(this._filters).filter((filter) =>
-            Array.isArray(filter.value)
-              ? filter.value.length
-              : filter.value &&
-                Object.values(filter.value).some((val) =>
-                  Array.isArray(val) ? val.length : val
-                )
-          ).length
-        }
+        .filters=${countActiveFilters(
+          Object.values(this._filters).map((filter) => filter.value)
+        )}
         .columns=${this._columns(this.hass.localize, scripts)}
         .data=${scripts}
         .empty=${!this.scripts.length}
@@ -628,66 +628,66 @@ class HaScriptPicker extends SubscribeMixin(LitElement) {
                 }`
             : nothing
         }
-        ${
-          this.narrow || areasInOverflow
-            ? html` <ha-dropdown
-                slot="selection-bar"
-                @wa-select=${this._handleBulkAction}
-              >
-                ${
-                  this.narrow
-                    ? html`<ha-assist-chip
-                        .label=${this.hass.localize(
-                          "ui.panel.config.automation.picker.bulk_action"
-                        )}
-                        slot="trigger"
-                      >
-                        <ha-svg-icon
-                          slot="trailing-icon"
-                          .path=${mdiMenuDown}
-                        ></ha-svg-icon>
-                      </ha-assist-chip>`
-                    : html`<ha-icon-button
-                        .path=${mdiDotsVertical}
-                        .label=${this.hass.localize(
-                          "ui.panel.config.automation.picker.bulk_action"
-                        )}
-                        slot="trigger"
-                      ></ha-icon-button>`
-                }
-                ${
-                  this.narrow
-                    ? html`<ha-dropdown-item>
-                        ${this.hass.localize(
-                          "ui.panel.config.automation.picker.bulk_actions.move_category"
-                        )}
-                        ${this._renderCategoryItems("submenu")}
-                      </ha-dropdown-item>`
-                    : nothing
-                }
-                ${
-                  this.narrow || labelsInOverflow
-                    ? html`<ha-dropdown-item>
-                        ${this.hass.localize(
-                          "ui.panel.config.automation.picker.bulk_actions.add_label"
-                        )}
-                        ${this._renderLabelItems("submenu")}
-                      </ha-dropdown-item>`
-                    : nothing
-                }
-                ${
-                  this.narrow || areasInOverflow
-                    ? html`<ha-dropdown-item>
-                        ${this.hass.localize(
-                          "ui.panel.config.devices.picker.bulk_actions.move_area"
-                        )}
-                        ${this._renderAreaItems("submenu")}
-                      </ha-dropdown-item>`
-                    : nothing
-                }
-              </ha-dropdown>`
-            : nothing
-        }
+        <ha-dropdown slot="selection-bar" @wa-select=${this._handleBulkAction}>
+          ${
+            this.narrow
+              ? html`<ha-assist-chip
+                  .label=${this.hass.localize(
+                    "ui.panel.config.automation.picker.bulk_action"
+                  )}
+                  slot="trigger"
+                >
+                  <ha-svg-icon
+                    slot="trailing-icon"
+                    .path=${mdiMenuDown}
+                  ></ha-svg-icon>
+                </ha-assist-chip>`
+              : html`<ha-icon-button
+                  .path=${mdiDotsVertical}
+                  .label=${this.hass.localize(
+                    "ui.panel.config.automation.picker.bulk_action"
+                  )}
+                  slot="trigger"
+                ></ha-icon-button>`
+          }
+          ${
+            this.narrow
+              ? html`<ha-dropdown-item>
+                  ${this.hass.localize(
+                    "ui.panel.config.automation.picker.bulk_actions.move_category"
+                  )}
+                  ${this._renderCategoryItems("submenu")}
+                </ha-dropdown-item>`
+              : nothing
+          }
+          ${
+            this.narrow || labelsInOverflow
+              ? html`<ha-dropdown-item>
+                  ${this.hass.localize(
+                    "ui.panel.config.automation.picker.bulk_actions.add_label"
+                  )}
+                  ${this._renderLabelItems("submenu")}
+                </ha-dropdown-item>`
+              : nothing
+          }
+          ${
+            this.narrow || areasInOverflow
+              ? html`<ha-dropdown-item>
+                    ${this.hass.localize(
+                      "ui.panel.config.devices.picker.bulk_actions.move_area"
+                    )}
+                    ${this._renderAreaItems("submenu")}
+                  </ha-dropdown-item>
+                  <wa-divider></wa-divider>`
+              : nothing
+          }
+          <ha-dropdown-item value="delete_selected" variant="danger">
+            <ha-svg-icon slot="icon" .path=${mdiDelete}></ha-svg-icon>
+            ${this.hass.localize(
+              "ui.panel.config.script.picker.bulk_actions.delete_selected.button"
+            )}
+          </ha-dropdown-item>
+        </ha-dropdown>
         ${
           !this.scripts.length
             ? html` <div class="empty" slot="empty">
@@ -734,7 +734,7 @@ class HaScriptPicker extends SubscribeMixin(LitElement) {
   private _labelClicked = (ev: CustomEvent) => {
     const label = ev.detail.label;
     this._setFilter("ha-filter-labels", {
-      value: [label.label_id],
+      value: { ids: [label.label_id] },
       items: undefined,
     });
   };
@@ -742,16 +742,14 @@ class HaScriptPicker extends SubscribeMixin(LitElement) {
   private _groupActions = memoizeOne(categoryGroupActions);
 
   private _categoryDeleted = (categoryId: string) => {
-    const value = this._filters["ha-filter-categories"]?.value;
+    const value = listFilterValue(this._filters["ha-filter-categories"]?.value);
 
-    if (!Array.isArray(value) || !value.includes(categoryId)) {
+    if (!value?.ids?.includes(categoryId)) {
       return;
     }
 
-    const remaining = value.filter((id) => id !== categoryId);
-
     this._setFilter("ha-filter-categories", {
-      value: remaining.length ? remaining : undefined,
+      value: { ...value, ids: value.ids.filter((id) => id !== categoryId) },
       items: undefined,
     });
   };
@@ -805,27 +803,24 @@ class HaScriptPicker extends SubscribeMixin(LitElement) {
         // the filters below only expose the selected options (as filter.value);
         // applying the filter must be done here
       } else if (isFilterUsed(key, filter, "ha-filter-categories")) {
-        filteredEntityIds = filteredEntityIds.filter((entityId) => {
-          const category = this._entityReg.find(
-            (reg) => reg.entity_id === entityId
-          )?.categories.script;
-
-          return (
-            category !== undefined &&
-            Array.isArray(filter.value) &&
-            filter.value.includes(category)
-          );
-        });
+        filteredEntityIds = filteredEntityIds.filter((entityId) =>
+          matchesListFilter(filter.value, [
+            this._entityReg.find((reg) => reg.entity_id === entityId)
+              ?.categories.script,
+          ])
+        );
       } else if (isFilterUsed(key, filter, "ha-filter-labels")) {
         filteredEntityIds = filteredEntityIds.filter((entityId) =>
-          this._entityReg
-            .find((reg) => reg.entity_id === entityId)
-            ?.labels.some((lbl) => (filter.value as string[]).includes(lbl))
+          matchesListFilter(
+            filter.value,
+            this._entityReg.find((reg) => reg.entity_id === entityId)?.labels
+          )
         );
       } else if (isFilterUsed(key, filter, "ha-filter-voice-assistants")) {
         filteredEntityIds = filteredEntityIds.filter((entityId) =>
-          getEntityVoiceAssistantsIds(this._entityReg, entityId).some((va) =>
-            (filter.value as string[]).includes(va)
+          matchesListFilter(
+            filter.value,
+            getEntityVoiceAssistantsIds(this._entityReg, entityId)
           )
         );
       }
@@ -1087,7 +1082,7 @@ ${rejected
           this.hass,
           script.entity_id
         );
-        showScriptEditor(response.config);
+        showScriptEditor({ ...response.config, alias: undefined });
         return;
       }
       await showAlertDialog(this, {
@@ -1140,6 +1135,48 @@ ${rejected
       });
     }
   }
+
+  private _deleteSelected = () => {
+    // Only rows with an entity registry entry are selectable, so every selected
+    // script has a unique ID. The backend still refuses the ones that aren't
+    // stored in scripts.yaml, those end up in the failure alert.
+    const entries = this._entityReg.filter((entry) =>
+      this._selected.includes(entry.entity_id)
+    );
+    let failedCount = 0;
+
+    showConfirmationDialog(this, {
+      title: this.hass.localize(
+        "ui.panel.config.script.picker.bulk_actions.delete_selected.confirm_title"
+      ),
+      text: this.hass.localize(
+        "ui.panel.config.script.picker.bulk_actions.delete_selected.confirm_text",
+        { count: entries.length }
+      ),
+      confirmText: this.hass.localize("ui.common.delete"),
+      dismissText: this.hass.localize("ui.common.cancel"),
+      destructive: true,
+      action: async () => {
+        const results = await Promise.allSettled(
+          entries.map((entry) => deleteScript(this.hass, entry.unique_id))
+        );
+        failedCount = rejectedItems(results).length;
+        this._dataTable.clearSelection();
+      },
+    }).then((confirmed) => {
+      if (confirmed && failedCount) {
+        showAlertDialog(this, {
+          title: this.hass.localize(
+            "ui.panel.config.script.picker.bulk_actions.delete_selected.failed_title"
+          ),
+          text: this.hass.localize(
+            "ui.panel.config.script.picker.bulk_actions.delete_selected.failed",
+            { count: failedCount }
+          ),
+        });
+      }
+    });
+  };
 
   private _bulkCreateCategory = () => {
     showCategoryRegistryDetailDialog(this, {
@@ -1253,12 +1290,10 @@ ${rejected
           .slot=${slot}
           .value=${`label_${label.label_id}`}
           .action=${selected ? "remove" : "add"}
+          type="checkbox"
+          .checked=${selected}
+          .indeterminate=${partial}
         >
-          <ha-checkbox
-            slot="icon"
-            .checked=${selected}
-            .indeterminate=${partial}
-          ></ha-checkbox>
           <ha-label .color=${label.color} .description=${label.description}>
             ${
               label.icon
@@ -1306,6 +1341,11 @@ ${rejected
     const value = item.value;
 
     if (!value) {
+      return;
+    }
+
+    if (value === "delete_selected") {
+      this._deleteSelected();
       return;
     }
 

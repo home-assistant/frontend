@@ -11,6 +11,7 @@ import { floorDefaultIcon } from "../../../../components/ha-floor-icon";
 import type { AreaRegistryEntry } from "../../../../data/area/area_registry";
 import type { EnergyPreferences } from "../../../../data/energy";
 import { getEnergyPreferences } from "../../../../data/energy";
+import { getHomeBatteryStateOfChargeEntities } from "../../../../data/energy-battery";
 import type { SecurityAlertEntityConfig } from "../../../../data/frontend";
 import type { LovelaceCardConfig } from "../../../../data/lovelace/config/card";
 import type {
@@ -36,7 +37,10 @@ import type {
   TileCardConfig,
   UpdatesCardConfig,
 } from "../../cards/types";
-import { computeFavoriteCardConfig } from "../helpers/favorite-cards";
+import {
+  computeFavoriteCardConfig,
+  computeFavoriteCardsSize,
+} from "../helpers/favorite-cards";
 import { findMaintenanceEntities } from "../../../maintenance/strategies/maintenance-view-strategy";
 import {
   computeDefaultSecurityAlertVisibility,
@@ -290,7 +294,10 @@ export class HomeOverviewViewStrategy extends ReactiveElement {
     const favoriteEntities = (config.favorite_entities || []).filter(
       (entityId) => hass.states[entityId] !== undefined
     );
-    const maxCommonControls = Math.max(8, favoriteEntities.length);
+    const maxCommonControls = Math.max(
+      8,
+      computeFavoriteCardsSize(favoriteEntities)
+    );
 
     const favoritesHeadingCard: HeadingCardConfig = {
       type: "heading",
@@ -357,6 +364,9 @@ export class HomeOverviewViewStrategy extends ReactiveElement {
       )
     );
 
+    const energyPrefs = await preloadHomeEnergyPreferences(hass);
+    energyPreferencesPromises.delete(hass.connection);
+
     const hasLights =
       hass.panels.light && findEntities(allEntities, lightsFilters).length > 0;
     const hasMediaPlayers =
@@ -366,8 +376,11 @@ export class HomeOverviewViewStrategy extends ReactiveElement {
       hass.panels.security && findSecurityEntities(hass).length > 0;
     const hasMaintenance =
       hass.panels.maintenance &&
-      findMaintenanceEntities(hass, config.maintenance_hidden_entities).length >
-        0;
+      findMaintenanceEntities(
+        hass,
+        getHomeBatteryStateOfChargeEntities(energyPrefs),
+        config.maintenance_hidden_entities
+      ).length > 0;
 
     const alertEntities = config.alert_entities ?? [];
     const alertSeverityEntities = filterSecurityAlertEntities(
@@ -395,9 +408,6 @@ export class HomeOverviewViewStrategy extends ReactiveElement {
     const weatherEntity = Object.keys(hass.states)
       .filter(weatherFilter)
       .sort()[0];
-
-    const energyPrefs = await preloadHomeEnergyPreferences(hass);
-    energyPreferencesPromises.delete(hass.connection);
 
     const hasEnergy =
       hass.panels.energy &&

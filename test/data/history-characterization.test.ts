@@ -21,12 +21,20 @@ import {
   generateMixedHistory,
   generateNumericSensorStates,
 } from "../fixtures/history-states";
-import {
-  createMockEntityState,
-  createMockHass,
-  mockLocalize,
-} from "../fixtures/hass";
+import { createMockEntityState, createMockHass } from "../fixtures/hass";
 import { generateStatistics } from "../fixtures/statistics";
+import type { HomeAssistant } from "../../src/types";
+
+const historyArgs = (hass: HomeAssistant) =>
+  [
+    hass.states,
+    hass.entities,
+    hass.config,
+    hass.locale,
+    hass.localize,
+    hass.formatEntityName,
+    false,
+  ] as const;
 
 const buildTinyHistory = () => ({
   "sensor.power_meter": generateNumericSensorStates(1, { count: 40 }),
@@ -51,30 +59,28 @@ describe("computeHistory characterization", () => {
 
   it("matches snapshot for a mixed payload", () => {
     expect(
-      computeHistory(hass, buildTinyHistory(), [], mockLocalize)
+      computeHistory(...historyArgs(hass), buildTinyHistory(), [])
     ).toMatchSnapshot();
   });
 
   it("matches snapshot with splitDeviceClasses enabled", () => {
     expect(
-      computeHistory(hass, buildTinyHistory(), [], mockLocalize, true)
+      computeHistory(...historyArgs(hass), buildTinyHistory(), [], true)
     ).toMatchSnapshot();
   });
 
   it("matches snapshot with forceNumeric enabled", () => {
     expect(
-      computeHistory(hass, buildTinyHistory(), [], mockLocalize, false, true)
+      computeHistory(...historyArgs(hass), buildTinyHistory(), [], false, true)
     ).toMatchSnapshot();
   });
 
   it("falls back to current state for entities without history", () => {
     expect(
-      computeHistory(
-        hass,
-        {},
-        ["sensor.power_meter", "sensor.not_present"],
-        mockLocalize
-      )
+      computeHistory(...historyArgs(hass), {}, [
+        "sensor.power_meter",
+        "sensor.not_present",
+      ])
     ).toMatchSnapshot();
   });
 
@@ -82,10 +88,9 @@ describe("computeHistory characterization", () => {
     expect(
       digestResult(
         computeHistory(
-          hass,
+          ...historyArgs(hass),
           generateMixedHistory(42, "large"),
-          [],
-          mockLocalize
+          []
         )
       )
     ).toMatchSnapshot();
@@ -128,7 +133,7 @@ describe("computeHistory characterization", () => {
         },
       ],
     };
-    expect(computeHistory(hass, history, [], mockLocalize)).toMatchSnapshot();
+    expect(computeHistory(...historyArgs(hass), history, [])).toMatchSnapshot();
   });
 });
 
@@ -262,7 +267,7 @@ describe("convertStatisticsToHistory characterization", () => {
       days: 2,
     });
     expect(
-      convertStatisticsToHistory(hass, statistics, [
+      convertStatisticsToHistory(...historyArgs(hass), statistics, [
         "sensor.temperature_indoor",
       ])
     ).toMatchSnapshot();
@@ -277,7 +282,7 @@ describe("convertStatisticsToHistory characterization", () => {
     });
     expect(
       convertStatisticsToHistory(
-        hass,
+        ...historyArgs(hass),
         statistics,
         ["sensor.energy_b", "sensor.energy_a"],
         true
@@ -292,7 +297,7 @@ describe("mergeHistoryResults characterization", () => {
 
     const dayMs = 24 * 60 * 60 * 1000;
     const ltsResult = convertStatisticsToHistory(
-      hass,
+      ...historyArgs(hass),
       generateStatistics(13, {
         ids: ["sensor.power_meter"],
         period: "hour",
@@ -301,15 +306,14 @@ describe("mergeHistoryResults characterization", () => {
       ["sensor.power_meter"]
     );
     const historyResult = computeHistory(
-      hass,
+      ...historyArgs(hass),
       {
         "sensor.power_meter": generateNumericSensorStates(14, {
           count: 50,
           startMs: FIXED_EPOCH_MS + 2 * dayMs,
         }),
       },
-      [],
-      mockLocalize
+      []
     );
 
     expect(mergeHistoryResults(historyResult, ltsResult)).toMatchSnapshot();

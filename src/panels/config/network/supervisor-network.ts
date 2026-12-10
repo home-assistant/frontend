@@ -220,10 +220,14 @@ export class HassioNetwork extends LitElement {
                                 "ui.panel.config.network.supervisor.wpa"
                               )}
                             </ha-radio-option>
+                            <ha-radio-option value="sae">
+                              ${this.hass.localize(
+                                "ui.panel.config.network.supervisor.wpa3"
+                              )}
+                            </ha-radio-option>
                           </ha-radio-group>
                           ${
-                            this._wifiConfiguration.auth === "wpa-psk" ||
-                            this._wifiConfiguration.auth === "wep"
+                            this._wifiConfiguration.auth !== "open"
                               ? html`
                                   <ha-input
                                     type="password"
@@ -662,7 +666,7 @@ export class HassioNetwork extends LitElement {
     ev: HASSDomCurrentTargetEvent<HaRadioGroup>
   ): void {
     const source = ev.currentTarget as HaRadioGroup;
-    const value = source.value as "open" | "wep" | "wpa-psk";
+    const value = source.value as WifiConfiguration["auth"];
     this._wifiConfiguration!.auth = value;
     this._dirty = true;
     this.requestUpdate("_wifiConfiguration");

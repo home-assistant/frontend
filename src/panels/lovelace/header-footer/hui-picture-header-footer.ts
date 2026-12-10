@@ -1,13 +1,15 @@
-import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { ifDefined } from "lit/directives/if-defined";
+import { consume } from "../../../common/decorators/consume";
+import { transform } from "../../../common/decorators/transform";
+import { fireEvent } from "../../../common/dom/fire_event";
 import "../../../components/ha-card";
+import { connectionContext } from "../../../data/context";
 import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
-import type { HomeAssistant } from "../../../types";
+import type { HomeAssistantConnection } from "../../../types";
 import { actionHandler } from "../common/directives/action-handler-directive";
-import { handleAction } from "../common/handle-action";
 import { hasAction, hasAnyAction } from "../common/has-action";
 import type { LovelaceHeaderFooter } from "../types";
 import type { PictureHeaderFooterConfig } from "./types";
@@ -26,11 +28,16 @@ export class HuiPictureHeaderFooter
     };
   }
 
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property() public type!: "header" | "footer";
 
   @state() protected _config?: PictureHeaderFooterConfig;
+
+  @state()
+  @consume({ context: connectionContext, subscribe: true })
+  @transform<HomeAssistantConnection, HomeAssistantConnection["hassUrl"]>({
+    transformer: ({ hassUrl }) => hassUrl,
+  })
+  private _hassUrl!: HomeAssistantConnection["hassUrl"];
 
   public getCardSize(): number {
     return 3;
@@ -44,15 +51,8 @@ export class HuiPictureHeaderFooter
     this._config = config;
   }
 
-  protected shouldUpdate(changedProps: PropertyValues<this>): boolean {
-    if (changedProps.size === 1 && changedProps.has("hass")) {
-      return !changedProps.get("hass");
-    }
-    return true;
-  }
-
   protected render() {
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return nothing;
     }
 
@@ -70,7 +70,7 @@ export class HuiPictureHeaderFooter
         class=${classMap({
           clickable,
         })}
-        src=${this.hass.hassUrl(this._config.image)}
+        src=${this._hassUrl(this._config.image)}
       />
     `;
   }
@@ -88,7 +88,10 @@ export class HuiPictureHeaderFooter
   `;
 
   private _handleAction(ev: ActionHandlerEvent) {
-    handleAction(this, this.hass!, this._config!, ev.detail.action!);
+    fireEvent(this, "hass-action", {
+      config: this._config!,
+      action: ev.detail.action,
+    });
   }
 }
 

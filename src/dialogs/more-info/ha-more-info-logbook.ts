@@ -39,7 +39,6 @@ export class MoreInfoLogbook extends LitElement {
         >
       </div>
       <ha-logbook
-        .hass=${this.hass}
         .time=${this._time}
         .entityIds=${this._entityIdAsList(this.entityId)}
         name-detail="none"

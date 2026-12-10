@@ -54,7 +54,7 @@ export const addEntitiesToLovelaceView = async (
         entities: options.entities,
       }));
   await hass.loadFragmentTranslation("lovelace");
-  const dashboards = await fetchDashboards(hass);
+  const dashboards = await fetchDashboards(hass.callWS);
 
   const storageDashs = dashboards.filter(
     (dashboard) => dashboard.mode === "storage"
@@ -144,14 +144,18 @@ export const addEntitiesToLovelaceView = async (
   ) => {
     const save = async (newConfig: LovelaceConfig): Promise<void> => {
       try {
-        await saveConfig(hass!, viewUrlPath, newConfig);
+        await saveConfig(hass.callWS, viewUrlPath, newConfig);
       } catch (_err: any) {
         alert(hass.localize("ui.panel.lovelace.add_entities.saving_failed"));
         return;
       }
       const dashboardPath = viewUrlPath ?? LOVELACE_PANEL;
       const viewPath = newConfig.views[viewIndex].path || viewIndex;
-      const dashboardTitle = getPanelTitleFromUrlPath(hass, dashboardPath);
+      const dashboardTitle = getPanelTitleFromUrlPath(
+        hass.localize,
+        hass.panels,
+        dashboardPath
+      );
       showToast(element, {
         message: dashboardTitle
           ? {

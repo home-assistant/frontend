@@ -1,5 +1,5 @@
 import { endOfToday, startOfToday } from "date-fns";
-import type { HassConfig, HassEntities } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
@@ -19,7 +19,10 @@ import {
   statesContext,
   uiContext,
 } from "../../../../data/context";
-import type { EnergyData } from "../../../../data/energy";
+import type {
+  DeviceConsumptionResource,
+  EnergyData,
+} from "../../../../data/energy";
 import {
   computeEnergyStatisticArea,
   validateEnergyCollectionKey,
@@ -38,7 +41,7 @@ import type {
   HomeAssistantUI,
 } from "../../../../types";
 import type { LovelaceCard } from "../../types";
-import type { EnergyDevicesDetailGraphCardConfig } from "../types";
+import type { EnergyCardDevicesDetailGraphConfig } from "../types";
 import { getCommonOptions } from "./common/energy-chart-options";
 import { storage } from "../../../../common/decorators/storage";
 import type { HaECOption } from "../../../../resources/echarts/echarts";
@@ -63,19 +66,23 @@ export class HuiEnergyDevicesDetailGraphCard
     return document.createElement("hui-energy-devices-card-editor");
   }
 
-  @state() private _config?: EnergyDevicesDetailGraphCardConfig;
+  protected readonly resource: DeviceConsumptionResource = "electricity";
+
+  @state() private _config?: EnergyCardDevicesDetailGraphConfig;
 
   public static getStubConfig(
     _hass: HomeAssistant,
     _entities: string[],
     _entitiesFill: string[]
-  ): EnergyDevicesDetailGraphCardConfig {
+  ): EnergyCardDevicesDetailGraphConfig {
     return {
       type: "energy-devices-detail-graph",
     };
   }
 
   @state() private _chartData: BarSeriesOption[] = [];
+
+  @state() private _unit = UNIT;
 
   @state() private _yAxisFractionDigits = 1;
 
@@ -97,7 +104,7 @@ export class HuiEnergyDevicesDetailGraphCard
     state: true,
     subscribe: false,
   })
-  private _hiddenStats: string[] = [];
+  protected _hiddenStats: string[] = [];
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
@@ -111,7 +118,7 @@ export class HuiEnergyDevicesDetailGraphCard
   private _hassConfig!: HassConfig;
 
   @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntities;
+  private _states!: HassEntityStates;
 
   @consume({ context: formattersContext, subscribe: true })
   private _formatters!: HomeAssistantFormatters;
@@ -136,7 +143,7 @@ export class HuiEnergyDevicesDetailGraphCard
     return 3;
   }
 
-  public setConfig(config: EnergyDevicesDetailGraphCardConfig): void {
+  public setConfig(config: EnergyCardDevicesDetailGraphConfig): void {
     if (config.collection_key) {
       validateEnergyCollectionKey(config.collection_key);
     }
@@ -177,7 +184,7 @@ export class HuiEnergyDevicesDetailGraphCard
               this._end,
               this._i18n.locale,
               this._hassConfig,
-              UNIT,
+              this._unit,
               this._compareStart,
               this._compareEnd,
               this._yAxisFractionDigits,
@@ -202,8 +209,8 @@ export class HuiEnergyDevicesDetailGraphCard
 
   private _formatTotal = (total: number) =>
     this._i18n.localize(
-      "ui.panel.lovelace.cards.energy.energy_usage_graph.total_consumed",
-      { num: formatNumber(total, this._i18n.locale), unit: UNIT }
+      "ui.panel.lovelace.cards.energy.energy_devices_detail_graph.total_consumed",
+      { num: formatNumber(total, this._i18n.locale), unit: this._unit }
     );
 
   // ha-chart-base will track hidden per ID (so it will have two entries for ID and compare-ID)
@@ -320,11 +327,13 @@ export class HuiEnergyDevicesDetailGraphCard
       chartData,
       yAxisFractionDigits,
       legendData,
+      unit,
       start,
       end,
       compareStart,
       compareEnd,
     } = generateEnergyDevicesDetailGraphData({
+      resource: this.resource,
       localize: this._i18n.localize,
       locale: this._i18n.locale,
       states: this._states,
@@ -342,6 +351,7 @@ export class HuiEnergyDevicesDetailGraphCard
     this._compareStart = compareStart;
     this._compareEnd = compareEnd;
     this._legendData = legendData;
+    this._unit = unit;
     this._yAxisFractionDigits = yAxisFractionDigits;
     this._chartData = chartData;
   }

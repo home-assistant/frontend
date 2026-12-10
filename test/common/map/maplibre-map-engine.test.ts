@@ -870,7 +870,8 @@ describe("MapLibreMapEngine", () => {
         moveable: true,
       });
 
-      expect(plain.style.cursor).toBe("");
+      // Interactive by default, so it shows the pointer, but never move
+      expect(plain.style.cursor).not.toBe("move");
       expect(draggable.style.cursor).toBe("move");
       expect(center.style.cursor).toBe("move");
       handle.remove();
@@ -931,6 +932,53 @@ describe("MapLibreMapEngine", () => {
       expect(interactive.tabIndex).toBe(0);
       expect(interactive.style.pointerEvents).toBe("");
       expect(passive.style.pointerEvents).toBe("none");
+    });
+
+    it("shows a pointer only on markers that take a click", async () => {
+      const { engine, ready } = await createEngine();
+      await ready;
+
+      const interactive = document.createElement("div");
+      const handle = engine.addMarker(interactive, [52, 4], { size: [36, 36] });
+      const passive = document.createElement("div");
+      engine.addMarker(passive, [52, 4], {
+        size: [36, 36],
+        interactive: false,
+      });
+
+      expect(interactive.style.cursor).toBe("pointer");
+      expect(passive.style.cursor).toBe("");
+      handle.remove();
+      expect(interactive.style.cursor).toBe("");
+    });
+
+    it("shows a pointer on a circle center that takes a click", async () => {
+      const { engine, ready } = await createEngine();
+      await ready;
+      const addCenter = (options: {
+        onClick?: () => void;
+        moveable?: boolean;
+      }) => {
+        const center = document.createElement("div");
+        const handle = engine.editing.addEditableCircle([52, 4], {
+          radius: 100,
+          color: "red",
+          centerElement: center,
+          ...options,
+        });
+        return { center, handle };
+      };
+
+      const clickable = addCenter({ onClick: () => undefined });
+      const plain = addCenter({});
+      const moveable = addCenter({ onClick: () => undefined, moveable: true });
+
+      expect(clickable.center.style.cursor).toBe("pointer");
+      expect(plain.center.style.cursor).toBe("");
+      // Dragging is what a press on it does first
+      expect(moveable.center.style.cursor).toBe("move");
+      clickable.handle.remove();
+      expect(clickable.center.style.cursor).toBe("");
     });
   });
 
@@ -1171,6 +1219,25 @@ describe("MapLibreMapEngine", () => {
         false
       );
       expect(fakeMarker.all).toHaveLength(1);
+    });
+
+    it("shows a pointer on a closed bubble but not around an open one's avatars", async () => {
+      vi.useFakeTimers();
+      const { engine, ready } = await createEngine();
+      await ready;
+
+      // On one spot, so the bubble opens at once when clicked
+      addMarker(engine, [52, 4]);
+      addMarker(engine, [52, 4]);
+      engine.setClustering({ radius: 40, iconBuilder });
+      const closed = iconBuilder.mock.results[0].value.element as HTMLElement;
+      expect(closed.style.cursor).toBe("pointer");
+
+      closed.click();
+      openBubble();
+      const open = iconBuilder.mock.results[iconBuilder.mock.results.length - 1]
+        .value.element as HTMLElement;
+      expect(open.style.cursor).toBe("");
     });
 
     it("keeps focus on the same avatar when an open bubble is rebuilt", async () => {

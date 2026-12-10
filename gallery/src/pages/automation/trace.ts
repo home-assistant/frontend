@@ -47,7 +47,6 @@ export class DemoAutomationTrace extends LitElement {
               ></hat-script-graph>
               <hat-trace-timeline
                 allow-pick
-                .hass=${this.hass}
                 .trace=${trace.trace}
                 .logbookEntries=${trace.logbookEntries}
                 .selectedPath=${selectedPath}
@@ -57,7 +56,6 @@ export class DemoAutomationTrace extends LitElement {
               ${
                 selectedNode && graph
                   ? html`<ha-trace-path-details
-                      .hass=${this.hass}
                       .trace=${trace.trace}
                       .selected=${selectedNode}
                       .logbookEntries=${trace.logbookEntries}

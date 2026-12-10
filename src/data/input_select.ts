@@ -1,14 +1,14 @@
 import type {
-  HassEntityAttributeBase,
-  HassEntityBase,
+  HassEntityStateAttributeBase,
+  HassEntityStateBase,
 } from "home-assistant-js-websocket";
 import type { HomeAssistant, HomeAssistantApi } from "../types";
 
-interface InputSelectEntityAttributes extends HassEntityAttributeBase {
+interface InputSelectEntityAttributes extends HassEntityStateAttributeBase {
   options: string[];
 }
 
-export interface InputSelectEntity extends HassEntityBase {
+export interface InputSelectEntity extends HassEntityStateBase {
   attributes: InputSelectEntityAttributes;
 }
 

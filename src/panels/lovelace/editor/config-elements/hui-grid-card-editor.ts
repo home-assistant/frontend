@@ -10,10 +10,7 @@ import {
   optional,
   string,
 } from "superstruct";
-import type {
-  HaFormSchema,
-  SchemaUnion,
-} from "../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import type { GridCardConfig } from "../../cards/types";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
 import { HuiStackCardEditor } from "./hui-stack-card-editor";
@@ -60,9 +57,6 @@ export class HuiGridCardEditor extends HuiStackCardEditor {
   protected formData(): object {
     return { square: true, ...this._config };
   }
-
-  protected _computeLabelCallback = (schema: SchemaUnion<typeof SCHEMA>) =>
-    this.hass!.localize(`ui.panel.lovelace.editor.card.grid.${schema.name}`);
 }
 
 declare global {

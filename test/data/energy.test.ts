@@ -12,6 +12,8 @@ import {
   TimeZone,
 } from "../../src/data/translation";
 import {
+  calculateGridNetCost,
+  backfillPowerStatsFromHourly,
   computeConsumptionSingle,
   computeEnergyLabel,
   computeEnergyDeviceLabels,
@@ -24,21 +26,26 @@ import {
   getEnergyLiveDayPeriod,
   shouldFallbackEnergyPeriodToYesterday,
   getEnergyDataCollection,
+  getReferencedStatisticIds,
   saveEnergyPreferences,
   EMPTY_PREFERENCES,
   CompareMode,
   computeConsumptionData,
+  getReferencedStatisticIdsPower,
+  energySourcesByType,
 } from "../../src/data/energy";
 import type {
   EnergyData,
   EnergyPreferences,
+  GridSourceTypeEnergyPreference,
   EnergySource,
   EnergySumData,
+  FixedCostEnergyPreference,
 } from "../../src/data/energy";
 import type { DeviceRegistryEntry } from "../../src/data/device/device_registry";
 import type { EntityRegistryDisplayEntry } from "../../src/data/entity/entity_registry";
 import { StatisticMeanType } from "../../src/data/recorder";
-import type { StatisticsMetaData } from "../../src/data/recorder";
+import type { Statistics, StatisticsMetaData } from "../../src/data/recorder";
 import { createMockEntityState, createMockHass } from "../fixtures/hass";
 
 const checkConsumptionResult = (
@@ -49,7 +56,8 @@ const checkConsumptionResult = (
     to_battery: number | undefined;
     from_battery: number | undefined;
   },
-  exact = true
+  exact = true,
+  options?: Parameters<typeof computeConsumptionSingle>[1]
 ): {
   grid_to_battery: number;
   battery_to_grid: number;
@@ -60,8 +68,9 @@ const checkConsumptionResult = (
   used_battery: number;
   used_total: number;
 } => {
-  const result = computeConsumptionSingle(input);
+  const result = computeConsumptionSingle(input, options);
   if (exact) {
+    const measured = options?.measured;
     assert.equal(
       result.used_total,
       result.used_solar + result.used_battery + result.used_grid
@@ -71,12 +80,24 @@ const checkConsumptionResult = (
       result.solar_to_grid + result.battery_to_grid
     );
     assert.equal(
-      input.to_battery || 0,
+      (input.to_battery || 0) +
+        (measured?.grid_to_battery || 0) +
+        (measured?.solar_to_battery || 0),
       result.grid_to_battery + result.solar_to_battery
     );
     assert.equal(
       input.solar || 0,
       result.solar_to_battery + result.solar_to_grid + result.used_solar
+    );
+    assert.equal(
+      input.from_grid || 0,
+      result.used_grid + result.grid_to_battery
+    );
+    assert.equal(
+      (input.from_battery || 0) +
+        (measured?.battery_to_home || 0) +
+        (measured?.battery_to_grid || 0),
+      result.used_battery + result.battery_to_grid
     );
   }
   return result;
@@ -646,6 +667,294 @@ describe("Energy Usage Calculation Tests", () => {
         used_total: 12.367099999999994,
       }
     );
+  });
+});
+
+describe("Measured battery flows", () => {
+  const noTotals = { to_battery: undefined, from_battery: undefined };
+
+  it("keeps grid charging that an estimate would call solar charging", () => {
+    assert.deepEqual(
+      checkConsumptionResult(
+        { from_grid: 6, to_grid: 3, solar: 8, ...noTotals },
+        true,
+        {
+          measured: {
+            grid_to_battery: 2,
+            solar_to_battery: 3,
+            battery_to_home: 4,
+            battery_to_grid: 1,
+          },
+        }
+      ),
+      {
+        grid_to_battery: 2,
+        battery_to_grid: 1,
+        solar_to_battery: 3,
+        solar_to_grid: 2,
+        used_solar: 3,
+        used_grid: 4,
+        used_battery: 4,
+        used_total: 11,
+      }
+    );
+  });
+
+  it("estimates only the batteries configured with totals", () => {
+    assert.deepEqual(
+      checkConsumptionResult(
+        { from_grid: 5, to_grid: 1, solar: 4, to_battery: 1, from_battery: 2 },
+        true,
+        {
+          measured: {
+            grid_to_battery: 2,
+            solar_to_battery: 0,
+            battery_to_home: 1,
+            battery_to_grid: 0,
+          },
+        }
+      ),
+      {
+        grid_to_battery: 2,
+        battery_to_grid: 0,
+        solar_to_battery: 1,
+        solar_to_grid: 1,
+        used_solar: 2,
+        used_grid: 3,
+        used_battery: 3,
+        used_total: 8,
+      }
+    );
+  });
+
+  it("takes the home reading as the total and leaves out battery to home", () => {
+    assert.deepEqual(
+      computeConsumptionSingle(
+        { from_grid: 6, to_grid: 3, solar: 8, ...noTotals },
+        {
+          measured: {
+            grid_to_battery: 2,
+            solar_to_battery: 3,
+            battery_to_home: 4,
+            battery_to_grid: 1,
+          },
+          used_total: 10,
+        }
+      ),
+      {
+        grid_to_battery: 2,
+        battery_to_grid: 1,
+        solar_to_battery: 3,
+        solar_to_grid: 2,
+        used_solar: 3,
+        used_grid: 3,
+        used_battery: 4,
+        used_total: 10,
+      }
+    );
+  });
+
+  it("keeps solar charging without a solar source out of the home load", () => {
+    assert.deepEqual(
+      computeConsumptionSingle(
+        { from_grid: 5, to_grid: 0, solar: undefined, ...noTotals },
+        {
+          measured: {
+            grid_to_battery: 0,
+            solar_to_battery: 2,
+            battery_to_home: 1,
+            battery_to_grid: 0,
+          },
+        }
+      ),
+      {
+        grid_to_battery: 0,
+        battery_to_grid: 0,
+        solar_to_battery: 2,
+        solar_to_grid: 0,
+        used_solar: 0,
+        used_grid: 5,
+        used_battery: 1,
+        used_total: 6,
+      }
+    );
+  });
+
+  it("keeps grid charging out of the home load without a grid import meter", () => {
+    const { consumption } = computeConsumptionData(
+      {
+        solar: { 1: 3 },
+        grid_to_battery: { 1: 2 },
+        solar_to_battery: { 1: 0 },
+        battery_to_home: { 1: 1 },
+        battery_to_grid: { 1: 0 },
+        to_battery_totals: {},
+        from_battery_totals: {},
+        total: {},
+        timestamps: [1],
+      },
+      undefined
+    );
+    assert.equal(consumption.used_total[1], 4);
+    assert.equal(consumption.used_solar[1], 3);
+    assert.equal(consumption.grid_to_battery[1], 2);
+  });
+
+  it("keeps battery to grid without an export meter out of the home load", () => {
+    assert.deepEqual(
+      computeConsumptionSingle(
+        { from_grid: 3, to_grid: undefined, solar: 0, ...noTotals },
+        {
+          measured: {
+            grid_to_battery: 0,
+            solar_to_battery: 0,
+            battery_to_home: 0,
+            battery_to_grid: 1,
+          },
+        }
+      ),
+      {
+        grid_to_battery: 0,
+        battery_to_grid: 1,
+        solar_to_battery: 0,
+        solar_to_grid: 0,
+        used_solar: 0,
+        used_grid: 3,
+        used_battery: 0,
+        used_total: 3,
+      }
+    );
+  });
+
+  it("keeps one battery charging another as battery to home", () => {
+    assert.deepEqual(
+      checkConsumptionResult(
+        { from_grid: 3, to_grid: 0, solar: 0, to_battery: 2, from_battery: 0 },
+        true,
+        {
+          measured: {
+            grid_to_battery: 0,
+            solar_to_battery: 0,
+            battery_to_home: 2,
+            battery_to_grid: 0,
+          },
+        }
+      ),
+      {
+        grid_to_battery: 2,
+        battery_to_grid: 0,
+        solar_to_battery: 0,
+        solar_to_grid: 0,
+        used_solar: 0,
+        used_grid: 1,
+        used_battery: 2,
+        used_total: 3,
+      }
+    );
+  });
+
+  it("never lowers grid charging above the grid import", () => {
+    assert.deepEqual(
+      computeConsumptionSingle(
+        { from_grid: 2, to_grid: 0, solar: 4, ...noTotals },
+        {
+          measured: {
+            grid_to_battery: 3,
+            solar_to_battery: 0,
+            battery_to_home: 0,
+            battery_to_grid: 0,
+          },
+        }
+      ),
+      {
+        grid_to_battery: 3,
+        battery_to_grid: 0,
+        solar_to_battery: 0,
+        solar_to_grid: 0,
+        used_solar: 3,
+        used_grid: 0,
+        used_battery: 0,
+        used_total: 3,
+      }
+    );
+  });
+});
+
+describe("computeConsumptionSingle on live power", () => {
+  // The power Sankey card's own copy of the estimate, before it called
+  // computeConsumptionSingle
+  const legacyPowerFlows = (
+    { solar, from_grid, to_grid, from_battery, to_battery },
+    homePower: number | undefined
+  ) => {
+    const used_total =
+      homePower ?? from_grid + solar + from_battery - to_grid - to_battery;
+    let solar_remaining = solar;
+    let grid_remaining = from_grid;
+    let battery_remaining = from_battery;
+    let to_battery_remaining = to_battery;
+    let to_grid_remaining = to_grid;
+    let used_total_remaining = Math.max(used_total, 0);
+    let grid_to_battery = 0;
+    const excess = Math.max(
+      0,
+      Math.min(to_battery_remaining, grid_remaining - used_total_remaining)
+    );
+    grid_to_battery += excess;
+    to_battery_remaining -= excess;
+    grid_remaining -= excess;
+    const solar_to_battery = Math.min(solar_remaining, to_battery_remaining);
+    to_battery_remaining -= solar_to_battery;
+    solar_remaining -= solar_to_battery;
+    const solar_to_grid = Math.min(solar_remaining, to_grid_remaining);
+    to_grid_remaining -= solar_to_grid;
+    solar_remaining -= solar_to_grid;
+    const battery_to_grid = Math.min(battery_remaining, to_grid_remaining);
+    battery_remaining -= battery_to_grid;
+    const grid_to_battery_2 = Math.min(grid_remaining, to_battery_remaining);
+    grid_to_battery += grid_to_battery_2;
+    grid_remaining -= grid_to_battery_2;
+    const used_solar = Math.min(used_total_remaining, solar_remaining);
+    used_total_remaining -= used_solar;
+    const used_battery = Math.min(battery_remaining, used_total_remaining);
+    used_total_remaining -= used_battery;
+    const used_grid = Math.min(used_total_remaining, grid_remaining);
+    return {
+      grid_to_battery,
+      battery_to_grid,
+      solar_to_battery,
+      solar_to_grid,
+      used_solar,
+      used_grid,
+      used_battery,
+      used_total: Math.max(0, used_total),
+    };
+  };
+
+  it("matches the card's former estimate, with and without a home sensor", () => {
+    const watts = [0, 150, 1234.5, 4000];
+    for (const solar of watts) {
+      for (const grid of [-2500, -150, ...watts]) {
+        for (const battery of [-3000, -200, ...watts]) {
+          for (const homePower of [undefined, 0, 900, 5000]) {
+            const input = {
+              solar,
+              from_grid: Math.max(grid, 0),
+              to_grid: Math.max(-grid, 0),
+              from_battery: Math.max(battery, 0),
+              to_battery: Math.max(-battery, 0),
+            };
+            const flows = computeConsumptionSingle(input, {
+              used_total: homePower,
+            });
+            assert.deepEqual(
+              { ...flows, used_total: Math.max(0, flows.used_total) },
+              legacyPowerFlows(input, homePower)
+            );
+          }
+        }
+      }
+    }
   });
 });
 
@@ -1226,6 +1535,7 @@ describe("getEnergyDataCollection overlapping refreshes", () => {
     const pending: {
       resolve: (info: {
         cost_sensors: Record<string, string>;
+        fixed_cost_sensors: Record<string, string>;
         solar_forecast_domains: string[];
       }) => void;
       reject: (error: Error) => void;
@@ -1271,7 +1581,11 @@ describe("getEnergyDataCollection overlapping refreshes", () => {
   const complete = async (
     request: ReturnType<typeof createCollection>["pending"][number]
   ) => {
-    request.resolve({ cost_sensors: {}, solar_forecast_domains: [] });
+    request.resolve({
+      cost_sensors: {},
+      fixed_cost_sensors: {},
+      solar_forecast_domains: [],
+    });
     await vi.advanceTimersByTimeAsync(0);
   };
 
@@ -1659,7 +1973,11 @@ describe("getEnergyDataCollection live day", () => {
     hass.config = { ...hass.config, time_zone: "America/New_York" };
     const callWS = vi.fn(async (msg: { type: string }) => {
       if (msg.type === "energy/info") {
-        return { cost_sensors: {}, solar_forecast_domains: [] };
+        return {
+          cost_sensors: {},
+          fixed_cost_sensors: {},
+          solar_forecast_domains: [],
+        };
       }
       throw new Error(`unexpected ${msg.type}`);
     });
@@ -1864,7 +2182,11 @@ describe("getEnergyDataCollection statistics range", () => {
     const callWS = vi.fn(async (msg: Record<string, unknown>) => {
       switch (msg.type) {
         case "energy/info":
-          return { cost_sensors: {}, solar_forecast_domains: [] };
+          return {
+            cost_sensors: {},
+            fixed_cost_sensors: {},
+            solar_forecast_domains: [],
+          };
         case "recorder/get_statistics_metadata":
           return [];
         case "recorder/statistics_during_period":
@@ -1964,7 +2286,11 @@ describe("getEnergyDataCollection gas energy unit", () => {
     const callWS = vi.fn(async (msg: Record<string, unknown>) => {
       switch (msg.type) {
         case "energy/info":
-          return { cost_sensors: {}, solar_forecast_domains: [] };
+          return {
+            cost_sensors: {},
+            fixed_cost_sensors: {},
+            solar_forecast_domains: [],
+          };
         case "recorder/get_statistics_metadata":
           return statisticIds.map((id) => gasMetadata(id, gasUnits[id]));
         case "recorder/statistics_during_period":
@@ -2094,6 +2420,7 @@ describe("getEnergyDataCollection gas energy unit", () => {
   });
 
   const sharedSources: Record<string, EnergySource> = {
+    heat: { type: "heat", stat_energy_from: "integration:gas" },
     grid: {
       type: "grid",
       stat_energy_from: "integration:gas",
@@ -2104,7 +2431,6 @@ describe("getEnergyDataCollection gas energy unit", () => {
       stat_compensation: null,
       entity_energy_price_export: null,
       number_energy_price_export: null,
-      cost_adjustment_day: 0,
     },
     solar: {
       type: "solar",
@@ -2536,6 +2862,111 @@ describe("computeEnergyDeviceLabels", () => {
       );
     });
   });
+
+  describe("devices that share a name", () => {
+    const LIGHT_STATES = {
+      "sensor.hall_light_energy": createMockEntityState(
+        "sensor.hall_light_energy",
+        "1",
+        { friendly_name: "Ceiling light Energy" }
+      ),
+      "sensor.stairs_light_energy": createMockEntityState(
+        "sensor.stairs_light_energy",
+        "1",
+        { friendly_name: "Ceiling light Energy" }
+      ),
+      "sensor.hall_light_total": createMockEntityState(
+        "sensor.hall_light_total",
+        "1",
+        { friendly_name: "Ceiling light Total energy" }
+      ),
+    };
+
+    const lightHass = createMockHass(LIGHT_STATES, {
+      entities: {
+        "sensor.hall_light_energy": {
+          entity_id: "sensor.hall_light_energy",
+          labels: [],
+          name: "Energy",
+          device_id: "hall",
+        },
+        "sensor.stairs_light_energy": {
+          entity_id: "sensor.stairs_light_energy",
+          labels: [],
+          name: "Energy",
+          device_id: "stairs",
+        },
+        "sensor.hall_light_total": {
+          entity_id: "sensor.hall_light_total",
+          labels: [],
+          name: "Total energy",
+          device_id: "hall",
+        },
+      } as unknown as Record<string, EntityRegistryDisplayEntry>,
+      devices: {
+        hall: { id: "hall", name: "Ceiling light", name_by_user: null },
+        stairs: { id: "stairs", name: "Ceiling light", name_by_user: null },
+      } as unknown as Record<string, DeviceRegistryEntry>,
+    });
+
+    it("leaves devices that only share a name alone", () => {
+      assert.deepEqual(
+        computeEnergyDeviceLabels(
+          lightHass.states,
+          lightHass.formatEntityName,
+          [
+            { stat_consumption: "sensor.hall_light_energy" },
+            { stat_consumption: "sensor.stairs_light_energy" },
+          ]
+        ),
+        {
+          "sensor.hall_light_energy": "Ceiling light",
+          "sensor.stairs_light_energy": "Ceiling light",
+        }
+      );
+    });
+
+    it("adds the entity names when one of them has several meters", () => {
+      assert.deepEqual(
+        computeEnergyDeviceLabels(
+          lightHass.states,
+          lightHass.formatEntityName,
+          [
+            { stat_consumption: "sensor.hall_light_energy" },
+            { stat_consumption: "sensor.stairs_light_energy" },
+            { stat_consumption: "sensor.hall_light_total" },
+          ]
+        ),
+        {
+          "sensor.hall_light_energy": "Ceiling light Energy",
+          "sensor.stairs_light_energy": "Ceiling light Energy",
+          "sensor.hall_light_total": "Ceiling light Total energy",
+        }
+      );
+    });
+
+    it("adds the entity names when a custom name takes the same label", () => {
+      assert.deepEqual(
+        computeEnergyDeviceLabels(
+          lightHass.states,
+          lightHass.formatEntityName,
+          [
+            { stat_consumption: "sensor.hall_light_energy" },
+            { stat_consumption: "sensor.stairs_light_energy" },
+            {
+              stat_consumption: "sensor.hall_light_total",
+              name: "Ceiling light",
+            },
+          ]
+        ),
+        {
+          "sensor.hall_light_energy": "Ceiling light Energy",
+          "sensor.stairs_light_energy": "Ceiling light Energy",
+          "sensor.hall_light_total": "Ceiling light",
+        }
+      );
+    });
+  });
 });
 
 describe("computeConsumptionData with a home meter", () => {
@@ -2565,5 +2996,386 @@ describe("computeConsumptionData with a home meter", () => {
 
   it("never changes the measured grid value", () => {
     assert.equal(consumption.used_grid[1], baseline.used_grid[1]);
+  });
+});
+
+describe("getReferencedStatisticIds fixed costs", () => {
+  const fixedCost = (
+    id: string,
+    type: FixedCostEnergyPreference["type"]
+  ): FixedCostEnergyPreference => ({
+    id,
+    type,
+    name: id,
+    number_amount: 1,
+    entity_amount: null,
+    period: "day",
+  });
+  const prefs: EnergyPreferences = {
+    ...EMPTY_PREFERENCES,
+    fixed_costs: [
+      fixedCost("grid", "grid"),
+      fixedCost("gas", "gas"),
+      fixedCost("water", "water"),
+      fixedCost("not_set_up", "grid"),
+    ],
+  };
+  const info = {
+    cost_sensors: {},
+    fixed_cost_sensors: {
+      grid: "sensor.grid_fixed_cost",
+      gas: "sensor.gas_fixed_cost",
+      water: "sensor.water_fixed_cost",
+    },
+    solar_forecast_domains: [],
+  };
+
+  it("fetches each fixed cost with the statistics of its type", () => {
+    assert.deepEqual(
+      getReferencedStatisticIds(prefs, info, [
+        "grid",
+        "solar",
+        "home",
+        "battery",
+        "gas",
+        "device",
+      ]),
+      ["sensor.grid_fixed_cost", "sensor.gas_fixed_cost"]
+    );
+    assert.deepEqual(getReferencedStatisticIds(prefs, info, ["water"]), [
+      "sensor.water_fixed_cost",
+    ]);
+  });
+});
+
+describe("heat statistics", () => {
+  it("does not request unused heat power statistics alongside displayed rates", () => {
+    const prefs: EnergyPreferences = {
+      ...EMPTY_PREFERENCES,
+      energy_sources: [
+        {
+          type: "heat",
+          stat_energy_from: "sensor.heat",
+          stat_rate: "sensor.heat_power",
+        },
+        {
+          type: "gas",
+          stat_energy_from: "sensor.gas",
+          stat_rate: "sensor.gas_flow",
+          stat_cost: null,
+          entity_energy_price: null,
+          number_energy_price: null,
+        },
+        {
+          type: "water",
+          stat_energy_from: "sensor.water",
+          stat_rate: "sensor.water_flow",
+          stat_cost: null,
+          entity_energy_price: null,
+          number_energy_price: null,
+        },
+        {
+          type: "solar",
+          stat_energy_from: "sensor.solar",
+          stat_rate: "sensor.solar_power",
+          config_entry_solar_forecast: null,
+        },
+      ],
+    };
+
+    assert.deepEqual(getReferencedStatisticIdsPower(prefs), [
+      "sensor.gas_flow",
+      "sensor.water_flow",
+      "sensor.solar_power",
+    ]);
+    assert.deepEqual(
+      getReferencedStatisticIdsPower({
+        ...prefs,
+        energy_sources: [prefs.energy_sources[0]],
+      }),
+      []
+    );
+  });
+
+  it("requests consumption and configured or generated costs for heat", () => {
+    const prefs: EnergyPreferences = {
+      ...EMPTY_PREFERENCES,
+      energy_sources: [
+        {
+          type: "heat",
+          stat_energy_from: "sensor.heat",
+          number_energy_price: 0.5,
+        },
+        {
+          type: "heat",
+          stat_energy_from: "district:heat",
+          stat_cost: "district:cost",
+        },
+        {
+          type: "solar",
+          stat_energy_from: "sensor.solar",
+          config_entry_solar_forecast: null,
+        },
+      ],
+    };
+    const ids = getReferencedStatisticIds(
+      prefs,
+      {
+        cost_sensors: { "sensor.heat": "sensor.heat_cost" },
+        fixed_cost_sensors: {},
+        solar_forecast_domains: [],
+      },
+      ["heat"]
+    );
+    assert.deepEqual(ids, [
+      "sensor.heat",
+      "sensor.heat_cost",
+      "district:heat",
+      "district:cost",
+    ]);
+    assert.lengthOf(energySourcesByType(prefs).heat!, 2);
+  });
+
+  it("fetches heat in kWh for both periods with cost metadata", async () => {
+    const hass = createMockHass();
+    const requests: Record<string, unknown>[] = [];
+    const metadataIds: string[] = [];
+    const callWS = vi.fn(async (msg: Record<string, unknown>) => {
+      if (msg.type === "energy/info") {
+        return {
+          cost_sensors: { "sensor.heat": "sensor.heat_cost" },
+          fixed_cost_sensors: {},
+          solar_forecast_domains: [],
+        };
+      }
+      if (msg.type === "recorder/get_statistics_metadata") {
+        metadataIds.push(...(msg.statistic_ids as string[]));
+        return (msg.statistic_ids as string[]).map((id) => ({
+          statistic_id: id,
+          source: "test",
+          name: null,
+          statistics_unit_of_measurement: id === "sensor.heat" ? "GJ" : "EUR",
+          unit_class: id === "sensor.heat" ? "energy" : null,
+          mean_type: StatisticMeanType.NONE,
+          has_sum: true,
+        }));
+      }
+      if (msg.type === "recorder/statistics_during_period") {
+        requests.push(msg);
+        return {};
+      }
+      throw new Error(`unexpected ${msg.type}`);
+    });
+    Object.assign(hass, {
+      connection: {
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        connected: true,
+      },
+      callWS,
+    });
+    const collection = getEnergyDataCollection(hass.connection, {
+      callWS: hass.callWS,
+      entities: hass.entities,
+      states: hass.states,
+      locale: hass.locale,
+      config: hass.config,
+      panelUrl: hass.panelUrl,
+      key: "energy_heat_units",
+      prefs: {
+        ...EMPTY_PREFERENCES,
+        energy_sources: [
+          {
+            type: "heat",
+            stat_energy_from: "sensor.heat",
+            number_energy_price: 0.5,
+          },
+        ],
+      },
+    });
+    collection.setPeriod(
+      new Date(2026, 8, 18),
+      endOfDay(new Date(2026, 8, 18))
+    );
+    collection.setCompare(CompareMode.PREVIOUS);
+    await collection.refresh();
+    assert.includeMembers(metadataIds, ["sensor.heat", "sensor.heat_cost"]);
+    assert.lengthOf(requests, 2);
+    for (const request of requests) {
+      assert.deepInclude(request.units, { energy: "kWh" });
+      assert.includeMembers(request.statistic_ids as string[], [
+        "sensor.heat",
+        "sensor.heat_cost",
+      ]);
+    }
+  });
+});
+
+describe("calculateGridNetCost", () => {
+  const grid = (
+    overrides: Partial<GridSourceTypeEnergyPreference>
+  ): GridSourceTypeEnergyPreference => ({
+    type: "grid",
+    stat_energy_from: "sensor.import",
+    stat_energy_to: "sensor.export",
+    stat_cost: null,
+    entity_energy_price: null,
+    number_energy_price: null,
+    stat_compensation: null,
+    entity_energy_price_export: null,
+    number_energy_price_export: null,
+    ...overrides,
+  });
+  const series = (...changes: (number | null)[]) =>
+    changes.map((change, i) => ({ start: i, end: i + 1, change }));
+  const info = {
+    cost_sensors: {
+      "sensor.import": "sensor.import_cost",
+      "sensor.export": "sensor.export_compensation",
+    },
+    fixed_cost_sensors: {},
+    solar_forecast_domains: [],
+  };
+
+  it("subtracts export compensation from import cost", () => {
+    assert.equal(
+      calculateGridNetCost([grid({})], info, {
+        "sensor.import": series(2, 3),
+        "sensor.import_cost": series(1, 1.5),
+        "sensor.export": series(4),
+        "sensor.export_compensation": series(0.5),
+      }),
+      2
+    );
+  });
+
+  it("prefers configured cost statistics over generated cost sensors", () => {
+    assert.equal(
+      calculateGridNetCost(
+        [grid({ stat_cost: "sensor.my_cost", stat_energy_to: null })],
+        info,
+        {
+          "sensor.import": series(2),
+          "sensor.import_cost": series(9),
+          "sensor.my_cost": series(1.25),
+        }
+      ),
+      1.25
+    );
+  });
+
+  it("returns undefined without cost statistics or period data", () => {
+    assert.isUndefined(
+      calculateGridNetCost(
+        [grid({})],
+        { ...info, cost_sensors: {} },
+        {
+          "sensor.import": series(2),
+        }
+      )
+    );
+    assert.isUndefined(
+      calculateGridNetCost([grid({})], info, {
+        "sensor.import": series(null),
+        "sensor.import_cost": series(null),
+      })
+    );
+  });
+});
+
+describe("backfillPowerStatsFromHourly", () => {
+  const hourMs = 60 * 60 * 1000;
+  const fiveMinMs = 5 * 60 * 1000;
+  const baseStart = new Date("2026-06-20T00:00:00Z").getTime();
+
+  const fiveMinRange = (fromHour: number, hours: number, mean: number) =>
+    Array.from({ length: hours * 12 }, (_, idx) => {
+      const start = baseStart + fromHour * hourMs + idx * fiveMinMs;
+      return { start, end: start + fiveMinMs, mean };
+    });
+
+  const hourRange = (fromHour: number, hours: number, mean: number) =>
+    Array.from({ length: hours }, (_, idx) => {
+      const start = baseStart + (fromHour + idx) * hourMs;
+      return { start, end: start + hourMs, mean };
+    });
+
+  it("expands pre-gap and all-hourly power fallback into 5-minute buckets when another sensor has 5-minute data", () => {
+    const powerStats: Statistics = {
+      "sensor.grid_power": fiveMinRange(0, 3, 1.5),
+      "sensor.battery_power": fiveMinRange(2, 1, -0.5),
+      "sensor.solar_power": [],
+    };
+    const powerStatsHour = {
+      "sensor.grid_power": hourRange(0, 3, 1.5),
+      "sensor.battery_power": hourRange(0, 3, 2),
+      "sensor.solar_power": hourRange(0, 3, 3),
+    };
+
+    backfillPowerStatsFromHourly(
+      ["sensor.grid_power", "sensor.battery_power", "sensor.solar_power"],
+      powerStats,
+      powerStatsHour
+    );
+
+    // Battery back-fills hours 0..2 at 5-minute resolution before its 5-minute data starts
+    assert.lengthOf(powerStats["sensor.battery_power"], 36);
+    assert.equal(powerStats["sensor.battery_power"][0].start, baseStart);
+    assert.equal(
+      powerStats["sensor.battery_power"][0].end,
+      baseStart + fiveMinMs
+    );
+    assert.equal(powerStats["sensor.battery_power"][0].mean, 2);
+    assert.equal(
+      powerStats["sensor.battery_power"][23].end,
+      baseStart + 2 * hourMs
+    );
+    assert.equal(powerStats["sensor.battery_power"][24].mean, -0.5);
+
+    // Solar has no 5-minute data but aligns with the 5-minute grid timestamps
+    assert.lengthOf(powerStats["sensor.solar_power"], 36);
+    assert.deepEqual(
+      powerStats["sensor.solar_power"].map((p) => p.start),
+      powerStats["sensor.grid_power"].map((p) => p.start)
+    );
+  });
+
+  it("fills partial hours right up to a mid-hour first 5-minute bucket", () => {
+    const firstFiveMinStart = baseStart + 15 * fiveMinMs; // 01:15
+    const powerStats = {
+      "sensor.battery_power": [
+        {
+          start: firstFiveMinStart,
+          end: firstFiveMinStart + fiveMinMs,
+          mean: 1,
+        },
+      ],
+    };
+
+    backfillPowerStatsFromHourly(["sensor.battery_power"], powerStats, {
+      "sensor.battery_power": hourRange(0, 2, 4),
+    });
+
+    // 12 buckets for 00:00..01:00 + 3 buckets for 01:00..01:15 + 1 existing bucket
+    assert.lengthOf(powerStats["sensor.battery_power"], 16);
+    assert.equal(powerStats["sensor.battery_power"][14].end, firstFiveMinStart);
+  });
+
+  it("keeps hourly resolution when no power sensor has 5-minute data", () => {
+    const hourlyGrid = hourRange(0, 2, 1.2);
+    const hourlyBattery = hourRange(0, 2, 0.8);
+    const powerStats: Record<string, typeof hourlyGrid> = {};
+
+    backfillPowerStatsFromHourly(
+      ["sensor.grid_power", "sensor.battery_power"],
+      powerStats,
+      {
+        "sensor.grid_power": hourlyGrid,
+        "sensor.battery_power": hourlyBattery,
+      }
+    );
+
+    assert.deepEqual(powerStats["sensor.grid_power"], hourlyGrid);
+    assert.deepEqual(powerStats["sensor.battery_power"], hourlyBattery);
   });
 });

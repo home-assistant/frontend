@@ -126,7 +126,11 @@ class HuiEnergyGridGaugeCard extends LitElement implements LovelaceCard {
                   id="info"
                   .path=${mdiInformationOutline}
                 ></ha-svg-icon>
-                <ha-tooltip for="info" placement="left">
+                <ha-tooltip
+                  trigger="hover focus click"
+                  for="info"
+                  placement="left"
+                >
                   ${this._i18n.localize(
                     "ui.panel.lovelace.cards.energy.grid_neutrality_gauge.energy_dependency"
                   )}
@@ -191,7 +195,7 @@ class HuiEnergyGridGaugeCard extends LitElement implements LovelaceCard {
       color: var(--secondary-text-color);
     }
 
-    ha-tooltip::part(base__popup) {
+    ha-tooltip::part(tooltip__popup) {
       margin-top: 4px;
     }
   `;

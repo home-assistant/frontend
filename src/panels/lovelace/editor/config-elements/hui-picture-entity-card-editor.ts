@@ -17,15 +17,13 @@ import { fireEvent } from "../../../../common/dom/fire_event";
 import { computeDomain } from "../../../../common/entity/compute_domain";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
-import type {
-  HaFormSchema,
-  SchemaUnion,
-} from "../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import type { HomeAssistant } from "../../../../types";
 import { STUB_IMAGE } from "../../cards/hui-picture-entity-card";
 import type { PictureEntityCardConfig } from "../../cards/types";
 import type { LovelaceCardEditor } from "../../types";
 import { ACTION_RELATED_CONTEXT } from "../../components/hui-action-editor";
+import { editorTranslations } from "../editor-translations";
 import { actionConfigStruct } from "../structs/action-struct";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
 import { entityNameStruct } from "../structs/entity-name-struct";
@@ -66,7 +64,7 @@ export class HuiPictureEntityCardEditor
   }
 
   private _schema = memoizeOne(
-    (localize: LocalizeFunc) =>
+    (contentIdHelper: string) =>
       [
         { name: "entity", required: true, selector: { entity: {} } },
         { name: "show_entity_picture", selector: { boolean: {} } },
@@ -84,9 +82,7 @@ export class HuiPictureEntityCardEditor
               accept: ["image/*"] as string[],
               image_upload: true,
               hide_content_type: true,
-              content_id_helper: localize(
-                "ui.panel.lovelace.editor.card.picture.content_id_helper"
-              ),
+              content_id_helper: contentIdHelper,
             },
           },
         },
@@ -100,12 +96,8 @@ export class HuiPictureEntityCardEditor
               required: true,
               selector: {
                 select: {
-                  options: ["auto", "live"].map((value) => ({
-                    value,
-                    label: localize(
-                      `ui.panel.lovelace.editor.card.generic.camera_view_options.${value}`
-                    ),
-                  })),
+                  translation_key: "camera_view",
+                  options: ["auto", "live"],
                   mode: "dropdown",
                 },
               },
@@ -115,12 +107,8 @@ export class HuiPictureEntityCardEditor
               required: true,
               selector: {
                 select: {
-                  options: ["cover", "contain", "fill"].map((value) => ({
-                    value,
-                    label: localize(
-                      `ui.panel.lovelace.editor.card.generic.fit_mode_options.${value}`
-                    ),
-                  })),
+                  translation_key: "fit_mode",
+                  options: ["cover", "contain", "fill"],
                   mode: "dropdown",
                 },
               },
@@ -176,7 +164,11 @@ export class HuiPictureEntityCardEditor
             },
           ],
         },
-      ] as const satisfies HaFormSchema[]
+      ] as const satisfies readonly HaFormSchema[]
+  );
+
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(localize, "ui.panel.lovelace.editor.card.picture-entity")
   );
 
   protected render() {
@@ -184,13 +176,22 @@ export class HuiPictureEntityCardEditor
       return nothing;
     }
 
+    const translations = this._translations(this.hass.localize);
+
+    const schema = this._schema(
+      this.hass.localize(
+        "ui.panel.lovelace.editor.card.picture.content_id_helper"
+      )
+    );
+
     return html`
       <ha-form
         .hass=${this.hass}
         .data=${this._processData(this._config)}
-        .schema=${this._schema(this.hass.localize)}
-        .computeLabel=${this._computeLabelCallback}
-        .computeHelper=${this._computeHelperCallback}
+        .schema=${schema}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${this._computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
       </div>
@@ -226,43 +227,15 @@ export class HuiPictureEntityCardEditor
     fireEvent(this, "config-changed", { config });
   }
 
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    switch (schema.name) {
-      case "theme":
-      case "tap_action":
-      case "hold_action":
-      case "double_tap_action":
-        return `${this.hass!.localize(
-          `ui.panel.lovelace.editor.card.generic.${schema.name}`
-        )} (${this.hass!.localize(
-          "ui.panel.lovelace.editor.card.config.optional"
-        )})`;
-      default:
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.generic.${schema.name}`
-        );
+  private _computeHelper = (schema: HaFormSchema) => {
+    if (schema.name === "aspect_ratio") {
+      return typeof this._config?.grid_options?.rows === "number"
+        ? this.hass!.localize(
+            "ui.panel.lovelace.editor.card.generic.aspect_ratio_ignored"
+          )
+        : "";
     }
-  };
-
-  private _computeHelperCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    switch (schema.name) {
-      case "show_entity_picture":
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.generic.show_entity_picture_helper`
-        );
-      case "aspect_ratio":
-        return typeof this._config?.grid_options?.rows === "number"
-          ? this.hass!.localize(
-              `ui.panel.lovelace.editor.card.generic.aspect_ratio_ignored`
-            )
-          : "";
-      default:
-        return "";
-    }
+    return this._translations(this.hass!.localize).computeHelper(schema);
   };
 
   static styles: CSSResultGroup = configElementStyle;
