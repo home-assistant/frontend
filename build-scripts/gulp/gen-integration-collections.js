@@ -3,8 +3,8 @@ import { join } from "node:path";
 import gulp from "gulp";
 import paths from "../paths.cjs";
 
-// The website's integrations page uses it too, so its front matter is the
-// only place to maintain these
+// Built from `featured` and `works_with` in the front matter of the
+// integration docs on home-assistant.io
 const SOURCE_URL = "https://www.home-assistant.io/integrations/data.json";
 
 const TARGET = join(paths.build_dir, "integration_collections.json");
