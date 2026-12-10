@@ -84,11 +84,16 @@ class HuiEnergyCarbonGaugeCard extends LitElement implements LovelaceCard {
 
   /* Whether the energy data will find a CO2 Signal sensor: one with a
      current state in %, as getEnergyData picks it. Until the registry is
-     there to say, assume it will. */
+     there to say, assume it will. Only needed until the data comes, so the
+     registry isn't scanned on every state change after that. */
   @state()
   @consume({ context: statesContext, subscribe: true })
   @transform<HassEntityStates, boolean>({
     transformer: function (this: HuiEnergyCarbonGaugeCard, states) {
+      if (this._data) {
+        return this._hasCo2Signal;
+      }
+
       if (!this._entities || !states) {
         return true;
       }
@@ -99,7 +104,7 @@ class HuiEnergyCarbonGaugeCard extends LitElement implements LovelaceCard {
           states[entity.entity_id]?.attributes.unit_of_measurement === "%"
       );
     },
-    watch: ["_entities"],
+    watch: ["_entities", "_data"],
   })
   private _hasCo2Signal = true;
 
