@@ -204,7 +204,6 @@ class HaPanelDevAction extends MatchMinHeightMixin(
                 </div>`
               : html`
                   <ha-service-control
-                    .hass=${this.hass}
                     .value=${this._serviceData}
                     .narrow=${this.narrow}
                     show-service-id

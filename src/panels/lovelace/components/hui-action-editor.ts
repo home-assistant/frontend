@@ -260,7 +260,6 @@ export class HuiActionEditor extends LitElement {
         this.config?.action === "perform-action"
           ? html`
               <ha-service-control
-                .hass=${this.hass}
                 .value=${this._serviceAction(this.config)}
                 narrow
                 @value-changed=${this._serviceValueChanged}
