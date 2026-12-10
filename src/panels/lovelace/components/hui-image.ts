@@ -7,13 +7,17 @@ import { live } from "lit/directives/live";
 import { styleMap } from "lit/directives/style-map";
 import { STATES_OFF } from "../../../common/const";
 import { consume } from "../../../common/decorators/consume";
-import { consumeEntityState } from "../../../common/decorators/consume-context-entry";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../common/decorators/consume-context-entry";
 import { transform } from "../../../common/decorators/transform";
 import type {
   HASSDomCurrentTargetEvent,
   HASSDomTargetEvent,
 } from "../../../common/dom/fire_event";
 import { computeDomain } from "../../../common/entity/compute_domain";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import parseAspectRatio from "../../../common/util/parse-aspect-ratio";
 import "../../../components/camera/ha-camera-placeholder";
 import "../../../components/ha-camera-stream";
@@ -103,6 +107,10 @@ export class HuiImage extends LitElement {
   @state()
   @consume({ context: apiContext, subscribe: true })
   private _api?: HomeAssistantApi;
+
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
 
   @state() private _imageVisible? = false;
 
@@ -391,7 +399,7 @@ export class HuiImage extends LitElement {
                 ? html`<div
                     class="loading"
                     role="progressbar"
-                    aria-label=${this.hass.localize("ui.common.loading")}
+                    aria-label=${this._localize("ui.common.loading")}
                     style=${styleMap({ height: placeholderHeight })}
                   >
                     ${
