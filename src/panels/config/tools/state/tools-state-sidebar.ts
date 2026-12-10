@@ -61,6 +61,8 @@ export interface SetStateForm {
   attributes: StateAttributes;
   // An invalid edit leaves the attributes as they were, so it counts here
   validYaml: boolean;
+  // The attributes as typed while they don't parse, only carried over
+  yaml?: string;
 }
 
 /**
@@ -123,9 +125,18 @@ export class ToolsStateSidebar extends PreventUnsavedMixin(
 
   private _reportedDirty = false;
 
+  private _restoreYaml?: string;
+
   /** The unsaved Set state changes, if there are any. */
   public unsavedForm(): SetStateForm | undefined {
-    return this.isDirtyState ? this._form() : undefined;
+    if (!this.isDirtyState) {
+      return undefined;
+    }
+
+    return {
+      ...this._form(),
+      yaml: this._validYaml ? undefined : this._yamlEditor?.yaml,
+    };
   }
 
   /** Resolves false when the user keeps unsaved Set state changes. */
@@ -154,6 +165,8 @@ export class ToolsStateSidebar extends PreventUnsavedMixin(
       if (restore?.entityId === this.entityId) {
         this._state = restore.state;
         this._attributes = restore.attributes;
+        this._validYaml = restore.validYaml;
+        this._restoreYaml = restore.yaml;
         this._updateDirtyState(this._form());
       }
     } else if (
@@ -169,6 +182,11 @@ export class ToolsStateSidebar extends PreventUnsavedMixin(
 
   protected updated(changedProps: PropertyValues<this>) {
     super.updated(changedProps);
+
+    if (this._restoreYaml !== undefined && this._yamlEditor) {
+      this._restoreYamlText(this._yamlEditor, this._restoreYaml);
+      this._restoreYaml = undefined;
+    }
 
     if (this.isDirtyState !== this._reportedDirty) {
       this._reportedDirty = this.isDirtyState;
@@ -458,8 +476,16 @@ export class ToolsStateSidebar extends PreventUnsavedMixin(
     this._attributes = { ...stateObj?.attributes };
     this._validYaml = true;
     this._error = undefined;
+    this._restoreYaml = undefined;
     this._yamlEditor?.setValue(this._attributes);
     this._initDirtyTracking({ type: "deep" }, this._form());
+  }
+
+  // The new editor fills itself from `defaultValue` first, which this replaces
+  private async _restoreYamlText(editor: HaYamlEditor, yaml: string) {
+    await editor.updateComplete;
+    editor.yaml = yaml;
+    editor.isValid = false;
   }
 
   private async _refresh() {
