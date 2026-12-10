@@ -1731,7 +1731,9 @@ export class HaDataTable extends LitElement {
           min-height: var(--data-table-row-height, 52px);
         }
 
-        .flexible-row-height .mdc-data-table__cell {
+        /* Group headers keep their own height and padding, which their
+           actions are centred in */
+        .flexible-row-height .mdc-data-table__cell:not(.group-header) {
           align-self: flex-start;
           padding-block: var(--ha-space-3);
         }
