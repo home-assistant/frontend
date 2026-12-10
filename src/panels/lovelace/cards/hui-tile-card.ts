@@ -163,10 +163,13 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
   private _selectZoneStates(
     states: HassEntityStates | undefined
   ): HassEntityStates | undefined {
-    const domain = this._config?.entity
-      ? computeDomain(this._config.entity)
-      : undefined;
+    const tileEntityId = this._config?.entity;
+    const domain = tileEntityId ? computeDomain(tileEntityId) : undefined;
     if (!states || (domain !== "person" && domain !== "device_tracker")) {
+      return undefined;
+    }
+    const trackerState = states[tileEntityId!]?.state;
+    if (trackerState === "home" || trackerState === "not_home") {
       return undefined;
     }
     const zones: HassEntityStates = {};
