@@ -595,7 +595,7 @@ class AddIntegrationDialog extends DialogHistoryMixin<
         inCategory(item.categories, category, subcategory);
 
       if (collection) {
-        const domains = INTEGRATION_COLLECTIONS[collection];
+        const { domains } = INTEGRATION_COLLECTIONS[collection];
         return integrations
           .flatMap((item) =>
             domains.includes(item.domain)

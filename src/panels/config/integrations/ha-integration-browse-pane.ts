@@ -4,12 +4,7 @@ import type WaTreeItem from "@home-assistant/webawesome/dist/components/tree-ite
 import "@home-assistant/webawesome/dist/components/tree/tree";
 import type { WaSelectionChangeEvent } from "@home-assistant/webawesome/dist/events/selection-change";
 import type { ContextType } from "@lit/context";
-import {
-  mdiCheckDecagram,
-  mdiRadar,
-  mdiStar,
-  mdiViewGridOutline,
-} from "@mdi/js";
+import { mdiRadar, mdiViewGridOutline } from "@mdi/js";
 import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
@@ -36,6 +31,7 @@ import { internationalizationContext } from "../../../data/context";
 import type { IntegrationCategoryIcons } from "../../../data/icons";
 import { integrationCategoryIcon } from "../../../data/integration_category";
 import type { IntegrationCollection } from "../../../data/integration_collections";
+import { INTEGRATION_COLLECTIONS } from "../../../data/integration_collections";
 import type {
   BrowseBrand,
   BrowseBy,
@@ -54,11 +50,6 @@ import type {
  * @fires protocol-picked - A protocol to add a device with was picked.
  * @fires category-expanded - A category in the tree was expanded or collapsed.
  */
-const COLLECTIONS: { collection: IntegrationCollection; icon: string }[] = [
-  { collection: "featured", icon: mdiStar },
-  { collection: "works_with", icon: mdiCheckDecagram },
-];
-
 @customElement("ha-integration-browse-pane")
 export class HaIntegrationBrowsePane extends LitElement {
   @property({ type: Boolean, reflect: true }) public narrow = false;
@@ -173,8 +164,8 @@ export class HaIntegrationBrowsePane extends LitElement {
         ${this._i18n.localize("ui.panel.config.integrations.browse")}
       </ha-section-title>
       <ha-list-base>
-        ${COLLECTIONS.map(
-          ({ collection, icon }) =>
+        ${(Object.keys(INTEGRATION_COLLECTIONS) as IntegrationCollection[]).map(
+          (collection) =>
             html`<ha-list-item-button
               class=${classMap({
                 selected: !this.discovered && this.collection === collection,
@@ -182,7 +173,10 @@ export class HaIntegrationBrowsePane extends LitElement {
               .collection=${collection}
               @click=${this._viewPicked}
             >
-              <ha-svg-icon slot="start" .path=${icon}></ha-svg-icon>
+              <ha-svg-icon
+                slot="start"
+                .path=${INTEGRATION_COLLECTIONS[collection].icon}
+              ></ha-svg-icon>
               <span slot="headline">
                 ${this._i18n.localize(
                   `ui.panel.config.integrations.${collection}`
