@@ -256,9 +256,16 @@ export class StatisticsChart extends LitElement {
         "ui.components.statistics_charts.loading_statistics"
       );
 
-      // A chart given a height holds its space already
+      // A chart given a height holds its space already, and its skeleton
+      // fills it
       if (this.height) {
-        return html`<div class="info" data-skeleton="block">${label}</div>`;
+        return html`<div
+          class="info"
+          data-skeleton="block"
+          style=${styleMap({ height: this.height })}
+        >
+          ${label}
+        </div>`;
       }
 
       // Takes the space the chart will, so nothing moves when it arrives

@@ -243,7 +243,17 @@ export class StateHistoryCharts extends LitElement {
         : undefined;
 
     if (!expected || (!expected.lines && !expected.timelineRows)) {
-      return html`<div class="info" data-skeleton="block">${label}</div>`;
+      // A chart given a height holds its space already, and its skeleton
+      // fills it
+      return html`<div
+        class="info"
+        data-skeleton="block"
+        style=${styleMap({
+          height: this.virtualize ? undefined : this.height,
+        })}
+      >
+        ${label}
+      </div>`;
     }
 
     // Only the first chart says what's happening, for where no skeleton is
