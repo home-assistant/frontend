@@ -7,7 +7,11 @@ import type { HumidifierEntity } from "../../../../../data/humidifier";
 import { HUMIDIFIER_ACTION_MODE } from "../../../../../data/humidifier";
 import type { RenderBadgeFunction } from "./tile-badge";
 
-export const renderHumidifierBadge: RenderBadgeFunction = (stateObj, hass) => {
+export const renderHumidifierBadge: RenderBadgeFunction = (
+  stateObj,
+  _zoneStates,
+  formatEntityAttributeValue
+) => {
   const action = (stateObj as HumidifierEntity).attributes.action;
 
   if (!action || action === "off") {
@@ -17,7 +21,7 @@ export const renderHumidifierBadge: RenderBadgeFunction = (stateObj, hass) => {
   return html`
     <ha-tile-badge
       role="img"
-      aria-label=${hass.formatEntityAttributeValue(stateObj, "action")}
+      aria-label=${formatEntityAttributeValue(stateObj, "action")}
       style=${styleMap({
         "--tile-badge-background-color": stateColorCss(
           stateObj,
