@@ -1,5 +1,6 @@
 import type { HassServiceTarget } from "home-assistant-js-websocket";
 import type { EntityNameItem } from "../../../common/entity/compute_entity_name_display";
+import type { EntityContent } from "../../../common/entity/entity_content";
 import type { MapStyleConfig } from "../../../common/map/map-styles";
 import type { HaDurationData } from "../../../components/ha-duration-input";
 import type { MapCardMarkerLabelMode } from "../../../components/map/ha-map";
@@ -790,8 +791,13 @@ export interface TileActionsConfig {
 
 export interface TileCardConfig extends LovelaceCardConfig, TileActionsConfig {
   entity: string;
+  primary?: EntityContent;
+  secondary?: EntityContent;
+  /** @deprecated Use `primary` instead */
   name?: string | EntityNameItem | EntityNameItem[];
+  /** @deprecated Use an empty `secondary` instead */
   hide_state?: boolean;
+  /** @deprecated Use `secondary` instead */
   state_content?: string | string[];
   icon?: string;
   color?: string;

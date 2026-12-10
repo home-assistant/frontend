@@ -10,12 +10,22 @@ import {
   string,
   union,
 } from "superstruct";
+import { computeDomain } from "../../../../common/entity/compute_domain";
 import {
-  stateContentHasDate,
-  stateContentHasTimestamp,
-} from "../../../../state-display/state-display";
+  getDefaultStateContentItems,
+  removeEmptyEntityContentItems,
+  type EntityContent,
+  type EntityContentItem,
+} from "../../../../common/entity/entity_content";
+import {
+  entityContentHasDate,
+  entityContentHasTimestamp,
+} from "../../../../components/entity/render-entity-value";
 import type { HomeAssistant } from "../../../../types";
-import { getEntityDefaultTileIconAction } from "../../cards/tile/tile-card-helpers";
+import {
+  getEntityDefaultTileIconAction,
+  migrateTileCardConfig,
+} from "../../cards/tile/tile-card-helpers";
 import type { TileCardConfig } from "../../cards/types";
 import { timeFormatConfigStruct } from "../../components/types";
 import type {
@@ -25,6 +35,7 @@ import type {
 } from "../../types";
 import { actionConfigStruct } from "../structs/action-struct";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
+import { entityContentStruct } from "../structs/entity-content-struct";
 import { entityNameStruct } from "../structs/entity-name-struct";
 import { colorSchema } from "./content-schema";
 
@@ -32,6 +43,8 @@ const cardConfigStruct = assign(
   baseLovelaceCardConfig,
   object({
     entity: optional(string()),
+    primary: optional(entityContentStruct),
+    secondary: optional(entityContentStruct),
     name: optional(entityNameStruct),
     icon: optional(string()),
     color: optional(string()),
@@ -51,6 +64,19 @@ const cardConfigStruct = assign(
   })
 );
 
+const getLineItems = (
+  content: EntityContent | undefined,
+  defaultItems: EntityContentItem[]
+): EntityContentItem[] => {
+  if (content === undefined) {
+    return defaultItems;
+  }
+  if (!Array.isArray(content)) {
+    return [];
+  }
+  return removeEmptyEntityContentItems(content);
+};
+
 interface TileCardFormData extends TileCardConfig {
   content_layout: "horizontal" | "vertical";
 }
@@ -61,14 +87,14 @@ export class TileCardEditor implements LovelaceConfigEditor<
 > {
   public configKeyOrder = Object.keys(cardConfigStruct.schema);
 
-  public schemaDependencies = ["entity", "state_content"];
+  public schemaDependencies = ["entity", "primary", "secondary"];
 
   public assertConfig(config: TileCardConfig): void {
     assert(config, cardConfigStruct);
   }
 
   public configToData(config: TileCardConfig): TileCardFormData {
-    const { vertical, ...rest } = config;
+    const { vertical, ...rest } = migrateTileCardConfig(config);
 
     const data: TileCardFormData = {
       ...rest,
@@ -92,8 +118,12 @@ export class TileCardEditor implements LovelaceConfigEditor<
       config.vertical = true;
     }
 
-    if (!config.state_content) {
-      delete config.state_content;
+    if (config.primary === undefined) {
+      delete config.primary;
+    }
+
+    if (config.secondary === undefined) {
+      delete config.secondary;
     }
 
     if (!config.features) {
@@ -110,12 +140,20 @@ export class TileCardEditor implements LovelaceConfigEditor<
     const entityId = data.entity;
     const stateObj = entityId ? hass.states[entityId] : undefined;
 
-    const hasTimestamp = stateContentHasTimestamp(
-      entityId,
-      stateObj,
-      data.state_content
+    const defaultStateItems = entityId
+      ? getDefaultStateContentItems(computeDomain(entityId))
+      : [];
+    const lines = [
+      getLineItems(data.primary, []),
+      getLineItems(data.secondary, defaultStateItems),
+    ];
+
+    const hasTimestamp = lines.some((items) =>
+      entityContentHasTimestamp(entityId, stateObj, items)
     );
-    const hasDate = stateContentHasDate(entityId, stateObj, data.state_content);
+    const hasDate = lines.some((items) =>
+      entityContentHasDate(stateObj, items)
+    );
 
     const timeFormatVisible = hasTimestamp || hasDate;
 
@@ -126,14 +164,24 @@ export class TileCardEditor implements LovelaceConfigEditor<
           schema: [
             { name: "entity", selector: { entity: {} } },
             {
-              name: "name",
-              selector: { entity_name: {} },
+              name: "primary",
+              selector: {
+                ui_entity_content: {
+                  default_content: "name",
+                  drag_group: "tile-content",
+                },
+              },
               context: { entity: "entity" },
             },
             {
-              name: "state_content",
-              selector: { ui_state_content: { allow_context: true } },
-              context: { filter_entity: "entity" },
+              name: "secondary",
+              selector: {
+                ui_entity_content: {
+                  default_content: "state",
+                  drag_group: "tile-content",
+                },
+              },
+              context: { entity: "entity" },
             },
             {
               name: "time_format",
@@ -217,7 +265,6 @@ export class TileCardEditor implements LovelaceConfigEditor<
               flatten: true,
               schema: [
                 { name: "show_entity_picture", selector: { boolean: {} } },
-                { name: "hide_state", selector: { boolean: {} } },
               ],
             },
           ],
