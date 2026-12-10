@@ -225,7 +225,6 @@ export default class HaAutomationCondition extends AutomationSortableListMixin<C
                 @move-down=${this.moveDown}
                 @move-up=${this.moveUp}
                 @value-changed=${this.itemChanged}
-                .hass=${this.hass}
                 .highlight=${this.highlightedConditions?.includes(cond)}
                 .optionsInSidebar=${this.optionsInSidebar}
                 .sortSelected=${this.rowSortSelected === idx}

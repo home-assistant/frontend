@@ -123,7 +123,6 @@ export class HaManualAutomationEditor extends ManualEditorMixin<ManualAutomation
         .triggers=${this.config.triggers || []}
         .highlightedTriggers=${this.pastedConfig?.triggers}
         @value-changed=${this._triggerChanged}
-        .hass=${this.hass}
         .editorDirty=${this.dirty}
         .disabled=${this.disabled || this.saving}
         .narrow=${this.narrow}
@@ -162,7 +161,6 @@ export class HaManualAutomationEditor extends ManualEditorMixin<ManualAutomation
         .conditions=${this.config.conditions || []}
         .highlightedConditions=${this.pastedConfig?.conditions}
         @value-changed=${this._conditionChanged}
-        .hass=${this.hass}
         .editorDirty=${this.dirty}
         .disabled=${this.disabled || this.saving}
         .narrow=${this.narrow}
@@ -200,7 +198,6 @@ export class HaManualAutomationEditor extends ManualEditorMixin<ManualAutomation
         @open-sidebar=${this.openSidebar}
         @request-close-sidebar=${this.triggerCloseSidebar}
         @close-sidebar=${this.handleCloseSidebar}
-        .hass=${this.hass}
         .editorDirty=${this.dirty}
         .narrow=${this.narrow}
         .disabled=${this.disabled || this.saving}

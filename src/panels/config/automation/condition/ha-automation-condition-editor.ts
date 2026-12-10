@@ -16,7 +16,6 @@ import {
 } from "../../../../data/automation";
 import type { ConditionDescription } from "../../../../data/condition";
 import { COLLAPSIBLE_CONDITION_ELEMENTS } from "../../../../data/condition";
-import type { HomeAssistant } from "../../../../types";
 import "../ha-automation-editor-warning";
 import { editorStyles, indentStyle } from "../styles";
 import type { ConditionElement } from "./ha-automation-condition-row";
@@ -24,8 +23,6 @@ import "./types/ha-automation-condition-platform";
 
 @customElement("ha-automation-condition-editor")
 export default class HaAutomationConditionEditor extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) condition!: Condition;
@@ -97,7 +94,6 @@ export default class HaAutomationConditionEditor extends LitElement {
                   ${
                     this.description
                       ? html`<ha-automation-condition-platform
-                          .hass=${this.hass}
                           .condition=${this.condition}
                           .description=${this.description}
                           .disabled=${this.disabled}
@@ -105,7 +101,6 @@ export default class HaAutomationConditionEditor extends LitElement {
                       : dynamicElement(
                           `ha-automation-condition-${condition.condition}`,
                           {
-                            hass: this.hass,
                             condition: condition,
                             disabled: this.disabled,
                             optionsInSidebar: this.indent,

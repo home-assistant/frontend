@@ -521,7 +521,6 @@ export class HaAutomationEditor extends AutomationScriptEditorMixin<AutomationCo
                           `
                         : html`
                             <manual-automation-editor
-                              .hass=${this.hass}
                               .narrow=${this.narrow}
                               .isWide=${this.isWide}
                               .stateObj=${stateObj}

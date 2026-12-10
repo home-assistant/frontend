@@ -113,7 +113,6 @@ export default class HaAutomationAction extends AutomationSortableListMixin<Acti
                 @move-down=${this.moveDown}
                 @move-up=${this.moveUp}
                 @value-changed=${this.itemChanged}
-                .hass=${this.hass}
                 .highlight=${this.highlightedActions?.includes(action)}
                 .optionsInSidebar=${this.optionsInSidebar}
                 .sortSelected=${this.rowSortSelected === idx}
