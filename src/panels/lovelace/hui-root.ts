@@ -706,12 +706,10 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
         </div>
         <hui-view-container
           class=${this._editMode ? "has-tab-bar" : ""}
-          .hass=${this.hass}
           .theme=${curViewConfig?.theme}
           id="view"
         >
-          <hui-view-background .hass=${this.hass} .background=${background}>
-          </hui-view-background>
+          <hui-view-background .background=${background}> </hui-view-background>
         </hui-view-container>
       </div>
     `;
@@ -1395,7 +1393,6 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
       const unusedEntities = document.createElement("hui-unused-entities");
       // Wait for promise to resolve so that the element has been upgraded.
       import("./editor/unused-entities/hui-unused-entities").then(() => {
-        unusedEntities.hass = this.hass!;
         unusedEntities.lovelace = this.lovelace!;
         unusedEntities.narrow = this.narrow;
       });

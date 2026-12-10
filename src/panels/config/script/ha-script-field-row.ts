@@ -289,7 +289,6 @@ export default class HaScriptFieldRow extends LitElement {
                         <ha-script-field-selector-editor
                           class=${this._selectorRowCollapsed ? "hidden" : ""}
                           .selected=${this._selectorRowSelected}
-                          .hass=${this.hass}
                           .field=${this.field}
                           .disabled=${this.disabled}
                           indent

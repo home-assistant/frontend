@@ -52,7 +52,7 @@ import "../../../config/automation/condition/types/ha-automation-condition-sun";
 import "../../../config/automation/condition/types/ha-automation-condition-template";
 import "../../../config/automation/condition/types/ha-automation-condition-zone";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistant, HomeAssistantFormatters } from "../../../../types";
 import type {
   NumericStateCondition as CoreNumericStateCondition,
   StateCondition as CoreStateCondition,
@@ -65,6 +65,7 @@ import { describeCondition } from "../../../../data/automation_i18n";
 import type { ConditionDescriptions } from "../../../../data/condition";
 import {
   conditionDescriptionsContext,
+  formattersContext,
   fullEntitiesContext,
 } from "../../../../data/context";
 import type { EntityRegistryEntry } from "../../../../data/entity/entity_registry";
@@ -245,6 +246,10 @@ export class HaCardConditionEditor extends LitElement {
   @state()
   @consume({ context: fullEntitiesContext, subscribe: true })
   private _entityReg: EntityRegistryEntry[] = [];
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: HomeAssistantFormatters;
 
   @state()
   @consume({ context: conditionDescriptionsContext, subscribe: true })
@@ -521,8 +526,13 @@ export class HaCardConditionEditor extends LitElement {
                 ? capitalizeFirstLetter(
                     describeCondition(
                       summaryCondition,
-                      this.hass,
-                      this._entityReg
+                      this._entityReg,
+                      this.hass.localize,
+                      this.hass.locale,
+                      this.hass.config,
+                      this.hass.states,
+                      this.hass.entities,
+                      this._formatters
                     )
                   )
                 : this._localize(
@@ -588,7 +598,6 @@ export class HaCardConditionEditor extends LitElement {
                 : this._usesAutomationEditor
                   ? html`
                       <ha-automation-condition-editor
-                        .hass=${this.hass}
                         .condition=${condition}
                         .uiSupported=${true}
                         .disabled=${this.disabled}

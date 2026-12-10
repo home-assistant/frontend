@@ -1,4 +1,5 @@
 import type {
+  Connection,
   HassEntityState,
   UnsubscribeFunc,
 } from "home-assistant-js-websocket";
@@ -150,7 +151,7 @@ export const getLogbookActionCalls = (
   });
 
 export const subscribeLogbook = (
-  hass: HomeAssistant,
+  connection: Connection,
   callbackFunction: (
     message: LogbookStreamMessage,
     subscriptionId: number
@@ -180,7 +181,7 @@ export const subscribeLogbook = (
   if (deviceIds?.length) {
     params.device_ids = deviceIds;
   }
-  return hass.connection.subscribeMessage<LogbookStreamMessage>(
+  return connection.subscribeMessage<LogbookStreamMessage>(
     (message) => callbackFunction(message, subscriptionId),
     params,
     // Don't auto-resubscribe: the replay uses a stale start_time and ha-logbook

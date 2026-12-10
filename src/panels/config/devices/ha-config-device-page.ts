@@ -886,7 +886,6 @@ export class HaConfigDevicePage extends LitElement {
               </a>
             </div>
             <ha-logbook
-              .hass=${this.hass}
               .time=${this._logbookTime}
               .entityIds=${this._entityIds(entities)}
               .deviceIds=${this._deviceIdInList(this.deviceId)}
@@ -1633,7 +1632,7 @@ export class HaConfigDevicePage extends LitElement {
   }
 
   private async _signUrl(link: string) {
-    const signedUrl = await getSignedPath(this.hass, link);
+    const signedUrl = await getSignedPath(this.hass.callWS, link);
     fileDownload(signedUrl.path);
   }
 

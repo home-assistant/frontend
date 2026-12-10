@@ -713,7 +713,7 @@ export class HaConfigLovelaceDashboards extends LitElement {
         );
         if (defaultConfig) {
           await saveConfig(
-            this.hass!,
+            this.hass.callWS,
             created.url_path,
             duplicateOfUrlPath
               ? replaceDashboardLinks(

@@ -75,10 +75,18 @@ import type { ConditionDescriptions } from "../../../../data/condition";
 import { CONDITION_BUILDING_BLOCKS } from "../../../../data/condition";
 import { validateConfig } from "../../../../data/config";
 import {
+  apiContext,
+  areasContext,
   conditionDescriptionsContext,
+  configContext,
+  devicesContext,
+  entitiesContext,
+  formattersContext,
   fullEntitiesContext,
+  internationalizationContext,
   manifestsContext,
   servicesContext,
+  statesContext,
 } from "../../../../data/context";
 import type { EntityRegistryEntry } from "../../../../data/entity/entity_registry";
 import type { DomainManifestLookup } from "../../../../data/integration";
@@ -98,7 +106,7 @@ import {
   showAlertDialog,
   showPromptDialog,
 } from "../../../../dialogs/generic/show-dialog-box";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistantFormatters } from "../../../../types";
 import { isMac } from "../../../../util/is_mac";
 import {
   createAction,
@@ -178,9 +186,32 @@ export default class HaAutomationActionRow extends LitElement {
   @state()
   protected _targetExpandGroup = true;
 
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _config!: ContextType<typeof configContext>;
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: ContextType<typeof statesContext>;
+
+  @state()
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities!: ContextType<typeof entitiesContext>;
+
+  @consume({ context: devicesContext, subscribe: true })
+  private _devices!: ContextType<typeof devicesContext>;
+
+  @consume({ context: areasContext, subscribe: true })
+  private _areas!: ContextType<typeof areasContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state()
   @consume({ context: servicesContext, subscribe: true })
@@ -224,6 +255,10 @@ export default class HaAutomationActionRow extends LitElement {
   @state()
   @consume({ context: fullEntitiesContext, subscribe: true })
   _entityReg: EntityRegistryEntry[] = [];
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: HomeAssistantFormatters;
 
   @state() private _uiModeAvailable = true;
 
@@ -420,9 +455,15 @@ export default class HaAutomationActionRow extends LitElement {
       <h3 slot="header">
         ${capitalizeFirstLetter(
           describeAction(
-            this.hass,
-            this._entityReg,
             this.action,
+            this._entityReg,
+            this._localize,
+            this._i18n.locale,
+            this._config.config,
+            this._states,
+            this._entities,
+            this._services,
+            this._formatters,
             undefined,
             undefined,
             this._manifests
@@ -749,7 +790,6 @@ export default class HaAutomationActionRow extends LitElement {
                   : nothing
               }
               <ha-automation-action-editor
-                .hass=${this.hass}
                 .action=${this.action}
                 .disabled=${this.disabled}
                 .yamlMode=${this._yamlMode}
@@ -832,7 +872,6 @@ export default class HaAutomationActionRow extends LitElement {
             )))
           ? html`<ha-automation-action-editor
               class=${this._collapsed ? "hidden" : ""}
-              .hass=${this.hass}
               .action=${this.action}
               .narrow=${this.narrow}
               .disabled=${this.disabled}
@@ -969,7 +1008,7 @@ export default class HaAutomationActionRow extends LitElement {
 
     const { enabled: _enabled, ...action } = this.action;
 
-    const validated = await validateConfig(this.hass, {
+    const validated = await validateConfig(this._api.callWS, {
       actions: action,
     });
 
@@ -994,7 +1033,7 @@ export default class HaAutomationActionRow extends LitElement {
       }, 500);
 
       try {
-        await callExecuteScript(this.hass, action);
+        await callExecuteScript(this._api.callWS, action);
         clearTimeout(runTimeout);
       } catch (err: any) {
         clearTimeout(runTimeout);
@@ -1064,10 +1103,10 @@ export default class HaAutomationActionRow extends LitElement {
           value: portAction(
             action,
             createAction(value, target),
-            this.hass.states,
-            this.hass.entities,
-            this.hass.devices,
-            this.hass.areas,
+            this._states,
+            this._entities,
+            this._devices,
+            this._areas,
             this._services
           ),
         });
@@ -1114,9 +1153,15 @@ export default class HaAutomationActionRow extends LitElement {
       inputType: "string",
       placeholder: capitalizeFirstLetter(
         describeAction(
-          this.hass,
-          this._entityReg,
           this.action,
+          this._entityReg,
+          this._localize,
+          this._i18n.locale,
+          this._config.config,
+          this._states,
+          this._entities,
+          this._services,
+          this._formatters,
           undefined,
           { ignoreAlias: true },
           this._manifests

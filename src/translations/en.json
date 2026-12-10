@@ -6844,7 +6844,7 @@
                   "zone": "[%key:ui::panel::config::automation::editor::triggers::type::zone::label%]",
                   "description": {
                     "picker": "Tests if someone (or something) is in a zone.",
-                    "full": "If {entity} {numberOfEntities, plural,\n one {is}\n other {is}\n} in {zone} {numberOfZones, plural,\n one {zone} \n other {zones}\n}"
+                    "full": "If {entity} {numberOfEntities, plural,\n one {is}\n other {are}\n} in {zone} {numberOfZones, plural,\n one {zone} \n other {zones}\n}"
                   }
                 }
               }
@@ -8331,6 +8331,7 @@
             "category": "Category"
           },
           "all_brands": "All brands",
+          "featured": "Featured",
           "search_all": "Search all brands and integrations",
           "search_section": {
             "brand": "Brands",
@@ -8361,8 +8362,13 @@
           },
           "ignore": {
             "ignore": "Ignore",
+            "ignore_all": "Ignore all",
+            "ignore_all_title": "Ignore all discoveries?",
+            "ignore_all_text": "Are you sure you don't want to set up these {number} integrations? You can undo this by selecting 'Show ignored integrations' in the filter menu.",
+            "ignore_all_failed_title": "Failed to ignore integration(s)",
+            "ignore_all_failed_text": "Failed to ignore one or more integrations.",
             "confirm_ignore_title": "Ignore discovery of {name}?",
-            "confirm_ignore": "Are you sure you don't want to set up this integration? You can undo this by selecting 'Show ignored integrations' in the overflow menu on the top right.",
+            "confirm_ignore": "Are you sure you don't want to set up this integration? You can undo this by selecting 'Show ignored integrations' in the filter menu.",
             "show_ignored": "Show ignored integrations",
             "ignored": "Ignored",
             "confirm_delete_ignore_title": "Stop ignoring {name}?",
@@ -11245,6 +11251,9 @@
             "tab_config": "Config",
             "tab_visibility": "Visibility",
             "tab_layout": "Layout",
+            "tab_essentials": "Essentials",
+            "tab_appearance": "Appearance",
+            "tab_extras": "Extras",
             "paste_condition": "Paste condition",
             "layout": {
               "recommended_size": "Use recommended size",
@@ -13542,14 +13551,14 @@
                 "vertical": "Vertical"
               },
               "sections": {
-                "content": {
-                  "name": "[%key:ui::panel::lovelace::editor::card::generic::content%]"
+                "icon_color": {
+                  "name": "Icon and color"
                 },
-                "features": {
-                  "name": "[%key:ui::panel::lovelace::editor::card::generic::features%]"
+                "structure": {
+                  "name": "Structure"
                 },
-                "interactions": {
-                  "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                "more": {
+                  "name": "More"
                 }
               },
               "data": {
@@ -13568,17 +13577,23 @@
                 "icon_hold_action": "[%key:ui::panel::lovelace::editor::card::tile::icon_hold_action%]",
                 "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]",
                 "icon_double_tap_action": "[%key:ui::panel::lovelace::editor::card::tile::icon_double_tap_action%]",
-                "features_position": "[%key:ui::panel::lovelace::editor::card::tile::features_position%]"
+                "features_position": "[%key:ui::panel::lovelace::editor::card::tile::features_position%]",
+                "features": "[%key:ui::panel::lovelace::editor::card::generic::features%]"
               },
               "data_description": {
                 "color": "[%key:ui::panel::lovelace::editor::card::tile::color_helper%]",
-                "features_position": "[%key:ui::panel::lovelace::editor::card::tile::features_position_helper_vertical%]"
+                "show_entity_picture": "Replaces the icon when the entity has a picture",
+                "hide_state": "Shows only the name, without the state under it"
               },
               "selector": {
                 "content_layout": {
                   "options": {
                     "horizontal": "[%key:ui::panel::lovelace::editor::card::tile::content_layout_options::horizontal%]",
                     "vertical": "[%key:ui::panel::lovelace::editor::card::tile::content_layout_options::vertical%]"
+                  },
+                  "options_description": {
+                    "horizontal": "Displays the icon next to the name",
+                    "vertical": "Displays the icon above the name"
                   }
                 },
                 "features_position": {

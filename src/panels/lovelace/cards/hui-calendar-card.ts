@@ -1,9 +1,14 @@
+import type { Connection } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { classMap } from "lit/directives/class-map";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
 import { applyThemesOnElement } from "../../../common/dom/apply_themes_on_element";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import { debounce } from "../../../common/util/debounce";
 import "../../../components/ha-card";
 import "../../../components/ha-spinner";
@@ -11,12 +16,16 @@ import type { Calendar } from "../../../data/calendar";
 import { getCalendarColors } from "../../../data/calendar";
 import { CalendarEventsController } from "../../../data/calendar-events-controller";
 import { ConnectionSubscriptionController } from "../../../data/connection-subscription-controller";
+import { connectionContext, uiContext } from "../../../data/context";
 import type { ExtEntityRegistryEntry } from "../../../data/entity/entity_registry";
 import { subscribeEntityRegistryEntries } from "../../../data/entity/entity_registry";
+import type { Themes } from "../../../data/ws-themes";
 import type {
   CalendarViewChanged,
   FullCalendarView,
   HomeAssistant,
+  HomeAssistantConnection,
+  HomeAssistantUI,
 } from "../../../types";
 import "../../calendar/ha-full-calendar";
 import { findEntities } from "../common/find-entities";
@@ -55,8 +64,6 @@ export class HuiCalendarCard extends LitElement implements LovelaceCard {
     };
   }
 
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property({ attribute: false }) public layout?: string;
 
   @state() private _config?: CalendarCardConfig;
@@ -69,6 +76,21 @@ export class HuiCalendarCard extends LitElement implements LovelaceCard {
     string,
     ExtEntityRegistryEntry | null
   >;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, Themes>({
+    transformer: (ui) => ui?.themes,
+  })
+  private _themes?: Themes;
+
+  @consume({ context: connectionContext, subscribe: true })
+  @transform<HomeAssistantConnection, Connection>({
+    transformer: (value) => value?.connection,
+  })
+  private _connection?: Connection;
 
   @state() private _eventsLoaded = false;
 
@@ -171,7 +193,7 @@ export class HuiCalendarCard extends LitElement implements LovelaceCard {
   }
 
   protected render() {
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return nothing;
     }
 
@@ -208,14 +230,11 @@ export class HuiCalendarCard extends LitElement implements LovelaceCard {
           .narrow=${this._narrow}
           .events=${this._events.events}
           .calendars=${this._calendars}
-          .hass=${this.hass}
           .views=${views}
           .initialView=${this._config.initial_view!}
           .error=${
             this._events.errorCalendars.length
-              ? this.hass.localize(
-                  "ui.components.calendar.event_retrieval_error"
-                )
+              ? this._localize("ui.components.calendar.event_retrieval_error")
               : undefined
           }
           @view-changed=${this._handleViewChanged}
@@ -234,11 +253,11 @@ export class HuiCalendarCard extends LitElement implements LovelaceCard {
   protected updated(changedProps: PropertyValues) {
     super.updated(changedProps);
 
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return;
     }
 
-    // Resubscribe when the registry entries change (to update colors)
+    // Resubscribe when registry entries change (to update colors)
     if (changedProps.has("_registryEntries") && this._registryEntries) {
       this._events.unsubscribeAll().then(() => {
         this._subscribeCalendarEvents();
@@ -261,17 +280,18 @@ export class HuiCalendarCard extends LitElement implements LovelaceCard {
       });
     }
 
-    const oldHass = changedProps.get("hass") as HomeAssistant | undefined;
+    if (!this._themes) {
+      return;
+    }
+
     const oldConfig = changedProps.get("_config") as
       CalendarCardConfig | undefined;
 
     if (
-      !oldHass ||
-      !oldConfig ||
-      (changedProps.has("hass") && oldHass.themes !== this.hass.themes) ||
-      (changedProps.has("_config") && oldConfig.theme !== this._config.theme)
+      changedProps.has("_themes") ||
+      (changedProps.has("_config") && oldConfig?.theme !== this._config.theme)
     ) {
-      applyThemesOnElement(this, this.hass.themes, this._config!.theme);
+      applyThemesOnElement(this, this._themes, this._config.theme);
     }
   }
 
@@ -286,12 +306,12 @@ export class HuiCalendarCard extends LitElement implements LovelaceCard {
   }
 
   private _subscribeCalendarEvents(): void {
-    if (!this.hass || !this._startDate || !this._endDate) {
+    if (!this._connection || !this._startDate || !this._endDate) {
       return;
     }
 
     this._events.subscribe(
-      this.hass,
+      this._connection,
       this._calendars,
       this._startDate,
       this._endDate

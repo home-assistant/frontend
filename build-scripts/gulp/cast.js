@@ -14,7 +14,12 @@ gulp.task(
     },
     "clean-cast",
     "translations-enable-merge-backend",
-    gulp.parallel("gen-icons-json", "build-translations", "build-locale-data"),
+    gulp.parallel(
+      "gen-icons-json",
+      "gen-integration-collections",
+      "build-translations",
+      "build-locale-data"
+    ),
     "copy-static-cast",
     "gen-pages-cast-dev",
     "rspack-dev-server-cast"
@@ -29,7 +34,12 @@ gulp.task(
     },
     "clean-cast",
     "translations-enable-merge-backend",
-    gulp.parallel("gen-icons-json", "build-translations", "build-locale-data"),
+    gulp.parallel(
+      "gen-icons-json",
+      "gen-integration-collections",
+      "build-translations",
+      "build-locale-data"
+    ),
     "copy-static-cast",
     "rspack-prod-cast",
     "gen-pages-cast-prod"

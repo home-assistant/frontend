@@ -351,7 +351,7 @@ export class SystemLogCard extends LitElement {
     const timeString = new Date().toISOString().replace(/:/g, "-");
     const downloadUrl = getErrorLogDownloadUrl(this.hass);
     const logFileName = `home-assistant_${timeString}.log`;
-    const signedUrl = await getSignedPath(this.hass, downloadUrl);
+    const signedUrl = await getSignedPath(this.hass.callWS, downloadUrl);
     fileDownload(signedUrl.path, logFileName);
   }
 
