@@ -915,16 +915,16 @@ export class HaEntityContentPicker extends LitElement {
     this._fireValue(newParts);
   }
 
-  private async _removePart(ev: Event) {
+  private _removePart(ev: Event) {
     ev.stopPropagation();
+    ev.preventDefault();
+    const chip = ev.target as HTMLElement;
+    const nextElement = chip.nextElementSibling as HTMLElement | null;
+    nextElement?.focus();
     const newParts = [...this._parts];
-    const idx = parseInt((ev.target as HTMLElement).dataset.idx || "", 10);
+    const idx = parseInt(chip.dataset.idx || "", 10);
     newParts.splice(idx, 1);
     this._fireValue(newParts);
-    if (!newParts.length) {
-      await this.updateComplete;
-      this._addButton?.focus();
-    }
   }
 
   private _pickerValueChanged(ev: ValueChangedEvent<string>): void {
