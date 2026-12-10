@@ -13,7 +13,7 @@ import {
   TimeZone,
 } from "../../src/data/translation";
 import en from "../../src/translations/en.json";
-import type { HomeAssistant } from "../../src/types";
+import type { HomeAssistant, HomeAssistantFormatters } from "../../src/types";
 
 type TranslationNode = string | { [key: string]: TranslationNode };
 
@@ -44,6 +44,8 @@ const hass = {
   states: {},
 } as unknown as HomeAssistant;
 
+const formatters = {} as HomeAssistantFormatters;
+
 describe("legacy calendar trigger offset description", () => {
   it.each([
     [
@@ -68,8 +70,13 @@ describe("legacy calendar trigger offset description", () => {
           entity_id: "",
           offset: offset as string | ForDict,
         },
-        hass,
-        []
+        [],
+        hass.localize,
+        hass.locale,
+        hass.config,
+        hass.states,
+        hass.entities,
+        formatters
       )
     ).toBe(expected);
   });
@@ -84,7 +91,16 @@ describe("legacy sun trigger offset description", () => {
     [1800, "When the sun sets offset by +30:00"],
   ])("describes %j", (offset, expected) => {
     expect(
-      describeTrigger({ trigger: "sun", event: "sunset", offset }, hass, [])
+      describeTrigger(
+        { trigger: "sun", event: "sunset", offset },
+        [],
+        hass.localize,
+        hass.locale,
+        hass.config,
+        hass.states,
+        hass.entities,
+        formatters
+      )
     ).toBe(expected);
   });
 });
@@ -94,8 +110,13 @@ describe("legacy sun condition offset description", () => {
     expect(
       describeCondition(
         { condition: "sun", before: "sunset", before_offset: -1800 },
-        hass,
-        []
+        [],
+        hass.localize,
+        hass.locale,
+        hass.config,
+        hass.states,
+        hass.entities,
+        formatters
       )
     ).toContain("sunset -30:00");
   });

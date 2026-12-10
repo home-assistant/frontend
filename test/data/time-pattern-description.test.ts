@@ -10,7 +10,7 @@ import {
   TimeZone,
 } from "../../src/data/translation";
 import en from "../../src/translations/en.json";
-import type { HomeAssistant } from "../../src/types";
+import type { HomeAssistant, HomeAssistantFormatters } from "../../src/types";
 
 type TranslationNode = string | { [key: string]: TranslationNode };
 
@@ -41,8 +41,19 @@ const hass = {
   states: {},
 } as unknown as HomeAssistant;
 
+const formatters = {} as HomeAssistantFormatters;
+
 const describeTimePattern = (pattern: Omit<TimePatternTrigger, "trigger">) =>
-  describeTrigger({ trigger: "time_pattern", ...pattern }, hass, []);
+  describeTrigger(
+    { trigger: "time_pattern", ...pattern },
+    [],
+    hass.localize,
+    hass.locale,
+    hass.config,
+    hass.states,
+    hass.entities,
+    formatters
+  );
 
 const INITIAL = "When a time pattern matches";
 

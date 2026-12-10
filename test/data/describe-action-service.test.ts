@@ -3,7 +3,7 @@ import type { Action } from "../../src/data/script";
 import { describeAction } from "../../src/data/script_i18n";
 import type { AutomationTraceExtended } from "../../src/data/trace";
 import { buildTraceLabels } from "../../src/data/trace-labels";
-import type { HomeAssistant } from "../../src/types";
+import type { HomeAssistant, HomeAssistantFormatters } from "../../src/types";
 
 const DESCRIPTION_KEY =
   "ui.panel.config.automation.editor.actions.type.service.description";
@@ -28,6 +28,8 @@ const hass = {
   config: {},
 } as unknown as HomeAssistant;
 
+const formatters = {} as HomeAssistantFormatters;
+
 // A trace holds the config as it was written, so a service call can use
 // either the `action` key or the legacy `service` key.
 describe.each(["action", "service"])(
@@ -36,20 +38,50 @@ describe.each(["action", "service"])(
     const serviceCall = (service: string) => ({ [key]: service }) as Action;
 
     it("names a known action", () => {
-      expect(describeAction(hass, [], serviceCall("light.turn_on"))).toBe(
-        "Light: Turn on"
-      );
+      expect(
+        describeAction(
+          serviceCall("light.turn_on"),
+          [],
+          hass.localize,
+          hass.locale,
+          hass.config,
+          hass.states,
+          hass.entities,
+          hass.services,
+          formatters
+        )
+      ).toBe("Light: Turn on");
     });
 
     it("falls back to the ID of an unknown action", () => {
-      expect(describeAction(hass, [], serviceCall("light.unknown"))).toBe(
-        "light.unknown"
-      );
+      expect(
+        describeAction(
+          serviceCall("light.unknown"),
+          [],
+          hass.localize,
+          hass.locale,
+          hass.config,
+          hass.states,
+          hass.entities,
+          hass.services,
+          formatters
+        )
+      ).toBe("light.unknown");
     });
 
     it("says a templated action is templated", () => {
       expect(
-        describeAction(hass, [], serviceCall("light.turn_{{ 'on' }}"))
+        describeAction(
+          serviceCall("light.turn_{{ 'on' }}"),
+          [],
+          hass.localize,
+          hass.locale,
+          hass.config,
+          hass.states,
+          hass.entities,
+          hass.services,
+          formatters
+        )
       ).toBe(`${DESCRIPTION_KEY}.service_based_on_template_no_targets()`);
     });
 
@@ -74,9 +106,19 @@ describe.each(["action", "service"])(
         trace: { "action/0": [{ path: "action/0", timestamp }] },
       } as unknown as AutomationTraceExtended;
 
-      expect(buildTraceLabels(trace, hass, undefined)["action/0"]).toContain(
-        "Light: Turn on"
-      );
+      expect(
+        buildTraceLabels(
+          trace,
+          undefined,
+          hass.localize,
+          hass.locale,
+          hass.config,
+          hass.states,
+          hass.entities,
+          hass.services,
+          formatters
+        )["action/0"]
+      ).toContain("Light: Turn on");
     });
   }
 );

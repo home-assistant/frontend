@@ -9,7 +9,7 @@ import {
   TimeZone,
 } from "../../src/data/translation";
 import en from "../../src/translations/en.json";
-import type { HomeAssistant } from "../../src/types";
+import type { HomeAssistant, HomeAssistantFormatters } from "../../src/types";
 
 type TranslationNode = string | { [key: string]: TranslationNode };
 
@@ -40,8 +40,19 @@ const hass = {
   states: {},
 } as unknown as HomeAssistant;
 
+const formatters = {} as HomeAssistantFormatters;
+
 const describeTimeCondition = (after?: string, before?: string) =>
-  describeCondition({ condition: "time", after, before }, hass, []);
+  describeCondition(
+    { condition: "time", after, before },
+    [],
+    hass.localize,
+    hass.locale,
+    hass.config,
+    hass.states,
+    hass.entities,
+    formatters
+  );
 
 describe("time condition description", () => {
   it("joins a window within one day with 'and'", () => {
