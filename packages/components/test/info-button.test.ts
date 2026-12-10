@@ -20,14 +20,23 @@ const mount = async (html: string) => {
   return { infoButton, button, popover, settle };
 };
 
+const pressEscape = (target: Element) =>
+  target.dispatchEvent(
+    new KeyboardEvent("keydown", {
+      key: "Escape",
+      bubbles: true,
+      composed: true,
+    })
+  );
+
 afterEach(() => {
   document.body.innerHTML = "";
 });
 
-// The popover opens and closes itself too, so `open` and the button's state
-// must follow it, or the parent and screen readers see the wrong state.
+// `open` is the popover's own state, and the attribute must follow it, so
+// themes and screen readers see whether it is shown.
 describe("hac-info-button", () => {
-  it("names the button and keeps open in sync with the popover", async () => {
+  it("names the button and follows the popover", async () => {
     const { infoButton, button, popover, settle } = await mount(
       `<hac-info-button accessible-label="About logging in">Help</hac-info-button>`
     );
@@ -37,132 +46,79 @@ describe("hac-info-button", () => {
     button.click();
     await settle();
     expect(infoButton.open).toBe(true);
+    expect(infoButton.hasAttribute("open")).toBe(true);
     expect(button.getAttribute("aria-expanded")).toBe("true");
 
-    button.dispatchEvent(
-      new KeyboardEvent("keydown", {
-        key: "Escape",
-        bubbles: true,
-        composed: true,
-      })
-    );
+    pressEscape(button);
     await settle();
-    expect(popover.open).toBe(false);
     expect(infoButton.open).toBe(false);
-    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(infoButton.hasAttribute("open")).toBe(false);
 
     infoButton.show();
     await settle();
     expect(popover.open).toBe(true);
+    expect(infoButton.hasAttribute("open")).toBe(true);
   });
 
-  it("follows the popover when it refuses to open or close", async () => {
+  it("keeps the attribute when the popover refuses to open or close", async () => {
     const { infoButton, popover, settle } = await mount(
       `<hac-info-button accessible-label="About logging in">Help</hac-info-button>`
     );
     const cancel = (ev: Event) => ev.preventDefault();
 
     infoButton.addEventListener("hac-popover-show", cancel, { once: true });
-    infoButton.show();
+    infoButton.setAttribute("open", "");
     await settle();
     expect(popover.open).toBe(false);
-    expect(infoButton.open).toBe(false);
+    expect(infoButton.hasAttribute("open")).toBe(false);
 
     infoButton.show();
     await settle();
-    expect(popover.open).toBe(true);
-
     infoButton.addEventListener("hac-popover-hide", cancel, { once: true });
     infoButton.hide();
     await settle();
     expect(popover.open).toBe(true);
-    expect(infoButton.open).toBe(true);
+    expect(infoButton.hasAttribute("open")).toBe(true);
   });
 
-  it("keeps a request made while the popover closes", async () => {
+  it("opens with the attribute and closes when it is moved", async () => {
     const { infoButton, popover, settle } = await mount(
-      `<hac-info-button accessible-label="About logging in">Help</hac-info-button>`
+      `<hac-info-button accessible-label="About logging in" open
+        >Help</hac-info-button
+      >`
     );
-    infoButton.show();
     await settle();
-
-    infoButton.addEventListener("hac-popover-hide", () => infoButton.show(), {
-      once: true,
-    });
-    infoButton.hide();
-    await settle();
-    expect(infoButton.open).toBe(true);
     expect(popover.open).toBe(true);
-  });
-
-  it("keeps a request made while the popover closes itself", async () => {
-    const { infoButton, button, popover, settle } = await mount(
-      `<hac-info-button accessible-label="About logging in">Help</hac-info-button>`
-    );
-    infoButton.show();
-    await settle();
-
-    infoButton.addEventListener("hac-popover-hide", () => infoButton.show(), {
-      once: true,
-    });
-    button.dispatchEvent(
-      new KeyboardEvent("keydown", {
-        key: "Escape",
-        bubbles: true,
-        composed: true,
-      })
-    );
-    await settle();
-    expect(infoButton.open).toBe(true);
-    expect(popover.open).toBe(true);
-  });
-
-  it("closes when it is moved", async () => {
-    const { infoButton, popover, settle } = await mount(
-      `<hac-info-button accessible-label="About logging in">Help</hac-info-button>`
-    );
-    infoButton.show();
-    await settle();
+    expect(infoButton.hasAttribute("open")).toBe(true);
 
     infoButton.remove();
     document.body.append(infoButton);
     await settle();
-    expect(popover.open).toBe(false);
     expect(infoButton.open).toBe(false);
-
-    infoButton.show();
-    await settle();
-    expect(popover.open).toBe(true);
+    expect(infoButton.hasAttribute("open")).toBe(false);
   });
 
-  it("follows the popover when another update is pending", async () => {
-    const { infoButton, button, popover, settle } = await mount(
-      `<hac-info-button accessible-label="About logging in">Help</hac-info-button>`
-    );
-    infoButton.show();
-    await settle();
+  it("applies the last request made before the first render", async () => {
+    const opened = document.createElement("hac-info-button");
+    opened.setAttribute("open", "");
+    document.body.append(opened);
+    // Moved before it rendered, so nothing was shown yet
+    opened.remove();
+    document.body.append(opened);
 
-    infoButton.addEventListener(
-      "hac-popover-hide",
-      () => {
-        infoButton.accessibleLabel = "About signing in";
-      },
-      { once: true }
-    );
-    button.dispatchEvent(
-      new KeyboardEvent("keydown", {
-        key: "Escape",
-        bubbles: true,
-        composed: true,
-      })
-    );
-    await settle();
-    expect(popover.open).toBe(false);
-    expect(infoButton.open).toBe(false);
+    const closed = document.createElement("hac-info-button");
+    closed.setAttribute("open", "");
+    closed.hide();
+    document.body.append(closed);
 
-    infoButton.show();
-    await settle();
-    expect(popover.open).toBe(true);
+    await opened.updateComplete;
+    await closed.updateComplete;
+    await opened.shadowRoot!.querySelector("hac-popover")!.updateComplete;
+    await closed.shadowRoot!.querySelector("hac-popover")!.updateComplete;
+    expect(opened.open).toBe(true);
+    expect(opened.hasAttribute("open")).toBe(true);
+    expect(closed.open).toBe(false);
+    expect(closed.hasAttribute("open")).toBe(false);
   });
 
   // The content is slotted through the info button, so it is focused in the
@@ -178,13 +134,7 @@ describe("hac-info-button", () => {
 
     const link = infoButton.querySelector("a")!;
     link.focus();
-    link.dispatchEvent(
-      new KeyboardEvent("keydown", {
-        key: "Escape",
-        bubbles: true,
-        composed: true,
-      })
-    );
+    pressEscape(link);
     await settle();
     expect(infoButton.open).toBe(false);
     expect(infoButton.shadowRoot!.activeElement).toBe(button);

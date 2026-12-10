@@ -61,37 +61,53 @@ export class HacInfoButton extends LitElement {
    */
   @property({ reflect: true }) public placement: Placement = "bottom-start";
 
-  /** Whether the popover is shown. */
-  @property({ type: Boolean, reflect: true }) public open = false;
+  /**
+   * Whether the popover is shown. Reads and sets the popover's own state, and
+   * the attribute follows it once the popover has opened or closed.
+   */
+  @property({ type: Boolean })
+  public get open(): boolean {
+    return this._popover?.open ?? this._openOnRender;
+  }
+
+  public set open(value: boolean) {
+    if (!this._popover) {
+      this._openOnRender = value;
+      return;
+    }
+    this._popover.open = value;
+    // Once the popover has handled it, as a listener may have cancelled it
+    this._popover.updateComplete.then(this._reflectOpen);
+  }
 
   /** Disables the button, so the popover can't open. */
   @property({ type: Boolean, reflect: true }) public disabled = false;
 
   @query("button", true) private _button?: HTMLButtonElement;
 
-  @query("hac-popover", true) private _popover?: HacPopover;
+  @query("hac-popover") private _popover?: HacPopover;
+
+  private _openOnRender = false;
 
   /** Name used without `accessibleLabel`. Subclasses can translate it. */
   protected defaultLabel(): string {
     return "More info";
   }
 
-  // Also on the popover, as `open` is stale while the popover opens or closes
-  // itself, so setting it then would change nothing
   public show(): void {
     this.open = true;
-    this._popover?.show();
   }
 
   public hide(): void {
     this.open = false;
-    this._popover?.hide();
   }
 
   // The popover closes without events when it leaves the document
   public disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.open = false;
+    if (this.hasUpdated) {
+      this.removeAttribute("open");
+    }
   }
 
   /** Focuses the button. */
@@ -125,29 +141,22 @@ export class HacInfoButton extends LitElement {
         for="button"
         .trigger=${this.trigger}
         .placement=${this.placement}
-        .open=${this.open}
         .disabled=${this.disabled}
-        @hac-popover-after-show=${this._followPopover}
-        @hac-popover-after-hide=${this._followPopover}
+        @hac-popover-after-show=${this._reflectOpen}
+        @hac-popover-after-hide=${this._reflectOpen}
       >
         <slot></slot>
       </hac-popover>
     `;
   }
 
-  protected updated(changedProps: PropertyValues<this>): void {
-    super.updated(changedProps);
-    // After every update, as a pending update for any property skips the sync
-    this._popover?.updateComplete.then(this._followPopover);
+  protected firstUpdated(changedProps: PropertyValues<this>): void {
+    super.firstUpdated(changedProps);
+    this.open = this._openOnRender;
   }
 
-  // The popover also opens and closes on its own, like on Escape, and can
-  // refuse to, like when a listener cancels it. A newer request on the host
-  // wins.
-  private _followPopover = (): void => {
-    if (this._popover && !this.isUpdatePending) {
-      this.open = this._popover.open;
-    }
+  private _reflectOpen = (): void => {
+    this.toggleAttribute("open", this.open);
   };
 
   static styles = css`
