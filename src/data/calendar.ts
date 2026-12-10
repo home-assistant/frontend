@@ -256,27 +256,6 @@ const getCalendarDate = (dateObj: CalendarDateValue): string | undefined => {
   return undefined;
 };
 
-// The colors fullcalendar draws the events of a calendar with
-const calendarEventColors = (calendar: Calendar) => ({
-  color: calendar.backgroundColor,
-  // FullCalendar reads undefined as the text "undefined", and empty as unset
-  contrastColor: calendar.textColor ?? "",
-});
-
-/** Gives events the current colors of their calendars. */
-export const colorCalendarEvents = (
-  events: CalendarEvent[],
-  calendars: Calendar[]
-): CalendarEvent[] => {
-  const byId = new Map(
-    calendars.map((calendar) => [calendar.entity_id, calendar])
-  );
-  return events.map((event) => {
-    const calendar = byId.get(event.calendar);
-    return calendar ? { ...event, ...calendarEventColors(calendar) } : event;
-  });
-};
-
 /**
  * Normalize calendar event data from API format to internal format.
  * Handles both REST API format (with dateTime/date objects) and subscription format (strings).
@@ -309,7 +288,9 @@ export const normalizeSubscriptionEventData = (
     start: eventStart,
     end: eventEnd,
     title: eventData.summary,
-    ...calendarEventColors(calendar),
+    color: calendar.backgroundColor,
+    // FullCalendar reads undefined as the text "undefined", and empty as unset
+    contrastColor: calendar.textColor ?? "",
     // Only a tentative event is drawn differently. A confirmed event and one
     // without a status look the same, as most integrations report none.
     className: eventData.status === "tentative" ? "tentative" : undefined,
