@@ -104,10 +104,13 @@ export class ToolsStateList extends LitElement {
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   public openSettings() {
+    const columns = this._columns(this._i18n.localize);
+    // Saved settings can still name columns the table no longer has, which
+    // the settings dialog can't handle
     showDataTableSettingsDialog(this, {
-      columns: this._columns(this._i18n.localize),
-      hiddenColumns: this.hiddenColumns,
-      columnOrder: this.columnOrder,
+      columns,
+      hiddenColumns: this.hiddenColumns?.filter((column) => column in columns),
+      columnOrder: this.columnOrder?.filter((column) => column in columns),
       onUpdate: (columnOrder, hiddenColumns) => {
         fireEvent(this, "tools-state-columns-changed", {
           columnOrder,
