@@ -17,7 +17,7 @@ const meta: Meta<typeof args> = {
   component: "hac-info-button",
   tags: ["autodocs"],
   parameters: { layout: "centered" },
-  args: { ...args, label: "About logging in" },
+  args: { ...args, "accessible-label": "About logging in" },
   argTypes: {
     ...argTypes,
     // The type comes from Floating UI, so the manifest has no values for it
@@ -63,9 +63,9 @@ export const NextToTitle: Story = {
   `,
 };
 
-/** The icon is decoration, so the name still comes from `label`. */
+/** The icon is decoration, so the name still comes from `accessible-label`. */
 export const CustomIcon: Story = {
-  args: { label: "Why is this disabled?" },
+  args: { "accessible-label": "Why is this disabled?" },
   render: (storyArgs) =>
     template(
       storyArgs,

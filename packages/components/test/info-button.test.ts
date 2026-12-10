@@ -29,7 +29,7 @@ afterEach(() => {
 describe("hac-info-button", () => {
   it("names the button and keeps open in sync with the popover", async () => {
     const { infoButton, button, popover, settle } = await mount(
-      `<hac-info-button label="About logging in">Help</hac-info-button>`
+      `<hac-info-button accessible-label="About logging in">Help</hac-info-button>`
     );
     expect(button.getAttribute("aria-label")).toBe("About logging in");
     expect(button.getAttribute("aria-expanded")).toBe("false");
@@ -58,7 +58,7 @@ describe("hac-info-button", () => {
 
   it("follows the popover when it refuses to open or close", async () => {
     const { infoButton, popover, settle } = await mount(
-      `<hac-info-button label="About logging in">Help</hac-info-button>`
+      `<hac-info-button accessible-label="About logging in">Help</hac-info-button>`
     );
     const cancel = (ev: Event) => ev.preventDefault();
 
@@ -81,7 +81,7 @@ describe("hac-info-button", () => {
 
   it("keeps a request made while the popover closes", async () => {
     const { infoButton, popover, settle } = await mount(
-      `<hac-info-button label="About logging in">Help</hac-info-button>`
+      `<hac-info-button accessible-label="About logging in">Help</hac-info-button>`
     );
     infoButton.show();
     await settle();
@@ -97,7 +97,7 @@ describe("hac-info-button", () => {
 
   it("keeps a request made while the popover closes itself", async () => {
     const { infoButton, button, popover, settle } = await mount(
-      `<hac-info-button label="About logging in">Help</hac-info-button>`
+      `<hac-info-button accessible-label="About logging in">Help</hac-info-button>`
     );
     infoButton.show();
     await settle();
@@ -119,7 +119,7 @@ describe("hac-info-button", () => {
 
   it("closes when it is moved", async () => {
     const { infoButton, popover, settle } = await mount(
-      `<hac-info-button label="About logging in">Help</hac-info-button>`
+      `<hac-info-button accessible-label="About logging in">Help</hac-info-button>`
     );
     infoButton.show();
     await settle();
@@ -137,7 +137,7 @@ describe("hac-info-button", () => {
 
   it("follows the popover when another update is pending", async () => {
     const { infoButton, button, popover, settle } = await mount(
-      `<hac-info-button label="About logging in">Help</hac-info-button>`
+      `<hac-info-button accessible-label="About logging in">Help</hac-info-button>`
     );
     infoButton.show();
     await settle();
@@ -145,7 +145,7 @@ describe("hac-info-button", () => {
     infoButton.addEventListener(
       "hac-popover-hide",
       () => {
-        infoButton.label = "About signing in";
+        infoButton.accessibleLabel = "About signing in";
       },
       { once: true }
     );
@@ -169,7 +169,7 @@ describe("hac-info-button", () => {
   // tree around it, not in the popover's own tree
   it("returns focus to the button on Escape from a link in the content", async () => {
     const { infoButton, button, settle } = await mount(
-      `<hac-info-button label="About logging in"
+      `<hac-info-button accessible-label="About logging in"
         >Help <a href="#">Learn more</a></hac-info-button
       >`
     );

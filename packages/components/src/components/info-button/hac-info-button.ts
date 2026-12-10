@@ -12,10 +12,10 @@ export const TAG_NAME = "hac-info-button";
  * follows its button for Tab and screen readers, and `aria-expanded` is on
  * the button itself.
  *
- * - Name the button with `label`, like "About logging in". With several on
- *   one page, include what it is about, so the names in a screen reader's
- *   list of buttons stay apart.
- * - The icon is decoration: the name always comes from `label`.
+ * - Name the button with `accessible-label`, like "About logging in". With
+ *   several on one page, include what it is about, so the names in a screen
+ *   reader's list of buttons stay apart.
+ * - The icon is decoration: the name always comes from `accessible-label`.
  * - Keep the content to text and a few links, like for `hac-popover`.
  *
  * @element hac-info-button
@@ -44,7 +44,8 @@ export const TAG_NAME = "hac-info-button";
  */
 export class HacInfoButton extends LitElement {
   /** Accessible name of the button. Defaults to "More info". */
-  @property() public label?: string;
+  @property({ attribute: "accessible-label" })
+  public accessibleLabel?: string;
 
   /**
    * What opens the popover. `hover` also opens it while a mouse rests on the
@@ -70,7 +71,7 @@ export class HacInfoButton extends LitElement {
 
   @query("hac-popover", true) private _popover?: HacPopover;
 
-  /** Name used without `label`. Subclasses can translate it. */
+  /** Name used without `accessibleLabel`. Subclasses can translate it. */
   protected defaultLabel(): string {
     return "More info";
   }
@@ -104,7 +105,7 @@ export class HacInfoButton extends LitElement {
         id="button"
         part="button"
         type="button"
-        aria-label=${this.label || this.defaultLabel()}
+        aria-label=${this.accessibleLabel || this.defaultLabel()}
         ?disabled=${this.disabled}
       >
         <slot name="icon">
