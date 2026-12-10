@@ -268,6 +268,36 @@ describe("standalone trigger-condition descriptions", () => {
   });
 });
 
+describe("describing durations given as text", () => {
+  // Home Assistant reads two parts as hours and minutes, so "0:05" is 5 minutes
+  it.each([
+    ["0:05", "5:00"],
+    ["00:00:30", "30 seconds"],
+  ])("describes %s as %s", (text, duration) => {
+    expect(
+      describeRowTrigger({
+        trigger: "state",
+        entity_id: "light.kitchen",
+        to: "on",
+        for: text,
+      })
+    ).toBe(`State changed to on for ${duration}`);
+    expect(
+      describeAction(
+        { delay: text },
+        [],
+        hass.localize,
+        hass.locale,
+        hass.config,
+        hass.states,
+        hass.entities,
+        hass.services,
+        formatters
+      )
+    ).toBe(`Delay for ${duration}`);
+  });
+});
+
 describe("describing durations given in seconds", () => {
   it.each([
     [30, "30 seconds"],

@@ -52,11 +52,29 @@ const triggerTranslationBaseKey =
 const conditionsTranslationBaseKey =
   "ui.panel.config.automation.editor.conditions.type";
 
+// Seconds in a duration given as text, read like Home Assistant reads it, so
+// "0:05" is 5 minutes. Undefined for a template or text that is not a duration.
+const durationTextToSeconds = (text: string): number | undefined => {
+  if (hasTemplate(text)) {
+    return undefined;
+  }
+  const duration = createDurationData(text);
+  const seconds = duration ? durationDataToSeconds(duration) : NaN;
+  return Number.isFinite(seconds) ? seconds : undefined;
+};
+
 export const describeDuration = (
   locale: FrontendLocaleData,
   forTime: number | string | ForDict
 ) => {
   let duration: string | null;
+  if (typeof forTime === "string") {
+    const seconds = durationTextToSeconds(forTime);
+    if (seconds === undefined) {
+      return forTime;
+    }
+    forTime = seconds;
+  }
   if (typeof forTime === "number") {
     // Split up like a dict, so durations under a minute keep their unit
     const normalized = normalizeDuration(
@@ -67,8 +85,6 @@ export const describeDuration = (
     if (duration && normalized.negative) {
       duration = `-${duration}`;
     }
-  } else if (typeof forTime === "string") {
-    duration = forTime;
   } else {
     duration = formatNumericDuration(locale, forTime);
   }
@@ -491,11 +507,10 @@ const describeLegacyTrigger = (
         return localizeTimeString(at, locale, config);
       }
       const entityStr = `entity ${states[at.entity_id] ? formatters.formatEntityName(states[at.entity_id]) : at.entity_id}`;
-      const offsetStr = at.offset
+      const offset = at.offset && describeDuration(locale, at.offset);
+      const offsetStr = offset
         ? " " +
-          localize(`${triggerTranslationBaseKey}.time.offset_by`, {
-            offset: describeDuration(locale, at.offset),
-          })
+          localize(`${triggerTranslationBaseKey}.time.offset_by`, { offset })
         : "";
       return `${entityStr}${offsetStr}`;
     });
@@ -898,7 +913,11 @@ const formatSunOffset = (
     return "";
   }
   if (typeof offset === "string") {
-    return offset;
+    const seconds = durationTextToSeconds(offset);
+    if (seconds === undefined) {
+      return offset;
+    }
+    offset = seconds;
   }
   const duration = typeof offset === "number" ? { seconds: offset } : offset;
   if (!durationDataToSeconds(duration)) {

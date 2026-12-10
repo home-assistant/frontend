@@ -181,7 +181,7 @@ const tryDescribeAction = <T extends ActionType>(
             `${actionTranslationBaseKey}.delay.description.duration_string`,
             {
               string:
-                config.delay ||
+                describeDuration(locale, config.delay) ||
                 localize(
                   `${actionTranslationBaseKey}.delay.description.duration_unknown`
                 ),
