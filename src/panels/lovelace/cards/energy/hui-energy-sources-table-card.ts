@@ -484,6 +484,7 @@ export class HuiEnergySourcesTableCard
 
     const units = {
       solar: "kWh",
+      heat: "kWh",
       gas: data.gasUnit,
       water: data.waterUnit,
     };
