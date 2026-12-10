@@ -21,6 +21,8 @@ import {
   type AssistMessageProcessor,
 } from "../data/assist_chat";
 import {
+  pipelineHasSpeechInput,
+  pipelineHasSpeechOutput,
   runAssistPipeline,
   type AssistPipeline,
 } from "../data/assist_pipeline";
@@ -31,10 +33,7 @@ import {
   internationalizationContext,
   statesContext,
 } from "../data/context";
-import {
-  ConversationEntityFeature,
-  conversationAgentHandlesAudio,
-} from "../data/conversation";
+import { ConversationEntityFeature } from "../data/conversation";
 import { showAlertDialog } from "../dialogs/generic/show-dialog-box";
 import { haStyleScrollbar } from "../resources/styles";
 import type {
@@ -196,7 +195,7 @@ export class HaAssistChat extends LitElement {
     super.firstUpdated(changedProperties);
     if (
       this.startListening &&
-      this._pipelineHasSpeechInput() &&
+      pipelineHasSpeechInput(this.pipeline, this._states) &&
       AudioRecorder.isSupported
     ) {
       this._toggleListening();
@@ -230,23 +229,6 @@ export class HaAssistChat extends LitElement {
     this._voice.close();
   }
 
-  // Core only lets the conversation entity handle audio when the pipeline has
-  // no speech engines
-  private _agentHandlesAudio(): boolean {
-    return (
-      !!this.pipeline &&
-      !this.pipeline.stt_engine &&
-      !this.pipeline.tts_engine &&
-      conversationAgentHandlesAudio(
-        this._states[this.pipeline.conversation_engine]
-      )
-    );
-  }
-
-  private _pipelineHasSpeechInput(): boolean {
-    return !!this.pipeline?.stt_engine || this._agentHandlesAudio();
-  }
-
   protected render(): TemplateResult {
     const controlHA = !this.pipeline
       ? false
@@ -258,7 +240,9 @@ export class HaAssistChat extends LitElement {
             )
           : true);
     const supportsMicrophone = AudioRecorder.isSupported;
-    const supportsSTT = this._pipelineHasSpeechInput() && !this.disableSpeech;
+    const supportsSTT =
+      pipelineHasSpeechInput(this.pipeline, this._states) &&
+      !this.disableSpeech;
 
     return html`
       <div class="messages ha-scrollbar">
@@ -589,8 +573,7 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
           connection: this._connection,
           pipeline: this.pipeline?.id,
           conversationId: this._conversationId,
-          speechOutput:
-            !!this.pipeline?.tts_engine || this._agentHandlesAudio(),
+          speechOutput: pipelineHasSpeechOutput(this.pipeline, this._states),
         },
         {
           listeningChanged: () => this.requestUpdate(),
