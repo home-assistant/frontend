@@ -156,6 +156,14 @@ export class ToolsStateSidebar extends PreventUnsavedMixin(
         this._attributes = restore.attributes;
         this._updateDirtyState(this._form());
       }
+    } else if (
+      changedProps.has("view") &&
+      changedProps.get("view") !== undefined &&
+      this.view === "set-state"
+    ) {
+      // A link can open Set state for the entity already shown, which may
+      // have changed since it was opened
+      this._loadForm(this.entityId);
     }
   }
 
