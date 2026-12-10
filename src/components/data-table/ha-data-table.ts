@@ -185,7 +185,10 @@ export class HaDataTable extends LitElement {
   @property({ type: Boolean, attribute: "auto-height" })
   public autoHeight = false;
 
-  /** Rows grow to fit their content instead of keeping one height. */
+  /**
+   * Rows grow to fit their content instead of keeping one height.
+   * Has no effect with `autoHeight`, which sizes the table from a fixed row height.
+   */
   @property({ type: Boolean, attribute: "flexible-row-height", reflect: true })
   public flexibleRowHeight = false;
 
@@ -560,6 +563,7 @@ export class HaDataTable extends LitElement {
         <div
           class="mdc-data-table__table ${classMap({
             "auto-height": this.autoHeight,
+            "flexible-row-height": this.flexibleRowHeight && !this.autoHeight,
           })}"
           role="table"
           aria-rowcount=${this._countRows(items) + (this.loadError ? 2 : 1)}
@@ -1722,19 +1726,21 @@ export class HaDataTable extends LitElement {
         }
 
         /* The virtualiser measures each row, so rows can differ in height */
-        :host([flexible-row-height]) .mdc-data-table__row {
+        .flexible-row-height .mdc-data-table__row:not(.empty-row) {
           height: auto;
           min-height: var(--data-table-row-height, 52px);
         }
 
-        :host([flexible-row-height]) .mdc-data-table__cell {
+        .flexible-row-height .mdc-data-table__cell {
           align-self: flex-start;
           padding-block: var(--ha-space-3);
         }
 
         /* Normal, not pre-wrap, so the cell's own template whitespace
            collapses; content that keeps its line breaks sets pre-wrap itself */
-        :host([flexible-row-height]) .mdc-data-table__cell--wrap {
+        .flexible-row-height .mdc-data-table__cell--wrap,
+        .flexible-row-height .mdc-data-table__cell--wrap .primary,
+        .flexible-row-height .mdc-data-table__cell--wrap .secondary {
           white-space: normal;
           overflow-wrap: anywhere;
         }
