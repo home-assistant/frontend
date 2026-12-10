@@ -55,9 +55,13 @@ import "../ha-generic-picker";
 import type { HaGenericPicker } from "../ha-generic-picker";
 import "../ha-icon-button";
 import "../ha-input-helper-text";
-import type { PickerComboBoxItem } from "../ha-picker-combo-box";
+import {
+  NO_ITEMS_AVAILABLE_ID,
+  type PickerComboBoxItem,
+} from "../ha-picker-combo-box";
 import "../ha-sortable";
 import "../ha-svg-icon";
+import type { SortableInstance } from "../../resources/sortable";
 import { ENTITY_CONTENT_HIDDEN_ATTRIBUTES } from "./const";
 
 type PickerGroup = "name" | "state" | "attribute";
@@ -293,9 +297,11 @@ export class HaEntityContentPicker extends LitElement {
 
     return html`
       <ha-generic-picker
+        aria-label=${ifDefined(this.label)}
         .disabled=${this.disabled}
         .required=${this.required && !parts.length}
         .getItems=${this._getFilteredItems}
+        .searchFn=${this._searchFn}
         .sections=${this._sections()}
         .rowRenderer=${rowRenderer}
         .value=${this._getPickerValue()}
@@ -735,6 +741,20 @@ export class HaEntityContentPicker extends LitElement {
     return filteredItems;
   };
 
+  private _searchFn = (
+    searchString: string,
+    filteredItems: PickerComboBoxItem[]
+  ): PickerComboBoxItem[] => {
+    if (!this._allowedTypes.has("text")) {
+      return filteredItems;
+    }
+    const matchingItems = filteredItems.filter(
+      (item) => item.id !== NEW_TEXT_OPTION && item.id !== NO_ITEMS_AVAILABLE_ID
+    );
+    const textOption = this._textOption(searchString, this._localize);
+    return [...matchingItems, textOption];
+  };
+
   private _restore(ev: Event) {
     ev.stopPropagation();
     this._fireValue(undefined);
@@ -845,8 +865,19 @@ export class HaEntityContentPicker extends LitElement {
     }
     return {
       name: group,
-      put: (_to: unknown, _from: unknown, dragged: HTMLElement) =>
-        this._canAddPart((dragged as SortableChip).sortableData),
+      put: (
+        _to: SortableInstance,
+        from: SortableInstance,
+        dragged: HTMLElement
+      ) => {
+        const fromGroup = from.options.group;
+        const fromGroupName =
+          typeof fromGroup === "string" ? fromGroup : fromGroup?.name;
+        if (fromGroupName !== group) {
+          return false;
+        }
+        return this._canAddPart((dragged as SortableChip).sortableData);
+      },
     };
   });
 

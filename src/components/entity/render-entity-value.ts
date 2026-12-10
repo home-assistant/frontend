@@ -188,7 +188,11 @@ export const renderEntityAttribute = (
   if (value == null || (hiddenWhenZero && !value)) {
     return undefined;
   }
-  return options.formatters.formatEntityAttributeValue(stateObj, attribute);
+  const formattedValue = options.formatters.formatEntityAttributeValue(
+    stateObj,
+    attribute
+  );
+  return formattedValue || undefined;
 };
 
 const TIMESTAMP_STATE_VARIANTS: EntityStateVariant[] = [

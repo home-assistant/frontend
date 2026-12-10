@@ -94,6 +94,7 @@ Built on `LitElement`. Builds one line of text about an entity from an ordered l
 - `accessibility.1` The chip set is labelled by the label when there is one.
 - `accessibility.2` The text input and its confirm button have their own labels.
 - `accessibility.3` Parts that don't apply are only shown by the strike through.
+- `accessibility.4` The list of parts is named by the label when there is one.
 
 **Integration** `[review]`
 
