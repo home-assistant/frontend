@@ -121,6 +121,14 @@ const DEFAULT_SIDEBAR_WIDTH = 30;
 
 const DEFAULT_SORT: ToolsStateSort = { column: "entityId", direction: "asc" };
 
+// The key was used before with `{ direction: null }` for no sort, and a saved
+// column may have been removed since
+const savedSort = (sort: ToolsStateSort | undefined): ToolsStateSort =>
+  sort?.direction &&
+  STATE_LIST_SORT_COLUMNS.some((column) => column.id === sort.column)
+    ? sort
+    : DEFAULT_SORT;
+
 /** A state attribute's value, as parsed from Home Assistant's JSON */
 type AttributeValue = HassEntityState["attributes"][string];
 
@@ -368,7 +376,7 @@ class HaPanelDevState extends LitElement {
           filters: view.filters,
           open: view.open,
           view: view.view ?? "details",
-          sort: linkedSort ?? this._storedSort,
+          sort: linkedSort ?? savedSort(this._storedSort),
           sidebar: view.sidebar ?? this._storedSidebarWidth,
           showFilters: view.showFilters ?? false,
         }
@@ -377,7 +385,7 @@ class HaPanelDevState extends LitElement {
           filters: this._storedFilters,
           open: this._storedOpen || undefined,
           view: this._storedSidebarView,
-          sort: this._storedSort,
+          sort: savedSort(this._storedSort),
           sidebar: this._storedSidebarWidth,
           showFilters: this._storedShowFilters,
         };
@@ -416,7 +424,7 @@ class HaPanelDevState extends LitElement {
         sort:
           !this._linked &&
           isDefaultSort(this._sort) &&
-          isDefaultSort(this._storedSort)
+          isDefaultSort(savedSort(this._storedSort))
             ? undefined
             : this._sort,
         sidebar:
