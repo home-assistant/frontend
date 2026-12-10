@@ -219,7 +219,7 @@ export class HaEntityContentPicker extends LitElement {
 
   @state() private _textEdit?: TextEdit;
 
-  private _editIndex?: number;
+  @state() private _editIndex?: number;
 
   public async focus() {
     await this.updateComplete;

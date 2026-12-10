@@ -12,18 +12,22 @@ const SIGNS_WITHOUT_SPACE_BEFORE = ",.:;!?%)]}»”’";
 
 const SIGN_OR_SPACE = /[\p{P}\p{S}\s]/u;
 
+const INVISIBLE_ENDING = /[\p{M}\u200D]+$/u;
+
 const lastCharacterOfText = (part: EntityContentPart): string => {
   if (part.type !== "text") {
     return "";
   }
-  return part.text.slice(-1);
+  const visibleText = part.text.replace(INVISIBLE_ENDING, "");
+  const characters = Array.from(visibleText);
+  return characters[characters.length - 1] ?? "";
 };
 
 const firstCharacterOfText = (part: EntityContentPart): string => {
   if (part.type !== "text") {
     return "";
   }
-  return part.text.slice(0, 1);
+  return Array.from(part.text)[0] ?? "";
 };
 
 const isOneOf = (character: string, signs: string): boolean =>

@@ -112,6 +112,9 @@ describe("formatEntityContent", () => {
       ["68 % (max) 2700 K", [BRIGHTNESS, text("(max)"), COLOR_TEMP]],
       [":Temp · On", [text(":Temp"), STATE]],
       ["On · since:", [STATE, text("since:")]],
+      ["🌡 On", [text("🌡"), STATE]],
+      ["On 🌡", [STATE, text("🌡")]],
+      ["☀️ On", [text("☀️"), STATE]],
     ])("%s", (expected, parts) => {
       expect(format(parts)).toBe(expected);
     });
