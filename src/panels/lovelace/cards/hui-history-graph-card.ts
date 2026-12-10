@@ -9,6 +9,7 @@ import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
+import memoizeOne from "memoize-one";
 import { theme2hex } from "../../../common/color/convert-color";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { consume } from "../../../common/decorators/consume";
@@ -102,8 +103,6 @@ export class HuiHistoryGraphCard extends LitElement implements LovelaceCard {
   @consume({ context: apiContext, subscribe: true })
   private _api?: ContextType<typeof apiContext>;
 
-  private _names: Record<string, string> = {};
-
   private _colors: Record<string, string | undefined> = {};
 
   private _entities: GraphEntityConfig[] = [];
@@ -156,31 +155,37 @@ export class HuiHistoryGraphCard extends LitElement implements LovelaceCard {
     this._computeColors();
   }
 
-  private _computeNames() {
-    if (!this._formatters || !this._config) {
-      return;
-    }
-    const formatters = this._formatters;
-    this._names = {};
-    this._entities.forEach((entity) => {
-      // Leave unset so timeline/line charts use computeHistory's Device ▸ Entity
-      // labels. Only YAML `name` overrides that default.
-      if (entity.name === undefined) {
-        return;
+  private _computeNames = memoizeOne(
+    (
+      entities: GraphEntityConfig[],
+      stateObjs: HassEntityStates | undefined,
+      formatters: HomeAssistantFormatters | undefined
+    ): Record<string, string> => {
+      const names: Record<string, string> = {};
+      if (!formatters) {
+        return names;
       }
-      const stateObj =
-        this._stateObjs?.[entity.entity] ??
-        ({
-          entity_id: entity.entity,
-          state: "unavailable",
-          attributes: {},
-        } as HassEntityState);
-      this._names[entity.entity] = formatters.formatEntityName(
-        stateObj,
-        entity.name
-      );
-    });
-  }
+      entities.forEach((entity) => {
+        // Leave unset so timeline/line charts use computeHistory's Device ▸ Entity
+        // labels. Only YAML `name` overrides that default.
+        if (entity.name === undefined) {
+          return;
+        }
+        const stateObj =
+          stateObjs?.[entity.entity] ??
+          ({
+            entity_id: entity.entity,
+            state: "unavailable",
+            attributes: {},
+          } as HassEntityState);
+        names[entity.entity] = formatters.formatEntityName(
+          stateObj,
+          entity.name
+        );
+      });
+      return names;
+    }
+  );
 
   private _computeColors() {
     if (!this._config) {
@@ -197,13 +202,6 @@ export class HuiHistoryGraphCard extends LitElement implements LovelaceCard {
 
   public willUpdate(changedProps: PropertyValues) {
     super.willUpdate(changedProps);
-    if (
-      changedProps.has("_stateObjs") ||
-      changedProps.has("_config") ||
-      changedProps.has("_formatters")
-    ) {
-      this._computeNames();
-    }
     if (changedProps.has("_formatters")) {
       this._computeStateHistory();
       this._computeStatisticsHistory();
@@ -454,7 +452,11 @@ export class HuiHistoryGraphCard extends LitElement implements LovelaceCard {
                   <state-history-charts
                     .isLoadingData=${!this._history}
                     .historyData=${this._history}
-                    .names=${this._names}
+                    .names=${this._computeNames(
+                      this._entities,
+                      this._stateObjs,
+                      this._formatters
+                    )}
                     up-to-now
                     .hoursToShow=${this._hoursToShow}
                     .showNames=${showNames}
