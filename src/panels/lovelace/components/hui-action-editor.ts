@@ -1,8 +1,12 @@
+import type { ContextType } from "@lit/context";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { refine } from "superstruct";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import type {
   HaFormSchema,
   SchemaUnion,
@@ -13,6 +17,7 @@ import type { HaSelectSelectEvent } from "../../../components/ha-select";
 import "../../../components/ha-service-control";
 import "../../../components/input/ha-input";
 import type { HaInput } from "../../../components/input/ha-input";
+import { servicesContext, statesContext } from "../../../data/context";
 import type {
   ActionConfig,
   CallServiceActionConfig,
@@ -94,6 +99,15 @@ export class HuiActionEditor extends LitElement {
   @property({ attribute: false })
   public context?: ActionRelatedContext;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: servicesContext, subscribe: true })
+  private _services!: ContextType<typeof servicesContext>;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: ContextType<typeof statesContext>;
+
   get _navigation_path(): string {
     const config = this.config as NavigateActionConfig | undefined;
     return config?.navigation_path || "";
@@ -156,11 +170,11 @@ export class HuiActionEditor extends LitElement {
       action !== "toggle" &&
       actions.includes("toggle")
     ) {
-      const stateObj = this.hass.states[this.context.entity_id];
+      const stateObj = this._states[this.context.entity_id];
       const canToggle = stateObj
-        ? canToggleState(this.hass.states, this.hass.services, stateObj)
+        ? canToggleState(this._states, this._services, stateObj)
         : canToggleDomain(
-            this.hass.services,
+            this._services,
             computeDomain(this.context.entity_id)
           );
       if (!canToggle) {
@@ -174,11 +188,11 @@ export class HuiActionEditor extends LitElement {
 
     const defaultOption = {
       value: "default",
-      label: `${this.hass!.localize(
+      label: `${this._localize(
         "ui.panel.lovelace.editor.action-editor.actions.default_action"
       )} ${
         this.defaultAction
-          ? ` (${this.hass!.localize(
+          ? ` (${this._localize(
               `ui.panel.lovelace.editor.action-editor.actions.${this.defaultAction}`
             )})`
           : ""
@@ -196,7 +210,7 @@ export class HuiActionEditor extends LitElement {
             ...(this.required ? [] : [defaultOption]),
             ...actions.map((actn) => ({
               value: actn,
-              label: this.hass!.localize(
+              label: this._localize(
                 `ui.panel.lovelace.editor.action-editor.actions.${actn}`
               ),
             })),
@@ -215,7 +229,6 @@ export class HuiActionEditor extends LitElement {
         this.config?.action === "navigate"
           ? html`
               <ha-form
-                .hass=${this.hass}
                 .schema=${this._navigateSchema(
                   this.context?.entity_id,
                   this.context?.area_id
@@ -232,7 +245,7 @@ export class HuiActionEditor extends LitElement {
         this.config?.action === "url"
           ? html`
               <ha-input
-                .label=${this.hass!.localize(
+                .label=${this._localize(
                   "ui.panel.lovelace.editor.action-editor.url_path"
                 )}
                 .value=${this._url_path}
@@ -259,7 +272,6 @@ export class HuiActionEditor extends LitElement {
         this.config?.action === "assist"
           ? html`
               <ha-form
-                .hass=${this.hass}
                 .schema=${ASSIST_SCHEMA}
                 .data=${this.config}
                 .computeLabel=${this._computeFormLabel}
@@ -342,11 +354,8 @@ export class HuiActionEditor extends LitElement {
     });
   }
 
-  private _computeFormLabel(schema: SchemaUnion<typeof ASSIST_SCHEMA>) {
-    return this.hass?.localize(
-      `ui.panel.lovelace.editor.action-editor.${schema.name}`
-    );
-  }
+  private _computeFormLabel = (schema: SchemaUnion<typeof ASSIST_SCHEMA>) =>
+    this._localize(`ui.panel.lovelace.editor.action-editor.${schema.name}`);
 
   private _serviceValueChanged(ev: CustomEvent) {
     ev.stopPropagation();

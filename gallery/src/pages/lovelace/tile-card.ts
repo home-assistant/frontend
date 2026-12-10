@@ -53,6 +53,13 @@ const ENTITIES = [
     },
   },
   {
+    entity_id: "alarm_control_panel.home_alarm",
+    state: "triggered",
+    attributes: {
+      friendly_name: "Home alarm",
+    },
+  },
+  {
     entity_id: "media_player.living_room",
     state: "playing",
     attributes: {
@@ -311,6 +318,13 @@ const CONFIGS = [
     config: {
       type: "tile",
       entity: "person.paulus",
+    },
+  },
+  {
+    heading: "Triggered alarm",
+    config: {
+      type: "tile",
+      entity: "alarm_control_panel.home_alarm",
     },
   },
   {

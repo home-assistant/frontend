@@ -717,15 +717,9 @@ class HuiMapCard extends LitElement implements LovelaceCard {
     ) {
       return;
     }
-    // Read live so a resubscribe after a reconnect sees current states.
-    const currentStates = () => this._states ?? {};
     this._subscribed = subscribeHistoryStatesTimeWindow(
-      {
-        connection: this._connection,
-        get states() {
-          return currentStates();
-        },
-      },
+      this._connection,
+      () => this._states ?? {},
       (combinedHistory) => {
         if (!this._subscribed) {
           // Message came in before we had a chance to unload

@@ -3,6 +3,7 @@ import { storage } from "../../../../common/decorators/storage";
 import { HuiEnergyDevicesDetailGraphCard } from "../energy/hui-energy-devices-detail-graph-card";
 import type {
   GasDevicesDetailGraphCardConfig,
+  HeatDevicesDetailGraphCardConfig,
   WaterDevicesDetailGraphCardConfig,
 } from "../types";
 
@@ -41,9 +42,27 @@ class HuiGasDevicesDetailGraphCard extends HuiEnergyDevicesDetailGraphCard {
   }
 }
 
+@customElement("hui-heat-devices-detail-graph-card")
+class HuiHeatDevicesDetailGraphCard extends HuiEnergyDevicesDetailGraphCard {
+  protected readonly resource = "heat";
+
+  @state()
+  @storage({
+    key: "heat-devices-hidden-stats",
+    state: true,
+    subscribe: false,
+  })
+  protected _hiddenStats: string[] = [];
+
+  public static getStubConfig(): HeatDevicesDetailGraphCardConfig {
+    return { type: "heat-devices-detail-graph" };
+  }
+}
+
 declare global {
   interface HTMLElementTagNameMap {
     "hui-water-devices-detail-graph-card": HuiWaterDevicesDetailGraphCard;
     "hui-gas-devices-detail-graph-card": HuiGasDevicesDetailGraphCard;
+    "hui-heat-devices-detail-graph-card": HuiHeatDevicesDetailGraphCard;
   }
 }

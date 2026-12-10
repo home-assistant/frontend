@@ -8,6 +8,7 @@ import memoizeOne from "memoize-one";
 import { consume } from "../common/decorators/consume";
 import { transform } from "../common/decorators/transform";
 import {
+  FILTER_SEARCH_MIN_OPTIONS,
   FilterPanelController,
   filterPanelStyles,
 } from "../common/controllers/filter-panel-controller";
@@ -187,13 +188,17 @@ export class HaFilterDevices extends LitElement {
       ${
         this._panel.showContent
           ? html`<div class="content" ${ref(this._content)}>
-              <ha-input-search
-                appearance="outlined"
-                .value=${this._filter}
-                @input=${this._handleSearchChange}
-                @keydown=${this._handleSearchKeydown}
-              >
-              </ha-input-search>
+              ${
+                this._filter ||
+                Object.keys(this._devicesReg).length > FILTER_SEARCH_MIN_OPTIONS
+                  ? html`<ha-input-search
+                      appearance="outlined"
+                      .value=${this._filter}
+                      @input=${this._handleSearchChange}
+                      @keydown=${this._handleSearchKeydown}
+                    ></ha-input-search>`
+                  : nothing
+              }
               <ha-list-selectable-virtualized
                 multi
                 .rows=${this._devices(

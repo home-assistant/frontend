@@ -654,6 +654,7 @@ export class HaAutomationEditor extends AutomationScriptEditorMixin<AutomationCo
                       @value-changed=${this._yamlChanged}
                       @editor-save=${this._handleSaveAutomation}
                       disable-fullscreen
+                      require-mapping
                     ></ha-yaml-editor>
                     <ha-button
                       slot="fab"

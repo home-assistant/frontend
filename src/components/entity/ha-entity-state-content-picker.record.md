@@ -8,7 +8,7 @@ related:
   - src/components/ha-generic-picker.record.md
   - src/components/chips/ha-input-chip.record.md
   - src/components/chips/ha-chip-set.record.md
-  - src/components/chips/ha-assist-chip.record.md
+  - src/components/ha-button.record.md
 lifecycle: built
 status:
   requirements: stub
@@ -42,7 +42,7 @@ Built on `LitElement`. Picks an ordered list of things to show for an entity's s
 
 1. **label**: optional text above the field.
 2. **field**: an `ha-generic-picker` whose field shows the picked items as input chips.
-3. **add chip**: an assist chip at the end that opens the list.
+3. **add button**: a small filled button at the end that opens the list, the same as in the entity name picker.
 4. **helper**: optional helper text below.
 
 ### Statements
@@ -59,7 +59,7 @@ Built on `LitElement`. Picks an ordered list of things to show for an entity's s
 
 **States** `[review]`
 
-- `state.1` Disabled: the add chip is hidden and chips can't be moved.
+- `state.1` Disabled: the add button is hidden and chips can't be moved.
 - `state.2` Items with no known label are struck through. This includes custom attributes the entity doesn't have.
 
 **Behaviour** `[review]`
@@ -68,6 +68,7 @@ Built on `LitElement`. Picks an ordered list of things to show for an entity's s
 - `behaviour.2` Items already picked are left out of the list.
 - `behaviour.3` Chips can be dragged to reorder them.
 - `behaviour.4` Technical attributes, such as icons, limits and supported features, are left out of the list.
+- `behaviour.5` Removing the last chip moves focus to the add button.
 
 **Content** `[review]`
 
@@ -94,8 +95,8 @@ Built on `LitElement`. Picks an ordered list of things to show for an entity's s
 
 `[review]`
 
-- A `LitElement` that renders `ha-generic-picker`, `ha-chip-set`, `ha-input-chip`, `ha-assist-chip` and `ha-sortable`.
-- Mismatch: the field's underline sets `transform` to a list of transitions. It should be `transition`, so the underline doesn't animate.
+- A `LitElement` that renders `ha-generic-picker`, `ha-chip-set`, `ha-input-chip`, `ha-button` and `ha-sortable`.
+- The field's underline animates its height and colour.
 - Mismatch: the disabled underline is styled with `:host([disabled])`, but `disabled` isn't reflected, so that style only applies when the attribute is set by hand.
 
 ## 4. Usage
@@ -104,6 +105,7 @@ Built on `LitElement`. Picks an ordered list of things to show for an entity's s
 
 ## 5. Decision log
 
-| Date          | Decision                                            | Reason                                                      | By           |
-| ------------- | --------------------------------------------------- | ----------------------------------------------------------- | ------------ |
-| before record | The no items placeholder is removed while searching | Custom values are allowed, so a search always has a result. | code comment |
+| Date          | Decision                                            | Reason                                                                                                                      | By             |
+| ------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| before record | The no items placeholder is removed while searching | Custom values are allowed, so a search always has a result.                                                                 | code comment   |
+| 2026-12-08    | Invalid CSS fixed                                   | `transform` changed to `transition`. The underline uses the same transition token as `ha-input`, and follows reduced motion | matthiasdebaat |

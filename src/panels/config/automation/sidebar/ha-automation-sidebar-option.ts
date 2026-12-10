@@ -10,6 +10,8 @@ import type { PropertyValues } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { keyed } from "lit/directives/keyed";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { HaDropdownSelectEvent } from "../../../../components/ha-dropdown";
@@ -19,7 +21,6 @@ import "../../../../components/ha-yaml-editor";
 import type { HaYamlEditor } from "../../../../components/ha-yaml-editor";
 import type { OptionSidebarConfig } from "../../../../data/automation";
 import { getRowNote } from "../../../../data/automation";
-import type { HomeAssistant } from "../../../../types";
 import { isMac } from "../../../../util/is_mac";
 import "../ha-automation-note";
 import { overflowStyles, sidebarEditorStyles } from "../styles";
@@ -29,7 +30,7 @@ import { renderCtrlOrCmd } from "../../../../common/keyboard/ctrl-or-cmd";
 
 @customElement("ha-automation-sidebar-option")
 export default class HaAutomationSidebarOption extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public config!: OptionSidebarConfig;
 
@@ -66,31 +67,27 @@ export default class HaAutomationSidebarOption extends LitElement {
 
     const note = getRowNote(this.config.note);
 
-    const subtitle = this.hass.localize(
+    const subtitle = this._localize(
       "ui.panel.config.automation.editor.actions.type.choose.label"
     );
 
-    const title = this.hass.localize(
+    const title = this._localize(
       `ui.panel.config.automation.editor.actions.type.choose.${this.config.defaultOption ? "default_" : ""}option_label`
     );
 
-    const description = this.hass.localize(
+    const description = this._localize(
       `ui.panel.config.automation.editor.actions.type.choose.${this.config.defaultOption ? "default_" : ""}option_description`
     );
 
     const alias = this.config.config.option?.alias;
     const subtitleText = alias
-      ? this.hass.localize(
-          "ui.panel.config.automation.editor.sidebar_subtitle",
-          {
-            name: title,
-            type: subtitle,
-          }
-        )
+      ? this._localize("ui.panel.config.automation.editor.sidebar_subtitle", {
+          name: title,
+          type: subtitle,
+        })
       : subtitle;
 
     return html`<ha-automation-sidebar-card
-      .hass=${this.hass}
       .isWide=${this.isWide}
       .narrow=${this.narrow}
       .warnings=${this._warnings}
@@ -109,7 +106,7 @@ export default class HaAutomationSidebarOption extends LitElement {
               >
                 <ha-svg-icon slot="icon" .path=${mdiRename}></ha-svg-icon>
                 <div class="overflow-label">
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.automation.editor.triggers.rename"
                   )}
                   <span
@@ -127,7 +124,7 @@ export default class HaAutomationSidebarOption extends LitElement {
                   .path=${mdiCommentEditOutline}
                 ></ha-svg-icon>
                 <div class="overflow-label">
-                  ${this.hass.localize(
+                  ${this._localize(
                     `ui.panel.config.automation.editor.note.${this.config.note ? "edit" : "add"}`
                   )}
                   <span
@@ -146,7 +143,7 @@ export default class HaAutomationSidebarOption extends LitElement {
                   .path=${mdiPlusCircleMultipleOutline}
                 ></ha-svg-icon>
                 <div class="overflow-label">
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.automation.editor.actions.duplicate"
                   )}
                   <span
@@ -161,13 +158,13 @@ export default class HaAutomationSidebarOption extends LitElement {
               >
                 <ha-svg-icon slot="icon" .path=${mdiPlaylistEdit}></ha-svg-icon>
                 <div class="overflow-label">
-                  ${this.hass.localize(
+                  ${this._localize(
                     `ui.panel.config.automation.editor.edit_${!this.yamlMode ? "yaml" : "ui"}`
                   )}
                   ${
                     !this.narrow
                       ? html`<span class="shortcut">
-                          <span>${renderCtrlOrCmd(this.hass.localize)}</span>
+                          <span>${renderCtrlOrCmd(this._localize)}</span>
                           <span>+</span>
                           <span>Shift</span>
                           <span>+</span>
@@ -186,16 +183,16 @@ export default class HaAutomationSidebarOption extends LitElement {
               >
                 <ha-svg-icon slot="icon" .path=${mdiDelete}></ha-svg-icon>
                 <div class="overflow-label">
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.automation.editor.actions.type.choose.remove_option"
                   )}
                   ${
                     !this.narrow
                       ? html`<span class="shortcut">
-                          <span>${renderCtrlOrCmd(this.hass.localize)}</span>
+                          <span>${renderCtrlOrCmd(this._localize)}</span>
                           <span>+</span>
                           <span
-                            >${this.hass.localize(
+                            >${this._localize(
                               "ui.panel.config.automation.editor.del"
                             )}</span
                           >
@@ -244,7 +241,7 @@ export default class HaAutomationSidebarOption extends LitElement {
       return undefined;
     }
     return getUiSupportWarnings(
-      this.hass.localize,
+      this._localize,
       "ha-automation-option-row",
       option
     );

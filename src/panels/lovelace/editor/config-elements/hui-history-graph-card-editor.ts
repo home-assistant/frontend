@@ -1,4 +1,7 @@
-import type { HassEntityState } from "home-assistant-js-websocket";
+import type {
+  HassEntityState,
+  HassEntityStates,
+} from "home-assistant-js-websocket";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -14,6 +17,11 @@ import {
   optional,
   string,
 } from "superstruct";
+import { consume } from "../../../../common/decorators/consume";
+import {
+  consumeEntityStates,
+  consumeLocalize,
+} from "../../../../common/decorators/consume-context-entry";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { computeDomain } from "../../../../common/entity/compute_domain";
@@ -21,6 +29,7 @@ import { isNumericFromAttributes } from "../../../../common/number/format_number
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
 import type { HaFormSchema } from "../../../../components/ha-form/types";
+import { statesContext } from "../../../../data/context";
 import { isTimelineEntity } from "../../../../data/history";
 import type { HomeAssistant } from "../../../../types";
 import { DEFAULT_HOURS_TO_SHOW } from "../../cards/hui-history-graph-card";
@@ -62,7 +71,20 @@ export class HuiHistoryGraphCardEditor
 {
   @property({ attribute: false }) public hass?: HomeAssistant;
 
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states?: HassEntityStates;
+
   @state() private _config?: HistoryGraphCardConfig;
+
+  @state() protected _entityIds: string[] = [];
+
+  @state()
+  @consumeEntityStates({ entityIdPath: ["_entityIds"] })
+  private _stateObjs?: Record<string, HassEntityState>;
 
   @state() private _subElementEditorConfig?: SubElementEditorConfig;
 
@@ -146,6 +168,11 @@ export class HuiHistoryGraphCardEditor
       ] as const satisfies readonly HaFormSchema[]
   );
 
+  private _configEntities = memoizeOne(
+    (entities?: HistoryGraphCardConfig["entities"]) =>
+      (entities ? processEditorEntities(entities) : []) as GraphEntityConfig[]
+  );
+
   private _translations = memoizeOne((localize: LocalizeFunc) =>
     editorTranslations(localize, "ui.panel.lovelace.editor.card.history-graph")
   );
@@ -153,9 +180,12 @@ export class HuiHistoryGraphCardEditor
   public setConfig(config: HistoryGraphCardConfig): void {
     assert(config, cardConfigStruct);
     this._config = config;
+    this._entityIds = this._configEntities(config.entities).map(
+      (entityConf) => entityConf.entity
+    );
   }
 
-  private _subForm = memoizeOne((localize: LocalizeFunc, entityId: string) => ({
+  private _subForm = memoizeOne((localize: LocalizeFunc, noColor: boolean) => ({
     schema: [
       { name: "entity", selector: { entity: {} }, required: true },
       {
@@ -167,7 +197,7 @@ export class HuiHistoryGraphCardEditor
       },
       {
         name: "color",
-        disabled: this._shouldDisableColorOption(entityId),
+        disabled: noColor,
         selector: { ui_color: {} },
       },
     ] as const,
@@ -194,7 +224,13 @@ export class HuiHistoryGraphCardEditor
         <hui-sub-element-editor
           .hass=${this.hass}
           .config=${this._subElementEditorConfig}
-          .form=${this._subForm(this.hass.localize, entityId)}
+          .form=${this._subForm(
+            this._localize,
+            this._shouldDisableColorOption(
+              entityId,
+              this._stateObjs?.[entityId]
+            )
+          )}
           @go-back=${this._goBack}
           @config-changed=${this._handleSubEntityChanged}
         >
@@ -202,20 +238,17 @@ export class HuiHistoryGraphCardEditor
       `;
     }
 
-    const configEntities = this._config.entities
-      ? (processEditorEntities(this._config.entities) as GraphEntityConfig[])
-      : [];
+    const configEntities = this._configEntities(this._config.entities);
     const hasTimeline = configEntities.some((entityConf) =>
       isTimelineEntity(
         computeDomain(entityConf.entity),
-        this.hass!.states[entityConf.entity]
+        this._stateObjs?.[entityConf.entity]
       )
     );
-    const translations = this._translations(this.hass.localize);
+    const translations = this._translations(this._localize);
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${this._config}
         .schema=${this._schema(hasTimeline)}
         .computeLabel=${translations.computeLabel}
@@ -224,7 +257,6 @@ export class HuiHistoryGraphCardEditor
         @value-changed=${this._valueChanged}
       ></ha-form>
       <hui-entity-editor
-        .hass=${this.hass}
         .entities=${configEntities}
         can-edit
         @entities-changed=${this._entitiesChanged}
@@ -247,7 +279,7 @@ export class HuiHistoryGraphCardEditor
     // get updated entity config
     let newEntityConfig = ev.detail.config as GraphEntityConfig;
     const entityId = newEntityConfig.entity;
-    if (this._shouldDisableColorOption(entityId)) {
+    if (this._shouldDisableColorOption(entityId, this._states?.[entityId])) {
       // remove unused "color" option
       newEntityConfig = this._deleteColorOption(newEntityConfig);
     }
@@ -288,11 +320,13 @@ export class HuiHistoryGraphCardEditor
   // a rough assumption about a numerical entity
   // which may use state-history-chart-line
   // where "color" option may be used
-  private _shouldDisableColorOption = (entityId: string) => {
+  private _shouldDisableColorOption = (
+    entityId: string,
+    stateObj: HassEntityState | undefined
+  ) => {
     const domain = computeDomain(entityId);
     const isNumberDomain =
       domain === "counter" || domain === "number" || domain === "input_number";
-    const stateObj = this.hass!.states[entityId] as HassEntityState | undefined;
     const attributes = stateObj?.attributes;
     const isNumeric = attributes ? isNumericFromAttributes(attributes) : false;
     return !isNumeric && !isNumberDomain;

@@ -1,4 +1,5 @@
 import deepClone from "deep-clone-simple";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import { pathEquals, type ConfigPath } from "../../../common/util/config-path";
 import type { LovelaceBadgeConfig } from "../../../data/lovelace/config/badge";
 import type { LovelaceCardConfig } from "../../../data/lovelace/config/card";
@@ -9,7 +10,6 @@ import type {
 import { isStrategySection } from "../../../data/lovelace/config/section";
 import type { LovelaceConfig } from "../../../data/lovelace/config/types";
 import type { LovelaceViewConfig } from "../../../data/lovelace/config/view";
-import type { HomeAssistant } from "../../../types";
 import {
   appendAtPath,
   deleteAtPath,
@@ -105,7 +105,7 @@ export const getCardSectionConfig = (
 };
 
 export const addView = (
-  hass: HomeAssistant,
+  localize: LocalizeFunc,
   config: LovelaceConfig,
   viewConfig: LovelaceViewConfig,
   tolerantPath = false
@@ -113,7 +113,7 @@ export const addView = (
   if (viewConfig.path && config.views.some((v) => v.path === viewConfig.path)) {
     if (!tolerantPath) {
       throw new Error(
-        hass.localize("ui.panel.lovelace.editor.edit_view.error_same_url")
+        localize("ui.panel.lovelace.editor.edit_view.error_same_url")
       );
     } else {
       // add a suffix to the path
@@ -130,7 +130,7 @@ export const addView = (
 };
 
 export const replaceView = (
-  hass: HomeAssistant,
+  localize: LocalizeFunc,
   config: LovelaceConfig,
   viewIndex: number,
   viewConfig: LovelaceViewConfig
@@ -142,7 +142,7 @@ export const replaceView = (
     )
   ) {
     throw new Error(
-      hass.localize("ui.panel.lovelace.editor.edit_view.error_same_url")
+      localize("ui.panel.lovelace.editor.edit_view.error_same_url")
     );
   }
   return {
@@ -194,7 +194,7 @@ export const deleteView = (
 });
 
 export const moveViewToDashboard = (
-  hass: HomeAssistant,
+  localize: LocalizeFunc,
   fromConfig: LovelaceConfig,
   toConfig: LovelaceConfig,
   viewIndex: number
@@ -203,7 +203,7 @@ export const moveViewToDashboard = (
 
   return [
     deleteView(fromConfig, viewIndex),
-    addView(hass, toConfig, view, true),
+    addView(localize, toConfig, view, true),
   ];
 };
 

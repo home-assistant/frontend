@@ -2,9 +2,11 @@ import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { property, query, state } from "lit/decorators";
 import { cache } from "lit/directives/cache";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { handleStructError } from "../../../common/structs/handle-errors";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import { deepEqual } from "../../../common/util/deep-equal";
 import "../../../components/animation/ha-fade-in";
 import "../../../components/ha-alert";
@@ -61,6 +63,8 @@ export abstract class HuiElementEditor<
 
   @property({ type: Boolean, attribute: "in-dialog" })
   public inDialog = false;
+
+  @state() @consumeLocalize() protected _localize!: LocalizeFunc;
 
   @state() private _config?: T;
 
@@ -239,7 +243,7 @@ export abstract class HuiElementEditor<
         <div
           class="loading"
           role="progressbar"
-          aria-label=${this.hass.localize("ui.common.loading")}
+          aria-label=${this._localize("ui.common.loading")}
         >
           <div class="loading-field">
             <ha-skeleton-text></ha-skeleton-text>
@@ -294,15 +298,15 @@ export abstract class HuiElementEditor<
             ? html`
                 <ha-alert
                   alert-type="info"
-                  .title=${this.hass.localize(
+                  .title=${this._localize(
                     "ui.errors.config.visual_editor_not_supported"
                   )}
                 >
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.errors.config.visual_editor_not_supported_reason_type"
                   )}
                   <br />
-                  ${this.hass.localize("ui.errors.config.edit_in_yaml_supported")}
+                  ${this._localize("ui.errors.config.edit_in_yaml_supported")}
                 </ha-alert>
               `
             : nothing
@@ -312,7 +316,7 @@ export abstract class HuiElementEditor<
             ? html`
                 <ha-alert
                   alert-type="error"
-                  .title=${this.hass.localize(
+                  .title=${this._localize(
                     "ui.errors.config.configuration_error"
                   )}
                 >
@@ -328,14 +332,14 @@ export abstract class HuiElementEditor<
             ? html`
                 <ha-alert
                   alert-type="warning"
-                  .title=${this.hass.localize(
+                  .title=${this._localize(
                     "ui.errors.config.visual_editor_not_supported"
                   )}
                 >
                   <ul>
                     ${this._warnings!.map((warning) => html`<li>${warning}</li>`)}
                   </ul>
-                  ${this.hass.localize("ui.errors.config.edit_in_yaml_supported")}
+                  ${this._localize("ui.errors.config.edit_in_yaml_supported")}
                 </ha-alert>
               `
             : nothing
@@ -452,7 +456,7 @@ export abstract class HuiElementEditor<
         try {
           this._configElement.setConfig(this.value);
         } catch (err: any) {
-          const msgs = handleStructError(this.hass.localize, err);
+          const msgs = handleStructError(this._localize, err);
           throw new GUISupportError(
             "Config is not supported",
             msgs.warnings,

@@ -201,7 +201,7 @@ export class HuiGlanceCardEditor
       const entity =
         this._configEntities![this._subElementEditorConfig.index!]?.entity;
       const domain = entity ? computeDomain(entity) : "";
-      const dateOnly = stateContentHasDate(entity, this.hass.states[entity]);
+      const dateOnly = stateContentHasDate(entity, this._subElementStateObj);
       const showTimeFormat =
         dateOnly ||
         TIMESTAMP_STATE_DOMAINS.has(domain) ||
@@ -240,7 +240,6 @@ export class HuiGlanceCardEditor
         @value-changed=${this._valueChanged}
       ></ha-form>
       <hui-entity-editor
-        .hass=${this.hass}
         can-edit
         .entities=${this._configEntities}
         @entities-changed=${this._entitiesChanged}

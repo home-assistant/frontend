@@ -35,8 +35,8 @@ import type {
 import {
   SENSOR_DEVICE_CLASS_UPTIME,
   SENSOR_TIMESTAMP_DEVICE_CLASSES,
-  parseDateSensorState,
 } from "../../../data/sensor";
+import { parseDateState } from "../../../common/entity/parse_date_state";
 import type { Themes } from "../../../data/ws-themes";
 import type {
   HomeAssistant,
@@ -352,10 +352,7 @@ export class HuiGlanceCard extends LitElement implements LovelaceCard {
 
     const name = this._formatters.formatEntityName(stateObj, entityConf.name);
     const domain = computeDomain(entityConf.entity);
-    const date =
-      domain === "sensor" && entityConf.time_format
-        ? parseDateSensorState(stateObj)
-        : undefined;
+    const date = entityConf.time_format ? parseDateState(stateObj) : undefined;
 
     return html`
       <div

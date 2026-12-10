@@ -1,6 +1,8 @@
 import { html, LitElement, nothing } from "lit";
-import { customElement, property, query } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import { dynamicElement } from "../../../../common/dom/dynamic-element-directive";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import {
@@ -22,6 +24,8 @@ import type { ActionElement } from "./ha-automation-action-row";
 @customElement("ha-automation-action-editor")
 export default class HaAutomationActionEditor extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) action!: Action;
 
@@ -66,10 +70,10 @@ export default class HaAutomationActionEditor extends LitElement {
                   !this.uiSupported
                     ? html`
                         <ha-automation-editor-warning
-                          .alertTitle=${this.hass.localize(
+                          .alertTitle=${this._localize(
                             "ui.panel.config.automation.editor.actions.unsupported_action"
                           )}
-                          .localize=${this.hass.localize}
+                          .localize=${this._localize}
                         ></ha-automation-editor-warning>
                       `
                     : nothing

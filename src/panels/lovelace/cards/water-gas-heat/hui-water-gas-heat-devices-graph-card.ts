@@ -53,9 +53,35 @@ class HuiGasDevicesGraphCard extends HuiEnergyDevicesGraphCard {
   }
 }
 
+@customElement("hui-heat-devices-graph-card")
+class HuiHeatDevicesGraphCard extends HuiEnergyDevicesGraphCard {
+  protected readonly resource = "heat";
+
+  @state()
+  @storage({
+    key: "heat-devices-graph-chart-type",
+    state: true,
+    subscribe: false,
+  })
+  protected _chartType?: "bar" | "pie";
+
+  @state()
+  @storage({
+    key: "heat-devices-pie-hidden-stats",
+    state: true,
+    subscribe: false,
+  })
+  protected _hiddenStats: string[] = [];
+
+  public static getStubConfig(): DevicesGraphCardConfig {
+    return { type: "heat-devices-graph" };
+  }
+}
+
 declare global {
   interface HTMLElementTagNameMap {
     "hui-water-devices-graph-card": HuiWaterDevicesGraphCard;
     "hui-gas-devices-graph-card": HuiGasDevicesGraphCard;
+    "hui-heat-devices-graph-card": HuiHeatDevicesGraphCard;
   }
 }

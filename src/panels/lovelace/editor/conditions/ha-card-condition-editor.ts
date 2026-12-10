@@ -52,7 +52,7 @@ import "../../../config/automation/condition/types/ha-automation-condition-sun";
 import "../../../config/automation/condition/types/ha-automation-condition-template";
 import "../../../config/automation/condition/types/ha-automation-condition-zone";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistant, HomeAssistantFormatters } from "../../../../types";
 import type {
   NumericStateCondition as CoreNumericStateCondition,
   StateCondition as CoreStateCondition,
@@ -65,6 +65,7 @@ import { describeCondition } from "../../../../data/automation_i18n";
 import type { ConditionDescriptions } from "../../../../data/condition";
 import {
   conditionDescriptionsContext,
+  formattersContext,
   fullEntitiesContext,
 } from "../../../../data/context";
 import type { EntityRegistryEntry } from "../../../../data/entity/entity_registry";
@@ -247,6 +248,10 @@ export class HaCardConditionEditor extends LitElement {
   private _entityReg: EntityRegistryEntry[] = [];
 
   @state()
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: HomeAssistantFormatters;
+
+  @state()
   @consume({ context: conditionDescriptionsContext, subscribe: true })
   private _conditionDescriptions: ConditionDescriptions = {};
 
@@ -315,21 +320,6 @@ export class HaCardConditionEditor extends LitElement {
     );
   }
 
-  // A card's "not" passes unless all its conditions match, unlike an automation's.
-  private _describeSummary(condition: Condition): string {
-    if (
-      condition.condition === "not" &&
-      (condition.conditions?.length ?? 0) > 1 &&
-      !("alias" in condition && condition.alias)
-    ) {
-      return this._localize(
-        "ui.panel.lovelace.editor.condition-editor.condition.not.description.full",
-        { count: condition.conditions!.length }
-      );
-    }
-    return describeCondition(condition, this.hass, this._entityReg);
-  }
-
   // Filter-mode conditions have no entity to test against.
   private _hideLiveTest(condition: Condition): boolean {
     return (
@@ -370,7 +360,7 @@ export class HaCardConditionEditor extends LitElement {
         const validator = this._editor?.validateUIConfig;
         if (validator) {
           try {
-            validator(this._condition, this.hass);
+            validator(this._condition, this._localize);
             this._uiAvailable = true;
             this._uiWarnings = [];
           } catch (err) {
@@ -533,7 +523,18 @@ export class HaCardConditionEditor extends LitElement {
             }
             .label=${
               summaryCondition
-                ? capitalizeFirstLetter(this._describeSummary(summaryCondition))
+                ? capitalizeFirstLetter(
+                    describeCondition(
+                      summaryCondition,
+                      this._entityReg,
+                      this.hass.localize,
+                      this.hass.locale,
+                      this.hass.config,
+                      this.hass.states,
+                      this.hass.entities,
+                      this._formatters
+                    )
+                  )
                 : this._localize(
                     `ui.panel.lovelace.editor.condition-editor.condition.${condition.condition}.label`
                   ) || condition.condition

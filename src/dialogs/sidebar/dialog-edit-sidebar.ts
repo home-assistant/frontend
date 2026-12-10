@@ -105,7 +105,11 @@ class DialogEditSidebar extends DirtyStateProviderMixin<SidebarState>()(
 
   private _computeHiddenPanels(): string[] {
     const panels = this._panels(this.hass.panels);
-    const defaultPanel = getDefaultPanelUrlPath(this.hass);
+    const defaultPanel = getDefaultPanelUrlPath(
+      this.hass.userData,
+      this.hass.systemData,
+      this.hass.panels
+    );
 
     const orderSet = new Set(this._order);
     const hiddenSet = new Set(this._hidden);
@@ -140,7 +144,11 @@ class DialogEditSidebar extends DirtyStateProviderMixin<SidebarState>()(
 
     const panels = this._panels(this.hass.panels);
 
-    const defaultPanel = getDefaultPanelUrlPath(this.hass);
+    const defaultPanel = getDefaultPanelUrlPath(
+      this.hass.userData,
+      this.hass.systemData,
+      this.hass.panels
+    );
 
     const [beforeSpacer, afterSpacer] = computePanels(
       this.hass.panels,

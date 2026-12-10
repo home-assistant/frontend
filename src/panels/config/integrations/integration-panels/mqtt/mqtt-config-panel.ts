@@ -388,7 +388,7 @@ export class MQTTConfigPanel extends LitElement {
       },
     ];
 
-    callExecuteScript(this.hass, script).catch((err) =>
+    callExecuteScript(this.hass.callWS, script).catch((err) =>
       showToast(this, {
         message: err.message,
       })

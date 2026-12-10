@@ -16,7 +16,7 @@ import {
   energySourcesByType,
   getSuggestedPeriod,
   getSummedData,
-  getWaterGasDevices,
+  getWaterGasHeatDevices,
 } from "../../../../data/energy";
 import type { Statistics } from "../../../../data/recorder";
 import {
@@ -403,12 +403,13 @@ export function generateEnergyDevicesDetailGraphData(
   const isElectricity = resource === "electricity";
   const devices = isElectricity
     ? energyData.prefs.device_consumption
-    : getWaterGasDevices(energyData.prefs, resource);
-  const unit = isElectricity
-    ? UNIT
-    : resource === "water"
+    : getWaterGasHeatDevices(energyData.prefs, resource);
+  const unit =
+    resource === "water"
       ? energyData.waterUnit
-      : energyData.gasUnit;
+      : resource === "gas"
+        ? energyData.gasUnit
+        : UNIT;
 
   const ctx: ProcessContext = {
     localize,

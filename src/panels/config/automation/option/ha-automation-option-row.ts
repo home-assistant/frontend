@@ -1,3 +1,4 @@
+import type { ContextType } from "@lit/context";
 import {
   mdiArrowDown,
   mdiArrowUp,
@@ -14,6 +15,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { assert } from "superstruct";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { ensureArray } from "../../../../common/array/ensure-array";
 import { consume } from "../../../../common/decorators/consume";
 import { fireEvent } from "../../../../common/dom/fire_event";
@@ -41,12 +43,19 @@ import type {
 } from "../../../../data/automation";
 import { getRowNote } from "../../../../data/automation";
 import { describeCondition } from "../../../../data/automation_i18n";
-import { fullEntitiesContext } from "../../../../data/context";
+import {
+  configContext,
+  entitiesContext,
+  formattersContext,
+  fullEntitiesContext,
+  internationalizationContext,
+  statesContext,
+} from "../../../../data/context";
 import type { EntityRegistryEntry } from "../../../../data/entity/entity_registry";
 import type { Action, Option } from "../../../../data/script";
 import { migrateAutomationAction } from "../../../../data/script";
 import { showPromptDialog } from "../../../../dialogs/generic/show-dialog-box";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistant, HomeAssistantFormatters } from "../../../../types";
 import { isMac } from "../../../../util/is_mac";
 import "../action/ha-automation-action";
 import type HaAutomationAction from "../action/ha-automation-action";
@@ -70,6 +79,24 @@ import { renderRowErrorIcon } from "../automation-error-templates";
 @customElement("ha-automation-option-row")
 export default class HaAutomationOptionRow extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _config!: ContextType<typeof configContext>;
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: ContextType<typeof statesContext>;
+
+  @state()
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities!: ContextType<typeof entitiesContext>;
 
   @property({ attribute: false }) public option?: Option;
 
@@ -115,6 +142,10 @@ export default class HaAutomationOptionRow extends LitElement {
   @consume({ context: fullEntitiesContext, subscribe: true })
   _entityReg: EntityRegistryEntry[] = [];
 
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: HomeAssistantFormatters;
+
   @query("ha-automation-condition")
   private _conditionElement?: HaAutomationCondition;
 
@@ -149,7 +180,7 @@ export default class HaAutomationOptionRow extends LitElement {
       this._warnings =
         this._yamlMode && isConfigObject(this.option)
           ? getUiSupportWarnings(
-              this.hass.localize,
+              this._localize,
               "ha-automation-option-row",
               this.option
             )
@@ -180,7 +211,7 @@ export default class HaAutomationOptionRow extends LitElement {
   private _getDescription(withTriggerReferences = false) {
     const conditions = ensureArray<Condition | string>(this.option!.conditions);
     if (!conditions || conditions.length === 0) {
-      return this.hass.localize(
+      return this._localize(
         "ui.panel.config.automation.editor.actions.type.choose.no_conditions"
       );
     }
@@ -188,11 +219,20 @@ export default class HaAutomationOptionRow extends LitElement {
     if (typeof conditions[0] === "string") {
       str += conditions[0];
     } else {
-      str += describeCondition(conditions[0], this.hass, this._entityReg);
+      str += describeCondition(
+        conditions[0],
+        this._entityReg,
+        this._localize,
+        this._i18n.locale,
+        this._config.config,
+        this._states,
+        this._entities,
+        this._formatters
+      );
     }
     // When chips are rendered, the additional-condition count follows them.
     if (conditions.length > 1 && !withTriggerReferences) {
-      str += this.hass.localize(
+      str += this._localize(
         "ui.panel.config.automation.editor.actions.type.choose.option_description_additional",
         { numberOfAdditionalConditions: conditions.length - 1 }
       );
@@ -233,11 +273,11 @@ export default class HaAutomationOptionRow extends LitElement {
       <h3 slot="header">
         ${
           this.option
-            ? `${this.hass.localize(
+            ? `${this._localize(
                 "ui.panel.config.automation.editor.actions.type.choose.option",
                 { number: this.index + 1 }
               )}: ${this.option.alias || (this._expanded ? "" : this._getDescription(!!triggerCondition))}`
-            : this.hass.localize(
+            : this._localize(
                 "ui.panel.config.automation.editor.actions.type.choose.default"
               )
         }
@@ -245,13 +285,12 @@ export default class HaAutomationOptionRow extends LitElement {
           triggerCondition
             ? html`<ha-automation-trigger-references
                 .condition=${triggerCondition}
-                .hass=${this.hass}
               ></ha-automation-trigger-references>`
             : nothing
         }
         ${
           triggerCondition && conditions.length > 1
-            ? this.hass.localize(
+            ? this._localize(
                 "ui.panel.config.automation.editor.actions.type.choose.option_description_additional",
                 { numberOfAdditionalConditions: conditions.length - 1 }
               )
@@ -264,7 +303,7 @@ export default class HaAutomationOptionRow extends LitElement {
                   id="note-icon"
                   tabindex="0"
                   .path=${mdiCommentTextOutline}
-                  .label=${this.hass.localize(
+                  .label=${this._localize(
                     "ui.panel.config.automation.editor.note.label"
                   )}
                   class="note-indicator"
@@ -278,10 +317,10 @@ export default class HaAutomationOptionRow extends LitElement {
       </h3>
 
       ${renderRowErrorIcon(
-        this.hass.localize,
+        this._localize,
         this.pathController.errors,
         this.pathController.path,
-        this.hass.localize("ui.panel.config.automation.editor.errors.label")
+        this._localize("ui.panel.config.automation.editor.errors.label")
       )}
       <slot name="icons" slot="icons"></slot>
 
@@ -297,14 +336,14 @@ export default class HaAutomationOptionRow extends LitElement {
               >
                 <ha-icon-button
                   slot="trigger"
-                  .label=${this.hass.localize("ui.common.menu")}
+                  .label=${this._localize("ui.common.menu")}
                   .path=${mdiDotsVertical}
                 ></ha-icon-button>
 
                 <ha-dropdown-item value="rename" .disabled=${this.disabled}>
                   <ha-svg-icon slot="icon" .path=${mdiRename}></ha-svg-icon>
                   ${this._renderOverflowLabel(
-                    this.hass.localize(
+                    this._localize(
                       "ui.panel.config.automation.editor.triggers.rename"
                     )
                   )}
@@ -315,7 +354,7 @@ export default class HaAutomationOptionRow extends LitElement {
                     .path=${mdiCommentEditOutline}
                   ></ha-svg-icon>
                   ${this._renderOverflowLabel(
-                    this.hass.localize(
+                    this._localize(
                       `ui.panel.config.automation.editor.note.${this.option?.note ? "edit" : "add"}`
                     )
                   )}
@@ -328,7 +367,7 @@ export default class HaAutomationOptionRow extends LitElement {
                   ></ha-svg-icon>
 
                   ${this._renderOverflowLabel(
-                    this.hass.localize(
+                    this._localize(
                       "ui.panel.config.automation.editor.actions.duplicate"
                     )
                   )}
@@ -343,12 +382,12 @@ export default class HaAutomationOptionRow extends LitElement {
                     .path=${mdiPlaylistEdit}
                   ></ha-svg-icon>
                   ${this._renderOverflowLabel(
-                    this.hass.localize(
+                    this._localize(
                       `ui.panel.config.automation.editor.edit_${!this._yamlMode ? "yaml" : "ui"}`
                     ),
                     this._selected
                       ? html`<span class="shortcut">
-                          <span>${renderCtrlOrCmd(this.hass.localize)}</span>
+                          <span>${renderCtrlOrCmd(this._localize)}</span>
                           <span>+</span>
                           <span>Shift</span>
                           <span>+</span>
@@ -365,7 +404,7 @@ export default class HaAutomationOptionRow extends LitElement {
                           value="move_up"
                           .disabled=${this.disabled || !!this.first}
                         >
-                          ${this.hass.localize(
+                          ${this._localize(
                             "ui.panel.config.automation.editor.move_up"
                           )}
                           <ha-svg-icon
@@ -377,7 +416,7 @@ export default class HaAutomationOptionRow extends LitElement {
                           value="move_down"
                           .disabled=${this.disabled || !!this.last}
                         >
-                          ${this.hass.localize(
+                          ${this._localize(
                             "ui.panel.config.automation.editor.move_down"
                           )}
                           <ha-svg-icon
@@ -400,14 +439,14 @@ export default class HaAutomationOptionRow extends LitElement {
                     .path=${mdiDelete}
                   ></ha-svg-icon>
                   ${this._renderOverflowLabel(
-                    this.hass.localize(
+                    this._localize(
                       "ui.panel.config.automation.editor.actions.type.choose.remove_option"
                     ),
                     html`<span class="shortcut">
-                      <span>${renderCtrlOrCmd(this.hass.localize)}</span>
+                      <span>${renderCtrlOrCmd(this._localize)}</span>
                       <span>+</span>
                       <span
-                        >${this.hass.localize(
+                        >${this._localize(
                           "ui.panel.config.automation.editor.del"
                         )}</span
                       >
@@ -429,7 +468,7 @@ export default class HaAutomationOptionRow extends LitElement {
         ${
           this._warnings
             ? html`<ha-automation-editor-warning
-                .localize=${this.hass.localize}
+                .localize=${this._localize}
                 .warnings=${this._warnings}
               ></ha-automation-editor-warning>`
             : nothing
@@ -460,7 +499,7 @@ export default class HaAutomationOptionRow extends LitElement {
         this.option
           ? html`
               <h4 class="top">
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.automation.editor.actions.type.choose.conditions"
                 )}:
               </h4>
@@ -479,7 +518,7 @@ export default class HaAutomationOptionRow extends LitElement {
           : nothing
       }
       <h4 class=${this.option ? "" : "top"}>
-        ${this.hass.localize(
+        ${this._localize(
           "ui.panel.config.automation.editor.actions.type.choose.sequence"
         )}:
       </h4>
@@ -623,10 +662,10 @@ export default class HaAutomationOptionRow extends LitElement {
       }
 
       showEditorToast(this, {
-        message: this.hass.localize("ui.common.successfully_deleted"),
+        message: this._localize("ui.common.successfully_deleted"),
         duration: 4000,
         action: {
-          text: this.hass.localize("ui.common.undo"),
+          text: this._localize("ui.common.undo"),
           action: () => {
             fireEvent(window, "undo-change");
           },
@@ -637,17 +676,17 @@ export default class HaAutomationOptionRow extends LitElement {
 
   private _renameOption = async () => {
     const alias = await showPromptDialog(this, {
-      title: this.hass.localize(
+      title: this._localize(
         "ui.panel.config.automation.editor.actions.type.choose.change_alias"
       ),
-      inputLabel: this.hass.localize(
+      inputLabel: this._localize(
         "ui.panel.config.automation.editor.actions.type.choose.alias"
       ),
       inputWithClear: true,
       inputType: "string",
       placeholder: capitalizeFirstLetter(this._getDescription()),
       defaultValue: this.option!.alias,
-      confirmText: this.hass.localize("ui.common.submit"),
+      confirmText: this._localize("ui.common.submit"),
     });
     if (alias !== null) {
       const value: Option = { ...this.option! };
@@ -673,15 +712,15 @@ export default class HaAutomationOptionRow extends LitElement {
       return;
     }
     const note = await showPromptDialog(this, {
-      title: this.hass.localize(
+      title: this._localize(
         `ui.panel.config.automation.editor.note.${this.option.note ? "edit" : "add"}`
       ),
-      inputLabel: this.hass.localize(
+      inputLabel: this._localize(
         "ui.panel.config.automation.editor.note.label"
       ),
       inputType: "string",
       defaultValue: this.option.note,
-      confirmText: this.hass.localize("ui.common.submit"),
+      confirmText: this._localize("ui.common.submit"),
       multiline: true,
     });
     if (note !== null) {

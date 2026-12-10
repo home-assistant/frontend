@@ -28,8 +28,8 @@ import { loadVirtualizer } from "../../../../resources/virtualizer";
 import { showToast } from "../../../../util/toast";
 import type { HomeAssistantFormatters } from "../../../../types";
 
-@customElement("tools-state-renderer")
-class HaPanelDevStateRenderer extends LitElement {
+@customElement("tools-state-legacy-renderer")
+class HaPanelDevStateLegacyRenderer extends LitElement {
   @property({ attribute: false }) public entities: HassEntityState[] = [];
 
   @property({ type: Boolean, attribute: "narrow" })
@@ -454,7 +454,7 @@ class HaPanelDevStateRenderer extends LitElement {
 
 declare global {
   interface HTMLElementTagNameMap {
-    "tools-state-renderer": HaPanelDevStateRenderer;
+    "tools-state-legacy-renderer": HaPanelDevStateLegacyRenderer;
   }
 
   interface HASSDomEvents {

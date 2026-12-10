@@ -1,13 +1,22 @@
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import { ifDefined } from "lit/directives/if-defined";
+import { consume } from "../../../common/decorators/consume";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
+import { fireEvent } from "../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../common/translations/localize";
+import { formattersContext } from "../../../data/context";
 import type { ImageEntity } from "../../../data/image";
 import { computeImageUrl } from "../../../data/image";
 import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
-import type { HomeAssistant } from "../../../types";
+import type { HomeAssistantFormatters } from "../../../types";
 import { computeTooltip } from "../common/compute-tooltip";
 import { actionHandler } from "../common/directives/action-handler-directive";
-import { handleAction } from "../common/handle-action";
 import { hasAction } from "../common/has-action";
 import "../components/hui-image";
 import type { LovelacePictureElementEditor } from "../types";
@@ -20,9 +29,29 @@ export class HuiImageElement extends LitElement implements LovelaceElement {
     return document.createElement("hui-image-element-editor");
   }
 
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @state() private _config?: ImageElementConfig;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["_config", "image_entity"] })
+  private _imageStateObj?: ImageEntity;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["_config", "entity"] })
+  private _stateObj?: HassEntityState;
+
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  @transform<
+    HomeAssistantFormatters,
+    HomeAssistantFormatters["formatEntityName"]
+  >({
+    transformer: ({ formatEntityName }) => formatEntityName,
+  })
+  private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 
   public setConfig(config: ImageElementConfig): void {
     if (!config) {
@@ -42,16 +71,11 @@ export class HuiImageElement extends LitElement implements LovelaceElement {
   }
 
   protected render() {
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return nothing;
     }
-    let stateObj: ImageEntity | undefined;
-    if (this._config.image_entity) {
-      stateObj = this.hass.states[this._config.image_entity] as ImageEntity;
-    }
-
-    const image = stateObj
-      ? computeImageUrl(stateObj)
+    const image = this._imageStateObj
+      ? computeImageUrl(this._imageStateObj)
       : (typeof this._config?.image === "object" &&
           this._config.image.media_content_id) ||
         (this._config.image as string | undefined);
@@ -71,7 +95,6 @@ export class HuiImageElement extends LitElement implements LovelaceElement {
         )}
       >
         <hui-image
-          .hass=${this.hass}
           .entity=${this._config.entity}
           .image=${image}
           .stateImage=${this._config.state_image}
@@ -80,12 +103,10 @@ export class HuiImageElement extends LitElement implements LovelaceElement {
           .filter=${this._config.filter}
           .stateFilter=${this._config.state_filter}
           .title=${computeTooltip(
-            this.hass.localize,
-            this.hass.formatEntityName,
+            this._localize,
+            this._formatEntityName,
             this._config,
-            this._config.entity
-              ? this.hass.states[this._config.entity]
-              : undefined
+            this._stateObj
           )}
           .aspectRatio=${this._config.aspect_ratio}
           .darkModeImage=${this._config.dark_mode_image}
@@ -115,7 +136,10 @@ export class HuiImageElement extends LitElement implements LovelaceElement {
   `;
 
   private _handleAction(ev: ActionHandlerEvent) {
-    handleAction(this, this.hass!, this._config!, ev.detail.action!);
+    fireEvent(this, "hass-action", {
+      config: this._config!,
+      action: ev.detail.action,
+    });
   }
 }
 

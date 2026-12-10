@@ -68,7 +68,7 @@ Internal part of `ha-code-editor`, not for direct use. Also rendered by `ha-code
 
 **Integration** `[review]`
 
-- `integration.1` Mismatch: the code block background falls back to `none`, which isn't a valid colour.
+- `integration.1` The code block is transparent when the theme sets no code background colour.
 
 ### Ruled out
 
@@ -90,5 +90,6 @@ A `LitElement` with its own grid layout. No custom properties of its own.
 
 ## 5. Decision log
 
-| Date | Decision | Reason | By  |
-| ---- | -------- | ------ | --- |
+| Date       | Decision          | Reason                                                             | By             |
+| ---------- | ----------------- | ------------------------------------------------------------------ | -------------- |
+| 2026-12-08 | Invalid CSS fixed | Fallback `none` changed to `transparent`, which keeps today's look | matthiasdebaat |

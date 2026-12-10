@@ -1,9 +1,12 @@
+import type { ContextType } from "@lit/context";
 import { mdiDragHorizontalVariant, mdiPlus } from "@mdi/js";
 import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, queryAll } from "lit/decorators";
+import { customElement, property, queryAll, state } from "lit/decorators";
 import { repeat } from "lit/directives/repeat";
 import { ifDefined } from "lit/directives/if-defined";
+import { internationalizationContext } from "../../../../data/context";
+import { consume } from "../../../../common/decorators/consume";
 import { renderMoveShortcutHint } from "../../../../common/keyboard/render-move-shortcut-hint";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { stopPropagation } from "../../../../common/dom/stop_propagation";
@@ -22,6 +25,10 @@ import { scrollRowIntoView } from "../scroll-row-into-view";
 export default class HaAutomationOption extends AutomationSortableListMixin<Option>(
   LitElement
 ) {
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
   @property({ attribute: false }) public options!: Option[];
 
   @property({ type: Boolean, attribute: "show-default" })
@@ -98,8 +105,8 @@ export default class HaAutomationOption extends AutomationSortableListMixin<Opti
                                   for="move-row-${idx}"
                                 >
                                   ${renderMoveShortcutHint(
-                                    this.hass.localize("ui.common.move_up"),
-                                    this.hass.localize("ui.common.move_down")
+                                    this._i18n.localize("ui.common.move_up"),
+                                    this._i18n.localize("ui.common.move_down")
                                   )}
                                 </ha-tooltip>`
                               : nothing
@@ -119,7 +126,7 @@ export default class HaAutomationOption extends AutomationSortableListMixin<Opti
               @click=${this._addOption}
             >
               <ha-svg-icon .path=${mdiPlus} slot="start"></ha-svg-icon>
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.automation.editor.actions.type.choose.add_option"
               )}
             </ha-button>
@@ -132,7 +139,7 @@ export default class HaAutomationOption extends AutomationSortableListMixin<Opti
                     @click=${this._showDefaultActions}
                   >
                     <ha-svg-icon .path=${mdiPlus} slot="start"></ha-svg-icon>
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       "ui.panel.config.automation.editor.actions.type.choose.add_default"
                     )}
                   </ha-button>`
