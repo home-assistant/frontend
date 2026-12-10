@@ -90,7 +90,6 @@ class MoreInfoCalendar extends LitElement {
           narrow
           auto-height
           hide-header
-          .hass=${this.hass}
           .events=${this._events.events}
           .calendars=${this._calendars}
           .views=${VIEWS}
@@ -174,7 +173,12 @@ class MoreInfoCalendar extends LitElement {
     if (!this._start || !this._end) {
       return;
     }
-    this._events.subscribe(this.hass, this._calendars, this._start, this._end);
+    this._events.subscribe(
+      this.hass.connection,
+      this._calendars,
+      this._start,
+      this._end
+    );
   }
 
   static styles = [

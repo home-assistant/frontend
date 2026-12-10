@@ -1,3 +1,4 @@
+import type { Connection } from "home-assistant-js-websocket";
 import {
   computeCssColor,
   isValidColorString,
@@ -227,13 +228,13 @@ export interface CalendarEventSubscription {
 }
 
 export const subscribeCalendarEvents = (
-  hass: HomeAssistant,
+  connection: Connection,
   entity_id: string,
   start: Date,
   end: Date,
   callback: (update: CalendarEventSubscription) => void
 ) =>
-  hass.connection.subscribeMessage<CalendarEventSubscription>(callback, {
+  connection.subscribeMessage<CalendarEventSubscription>(callback, {
     type: "calendar/event/subscribe",
     entity_id,
     start: start.toISOString(),

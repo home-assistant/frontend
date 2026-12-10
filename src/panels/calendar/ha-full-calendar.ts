@@ -10,6 +10,10 @@ import dayGridPlugin from "fullcalendar/daygrid";
 import interactionPlugin from "fullcalendar/interaction";
 import listPlugin from "fullcalendar/list";
 import type { ContextType } from "@lit/context";
+import type {
+  HassEntityState,
+  HassEntityStates,
+} from "home-assistant-js-websocket";
 import {
   mdiPlus,
   mdiViewAgenda,
@@ -23,6 +27,8 @@ import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import memoize from "memoize-one";
 import { consume } from "../../common/decorators/consume";
+import { preserveUnchangedEntityStatesRecord } from "../../common/decorators/consume-context-entry";
+import { transform } from "../../common/decorators/transform";
 import { firstWeekdayIndex } from "../../common/datetime/first_weekday";
 import { resolveTimeZone } from "../../common/datetime/resolve-time-zone";
 import { useAmPm } from "../../common/datetime/use_am_pm";
@@ -38,7 +44,11 @@ import type {
   CalendarEvent,
 } from "../../data/calendar";
 import { CalendarEntityFeature } from "../../data/calendar";
-import { internationalizationContext } from "../../data/context";
+import {
+  configContext,
+  internationalizationContext,
+  statesContext,
+} from "../../data/context";
 import { TimeZone } from "../../data/translation";
 import { fullCalendarLocale } from "../../resources/fullcalendar-locale";
 import {
@@ -49,7 +59,7 @@ import { haStyle } from "../../resources/styles";
 import type {
   CalendarViewChanged,
   FullCalendarView,
-  HomeAssistant,
+  HomeAssistantConfig,
   ToggleButton,
 } from "../../types";
 import "../lovelace/components/hui-warning";
@@ -146,11 +156,32 @@ const defaultFullCalendarConfig: CalendarOptions = {
 
 @customElement("ha-full-calendar")
 export class HAFullCalendar extends LitElement {
-  public hass!: HomeAssistant;
-
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, string>({
+    transformer: (value) => value?.config?.time_zone,
+  })
+  private _serverTimeZone!: string;
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  @transform<HassEntityStates, Record<string, HassEntityState>>({
+    transformer: function (this: HAFullCalendar, states) {
+      const picked: Record<string, HassEntityState> = {};
+      this.calendars.forEach(({ entity_id }) => {
+        if (states?.[entity_id]) {
+          picked[entity_id] = states[entity_id];
+        }
+      });
+      return preserveUnchangedEntityStatesRecord(this._calendarStates, picked);
+    },
+    watch: ["calendars"],
+  })
+  private _calendarStates?: Record<string, HassEntityState>;
 
   @property({ type: Boolean, reflect: true }) public narrow = false;
 
@@ -191,8 +222,6 @@ export class HAFullCalendar extends LitElement {
   private calendar?: Calendar;
 
   private _midnightRefreshTimeout?: number;
-
-  private _viewButtons?: ToggleButton[];
 
   @state() private _activeView = this.initialView;
 
@@ -423,6 +452,19 @@ export class HAFullCalendar extends LitElement {
         fullCalendarLocale(this._i18n.language)
       );
     }
+
+    if (changedProps.has("_i18n") || changedProps.has("_serverTimeZone")) {
+      const timeZone = this._fullCalendarTimeZone();
+      const firstDay = firstWeekdayIndex(this._i18n.locale);
+      if (
+        this.calendar.getOption("timeZone") !== timeZone ||
+        this.calendar.getOption("firstDay") !== firstDay
+      ) {
+        this.calendar.setOption("timeZone", timeZone);
+        this.calendar.setOption("firstDay", firstDay);
+        this._fireViewChanged();
+      }
+    }
   }
 
   protected firstUpdated(): void {
@@ -433,12 +475,9 @@ export class HAFullCalendar extends LitElement {
   private _loadCalendar(initialView: FullCalendarView) {
     const config: CalendarOptions = {
       ...defaultFullCalendarConfig,
-      locale: fullCalendarLocale(this.hass.language),
-      timeZone:
-        this.hass.locale.time_zone === TimeZone.local
-          ? "local"
-          : this.hass.config.time_zone,
-      firstDay: firstWeekdayIndex(this.hass.locale),
+      locale: fullCalendarLocale(this._i18n.language),
+      timeZone: this._fullCalendarTimeZone(),
+      firstDay: firstWeekdayIndex(this._i18n.locale),
       initialView,
       height: this._height,
       // Rows grow to fit all events when the height is automatic
@@ -460,6 +499,12 @@ export class HAFullCalendar extends LitElement {
     this._fireViewChanged();
   }
 
+  private _fullCalendarTimeZone(): string {
+    return this._i18n.locale.time_zone === TimeZone.local
+      ? "local"
+      : this._serverTimeZone;
+  }
+
   private get _height(): CalendarOptions["height"] {
     return this.autoHeight ? "auto" : defaultFullCalendarConfig.height;
   }
@@ -477,7 +522,7 @@ export class HAFullCalendar extends LitElement {
   // Return if there are calendars that support creating events
   private get _hasMutableCalendars(): boolean {
     return this.calendars.some((selCal) => {
-      const entityStateObj = this.hass.states[selCal.entity_id];
+      const entityStateObj = this._calendarStates?.[selCal.entity_id];
       return (
         entityStateObj &&
         supportsFeature(entityStateObj, CalendarEntityFeature.CREATE_EVENT)
@@ -505,7 +550,8 @@ export class HAFullCalendar extends LitElement {
   }
 
   private _handleEventClick(info: EventClickInfo): void {
-    const entityStateObj = this.hass.states[info.event.extendedProps.calendar];
+    const entityStateObj =
+      this._calendarStates?.[info.event.extendedProps.calendar];
     const canEdit =
       entityStateObj &&
       supportsFeature(entityStateObj, CalendarEntityFeature.UPDATE_EVENT);
@@ -625,7 +671,7 @@ export class HAFullCalendar extends LitElement {
     const formatter = this._eventTimeFormatter(
       localeCodes,
       timeZone,
-      useAmPm(this.hass.locale)
+      useAmPm(this._i18n.locale)
     );
     const startText = formatter.format(start.instantMs);
     return end
@@ -644,10 +690,7 @@ export class HAFullCalendar extends LitElement {
   );
 
   private _calendarTimeZone(): string {
-    return resolveTimeZone(
-      this.hass.locale.time_zone,
-      this.hass.config.time_zone
-    );
+    return resolveTimeZone(this._i18n.locale.time_zone, this._serverTimeZone);
   }
 
   private _formatDateInCalendarTimeZone(date: Date): string {
@@ -659,9 +702,9 @@ export class HAFullCalendar extends LitElement {
     }).format(date);
   }
 
-  private _viewToggleButtons = memoize((views, localize: LocalizeFunc) => {
-    if (!this._viewButtons) {
-      this._viewButtons = [
+  private _viewToggleButtons = memoize(
+    (views: FullCalendarView[], localize: LocalizeFunc): ToggleButton[] =>
+      [
         {
           label: localize("ui.components.calendar.views.dayGridMonth"),
           value: "dayGridMonth",
@@ -682,13 +725,8 @@ export class HAFullCalendar extends LitElement {
           value: "listWeek",
           iconPath: mdiViewAgenda,
         },
-      ];
-    }
-
-    return this._viewButtons.filter((button) =>
-      views.includes(button.value as FullCalendarView)
-    );
-  });
+      ].filter((button) => views.includes(button.value as FullCalendarView))
+  );
 
   static get styles(): CSSResultGroup {
     return [
