@@ -30,6 +30,7 @@ import {
   listFilterCount,
   listFilterEventValue,
   listFilterValue,
+  matchesListFilter,
   sameListFilterValue,
 } from "../data/data_table_filters";
 import type { RelatedResult } from "../data/search";
@@ -247,7 +248,7 @@ export class HaFilterDevices extends LitElement {
     // A device whose search fails finds nothing, so the others still filter
     const results = type
       ? await Promise.all(
-          (value.ids ?? []).map((deviceId) =>
+          this._selectedDeviceIds(value).map((deviceId) =>
             findRelated(
               this._api,
               "device",
@@ -274,6 +275,24 @@ export class HaFilterDevices extends LitElement {
       value: listFilterEventValue(value),
       items: type ? items : undefined,
     });
+  }
+
+  // The picked devices and those a pattern matches, by the name the list shows
+  private _selectedDeviceIds(value: ListFilterValue): string[] {
+    const ids = new Set(value.ids);
+    if (value.patterns?.length) {
+      const patterns = { patterns: value.patterns };
+      for (const item of this._devices(
+        this._devicesReg,
+        this._i18n.localize,
+        this._i18n.locale.language
+      )) {
+        if (matchesListFilter(patterns, [], [item.label])) {
+          ids.add(item.value);
+        }
+      }
+    }
+    return [...ids];
   }
 
   private _entitiesWithoutDevice(): string[] {

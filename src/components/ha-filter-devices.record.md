@@ -61,7 +61,7 @@ Built on `ha-expansion-panel`, `ha-input-search` and `ha-list-selectable-virtual
 
 - `behaviour.1` Search matches the device name, ignoring case.
 - `behaviour.2` Arrow down in the search field moves focus to the list.
-- `behaviour.3` On a change it looks up the related items and fires the filter change with them. Disabled entities can be included.
+- `behaviour.3` On a change it looks up the related items and fires the filter change with them. Disabled entities can be included. A pattern looks up every device whose name it matches.
 
 **Content** `[review]`
 
