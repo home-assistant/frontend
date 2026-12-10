@@ -186,6 +186,13 @@ describe("filterStates", () => {
     expect(
       filterStates(states, { "ha-filter-devices": ["bulb_sensor"] }, withChild)
     ).toEqual(["sensor.temperature"]);
+    expect(
+      filterStates(
+        states,
+        { "ha-filter-devices": { ids: [], patterns: ["ceiling bulb"] } },
+        withChild
+      )
+    ).toEqual(["light.kitchen_ceiling", "sensor.temperature"]);
   });
 
   it("matches patterns against ids and names", () => {
