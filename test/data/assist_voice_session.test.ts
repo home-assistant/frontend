@@ -65,6 +65,8 @@ class FakeAudio extends EventTarget {
   public pause = vi.fn();
 
   public removeAttribute = vi.fn();
+
+  public ended = false;
 }
 
 let audios: FakeAudio[];
@@ -192,6 +194,35 @@ describe("AssistVoiceSession", () => {
     run.send(event("run-end"));
 
     expect(callbacks.ended).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it.each(["error", "pause"])(
+    "ends without continuing when the audio stops with %s after the pipeline run",
+    async (type) => {
+      const session = new AssistVoiceSession();
+      const { callbacks, run } = await startTurn(session);
+      run.send(runStart);
+      run.send(intentEnd(true));
+      run.send(event("run-end"));
+
+      audios[0].dispatchEvent(new Event(type));
+
+      expect(callbacks.ended).toHaveBeenCalledExactlyOnceWith(false);
+    }
+  );
+
+  it("continues when the browser sends pause before ended", async () => {
+    const session = new AssistVoiceSession();
+    const { callbacks, run } = await startTurn(session);
+    run.send(runStart);
+    run.send(intentEnd(true));
+    run.send(event("run-end"));
+
+    audios[0].ended = true;
+    audios[0].dispatchEvent(new Event("pause"));
+    audios[0].dispatchEvent(new Event("ended"));
+
+    expect(callbacks.ended).toHaveBeenCalledExactlyOnceWith(true);
   });
 
   it("ends the turn on a pipeline error", async () => {

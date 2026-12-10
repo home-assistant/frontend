@@ -224,24 +224,29 @@ export class AssistVoiceSession {
     const audio = new Audio(turn.connection.hassUrl(url));
     turn.audio = audio;
     audio.play();
-    audio.addEventListener("ended", () => {
-      if (turn !== this._turn) {
+    const stopped = (playedToEnd: boolean) => {
+      if (turn !== this._turn || turn.audio !== audio) {
         return;
       }
-      turn.audioEnded = true;
+      turn.audioEnded = playedToEnd;
       this._unloadAudio(turn);
       if (turn.runEnded) {
         this._finish(turn);
       }
+    };
+    audio.addEventListener("ended", () => stopped(true));
+    // The browser also sends pause just before ended
+    audio.addEventListener("pause", () => {
+      if (!audio.ended) {
+        stopped(false);
+      }
     });
-    audio.addEventListener("pause", () => this._unloadAudio(turn));
     audio.addEventListener("canplaythrough", () => turn.audio?.play());
     audio.addEventListener("error", () => {
-      if (turn !== this._turn) {
-        return;
+      if (turn === this._turn && turn.audio === audio) {
+        turn.callbacks.playbackError();
+        stopped(false);
       }
-      this._unloadAudio(turn);
-      turn.callbacks.playbackError();
     });
   }
 
