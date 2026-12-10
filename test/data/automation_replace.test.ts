@@ -274,7 +274,11 @@ describe("portAction", () => {
     const result = portAction(
       { action: "media.wait", data: { duration: { seconds: 30 } } },
       { action: "media.play", metadata: {} },
-      hass
+      states,
+      entities,
+      devices,
+      areas,
+      services
     );
 
     expect(result).toEqual({
