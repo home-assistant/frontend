@@ -33,6 +33,7 @@ import type {
 import {
   createHomeKitAccessory,
   fetchHomeKitEntities,
+  isHomeKitPreviewOutdated,
   previewHomeKitManagement,
   setHomeKitEnabled,
   setHomeKitManagement,
@@ -522,8 +523,18 @@ class HaAppleHomeOverview extends LitElement {
         : localize("ui.panel.config.apple_home.bridges.let_ha_manage_nothing"),
       confirmText: localize("ui.panel.config.apple_home.bridges.switch"),
     });
-    if (confirmed) {
-      await setHomeKitManagement(this.hass, "auto");
+    if (!confirmed) {
+      return;
+    }
+    try {
+      await setHomeKitManagement(this.hass, "auto", preview.token);
+    } catch (err: unknown) {
+      // Something changed since the preview, so ask again with the new one
+      if (isHomeKitPreviewOutdated(err)) {
+        await this._letHaManage();
+        return;
+      }
+      throw err;
     }
   }
 

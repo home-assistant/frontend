@@ -46,6 +46,7 @@ import type { LabelRegistryEntry } from "../../../../data/label/label_registry";
 import {
   effectiveHomeKitDomains,
   isDefaultHomeKitDomains,
+  isHomeKitPreviewOutdated,
   previewHomeKitRules,
   unpairHomeKitEntry,
   updateHomeKitRules,
@@ -382,7 +383,8 @@ export const saveRulesWithPreview = async (
   element: HTMLElement,
   hass: HomeAssistant,
   rules: HomeKitRules,
-  bridgeId?: string
+  bridgeId?: string,
+  attempts = 3
 ): Promise<boolean> => {
   const preview = await previewHomeKitRules(hass, rules, bridgeId);
   let unmatched: HomeKitUnmatched = "keep";
@@ -397,7 +399,15 @@ export const saveRulesWithPreview = async (
     }
     unmatched = choice;
   }
-  await updateHomeKitRules(hass, rules, unmatched, bridgeId);
+  try {
+    await updateHomeKitRules(hass, rules, unmatched, bridgeId, preview.token);
+  } catch (err: unknown) {
+    // Something changed since the preview, so ask again with the new one
+    if (isHomeKitPreviewOutdated(err) && attempts > 1) {
+      return saveRulesWithPreview(element, hass, rules, bridgeId, attempts - 1);
+    }
+    throw err;
+  }
   return true;
 };
 

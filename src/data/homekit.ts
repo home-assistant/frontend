@@ -108,6 +108,8 @@ export interface HomeKitPreview {
   exceptions: string[];
   /** Shared by two bridges, whose extra copy goes away when they merge */
   removed_duplicates: string[];
+  /** Confirms this preview when applying, which is refused once it changed */
+  token: string;
 }
 
 export type HomeKitEntityOptionGroup = "options" | "linked" | "video_stream";
@@ -238,13 +240,15 @@ export const updateHomeKitRules = (
   hass: HomeKitApi,
   rules: HomeKitRules,
   unmatched: HomeKitUnmatched,
-  entryId?: string
+  entryId?: string,
+  preview?: string
 ) =>
   hass.callWS<undefined>({
     type: "homekit/rules/update",
     rules,
     unmatched,
     entry_id: entryId,
+    preview,
   });
 
 export const previewHomeKitManagement = (
@@ -258,12 +262,18 @@ export const previewHomeKitManagement = (
 
 export const setHomeKitManagement = (
   hass: HomeKitApi,
-  management: HomeKitManagement
+  management: HomeKitManagement,
+  preview?: string
 ) =>
   hass.callWS<undefined>({
     type: "homekit/management/set",
     management,
+    preview,
   });
+
+/** Whether a change was refused, as what its preview showed changed since */
+export const isHomeKitPreviewOutdated = (err: unknown) =>
+  (err as { code?: string } | undefined)?.code === "preview_outdated";
 
 export const createHomeKitBridge = (
   hass: HomeKitApi,
