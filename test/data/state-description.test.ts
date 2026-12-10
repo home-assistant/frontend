@@ -273,6 +273,9 @@ describe("describing durations given as text", () => {
   it.each([
     ["0:05", "5:00"],
     ["00:00:30", "30 seconds"],
+    // Text that is not a duration is shown as it is
+    ["oops", "oops"],
+    ["01:bad:00", "01:bad:00"],
   ])("describes %s as %s", (text, duration) => {
     expect(
       describeRowTrigger({

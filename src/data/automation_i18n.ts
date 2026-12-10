@@ -52,15 +52,18 @@ const triggerTranslationBaseKey =
 const conditionsTranslationBaseKey =
   "ui.panel.config.automation.editor.conditions.type";
 
-// Seconds in a duration given as text, read like Home Assistant reads it, so
-// "0:05" is 5 minutes. Undefined for a template or text that is not a duration.
+// A duration given as text the way Home Assistant accepts it: seconds, or
+// hours and minutes with optional seconds, so "0:05" is 5 minutes
+const DURATION_TEXT = /^[+-]?(\d+(\.\d+)?|\d+:\d+(:\d+(\.\d+)?)?)$/;
+
+// Seconds in a duration given as text. Undefined for a template or other text
+// that is not a duration, which is then described as it is.
 const durationTextToSeconds = (text: string): number | undefined => {
-  if (hasTemplate(text)) {
+  if (!DURATION_TEXT.test(text.trim())) {
     return undefined;
   }
   const duration = createDurationData(text);
-  const seconds = duration ? durationDataToSeconds(duration) : NaN;
-  return Number.isFinite(seconds) ? seconds : undefined;
+  return duration ? durationDataToSeconds(duration) : undefined;
 };
 
 export const describeDuration = (
