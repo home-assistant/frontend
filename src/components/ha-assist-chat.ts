@@ -31,10 +31,7 @@ import {
   internationalizationContext,
   statesContext,
 } from "../data/context";
-import {
-  ConversationEntityFeature,
-  conversationAgentHandlesAudio,
-} from "../data/conversation";
+import { ConversationEntityFeature } from "../data/conversation";
 import { showAlertDialog } from "../dialogs/generic/show-dialog-box";
 import { haStyleScrollbar } from "../resources/styles";
 import type {
@@ -201,7 +198,8 @@ export class HaAssistChat extends LitElement {
     super.firstUpdated(changedProperties);
     if (
       this.startListening &&
-      this._pipelineHasSpeechInput() &&
+      this.pipeline &&
+      this.pipeline.stt_engine &&
       AudioRecorder.isSupported
     ) {
       this._toggleListening();
@@ -236,23 +234,6 @@ export class HaAssistChat extends LitElement {
     this._unloadAudio();
   }
 
-  // Core only lets the conversation entity handle audio when the pipeline has
-  // no speech engines
-  private _agentHandlesAudio(): boolean {
-    return (
-      !!this.pipeline &&
-      !this.pipeline.stt_engine &&
-      !this.pipeline.tts_engine &&
-      conversationAgentHandlesAudio(
-        this._states[this.pipeline.conversation_engine]
-      )
-    );
-  }
-
-  private _pipelineHasSpeechInput(): boolean {
-    return !!this.pipeline?.stt_engine || this._agentHandlesAudio();
-  }
-
   protected render(): TemplateResult {
     const controlHA = !this.pipeline
       ? false
@@ -264,7 +245,7 @@ export class HaAssistChat extends LitElement {
             )
           : true);
     const supportsMicrophone = AudioRecorder.isSupported;
-    const supportsSTT = this._pipelineHasSpeechInput() && !this.disableSpeech;
+    const supportsSTT = this.pipeline?.stt_engine && !this.disableSpeech;
 
     return html`
       <div class="messages ha-scrollbar">
@@ -611,28 +592,6 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
 
     const hassMessageProcesser = this._createAddHassMessageProcessor();
 
-    // A conversation entity that handles audio can send its transcript after
-    // the response starts, so the response also starts at intent-start
-    let responseStarted = false;
-    // A conversation entity that handles audio may never send its transcript
-    const removeUserMessageWithoutText = () => {
-      if (userMessage.text === "…") {
-        this._conversation = this._conversation.filter(
-          (message) => message !== userMessage
-        );
-      }
-    };
-    const startResponse = () => {
-      if (responseStarted) {
-        return;
-      }
-      responseStarted = true;
-      this._stt_binary_handler_id = undefined;
-      this._stopListening();
-      // Add the response message placeholder to the chat when we know the STT is done
-      hassMessageProcesser.addMessage();
-    };
-
     try {
       const unsub = await runAssistPipeline(
         this._connection,
@@ -675,30 +634,28 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
 
           // Stop recording if the server is done with STT stage
           else if (event.type === "stt-end") {
+            this._stt_binary_handler_id = undefined;
+            this._stopListening();
             userMessage.text = event.data.stt_output.text;
             this.requestUpdate("_conversation");
-            startResponse();
+            // Add the response message placeholder to the chat when we know the STT is done
+            hassMessageProcesser.addMessage();
           } else if (event.type.startsWith("intent-")) {
-            if (event.type === "intent-start") {
-              startResponse();
-            }
             hassMessageProcesser.processEvent(event);
             if (event.type === "intent-end") {
               this._conversationId = event.data.intent_output.conversation_id;
             }
           } else if (event.type === "run-end") {
             this._stt_binary_handler_id = undefined;
-            removeUserMessageWithoutText();
             unsub();
           } else if (event.type === "error") {
             this._unloadAudio();
             this._stt_binary_handler_id = undefined;
-            if (!responseStarted) {
+            if (userMessage.text === "…") {
               userMessage.text = event.data.message;
               userMessage.error = true;
             } else {
               hassMessageProcesser.setError(event.data.message);
-              removeUserMessageWithoutText();
             }
             this._stopListening();
             this.requestUpdate("_conversation");
@@ -707,10 +664,7 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
         },
         {
           start_stage: "stt",
-          end_stage:
-            this.pipeline?.tts_engine || this._agentHandlesAudio()
-              ? "tts"
-              : "intent",
+          end_stage: this.pipeline?.tts_engine ? "tts" : "intent",
           input: { sample_rate: this._audioRecorder.sampleRate! },
           pipeline: this.pipeline?.id,
           conversation_id: this._conversationId,
