@@ -77,7 +77,6 @@ export class HuiServiceButtonElementEditor
         @value-changed=${this._valueChanged}
       ></ha-form>
       <ha-service-control
-        .hass=${this.hass}
         .value=${this._serviceData(this._config)}
         narrow
         @value-changed=${this._serviceDataChanged}

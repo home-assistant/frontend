@@ -119,7 +119,6 @@ export class HuiButtonCardFeatureEditor
               <ha-service-control
                 hide-picker
                 hide-description
-                .hass=${this.hass}
                 .value=${scriptData}
                 .narrow=${false}
                 @value-changed=${this._scriptFieldVariablesChanged}
