@@ -15,6 +15,7 @@ import { dump } from "js-yaml";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
+import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
 import { QueryParamsController } from "../../../../common/controllers/query-params-controller";
 import { consume } from "../../../../common/decorators/consume";
@@ -234,6 +235,9 @@ class HaPanelDevState extends LitElement {
   // Whether Set state has unsaved changes, which a swipe on the phone sheet
   // would drop without asking
   @state() private _sidebarDirty = false;
+
+  // The phone sheet's height once it settles, which the table keeps clear
+  @state() private _sheetHeight?: number;
 
   private _restoreForm?: SetStateForm;
 
@@ -727,6 +731,13 @@ class HaPanelDevState extends LitElement {
             </div>`
       }
       <tools-state-list
+        class=${openEntityId && this.narrow ? "under-sheet" : ""}
+        style=${styleMap({
+          "--tools-state-sheet-height":
+            this._sheetHeight === undefined
+              ? undefined
+              : `${this._sheetHeight}px`,
+        })}
         .rows=${rows}
         .narrow=${this.narrow}
         .hiddenColumns=${this._hiddenColumns}
@@ -798,6 +809,7 @@ class HaPanelDevState extends LitElement {
               .dismissable=${!this._sidebarDirty}
               .label=${localize("ui.panel.config.tools.tabs.states.title")}
               @bottom-sheet-closed=${this._closeSidebar}
+              @bottom-sheet-resized=${this._sheetResized}
             >
               ${sidebar}
             </ha-snap-bottom-sheet>`
@@ -1017,9 +1029,16 @@ class HaPanelDevState extends LitElement {
 
     if (!entityId) {
       this._filtersUnfolded = false;
+      this._sheetHeight = undefined;
     }
 
     this._writeUrl();
+  }
+
+  private _sheetResized(
+    ev: HASSDomEvent<HASSDomEvents["bottom-sheet-resized"]>
+  ) {
+    this._sheetHeight = ev.detail.height;
   }
 
   private _sidebarDirtyChanged(
@@ -1245,6 +1264,15 @@ class HaPanelDevState extends LitElement {
         tools-state-list {
           flex: 1;
           min-height: 0;
+        }
+
+        /* The phone sheet covers the end of the table, so the last rows can
+           scroll above it. At full height its backdrop covers the table */
+        tools-state-list.under-sheet {
+          --data-table-empty-row-height: min(
+            var(--tools-state-sheet-height, 50vh),
+            50vh
+          );
         }
 
         ha-snap-bottom-sheet {
