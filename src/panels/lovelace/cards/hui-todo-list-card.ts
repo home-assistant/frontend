@@ -631,7 +631,7 @@ export class HuiTodoListCard extends LitElement implements LovelaceCard {
             }
           >
             ${
-              !this._items
+              !items
                 ? nothing
                 : !uncheckedItems.length && !itemsWithoutStatus.length
                   ? html`<p class="empty">
