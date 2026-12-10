@@ -632,6 +632,21 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
       // Add the response message placeholder to the chat when we know the STT is done
       hassMessageProcesser.addMessage();
     };
+    // The audio of a conversation entity that handles audio can end before
+    // intent-end tells whether the conversation continues. Listen again only
+    // after the run ends, because its run-end clears the binary handler.
+    let audioEnded = false;
+    let runEnded = false;
+    const continueConversation = () => {
+      if (
+        audioEnded &&
+        runEnded &&
+        hassMessageProcesser.continueConversation &&
+        !this._audioRecorder?.active
+      ) {
+        this._startListening();
+      }
+    };
 
     try {
       const unsub = await runAssistPipeline(
@@ -645,10 +660,9 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
             );
             this._audio.play();
             this._audio.addEventListener("ended", () => {
+              audioEnded = true;
               this._unloadAudio();
-              if (hassMessageProcesser.continueConversation) {
-                this._startListening();
-              }
+              continueConversation();
             });
             this._audio.addEventListener("pause", this._unloadAudio);
             this._audio.addEventListener("canplaythrough", () =>
@@ -689,7 +703,9 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
           } else if (event.type === "run-end") {
             this._stt_binary_handler_id = undefined;
             removeUserMessageWithoutText();
+            runEnded = true;
             unsub();
+            continueConversation();
           } else if (event.type === "error") {
             this._unloadAudio();
             this._stt_binary_handler_id = undefined;
