@@ -53,7 +53,7 @@ Built on `LitElement`. A row with a heading, a description and a control at the 
 - `variant.2` Slim: no padding and no minimum height.
 - `variant.3` Three line: a taller minimum height.
 - `variant.4` Empty: the content area is hidden.
-- `variant.5` Headings and descriptions always wrap, on purpose. `wrap-heading` has no effect.
+- `variant.5` Headings and descriptions always wrap, on purpose.
 
 **States**
 
@@ -96,6 +96,6 @@ Built on `LitElement`. A row with a heading, a description and a control at the 
 
 ## 5. Decision log
 
-| Date       | Decision                | Reason                                                                                              | By                             |
-| ---------- | ----------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------ |
-| 2026-12-08 | Wrapping is the default | Cut-off text is hard to read, especially when translated. Truncation was reverted before in #20680. | matthiasdebaat and bramkragten |
+| Date       | Decision                                                                                                                                            | Reason                                                                                              | By                             |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------ |
+| 2026-12-08 | Wrapping is the default. The unused `wrap-heading` property and the rule that never applied are removed, so truncation can't come back by accident. | Cut-off text is hard to read, especially when translated. Truncation was reverted before in #20680. | matthiasdebaat and bramkragten |
