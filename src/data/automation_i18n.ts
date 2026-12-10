@@ -1312,7 +1312,8 @@ const describeLegacyCondition = (
       );
     }
 
-    const entitiesString = formatListWithOrs(locale, entityNames);
+    // The condition passes only when every entity is in one of the zones
+    const entitiesString = formatListWithAnds(locale, entityNames);
     const zonesString = formatListWithOrs(locale, zones);
     return localize(`${conditionsTranslationBaseKey}.zone.description.full`, {
       entity: entitiesString,
