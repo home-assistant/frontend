@@ -156,6 +156,38 @@ describe("filterStates", () => {
     ]);
   });
 
+  it("matches the entities of a picked device's child devices", () => {
+    const withChild: StatesFilterContext = {
+      ...context,
+      registries: {
+        ...context.registries,
+        entities: {
+          ...context.registries.entities,
+          "sensor.temperature": mockEntity({
+            entity_id: "sensor.temperature",
+            platform: "hue",
+            device_id: "bulb_sensor",
+          }),
+        },
+        devices: {
+          ...context.registries.devices,
+          bulb_sensor: {
+            id: "bulb_sensor",
+            name: "Bulb sensor",
+            parent_device_id: "bulb",
+          } as DeviceRegistryEntry,
+        },
+      },
+    };
+
+    expect(
+      filterStates(states, { "ha-filter-devices": ["bulb"] }, withChild)
+    ).toEqual(["light.kitchen_ceiling", "sensor.temperature"]);
+    expect(
+      filterStates(states, { "ha-filter-devices": ["bulb_sensor"] }, withChild)
+    ).toEqual(["sensor.temperature"]);
+  });
+
   it("matches patterns against ids and names", () => {
     expect(
       ids({ "ha-filter-entities": { ids: [], patterns: ["light.*"] } })
