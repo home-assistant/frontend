@@ -74,7 +74,6 @@ export default class HaAutomationOption extends AutomationSortableListMixin<Opti
                 @move-down=${this.moveDown}
                 @move-up=${this.moveUp}
                 @value-changed=${this.itemChanged}
-                .hass=${this.hass}
                 .optionsInSidebar=${this.optionsInSidebar}
                 .sortSelected=${this.rowSortSelected === idx}
                 @stop-sort-selection=${this.stopSortSelection}

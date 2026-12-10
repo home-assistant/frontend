@@ -55,7 +55,7 @@ import type { EntityRegistryEntry } from "../../../../data/entity/entity_registr
 import type { Action, Option } from "../../../../data/script";
 import { migrateAutomationAction } from "../../../../data/script";
 import { showPromptDialog } from "../../../../dialogs/generic/show-dialog-box";
-import type { HomeAssistant, HomeAssistantFormatters } from "../../../../types";
+import type { HomeAssistantFormatters } from "../../../../types";
 import { isMac } from "../../../../util/is_mac";
 import "../action/ha-automation-action";
 import type HaAutomationAction from "../action/ha-automation-action";
@@ -78,8 +78,6 @@ import { renderRowErrorIcon } from "../automation-error-templates";
 
 @customElement("ha-automation-option-row")
 export default class HaAutomationOptionRow extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
@@ -509,7 +507,6 @@ export default class HaAutomationOptionRow extends LitElement {
                   this.option.conditions
                 )}
                 .disabled=${this.disabled}
-                .hass=${this.hass}
                 .narrow=${this.narrow}
                 @value-changed=${this._conditionChanged}
                 .optionsInSidebar=${this.optionsInSidebar}
@@ -532,7 +529,6 @@ export default class HaAutomationOptionRow extends LitElement {
               : []) as Action[]
         }
         .disabled=${this.disabled}
-        .hass=${this.hass}
         .narrow=${this.narrow}
         @value-changed=${this._actionChanged}
         .optionsInSidebar=${this.optionsInSidebar}

@@ -20,13 +20,10 @@ import type { HaYamlEditor } from "../../../components/ha-yaml-editor";
 import type { Field } from "../../../data/script";
 import { SELECTOR_SELECTOR_BUILDING_BLOCKS } from "../../../data/selector/selector_selector";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
 import { indentStyle } from "../automation/styles";
 
 @customElement("ha-script-field-selector-editor")
 export default class HaScriptFieldSelectorEditor extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public field!: Field;
@@ -106,7 +103,6 @@ export default class HaScriptFieldSelectorEditor extends LitElement {
               .schema=${schema}
               .data=${data}
               .error=${this._uiError}
-              .hass=${this.hass}
               .disabled=${this.disabled}
               .computeLabel=${this._computeLabelCallback}
               .computeError=${this._computeError}

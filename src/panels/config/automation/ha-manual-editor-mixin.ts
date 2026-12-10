@@ -31,11 +31,7 @@ import {
   dirtyStateContext,
   type DirtyStateContext,
 } from "../../../data/context/dirty-state";
-import type {
-  Constructor,
-  HomeAssistant,
-  ValueChangedEvent,
-} from "../../../types";
+import type { Constructor, ValueChangedEvent } from "../../../types";
 import { showToast } from "../../../util/toast";
 import {
   automationErrorsContext,
@@ -62,8 +58,6 @@ export const ManualEditorMixin = <TConfig>(
   superClass: Constructor<LitElement>
 ) => {
   class ManualEditorClass extends superClass {
-    @property({ attribute: false }) public hass!: HomeAssistant;
-
     @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
 
     @property({ type: Boolean }) public narrow = false;
@@ -256,7 +250,6 @@ export const ManualEditorMixin = <TConfig>(
               tabindex="-1"
               class=${classMap({ hidden: !this.sidebarConfig })}
               .isWide=${this.isWide}
-              .hass=${this.hass}
               .narrow=${this.narrow}
               .config=${this.sidebarConfig}
               .disabled=${this.disabled}
