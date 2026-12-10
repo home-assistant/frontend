@@ -1,6 +1,6 @@
 import type {
-  HassEntityAttributeBase,
-  HassEntityBase,
+  HassEntityStateAttributeBase,
+  HassEntityStateBase,
   HassServices,
 } from "home-assistant-js-websocket";
 import type { Describe } from "superstruct";
@@ -78,8 +78,8 @@ export const serviceActionStruct: Describe<ServiceActionWithTemplate> = assign(
   })
 );
 
-export interface ScriptEntity extends HassEntityBase {
-  attributes: HassEntityAttributeBase & {
+export interface ScriptEntity extends HassEntityStateBase {
+  attributes: HassEntityStateAttributeBase & {
     last_triggered: string;
     mode: (typeof MODES)[number];
     current?: number;
@@ -413,7 +413,7 @@ export const hasScriptFields = (
   return fields !== undefined && Object.keys(fields).length > 0;
 };
 
-export const hasRequiredScriptFieldsForServices = (
+export const hasRequiredScriptFields = (
   services: HassServices,
   entityId: string
 ): boolean => {
@@ -424,12 +424,7 @@ export const hasRequiredScriptFieldsForServices = (
   );
 };
 
-export const hasRequiredScriptFields = (
-  hass: HomeAssistant,
-  entityId: string
-): boolean => hasRequiredScriptFieldsForServices(hass.services, entityId);
-
-export const requiredScriptFieldsFilledForServices = (
+export const requiredScriptFieldsFilled = (
   services: HassServices,
   entityId: string,
   data?: Record<string, any>
@@ -448,13 +443,6 @@ export const requiredScriptFieldsFilledForServices = (
     return true;
   });
 };
-
-export const requiredScriptFieldsFilled = (
-  hass: HomeAssistant,
-  entityId: string,
-  data?: Record<string, any>
-): boolean =>
-  requiredScriptFieldsFilledForServices(hass.services, entityId, data);
 
 export const migrateAutomationAction = (
   action: Action | Action[],
@@ -557,10 +545,12 @@ export const migrateAutomationAction = (
   return action;
 };
 
-export const normalizeScriptConfig = (
-  config: ScriptConfig,
+export const normalizeScriptConfig = <
+  T extends Partial<ScriptConfig> | ScriptConfig,
+>(
+  config: T,
   report?: AutomationMigrationReport
-): ScriptConfig => {
+): T => {
   // Normalize data: ensure sequence is a list
   // Happens when people copy paste their scripts into the config
   const value = config.sequence;

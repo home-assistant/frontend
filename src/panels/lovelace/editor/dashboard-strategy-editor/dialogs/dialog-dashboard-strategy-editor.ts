@@ -3,8 +3,10 @@ import type { CSSResultGroup } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { ifDefined } from "lit/directives/if-defined";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import type { HASSDomEvent } from "../../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-button";
 import "../../../../../components/ha-dialog-footer";
 import "../../../../../components/ha-dialog";
@@ -32,6 +34,8 @@ class DialogDashboardStrategyEditor extends DirtyStateProviderMixin<LovelaceStra
   LitElement
 ) {
   @property({ attribute: false }) public hass!: HomeAssistant;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _params?: DashboardStrategyEditorDialogParams;
 
@@ -86,7 +90,7 @@ class DialogDashboardStrategyEditor extends DirtyStateProviderMixin<LovelaceStra
       ...this._params!.config,
       strategy: this._strategyConfig!,
     });
-    showSaveSuccessToast(this, this.hass);
+    showSaveSuccessToast(this, this._localize);
     this._markDirtyStateClean();
     this.closeDialog();
   }
@@ -136,7 +140,7 @@ class DialogDashboardStrategyEditor extends DirtyStateProviderMixin<LovelaceStra
 
     const config = cleanLegacyStrategyConfig(this._strategyConfig);
 
-    const title = this.hass.localize(
+    const title = this._localize(
       "ui.panel.lovelace.editor.strategy-editor.header"
     );
 
@@ -156,20 +160,20 @@ class DialogDashboardStrategyEditor extends DirtyStateProviderMixin<LovelaceStra
         >
           <ha-icon-button
             slot="trigger"
-            .label=${this.hass.localize("ui.common.menu")}
+            .label=${this._localize("ui.common.menu")}
             .path=${mdiDotsVertical}
           ></ha-icon-button>
           <ha-dropdown-item
             value="toggle-mode"
             .disabled=${!this._guiModeAvailable && !this._GUImode}
           >
-            ${this.hass!.localize(
+            ${this._localize(
               `ui.panel.lovelace.editor.edit_view.edit_${!this._GUImode ? "ui" : "yaml"}`
             )}
             <ha-svg-icon slot="icon" .path=${mdiPlaylistEdit}></ha-svg-icon>
           </ha-dropdown-item>
           <ha-dropdown-item value="take-control">
-            ${this.hass.localize(
+            ${this._localize(
               "ui.panel.lovelace.editor.strategy-editor.take_control"
             )}
             <ha-svg-icon slot="icon" .path=${mdiAccountHardHat}></ha-svg-icon>
@@ -193,21 +197,21 @@ class DialogDashboardStrategyEditor extends DirtyStateProviderMixin<LovelaceStra
             appearance="plain"
             @click=${this._delete}
           >
-            ${this.hass!.localize("ui.common.delete")}
+            ${this._localize("ui.common.delete")}
           </ha-button>
           <ha-button
             slot="secondaryAction"
             appearance="plain"
             @click=${this._cancel}
           >
-            ${this.hass!.localize("ui.common.cancel")}
+            ${this._localize("ui.common.cancel")}
           </ha-button>
           <ha-button
             slot="primaryAction"
             @click=${this._save}
             ?disabled=${!this.isDirtyState}
           >
-            ${this.hass!.localize("ui.common.save")}
+            ${this._localize("ui.common.save")}
           </ha-button>
         </ha-dialog-footer>
       </ha-dialog>

@@ -1,22 +1,31 @@
 import type { PropertyValues } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
+import { transform } from "../../../common/decorators/transform";
 import { applyThemesOnElement } from "../../../common/dom/apply_themes_on_element";
 import { listenMediaQuery } from "../../../common/dom/media_query";
+import { uiContext } from "../../../data/context";
 import type { LovelaceViewConfig } from "../../../data/lovelace/config/view";
-import type { HomeAssistant } from "../../../types";
+import type { Themes } from "../../../data/ws-themes";
+import type { HomeAssistantUI } from "../../../types";
 
 type BackgroundConfig = LovelaceViewConfig["background"];
 
 @customElement("hui-view-container")
 class HuiViewContainer extends LitElement {
-  @property({ attribute: false }) hass?: HomeAssistant;
-
   @property({ attribute: false }) background?: BackgroundConfig;
 
   @property({ attribute: false }) theme?: LovelaceViewConfig["theme"];
 
   @state() themeBackground?: string;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, Themes>({
+    transformer: ({ themes }) => themes,
+  })
+  private _themes?: Themes;
 
   private _unsubMediaQuery?: () => void;
 
@@ -45,21 +54,9 @@ class HuiViewContainer extends LitElement {
     );
   }
 
-  protected willUpdate(changedProperties: PropertyValues<this>) {
+  protected willUpdate(changedProperties: PropertyValues) {
     super.willUpdate(changedProperties);
-    if (changedProperties.has("hass") && this.hass) {
-      const oldHass = changedProperties.get("hass");
-      if (
-        !oldHass ||
-        this.hass.themes !== oldHass.themes ||
-        this.hass.selectedTheme !== oldHass.selectedTheme
-      ) {
-        this._applyTheme();
-        return;
-      }
-    }
-
-    if (changedProperties.has("theme")) {
+    if (changedProperties.has("_themes") || changedProperties.has("theme")) {
       this._applyTheme();
     }
   }
@@ -69,8 +66,8 @@ class HuiViewContainer extends LitElement {
   }
 
   private _applyTheme() {
-    if (this.hass) {
-      applyThemesOnElement(this, this.hass?.themes, this.theme);
+    if (this._themes) {
+      applyThemesOnElement(this, this._themes, this.theme);
     }
   }
 

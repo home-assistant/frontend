@@ -152,7 +152,6 @@ export class LovelacePanel extends LitElement {
       return html`
         <hui-editor
           .narrow=${this.narrow}
-          .hass=${this.hass}
           .lovelace=${this.lovelace}
           .closeEditor=${this._closeEditor}
         ></hui-editor>
@@ -315,13 +314,20 @@ export class LovelacePanel extends LitElement {
 
     // On first load, we speed up loading page by having LL promise ready
     if (preloadWindow.llConfProm) {
-      confProm = preloadWindow.llConfProm;
+      if (preloadWindow.llConfUrlPath === this.urlPath) {
+        confProm = preloadWindow.llConfProm;
+      }
       preloadWindow.llConfProm = undefined;
     }
     if (!resourcesLoaded) {
       resourcesLoaded = true;
-      (preloadWindow.llResProm || fetchResources(this.hass!.connection)).then(
-        (resources) => loadLovelaceResources(resources, this.hass!)
+      const fetchDashboardResources = () =>
+        fetchResources(this.hass!.connection);
+      const resourcesProm =
+        preloadWindow.llResProm?.catch(fetchDashboardResources) ??
+        fetchDashboardResources();
+      resourcesProm.then((resources) =>
+        loadLovelaceResources(resources, this.hass!)
       );
     }
     // Refreshing a YAML config can trigger an update event. We will ignore
@@ -333,12 +339,9 @@ export class LovelacePanel extends LitElement {
 
     const fetchDashboardConfig = () =>
       fetchConfig(this.hass!.connection, this.urlPath, forceDiskRefresh);
-    // The preload is the config of the "lovelace" dashboard. Fetch it again if
+    // The preload is the config of the dashboard in the URL. Fetch it again if
     // it failed, for example because the connection dropped before it came back.
-    confProm =
-      confProm && this.urlPath === "lovelace"
-        ? confProm.catch(fetchDashboardConfig)
-        : fetchDashboardConfig();
+    confProm = confProm?.catch(fetchDashboardConfig) ?? fetchDashboardConfig();
 
     try {
       rawConf = await confProm;
@@ -364,7 +367,7 @@ export class LovelacePanel extends LitElement {
 
       // If there is no dashboard called "lovelace", redirect to /home
       if (this.urlPath === "lovelace") {
-        const dashboards = await fetchDashboards(this.hass!);
+        const dashboards = await fetchDashboards(this.hass!.callWS);
         const dashboard = dashboards.find((d) => d.url_path === "lovelace");
         if (!dashboard) {
           this._redirectToHome();
@@ -464,7 +467,7 @@ export class LovelacePanel extends LitElement {
             mode: "storage",
           });
           this._ignoreNextUpdateEvent = true;
-          await saveConfig(this.hass!, urlPath, newConfig);
+          await saveConfig(this.hass!.callWS, urlPath, newConfig);
         } catch (err: any) {
           // eslint-disable-next-line
           console.error(err);
@@ -494,7 +497,7 @@ export class LovelacePanel extends LitElement {
             mode: "storage",
           });
           this._ignoreNextUpdateEvent = true;
-          await saveConfig(this.hass!, urlPath, defaultConfig);
+          await saveConfig(this.hass!.callWS, urlPath, defaultConfig);
         } catch (err: any) {
           // eslint-disable-next-line
           console.error(err);

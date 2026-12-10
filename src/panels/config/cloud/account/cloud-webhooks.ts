@@ -104,7 +104,7 @@ export class CloudWebhooks extends LitElement {
             <div class="card-actions">
               <ha-button
                 appearance="plain"
-                href="https://www.nabucasa.com/config/webhooks"
+                href="https://www.nabucasa.com/config/webhooks/"
                 target="_blank"
                 rel="noreferrer"
               >
@@ -233,6 +233,7 @@ export class CloudWebhooks extends LitElement {
               : html`
                   <ha-switch
                     slot="end"
+                    .accessibleLabel=${entry.name}
                     data-webhook-id=${entry.webhook_id}
                     @click=${this._enableWebhook}
                   ></ha-switch>

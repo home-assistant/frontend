@@ -86,6 +86,7 @@ export class HaCategoryPicker extends LitElement {
   public disconnectedCallback() {
     super.disconnectedCallback();
     this._unsubscribeCategories();
+    this._categories = undefined;
   }
 
   protected willUpdate(changedProperties: PropertyValues) {

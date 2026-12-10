@@ -1,7 +1,7 @@
 import type {
-  HassEntity,
-  HassEntityAttributeBase,
-  HassEntityBase,
+  HassEntityState,
+  HassEntityStateAttributeBase,
+  HassEntityStateBase,
 } from "home-assistant-js-websocket";
 import { DOMAINS_WITH_DYNAMIC_PICTURE } from "../common/const";
 import { computeDomain } from "../common/entity/compute_domain";
@@ -48,8 +48,8 @@ export const getSceneEditorInitData = () => {
   return data;
 };
 
-export interface SceneEntity extends HassEntityBase {
-  attributes: HassEntityAttributeBase & { id?: string };
+export interface SceneEntity extends HassEntityStateBase {
+  attributes: HassEntityStateAttributeBase & { id?: string };
 }
 
 export interface SceneConfig {
@@ -94,12 +94,12 @@ const normalizeSceneEntityState = (sceneState: unknown): string | undefined => {
 // without a value in the YAML editor parses as null, a dict may lack a state
 // key) yield undefined so the caller renders no badge instead of guessing.
 //
-// The result is a partial HassEntity meant for badge rendering only - it has
+// The result is a partial HassEntityState meant for badge rendering only - it has
 // no last_changed, last_updated, or context.
 export const sceneEntityStateObj = (
   entityId: string,
   sceneEntity: unknown
-): HassEntity | undefined => {
+): HassEntityState | undefined => {
   if (
     typeof sceneEntity !== "object" ||
     sceneEntity === null ||
@@ -108,7 +108,7 @@ export const sceneEntityStateObj = (
     const state = normalizeSceneEntityState(sceneEntity);
     return state === undefined
       ? undefined
-      : ({ entity_id: entityId, state, attributes: {} } as HassEntity);
+      : ({ entity_id: entityId, state, attributes: {} } as HassEntityState);
   }
   const { state: sceneState, ...attributes } = sceneEntity as Record<
     string,
@@ -127,7 +127,11 @@ export const sceneEntityStateObj = (
     delete attributes.entity_picture;
     delete attributes.entity_picture_local;
   }
-  const stateObj = { entity_id: entityId, state, attributes } as HassEntity;
+  const stateObj = {
+    entity_id: entityId,
+    state,
+    attributes,
+  } as HassEntityState;
   // A live entity never carries color attributes while off, and state-badge
   // applies rgb_color and brightness without checking activity; drop them for
   // inactive targets so a scene that turns a light off does not render an

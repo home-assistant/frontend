@@ -12,13 +12,14 @@ import {
   string,
   union,
 } from "superstruct";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-form/ha-form";
 import type { SchemaUnion } from "../../../../../components/ha-form/types";
 import type { NumericStateCondition } from "../../../../../data/automation";
 import { NON_NUMERIC_ATTRIBUTES } from "../../../../../data/entity/entity_attributes";
-import type { HomeAssistant } from "../../../../../types";
+import { AutomationFieldErrorsController } from "../../automation-field-errors";
 
 const numericStateConditionStruct = object({
   alias: optional(string()),
@@ -34,7 +35,17 @@ const numericStateConditionStruct = object({
 
 @customElement("ha-automation-condition-numeric_state")
 export default class HaNumericStateCondition extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  private readonly _fieldErrors = new AutomationFieldErrorsController(this, {
+    inlineFields: [
+      "entity_id",
+      "attribute",
+      "above",
+      "below",
+      "value_template",
+    ],
+  });
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public condition!: NumericStateCondition;
 
@@ -66,7 +77,7 @@ export default class HaNumericStateCondition extends LitElement {
   public shouldUpdate(changedProperties: PropertyValues<this>) {
     if (changedProperties.has("condition")) {
       const err = HaNumericStateCondition.checkUiSupport(
-        this.hass.localize,
+        this._localize,
         this.condition
       );
       if (err) {
@@ -214,7 +225,7 @@ export default class HaNumericStateCondition extends LitElement {
 
   public render() {
     const schema = this._schema(
-      this.hass.localize,
+      this._localize,
       this._inputAboveIsEntity,
       this._inputBelowIsEntity
     );
@@ -227,7 +238,8 @@ export default class HaNumericStateCondition extends LitElement {
 
     return html`
       <ha-form
-        .hass=${this.hass}
+        .error=${this._fieldErrors.fields}
+        .computeError=${this._fieldErrors.formError(this._computeLabelCallback)}
         .data=${data}
         .schema=${schema}
         .disabled=${this.disabled}
@@ -259,13 +271,13 @@ export default class HaNumericStateCondition extends LitElement {
   ): string => {
     switch (schema.name) {
       case "entity_id":
-        return this.hass.localize("ui.components.entity.entity-picker.entity");
+        return this._localize("ui.components.entity.entity-picker.entity");
       case "attribute":
-        return this.hass.localize(
+        return this._localize(
           "ui.components.entity.entity-attribute-picker.attribute"
         );
       default:
-        return this.hass.localize(
+        return this._localize(
           `ui.panel.config.automation.editor.triggers.type.numeric_state.${schema.name}`
         );
     }

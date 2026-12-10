@@ -24,8 +24,8 @@ export interface UpdateTagParams {
   description?: Tag["description"];
 }
 
-export const fetchTags = async (hass: HomeAssistant) =>
-  hass.callWS<Tag[]>({
+export const fetchTags = async (callWS: HomeAssistant["callWS"]) =>
+  callWS<Tag[]>({
     type: "tag/list",
   });
 

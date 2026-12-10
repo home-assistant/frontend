@@ -1,18 +1,31 @@
+import type { ContextType } from "@lit/context";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
-import type { UnsubscribeFunc } from "home-assistant-js-websocket";
+import type { Connection, UnsubscribeFunc } from "home-assistant-js-websocket";
 import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
+import { consume } from "../../common/decorators/consume";
+import { consumeLocalize } from "../../common/decorators/consume-context-entry";
+import { transform } from "../../common/decorators/transform";
 import { computeStateDomain } from "../../common/entity/compute_state_domain";
+import type { LocalizeFunc } from "../../common/translations/localize";
 import { throttle } from "../../common/util/throttle";
 import "../../components/ha-spinner";
+import {
+  apiContext,
+  configContext,
+  connectionContext,
+  formattersContext,
+  registriesContext,
+  statesContext,
+} from "../../data/context";
 import type { LogbookEntry, LogbookStreamMessage } from "../../data/logbook";
 import { subscribeLogbook } from "../../data/logbook";
 import type { TraceContexts } from "../../data/trace";
 import { loadTraceContexts } from "../../data/trace";
 import { fetchUsers } from "../../data/user";
-import type { HomeAssistant } from "../../types";
+import type { HomeAssistantConnection } from "../../types";
 import "./ha-logbook-renderer";
 import type { LogbookNameDetail } from "./logbook-entry-model";
 import { computeLogbookCauseKey, computeRowCause } from "./logbook-entry-model";
@@ -44,8 +57,6 @@ const idsChanged = (oldIds?: string[], newIds?: string[]) => {
  */
 @customElement("ha-logbook")
 export class HaLogbook extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public time!:
     | { range: [Date, Date] }
     | {
@@ -97,6 +108,31 @@ export class HaLogbook extends LitElement {
 
   @state() private _error?: string;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig?: ContextType<typeof configContext>;
+
+  @state()
+  @consume({ context: connectionContext, subscribe: true })
+  @transform<HomeAssistantConnection, Connection>({
+    transformer: (value) => value?.connection,
+  })
+  private _connection!: Connection;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states?: ContextType<typeof statesContext>;
+
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries?: ContextType<typeof registriesContext>;
+
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: ContextType<typeof formattersContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
   private _unsubLogbook?: Promise<UnsubscribeFunc>;
 
   private _liveUpdatesEnabled = true;
@@ -110,20 +146,23 @@ export class HaLogbook extends LitElement {
 
   private _logbookSubscriptionId = 0;
 
-  private _readyListenerAttached = false;
+  private _readyConnection?: Connection;
 
   public getEntries(): LogbookEntry[] {
     return this._shownEntries() ?? [];
   }
 
   protected render() {
-    if (!isComponentLoaded(this.hass.config, "logbook")) {
+    if (
+      !this._hassConfig?.config ||
+      !isComponentLoaded(this._hassConfig.config, "logbook")
+    ) {
       return nothing;
     }
 
     if (this._error) {
       return html`<div class="no-entries">
-        ${`${this.hass.localize("ui.components.logbook.retrieval_error")}: ${
+        ${`${this._localize("ui.components.logbook.retrieval_error")}: ${
           this._error
         }`}
       </div>`;
@@ -142,14 +181,13 @@ export class HaLogbook extends LitElement {
     if (entries.length === 0) {
       return html`<slot name="empty">
         <div class="no-entries">
-          ${this.hass.localize("ui.components.logbook.entries_not_found")}
+          ${this._localize("ui.components.logbook.entries_not_found")}
         </div>
       </slot>`;
     }
 
     return html`
       <ha-logbook-renderer
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .virtualize=${this.virtualize}
         .noIcon=${this.noIcon}
@@ -171,7 +209,10 @@ export class HaLogbook extends LitElement {
       this.causeFilter,
       this._userIdToName,
       this._systemUserIds,
-      this._personUserIds
+      this._personUserIds,
+      this._states,
+      this._registries,
+      this._localize
     );
   }
 
@@ -186,9 +227,12 @@ export class HaLogbook extends LitElement {
       causeFilter: string[] | undefined,
       userIdToName: Record<string, string>,
       systemUserIds: Set<string>,
-      personUserIds: Set<string>
+      personUserIds: Set<string>,
+      states: ContextType<typeof statesContext> | undefined,
+      registries: ContextType<typeof registriesContext> | undefined,
+      localize: LocalizeFunc
     ): LogbookEntry[] | undefined => {
-      if (!entries || !causeFilter?.length) {
+      if (!entries || !causeFilter?.length || !states || !registries) {
         return entries;
       }
       const causes = new Set(causeFilter);
@@ -196,7 +240,14 @@ export class HaLogbook extends LitElement {
         causes.has(
           computeLogbookCauseKey(
             entry,
-            computeRowCause(this.hass, entry, userIdToName, systemUserIds),
+            computeRowCause(
+              states,
+              registries,
+              localize,
+              entry,
+              userIdToName,
+              systemUserIds
+            ),
             personUserIds
           )
         )
@@ -223,16 +274,14 @@ export class HaLogbook extends LitElement {
     }
   }
 
-  protected shouldUpdate(changedProps: PropertyValues<this>): boolean {
-    if (changedProps.size !== 1 || !changedProps.has("hass")) {
-      return true;
-    }
-    // We only respond to hass changes if the translations changed
-    const oldHass = changedProps.get("hass") as HomeAssistant | undefined;
-    return !oldHass || oldHass.localize !== this.hass.localize;
-  }
-
   protected willUpdate(changedProps: PropertyValues): void {
+    if (changedProps.has("_connection")) {
+      this._attachReadyListener();
+      if (changedProps.get("_connection")) {
+        this._handleConnectionReady();
+      }
+    }
+
     let changed = changedProps.has("time");
 
     for (const key of ["entityIds", "deviceIds", "stateFilter"]) {
@@ -331,22 +380,20 @@ export class HaLogbook extends LitElement {
   }
 
   private _attachReadyListener(): void {
-    if (this._readyListenerAttached || !this.hass) {
+    if (this._readyConnection === this._connection) {
       return;
     }
-    this.hass.connection.addEventListener("ready", this._handleConnectionReady);
-    this._readyListenerAttached = true;
+    this._detachReadyListener();
+    this._connection?.addEventListener("ready", this._handleConnectionReady);
+    this._readyConnection = this._connection;
   }
 
   private _detachReadyListener(): void {
-    if (!this._readyListenerAttached) {
-      return;
-    }
-    this.hass?.connection.removeEventListener(
+    this._readyConnection?.removeEventListener(
       "ready",
       this._handleConnectionReady
     );
-    this._readyListenerAttached = false;
+    this._readyConnection = undefined;
   }
 
   private _handleConnectionReady = () => {
@@ -396,14 +443,11 @@ export class HaLogbook extends LitElement {
       return;
     }
 
-    // connectedCallback may have run before hass was set; attach now.
-    this._attachReadyListener();
-
     try {
       this._logbookSubscriptionId++;
 
       this._unsubLogbook = subscribeLogbook(
-        this.hass,
+        this._connection,
         (streamMessage, subscriptionId) => {
           if (subscriptionId !== this._logbookSubscriptionId) {
             // Ignore messages from previous subscriptions
@@ -441,7 +485,7 @@ export class HaLogbook extends LitElement {
     }
 
     this._updateUsers();
-    if (this.hass.user?.is_admin) {
+    if (this._hassConfig?.user?.is_admin) {
       this._updateTraceContexts();
     }
 
@@ -524,7 +568,7 @@ export class HaLogbook extends LitElement {
   };
 
   private _updateTraceContexts = throttle(async () => {
-    this._traceContexts = await loadTraceContexts(this.hass);
+    this._traceContexts = await loadTraceContexts(this._api.callWS);
   }, 60000);
 
   private _updateUsers = throttle(async () => {
@@ -533,16 +577,17 @@ export class HaLogbook extends LitElement {
     const personUserIds = new Set<string>();
 
     // Start loading users
-    const userProm = this.hass.user?.is_admin && fetchUsers(this.hass.callWS);
+    const userProm =
+      this._hassConfig?.user?.is_admin && fetchUsers(this._api.callWS);
 
     // Process persons
-    for (const entity of Object.values(this.hass.states)) {
+    for (const entity of Object.values(this._states ?? {})) {
       if (
         entity.attributes.user_id &&
         computeStateDomain(entity) === "person"
       ) {
         userIdToName[entity.attributes.user_id] =
-          this.hass.formatEntityName(entity);
+          this._formatters.formatEntityName(entity);
         personUserIds.add(entity.attributes.user_id);
       }
     }

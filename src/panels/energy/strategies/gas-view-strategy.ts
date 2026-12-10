@@ -102,6 +102,32 @@ export class GasViewStrategy extends ReactiveElement {
       });
     }
 
+    if (isEnergyCardVisible("gas", "gas-devices-detail-graph", prefs, hidden)) {
+      section.cards!.push({
+        title: hass.localize(
+          "ui.panel.energy.cards.energy_devices_detail_graph_title"
+        ),
+        type: "gas-devices-detail-graph",
+        collection_key: collectionKey,
+        grid_options: {
+          columns: 36,
+        },
+      });
+    }
+
+    if (isEnergyCardVisible("gas", "gas-devices-graph", prefs, hidden)) {
+      section.cards!.push({
+        title: hass.localize(
+          "ui.panel.energy.cards.energy_devices_graph_title"
+        ),
+        type: "gas-devices-graph",
+        collection_key: collectionKey,
+        grid_options: {
+          columns: 12,
+        },
+      });
+    }
+
     if (isEnergyCardVisible("gas", "gas-sankey", prefs, hidden)) {
       const showFloorsAndAreas = shouldShowFloorsAndAreas(
         prefs.device_consumption_gas,

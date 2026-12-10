@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket/dist/types";
+import type { HassEntityState } from "home-assistant-js-websocket/dist/types";
 import type { CSSResultGroup } from "lit";
 import { css } from "lit";
 import { customElement } from "lit/decorators";
@@ -27,7 +27,7 @@ class HuiSensorCard extends HuiEntityCard {
     entitiesFallback: string[]
   ): SensorCardConfig {
     const maxEntities = 1;
-    const entityFilter = (stateObj: HassEntity): boolean =>
+    const entityFilter = (stateObj: HassEntityState): boolean =>
       !isNaN(Number(stateObj.state)) &&
       !!stateObj.attributes.unit_of_measurement;
 
@@ -74,7 +74,7 @@ class HuiSensorCard extends HuiEntityCard {
   }
 
   protected override _getStateColor(
-    _stateObj: HassEntity,
+    _stateObj: HassEntityState,
     config: EntityCardConfig
   ) {
     return config.color ? true : (config.state_color ?? false);

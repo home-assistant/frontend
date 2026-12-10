@@ -1,6 +1,6 @@
 import type { PropertyValues } from "lit";
 import { css, html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import {
   array,
@@ -13,15 +13,16 @@ import {
   string,
   union,
 } from "superstruct";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { ensureArray } from "../../../../../common/array/ensure-array";
 import { createDurationData } from "../../../../../common/datetime/create_duration_data";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import "../../../../../components/ha-form/ha-form";
+import { AutomationFieldErrorsController } from "../../automation-field-errors";
 import type { SchemaUnion } from "../../../../../components/ha-form/types";
 import type { StateCondition } from "../../../../../data/automation";
 import { STATE_CONDITION_HIDDEN_ATTRIBUTES } from "../../../../../data/entity/entity_attributes";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
-import type { HomeAssistant } from "../../../../../types";
 import { forDictStruct } from "../../structs";
 import type { ConditionElement } from "../ha-automation-condition-row";
 
@@ -71,7 +72,11 @@ const SCHEMA = memoizeOne(
 
 @customElement("ha-automation-condition-state")
 export class HaStateCondition extends LitElement implements ConditionElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  private readonly _fieldErrors = new AutomationFieldErrorsController(this, {
+    inlineFields: ["entity_id", "attribute", "state", "for"],
+  });
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public condition!: StateCondition;
 
@@ -96,7 +101,7 @@ export class HaStateCondition extends LitElement implements ConditionElement {
   public shouldUpdate(changedProperties: PropertyValues<this>) {
     if (changedProperties.has("condition")) {
       const err = HaStateCondition.checkUiSupport(
-        this.hass.localize,
+        this._localize,
         this.condition
       );
       if (err) {
@@ -118,7 +123,8 @@ export class HaStateCondition extends LitElement implements ConditionElement {
 
     return html`
       <ha-form
-        .hass=${this.hass}
+        .error=${this._fieldErrors.fields}
+        .computeError=${this._fieldErrors.formError(this._computeLabelCallback)}
         .data=${data}
         .schema=${SCHEMA(hasAttribute)}
         .disabled=${this.disabled}
@@ -158,17 +164,17 @@ export class HaStateCondition extends LitElement implements ConditionElement {
   ): string => {
     switch (schema.name) {
       case "entity_id":
-        return this.hass.localize("ui.components.entity.entity-picker.entity");
+        return this._localize("ui.components.entity.entity-picker.entity");
       case "attribute":
-        return this.hass.localize(
+        return this._localize(
           "ui.components.entity.entity-attribute-picker.attribute"
         );
       case "for":
-        return this.hass.localize(
+        return this._localize(
           `ui.panel.config.automation.editor.triggers.type.state.for`
         );
       default:
-        return this.hass.localize(
+        return this._localize(
           `ui.panel.config.automation.editor.conditions.type.state.${schema.name}`
         );
     }
@@ -178,7 +184,7 @@ export class HaStateCondition extends LitElement implements ConditionElement {
     schema: SchemaUnion<ReturnType<typeof SCHEMA>>
   ): string | undefined => {
     if (schema.name === "for" && this.condition.attribute) {
-      return this.hass.localize(
+      return this._localize(
         "ui.panel.config.automation.editor.conditions.type.state.for_unavailable_with_attribute"
       );
     }

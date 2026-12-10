@@ -30,6 +30,7 @@ import {
   type BlueprintTriggersStatus,
 } from "./automation-trigger-id";
 import { preserveAutomationRowKeys } from "../ha-automation-sortable-list-mixin";
+import { isConfigObject } from "../ui-support";
 
 interface AutomationTriggerControllerOptions {
   /** Read the editor's current configuration, including after an awaited dialog. */
@@ -149,20 +150,18 @@ export class AutomationTriggerController implements ReactiveController {
   private _isTriggerConditionSidebarActive(
     sidebarConfig: SidebarConfig | undefined
   ): boolean {
-    if (!sidebarConfig || !("config" in sidebarConfig)) {
-      return false;
+    if (sidebarConfig?.type === "condition") {
+      return sidebarConfig.config.condition === "trigger";
     }
-    const config = sidebarConfig.config as
-      { condition?: unknown } | { action?: { condition?: unknown } };
-    if ("condition" in config && config.condition === "trigger") {
-      return true;
+    if (sidebarConfig?.type === "action") {
+      const action = sidebarConfig.config.action;
+      return (
+        isConfigObject(action) &&
+        "condition" in action &&
+        action.condition === "trigger"
+      );
     }
-    return !!(
-      "action" in config &&
-      config.action &&
-      "condition" in config.action &&
-      config.action.condition === "trigger"
-    );
+    return false;
   }
 
   /**

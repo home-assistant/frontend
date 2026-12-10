@@ -1,4 +1,4 @@
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import type { HaFormSchema } from "../../components/ha-form/types";
 import type { CallWS, HomeAssistant } from "../../types";
@@ -161,11 +161,11 @@ export const deviceAutomationsEqual = (
 // device picker can offer to fix the reference; a genuinely unknown device
 // cannot be edited visually. Returns "loading" while the split map is unknown.
 export const deviceAutomationEditorMode = (
-  hass: HomeAssistant,
+  devices: HomeAssistant["devices"],
   deviceId: string | undefined,
   compositeSplits: DeviceCompositeSplits | undefined
 ): "editable" | "loading" | "unknown-device" => {
-  if (!deviceId || deviceId in hass.devices) {
+  if (!deviceId || deviceId in devices) {
     return "editable";
   }
   if (compositeSplits === undefined) {
@@ -174,7 +174,7 @@ export const deviceAutomationEditorMode = (
   // Only editable if at least one of the split (replacement) devices still
   // exists; otherwise the reference is stale and cannot be fixed here.
   const split = compositeSplits[deviceId];
-  return split?.split_ids.some((id) => id in hass.devices)
+  return split?.split_ids.some((id) => id in devices)
     ? "editable"
     : "unknown-device";
 };
@@ -220,7 +220,7 @@ export const findEquivalentDeviceAutomation = <T extends DeviceAutomation>(
 // the given automation. Nothing in the registry says which of them took it over,
 // so each candidate has to be asked.
 export const fetchReplacementDevices = async <T extends DeviceAutomation>(
-  hass: HomeAssistant,
+  hass: Pick<HomeAssistant, "devices" | "callWS">,
   entityRegistry: EntityRegistryEntry[],
   automation: DeviceAutomation,
   compositeSplits: DeviceCompositeSplits,
@@ -271,7 +271,7 @@ const compareEntityIdWithEntityRegId = (
 
 const getEntityName = (
   localize: LocalizeFunc,
-  states: HassEntities,
+  states: HassEntityStates,
   formatEntityName: HomeAssistant["formatEntityName"],
   entityRegistry: EntityRegistryEntry[],
   entityId: string | undefined
@@ -299,7 +299,7 @@ const getEntityName = (
 
 export const localizeDeviceAutomationAction = (
   localize: LocalizeFunc,
-  states: HassEntities,
+  states: HassEntityStates,
   formatEntityName: HomeAssistant["formatEntityName"],
   entityRegistry: EntityRegistryEntry[],
   action: DeviceAction
@@ -324,7 +324,7 @@ export const localizeDeviceAutomationAction = (
 
 export const localizeDeviceAutomationCondition = (
   localize: LocalizeFunc,
-  states: HassEntities,
+  states: HassEntityStates,
   formatEntityName: HomeAssistant["formatEntityName"],
   entityRegistry: EntityRegistryEntry[],
   condition: DeviceCondition
@@ -352,7 +352,7 @@ export const localizeDeviceAutomationCondition = (
 
 export const localizeDeviceAutomationTrigger = (
   localize: LocalizeFunc,
-  states: HassEntities,
+  states: HassEntityStates,
   formatEntityName: HomeAssistant["formatEntityName"],
   entityRegistry: EntityRegistryEntry[],
   trigger: DeviceTrigger

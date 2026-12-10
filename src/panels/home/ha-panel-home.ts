@@ -435,7 +435,7 @@ class PanelHome extends SubscribeMixin(LitElement) {
       strategy: {
         type: "home",
         alert_entities: this._securityConfig.alert_entities,
-        maintenance_hidden_entities: this._maintenanceConfig.hidden_entities,
+        maintenance_hidden_entities: this._maintenanceConfig.hidden,
         favorite_entities: this._config?.favorite_entities,
         home_panel: true,
         hide_welcome_message: this._config?.hide_welcome_message,

@@ -255,7 +255,6 @@ export class DialogLovelaceDashboardDetail extends DirtyStateProviderMixin<Dashb
             : nothing
         }
         <hui-view-background-editor
-          .hass=${this.hass}
           .config=${this._backgroundConfig}
           @background-config-changed=${this._backgroundConfigChanged}
         ></hui-view-background-editor>

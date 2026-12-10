@@ -1,15 +1,19 @@
+import type { ContextType } from "@lit/context";
 import { mdiApplicationVariableOutline } from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { computeDomain } from "../../../../common/entity/compute_domain";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-expansion-panel";
 import "../../../../components/ha-form/ha-form";
-import type { SchemaUnion } from "../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import "../../../../components/ha-service-control";
 import "../../../../components/ha-svg-icon";
+import { servicesContext } from "../../../../data/context";
 import { hasScriptFields } from "../../../../data/script";
 import type { HomeAssistant } from "../../../../types";
 import type {
@@ -17,6 +21,7 @@ import type {
   LovelaceCardFeatureContext,
 } from "../../card-features/types";
 import type { LovelaceCardFeatureEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 
 @customElement("hui-button-card-feature-editor")
 export class HuiButtonCardFeatureEditor
@@ -29,19 +34,35 @@ export class HuiButtonCardFeatureEditor
 
   @state() private _config?: ButtonCardFeatureConfig;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: servicesContext, subscribe: true })
+  private _services!: ContextType<typeof servicesContext>;
+
   public setConfig(config: ButtonCardFeatureConfig): void {
     this._config = config;
   }
 
-  private _schema = memoizeOne((localize: LocalizeFunc) => [
-    {
-      name: "action_name",
-      default: localize("ui.card.button.press"),
-      selector: {
-        text: {},
-      },
-    },
-  ]);
+  private _schema = memoizeOne(
+    (localize: LocalizeFunc) =>
+      [
+        {
+          name: "action_name",
+          default: localize("ui.card.button.press"),
+          selector: {
+            text: {},
+          },
+        },
+      ] as const satisfies readonly HaFormSchema[]
+  );
+
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(
+      localize,
+      "ui.panel.lovelace.editor.features.types.button"
+    )
+  );
 
   protected render() {
     if (!this.hass || !this._config) {
@@ -60,7 +81,7 @@ export class HuiButtonCardFeatureEditor
 
       if (
         domain === "script" &&
-        hasScriptFields(this.hass.services, this.context.entity_id)
+        hasScriptFields(this._services, this.context.entity_id)
       ) {
         scriptData = {
           action: this.context.entity_id,
@@ -69,12 +90,15 @@ export class HuiButtonCardFeatureEditor
       }
     }
 
+    const translations = this._translations(this._localize);
+
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${this._config}
-        .schema=${this._schema(this.hass.localize)}
-        .computeLabel=${this._computeLabel}
+        .schema=${this._schema(this._localize)}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
       ${
@@ -82,10 +106,10 @@ export class HuiButtonCardFeatureEditor
           ? html`<ha-expansion-panel
               outlined
               expanded
-              .header=${this.hass.localize(
+              .header=${this._localize(
                 "ui.components.service-control.script_variables"
               )}
-              .secondary=${this.hass.localize("ui.common.optional")}
+              .secondary=${this._localize("ui.common.optional")}
               no-collapse
             >
               <ha-svg-icon
@@ -95,7 +119,6 @@ export class HuiButtonCardFeatureEditor
               <ha-service-control
                 hide-picker
                 hide-description
-                .hass=${this.hass}
                 .value=${scriptData}
                 .narrow=${false}
                 @value-changed=${this._scriptFieldVariablesChanged}
@@ -105,19 +128,6 @@ export class HuiButtonCardFeatureEditor
       }
     `;
   }
-
-  private _computeLabel = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    switch (schema.name) {
-      case "action_name":
-        return this.hass!.localize("ui.common.name");
-      default:
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.generic.${schema.name}`
-        );
-    }
-  };
 
   private _scriptFieldVariablesChanged(ev: CustomEvent): void {
     fireEvent(this, "config-changed", {

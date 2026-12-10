@@ -1,4 +1,7 @@
-import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
+import type {
+  HassEntityStates,
+  HassEntityState,
+} from "home-assistant-js-websocket";
 import { ASSIST_ENTITIES, SENSOR_ENTITIES } from "../../../common/const";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import { computeStateDomain } from "../../../common/entity/compute_state_domain";
@@ -49,16 +52,16 @@ const HIDE_DOMAIN = new Set([
 const HIDE_PLATFORM = new Set(["backup", "mobile_app"]);
 
 interface SplittedByAreaDevice {
-  areasWithEntities: Record<string, HassEntity[]>;
-  devicesWithEntities: Record<string, HassEntity[]>;
-  otherEntities: HassEntities;
+  areasWithEntities: Record<string, HassEntityState[]>;
+  devicesWithEntities: Record<string, HassEntityState[]>;
+  otherEntities: HassEntityStates;
 }
 
 const splitByAreaDevice = (
   areaEntries: HomeAssistant["areas"],
   deviceEntries: HomeAssistant["devices"],
   entityEntries: HomeAssistant["entities"],
-  entities: HassEntities
+  entities: HassEntityStates
 ): SplittedByAreaDevice => {
   const allEntities = { ...entities };
   const areasWithEntities: SplittedByAreaDevice["areasWithEntities"] = {};
@@ -125,14 +128,14 @@ interface ComputeCardsOptions {
 }
 
 export const computeCards = (
-  hass: HomeAssistant,
+  states: HassEntityStates,
+  formatEntityName: HomeAssistant["formatEntityName"],
   entityIds: string[],
   entityCardOptions: Partial<EntitiesCardConfig>,
   options: ComputeCardsOptions = {}
 ): LovelaceCardConfig[] => {
   const { renderFooterEntities = true, entityName } = options;
   const cards: LovelaceCardConfig[] = [];
-  const states = hass.states;
   // For entity card
   const entitiesConf: (string | EntityConfig)[] = [];
 
@@ -240,17 +243,17 @@ export const computeCards = (
     return stringCompare(
       typeof a === "string"
         ? states[a]
-          ? hass.formatEntityName(states[a])
+          ? formatEntityName(states[a])
           : ""
         : states[a.entity]
-          ? hass.formatEntityName(states[a.entity], a.name)
+          ? formatEntityName(states[a.entity], a.name)
           : "",
       typeof b === "string"
         ? states[b]
-          ? hass.formatEntityName(states[b])
+          ? formatEntityName(states[b])
           : ""
         : states[b.entity]
-          ? hass.formatEntityName(states[b.entity], b.name)
+          ? formatEntityName(states[b.entity], b.name)
           : ""
     );
   });
@@ -258,10 +261,16 @@ export const computeCards = (
   // If we ended up with footer entities but no normal entities,
   // render the footer entities as normal entities.
   if (entitiesConf.length === 0 && footerEntities.length > 0) {
-    return computeCards(hass, entityIds, entityCardOptions, {
-      ...options,
-      renderFooterEntities: false,
-    });
+    return computeCards(
+      states,
+      formatEntityName,
+      entityIds,
+      entityCardOptions,
+      {
+        ...options,
+        renderFooterEntities: false,
+      }
+    );
   }
 
   if (entitiesConf.length > 0 || footerEntities.length > 0) {
@@ -294,9 +303,9 @@ export const computeCards = (
 };
 
 const computeDefaultViewStates = (
-  entities: HassEntities,
+  entities: HassEntityStates,
   entityEntries: HomeAssistant["entities"]
-): HassEntities => {
+): HassEntityStates => {
   const states = {};
   const hiddenEntities = new Set(
     Object.values(entityEntries)
@@ -327,7 +336,7 @@ export const generateViewConfig = (
   title: string | undefined,
   icon: string | undefined,
   show_icon_and_title: boolean | undefined,
-  entities: HassEntities
+  entities: HassEntityStates
 ): LovelaceViewConfig => {
   const ungroupedEntitites: Record<string, string[]> = {};
   const { localize } = hass;
@@ -431,7 +440,8 @@ export const generateViewConfig = (
     .forEach((domain) => {
       cards.push(
         ...computeCards(
-          hass,
+          hass.states,
+          hass.formatEntityName,
           ungroupedEntitites[domain].sort((a, b) =>
             stringCompare(
               hass.formatEntityName(entities[a]),
@@ -515,10 +525,15 @@ export const generateDefaultViewConfig = (
 
   for (const groupEntity of splittedByGroups.groups) {
     groupCards.push(
-      ...computeCards(hass, groupEntity.attributes.entity_id, {
-        title: hass.formatEntityName(groupEntity),
-        show_header_toggle: groupEntity.attributes.control !== "hidden",
-      })
+      ...computeCards(
+        hass.states,
+        hass.formatEntityName,
+        groupEntity.attributes.entity_id,
+        {
+          title: hass.formatEntityName(groupEntity),
+          show_header_toggle: groupEntity.attributes.control !== "hidden",
+        }
+      )
     );
   }
 
@@ -550,7 +565,8 @@ export const generateDefaultViewConfig = (
 
     areaCards.push(
       ...computeCards(
-        hass,
+        hass.states,
+        hass.formatEntityName,
         areaEntities.map((entity) => entity.entity_id),
         {
           title: area.name,
@@ -576,7 +592,8 @@ export const generateDefaultViewConfig = (
     const device = deviceEntries[deviceId];
     deviceCards.push(
       ...computeCards(
-        hass,
+        hass.states,
+        hass.formatEntityName,
         deviceEntities.map((entity) => entity.entity_id),
         {
           title:

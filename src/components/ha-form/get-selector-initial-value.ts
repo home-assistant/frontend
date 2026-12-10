@@ -116,8 +116,11 @@ const SELECTOR_INITIAL_VALUES = {
     return selector.color_temp?.min ?? selector.color_temp?.min_mireds ?? 153;
   },
   ui_action: undefined,
+  ui_card_features: undefined,
   ui_clock_date_format: undefined,
+  ui_clock_time_format: undefined,
   ui_color: undefined,
+  ui_condition: () => [],
   ui_state_content: undefined,
   ui_time_format: undefined,
   unit_of_measurement: undefined,

@@ -25,6 +25,7 @@ import type {
   LovelaceSectionStrategy,
   LovelaceStrategy,
   LovelaceStrategyDependency,
+  LovelaceStrategyGenerateOptions,
   LovelaceViewStrategy,
 } from "./types";
 
@@ -56,6 +57,7 @@ const STRATEGIES: Record<LovelaceStrategyConfigType, Record<string, any>> = {
     energy: () => import("../../energy/strategies/energy-view-strategy"),
     water: () => import("../../energy/strategies/water-view-strategy"),
     gas: () => import("../../energy/strategies/gas-view-strategy"),
+    heat: () => import("../../energy/strategies/heat-view-strategy"),
     power: () => import("../../energy/strategies/power-view-strategy"),
     map: () => import("./map/map-view-strategy"),
     iframe: () => import("./iframe/iframe-view-strategy"),
@@ -157,7 +159,8 @@ const generateStrategy = async <T extends LovelaceStrategyConfigType>(
   configType: T,
   renderError: (err: string | Error) => StrategyConfig<T>,
   strategyConfig: LovelaceStrategyConfig,
-  hass: HomeAssistant
+  hass: HomeAssistant,
+  options?: LovelaceStrategyGenerateOptions
 ): Promise<StrategyConfig<T>> => {
   const strategyType = strategyConfig.type;
   if (!strategyType) {
@@ -187,7 +190,7 @@ const generateStrategy = async <T extends LovelaceStrategyConfigType>(
 
     const config = cleanLegacyStrategyConfig(strategyConfig);
 
-    return await strategy.generate(config, hass);
+    return await strategy.generate(config, hass, options);
   } catch (err: any) {
     if (err.message !== "timeout") {
       // eslint-disable-next-line
@@ -229,7 +232,8 @@ export const generateLovelaceDashboardStrategy = async (
 
 export const generateLovelaceViewStrategy = async (
   config: LovelaceStrategyViewConfig,
-  hass: HomeAssistant
+  hass: HomeAssistant,
+  options?: LovelaceStrategyGenerateOptions
 ): Promise<LovelaceViewConfig> => {
   const { strategy, ...base } = config;
   const generated = await generateStrategy(
@@ -243,7 +247,8 @@ export const generateLovelaceViewStrategy = async (
       ],
     }),
     strategy,
-    hass
+    hass,
+    options
   );
   return {
     ...base,

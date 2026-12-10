@@ -1,16 +1,21 @@
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
-import type { SchemaUnion } from "../../../../components/ha-form/types";
-import type { HomeAssistant } from "../../../../types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import type {
   LovelaceCardFeatureContext,
   UpdateActionsCardFeatureConfig,
 } from "../../card-features/types";
 import type { LovelaceCardFeatureEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import { supportsFeature } from "../../../../common/entity/supports-feature";
 import { UpdateEntityFeature } from "../../../../data/update";
 import { DEFAULT_UPDATE_BACKUP_OPTION } from "../../card-features/hui-update-actions-card-feature";
@@ -20,9 +25,15 @@ export class HuiUpdateActionsCardFeatureEditor
   extends LitElement
   implements LovelaceCardFeatureEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property({ attribute: false }) public context?: LovelaceCardFeatureContext;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
+  private _stateObj?: HassEntityState;
+
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
 
   @state() private _config?: UpdateActionsCardFeatureConfig;
 
@@ -31,7 +42,7 @@ export class HuiUpdateActionsCardFeatureEditor
   }
 
   private _schema = memoizeOne(
-    (localize: LocalizeFunc, supportsBackup: boolean) =>
+    (supportsBackup: boolean) =>
       [
         {
           name: "backup",
@@ -40,26 +51,28 @@ export class HuiUpdateActionsCardFeatureEditor
             select: {
               default: "no",
               mode: "dropdown",
-              options: ["ask", "yes", "no"].map((option) => ({
-                value: option,
-                label: localize(
-                  `ui.panel.lovelace.editor.features.types.update-actions.backup_options.${option}`
-                ),
-              })),
+              translation_key: "backup",
+              options: ["ask", "yes", "no"],
             },
           },
         },
       ] as const
   );
 
-  private get _stateObj() {
-    return this.context?.entity_id
-      ? this.hass!.states[this.context?.entity_id]
-      : undefined;
-  }
+  private _translations = memoizeOne((localize: LocalizeFunc) => {
+    const translations = editorTranslations(
+      localize,
+      "ui.panel.lovelace.editor.features.types.update-actions"
+    );
+    return {
+      ...translations,
+      computeHelper: (schema: HaFormSchema) =>
+        schema.disabled ? translations.computeHelper(schema) : undefined,
+    };
+  });
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
@@ -67,7 +80,9 @@ export class HuiUpdateActionsCardFeatureEditor
       this._stateObj != null &&
       supportsFeature(this._stateObj, UpdateEntityFeature.BACKUP);
 
-    const schema = this._schema(this.hass.localize, supportsBackup);
+    const schema = this._schema(supportsBackup);
+
+    const translations = this._translations(this._localize);
 
     const data = { ...this._config };
 
@@ -77,11 +92,11 @@ export class HuiUpdateActionsCardFeatureEditor
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
         .schema=${schema}
-        .computeLabel=${this._computeLabelCallback}
-        .computeHelper=${this._computeHelperCallback}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -90,38 +105,6 @@ export class HuiUpdateActionsCardFeatureEditor
   private _valueChanged(ev: CustomEvent): void {
     fireEvent(this, "config-changed", { config: ev.detail.value });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    switch (schema.name) {
-      case "backup":
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.features.types.update-actions.${schema.name}`
-        );
-      default:
-        return "";
-    }
-  };
-
-  private _computeHelperCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    const supportsBackup =
-      this._stateObj != null &&
-      supportsFeature(this._stateObj, UpdateEntityFeature.BACKUP);
-
-    switch (schema.name) {
-      case "backup":
-        if (!supportsBackup) {
-          return this.hass!.localize(
-            "ui.panel.lovelace.editor.features.types.update-actions.backup_not_supported"
-          );
-        }
-        return undefined;
-    }
-    return undefined;
-  };
 }
 
 declare global {

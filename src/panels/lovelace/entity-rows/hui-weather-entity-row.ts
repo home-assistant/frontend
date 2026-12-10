@@ -1,9 +1,23 @@
+import type { Connection, HassConfig } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { ifDefined } from "lit/directives/if-defined";
+import { consume } from "../../../common/decorators/consume";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
+import { fireEvent } from "../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-state-icon";
+import {
+  configContext,
+  connectionContext,
+  formattersContext,
+} from "../../../data/context";
 import { UNAVAILABLE, UNKNOWN } from "../../../data/entity/entity";
 import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
 import type { ForecastEvent, WeatherEntity } from "../../../data/weather";
@@ -15,21 +29,45 @@ import {
   subscribeForecast,
   weatherSVGStyles,
 } from "../../../data/weather";
-import type { HomeAssistant } from "../../../types";
+import type {
+  HomeAssistantConfig,
+  HomeAssistantConnection,
+  HomeAssistantFormatters,
+} from "../../../types";
 import type { EntitiesCardEntityConfig } from "../cards/types";
 import { actionHandler } from "../common/directives/action-handler-directive";
-import { handleAction } from "../common/handle-action";
 import { hasAction, hasAnyAction } from "../common/has-action";
-import { hasConfigOrEntityChanged } from "../common/has-changed";
 import { createEntityNotFoundWarning } from "../components/hui-warning";
 import type { LovelaceRow } from "./types";
 import "../../../state-display/state-display";
 
 @customElement("hui-weather-entity-row")
 class HuiWeatherEntityRow extends LitElement implements LovelaceRow {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @state() private _config?: EntitiesCardEntityConfig;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["_config", "entity"] })
+  private _stateObj?: WeatherEntity;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: HomeAssistantFormatters;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig>({
+    transformer: ({ config }) => config,
+  })
+  private _hassConfig!: HassConfig;
+
+  @state()
+  @consume({ context: connectionContext, subscribe: true })
+  @transform<HomeAssistantConnection, Connection>({
+    transformer: ({ connection }) => connection,
+  })
+  private _connection?: Connection;
 
   @state() private _forecastEvent?: ForecastEvent;
 
@@ -44,14 +82,14 @@ class HuiWeatherEntityRow extends LitElement implements LovelaceRow {
 
   private async _subscribeForecastEvents() {
     this._unsubscribeForecastEvents();
-    if (!this.hass || !this._config || !this.isConnected) {
+    if (!this._connection || !this._stateObj || !this.isConnected) {
       return;
     }
-    const stateObj = this.hass!.states[this._config!.entity];
+    const stateObj = this._stateObj;
     const forecastType = getDefaultForecastType(stateObj);
     if (forecastType) {
       this._subscribed = subscribeForecast(
-        this.hass!.connection,
+        this._connection,
         stateObj.entity_id,
         forecastType,
         (event) => {
@@ -81,32 +119,28 @@ class HuiWeatherEntityRow extends LitElement implements LovelaceRow {
     this._config = config;
   }
 
-  protected shouldUpdate(changedProps: PropertyValues<this>): boolean {
-    return (
-      hasConfigOrEntityChanged(this, changedProps) ||
-      changedProps.size > 1 ||
-      !changedProps.has("hass")
-    );
-  }
-
   protected updated(changedProps: PropertyValues): void {
     super.updated(changedProps);
-    if (changedProps.has("_config") || !this._subscribed) {
+    if (
+      changedProps.has("_config") ||
+      changedProps.has("_connection") ||
+      !this._subscribed
+    ) {
       this._subscribeForecastEvents();
     }
   }
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
-    const stateObj = this.hass.states[this._config.entity] as WeatherEntity;
+    const stateObj = this._stateObj;
 
     if (!stateObj) {
       return html`
         <hui-warning>
-          ${createEntityNotFoundWarning(this.hass.localize, this.hass.config)}
+          ${createEntityNotFoundWarning(this._localize, this._hassConfig)}
         </hui-warning>
       `;
     }
@@ -119,7 +153,7 @@ class HuiWeatherEntityRow extends LitElement implements LovelaceRow {
     const forecastData = getForecast(stateObj.attributes, this._forecastEvent);
     const forecast = forecastData?.forecast;
 
-    const name = this.hass!.formatEntityName(stateObj, this._config.name);
+    const name = this._formatters.formatEntityName(stateObj, this._config.name);
 
     return html`
       <div
@@ -192,14 +226,17 @@ class HuiWeatherEntityRow extends LitElement implements LovelaceRow {
             stateObj.state === UNKNOWN ||
             stateObj.attributes.temperature === undefined ||
             stateObj.attributes.temperature === null
-              ? this.hass.formatEntityState(stateObj)
-              : this.hass.formatEntityAttributeValue(stateObj, "temperature")
+              ? this._formatters.formatEntityState(stateObj)
+              : this._formatters.formatEntityAttributeValue(
+                  stateObj,
+                  "temperature"
+                )
           }
         </div>
         <div class="secondary">
           ${getSecondaryWeatherAttribute(
-            this.hass!.formatEntityAttributeValue,
-            this.hass!.localize,
+            this._formatters.formatEntityAttributeValue,
+            this._localize,
             stateObj,
             forecast!
           )}
@@ -209,7 +246,10 @@ class HuiWeatherEntityRow extends LitElement implements LovelaceRow {
   }
 
   private _handleAction(ev: ActionHandlerEvent) {
-    handleAction(this, this.hass!, this._config!, ev.detail.action!);
+    fireEvent(this, "hass-action", {
+      config: this._config!,
+      action: ev.detail.action,
+    });
   }
 
   static get styles(): CSSResultGroup {

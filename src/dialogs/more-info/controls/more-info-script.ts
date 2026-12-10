@@ -1,5 +1,5 @@
 import { mdiPlay, mdiStop } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -119,7 +119,6 @@ class MoreInfoScript extends LitElement {
                 <ha-service-control
                   hide-picker
                   hide-description
-                  .hass=${this.hass}
                   .value=${{
                     ...(this.data ? { data: this.data } : {}),
                     ...this._scriptData,
@@ -162,7 +161,7 @@ class MoreInfoScript extends LitElement {
 
     if (changedProperties.has("stateObj")) {
       const oldState = changedProperties.get("stateObj") as
-        HassEntity | undefined;
+        HassEntityState | undefined;
       const newState = this.stateObj;
 
       if (
@@ -214,9 +213,9 @@ class MoreInfoScript extends LitElement {
 
   private _canRun() {
     if (
-      !hasRequiredScriptFields(this.hass, this.stateObj!.entity_id) ||
+      !hasRequiredScriptFields(this.hass.services, this.stateObj!.entity_id) ||
       (requiredScriptFieldsFilled(
-        this.hass,
+        this.hass.services,
         this.stateObj!.entity_id,
         this._scriptData.data
       ) &&

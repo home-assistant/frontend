@@ -2,8 +2,8 @@ import { ResizeController } from "@lit-labs/observers/resize-controller";
 import type {
   Connection,
   HassConfig,
-  HassEntities,
-  HassEntity,
+  HassEntityStates,
+  HassEntityState,
   UnsubscribeFunc,
 } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
@@ -42,7 +42,7 @@ import type {
   LovelaceCardFeatureContext,
 } from "./types";
 
-const supportsTrendGraphCardFeatureFromState = (stateObj: HassEntity) => {
+const supportsTrendGraphCardFeatureFromState = (stateObj: HassEntityState) => {
   const domain = computeDomain(stateObj.entity_id);
   return domain === "sensor" && isNumericFromAttributes(stateObj.attributes);
 };
@@ -73,7 +73,7 @@ class HuiHistoryChartCardFeature
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState;
 
   @state()
   @consume({ context: configContext, subscribe: true })
@@ -93,7 +93,7 @@ class HuiHistoryChartCardFeature
   private _connection?: Connection;
 
   @consume({ context: statesContext, subscribe: true })
-  private _states?: HassEntities;
+  private _states?: HassEntityStates;
 
   @state() private _coordinates?: [number, number][];
 
@@ -289,16 +289,9 @@ class HuiHistoryChartCardFeature
     }
 
     const hourToShow = this._config.hours_to_show ?? DEFAULT_HOURS_TO_SHOW;
-    // Read live so a resubscribe after a reconnect sees current states.
-    const currentStates = () => this._states ?? {};
-
     this._subscribed = subscribeHistoryStatesTimeWindow(
-      {
-        connection: this._connection,
-        get states() {
-          return currentStates();
-        },
-      },
+      this._connection,
+      () => this._states ?? {},
       (historyStates) => {
         const entityId = this.context!.entity_id!;
         let history = historyStates[entityId];

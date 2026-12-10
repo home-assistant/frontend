@@ -6,6 +6,7 @@ import "../../../../src/components/ha-card";
 import "../../../../src/components/ha-yaml-editor";
 import type { LegacyTrigger } from "../../../../src/data/automation";
 import { describeTrigger } from "../../../../src/data/automation_i18n";
+import { updateHassGroups } from "../../../../src/data/context/updateContext";
 import { provideHass } from "../../../../src/fake_data/provide_hass";
 import type { HomeAssistant } from "../../../../src/types";
 
@@ -95,6 +96,19 @@ export class DemoAutomationDescribeTrigger extends LitElement {
 
   @state() _trigger = initialTrigger;
 
+  private _describe(trigger: LegacyTrigger) {
+    return describeTrigger(
+      trigger,
+      [],
+      this.hass.localize,
+      this.hass.locale,
+      this.hass.config,
+      this.hass.states,
+      this.hass.entities,
+      updateHassGroups.formatters(this.hass)
+    );
+  }
+
   protected render() {
     if (!this.hass) {
       return nothing;
@@ -104,11 +118,7 @@ export class DemoAutomationDescribeTrigger extends LitElement {
       <ha-card header="Triggers">
         <div class="trigger">
           <span>
-            ${
-              this._trigger
-                ? describeTrigger(this._trigger, this.hass, [])
-                : "<invalid YAML>"
-            }
+            ${this._trigger ? this._describe(this._trigger) : "<invalid YAML>"}
           </span>
           <ha-yaml-editor
             label="Trigger Config"
@@ -119,7 +129,7 @@ export class DemoAutomationDescribeTrigger extends LitElement {
         ${triggers.map(
           (conf) => html`
             <div class="trigger">
-              <span>${describeTrigger(conf as any, this.hass, [])}</span>
+              <span>${this._describe(conf as any)}</span>
               <pre>${dump(conf)}</pre>
             </div>
           `

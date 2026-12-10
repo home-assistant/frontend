@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { DOMAINS_TOGGLE } from "../../../../common/const";
 import { computeDomain } from "../../../../common/entity/compute_domain";
 import { cameraUrlWithWidthHeight } from "../../../../data/camera";
@@ -47,8 +47,8 @@ export const getTileIconActionConfig = (
 });
 
 export const getTileImageUrl = (
-  connection: Pick<HomeAssistantConnection, "hassUrl">,
-  stateObj: HassEntity,
+  hassUrl: HomeAssistantConnection["hassUrl"],
+  stateObj: HassEntityState,
   size = 80
 ): string | undefined => {
   const entityPicture =
@@ -59,7 +59,7 @@ export const getTileImageUrl = (
     return undefined;
   }
 
-  const imageUrl = connection.hassUrl(entityPicture);
+  const imageUrl = hassUrl(entityPicture);
 
   return computeDomain(stateObj.entity_id) === "camera"
     ? cameraUrlWithWidthHeight(imageUrl, size, size)

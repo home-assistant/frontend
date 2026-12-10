@@ -13,7 +13,7 @@ import {
   mdiTransitConnectionVariant,
 } from "@mdi/js";
 import { startOfYesterday } from "date-fns";
-import type { HassEntity } from "home-assistant-js-websocket/dist/types";
+import type { HassEntityState } from "home-assistant-js-websocket/dist/types";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -90,7 +90,7 @@ import {
   showAreaRegistryDetailDialog,
 } from "./show-dialog-area-registry-detail";
 
-declare interface NameAndEntity<EntityType extends HassEntity> {
+declare interface NameAndEntity<EntityType extends HassEntityState> {
   name: string;
   entity: EntityType;
 }
@@ -683,7 +683,6 @@ class HaConfigAreaPage extends LitElement {
                   </a>
                 </div>
                 <ha-logbook
-                  .hass=${this.hass}
                   .time=${this._logbookTime}
                   .entityIds=${this._allEntities(memberships)}
                   .deviceIds=${this._allDeviceIds(memberships.devices)}
@@ -773,7 +772,7 @@ class HaConfigAreaPage extends LitElement {
     `;
   }
 
-  private _prepareEntities<EntityType extends HassEntity>(
+  private _prepareEntities<EntityType extends HassEntityState>(
     entries?: EntityRegistryEntry[],
     relatedEntityIds?: string[]
   ): {
@@ -912,7 +911,11 @@ class HaConfigAreaPage extends LitElement {
         );
   }
 
-  private _renderLink(name: string, entityState: HassEntity, href: string) {
+  private _renderLink(
+    name: string,
+    entityState: HassEntityState,
+    href: string
+  ) {
     return html`<ha-list-item-button .href=${href} .headline=${name}>
       <ha-state-icon slot="start" .stateObj=${entityState}></ha-state-icon>
       <ha-icon-next slot="end"></ha-icon-next>
@@ -921,7 +924,7 @@ class HaConfigAreaPage extends LitElement {
 
   private _renderNotEditable(
     name: string,
-    entityState: HassEntity,
+    entityState: HassEntityState,
     id: string
   ) {
     return html`<ha-list-item-base id=${id} .headline=${name}>

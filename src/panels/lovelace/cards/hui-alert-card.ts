@@ -1,11 +1,15 @@
 import type { ContextType } from "@lit/context";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, state } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { styleMap } from "lit/directives/style-map";
 import { consume } from "../../../common/decorators/consume";
-import { consumeEntityState } from "../../../common/decorators/consume-context-entry";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
 import {
   ALERT_DOMAINS,
@@ -14,17 +18,19 @@ import {
 } from "../../../common/entity/alert_active";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import { isValidEntityId } from "../../../common/entity/valid_entity_id";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-card";
 import "../../../components/ha-relative-time";
 import "../../../components/ha-state-icon";
 import "../../../components/tile/ha-tile-container";
 import "../../../components/tile/ha-tile-icon";
 import "../../../components/tile/ha-tile-info";
-import { formattersContext } from "../../../data/context";
+import { configContext, formattersContext } from "../../../data/context";
 import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
-import type { HomeAssistant } from "../../../types";
+import type { HomeAssistant, HomeAssistantConfig } from "../../../types";
 import { findEntities } from "../common/find-entities";
 import { hasAction } from "../common/has-action";
+import { createEntityNotFoundWarning } from "../components/hui-warning";
 import type {
   LovelaceCard,
   LovelaceCardEditor,
@@ -58,15 +64,28 @@ export class HuiAlertCard extends LitElement implements LovelaceCard {
     return { type: "alert", entity: entity || "" };
   }
 
+  @property({ attribute: false }) public layout?: string;
+
   @state() private _config?: AlertCardConfig;
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState;
 
   @state()
   @consume({ context: formattersContext, subscribe: true })
   private _formatters!: ContextType<typeof formattersContext>;
+
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig>({
+    transformer: ({ config }) => config,
+  })
+  private _hassConfig!: HassConfig;
 
   public setConfig(config: AlertCardConfig): void {
     if (
@@ -114,7 +133,11 @@ export class HuiAlertCard extends LitElement implements LovelaceCard {
 
     const stateObj = this._stateObj;
     if (!stateObj) {
-      return nothing;
+      return html`
+        <hui-warning>
+          ${createEntityNotFoundWarning(this._localize, this._hassConfig)}
+        </hui-warning>
+      `;
     }
 
     const active = isAlertActive(stateObj);
@@ -132,6 +155,9 @@ export class HuiAlertCard extends LitElement implements LovelaceCard {
       type: "area",
     });
 
+    const fixedInfoHeight =
+      this.layout === "grid" && this._config.grid_options?.rows !== "auto";
+
     return html`
       <ha-card
         class=${classMap({ pulse })}
@@ -144,6 +170,7 @@ export class HuiAlertCard extends LitElement implements LovelaceCard {
       >
         <ha-tile-container
           .vertical=${Boolean(this._config.vertical)}
+          .fixedInfoHeight=${fixedInfoHeight}
           .interactive=${hasTileCardAction(this._config)}
           .actionHandlerOptions=${{
             hasHold: hasAction(this._config.hold_action),
@@ -202,7 +229,6 @@ export class HuiAlertCard extends LitElement implements LovelaceCard {
         }
       }
       :host {
-        display: block;
         --ha-alert-pulse-duration: 1s;
         --ha-alert-pulse-opacity: 0.3;
         --ha-alert-static-opacity: 0;

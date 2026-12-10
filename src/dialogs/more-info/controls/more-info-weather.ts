@@ -227,7 +227,7 @@ class MoreInfoWeather extends LitElement {
                 .datetime=${this.stateObj.last_changed}
                 capitalize
               ></ha-relative-time>
-              <ha-tooltip for="relative-time">
+              <ha-tooltip trigger="hover focus click" for="relative-time">
                 <div class="row">
                   <span class="column-name">
                     ${this._i18n.localize(
@@ -620,15 +620,14 @@ class MoreInfoWeather extends LitElement {
         }
 
         .temp-attribute .temp {
-          position: relative;
-          margin-right: var(--ha-space-6);
           direction: ltr;
         }
 
         .temp-attribute .temp span {
-          position: absolute;
+          position: relative;
           font-size: var(--ha-font-size-2xl);
           top: 1px;
+          vertical-align: top;
         }
 
         .state,

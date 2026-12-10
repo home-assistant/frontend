@@ -31,8 +31,8 @@ import {
   mdiWeb,
 } from "@mdi/js";
 import type {
-  HassEntityAttributeBase,
-  HassEntityBase,
+  HassEntityStateAttributeBase,
+  HassEntityStateBase,
 } from "home-assistant-js-websocket";
 import { stateActive } from "../common/entity/state_active";
 import { supportsFeature } from "../common/entity/supports-feature";
@@ -44,7 +44,7 @@ import { MediaPlayerEntityFeature } from "./feature/media-player_entity_feature"
 
 export { MediaPlayerEntityFeature };
 
-interface MediaPlayerEntityAttributes extends HassEntityAttributeBase {
+interface MediaPlayerEntityAttributes extends HassEntityStateAttributeBase {
   media_content_id?: string;
   media_content_type?: string;
   media_artist?: string;
@@ -75,7 +75,7 @@ interface MediaPlayerEntityAttributes extends HassEntityAttributeBase {
   group_members?: string[];
 }
 
-export interface MediaPlayerEntity extends HassEntityBase {
+export interface MediaPlayerEntity extends HassEntityStateBase {
   attributes: MediaPlayerEntityAttributes;
   state:
     | "playing"
@@ -163,6 +163,29 @@ export const MediaClassBrowserSettings: Record<
   url: { icon: mdiWeb },
   video: { icon: mdiVideo, layout: "grid", show_list_images: true },
 };
+
+/**
+ * The browser settings of a media class. Integrations can send classes the
+ * frontend doesn't know, like `audiobook`, which are shown as a directory.
+ */
+export const getMediaClassBrowserSetting = (
+  mediaClass?: string | null
+): MediaClassBrowserSetting =>
+  mediaClass &&
+  Object.prototype.hasOwnProperty.call(MediaClassBrowserSettings, mediaClass)
+    ? MediaClassBrowserSettings[mediaClass]
+    : MediaClassBrowserSettings.directory;
+
+/** The icon of a media item, a directory uses the class of its children. */
+export const getMediaItemIcon = (item: {
+  media_class: string;
+  children_media_class?: string | null;
+}): string =>
+  getMediaClassBrowserSetting(
+    item.media_class === "directory"
+      ? item.children_media_class || item.media_class
+      : item.media_class
+  ).icon;
 
 export interface MediaPickedEvent {
   item: MediaPlayerItem;

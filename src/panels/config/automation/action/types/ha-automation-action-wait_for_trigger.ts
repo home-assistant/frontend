@@ -1,6 +1,8 @@
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import { ensureArray } from "../../../../../common/array/ensure-array";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import { isTemplate } from "../../../../../common/string/has-template";
@@ -10,18 +12,22 @@ import type {
   SchemaUnion,
 } from "../../../../../components/ha-form/types";
 import type { WaitForTriggerAction } from "../../../../../data/script";
-import type { HomeAssistant } from "../../../../../types";
 import "../../trigger/ha-automation-trigger";
 import type { TimeoutType } from "../../types";
 import type { ActionElement } from "../ha-automation-action-row";
 import { handleChangeEvent } from "../ha-automation-action-row";
+import { AutomationFieldErrorsController } from "../../automation-field-errors";
 
 @customElement("ha-automation-action-wait_for_trigger")
 export class HaWaitForTriggerAction
   extends LitElement
   implements ActionElement
 {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  private readonly _fieldErrors = new AutomationFieldErrorsController(this, {
+    inlineFields: ["timeout", "continue_on_timeout"],
+  });
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public action!: WaitForTriggerAction;
 
@@ -77,7 +83,10 @@ export class HaWaitForTriggerAction
         this.inSidebar || (!this.inSidebar && !this.indent)
           ? html`
               <ha-form
-                .hass=${this.hass}
+                .error=${this._fieldErrors.fields}
+                .computeError=${this._fieldErrors.formError(
+                  this._computeLabelCallback
+                )}
                 .data=${this.action}
                 .schema=${this._schema(timeoutType, timeout !== undefined)}
                 .disabled=${this.disabled}
@@ -93,7 +102,6 @@ export class HaWaitForTriggerAction
               path-key="wait_for_trigger"
               class=${!this.inSidebar && !this.indent ? "expansion-panel" : ""}
               .triggers=${ensureArray(this.action.wait_for_trigger)}
-              .hass=${this.hass}
               .disabled=${this.disabled}
               .name=${"wait_for_trigger"}
               @value-changed=${this._valueChanged}
@@ -108,7 +116,7 @@ export class HaWaitForTriggerAction
   private _computeLabelCallback = (
     schema: SchemaUnion<ReturnType<typeof this._schema>>
   ): string =>
-    this.hass.localize(
+    this._localize(
       `ui.panel.config.automation.editor.actions.type.wait_for_trigger.${
         schema.name === "continue_on_timeout" ? "continue_timeout" : schema.name
       }`

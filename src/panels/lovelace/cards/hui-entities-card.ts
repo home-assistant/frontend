@@ -1,11 +1,16 @@
-import type { PropertyValues, TemplateResult } from "lit";
+import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, query, queryAll, state } from "lit/decorators";
+import { customElement, queryAll, state } from "lit/decorators";
+import memoizeOne from "memoize-one";
 import { DOMAINS_TOGGLE } from "../../../common/const";
+import { consume } from "../../../common/decorators/consume";
+import { transform } from "../../../common/decorators/transform";
 import { applyThemesOnElement } from "../../../common/dom/apply_themes_on_element";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import "../../../components/ha-card";
-import type { HomeAssistant } from "../../../types";
+import { uiContext } from "../../../data/context";
+import type { Themes } from "../../../data/ws-themes";
+import type { HomeAssistant, HomeAssistantUI } from "../../../types";
 import { computeCardSize } from "../common/compute-card-size";
 import { findEntities } from "../common/find-entities";
 import { applyDefaultColor } from "../common/entity-color-config";
@@ -79,9 +84,14 @@ class HuiEntitiesCard extends LitElement implements LovelaceCard {
 
   @state() private _config?: EntitiesCardConfig;
 
-  @queryAll("#states > div > *") private _rowElements!: NodeListOf<HTMLElement>;
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, Themes>({
+    transformer: ({ themes }) => themes,
+  })
+  private _themes!: Themes;
 
-  @query("hui-entities-toggle") private _entitiesToggle?: HTMLElement;
+  @queryAll("#states > div > *") private _rowElements!: NodeListOf<HTMLElement>;
 
   private _hass?: HomeAssistant;
 
@@ -118,9 +128,6 @@ class HuiEntitiesCard extends LitElement implements LovelaceCard {
     }
     if (this._footerElement) {
       this._footerElement.hass = hass;
-    }
-    if (this._entitiesToggle) {
-      (this._entitiesToggle as any).hass = hass;
     }
   }
 
@@ -190,20 +197,18 @@ class HuiEntitiesCard extends LitElement implements LovelaceCard {
 
   protected updated(changedProps: PropertyValues): void {
     super.updated(changedProps);
-    if (!this._config || !this._hass) {
+    if (!this._config || !this._themes) {
       return;
     }
-    const oldHass = changedProps.get("_hass") as HomeAssistant | undefined;
     const oldConfig = changedProps.get("_config") as
       EntitiesCardConfig | undefined;
 
     if (
-      (changedProps.has("_hass") &&
-        (!oldHass || oldHass.themes !== this._hass.themes)) ||
+      changedProps.has("_themes") ||
       (changedProps.has("_config") &&
         (!oldConfig || oldConfig.theme !== this._config.theme))
     ) {
-      applyThemesOnElement(this, this._hass.themes, this._config.theme);
+      applyThemesOnElement(this, this._themes, this._config.theme);
     }
   }
 
@@ -211,6 +216,10 @@ class HuiEntitiesCard extends LitElement implements LovelaceCard {
     if (!this._config || !this._hass) {
       return nothing;
     }
+
+    const headerIcon = this._config.icon
+      ? html`<ha-icon class="icon" .icon=${this._config.icon}></ha-icon>`
+      : nothing;
 
     return html`
       <ha-card>
@@ -225,26 +234,19 @@ class HuiEntitiesCard extends LitElement implements LovelaceCard {
           !this._config.title && !this._showHeaderToggle && !this._config.icon
             ? ""
             : html`
-                <h1 class="card-header">
-                  <div class="name">
-                    ${
-                      this._config.icon
-                        ? html`
-                            <ha-icon
-                              class="icon"
-                              .icon=${this._config.icon}
-                            ></ha-icon>
-                          `
-                        : ""
-                    }
-                    ${this._config.title}
-                  </div>
+                <div class="card-header">
+                  ${
+                    this._config.title
+                      ? html`<h1 class="name">
+                          ${headerIcon} ${this._config.title}
+                        </h1>`
+                      : html`<div class="name">${headerIcon}</div>`
+                  }
                   ${
                     !this._showHeaderToggle
                       ? nothing
                       : html`
                           <hui-entities-toggle
-                            .hass=${this._hass}
                             .entities=${(
                               this._configEntities!.filter(
                                 (conf) => "entity" in conf
@@ -253,12 +255,12 @@ class HuiEntitiesCard extends LitElement implements LovelaceCard {
                           ></hui-entities-toggle>
                         `
                   }
-                </h1>
+                </div>
               `
         }
         <div id="states" class="card-content ha-scrollbar">
-          ${this._configEntities!.map((entityConf) =>
-            this._renderEntity(entityConf)
+          ${this._rows(this._configEntities!, this._config.color).map(
+            (element) => html`<div ?hidden=${element.hidden}>${element}</div>`
           )}
         </div>
 
@@ -288,6 +290,8 @@ class HuiEntitiesCard extends LitElement implements LovelaceCard {
       }
 
       .card-header .name {
+        margin: 0;
+        font: inherit;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -352,30 +356,25 @@ class HuiEntitiesCard extends LitElement implements LovelaceCard {
     `,
   ];
 
-  private _rowConfig(entityConf: LovelaceRowConfig): LovelaceRowConfig {
-    if (entityConf.type === "perform-action") {
-      return { ...entityConf, type: "call-service" };
-    }
-    return applyDefaultColor(
-      entityConf as EntitiesCardEntityConfig,
-      this._config!.color
-    );
-  }
-
-  private _renderEntity(entityConf: LovelaceRowConfig): TemplateResult {
-    const element = createRowElement(this._rowConfig(entityConf));
-    if (this._hass) {
-      element.hass = this._hass;
-    }
-
-    return html`<div ?hidden=${element.hidden}>${element}</div>`;
-  }
+  private _rows = memoizeOne(
+    (configEntities: LovelaceRowConfig[], color?: string) =>
+      configEntities.map((entityConf) => {
+        const element = createRowElement(
+          entityConf.type === "perform-action"
+            ? { ...entityConf, type: "call-service" }
+            : applyDefaultColor(entityConf as EntitiesCardEntityConfig, color)
+        );
+        if (this._hass) {
+          element.hass = this._hass;
+        }
+        return element;
+      })
+  );
 
   private _updateRowVisibility = (ev) => {
-    if (ev.detail?.value === false) {
-      ev.detail?.row?.parentElement!.style.setProperty("display", "none");
-    } else {
-      ev.detail?.row?.parentElement!.style.setProperty("display", "");
+    const wrapper = ev.detail?.row?.parentElement;
+    if (wrapper) {
+      wrapper.hidden = ev.detail.value === false;
     }
   };
 }

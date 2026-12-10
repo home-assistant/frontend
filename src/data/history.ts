@@ -1,15 +1,16 @@
 import type {
   HassConfig,
-  HassEntity,
-  HassEntityAttributeBase,
+  HassEntityState,
+  HassEntityStateAttributeBase,
+  HassEntityStates,
   MessageBase,
 } from "home-assistant-js-websocket";
 import { computeDomain } from "../common/entity/compute_domain";
 import { DEFAULT_ENTITY_NAME } from "../common/entity/compute_entity_name_display";
 import { computeStateDisplayFromEntityAttributes } from "../common/entity/compute_state_display";
 import { computeStateNameFromEntityAttributes } from "../common/entity/compute_state_name";
+import type { FormatEntityNameFunc } from "../common/translations/entity-state";
 import type { LocalizeFunc } from "../common/translations/localize";
-import { computeRTL } from "../common/util/compute_rtl";
 import type { HomeAssistant } from "../types";
 import { isNumericSensorDeviceClass } from "./sensor";
 import type { FrontendLocaleData } from "./translation";
@@ -98,14 +99,14 @@ export interface HistoryStreamMessage {
 }
 
 export const entityIdHistoryNeedsAttributes = (
-  hass: Pick<HomeAssistant, "states">,
+  states: HomeAssistant["states"],
   entityId: string
 ) =>
-  !hass.states[entityId] ||
-  NEED_ATTRIBUTE_DOMAINS.includes(computeDomain(entityId));
+  !states[entityId] || NEED_ATTRIBUTE_DOMAINS.includes(computeDomain(entityId));
 
 export const fetchDateWS = (
-  hass: Pick<HomeAssistant, "states" | "callWS">,
+  callWS: HomeAssistant["callWS"],
+  states: HomeAssistant["states"],
   startTime: Date,
   endTime: Date,
   entityIds: string[],
@@ -119,13 +120,13 @@ export const fetchDateWS = (
     end_time: endTime.toISOString(),
     minimal_response: options.minimalResponse ?? true,
     no_attributes: !entityIds.some((entityId) =>
-      entityIdHistoryNeedsAttributes(hass, entityId)
+      entityIdHistoryNeedsAttributes(states, entityId)
     ),
   };
   if (entityIds.length !== 0) {
-    return hass.callWS<HistoryStates>({ ...params, entity_ids: entityIds });
+    return callWS<HistoryStates>({ ...params, entity_ids: entityIds });
   }
-  return hass.callWS<HistoryStates>(params);
+  return callWS<HistoryStates>(params);
 };
 
 // Rebuilding the charts for this many states takes tens of milliseconds
@@ -155,20 +156,21 @@ export const computeHistoryUpdateDelay = (
       );
 
 export const subscribeHistory = (
-  hass: HomeAssistant,
+  connection: HomeAssistant["connection"],
+  getStates: () => HomeAssistant["states"],
   callbackFunction: (data: HistoryStates) => void,
   startTime: Date,
   endTime: Date,
   entityIds: string[]
 ): Promise<() => Promise<void>> =>
-  subscribeHistoryStream(hass, callbackFunction, () => ({
+  subscribeHistoryStream(connection, callbackFunction, () => ({
     type: "history/stream",
     entity_ids: entityIds,
     start_time: startTime.toISOString(),
     end_time: endTime.toISOString(),
     minimal_response: true,
     no_attributes: !entityIds.some((entityId) =>
-      entityIdHistoryNeedsAttributes(hass, entityId)
+      entityIdHistoryNeedsAttributes(getStates(), entityId)
     ),
   }));
 
@@ -268,7 +270,8 @@ export class HistoryStream {
 }
 
 export const subscribeHistoryStatesTimeWindow = (
-  hass: Pick<HomeAssistant, "connection" | "states">,
+  connection: HomeAssistant["connection"],
+  getStates: () => HomeAssistant["states"],
   callbackFunction: (data: HistoryStates) => void,
   hoursToShow: number,
   entityIds: string[],
@@ -277,7 +280,7 @@ export const subscribeHistoryStatesTimeWindow = (
   significantChangesOnly = true
 ): Promise<() => Promise<void>> =>
   subscribeHistoryStream(
-    hass,
+    connection,
     callbackFunction,
     () => ({
       type: "history/stream",
@@ -292,7 +295,7 @@ export const subscribeHistoryStatesTimeWindow = (
       no_attributes:
         noAttributes ??
         !entityIds.some((entityId) =>
-          entityIdHistoryNeedsAttributes(hass, entityId)
+          entityIdHistoryNeedsAttributes(getStates(), entityId)
         ),
     }),
     hoursToShow
@@ -310,7 +313,7 @@ export const subscribeHistoryStatesTimeWindow = (
  * a fresh `HistoryStream`, so consumers don't need to listen for reconnects.
  */
 const subscribeHistoryStream = async (
-  hass: Pick<HomeAssistant, "connection">,
+  connection: HomeAssistant["connection"],
   callbackFunction: (data: HistoryStates) => void,
   buildParams: () => MessageBase,
   hoursToShow?: number
@@ -320,7 +323,7 @@ const subscribeHistoryStream = async (
 
   const doSubscribe = async () => {
     const stream = new HistoryStream(hoursToShow);
-    const unsub = await hass.connection.subscribeMessage<HistoryStreamMessage>(
+    const unsub = await connection.subscribeMessage<HistoryStreamMessage>(
       (message) => callbackFunction(stream.processMessage(message)),
       buildParams(),
       { resubscribe: false }
@@ -341,11 +344,11 @@ const subscribeHistoryStream = async (
   };
 
   await doSubscribe();
-  hass.connection.addEventListener("ready", onReady);
+  connection.addEventListener("ready", onReady);
 
   return async () => {
     disposed = true;
-    hass.connection.removeEventListener("ready", onReady);
+    connection.removeEventListener("ready", onReady);
     if (currentUnsub) {
       await currentUnsub();
     }
@@ -367,10 +370,12 @@ const processTimelineEntity = (
   localize: LocalizeFunc,
   locale: FrontendLocaleData,
   config: HassConfig,
-  hass: HomeAssistant,
+  entities: HomeAssistant["entities"],
+  formatEntityName: FormatEntityNameFunc,
+  nameSeparator: string,
   entityId: string,
   states: EntityHistoryState[],
-  current_state: HassEntity | undefined
+  current_state: HassEntityState | undefined
 ): TimelineEntity => {
   const data: TimelineState[] = [];
   const first: EntityHistoryState = states[0];
@@ -379,7 +384,7 @@ const processTimelineEntity = (
       continue;
     }
 
-    const currentAttributes: HassEntityAttributeBase = {};
+    const currentAttributes: HassEntityStateAttributeBase = {};
     if (current_state?.attributes.device_class) {
       currentAttributes.device_class = current_state?.attributes.device_class;
     }
@@ -389,7 +394,7 @@ const processTimelineEntity = (
         localize,
         locale,
         config,
-        hass.entities[entityId],
+        entities[entityId],
         entityId,
         {
           ...(state.a || first.a),
@@ -406,13 +411,8 @@ const processTimelineEntity = (
 
   return {
     name: current_state
-      ? hass.formatEntityName(current_state, DEFAULT_ENTITY_NAME, {
-          separator: computeRTL(
-            hass.language,
-            hass.translationMetadata.translations
-          )
-            ? " ◂ "
-            : " ▸ ",
+      ? formatEntityName(current_state, DEFAULT_ENTITY_NAME, {
+          separator: nameSeparator,
         }) || current_state.entity_id
       : computeStateNameFromEntityAttributes(entityId, first.a ?? {}),
     entity_id: entityId,
@@ -424,15 +424,11 @@ const processLineChartEntities = (
   unit: string,
   device_class: string | undefined,
   entities: HistoryStates,
-  hass: HomeAssistant
+  currentStates: HassEntityStates,
+  formatEntityName: FormatEntityNameFunc,
+  nameSeparator: string
 ): LineChartUnit => {
   const data: LineChartEntity[] = [];
-  const nameSeparator = computeRTL(
-    hass.language,
-    hass.translationMetadata.translations
-  )
-    ? " ◂ "
-    : " ▸ ";
 
   const entityIds = Object.keys(entities);
   entityIds.forEach((entityId) => {
@@ -480,8 +476,8 @@ const processLineChartEntities = (
     }
 
     const name =
-      entityId in hass.states
-        ? hass.formatEntityName(hass.states[entityId], DEFAULT_ENTITY_NAME, {
+      entityId in currentStates
+        ? formatEntityName(currentStates[entityId], DEFAULT_ENTITY_NAME, {
             separator: nameSeparator,
           }) || entityId
         : computeStateNameFromEntityAttributes(
@@ -539,7 +535,13 @@ const statisticAttributes = (
 };
 
 export const convertStatisticsToHistory = (
-  hass: HomeAssistant,
+  states: HassEntityStates,
+  entities: HomeAssistant["entities"],
+  config: HassConfig,
+  locale: FrontendLocaleData,
+  localize: LocalizeFunc,
+  formatEntityName: FormatEntityNameFunc,
+  rtl: boolean,
   statistics: Statistics,
   statisticIds: string[],
   splitDeviceClasses = false,
@@ -571,10 +573,15 @@ export const convertStatisticsToHistory = (
   });
 
   const statisticsHistory = computeHistory(
-    hass,
+    states,
+    entities,
+    config,
+    locale,
+    localize,
+    formatEntityName,
+    rtl,
     statsHistoryStates,
     [],
-    hass.localize,
     splitDeviceClasses,
     true
   );
@@ -591,7 +598,7 @@ export const convertStatisticsToHistory = (
 };
 
 export const limitedHistoryFromStateObj = (
-  state: HassEntity
+  state: HassEntityState
 ): EntityHistoryState[] => [
   {
     s: state.state,
@@ -600,13 +607,19 @@ export const limitedHistoryFromStateObj = (
   },
 ];
 export const computeHistory = (
-  hass: HomeAssistant,
+  states: HassEntityStates,
+  entities: HomeAssistant["entities"],
+  config: HassConfig,
+  locale: FrontendLocaleData,
+  localize: LocalizeFunc,
+  formatEntityName: FormatEntityNameFunc,
+  rtl: boolean,
   stateHistory: HistoryStates,
   entityIds: string[],
-  localize: LocalizeFunc,
   splitDeviceClasses = false,
   forceNumeric = false
 ): HistoryResult => {
+  const nameSeparator = rtl ? " ◂ " : " ▸ ";
   const lineChartDevices: Record<string, HistoryStates> = {};
   const timelineDevices: TimelineEntity[] = [];
 
@@ -617,10 +630,8 @@ export const computeHistory = (
   allEntities.forEach((entity) => {
     if (entity in stateHistory) {
       localStateHistory[entity] = stateHistory[entity];
-    } else if (hass.states[entity]) {
-      localStateHistory[entity] = limitedHistoryFromStateObj(
-        hass.states[entity]
-      );
+    } else if (states[entity]) {
+      localStateHistory[entity] = limitedHistoryFromStateObj(states[entity]);
     }
   });
 
@@ -635,8 +646,7 @@ export const computeHistory = (
 
     const domain = computeDomain(entityId);
 
-    const currentState =
-      entityId in hass.states ? hass.states[entityId] : undefined;
+    const currentState = entityId in states ? states[entityId] : undefined;
     const numericStateFromHistory =
       currentState || isNumericFromDomain(domain)
         ? undefined
@@ -661,9 +671,9 @@ export const computeHistory = (
     } else {
       unit = {
         zone: localize("ui.dialogs.more_info_control.zone.graph_unit"),
-        climate: hass.config.unit_system.temperature,
+        climate: config.unit_system.temperature,
         humidifier: "%",
-        water_heater: hass.config.unit_system.temperature,
+        water_heater: config.unit_system.temperature,
       }[domain];
     }
 
@@ -677,9 +687,11 @@ export const computeHistory = (
       timelineDevices.push(
         processTimelineEntity(
           localize,
-          hass.locale,
-          hass.config,
-          hass,
+          locale,
+          config,
+          entities,
+          formatEntityName,
+          nameSeparator,
           entityId,
           stateInfo,
           currentState
@@ -707,7 +719,9 @@ export const computeHistory = (
       unit,
       deviceClass,
       lineChartDevices[key],
-      hass
+      states,
+      formatEntityName,
+      nameSeparator
     );
   });
 
@@ -722,7 +736,7 @@ export const computeGroupKey = (
 
 export const isNumericEntity = (
   domain: string,
-  currentState: HassEntity | undefined,
+  currentState: HassEntityState | undefined,
   numericStateFromHistory: EntityHistoryState | undefined,
   forceNumeric = false
 ): boolean =>
@@ -739,7 +753,7 @@ const LINE_CHART_DOMAINS = ["climate", "humidifier", "water_heater", "zone"];
 
 export const isTimelineEntity = (
   domain: string,
-  currentState: HassEntity | undefined
+  currentState: HassEntityState | undefined
 ): boolean =>
   !isNumericEntity(domain, currentState, undefined) &&
   !LINE_CHART_DOMAINS.includes(domain);
