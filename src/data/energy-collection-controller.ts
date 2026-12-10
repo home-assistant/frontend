@@ -105,13 +105,15 @@ export class EnergyCollectionController extends ContextController {
 
   private _placeholderData?: EnergyData;
 
+  private _skeletonLoading: SkeletonLoadingController;
+
   constructor(
     host: ReactiveControllerHost & HTMLElement,
     options: EnergyCollectionControllerOptions
   ) {
     super(host);
     this._options = options;
-    new SkeletonLoadingController(
+    this._skeletonLoading = new SkeletonLoadingController(
       host,
       () =>
         this._unsub !== undefined &&
@@ -227,11 +229,16 @@ export class EnergyCollectionController extends ContextController {
     });
     this._options.beforeSubscribe?.(this._collection);
 
-    // So the host can draw its layout from the preferences before its data
-    this._unsubPrefs = this._collection.subscribePrefs(() => {
-      if (!this._hasData) {
-        this.host.requestUpdate();
+    // So the host can draw its layout from the preferences before its data,
+    // and the skeleton is read again from it, as the size may not change
+    this._unsubPrefs = this._collection.subscribePrefs(async () => {
+      if (this._hasData) {
+        return;
       }
+
+      this.host.requestUpdate();
+      await this.host.updateComplete;
+      this._skeletonLoading.refresh();
     });
 
     this._unsubErrors = this._collection.subscribeErrors(() => {
