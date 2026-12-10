@@ -15,9 +15,13 @@ import { NO_VALUE_ID, wildcardRegExp } from "../data/data_table_filters";
 import type { HaInputSearch } from "./input/ha-input-search";
 import "./input/ha-input-search";
 import "./item/ha-list-item-option";
+import type { HaListBase } from "./list/ha-list-base";
 import "./list/ha-list-selectable";
 import "./list/ha-list-selectable-virtualized";
-import type { HaListVirtualizedItem } from "./list/ha-list-virtualized";
+import type {
+  HaListVirtualized,
+  HaListVirtualizedItem,
+} from "./list/ha-list-virtualized";
 
 export interface FilterListItem {
   value: string;
@@ -83,15 +87,54 @@ export class HaFilterList extends LitElement {
   @query("ha-list-selectable, ha-list-selectable-virtualized")
   private _list?: HTMLElement;
 
+  @query("ha-input-search") private _searchInput?: HaInputSearch;
+
+  // The row to focus once the value changes, as the focused match or pattern
+  // row is removed: the new pattern's row by id, or else the row that takes
+  // the removed one's place
+  private _refocus?: { id?: string; index: number };
+
   protected updated(changedProps: Map<PropertyKey, unknown>) {
     super.updated(changedProps);
 
-    // The rows don't change with the value, so render the selection again
-    if (changedProps.has("value") && this.virtualized) {
-      (
-        this._list as
-          (HTMLElement & { requestRowsUpdate?: () => void }) | undefined
-      )?.requestRowsUpdate?.();
+    if (changedProps.has("value")) {
+      // The rows don't change with the value, so render the selection again
+      if (this.virtualized) {
+        (
+          this._list as
+            (HTMLElement & { requestRowsUpdate?: () => void }) | undefined
+        )?.requestRowsUpdate?.();
+      }
+      if (this._refocus) {
+        this._focusRow(this._refocus);
+        this._refocus = undefined;
+      }
+    }
+  }
+
+  private async _focusRow(target: { id?: string; index: number }) {
+    const list = this._list as HaListBase | undefined;
+    if (!list) {
+      return;
+    }
+    await list.updateComplete;
+    if (this.virtualized) {
+      // The virtualizer renders the new rows in its own update
+      await (
+        (list as HaListVirtualized).scrollElement as LitElement | undefined
+      )?.updateComplete;
+    }
+    // Focus moved on, like to the search, so leave it there
+    if (this.shadowRoot?.activeElement) {
+      return;
+    }
+    const rows = this._currentRows();
+    const byId = target.id ? rows.findIndex((row) => row.id === target.id) : -1;
+    const index = byId !== -1 ? byId : Math.min(target.index, rows.length - 1);
+    if (index >= 0) {
+      list.focusItemAtIndex(index);
+    } else {
+      this._searchInput?.focus();
     }
   }
 
@@ -282,6 +325,17 @@ export class HaFilterList extends LitElement {
     }
     const selected = ev.type === "ha-list-item-selected";
     const value = this.value ?? {};
+
+    if (
+      (row.kind === "match" || row.kind === "pattern") &&
+      this._list?.matches(":focus-within")
+    ) {
+      this._refocus = {
+        id:
+          row.kind === "match" ? `${PATTERN_ID_PREFIX}${row.text}` : undefined,
+        index: ev.detail,
+      };
+    }
 
     let next: ListFilterValue;
     if (row.kind === "none") {
