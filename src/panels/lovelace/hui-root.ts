@@ -706,12 +706,10 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
         </div>
         <hui-view-container
           class=${this._editMode ? "has-tab-bar" : ""}
-          .hass=${this.hass}
           .theme=${curViewConfig?.theme}
           id="view"
         >
-          <hui-view-background .hass=${this.hass} .background=${background}>
-          </hui-view-background>
+          <hui-view-background .background=${background}> </hui-view-background>
         </hui-view-container>
       </div>
     `;
