@@ -43,6 +43,10 @@ vi.mock("../../../../src/components/ha-button", () => {
   customElements.define("ha-button", class extends HTMLElement {});
   return {};
 });
+vi.mock("../../../../src/components/chips/ha-assist-chip", () => {
+  customElements.define("ha-assist-chip", class extends HTMLElement {});
+  return {};
+});
 vi.mock("../../../../src/components/ha-icon-button", () => {
   customElements.define("ha-icon-button", class extends HTMLElement {});
   return {};

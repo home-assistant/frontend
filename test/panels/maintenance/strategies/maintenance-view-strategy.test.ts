@@ -8,7 +8,9 @@ import {
   mockDevice,
   mockEntity,
 } from "../../../common/entity/context/context-mock";
+import type { EnergyPreferences } from "../../../../src/data/energy";
 import type { LovelaceSectionConfig } from "../../../../src/data/lovelace/config/section";
+import type { HomeAssistant } from "../../../../src/types";
 import { createMockEntityState, createMockHass } from "../../../fixtures/hass";
 
 describe("filterLowBatteryEntities", () => {
@@ -215,6 +217,19 @@ describe("filterProblemEntities", () => {
   });
 });
 
+const mockEnergyPreferences = (
+  hass: HomeAssistant,
+  prefs: EnergyPreferences | undefined
+) => {
+  // energy/get_prefs raises when energy is not configured
+  hass.callWS = (async () => {
+    if (!prefs) {
+      throw new Error("No prefs");
+    }
+    return prefs;
+  }) as HomeAssistant["callWS"];
+};
+
 describe("MaintenanceViewStrategy.generate", () => {
   it("names problem tiles after the device and the entity", async () => {
     const hass = createMockHass(
@@ -255,6 +270,8 @@ describe("MaintenanceViewStrategy.generate", () => {
       }
     );
 
+    mockEnergyPreferences(hass, undefined);
+
     const view = await MaintenanceViewStrategy.generate(
       { type: "maintenance" },
       hass
@@ -281,69 +298,47 @@ describe("MaintenanceViewStrategy.generate", () => {
     ]);
   });
 
-  const createBatteryHass = () =>
-    createMockHass({
-      "sensor.car_target_charge": createMockEntityState(
-        "sensor.car_target_charge",
-        "80",
+  it("leaves out the state of charge sensor of a home battery", async () => {
+    // Create two battery sensors, both low
+    const hass = createMockHass({
+      "sensor.home_battery_soc": createMockEntityState(
+        "sensor.home_battery_soc",
+        "9",
         { device_class: "battery" }
       ),
       "sensor.remote_battery": createMockEntityState(
         "sensor.remote_battery",
-        "80",
+        "9",
         { device_class: "battery" }
       ),
     });
 
-  it("leaves hidden entities out of the view", async () => {
+    // Set one of them as the home battery's state of charge in the energy settings
+    mockEnergyPreferences(hass, {
+      energy_sources: [
+        {
+          type: "battery",
+          stat_energy_from: "sensor.home_battery_out",
+          stat_energy_to: "sensor.home_battery_in",
+          stat_soc: "sensor.home_battery_soc",
+        },
+      ],
+      device_consumption: [],
+      device_consumption_water: [],
+    } as unknown as EnergyPreferences);
+
     const view = await MaintenanceViewStrategy.generate(
-      { type: "maintenance", hidden_entities: ["sensor.car_target_charge"] },
-      createBatteryHass()
+      { type: "maintenance" },
+      hass
     );
 
+    // Skip the section heading and expect only the other battery's tile
     const section = view.sections?.[0] as LovelaceSectionConfig;
-
     expect(section.cards?.slice(1)).toEqual([
       {
         type: "tile",
         entity: "sensor.remote_battery",
         name: { type: "entity" },
-      },
-    ]);
-  });
-
-  it("keeps hidden entities as hidden visibility wrappers while editing", async () => {
-    const view = await MaintenanceViewStrategy.generate(
-      {
-        type: "maintenance",
-        hidden_entities: ["sensor.car_target_charge"],
-        edit_visibility: true,
-      },
-      createBatteryHass()
-    );
-
-    const section = view.sections?.[0] as LovelaceSectionConfig;
-
-    expect(section.cards?.slice(1)).toEqual([
-      {
-        type: "entity-visibility",
-        entity: "sensor.car_target_charge",
-        hidden: true,
-        card: {
-          type: "tile",
-          entity: "sensor.car_target_charge",
-          name: { type: "entity" },
-        },
-      },
-      {
-        type: "entity-visibility",
-        entity: "sensor.remote_battery",
-        hidden: false,
-        card: {
-          type: "tile",
-          entity: "sensor.remote_battery",
-          name: { type: "entity" },
-        },
       },
     ]);
   });

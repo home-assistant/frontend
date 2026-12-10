@@ -1,5 +1,9 @@
 import { TZDate } from "@date-fns/tz";
-import type { HassConfig, HassEntity } from "home-assistant-js-websocket";
+import type {
+  HassConfig,
+  HassEntityState,
+  HassEntityStates,
+} from "home-assistant-js-websocket";
 import { ensureArray } from "../common/array/ensure-array";
 import { createDurationData } from "../common/datetime/create_duration_data";
 import { durationDataToSeconds } from "../common/datetime/duration_to_seconds";
@@ -13,7 +17,6 @@ import {
   formatTimeWithSeconds,
 } from "../common/datetime/format_time";
 import { normalizeDuration } from "../common/datetime/normalize_duration";
-import secondsToDuration from "../common/datetime/seconds_to_duration";
 import { sortWeekdays } from "../common/datetime/sort_weekdays";
 import { computeAttributeNameDisplay } from "../common/entity/compute_attribute_display";
 import { isValidEntityId } from "../common/entity/valid_entity_id";
@@ -22,7 +25,8 @@ import {
   formatListWithOrs,
 } from "../common/string/format-list";
 import { hasTemplate } from "../common/string/has-template";
-import type { HomeAssistant } from "../types";
+import type { LocalizeFunc } from "../common/translations/localize";
+import type { HomeAssistant, HomeAssistantFormatters } from "../types";
 import type {
   Condition,
   ForDict,
@@ -48,13 +52,21 @@ const triggerTranslationBaseKey =
 const conditionsTranslationBaseKey =
   "ui.panel.config.automation.editor.conditions.type";
 
-const describeDuration = (
+export const describeDuration = (
   locale: FrontendLocaleData,
   forTime: number | string | ForDict
 ) => {
   let duration: string | null;
   if (typeof forTime === "number") {
-    duration = secondsToDuration(forTime);
+    // Split up like a dict, so durations under a minute keep their unit
+    const normalized = normalizeDuration(
+      { seconds: forTime },
+      { enableDay: false, enableSecond: true, enableMillisecond: false }
+    );
+    duration = formatNumericDuration(locale, normalized.duration);
+    if (duration && normalized.negative) {
+      duration = `-${duration}`;
+    }
   } else if (typeof forTime === "string") {
     duration = forTime;
   } else {
@@ -137,15 +149,16 @@ const numericThresholdSuffix = (config: {
 };
 
 const formatNumericLimitValue = (
-  hass: HomeAssistant,
+  states: HassEntityStates,
+  formatters: HomeAssistantFormatters,
   value?: number | string
 ) => {
   if (typeof value !== "string" || !isValidEntityId(value)) {
     return value;
   }
 
-  return hass.states[value]
-    ? hass.formatEntityName(hass.states[value]) || value
+  return states[value]
+    ? formatters.formatEntityName(states[value]) || value
     : value;
 };
 
@@ -156,15 +169,25 @@ export interface DescribeOptions {
 
 export const describeTrigger = (
   trigger: Trigger,
-  hass: HomeAssistant,
   entityRegistry: EntityRegistryEntry[],
+  localize: LocalizeFunc,
+  locale: FrontendLocaleData,
+  config: HassConfig,
+  states: HassEntityStates,
+  entities: HomeAssistant["entities"],
+  formatters: HomeAssistantFormatters,
   options?: DescribeOptions
 ): string => {
   try {
     const description = tryDescribeTrigger(
       trigger,
-      hass,
       entityRegistry,
+      localize,
+      locale,
+      config,
+      states,
+      entities,
+      formatters,
       options
     );
     if (typeof description !== "string") {
@@ -175,7 +198,7 @@ export const describeTrigger = (
     // eslint-disable-next-line no-console
     console.error(error);
 
-    return hass.localize(
+    return localize(
       "ui.panel.config.automation.editor.triggers.describe_error",
       { error: error?.message || String(error) }
     );
@@ -184,20 +207,25 @@ export const describeTrigger = (
 
 const tryDescribeTrigger = (
   trigger: Trigger,
-  hass: HomeAssistant,
   entityRegistry: EntityRegistryEntry[],
+  localize: LocalizeFunc,
+  locale: FrontendLocaleData,
+  config: HassConfig,
+  states: HassEntityStates,
+  entities: HomeAssistant["entities"],
+  formatters: HomeAssistantFormatters,
   options?: DescribeOptions
 ) => {
   if (isTriggerList(trigger)) {
     const triggers = ensureArray(trigger.triggers);
 
     if (!triggers || triggers.length === 0) {
-      return hass.localize(
+      return localize(
         `${triggerTranslationBaseKey}.list.description.no_trigger`
       );
     }
     const count = triggers.length;
-    return hass.localize(`${triggerTranslationBaseKey}.list.description.full`, {
+    return localize(`${triggerTranslationBaseKey}.list.description.full`, {
       count: count,
     });
   }
@@ -208,8 +236,13 @@ const tryDescribeTrigger = (
 
   const description = describeLegacyTrigger(
     trigger as LegacyTrigger,
-    hass,
-    entityRegistry
+    entityRegistry,
+    localize,
+    locale,
+    config,
+    states,
+    entities,
+    formatters
   );
 
   if (description) {
@@ -222,18 +255,23 @@ const tryDescribeTrigger = (
   const type = getTriggerObjectId(trigger.trigger);
 
   return (
-    hass.localize(`component.${domain}.triggers.${type}.name`) ||
-    hass.localize(
+    localize(`component.${domain}.triggers.${type}.name`) ||
+    localize(
       `ui.panel.config.automation.editor.triggers.type.${triggerType as LegacyTrigger["trigger"]}.label`
     ) ||
-    hass.localize(`ui.panel.config.automation.editor.triggers.unknown_trigger`)
+    localize(`ui.panel.config.automation.editor.triggers.unknown_trigger`)
   );
 };
 
 const describeLegacyTrigger = (
   trigger: LegacyTrigger,
-  hass: HomeAssistant,
-  entityRegistry: EntityRegistryEntry[]
+  entityRegistry: EntityRegistryEntry[],
+  localize: LocalizeFunc,
+  locale: FrontendLocaleData,
+  config: HassConfig,
+  states: HassEntityStates,
+  entities: HomeAssistant["entities"],
+  formatters: HomeAssistantFormatters
 ) => {
   // Event Trigger
   if (trigger.trigger === "event" && trigger.event_type) {
@@ -247,16 +285,15 @@ const describeLegacyTrigger = (
       eventTypes.push(trigger.event_type);
     }
 
-    const eventTypesString = formatListWithOrs(hass.locale, eventTypes);
-    return hass.localize(
-      `${triggerTranslationBaseKey}.event.description.full`,
-      { eventTypes: eventTypesString }
-    );
+    const eventTypesString = formatListWithOrs(locale, eventTypes);
+    return localize(`${triggerTranslationBaseKey}.event.description.full`, {
+      eventTypes: eventTypesString,
+    });
   }
 
   // Home Assistant Trigger
   if (trigger.trigger === "homeassistant" && trigger.event) {
-    return hass.localize(
+    return localize(
       trigger.event === "start"
         ? `${triggerTranslationBaseKey}.homeassistant.description.started`
         : `${triggerTranslationBaseKey}.homeassistant.description.shutdown`
@@ -266,34 +303,33 @@ const describeLegacyTrigger = (
   // Numeric State Trigger
   if (trigger.trigger === "numeric_state") {
     const stateObj = Array.isArray(trigger.entity_id)
-      ? hass.states[trigger.entity_id[0]]
-      : (hass.states[trigger.entity_id] as HassEntity | undefined);
+      ? states[trigger.entity_id[0]]
+      : (states[trigger.entity_id] as HassEntityState | undefined);
 
     const attribute = trigger.attribute
       ? stateObj
         ? computeAttributeNameDisplay(
-            hass.localize,
+            localize,
             stateObj,
-            hass.entities,
+            entities,
             trigger.attribute
           )
         : trigger.attribute
       : undefined;
 
-    const duration = trigger.for
-      ? describeDuration(hass.locale, trigger.for)
-      : undefined;
+    const duration =
+      (trigger.for && describeDuration(locale, trigger.for)) || undefined;
 
     const suffix = numericThresholdSuffix(trigger);
     if (!suffix) {
-      return hass.localize(`${triggerTranslationBaseKey}.numeric_state.label`);
+      return localize(`${triggerTranslationBaseKey}.numeric_state.label`);
     }
-    return hass.localize(
+    return localize(
       `${triggerTranslationBaseKey}.numeric_state.description.crossed_${suffix}`,
       {
         attribute: attribute,
-        above: formatNumericLimitValue(hass, trigger.above),
-        below: formatNumericLimitValue(hass, trigger.below),
+        above: formatNumericLimitValue(states, formatters, trigger.above),
+        below: formatNumericLimitValue(states, formatters, trigger.below),
         duration: duration,
       }
     );
@@ -303,15 +339,15 @@ const describeLegacyTrigger = (
   if (trigger.trigger === "state") {
     const entityArray: string[] = ensureArray(trigger.entity_id);
 
-    const stateObj = hass.states[entityArray?.[0]] as HassEntity | undefined;
+    const stateObj = states[entityArray?.[0]] as HassEntityState | undefined;
 
     let attribute = "";
     if (trigger.attribute) {
       attribute = stateObj
         ? computeAttributeNameDisplay(
-            hass.localize,
+            localize,
             stateObj,
-            hass.entities,
+            entities,
             trigger.attribute
           )
         : trigger.attribute;
@@ -334,21 +370,21 @@ const describeLegacyTrigger = (
           from.push(
             stateObj
               ? trigger.attribute
-                ? hass
+                ? formatters
                     .formatEntityAttributeValue(
                       stateObj,
                       trigger.attribute,
                       state
                     )
                     .toString()
-                : hass.formatEntityState(stateObj, state)
+                : formatters.formatEntityState(stateObj, state)
               : state
           );
         }
         if (from.length !== 0) {
           fromString = fromNegated
-            ? formatListWithAnds(hass.locale, from)
-            : formatListWithOrs(hass.locale, from);
+            ? formatListWithAnds(locale, from)
+            : formatListWithOrs(locale, from);
           fromChoice = fromNegated ? "fromNotUsed" : "fromUsed";
         }
       }
@@ -371,21 +407,21 @@ const describeLegacyTrigger = (
           to.push(
             stateObj
               ? trigger.attribute
-                ? hass
+                ? formatters
                     .formatEntityAttributeValue(
                       stateObj,
                       trigger.attribute,
                       state
                     )
                     .toString()
-                : hass.formatEntityState(stateObj, state).toString()
+                : formatters.formatEntityState(stateObj, state).toString()
               : state
           );
         }
         if (to.length !== 0) {
           toString = toNegated
-            ? formatListWithAnds(hass.locale, to)
-            : formatListWithOrs(hass.locale, to);
+            ? formatListWithAnds(locale, to)
+            : formatListWithOrs(locale, to);
           toChoice = toNegated ? "toNotUsed" : "toUsed";
         }
       }
@@ -403,30 +439,27 @@ const describeLegacyTrigger = (
 
     let duration = "";
     if (trigger.for) {
-      duration = describeDuration(hass.locale, trigger.for) ?? "";
+      duration = describeDuration(locale, trigger.for) ?? "";
     }
 
-    return hass.localize(
-      `${triggerTranslationBaseKey}.state.description.changed`,
-      {
-        hasAttribute: attribute !== "" ? "true" : "false",
-        attribute: attribute,
-        anyChange: toChoice === "special" ? "true" : "false",
-        fromChoice: fromChoice,
-        fromString: fromString,
-        toChoice: toChoice,
-        toString: toString,
-        hasDuration: duration !== "" ? "true" : "false",
-        duration: duration,
-      }
-    );
+    return localize(`${triggerTranslationBaseKey}.state.description.changed`, {
+      hasAttribute: attribute !== "" ? "true" : "false",
+      attribute: attribute,
+      anyChange: toChoice === "special" ? "true" : "false",
+      fromChoice: fromChoice,
+      fromString: fromString,
+      toChoice: toChoice,
+      toString: toString,
+      hasDuration: duration !== "" ? "true" : "false",
+      duration: duration,
+    });
   }
 
   // Sun Trigger
   if (trigger.trigger === "sun" && trigger.event) {
-    const duration = formatSunOffset(hass, trigger.offset);
+    const duration = formatSunOffset(locale, trigger.offset);
 
-    return hass.localize(
+    return localize(
       trigger.event === "sunset"
         ? `${triggerTranslationBaseKey}.sun.description.sets`
         : `${triggerTranslationBaseKey}.sun.description.rises`,
@@ -436,17 +469,16 @@ const describeLegacyTrigger = (
 
   // Tag Trigger
   if (trigger.trigger === "tag") {
-    const entity = Object.values(hass.states).find(
+    const entity = Object.values(states).find(
       (state) =>
         state.entity_id.startsWith("tag.") &&
         state.attributes.tag_id === trigger.tag_id
     );
     return entity
-      ? hass.localize(
-          `${triggerTranslationBaseKey}.tag.description.known_tag`,
-          { tag_name: hass.formatEntityName(entity) }
-        )
-      : hass.localize(`${triggerTranslationBaseKey}.tag.description.full`);
+      ? localize(`${triggerTranslationBaseKey}.tag.description.known_tag`, {
+          tag_name: formatters.formatEntityName(entity),
+        })
+      : localize(`${triggerTranslationBaseKey}.tag.description.full`);
   }
 
   // Time Trigger
@@ -454,15 +486,15 @@ const describeLegacyTrigger = (
     const result = ensureArray(trigger.at).map((at) => {
       if (typeof at === "string") {
         if (isValidEntityId(at)) {
-          return `entity ${hass.states[at] ? hass.formatEntityName(hass.states[at]) : at}`;
+          return `entity ${states[at] ? formatters.formatEntityName(states[at]) : at}`;
         }
-        return localizeTimeString(at, hass.locale, hass.config);
+        return localizeTimeString(at, locale, config);
       }
-      const entityStr = `entity ${hass.states[at.entity_id] ? hass.formatEntityName(hass.states[at.entity_id]) : at.entity_id}`;
+      const entityStr = `entity ${states[at.entity_id] ? formatters.formatEntityName(states[at.entity_id]) : at.entity_id}`;
       const offsetStr = at.offset
         ? " " +
-          hass.localize(`${triggerTranslationBaseKey}.time.offset_by`, {
-            offset: describeDuration(hass.locale, at.offset),
+          localize(`${triggerTranslationBaseKey}.time.offset_by`, {
+            offset: describeDuration(locale, at.offset),
           })
         : "";
       return `${entityStr}${offsetStr}`;
@@ -471,30 +503,33 @@ const describeLegacyTrigger = (
     // Handle weekday information if present
     let weekdays: string[] = [];
     if (trigger.weekday) {
-      const weekdayArray = sortWeekdays(
-        hass.locale,
-        ensureArray(trigger.weekday)
-      );
+      const weekdayArray = sortWeekdays(locale, ensureArray(trigger.weekday));
       if (weekdayArray.length > 0) {
         weekdays = weekdayArray.map((day) =>
-          hass.localize(
+          localize(
             `ui.panel.config.automation.editor.triggers.type.time.weekdays.${day}` as any
           )
         );
       }
     }
 
-    return hass.localize(`${triggerTranslationBaseKey}.time.description.full`, {
-      time: formatListWithOrs(hass.locale, result),
+    return localize(`${triggerTranslationBaseKey}.time.description.full`, {
+      time: formatListWithOrs(locale, result),
       hasWeekdays: weekdays.length > 0 ? "true" : "false",
-      weekdays: formatListWithOrs(hass.locale, weekdays),
+      weekdays: formatListWithOrs(locale, weekdays),
     });
   }
 
   // Time Pattern Trigger
   if (trigger.trigger === "time_pattern") {
-    if (!trigger.seconds && !trigger.minutes && !trigger.hours) {
-      return hass.localize(
+    // 0 is a value, e.g. `minutes: 0` in YAML for every hour on the hour
+    const isUnset = (value?: number | string) => value == null || value === "";
+    if (
+      isUnset(trigger.seconds) &&
+      isUnset(trigger.minutes) &&
+      isUnset(trigger.hours)
+    ) {
+      return localize(
         `${triggerTranslationBaseKey}.time_pattern.description.initial`
       );
     }
@@ -619,13 +654,13 @@ const describeLegacyTrigger = (
     }
 
     if (invalidParts.length !== 0) {
-      return hass.localize(
+      return localize(
         `${triggerTranslationBaseKey}.time_pattern.description.invalid`,
         {
           parts: formatListWithAnds(
-            hass.locale,
+            locale,
             invalidParts.map((invalidPart) =>
-              hass.localize(
+              localize(
                 `${triggerTranslationBaseKey}.time_pattern.${invalidPart}`
               )
             )
@@ -634,7 +669,7 @@ const describeLegacyTrigger = (
       );
     }
 
-    return hass.localize(
+    return localize(
       `${triggerTranslationBaseKey}.time_pattern.description.full`,
       {
         secondsChoice: secondsChoice,
@@ -643,19 +678,19 @@ const describeLegacyTrigger = (
         seconds: seconds,
         minutes: minutes,
         hours: hours,
-        secondsWithOrdinal: hass.localize(
+        secondsWithOrdinal: localize(
           `${triggerTranslationBaseKey}.time_pattern.description.ordinal`,
           {
             part: seconds,
           }
         ),
-        minutesWithOrdinal: hass.localize(
+        minutesWithOrdinal: localize(
           `${triggerTranslationBaseKey}.time_pattern.description.ordinal`,
           {
             part: minutes,
           }
         ),
-        hoursWithOrdinal: hass.localize(
+        hoursWithOrdinal: localize(
           `${triggerTranslationBaseKey}.time_pattern.description.ordinal`,
           {
             part: hours,
@@ -667,21 +702,21 @@ const describeLegacyTrigger = (
 
   // Zone Trigger
   if (trigger.trigger === "zone" && trigger.entity_id && trigger.zone) {
-    const entities: string[] = [];
+    const entityNames: string[] = [];
     const zones: string[] = [];
-
-    const states = hass.states;
 
     if (Array.isArray(trigger.entity_id)) {
       for (const entity of trigger.entity_id.values()) {
         if (states[entity]) {
-          entities.push(hass.formatEntityName(states[entity]) || entity);
+          entityNames.push(
+            formatters.formatEntityName(states[entity]) || entity
+          );
         }
       }
     } else {
-      entities.push(
+      entityNames.push(
         states[trigger.entity_id]
-          ? hass.formatEntityName(states[trigger.entity_id])
+          ? formatters.formatEntityName(states[trigger.entity_id])
           : trigger.entity_id
       );
     }
@@ -689,21 +724,21 @@ const describeLegacyTrigger = (
     if (Array.isArray(trigger.zone)) {
       for (const zone of trigger.zone.values()) {
         if (states[zone]) {
-          zones.push(hass.formatEntityName(states[zone]) || zone);
+          zones.push(formatters.formatEntityName(states[zone]) || zone);
         }
       }
     } else {
       zones.push(
         states[trigger.zone]
-          ? hass.formatEntityName(states[trigger.zone])
+          ? formatters.formatEntityName(states[trigger.zone])
           : trigger.zone
       );
     }
 
-    return hass.localize(`${triggerTranslationBaseKey}.zone.description.full`, {
-      entity: formatListWithOrs(hass.locale, entities),
+    return localize(`${triggerTranslationBaseKey}.zone.description.full`, {
+      entity: formatListWithOrs(locale, entityNames),
       event: trigger.event.toString(),
-      zone: formatListWithOrs(hass.locale, zones),
+      zone: formatListWithOrs(locale, zones),
       numberOfZones: zones.length,
     });
   }
@@ -712,7 +747,6 @@ const describeLegacyTrigger = (
   if (trigger.trigger === "geo_location" && trigger.source && trigger.zone) {
     const sources: string[] = [];
     const zones: string[] = [];
-    const states = hass.states;
 
     if (Array.isArray(trigger.source)) {
       for (const source of trigger.source.values()) {
@@ -725,23 +759,23 @@ const describeLegacyTrigger = (
     if (Array.isArray(trigger.zone)) {
       for (const zone of trigger.zone.values()) {
         if (states[zone]) {
-          zones.push(hass.formatEntityName(states[zone]) || zone);
+          zones.push(formatters.formatEntityName(states[zone]) || zone);
         }
       }
     } else {
       zones.push(
         states[trigger.zone]
-          ? hass.formatEntityName(states[trigger.zone])
+          ? formatters.formatEntityName(states[trigger.zone])
           : trigger.zone
       );
     }
 
-    return hass.localize(
+    return localize(
       `${triggerTranslationBaseKey}.geo_location.description.full`,
       {
-        source: formatListWithOrs(hass.locale, sources),
+        source: formatListWithOrs(locale, sources),
         event: trigger.event.toString(),
-        zone: formatListWithOrs(hass.locale, zones),
+        zone: formatListWithOrs(locale, zones),
         numberOfZones: zones.length,
       }
     );
@@ -749,33 +783,31 @@ const describeLegacyTrigger = (
 
   // MQTT Trigger
   if (trigger.trigger === "mqtt") {
-    return hass.localize(`${triggerTranslationBaseKey}.mqtt.description.full`);
+    return localize(`${triggerTranslationBaseKey}.mqtt.description.full`);
   }
 
   // Template Trigger
   if (trigger.trigger === "template") {
     let duration = "";
     if (trigger.for) {
-      duration = describeDuration(hass.locale, trigger.for) ?? "";
+      duration = describeDuration(locale, trigger.for) ?? "";
     }
 
-    return hass.localize(
-      `${triggerTranslationBaseKey}.template.description.full`,
-      { hasDuration: duration !== "" ? "true" : "false", duration: duration }
-    );
+    return localize(`${triggerTranslationBaseKey}.template.description.full`, {
+      hasDuration: duration !== "" ? "true" : "false",
+      duration: duration,
+    });
   }
 
   // Webhook Trigger
   if (trigger.trigger === "webhook") {
-    return hass.localize(
-      `${triggerTranslationBaseKey}.webhook.description.full`
-    );
+    return localize(`${triggerTranslationBaseKey}.webhook.description.full`);
   }
 
   // Conversation Trigger
   if (trigger.trigger === "conversation") {
     if (!trigger.command || !trigger.command.length) {
-      return hass.localize(
+      return localize(
         `${triggerTranslationBaseKey}.conversation.description.empty`
       );
     }
@@ -783,14 +815,14 @@ const describeLegacyTrigger = (
     const commands = ensureArray(trigger.command);
 
     if (commands.length === 1) {
-      return hass.localize(
+      return localize(
         `${triggerTranslationBaseKey}.conversation.description.single`,
         {
           sentence: commands[0],
         }
       );
     }
-    return hass.localize(
+    return localize(
       `${triggerTranslationBaseKey}.conversation.description.multiple`,
       {
         sentence: commands[0],
@@ -801,35 +833,35 @@ const describeLegacyTrigger = (
 
   // Persistent Notification Trigger
   if (trigger.trigger === "persistent_notification") {
-    return hass.localize(
+    return localize(
       `${triggerTranslationBaseKey}.persistent_notification.description.full`
     );
   }
 
   // Device Trigger
   if (trigger.trigger === "device" && trigger.device_id) {
-    const config = trigger as DeviceTrigger;
+    const deviceTrigger = trigger as DeviceTrigger;
     const localized = localizeDeviceAutomationTrigger(
-      hass.localize,
-      hass.states,
-      hass.formatEntityName,
+      localize,
+      states,
+      formatters.formatEntityName,
       entityRegistry,
-      config
+      deviceTrigger
     );
     if (localized) {
       return localized;
     }
-    const stateObj = hass.states[config.entity_id as string] as
-      HassEntity | undefined;
-    return `${stateObj ? hass.formatEntityName(stateObj) : config.entity_id} ${
-      config.type
+    const stateObj = states[deviceTrigger.entity_id as string] as
+      HassEntityState | undefined;
+    return `${stateObj ? formatters.formatEntityName(stateObj) : deviceTrigger.entity_id} ${
+      deviceTrigger.type
     }`;
   }
 
   // Calendar Trigger
   if (trigger.trigger === "calendar") {
-    const calendarEntity = hass.states[trigger.entity_id]
-      ? hass.formatEntityName(hass.states[trigger.entity_id])
+    const calendarEntity = states[trigger.entity_id]
+      ? formatters.formatEntityName(states[trigger.entity_id])
       : trigger.entity_id;
 
     let offsetChoice = "other";
@@ -841,49 +873,44 @@ const describeLegacyTrigger = (
         enableSecond: true,
         enableMillisecond: true,
       });
-      offset = formatDurationLong(hass.locale, normalized.duration);
+      offset = formatDurationLong(locale, normalized.duration);
       if (offset) {
         offsetChoice = normalized.negative ? "before" : "after";
       }
     }
 
-    return hass.localize(
-      `${triggerTranslationBaseKey}.calendar.description.full`,
-      {
-        eventChoice: trigger.event,
-        offsetChoice: offsetChoice,
-        offset: offset,
-        hasCalendar: trigger.entity_id ? "true" : "false",
-        calendar: calendarEntity,
-      }
-    );
+    return localize(`${triggerTranslationBaseKey}.calendar.description.full`, {
+      eventChoice: trigger.event,
+      offsetChoice: offsetChoice,
+      offset: offset,
+      hasCalendar: trigger.entity_id ? "true" : "false",
+      calendar: calendarEntity,
+    });
   }
   return undefined;
 };
 
 const formatSunOffset = (
-  hass: HomeAssistant,
+  locale: FrontendLocaleData,
   offset?: number | string | ForDict
 ): string => {
   if (!offset) {
     return "";
   }
-  if (typeof offset === "number") {
-    return secondsToDuration(offset)!;
-  }
   if (typeof offset === "string") {
     return offset;
   }
-  if (!durationDataToSeconds(offset)) {
+  const duration = typeof offset === "number" ? { seconds: offset } : offset;
+  if (!durationDataToSeconds(duration)) {
     return "";
   }
   try {
-    const normalized = normalizeDuration(offset, {
+    const normalized = normalizeDuration(duration, {
       enableDay: false,
       enableSecond: true,
       enableMillisecond: true,
     });
-    const formatted = formatDurationDigital(hass.locale, normalized.duration);
+    const formatted = formatDurationDigital(locale, normalized.duration);
     return `${normalized.negative ? "-" : "+"}${formatted}`;
   } catch (_e) {
     return JSON.stringify(offset);
@@ -892,15 +919,25 @@ const formatSunOffset = (
 
 export const describeCondition = (
   condition: Condition,
-  hass: HomeAssistant,
   entityRegistry: EntityRegistryEntry[],
+  localize: LocalizeFunc,
+  locale: FrontendLocaleData,
+  config: HassConfig,
+  states: HassEntityStates,
+  entities: HomeAssistant["entities"],
+  formatters: HomeAssistantFormatters,
   options?: DescribeOptions
 ): string => {
   try {
     const description = tryDescribeCondition(
       condition,
-      hass,
       entityRegistry,
+      localize,
+      locale,
+      config,
+      states,
+      entities,
+      formatters,
       options
     );
     if (typeof description !== "string") {
@@ -911,7 +948,7 @@ export const describeCondition = (
     // eslint-disable-next-line no-console
     console.error(error);
 
-    return hass.localize(
+    return localize(
       "ui.panel.config.automation.editor.conditions.describe_error",
       { error: error?.message || String(error) }
     );
@@ -920,12 +957,17 @@ export const describeCondition = (
 
 const tryDescribeCondition = (
   condition: Condition,
-  hass: HomeAssistant,
   entityRegistry: EntityRegistryEntry[],
+  localize: LocalizeFunc,
+  locale: FrontendLocaleData,
+  config: HassConfig,
+  states: HassEntityStates,
+  entities: HomeAssistant["entities"],
+  formatters: HomeAssistantFormatters,
   options?: DescribeOptions
 ) => {
   if (typeof condition === "string" && hasTemplate(condition)) {
-    return hass.localize(
+    return localize(
       `${conditionsTranslationBaseKey}.template.description.full`
     );
   }
@@ -935,7 +977,7 @@ const tryDescribeCondition = (
   }
 
   if (condition.condition === "trigger") {
-    return hass.localize(
+    return localize(
       `${conditionsTranslationBaseKey}.trigger.description.summary`
     );
   }
@@ -957,8 +999,13 @@ const tryDescribeCondition = (
 
   const description = describeLegacyCondition(
     condition as LegacyCondition,
-    hass,
-    entityRegistry
+    entityRegistry,
+    localize,
+    locale,
+    config,
+    states,
+    entities,
+    formatters
   );
 
   if (description) {
@@ -971,145 +1018,138 @@ const tryDescribeCondition = (
   const type = getConditionObjectId(condition.condition);
 
   return (
-    hass.localize(`component.${domain}.conditions.${type}.name`) ||
-    hass.localize(
+    localize(`component.${domain}.conditions.${type}.name`) ||
+    localize(
       `ui.panel.config.automation.editor.conditions.type.${conditionType as LegacyCondition["condition"]}.label`
     ) ||
-    hass.localize(
-      `ui.panel.config.automation.editor.conditions.unknown_condition`
-    )
+    localize(`ui.panel.config.automation.editor.conditions.unknown_condition`)
   );
 };
 
 const describeLegacyCondition = (
   condition: LegacyCondition,
-  hass: HomeAssistant,
-  entityRegistry: EntityRegistryEntry[]
+  entityRegistry: EntityRegistryEntry[],
+  localize: LocalizeFunc,
+  locale: FrontendLocaleData,
+  config: HassConfig,
+  states: HassEntityStates,
+  entities: HomeAssistant["entities"],
+  formatters: HomeAssistantFormatters
 ) => {
   if (condition.condition === "or") {
     const conditions = ensureArray(condition.conditions);
 
     if (!conditions || conditions.length === 0) {
-      return hass.localize(
+      return localize(
         `${conditionsTranslationBaseKey}.or.description.no_conditions`
       );
     }
     const count = conditions.length;
-    return hass.localize(
-      `${conditionsTranslationBaseKey}.or.description.full`,
-      {
-        count: count,
-      }
-    );
+    return localize(`${conditionsTranslationBaseKey}.or.description.full`, {
+      count: count,
+    });
   }
 
   if (condition.condition === "and") {
     const conditions = ensureArray(condition.conditions);
 
     if (!conditions || conditions.length === 0) {
-      return hass.localize(
+      return localize(
         `${conditionsTranslationBaseKey}.and.description.no_conditions`
       );
     }
     const count = conditions.length;
-    return hass.localize(
-      `${conditionsTranslationBaseKey}.and.description.full`,
-      {
-        count: count,
-      }
-    );
+    return localize(`${conditionsTranslationBaseKey}.and.description.full`, {
+      count: count,
+    });
   }
 
   if (condition.condition === "not") {
     const conditions = ensureArray(condition.conditions);
 
     if (!conditions || conditions.length === 0) {
-      return hass.localize(
+      return localize(
         `${conditionsTranslationBaseKey}.not.description.no_conditions`
       );
     }
     if (conditions.length === 1) {
-      return hass.localize(
+      return localize(
         `${conditionsTranslationBaseKey}.not.description.one_condition`
       );
     }
-    return hass.localize(
-      `${conditionsTranslationBaseKey}.not.description.full`,
-      { count: conditions.length }
-    );
+    return localize(`${conditionsTranslationBaseKey}.not.description.full`, {
+      count: conditions.length,
+    });
   }
 
   // State Condition
   if (condition.condition === "state") {
-    const stateObj = hass.states[
+    const stateObj = states[
       Array.isArray(condition.entity_id)
         ? condition.entity_id[0]
         : condition.entity_id
-    ] as HassEntity | undefined;
+    ] as HassEntityState | undefined;
 
     let attribute = "";
     if (condition.attribute) {
       attribute = stateObj
         ? computeAttributeNameDisplay(
-            hass.localize,
+            localize,
             stateObj,
-            hass.entities,
+            entities,
             condition.attribute
           )
         : condition.attribute;
     }
 
-    const states: string[] = [];
+    const stateLabels: string[] = [];
     if (Array.isArray(condition.state)) {
       for (const state of condition.state.values()) {
-        states.push(
+        stateLabels.push(
           stateObj
             ? condition.attribute
-              ? hass
+              ? formatters
                   .formatEntityAttributeValue(
                     stateObj,
                     condition.attribute,
                     state
                   )
                   .toString()
-              : hass.formatEntityState(stateObj, state)
+              : formatters.formatEntityState(stateObj, state)
             : state
         );
       }
     } else if (condition.state != null && condition.state !== "") {
-      states.push(
+      stateLabels.push(
         stateObj
           ? condition.attribute
-            ? hass
+            ? formatters
                 .formatEntityAttributeValue(
                   stateObj,
                   condition.attribute,
                   condition.state
                 )
                 .toString()
-            : hass.formatEntityState(stateObj, condition.state.toString())
+            : formatters.formatEntityState(stateObj, condition.state.toString())
           : condition.state.toString()
       );
     }
 
     let duration = "";
     if (condition.for) {
-      duration = describeDuration(hass.locale, condition.for) || "";
+      duration = describeDuration(locale, condition.for) || "";
     }
 
-    if (states.length === 0) {
-      return hass.localize(`${conditionsTranslationBaseKey}.state.label`);
+    if (stateLabels.length === 0) {
+      return localize(`${conditionsTranslationBaseKey}.state.label`);
     }
-    return hass.localize(
-      `${conditionsTranslationBaseKey}.state.description.is`,
-      {
-        hasAttribute: attribute !== "" ? "true" : "false",
-        attribute: attribute,
-        states: formatListWithOrs(hass.locale, states),
-        hasDuration: duration !== "" ? "true" : "false",
-        duration: duration,
-      }
-    );
+    return localize(`${conditionsTranslationBaseKey}.state.description.is`, {
+      hasAttribute: attribute !== "" ? "true" : "false",
+      attribute: attribute,
+      states: formatListWithOrs(locale, stateLabels),
+      hasDuration: duration !== "" ? "true" : "false",
+      duration: duration,
+    });
   }
 
   // Numeric State Condition
@@ -1117,14 +1157,14 @@ const describeLegacyCondition = (
     const entity_ids = condition.entity_id
       ? ensureArray(condition.entity_id)
       : [];
-    const stateObj = hass.states[entity_ids[0]] as HassEntity | undefined;
+    const stateObj = states[entity_ids[0]] as HassEntityState | undefined;
 
     const attribute = condition.attribute
       ? stateObj
         ? computeAttributeNameDisplay(
-            hass.localize,
+            localize,
             stateObj,
-            hass.entities,
+            entities,
             condition.attribute
           )
         : condition.attribute
@@ -1132,16 +1172,14 @@ const describeLegacyCondition = (
 
     const suffix = numericThresholdSuffix(condition);
     if (!suffix) {
-      return hass.localize(
-        `${conditionsTranslationBaseKey}.numeric_state.label`
-      );
+      return localize(`${conditionsTranslationBaseKey}.numeric_state.label`);
     }
-    return hass.localize(
+    return localize(
       `${conditionsTranslationBaseKey}.numeric_state.description.is_${suffix}`,
       {
         attribute,
-        above: formatNumericLimitValue(hass, condition.above),
-        below: formatNumericLimitValue(hass, condition.below),
+        above: formatNumericLimitValue(states, formatters, condition.above),
+        below: formatNumericLimitValue(states, formatters, condition.below),
       }
     );
   }
@@ -1157,27 +1195,27 @@ const describeLegacyCondition = (
           ? condition.before
           : condition.before.includes(".")
             ? `entity ${
-                hass.states[condition.before]
-                  ? hass.formatEntityName(hass.states[condition.before])
+                states[condition.before]
+                  ? formatters.formatEntityName(states[condition.before])
                   : condition.before
               }`
-            : localizeTimeString(condition.before, hass.locale, hass.config);
+            : localizeTimeString(condition.before, locale, config);
 
       const after =
         typeof condition.after !== "string"
           ? condition.after
           : condition.after.includes(".")
             ? `entity ${
-                hass.states[condition.after]
-                  ? hass.formatEntityName(hass.states[condition.after])
+                states[condition.after]
+                  ? formatters.formatEntityName(states[condition.after])
                   : condition.after
               }`
-            : localizeTimeString(condition.after, hass.locale, hass.config);
+            : localizeTimeString(condition.after, locale, config);
 
       let localizedDays: string[] = [];
       if (validWeekdays) {
-        localizedDays = sortWeekdays(hass.locale, weekdaysArray).map((d) =>
-          hass.localize(
+        localizedDays = sortWeekdays(locale, weekdaysArray).map((d) =>
+          localize(
             `ui.panel.config.automation.editor.conditions.type.time.weekdays.${d}`
           )
         );
@@ -1206,30 +1244,27 @@ const describeLegacyCondition = (
         hasTime = "before";
       }
 
-      return hass.localize(
-        `${conditionsTranslationBaseKey}.time.description.full`,
-        {
-          hasTime: hasTime,
-          hasTimeAndDay: (after || before) && validWeekdays ? "true" : "false",
-          hasDay: validWeekdays ? "true" : "false",
-          time_before: before,
-          time_after: after,
-          day: formatListWithOrs(hass.locale, localizedDays),
-        }
-      );
+      return localize(`${conditionsTranslationBaseKey}.time.description.full`, {
+        hasTime: hasTime,
+        hasTimeAndDay: (after || before) && validWeekdays ? "true" : "false",
+        hasDay: validWeekdays ? "true" : "false",
+        time_before: before,
+        time_after: after,
+        day: formatListWithOrs(locale, localizedDays),
+      });
     }
   }
 
   // Sun condition
   if (condition.condition === "sun" && (condition.before || condition.after)) {
     const afterDuration = condition.after
-      ? formatSunOffset(hass, condition.after_offset)
+      ? formatSunOffset(locale, condition.after_offset)
       : "";
     const beforeDuration = condition.before
-      ? formatSunOffset(hass, condition.before_offset)
+      ? formatSunOffset(locale, condition.before_offset)
       : "";
 
-    return hass.localize(
+    return localize(
       `${conditionsTranslationBaseKey}.sun.description.${condition.before && condition.after ? "between" : condition.before ? "before" : "after"}`,
       {
         afterChoice: condition.after ?? "other",
@@ -1244,21 +1279,21 @@ const describeLegacyCondition = (
 
   // Zone condition
   if (condition.condition === "zone" && condition.entity_id && condition.zone) {
-    const entities: string[] = [];
+    const entityNames: string[] = [];
     const zones: string[] = [];
-
-    const states = hass.states;
 
     if (Array.isArray(condition.entity_id)) {
       for (const entity of condition.entity_id.values()) {
         if (states[entity]) {
-          entities.push(hass.formatEntityName(states[entity]) || entity);
+          entityNames.push(
+            formatters.formatEntityName(states[entity]) || entity
+          );
         }
       }
     } else {
-      entities.push(
+      entityNames.push(
         states[condition.entity_id]
-          ? hass.formatEntityName(states[condition.entity_id])
+          ? formatters.formatEntityName(states[condition.entity_id])
           : condition.entity_id
       );
     }
@@ -1266,51 +1301,49 @@ const describeLegacyCondition = (
     if (Array.isArray(condition.zone)) {
       for (const zone of condition.zone.values()) {
         if (states[zone]) {
-          zones.push(hass.formatEntityName(states[zone]) || zone);
+          zones.push(formatters.formatEntityName(states[zone]) || zone);
         }
       }
     } else {
       zones.push(
         states[condition.zone]
-          ? hass.formatEntityName(states[condition.zone])
+          ? formatters.formatEntityName(states[condition.zone])
           : condition.zone
       );
     }
 
-    const entitiesString = formatListWithOrs(hass.locale, entities);
-    const zonesString = formatListWithOrs(hass.locale, zones);
-    return hass.localize(
-      `${conditionsTranslationBaseKey}.zone.description.full`,
-      {
-        entity: entitiesString,
-        numberOfEntities: entities.length,
-        zone: zonesString,
-        numberOfZones: zones.length,
-      }
-    );
+    // The condition passes only when every entity is in one of the zones
+    const entitiesString = formatListWithAnds(locale, entityNames);
+    const zonesString = formatListWithOrs(locale, zones);
+    return localize(`${conditionsTranslationBaseKey}.zone.description.full`, {
+      entity: entitiesString,
+      numberOfEntities: entityNames.length,
+      zone: zonesString,
+      numberOfZones: zones.length,
+    });
   }
 
   if (condition.condition === "device" && condition.device_id) {
-    const config = condition as DeviceCondition;
+    const deviceCondition = condition as DeviceCondition;
     const localized = localizeDeviceAutomationCondition(
-      hass.localize,
-      hass.states,
-      hass.formatEntityName,
+      localize,
+      states,
+      formatters.formatEntityName,
       entityRegistry,
-      config
+      deviceCondition
     );
     if (localized) {
       return localized;
     }
-    const stateObj = hass.states[config.entity_id as string] as
-      HassEntity | undefined;
-    return `${stateObj ? hass.formatEntityName(stateObj) : config.entity_id} ${
-      config.type
+    const stateObj = states[deviceCondition.entity_id as string] as
+      HassEntityState | undefined;
+    return `${stateObj ? formatters.formatEntityName(stateObj) : deviceCondition.entity_id} ${
+      deviceCondition.type
     }`;
   }
 
   if (condition.condition === "template") {
-    return hass.localize(
+    return localize(
       `${conditionsTranslationBaseKey}.template.description.full`
     );
   }

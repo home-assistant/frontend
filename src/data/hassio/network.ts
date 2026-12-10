@@ -42,7 +42,7 @@ export interface AccessPoints {
 
 export interface WifiConfiguration {
   mode: "infrastructure" | "mesh" | "adhoc" | "ap";
-  auth: "open" | "wep" | "wpa-psk";
+  auth: "open" | "wep" | "wpa-psk" | "sae";
   ssid: string;
   signal: number | null;
   psk?: string;

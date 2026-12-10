@@ -1,3 +1,4 @@
+import type { ContextType } from "@lit/context";
 import { mdiLinkVariantOff } from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -9,11 +10,18 @@ import "../../../../components/ha-tooltip";
 import "../../../../components/ha-trigger-icon";
 import type { TriggerCondition } from "../../../../data/automation";
 import { describeTrigger } from "../../../../data/automation_i18n";
-import { fullEntitiesContext } from "../../../../data/context";
+import {
+  configContext,
+  entitiesContext,
+  formattersContext,
+  fullEntitiesContext,
+  internationalizationContext,
+  statesContext,
+} from "../../../../data/context";
 import type { EntityRegistryEntry } from "../../../../data/entity/entity_registry";
-import type { HomeAssistant } from "../../../../types";
 import {
   automationTriggerContext,
+  triggerOptionsResolved,
   type AutomationTriggerContext,
 } from "./automation-trigger-id";
 
@@ -21,7 +29,25 @@ import {
 export class HaAutomationTriggerReferences extends LitElement {
   @property({ attribute: false }) public condition!: TriggerCondition;
 
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: ContextType<typeof statesContext>;
+
+  @state()
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities!: ContextType<typeof entitiesContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _config!: ContextType<typeof configContext>;
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: ContextType<typeof formattersContext>;
 
   @state()
   @consume({ context: fullEntitiesContext, subscribe: true })
@@ -41,10 +67,11 @@ export class HaAutomationTriggerReferences extends LitElement {
     const missingIds = selectedIds.filter(
       (id) => !options.some((option) => option.id === id)
     );
+    const resolved = triggerOptionsResolved(this._triggers);
 
     if (options.length && !selectedIds.length) {
       return html`<span class="trigger-reference no-selection">
-        ${this.hass.localize(
+        ${this._i18n.localize(
           "ui.panel.config.automation.editor.conditions.type.trigger.no_triggers_selected"
         )}
       </span>`;
@@ -58,7 +85,7 @@ export class HaAutomationTriggerReferences extends LitElement {
               id="trigger-index-badge-${option.index}"
               tabindex=${showIndices ? "0" : "-1"}
               class="trigger-index-badge ${showIndices ? "" : "hidden"}"
-              aria-label=${this.hass.localize(
+              aria-label=${this._i18n.localize(
                 "ui.panel.config.automation.editor.triggers.trigger_index_aria_label",
                 { number: option.index + 1 }
               )}
@@ -69,7 +96,7 @@ export class HaAutomationTriggerReferences extends LitElement {
               showIndices
                 ? html`<ha-tooltip for="trigger-index-badge-${option.index}"
                     ><p>
-                      ${this.hass.localize(
+                      ${this._i18n.localize(
                         "ui.panel.config.automation.editor.triggers.trigger_index_tooltip"
                       )}
                     </p></ha-tooltip
@@ -81,23 +108,36 @@ export class HaAutomationTriggerReferences extends LitElement {
             ></ha-trigger-icon>
             <span class="trigger-reference-label">
               ${capitalizeFirstLetter(
-                describeTrigger(option.trigger, this.hass, this._entityReg)
+                describeTrigger(
+                  option.trigger,
+                  this._entityReg,
+                  this._i18n.localize,
+                  this._i18n.locale,
+                  this._config.config,
+                  this._states,
+                  this._entities,
+                  this._formatters
+                )
               )}
             </span>
           </span>
         `
       ),
-      missingIds.map(
-        () => html`
-          <span class="trigger-reference missing">
-            <ha-svg-icon .path=${mdiLinkVariantOff}></ha-svg-icon>
-            <span>
-              ${this.hass.localize(
-                "ui.panel.config.automation.editor.conditions.type.trigger.missing_trigger"
-              )}
-            </span>
-          </span>
-        `
+      missingIds.map((id) =>
+        resolved
+          ? html`
+              <span class="trigger-reference missing">
+                <ha-svg-icon .path=${mdiLinkVariantOff}></ha-svg-icon>
+                <span>
+                  ${this._i18n.localize(
+                    "ui.panel.config.automation.editor.conditions.type.trigger.missing_trigger"
+                  )}
+                </span>
+              </span>
+            `
+          : html`<span class="trigger-reference">
+              <span class="trigger-reference-label">${id}</span>
+            </span>`
       ),
     ];
   }

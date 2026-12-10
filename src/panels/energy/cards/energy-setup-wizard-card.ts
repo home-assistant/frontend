@@ -35,6 +35,8 @@ export class EnergySetupWizard extends LitElement implements LovelaceCard {
     device_consumption: [],
     device_consumption_water: [],
     device_consumption_gas: [],
+    device_consumption_heat: [],
+    fixed_costs: [],
   };
 
   public getCardSize() {

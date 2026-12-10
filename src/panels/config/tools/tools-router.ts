@@ -1,4 +1,5 @@
 import { customElement, property } from "lit/decorators";
+import { fetchLabFeatures } from "../../../data/labs";
 import type { RouterOptions } from "../../../layouts/hass-router-page";
 import { HassRouterPage } from "../../../layouts/hass-router-page";
 import type { HomeAssistant } from "../../../types";
@@ -36,7 +37,7 @@ class ToolsRouter extends HassRouterPage {
       },
       state: {
         tag: "tools-state",
-        load: () => import("./state/tools-state"),
+        load: () => this._loadStatesTool(),
       },
       template: {
         tag: "tools-template",
@@ -64,6 +65,34 @@ class ToolsRouter extends HassRouterPage {
       },
     },
   };
+
+  // The new States tool is a Labs preview feature, read once: turning it on or
+  // off takes effect on the next reload
+  private _newStatesTool?: boolean;
+
+  private async _loadStatesTool() {
+    this._newStatesTool ??= await fetchLabFeatures(this.hass).then(
+      (features) =>
+        features.some(
+          (feature) =>
+            feature.domain === "frontend" &&
+            feature.preview_feature === "new_states_tool" &&
+            feature.enabled
+        ),
+      () => false
+    );
+
+    return this._newStatesTool
+      ? import("./state/tools-state")
+      : import("./state/tools-state-legacy");
+  }
+
+  // The page is created once its load has finished, so the feature is known
+  protected createElement(tag: string) {
+    return super.createElement(
+      tag === "tools-state" && !this._newStatesTool ? "tools-state-legacy" : tag
+    );
+  }
 
   protected createLoadingScreen() {
     const loadingScreen = super.createLoadingScreen();

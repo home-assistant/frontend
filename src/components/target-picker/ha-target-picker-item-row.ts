@@ -10,7 +10,7 @@ import {
   mdiTextureBox,
 } from "@mdi/js";
 import type { ContextType } from "@lit/context";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import {
   css,
   html,
@@ -456,6 +456,7 @@ export class HaTargetPickerItemRow extends LitElement {
           ? html`
               <ha-icon-button
                 .path=${mdiClose}
+                .label=${this._i18n.localize("ui.common.remove")}
                 slot="end"
                 @click=${this._removeItem}
               ></ha-icon-button>
@@ -472,6 +473,7 @@ export class HaTargetPickerItemRow extends LitElement {
               .indeterminate=${live(rowState.indeterminate)}
               .disabled=${rowState.disabled}
               .title=${name}
+              .accessibleLabel=${name}
               @change=${this._selectionChanged}
               @click=${stopPropagation}
             ></ha-checkbox>`
@@ -575,7 +577,7 @@ export class HaTargetPickerItemRow extends LitElement {
     }: {
       iconPath?: string | null;
       fallbackIconPath?: string;
-      stateObject?: HassEntity;
+      stateObject?: HassEntityState;
     },
     item: TargetItem,
     slot?: string
@@ -615,7 +617,8 @@ export class HaTargetPickerItemRow extends LitElement {
       return html`<ha-state-icon
         slot=${ifDefined(slot)}
         .stateObj=${
-          stateObject || ({ entity_id: item.id, attributes: {} } as HassEntity)
+          stateObject ||
+          ({ entity_id: item.id, attributes: {} } as HassEntityState)
         }
       ></ha-state-icon>`;
     }
@@ -880,7 +883,7 @@ export class HaTargetPickerItemRow extends LitElement {
       };
     }
     if (type === "entity") {
-      const stateObject: HassEntity | undefined = this._states?.[item];
+      const stateObject: HassEntityState | undefined = this._states?.[item];
       // External statistics have no state, only the metadata the recorder keeps.
       if (!stateObject && this._statistic?.statistic_id === item) {
         return {

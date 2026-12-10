@@ -1,3 +1,4 @@
+import type { ContextType } from "@lit/context";
 import { mdiAlert, mdiLinkVariantOff } from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -6,8 +7,10 @@ import { consume } from "../../../../../common/decorators/consume";
 import { ensureArray } from "../../../../../common/array/ensure-array";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import { capitalizeFirstLetter } from "../../../../../common/string/capitalize-first-letter";
+import "../../../../../components/animation/ha-fade-in";
 import "../../../../../components/ha-alert";
 import "../../../../../components/ha-button";
+import "../../../../../components/ha-spinner";
 import "../../../../../components/ha-svg-icon";
 import "../../../../../components/ha-trigger-icon";
 import "../../../../../components/item/ha-list-item-option";
@@ -17,18 +20,43 @@ import type { TriggerCondition } from "../../../../../data/automation";
 import {
   automationTriggerContext,
   hasCustomTriggerId,
+  triggerOptionsResolved,
   type AutomationTriggerContext,
   type TriggerIdOption,
 } from "../../trigger/automation-trigger-id";
 import { describeTrigger } from "../../../../../data/automation_i18n";
-import { fullEntitiesContext } from "../../../../../data/context";
+import {
+  configContext,
+  entitiesContext,
+  formattersContext,
+  fullEntitiesContext,
+  internationalizationContext,
+  statesContext,
+} from "../../../../../data/context";
 import type { EntityRegistryEntry } from "../../../../../data/entity/entity_registry";
-import type { HomeAssistant } from "../../../../../types";
 import { rowStyles } from "../../styles";
 
 @customElement("ha-automation-condition-trigger")
 export class HaTriggerCondition extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: ContextType<typeof statesContext>;
+
+  @state()
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities!: ContextType<typeof entitiesContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _config!: ContextType<typeof configContext>;
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: ContextType<typeof formattersContext>;
 
   @property({ attribute: false }) public condition!: TriggerCondition;
 
@@ -53,18 +81,35 @@ export class HaTriggerCondition extends LitElement {
     const selectedIds = (ensureArray(this.condition.id) ?? []).filter(Boolean);
     const triggerIdOptions = this._triggers?.options ?? [];
     const missingIds = this._missingIds(this.condition.id, triggerIdOptions);
+    const status = this._triggers?.blueprintStatus;
+    const resolved = triggerOptionsResolved(this._triggers);
 
     if (!triggerIdOptions.length && !selectedIds.length) {
-      return this.hass.localize(
-        "ui.panel.config.automation.editor.conditions.type.trigger.no_triggers"
-      );
+      switch (status) {
+        case "loading":
+          return html`<ha-fade-in .delay=${500}>
+            <ha-spinner size="small"></ha-spinner>
+          </ha-fade-in>`;
+        case "failed":
+          return this._i18n.localize(
+            "ui.panel.config.automation.editor.conditions.type.trigger.blueprint_triggers_unavailable"
+          );
+        case "loaded":
+          return this._i18n.localize(
+            "ui.panel.config.automation.editor.conditions.type.trigger.blueprint_no_trigger_ids"
+          );
+        case undefined:
+          return this._i18n.localize(
+            "ui.panel.config.automation.editor.conditions.type.trigger.no_triggers"
+          );
+      }
     }
 
     return html`
       ${
-        missingIds.length
+        resolved && missingIds.length
           ? html`<ha-alert alert-type="warning">
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.automation.editor.conditions.type.trigger.missing_triggers"
               )}
             </ha-alert>`
@@ -73,7 +118,7 @@ export class HaTriggerCondition extends LitElement {
       ${
         triggerIdOptions.some((option) => option.duplicate)
           ? html`<ha-alert alert-type="warning">
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.automation.editor.conditions.type.trigger.duplicate_ids"
               )}
               <ha-button
@@ -84,7 +129,7 @@ export class HaTriggerCondition extends LitElement {
                 .disabled=${this.disabled}
                 @click=${this._fixDuplicateIds}
               >
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.automation.editor.conditions.type.trigger.duplicate_ids_fix"
                 )}
               </ha-button>
@@ -106,7 +151,13 @@ export class HaTriggerCondition extends LitElement {
               appearance="checkbox"
             >
               <span slot="start" class="trigger-row-leading">
-                <span class="trigger-index-badge">${option.index + 1}</span>
+                ${
+                  this._triggers?.showIndices
+                    ? html`<span class="trigger-index-badge"
+                        >${option.index + 1}</span
+                      >`
+                    : nothing
+                }
                 <ha-trigger-icon
                   .trigger=${
                     "trigger" in option.trigger ? option.trigger.trigger : ""
@@ -115,11 +166,22 @@ export class HaTriggerCondition extends LitElement {
               </span>
               <span slot="headline">
                 ${capitalizeFirstLetter(
-                  describeTrigger(option.trigger, this.hass, this._entityReg)
+                  describeTrigger(
+                    option.trigger,
+                    this._entityReg,
+                    this._i18n.localize,
+                    this._i18n.locale,
+                    this._config.config,
+                    this._states,
+                    this._entities,
+                    this._formatters
+                  )
                 )}
               </span>
               ${
-                option.duplicate || hasCustomTriggerId(option)
+                option.duplicate ||
+                hasCustomTriggerId(option) ||
+                !this._triggers?.showIndices
                   ? html`<span
                       slot="supporting-text"
                       class="trigger-id ${option.duplicate ? "duplicate" : ""}"
@@ -129,7 +191,7 @@ export class HaTriggerCondition extends LitElement {
                           ? html`<ha-svg-icon
                               .path=${mdiAlert}
                               role="img"
-                              aria-label=${this.hass.localize(
+                              aria-label=${this._i18n.localize(
                                 "ui.panel.config.automation.editor.conditions.type.trigger.duplicate_id"
                               )}
                             ></ha-svg-icon>`
@@ -152,14 +214,22 @@ export class HaTriggerCondition extends LitElement {
               .disabled=${this.disabled}
               appearance="checkbox"
             >
-              <span slot="start" class="missing-trigger-badge">
-                <ha-svg-icon .path=${mdiLinkVariantOff}></ha-svg-icon>
-                <span class="missing-trigger-id">${id}</span>
-              </span>
+              ${
+                resolved
+                  ? html`<span slot="start" class="missing-trigger-badge">
+                      <ha-svg-icon .path=${mdiLinkVariantOff}></ha-svg-icon>
+                      <span class="missing-trigger-id">${id}</span>
+                    </span>`
+                  : nothing
+              }
               <span slot="headline">
-                ${this.hass.localize(
-                  "ui.panel.config.automation.editor.conditions.type.trigger.missing_trigger"
-                )}
+                ${
+                  resolved
+                    ? this._i18n.localize(
+                        "ui.panel.config.automation.editor.conditions.type.trigger.missing_trigger"
+                      )
+                    : id
+                }
               </span>
             </ha-list-item-option>
           `
@@ -197,8 +267,7 @@ export class HaTriggerCondition extends LitElement {
         ? ids
         : [...ids, id]
       : ids.filter((_id) => _id !== id);
-    if (this._triggers) {
-      this._triggers.select(this.condition, selectedIds);
+    if (this._triggers?.select(this.condition, selectedIds)) {
       return;
     }
     fireEvent(this, "value-changed", {
@@ -235,17 +304,13 @@ export class HaTriggerCondition extends LitElement {
       ha-list-selectable {
         --ha-list-gap: var(--ha-space-2);
         --ha-list-padding: 0;
-      }
-      ha-list-item-option {
-        --ha-list-item-padding: var(--ha-space-1) var(--ha-space-2);
+        margin-inline: calc(var(--ha-space-4) * -1);
       }
       .trigger-row-leading {
         display: inline-flex;
         align-items: center;
-        gap: var(--ha-space-2);
       }
       ha-trigger-icon {
-        --mdc-icon-size: 20px;
         color: var(--ha-color-on-neutral-quiet);
       }
       .missing-trigger-badge {

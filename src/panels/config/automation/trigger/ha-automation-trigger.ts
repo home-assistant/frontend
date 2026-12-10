@@ -1,3 +1,4 @@
+import type { ContextType } from "@lit/context";
 import { mdiDragHorizontalVariant, mdiPlus } from "@mdi/js";
 import deepClone from "deep-clone-simple";
 import type { HassServiceTarget } from "home-assistant-js-websocket";
@@ -5,6 +6,8 @@ import type { PropertyValues } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { repeat } from "lit/directives/repeat";
+import { ifDefined } from "lit/directives/if-defined";
+import { renderMoveShortcutHint } from "../../../../common/keyboard/render-move-shortcut-hint";
 import { consume } from "../../../../common/decorators/consume";
 import { ensureArray } from "../../../../common/array/ensure-array";
 import { fireEvent } from "../../../../common/dom/fire_event";
@@ -12,8 +15,15 @@ import { stopPropagation } from "../../../../common/dom/stop_propagation";
 import "../../../../components/ha-button";
 import "../../../../components/ha-sortable";
 import "../../../../components/ha-svg-icon";
+import "../../../../components/ha-tooltip";
 import type { Trigger } from "../../../../data/automation";
-import { triggerDescriptionsContext } from "../../../../data/context";
+import {
+  areasContext,
+  devicesContext,
+  internationalizationContext,
+  statesContext,
+  triggerDescriptionsContext,
+} from "../../../../data/context";
 import type { TriggerDescriptions } from "../../../../data/trigger";
 import { isTriggerList } from "../../../../data/trigger";
 import { createTrigger } from "../automation-element-config";
@@ -33,6 +43,19 @@ import type HaAutomationTriggerRow from "./ha-automation-trigger-row";
 export default class HaAutomationTrigger extends AutomationSortableListMixin<Trigger>(
   LitElement
 ) {
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: ContextType<typeof statesContext>;
+
+  @consume({ context: devicesContext, subscribe: true })
+  private _devices!: ContextType<typeof devicesContext>;
+
+  @consume({ context: areasContext, subscribe: true })
+  private _areas!: ContextType<typeof areasContext>;
+
   @property({ attribute: false }) public triggers!: Trigger[];
 
   @property({ attribute: false }) public highlightedTriggers?: Trigger[];
@@ -61,7 +84,7 @@ export default class HaAutomationTrigger extends AutomationSortableListMixin<Tri
 
   protected firstUpdated(changedProps: PropertyValues<this>) {
     super.firstUpdated(changedProps);
-    this.hass.loadBackendTranslation("triggers");
+    this._i18n.loadBackendTranslation("triggers");
   }
 
   protected render() {
@@ -108,6 +131,8 @@ export default class HaAutomationTrigger extends AutomationSortableListMixin<Tri
                     ? html`
                         <div
                           tabindex="0"
+                          id="move-row-${idx}"
+                          aria-keyshortcuts=${ifDefined(this.optionsInSidebar ? "Alt+ArrowUp Alt+ArrowDown" : undefined)}
                           class="handle ${
                             this.rowSortSelected === idx ? "active" : ""
                           }"
@@ -119,6 +144,20 @@ export default class HaAutomationTrigger extends AutomationSortableListMixin<Tri
                           <ha-svg-icon
                             .path=${mdiDragHorizontalVariant}
                           ></ha-svg-icon>
+                          ${
+                            this.optionsInSidebar
+                              ? html`<ha-tooltip
+                                  trigger="focus"
+                                  association="description"
+                                  for="move-row-${idx}"
+                                >
+                                  ${renderMoveShortcutHint(
+                                    this._i18n.localize("ui.common.move_up"),
+                                    this._i18n.localize("ui.common.move_down")
+                                  )}
+                                </ha-tooltip>`
+                              : nothing
+                          }
                         </div>
                       `
                     : nothing
@@ -133,7 +172,7 @@ export default class HaAutomationTrigger extends AutomationSortableListMixin<Tri
               .appearance=${this.root ? "accent" : "filled"}
               .size=${this.root ? "m" : "s"}
             >
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.automation.editor.triggers.add"
               )}
               <ha-svg-icon .path=${mdiPlus} slot="start"></ha-svg-icon>
@@ -174,14 +213,14 @@ export default class HaAutomationTrigger extends AutomationSortableListMixin<Tri
   protected updated(changedProps: PropertyValues<this>) {
     super.updated(changedProps);
 
-    if (!this.hass) {
+    if (!this._states || !this._devices || !this._areas) {
       return;
     }
 
     const addTriggerTargetFromQuery = getAddAutomationElementTargetFromQuery(
-      this.hass.states,
-      this.hass.devices,
-      this.hass.areas,
+      this._states,
+      this._devices,
+      this._areas,
       "trigger"
     );
 
@@ -250,7 +289,7 @@ export default class HaAutomationTrigger extends AutomationSortableListMixin<Tri
 
   protected override pasteItem(ev: CustomEvent) {
     ev.stopPropagation();
-    if (!ev.detail.item) return;
+    if (!ev.detail?.item) return;
 
     const index = (ev.target as any).index;
     const clonedItem = stripGeneratedTriggerIds(deepClone(ev.detail.item));

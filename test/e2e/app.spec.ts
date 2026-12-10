@@ -554,7 +554,7 @@ test.describe("Lovelace dashboard", () => {
 });
 
 test.describe("Energy dashboard", () => {
-  test("returns to Energy after repeatedly opening the device dialog", async ({
+  test("returns to Energy after repeatedly opening the device editor", async ({
     page,
   }) => {
     const errors = trackPageErrors(page);
@@ -597,17 +597,17 @@ test.describe("Energy dashboard", () => {
       .locator("ha-energy-device-settings")
       .locator("ha-button")
       .first();
-    const openAndCancelDeviceDialog = async () => {
+    const editorPage = page.locator("ha-energy-editor-page");
+    const openAndCloseDeviceEditor = async () => {
       await addDevice.click();
-      const dialog = page.locator("dialog-energy-device-settings");
-      const cancel = dialog.locator("ha-dialog-footer ha-button").first();
-      await expect(cancel).toBeVisible({ timeout: QUICK_TIMEOUT });
-      await cancel.click();
-      await expect(cancel).toBeHidden({ timeout: QUICK_TIMEOUT });
+      const back = editorPage.getByRole("link", { name: "Back" });
+      await expect(back).toBeVisible({ timeout: QUICK_TIMEOUT });
+      await back.click();
+      await expect(editorPage).toHaveCount(0, { timeout: QUICK_TIMEOUT });
     };
-    await openAndCancelDeviceDialog();
-    await openAndCancelDeviceDialog();
-    await openAndCancelDeviceDialog();
+    await openAndCloseDeviceEditor();
+    await openAndCloseDeviceEditor();
+    await openAndCloseDeviceEditor();
 
     await backLink.click();
 
@@ -841,6 +841,120 @@ test.describe("Theming", () => {
 // ---------------------------------------------------------------------------
 
 test.describe("Config panel", () => {
+  test("searches for a zone with the keyboard without leaking Enter", async ({
+    page,
+  }) => {
+    const response = Promise.withResolvers<undefined>();
+    let searches = 0;
+    await page.route(
+      "https://nominatim.openstreetmap.org/search.php**",
+      async (route) => {
+        searches++;
+        await response.promise;
+        await route.fulfill({
+          json: [
+            {
+              place_id: 1,
+              name: "Paris",
+              display_name: "Paris, Ile-de-France, France",
+              category: "place",
+              type: "city",
+              lat: "48.8566",
+              lon: "2.3522",
+              address: { state: "Ile-de-France", country: "France" },
+            },
+          ],
+        });
+      }
+    );
+
+    await goToPanel(page, "/config/zone/new");
+    const selector = page.locator("ha-selector-location");
+    await selector.evaluate((element) => {
+      element.addEventListener("keydown", (event) => {
+        if (event instanceof KeyboardEvent && event.key === "Enter") {
+          element.setAttribute("data-enter-bubbled", "");
+        }
+      });
+    });
+    const input = selector.getByRole("textbox", { name: "Search address" });
+    await input.fill("Paris");
+    const compositionPrevented = await input.evaluate((element) => {
+      const event = new KeyboardEvent("keydown", {
+        key: "Enter",
+        code: "Enter",
+        isComposing: true,
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      });
+      element.dispatchEvent(event);
+      return event.defaultPrevented;
+    });
+    expect(compositionPrevented).toBe(false);
+    await expect(selector).not.toHaveAttribute("data-enter-bubbled");
+    expect(searches).toBe(0);
+
+    await input.press("Enter");
+    await expect(input).toBeFocused();
+    await expect(input).toBeEnabled();
+    await expect(input).not.toBeEditable();
+    await input.press("x");
+    await input.press("Enter");
+    await expect(input).toHaveValue("Paris");
+    response.resolve(undefined);
+
+    const result = selector.getByRole("button", {
+      name: "Paris Ile-de-France, France",
+      exact: true,
+    });
+    const status = selector.getByRole("status");
+    await expect(result).toBeVisible();
+    await expect(input).toBeEditable();
+    await expect(status).toHaveText("1 result for ‘Paris’");
+    expect(searches).toBe(1);
+
+    await selector.locator("ha-list-item-button").focus();
+    await page.keyboard.press("Enter");
+    await expect(
+      selector.getByRole("spinbutton", { name: "Latitude*", exact: true })
+    ).toHaveValue("48.8566");
+    await expect(
+      selector.getByRole("spinbutton", { name: "Longitude*", exact: true })
+    ).toHaveValue("2.3522");
+    await expect(result).not.toBeAttached();
+    await expect(input).toBeFocused();
+    await expect(status).toHaveText("Selected Paris, Ile-de-France, France");
+
+    const searchFromButton = async (key: "Enter" | "Space") => {
+      await selector
+        .getByRole("button", { name: "Search", exact: true })
+        .press(key);
+      await expect(result).toBeVisible();
+      await expect(input).toBeFocused();
+      await selector.locator("ha-list-item-button").focus();
+      await page.keyboard.press(key);
+      await expect(result).not.toBeAttached();
+      await expect(input).toBeFocused();
+    };
+    await searchFromButton("Enter");
+    await searchFromButton("Space");
+    expect(searches).toBe(3);
+
+    await page
+      .context()
+      .route("https://www.openstreetmap.org/", (route) =>
+        route.fulfill({ body: "" })
+      );
+    const popupPromise = page.waitForEvent("popup");
+    await selector
+      .getByRole("link", { name: "OpenStreetMap", exact: true })
+      .press("Enter");
+    const popup = await popupPromise;
+    await popup.close();
+    await expect(selector).not.toHaveAttribute("data-enter-bubbled");
+  });
+
   test("config panel loads without JS errors", async ({ page }) => {
     const errors = trackPageErrors(page);
 
@@ -880,4 +994,137 @@ test.describe("Config panel", () => {
     connectivityLinks,
     getConnectivity
   );
+});
+
+test.describe("Heat energy", () => {
+  test("compares heat consumption and costs with the previous period", async ({
+    page,
+  }) => {
+    const errors = trackPageErrors(page);
+    await goToPanel(page, "/?scenario=energy-heat#/energy/heat");
+    const totals = page.locator("hui-energy-sources-table-card");
+    await expect(totals).toBeVisible({ timeout: PANEL_TIMEOUT });
+    const selector = page.locator("hui-energy-period-selector");
+    await selector.getByRole("button", { name: "Overflow menu" }).click();
+    await selector
+      .locator("ha-dropdown-item")
+      .filter({ hasText: "Compare data" })
+      .click();
+    await expect(totals).toContainText("75 kWh");
+    await expect(totals).toContainText("$9.00");
+    expectNoPageErrors(errors);
+  });
+
+  test("saves a fixed heat price per kWh for a GJ meter", async ({ page }) => {
+    const errors = trackPageErrors(page);
+    await goToPanel(page, "/?scenario=energy-heat#/config/energy/heat");
+    await page.getByRole("link", { name: "District heating" }).click();
+    const editor = page.locator("ha-energy-heat-source-editor");
+    await expect(editor).toBeVisible();
+    await editor
+      .getByRole("textbox", { name: "Display name" })
+      .fill("City heat");
+    await editor.getByRole("spinbutton", { name: /USD\/kWh/ }).fill("0");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page).toHaveURL(/#\/config\/energy\/heat$/);
+    await expect(page.getByRole("link", { name: "City heat" })).toBeVisible();
+    const prefs = await page.evaluate(() =>
+      window.__mockHass!.callWS({ type: "energy/get_prefs" })
+    );
+    expect(prefs).toMatchObject({
+      energy_sources: [
+        {
+          type: "heat",
+          name: "City heat",
+          number_energy_price: 0,
+          entity_energy_price: null,
+          stat_cost: null,
+        },
+      ],
+    });
+    expectNoPageErrors(errors);
+  });
+
+  test("saves and clears an optional heat power statistic", async ({
+    page,
+  }) => {
+    const errors = trackPageErrors(page);
+    await goToPanel(page, "/?scenario=energy-heat#/config/energy/heat");
+    await page
+      .getByRole("link", { name: "District heating", exact: true })
+      .click();
+    const power = page
+      .locator("ha-statistic-picker")
+      .filter({ has: page.getByRole("button", { name: /Heat power/ }) });
+    await power.getByRole("button", { name: /Heat power/ }).click();
+    await page.getByRole("option", { name: /District heating power/ }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page).toHaveURL(/#\/config\/energy\/heat$/);
+    const saved = await page.evaluate(() =>
+      window.__mockHass!.callWS({ type: "energy/get_prefs" })
+    );
+    expect(saved).toMatchObject({
+      energy_sources: [{ stat_rate: "sensor.district_heat_power" }],
+    });
+    await page
+      .getByRole("link", { name: "Add heat source", exact: true })
+      .click();
+    await power.getByRole("button", { name: /Heat power/ }).click();
+    await expect(
+      page.getByRole("option", { name: "Why is my entity not listed?" })
+    ).toBeVisible();
+    await expect(
+      page.getByRole("option", { name: /District heating power/ })
+    ).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await page.goBack();
+    await expect(page).toHaveURL(/#\/config\/energy\/heat$/);
+    await page
+      .getByRole("link", { name: "District heating", exact: true })
+      .click();
+    await power.getByRole("button", { name: "Clear", exact: true }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page).toHaveURL(/#\/config\/energy\/heat$/);
+    const cleared = await page.evaluate(() =>
+      window.__mockHass!.callWS({ type: "energy/get_prefs" })
+    );
+    expect(cleared.energy_sources[0].stat_rate).toBeUndefined();
+    expectNoPageErrors(errors);
+  });
+
+  test("preserves configured external heat costs when editing the source", async ({
+    page,
+  }) => {
+    const errors = trackPageErrors(page);
+    await goToPanel(
+      page,
+      "/?scenario=energy-heat-external#/config/energy/heat"
+    );
+    await page
+      .getByRole("link", { name: "External heat", exact: true })
+      .click();
+    const editor = page.locator("ha-energy-heat-source-editor");
+    await expect(editor).toBeVisible();
+    await editor
+      .getByRole("textbox", { name: "Display name" })
+      .fill("External district heating");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page).toHaveURL(/#\/config\/energy\/heat$/);
+    const prefs = await page.evaluate(() =>
+      window.__mockHass!.callWS({ type: "energy/get_prefs" })
+    );
+    expect(prefs).toMatchObject({
+      energy_sources: [
+        {
+          type: "heat",
+          stat_energy_from: "district:heat",
+          stat_cost: "district:cost",
+          entity_energy_price: null,
+          number_energy_price: null,
+          name: "External district heating",
+        },
+      ],
+    });
+    expectNoPageErrors(errors);
+  });
 });

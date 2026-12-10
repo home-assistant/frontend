@@ -355,7 +355,8 @@ export class HcMain extends HassElement {
 
   private _handleNewLovelaceConfig(lovelaceConfig: LovelaceConfig) {
     const title = getPanelTitleFromUrlPath(
-      this.hass!,
+      this.hass!.localize,
+      this.hass!.panels,
       this._urlPath || "lovelace"
     );
     castContext.setApplicationState(title || "");

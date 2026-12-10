@@ -1,3 +1,4 @@
+import type { ContextType } from "@lit/context";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -7,7 +8,13 @@ import { fireEvent } from "../../../../../common/dom/fire_event";
 import "../../../../../components/device/ha-device-condition-picker";
 import "../../../../../components/device/ha-device-picker";
 import "../../../../../components/ha-form/ha-form";
-import { fullEntitiesContext } from "../../../../../data/context";
+import {
+  apiContext,
+  connectionContext,
+  devicesContext,
+  fullEntitiesContext,
+  internationalizationContext,
+} from "../../../../../data/context";
 import type {
   DeviceCapabilities,
   DeviceCondition,
@@ -27,10 +34,33 @@ import {
 } from "../../../../../data/device/device_registry";
 import type { EntityRegistryEntry } from "../../../../../data/entity/entity_registry";
 import type { HomeAssistant } from "../../../../../types";
+import {
+  deviceAutomationErrorText,
+  deviceErrorText,
+} from "../../automation-errors";
+import { AutomationFieldErrorsController } from "../../automation-field-errors";
 
 @customElement("ha-automation-condition-device")
 export class HaDeviceCondition extends LitElement {
+  private readonly _fieldErrors = new AutomationFieldErrorsController(this, {
+    inlineFields: ["device_id", "domain"],
+  });
+
   @property({ attribute: false }) public hass!: HomeAssistant;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: devicesContext, subscribe: true })
+  private _devices!: ContextType<typeof devicesContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
 
   @property({ type: Object }) public condition!: DeviceCondition;
 
@@ -75,7 +105,7 @@ export class HaDeviceCondition extends LitElement {
 
   public shouldUpdate(_changedProperties: PropertyValues<this>) {
     const mode = deviceAutomationEditorMode(
-      this.hass,
+      this._devices,
       this.condition.device_id,
       this._compositeSplits
     );
@@ -90,7 +120,7 @@ export class HaDeviceCondition extends LitElement {
         this,
         "ui-mode-not-available",
         Error(
-          this.hass.localize(
+          this._i18n.localize(
             "ui.panel.config.automation.editor.edit_unknown_device"
           )
         )
@@ -102,7 +132,7 @@ export class HaDeviceCondition extends LitElement {
 
   private async _resolveReplacements(compositeSplits: DeviceCompositeSplits) {
     this._replacementDeviceIds = await fetchReplacementDevices(
-      this.hass,
+      { devices: this._devices, callWS: this._api.callWS },
       this._entityReg,
       this.condition,
       compositeSplits,
@@ -119,8 +149,8 @@ export class HaDeviceCondition extends LitElement {
       // Resolve the candidates before exposing the split map, so the picker
       // never offers one that cannot host the automation.
       const compositeSplits = await fetchDeviceCompositeSplits(
-        this.hass.connection,
-        this.hass.callWS
+        this._connection.connection,
+        this._api.callWS
       );
       await this._resolveReplacements(compositeSplits);
       this._compositeSplits = compositeSplits;
@@ -132,24 +162,42 @@ export class HaDeviceCondition extends LitElement {
   }
 
   protected render() {
+    const deviceError = this._fieldErrors.fieldError("device_id");
+    const automationError = this._fieldErrors.fieldError("domain");
     const deviceId = this._deviceId || this.condition.device_id;
 
     return html`
       <ha-device-picker
         .value=${deviceId}
         .replacementDeviceIds=${this._replacementDeviceIds}
+        .invalid=${!!deviceError}
+        .errorMessage=${
+          deviceError
+            ? deviceErrorText(this._i18n.localize, deviceError)
+            : undefined
+        }
         @value-changed=${this._devicePicked}
         .disabled=${this.disabled}
-        .label=${this.hass.localize(
+        .label=${this._i18n.localize(
           "ui.panel.config.automation.editor.conditions.type.device.label"
         )}
       ></ha-device-picker>
       <ha-device-condition-picker
+        .invalid=${!!automationError}
+        .errorMessage=${
+          automationError
+            ? deviceAutomationErrorText(
+                this._i18n.localize,
+                "conditions",
+                automationError
+              )
+            : undefined
+        }
         .value=${this.condition}
         .deviceId=${deviceId}
         @value-changed=${this._deviceConditionPicked}
         .disabled=${this.disabled}
-        .label=${this.hass.localize(
+        .label=${this._i18n.localize(
           "ui.panel.config.automation.editor.conditions.type.device.condition"
         )}
       ></ha-device-condition-picker>
@@ -162,11 +210,11 @@ export class HaDeviceCondition extends LitElement {
                 .schema=${this._capabilities.extra_fields}
                 .disabled=${this.disabled}
                 .computeLabel=${localizeExtraFieldsComputeLabelCallback(
-                  this.hass.localize,
+                  this._i18n.localize,
                   this.condition
                 )}
                 .computeHelper=${localizeExtraFieldsComputeHelperCallback(
-                  this.hass.localize,
+                  this._i18n.localize,
                   this.condition
                 )}
                 @value-changed=${this._extraFieldsChanged}
@@ -191,7 +239,7 @@ export class HaDeviceCondition extends LitElement {
   }
 
   protected firstUpdated() {
-    this.hass.loadBackendTranslation("device_automation");
+    this._i18n.loadBackendTranslation("device_automation");
     if (!this._capabilities) {
       this._getCapabilities();
     }
@@ -214,7 +262,7 @@ export class HaDeviceCondition extends LitElement {
     const condition = this.condition;
 
     this._capabilities = condition.domain
-      ? await fetchDeviceConditionCapabilities(this.hass.callWS, condition)
+      ? await fetchDeviceConditionCapabilities(this._api.callWS, condition)
       : undefined;
   }
 

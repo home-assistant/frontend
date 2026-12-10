@@ -6,6 +6,7 @@ import { customElement, property, query, state } from "lit/decorators";
 import type { ContextType } from "@lit/context";
 import { consume } from "../common/decorators/consume";
 import { fireEvent } from "../common/dom/fire_event";
+import { localizeYamlErrorReason } from "../common/translations/localize-yaml-error";
 import { copyToClipboard } from "../common/util/copy-clipboard";
 import { haStyle } from "../resources/styles";
 import { showToast } from "../util/toast";
@@ -25,6 +26,11 @@ const isEmpty = (obj: Record<string, unknown>): boolean => {
   }
   return true;
 };
+
+const isMapping = (value: unknown): boolean =>
+  typeof value === "object" &&
+  value !== null &&
+  Object.getPrototypeOf(value) === Object.prototype;
 
 @customElement("ha-yaml-editor")
 export class HaYamlEditor extends LitElement {
@@ -50,6 +56,13 @@ export class HaYamlEditor extends LitElement {
   public inDialog = false;
 
   @property({ type: Boolean }) public required = false;
+
+  /**
+   * Report YAML which is not a mapping, like a string or a list, as invalid.
+   * Empty YAML is still valid.
+   */
+  @property({ attribute: "require-mapping", type: Boolean })
+  public requireMapping = false;
 
   @property({ attribute: "copy-clipboard", type: Boolean })
   public copyClipboard = false;
@@ -180,7 +193,7 @@ export class HaYamlEditor extends LitElement {
     let errorMsg: string | undefined;
     let yamlError: {
       mark?: { position: number; line: number; column: number };
-      message?: string;
+      reason?: string;
     } | null = null;
 
     if (this._yaml) {
@@ -189,11 +202,28 @@ export class HaYamlEditor extends LitElement {
       } catch (err: any) {
         // Invalid YAML
         isValid = false;
-        yamlError = err;
-        errorMsg = `${this._i18n!.localize("ui.components.yaml-editor.error", { reason: err.reason })}${err.mark ? ` (${this._i18n!.localize("ui.components.yaml-editor.error_location", { line: err.mark.line + 1, column: err.mark.column + 1 })})` : ""}`;
+        const reason = localizeYamlErrorReason(
+          this._i18n!.localize,
+          err.reason
+        );
+        yamlError = { mark: err.mark, reason };
+        errorMsg = `${this._i18n!.localize("ui.components.yaml-editor.error", { reason })}${err.mark ? ` (${this._i18n!.localize("ui.components.yaml-editor.error_location", { line: err.mark.line + 1, column: err.mark.column + 1 })})` : ""}`;
       }
     } else {
       parsed = {};
+    }
+    if (
+      isValid &&
+      this.requireMapping &&
+      parsed !== null &&
+      parsed !== undefined &&
+      !isMapping(parsed)
+    ) {
+      isValid = false;
+      errorMsg = this._i18n!.localize(
+        "ui.components.yaml-editor.error_not_mapping"
+      );
+      yamlError = { reason: errorMsg };
     }
     this._codeEditor?.setYamlError(yamlError);
 

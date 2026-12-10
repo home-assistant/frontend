@@ -111,7 +111,7 @@ export class HuiErrorCard extends LitElement implements LovelaceCard {
     .message {
       padding: 0 16px 16px 16px;
     }
-    .no-title {
+    .no-title .header {
       justify-content: center;
     }
     .title {

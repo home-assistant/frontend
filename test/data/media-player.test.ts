@@ -2,9 +2,55 @@ import { describe, expect, it } from "vitest";
 import type { MediaPlayerEntity } from "../../src/data/media-player";
 import {
   computeMediaControls,
+  getMediaClassBrowserSetting,
+  getMediaItemIcon,
+  MediaClassBrowserSettings,
   MediaPlayerEntityFeature,
   removeSecondaryStopControl,
 } from "../../src/data/media-player";
+
+describe("getMediaClassBrowserSetting", () => {
+  it("returns the settings of a known class", () => {
+    expect(getMediaClassBrowserSetting("album")).toBe(
+      MediaClassBrowserSettings.album
+    );
+  });
+
+  it("falls back to directory for an unknown or missing class", () => {
+    expect(getMediaClassBrowserSetting("audiobook")).toBe(
+      MediaClassBrowserSettings.directory
+    );
+    expect(getMediaClassBrowserSetting(undefined)).toBe(
+      MediaClassBrowserSettings.directory
+    );
+    expect(getMediaClassBrowserSetting(null)).toBe(
+      MediaClassBrowserSettings.directory
+    );
+  });
+});
+
+describe("getMediaItemIcon", () => {
+  it("uses the class of the children for a directory", () => {
+    expect(
+      getMediaItemIcon({
+        media_class: "directory",
+        children_media_class: "album",
+      })
+    ).toBe(MediaClassBrowserSettings.album.icon);
+  });
+
+  it("returns an icon for an unknown class", () => {
+    expect(getMediaItemIcon({ media_class: "audiobook" })).toBe(
+      MediaClassBrowserSettings.directory.icon
+    );
+    expect(
+      getMediaItemIcon({
+        media_class: "directory",
+        children_media_class: "audiobook",
+      })
+    ).toBe(MediaClassBrowserSettings.directory.icon);
+  });
+});
 
 const player = (
   state: string,

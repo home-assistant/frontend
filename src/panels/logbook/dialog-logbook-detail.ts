@@ -1,5 +1,5 @@
 import { mdiPuzzle } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -7,6 +7,7 @@ import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
 import { formatDateTimeWithSeconds } from "../../common/datetime/format_date_time";
 import { fireEvent } from "../../common/dom/fire_event";
+import { computeRTL } from "../../common/util/compute_rtl";
 import "../../components/ha-adaptive-dialog";
 import "../../components/ha-alert";
 import "../../components/ha-icon";
@@ -121,9 +122,13 @@ class DialogLogbookDetail
     const end = new Date(entry.when * 1000);
     const start = new Date(end.getTime() - 1);
     try {
-      const states = await fetchDateWS(this.hass, start, end, [
-        entry.entity_id,
-      ]);
+      const states = await fetchDateWS(
+        this.hass.callWS,
+        this.hass.states,
+        start,
+        end,
+        [entry.entity_id]
+      );
       return states[entry.entity_id]?.[0]?.s;
     } catch {
       // The row is still useful without an old state.
@@ -137,7 +142,18 @@ class DialogLogbookDetail
     }
 
     const { entry } = this._params;
-    const item = computeLogbookItem(this.hass, entry);
+    const { entities, devices, areas, floors } = this.hass;
+    const item = computeLogbookItem(
+      this.hass.states,
+      { entities, devices, areas, floors },
+      this.hass.localize,
+      {
+        formatEntityState: this.hass.formatEntityState,
+        formatEntityAttributeValue: this.hass.formatEntityAttributeValue,
+      },
+      entry,
+      { isRTL: this._isRTL() }
+    );
 
     return html`
       <ha-adaptive-dialog
@@ -151,6 +167,13 @@ class DialogLogbookDetail
         </div>
       </ha-adaptive-dialog>
     `;
+  }
+
+  private _isRTL() {
+    return computeRTL(
+      this.hass.language,
+      this.hass.translationMetadata.translations
+    );
   }
 
   private _renderFacts(item: LogbookItem, entry: LogbookEntry) {
@@ -176,7 +199,7 @@ class DialogLogbookDetail
                       ? html`<span class="old-state"
                             >${transition.oldState}</span
                           ><span class="arrow"
-                            >${transitionArrow(this.hass)}</span
+                            >${transitionArrow(this._isRTL())}</span
                           >`
                       : nothing
                   }<span class="new-state">${transition.newState}</span>
@@ -242,7 +265,13 @@ class DialogLogbookDetail
   // icon either, so fall back to the chain's own integration glyph.
   private _renderSubjectIcon(item: LogbookItem, entry: LogbookEntry) {
     if (item.glyph.type !== "brand") {
-      return renderLogbookGlyph(this.hass, entry, item.glyph);
+      return renderLogbookGlyph(
+        this.hass.config,
+        this.hass.auth.data.hassUrl,
+        this.hass.themes?.darkMode,
+        entry,
+        item.glyph
+      );
     }
     return item.glyph.icon
       ? html`<ha-icon .icon=${item.glyph.icon}></ha-icon>`
@@ -287,7 +316,7 @@ class DialogLogbookDetail
   private _transitionValues(
     item: LogbookItem,
     entry: LogbookEntry,
-    stateObj?: HassEntity
+    stateObj?: HassEntityState
   ): { oldState?: string; newState: string } | undefined {
     if (item.category !== "entity" || entry.state === undefined) {
       return undefined;

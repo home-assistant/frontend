@@ -562,7 +562,7 @@ export class ThreadConfigPanel extends SubscribeMixin(LitElement) {
     const anchor = ev.target.closest("a");
     ev.preventDefault();
     const signedUrl = await getSignedPath(
-      this.hass,
+      this.hass.callWS,
       anchor.getAttribute("href")
     );
     fileDownload(signedUrl.path);

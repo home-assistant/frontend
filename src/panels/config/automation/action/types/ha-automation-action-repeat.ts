@@ -1,7 +1,9 @@
 import type { CSSResultGroup } from "lit";
 import { html, LitElement } from "lit";
-import { customElement, property, query } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import type { RepeatAction } from "../../../../../data/script";
 import { haStyle } from "../../../../../resources/styles";
@@ -20,16 +22,27 @@ import type {
 import type { HaSelector } from "../../../../../components/ha-selector/ha-selector";
 import type { HaActionSelector } from "../../../../../components/ha-selector/ha-selector-action";
 import type { HaConditionSelector } from "../../../../../components/ha-selector/ha-selector-condition";
+import { AutomationFieldErrorsController } from "../../automation-field-errors";
 
 const OPTIONS = ["count", "while", "until", "for_each"] as const;
 type RepeatType = (typeof OPTIONS)[number];
+
+// The rows of `while`, `until` and `sequence` show their own errors
+const INLINE_FIELDS = ["count", "for_each"];
 
 export const getRepeatType = (action: RepeatAction["repeat"]) =>
   OPTIONS.find((option) => option in action);
 
 @customElement("ha-automation-action-repeat")
 export class HaRepeatAction extends LitElement implements ActionElement {
+  private readonly _fieldErrors = new AutomationFieldErrorsController(this, {
+    key: "repeat",
+    inlineFields: INLINE_FIELDS,
+  });
+
   @property({ attribute: false }) public hass!: HomeAssistant;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ type: Boolean }) public disabled = false;
 
@@ -52,6 +65,12 @@ export class HaRepeatAction extends LitElement implements ActionElement {
   public static get defaultConfig(): RepeatAction {
     return { repeat: { count: 2, sequence: [] } };
   }
+
+  private _formErrors = memoizeOne((fields: Record<string, string>) =>
+    Object.fromEntries(
+      Object.entries(fields).filter(([field]) => INLINE_FIELDS.includes(field))
+    )
+  );
 
   private _schema = memoizeOne(
     (
@@ -123,6 +142,8 @@ export class HaRepeatAction extends LitElement implements ActionElement {
 
     const data = { ...action, type };
     return html`<ha-form
+      .error=${this._formErrors(this._fieldErrors.fields)}
+      .computeError=${this._fieldErrors.formError(this._computeLabelCallback)}
       .hass=${this.hass}
       .data=${data}
       .schema=${schema}
@@ -220,30 +241,30 @@ export class HaRepeatAction extends LitElement implements ActionElement {
   ): string => {
     switch (schema.name) {
       case "count":
-        return this.hass.localize(
+        return this._localize(
           "ui.panel.config.automation.editor.actions.type.repeat.type.count.label"
         );
       case "while":
         return (
-          this.hass.localize(
+          this._localize(
             "ui.panel.config.automation.editor.actions.type.repeat.type.while.conditions"
           ) + ":"
         );
       case "until":
         return (
-          this.hass.localize(
+          this._localize(
             "ui.panel.config.automation.editor.actions.type.repeat.type.until.conditions"
           ) + ":"
         );
       case "for_each":
         return (
-          this.hass.localize(
+          this._localize(
             "ui.panel.config.automation.editor.actions.type.repeat.type.for_each.items"
           ) + ":"
         );
       case "sequence":
         return (
-          this.hass.localize(
+          this._localize(
             "ui.panel.config.automation.editor.actions.type.repeat.sequence"
           ) + ":"
         );

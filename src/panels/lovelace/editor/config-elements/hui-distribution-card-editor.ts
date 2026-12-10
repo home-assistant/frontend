@@ -1,3 +1,4 @@
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
@@ -11,17 +12,23 @@ import {
   string,
   union,
 } from "superstruct";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../../common/decorators/consume-context-entry";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { computeDomain } from "../../../../common/entity/compute_domain";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
-import type { SchemaUnion } from "../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import type { HaEntityPickerEntityFilterFunc } from "../../../../data/entity/entity";
 import type { HomeAssistant } from "../../../../types";
 import type { DistributionCardConfig } from "../../cards/types";
 import "../../components/hui-entity-editor";
 import type { EntityConfig } from "../../entity-rows/types";
 import type { LovelaceCardEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import "../hui-sub-element-editor";
 import { processEditorEntities } from "../process-editor-entities";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
@@ -63,7 +70,7 @@ const SUB_FORM = {
 const SCHEMA = [
   { name: "title", selector: { text: {} } },
   { name: "expand_legend", required: false, selector: { boolean: {} } },
-] as const;
+] as const satisfies readonly HaFormSchema[];
 
 @customElement("hui-distribution-card-editor")
 export class HuiDistributionCardEditor
@@ -78,34 +85,33 @@ export class HuiDistributionCardEditor
 
   @state() private _configEntities?: EntityConfig[];
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["_configEntities", "0", "entity"] })
+  private _firstEntityStateObj?: HassEntityState;
+
   public setConfig(config: DistributionCardConfig): void {
     assert(config, cardConfigStruct);
     this._config = config;
     this._configEntities = processEditorEntities(config.entities);
   }
 
-  private _schema = memoizeOne(() => SCHEMA);
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(localize, "ui.panel.lovelace.editor.card.distribution")
+  );
 
   private _entityFilter = memoizeOne(
     (
       entities: EntityConfig[] | undefined,
-      hass: HomeAssistant
+      targetDeviceClass: string | undefined
     ): HaEntityPickerEntityFilterFunc | undefined => {
-      // No filtering if no entities yet
-      if (!entities || entities.length === 0) {
-        return undefined;
-      }
-
-      // Get the domain and device_class of the first entity
-      const firstEntityState = hass.states[entities[0].entity];
-      if (!firstEntityState) {
+      // No filtering if no entities yet, or the first entity has no state
+      if (!entities || entities.length === 0 || !targetDeviceClass) {
         return undefined;
       }
 
       const targetDomain = computeDomain(entities[0].entity);
-      // Default to "none" if no device_class (Home Assistant pattern)
-      const targetDeviceClass =
-        firstEntityState.attributes.device_class || "none";
 
       // Create set of already selected entity IDs for fast lookup
       const selectedEntityIds = new Set(entities.map((e) => e.entity));
@@ -142,19 +148,25 @@ export class HuiDistributionCardEditor
       `;
     }
 
-    const schema = this._schema();
-    const entityFilter = this._entityFilter(this._configEntities, this.hass);
+    const translations = this._translations(this._localize);
+    // Default to "none" if no device_class (Home Assistant pattern)
+    const entityFilter = this._entityFilter(
+      this._configEntities,
+      this._firstEntityStateObj
+        ? this._firstEntityStateObj.attributes.device_class || "none"
+        : undefined
+    );
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${this._config}
-        .schema=${schema}
-        .computeLabel=${this._computeLabelCallback}
+        .schema=${SCHEMA}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
       <hui-entity-editor
-        .hass=${this.hass}
         can-edit
         .entities=${this._configEntities}
         .entityFilter=${entityFilter}
@@ -201,25 +213,6 @@ export class HuiDistributionCardEditor
 
     fireEvent(this, "config-changed", { config });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    switch (schema.name) {
-      case "title":
-        return `${this.hass!.localize(
-          "ui.panel.lovelace.editor.card.generic.title"
-        )} (${this.hass!.localize(
-          "ui.panel.lovelace.editor.card.config.optional"
-        )})`;
-      case "expand_legend":
-        return this.hass!.localize(
-          "ui.panel.lovelace.editor.card.generic.expand_legend"
-        );
-      default:
-        return "";
-    }
-  };
 }
 
 declare global {

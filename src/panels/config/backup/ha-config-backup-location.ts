@@ -120,21 +120,34 @@ class HaConfigBackupDetails extends LitElement {
                                 </p>
                               </div>
                             `
-                          : html`<ha-backup-config-retention
-                              location-specific
-                              .headline=${this.hass.localize(
-                                `ui.panel.config.backup.location.retention_for_${isLocalAgent(this.agentId) ? "this_system" : "location"}`,
-                                { location: agentName }
-                              )}
-                              .hass=${this.hass}
-                              .retention=${
-                                !this.config
-                                  ? undefined
-                                  : this.config.agents[this.agentId]
-                                      ?.retention || null
-                              }
-                              @value-changed=${this._retentionChanged}
-                            ></ha-backup-config-retention>`
+                          : html`${
+                                this.config &&
+                                !this.config.create_backup.agent_ids.includes(
+                                  this.agentId
+                                )
+                                  ? html`<div class="card-content">
+                                      <ha-alert alert-type="info">
+                                        ${this.hass.localize(
+                                          "ui.panel.config.backup.location.retention_inactive"
+                                        )}
+                                      </ha-alert>
+                                    </div>`
+                                  : nothing
+                              }<ha-backup-config-retention
+                                location-specific
+                                .headline=${this.hass.localize(
+                                  `ui.panel.config.backup.location.retention_for_${isLocalAgent(this.agentId) ? "this_system" : "location"}`,
+                                  { location: agentName }
+                                )}
+                                .hass=${this.hass}
+                                .retention=${
+                                  !this.config
+                                    ? undefined
+                                    : this.config.agents[this.agentId]
+                                        ?.retention || null
+                                }
+                                @value-changed=${this._retentionChanged}
+                              ></ha-backup-config-retention>`
                       }
                     </ha-card>
                     <ha-card>
@@ -152,7 +165,7 @@ class HaConfigBackupDetails extends LitElement {
                         ${
                           CLOUD_AGENT === this.agentId
                             ? html`
-                                <ha-row-item>
+                                <ha-row-item wrap-supporting-text>
                                   <span slot="headline">
                                     ${this.hass.localize(
                                       "ui.panel.config.backup.location.encryption.location_encrypted"
@@ -179,7 +192,7 @@ class HaConfigBackupDetails extends LitElement {
                               `
                             : encrypted
                               ? html`
-                                  <ha-row-item>
+                                  <ha-row-item wrap-supporting-text>
                                     <span slot="headline">
                                       ${this.hass.localize(
                                         "ui.panel.config.backup.location.encryption.location_encrypted"
@@ -213,7 +226,7 @@ class HaConfigBackupDetails extends LitElement {
                                       "ui.panel.config.backup.location.encryption.warning_encryption_turn_off_description"
                                     )}
                                   </ha-alert>
-                                  <ha-row-item>
+                                  <ha-row-item wrap-supporting-text>
                                     <span slot="headline">
                                       ${this.hass.localize(
                                         "ui.panel.config.backup.location.encryption.location_unencrypted"
@@ -333,6 +346,7 @@ class HaConfigBackupDetails extends LitElement {
       margin: 0 auto;
       gap: var(--ha-space-6);
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       margin-bottom: 24px;
     }
     .card-content {
@@ -363,9 +377,6 @@ class HaConfigBackupDetails extends LitElement {
     }
     ha-backup-data-picker {
       display: block;
-    }
-    ha-row-item::part(supporting-text) {
-      white-space: wrap;
     }
     .dot {
       display: block;

@@ -3,14 +3,16 @@ import type { PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
+import { consume } from "../../../common/decorators/consume";
 import type { ConfigPath } from "../../../common/util/config-path";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { computeRTL } from "../../../common/util/compute_rtl";
 import "../../../components/ha-alert";
 import "../../../components/ha-button";
 import type { LovelaceViewElement } from "../../../data/lovelace";
+import { internationalizationContext } from "../../../data/context";
 import type { LovelaceViewConfig } from "../../../data/lovelace/config/view";
-import type { HomeAssistant } from "../../../types";
+import type { HomeAssistantInternationalization } from "../../../types";
 import type { HuiCard } from "../cards/hui-card";
 import type { HuiCardOptions } from "../components/hui-card-options";
 import type { Lovelace } from "../types";
@@ -19,8 +21,6 @@ let editCodeLoaded = false;
 
 @customElement("hui-panel-view")
 export class PanelView extends LitElement implements LovelaceViewElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public lovelace?: Lovelace;
 
   @property({ attribute: false }) public path?: ConfigPath;
@@ -30,6 +30,10 @@ export class PanelView extends LitElement implements LovelaceViewElement {
   @property({ attribute: false }) public cards: HuiCard[] = [];
 
   @state() private _card?: HuiCard | HuiCardOptions;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
 
   // eslint-disable-next-line @typescript-eslint/no-empty-function
   public setConfig(_config: LovelaceViewConfig): void {}
@@ -67,7 +71,7 @@ export class PanelView extends LitElement implements LovelaceViewElement {
       ${
         this.cards!.length > 1
           ? html`<ha-alert alert-type="warning"
-              >${this.hass!.localize(
+              >${this._i18n.localize(
                 "ui.panel.lovelace.editor.view.panel_mode.warning_multiple_cards"
               )}</ha-alert
             >`
@@ -82,13 +86,13 @@ export class PanelView extends LitElement implements LovelaceViewElement {
                 @click=${this._addCard}
                 class=${classMap({
                   rtl: computeRTL(
-                    this.hass!.language,
-                    this.hass!.translationMetadata.translations
+                    this._i18n.language,
+                    this._i18n.translationMetadata.translations
                   ),
                 })}
               >
                 <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
-                ${this.hass!.localize("ui.panel.lovelace.editor.edit_card.add")}
+                ${this._i18n.localize("ui.panel.lovelace.editor.edit_card.add")}
               </ha-button>
             `
           : ""
@@ -116,7 +120,6 @@ export class PanelView extends LitElement implements LovelaceViewElement {
     }
 
     const wrapper = document.createElement("hui-card-options");
-    wrapper.hass = this.hass;
     wrapper.lovelace = this.lovelace;
     wrapper.path = [...this.path!, "cards", 0];
     wrapper.hidePosition = true;

@@ -9,7 +9,7 @@ import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-form/ha-form";
-import type { SchemaUnion } from "../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import type { FanEntity, FanSpeedStyle } from "../../../../data/fan";
 import {
   computeFanSpeeds,
@@ -22,6 +22,7 @@ import type {
   LovelaceCardFeatureContext,
 } from "../../card-features/types";
 import type { LovelaceCardFeatureEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 
 // Speed buttons are a row of segments, not the numeric input stepper.
 const FAN_SPEED_STYLE_IMAGES: Record<FanSpeedStyle, string> = {
@@ -51,7 +52,7 @@ export class HuiFanSpeedCardFeatureEditor
   }
 
   private _schema = memoizeOne(
-    (localize: LocalizeFunc, disabled: boolean) =>
+    (disabled: boolean) =>
       [
         {
           name: "style",
@@ -60,14 +61,9 @@ export class HuiFanSpeedCardFeatureEditor
             select: {
               multiple: false,
               mode: "box",
+              translation_key: "style",
               options: (["buttons", "slider"] as const).map((mode) => ({
                 value: mode,
-                label: localize(
-                  `ui.panel.lovelace.editor.features.types.fan-speed.style_list.${mode}`
-                ),
-                description: localize(
-                  `ui.panel.lovelace.editor.features.types.fan-speed.style_list.${mode}_description`
-                ),
                 image: {
                   src: `/static/images/form/feature_style_${FAN_SPEED_STYLE_IMAGES[mode]}.svg`,
                   src_dark: `/static/images/form/feature_style_${FAN_SPEED_STYLE_IMAGES[mode]}_dark.svg`,
@@ -77,8 +73,20 @@ export class HuiFanSpeedCardFeatureEditor
             },
           },
         },
-      ] as const
+      ] as const satisfies readonly HaFormSchema[]
   );
+
+  private _translations = memoizeOne((localize: LocalizeFunc) => {
+    const translations = editorTranslations(
+      localize,
+      "ui.panel.lovelace.editor.features.types.fan-speed"
+    );
+    return {
+      ...translations,
+      computeHelper: (schema: HaFormSchema) =>
+        schema.disabled ? undefined : translations.computeHelper(schema),
+    };
+  });
 
   protected render() {
     if (!this._config) {
@@ -90,6 +98,8 @@ export class HuiFanSpeedCardFeatureEditor
     const disabled = !!stateObj && !supportsFanSpeedStyleChoice(stateObj);
 
     const tooManySpeeds = !!stateObj && !computeFanSpeeds(stateObj);
+
+    const translations = this._translations(this._localize);
 
     const data: FanSpeedCardFeatureConfig = {
       ...this._config,
@@ -112,9 +122,10 @@ export class HuiFanSpeedCardFeatureEditor
       }
       <ha-form
         .data=${data}
-        .schema=${this._schema(this._localize, disabled)}
-        .computeLabel=${this._computeLabelCallback}
-        .computeHelper=${this._computeHelperCallback}
+        .schema=${this._schema(disabled)}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -123,22 +134,6 @@ export class HuiFanSpeedCardFeatureEditor
   private _valueChanged(ev: ValueChangedEvent<FanSpeedCardFeatureConfig>) {
     fireEvent(this, "config-changed", { config: ev.detail.value });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) =>
-    this._localize(
-      `ui.panel.lovelace.editor.features.types.fan-speed.${schema.name}`
-    );
-
-  private _computeHelperCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) =>
-    schema.disabled
-      ? undefined
-      : this._localize(
-          `ui.panel.lovelace.editor.features.types.fan-speed.${schema.name}_helper`
-        );
 
   static styles = css`
     ha-alert {

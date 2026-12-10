@@ -1,7 +1,8 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { live } from "lit/directives/live";
 import { consume } from "../../../common/decorators/consume";
 import {
   consumeEntityState,
@@ -29,7 +30,9 @@ import type {
   NumericInputCardFeatureConfig,
 } from "./types";
 
-const supportsNumericInputCardFeatureFromState = (stateObj: HassEntity) => {
+const supportsNumericInputCardFeatureFromState = (
+  stateObj: HassEntityState
+) => {
   const domain = computeDomain(stateObj.entity_id);
   return domain === "input_number" || domain === "number";
 };
@@ -54,7 +57,7 @@ class HuiNumericInputCardFeature
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState;
 
   @state()
   @consume({ context: apiContext, subscribe: true })
@@ -139,7 +142,7 @@ class HuiNumericInputCardFeature
       return html`
         <ha-control-number-buttons
           .label=${label}
-          .value=${value}
+          .value=${live(value)}
           .min=${stateObj.attributes.min}
           .max=${stateObj.attributes.max}
           .step=${stateObj.attributes.step}
@@ -153,7 +156,7 @@ class HuiNumericInputCardFeature
     return html`
       <ha-control-slider
         .label=${label}
-        .value=${value}
+        .value=${live(value)}
         .min=${stateObj.attributes.min}
         .max=${stateObj.attributes.max}
         .step=${stateObj.attributes.step}

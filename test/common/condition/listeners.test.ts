@@ -55,7 +55,8 @@ describe("observeConditionChanges – time boundaries", () => {
 
       observeConditionChanges(
         conditions,
-        () => hass,
+        () => hass.locale,
+        () => hass.config,
         (unsub) => listeners.push(unsub),
         onChangeCallback
       );
@@ -90,7 +91,8 @@ describe("observeConditionChanges – time boundaries", () => {
 
       observeConditionChanges(
         conditions,
-        () => hass,
+        () => hass.locale,
+        () => hass.config,
         (unsub) => listeners.push(unsub),
         onChangeCallback
       );
@@ -130,7 +132,8 @@ describe("observeConditionChanges – time boundaries", () => {
 
       observeConditionChanges(
         conditions,
-        () => hass,
+        () => hass.locale,
+        () => hass.config,
         (unsub) => listeners.push(unsub),
         onChangeCallback
       );
@@ -162,7 +165,8 @@ describe("observeConditionChanges – time boundaries", () => {
 
       observeConditionChanges(
         conditions,
-        () => hass,
+        () => hass.locale,
+        () => hass.config,
         (unsub) => listeners.push(unsub),
         onChangeCallback
       );
@@ -207,7 +211,8 @@ describe("observeConditionChanges – time boundaries", () => {
 
       observeConditionChanges(
         conditions,
-        () => hass,
+        () => hass.locale,
+        () => hass.config,
         (unsub) => listeners.push(unsub),
         onChangeCallback
       );
@@ -233,7 +238,8 @@ describe("observeConditionChanges – time boundaries", () => {
 
       observeConditionChanges(
         conditions,
-        () => hass,
+        () => hass.locale,
+        () => hass.config,
         (unsub) => listeners.push(unsub),
         onChangeCallback
       );
@@ -252,7 +258,8 @@ describe("observeConditionChanges – time boundaries", () => {
 
       observeConditionChanges(
         [],
-        () => hass,
+        () => hass.locale,
+        () => hass.config,
         (unsub) => listeners.push(unsub),
         onChangeCallback
       );
@@ -280,7 +287,8 @@ describe("observeConditionChanges – time boundaries", () => {
 
       observeConditionChanges(
         conditions,
-        () => hass,
+        () => hass.locale,
+        () => hass.config,
         (unsub) => listeners.push(unsub),
         onChangeCallback
       );
@@ -350,7 +358,8 @@ describe("observeConditionChanges – media queries", () => {
 
       observeConditionChanges(
         conditions,
-        () => hass,
+        () => hass.locale,
+        () => hass.config,
         (unsub) => listeners.push(unsub),
         onChangeCallback
       );
@@ -379,7 +388,8 @@ describe("observeConditionChanges – media queries", () => {
 
       observeConditionChanges(
         conditions,
-        () => hass,
+        () => hass.locale,
+        () => hass.config,
         (unsub) => listeners.push(unsub),
         onChangeCallback
       );
@@ -408,7 +418,8 @@ describe("observeConditionChanges – media queries", () => {
 
       observeConditionChanges(
         conditions,
-        () => hass,
+        () => hass.locale,
+        () => hass.config,
         (unsub) => listeners.push(unsub),
         onChangeCallback
       );
@@ -445,7 +456,8 @@ describe("observeConditionChanges – media queries", () => {
 
       observeConditionChanges(
         conditions,
-        () => hass,
+        () => hass.locale,
+        () => hass.config,
         (unsub) => listeners.push(unsub),
         onChangeCallback
       );
@@ -468,7 +480,8 @@ describe("observeConditionChanges – media queries", () => {
 
       observeConditionChanges(
         conditions,
-        () => hass,
+        () => hass.locale,
+        () => hass.config,
         (unsub) => listeners.push(unsub),
         onChangeCallback
       );
@@ -479,7 +492,8 @@ describe("observeConditionChanges – media queries", () => {
     it("should handle empty conditions array", () => {
       observeConditionChanges(
         [],
-        () => hass,
+        () => hass.locale,
+        () => hass.config,
         (unsub) => listeners.push(unsub),
         onChangeCallback
       );
@@ -504,7 +518,8 @@ describe("observeConditionChanges – media queries", () => {
 
       observeConditionChanges(
         conditions,
-        () => hass,
+        () => hass.locale,
+        () => hass.config,
         (unsub) => listeners.push(unsub),
         onChangeCallback
       );

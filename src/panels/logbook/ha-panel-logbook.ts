@@ -176,7 +176,6 @@ export class HaPanelLogbook extends LitElement {
                     @clear-filter=${this._clearSources}
                   >
                     <ha-sources-picker
-                      .hass=${this.hass}
                       .value=${this._targetPickerValue}
                       .filters=${this._filters}
                       .entitySources=${this._entitySources}
@@ -439,7 +438,13 @@ export class HaPanelLogbook extends LitElement {
       devices: HomeAssistant["devices"],
       areas: HomeAssistant["areas"]
     ): string[] =>
-      resolveEntityIDs(this.hass, targetPickerValue, entities, devices, areas)
+      resolveEntityIDs(
+        this.hass.states,
+        targetPickerValue,
+        entities,
+        devices,
+        areas
+      )
   );
 
   // Same rules as the target picker, so that the chip and the picker agree.

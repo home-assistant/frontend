@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -12,6 +12,7 @@ import { computeStateDomain } from "../../common/entity/compute_state_domain";
 import { getEntityContext } from "../../common/entity/context/get_entity_context";
 import "../../components/ha-badge";
 import type { ExtEntityRegistryEntry } from "../../data/entity/entity_registry";
+import { computeGroupMemberIds } from "../../data/group";
 import { supportsCoverPositionCardFeature } from "../../panels/lovelace/card-features/hui-cover-position-card-feature";
 import { supportsLightBrightnessCardFeature } from "../../panels/lovelace/card-features/hui-light-brightness-card-feature";
 import { supportsLightColorCardFeature } from "../../panels/lovelace/card-features/hui-light-color-card-feature";
@@ -36,7 +37,7 @@ type LightMainControl = HASSDomEvents["light-main-control-changed"]["control"];
 class MoreInfoContent extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
 
-  @property({ attribute: false }) public stateObj?: HassEntity;
+  @property({ attribute: false }) public stateObj?: HassEntityState;
 
   @property({ attribute: false }) public entry?: ExtEntityRegistryEntry | null;
 
@@ -105,7 +106,7 @@ class MoreInfoContent extends LitElement {
 
   private _getEntityMemberIds = memoizeOne(
     (
-      stateObj: HassEntity,
+      stateObj: HassEntityState,
       entry: ExtEntityRegistryEntry | null | undefined,
       entities: HomeAssistant["entities"]
     ): string[] | undefined => {
@@ -115,13 +116,9 @@ class MoreInfoContent extends LitElement {
         return undefined;
       }
 
-      const memberIds =
-        (entry?.capabilities?.group_entities as string[] | undefined) ??
-        (Array.isArray(stateObj.attributes.entity_id)
-          ? (stateObj.attributes.entity_id as string[])
-          : undefined);
-
-      return memberIds?.filter((entityId) => !entities[entityId]?.hidden);
+      return computeGroupMemberIds(stateObj, entry)?.filter(
+        (entityId) => !entities[entityId]?.hidden
+      );
     }
   );
 

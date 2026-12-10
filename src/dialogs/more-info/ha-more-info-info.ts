@@ -1,5 +1,5 @@
-import type { HassEntity } from "home-assistant-js-websocket";
-import { css, html, LitElement, nothing } from "lit";
+import type { HassEntityState } from "home-assistant-js-websocket";
+import { css, html, LitElement } from "lit";
 import { customElement, property } from "lit/decorators";
 import { computeDomain } from "../../common/entity/compute_domain";
 import type { ExtEntityRegistryEntry } from "../../data/entity/entity_registry";
@@ -8,12 +8,14 @@ import {
   computeShowHistoryComponent,
   computeShowLogBookComponent,
   computeShowNewMoreInfo,
+  computeShowUnavailableInfo,
   DOMAINS_FULL_HEIGHT_MORE_INFO,
   DOMAINS_NO_INFO,
   DOMAINS_WITH_MORE_INFO,
 } from "./const";
 import "./ha-more-info-history";
 import "./ha-more-info-logbook";
+import "./ha-more-info-unavailable";
 import "./more-info-content";
 
 @customElement("ha-more-info-info")
@@ -30,42 +32,22 @@ export class MoreInfoInfo extends LitElement {
 
   protected render() {
     const entityId = this.entityId;
-    const stateObj = this.hass.states[entityId] as HassEntity | undefined;
-    const entityRegObj = this.hass.entities[entityId];
+    const stateObj = this.hass.states[entityId] as HassEntityState | undefined;
+
+    if (!stateObj || computeShowUnavailableInfo(stateObj)) {
+      return html`<ha-more-info-unavailable
+        .entry=${this.entry}
+        .stateObj=${stateObj}
+      ></ha-more-info-unavailable>`;
+    }
+
     const domain = computeDomain(entityId);
-    const isNewMoreInfo = stateObj && computeShowNewMoreInfo(stateObj);
+    const isNewMoreInfo = computeShowNewMoreInfo(stateObj);
     const isFullHeight =
       isNewMoreInfo || DOMAINS_FULL_HEIGHT_MORE_INFO.includes(domain);
 
     return html`
       <div class="container" data-domain=${domain}>
-        ${
-          !stateObj
-            ? html`<ha-alert alert-type="warning">
-                ${
-                  this.entry?.disabled_by
-                    ? this.hass.localize(
-                        "ui.dialogs.entity_registry.editor.entity_disabled"
-                      )
-                    : this.hass.localize(
-                        "ui.dialogs.entity_registry.editor.unavailable"
-                      )
-                }
-              </ha-alert>`
-            : nothing
-        }
-        ${
-          stateObj?.attributes.restored && entityRegObj
-            ? html`<ha-alert alert-type="warning">
-                ${this.hass.localize(
-                  "ui.dialogs.more_info_control.restored.no_longer_provided",
-                  {
-                    integration: entityRegObj.platform,
-                  }
-                )}
-              </ha-alert>`
-            : nothing
-        }
         <div class="content">
           ${
             DOMAINS_NO_INFO.includes(domain) || isNewMoreInfo
@@ -74,7 +56,6 @@ export class MoreInfoInfo extends LitElement {
                   <state-card-content
                     in-dialog
                     .stateObj=${stateObj}
-                    .hass=${this.hass}
                   ></state-card-content>
                 `
           }
@@ -132,8 +113,6 @@ export class MoreInfoInfo extends LitElement {
 
     [data-domain="camera"] .content {
       padding: 0;
-      /* max height of the video is full screen, minus the height of the header of the dialog (79px) and the max height of the dialog (mdc-dialog-max-height: calc(100% - 72px)) and the actions bar 60px */
-      --video-max-height: calc(100vh - 72px - 79px - 60px);
     }
 
     more-info-content {
@@ -155,10 +134,6 @@ export class MoreInfoInfo extends LitElement {
     ha-more-info-history,
     ha-more-info-logbook {
       margin-inline: calc(var(--ha-space-6) * -1);
-    }
-
-    ha-alert {
-      display: block;
     }
   `;
 }

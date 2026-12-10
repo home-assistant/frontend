@@ -1,9 +1,16 @@
+import type { ContextType } from "@lit/context";
 import { provide } from "@lit/context";
 import { mdiAlertOutline, mdiHelpCircleOutline } from "@mdi/js";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import {
+  apiContext,
+  configContext,
+  internationalizationContext,
+} from "../../../../../data/context";
+import { consume } from "../../../../../common/decorators/consume";
 import { createDurationData } from "../../../../../common/datetime/create_duration_data";
 import { durationDataToSeconds } from "../../../../../common/datetime/duration_to_seconds";
 import { fireEvent } from "../../../../../common/dom/fire_event";
@@ -34,6 +41,9 @@ import {
 } from "../../../../../data/target";
 import type { HomeAssistant } from "../../../../../types";
 import { documentationUrl } from "../../../../../util/documentation-url";
+import "../../../../../components/ha-input-helper-text";
+import { targetErrorText } from "../../automation-errors";
+import { AutomationFieldErrorsController } from "../../automation-field-errors";
 import { targetExpandGroupContext } from "../../../../../components/target-picker/target-expand-group-context";
 
 // Mirrors `MAX_HISTORY_PRIMING_LOOKBACK` in homeassistant/helpers/condition.py:
@@ -53,7 +63,22 @@ export class HaPlatformCondition extends LitElement {
   @provide({ context: targetExpandGroupContext })
   protected _targetExpandGroup = false;
 
+  private readonly _fieldErrors = new AutomationFieldErrorsController(this, {
+    inlineFields: ["target"],
+  });
+
   @property({ attribute: false }) public hass!: HomeAssistant;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _config!: ContextType<typeof configContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @property({ attribute: false }) public condition!: PlatformCondition;
 
@@ -79,8 +104,8 @@ export class HaPlatformCondition extends LitElement {
   protected willUpdate(changedProperties: PropertyValues<this>) {
     super.willUpdate(changedProperties);
     if (!this.hasUpdated) {
-      this.hass.loadBackendTranslation("conditions");
-      this.hass.loadBackendTranslation("selector");
+      this._i18n.loadBackendTranslation("conditions");
+      this._i18n.loadBackendTranslation("selector");
     }
 
     // The `for:` priming info depends on both the condition (target + duration)
@@ -179,7 +204,7 @@ export class HaPlatformCondition extends LitElement {
     const domain = getConditionDomain(this.condition.condition);
     const conditionName = getConditionObjectId(this.condition.condition);
 
-    const description = this.hass.localize(
+    const description = this._i18n.localize(
       `component.${domain}.conditions.${conditionName}.description`
     );
 
@@ -195,7 +220,10 @@ export class HaPlatformCondition extends LitElement {
     );
 
     const documentationLink = this._manifest?.is_built_in
-      ? documentationUrl(this.hass, `/conditions/${this.condition.condition}`)
+      ? documentationUrl(
+          this._config,
+          `/conditions/${this.condition.condition}`
+        )
       : this._manifest?.documentation;
 
     return html`
@@ -205,7 +233,7 @@ export class HaPlatformCondition extends LitElement {
           documentationLink
             ? html`<a
                 href=${documentationLink}
-                title=${this.hass.localize(
+                title=${this._i18n.localize(
                   "ui.components.service-control.integration_doc"
                 )}
                 target="_blank"
@@ -214,7 +242,7 @@ export class HaPlatformCondition extends LitElement {
                 <ha-icon-button
                   .path=${mdiHelpCircleOutline}
                   class="help-icon"
-                  .label=${this.hass.localize(
+                  .label=${this._i18n.localize(
                     "ui.components.service-control.integration_doc"
                   )}
                 ></ha-icon-button>
@@ -234,10 +262,11 @@ export class HaPlatformCondition extends LitElement {
             ></ha-selector>`
           : nothing
       }
+      ${this._renderTargetError()}
       ${
         shouldRenderDataYaml
           ? html`<ha-yaml-editor
-              .label=${this.hass.localize(
+              .label=${this._i18n.localize(
                 "ui.components.service-control.action_data"
               )}
               .name=${"data"}
@@ -256,6 +285,15 @@ export class HaPlatformCondition extends LitElement {
             )
       }
     `;
+  }
+
+  private _renderTargetError() {
+    const error = this._fieldErrors.fieldError("target");
+    return error
+      ? html`<ha-input-helper-text class="target-error">
+          ${targetErrorText(this._i18n.localize, error)}
+        </ha-input-helper-text>`
+      : nothing;
   }
 
   private _targetSelector = memoizeOne(
@@ -288,9 +326,13 @@ export class HaPlatformCondition extends LitElement {
       return nothing;
     }
 
-    const description = this.hass.localize(
+    const description = this._i18n.localize(
       `component.${domain}.conditions.${conditionName}.fields.${fieldName}.description`
     );
+    const label =
+      this._i18n.localize(
+        `component.${domain}.conditions.${conditionName}.fields.${fieldName}.name`
+      ) || fieldName;
 
     return html`<ha-settings-row narrow>
       ${
@@ -300,6 +342,7 @@ export class HaPlatformCondition extends LitElement {
             : nothing
           : html`<ha-checkbox
               .key=${fieldName}
+              .accessibleLabel=${label}
               .checked=${
                 this._checkedKeys.has(fieldName) ||
                 (!!this.condition?.options &&
@@ -314,11 +357,7 @@ export class HaPlatformCondition extends LitElement {
         slot="heading"
         class=${showOptional ? "clickable" : ""}
         @click=${showOptional ? this._toggleCheckbox : undefined}
-        >${
-          this.hass.localize(
-            `component.${domain}.conditions.${conditionName}.fields.${fieldName}.name`
-          ) || fieldName
-        }${this._renderForPrimingInfo(fieldName)}</span
+        >${label}${this._renderForPrimingInfo(fieldName)}</span
       >
       ${
         description
@@ -471,7 +510,7 @@ export class HaPlatformCondition extends LitElement {
     if (!this.condition?.condition) {
       return "";
     }
-    return this.hass.localize(
+    return this._i18n.localize(
       `component.${getConditionDomain(this.condition.condition)}.selector.${key}`,
       values
     );
@@ -480,7 +519,7 @@ export class HaPlatformCondition extends LitElement {
   private async _fetchManifest(integration: string) {
     this._manifest = undefined;
     try {
-      this._manifest = await fetchIntegrationManifest(this.hass, integration);
+      this._manifest = await fetchIntegrationManifest(this._api, integration);
     } catch (_err: any) {
       // eslint-disable-next-line no-console
       console.log(`Unable to fetch integration manifest for ${integration}`);
@@ -568,13 +607,13 @@ export class HaPlatformCondition extends LitElement {
     }
 
     if (this._targetHasUnrecordedEntity) {
-      return this.hass.localize(
+      return this._i18n.localize(
         "ui.panel.config.automation.editor.conditions.duration_priming.entity_not_recorded"
       );
     }
 
     if (this._durationExceedsLookback(forValue)) {
-      return this.hass.localize(
+      return this._i18n.localize(
         "ui.panel.config.automation.editor.conditions.duration_priming.history_capped",
         { hours: MAX_HISTORY_PRIMING_LOOKBACK_HOURS }
       );
@@ -608,7 +647,7 @@ export class HaPlatformCondition extends LitElement {
       forValue === "" ||
       !this.description?.target ||
       !target ||
-      !this.hass.config.components.includes("recorder")
+      !this._config.config.components.includes("recorder")
     ) {
       this._targetHasUnrecordedEntity = false;
       return;
@@ -616,7 +655,7 @@ export class HaPlatformCondition extends LitElement {
 
     try {
       const { referenced_entities } = await extractFromTarget(
-        this.hass.callWS,
+        this._api.callWS,
         target
       );
       // Ignore if a newer check superseded this one.
@@ -629,7 +668,7 @@ export class HaPlatformCondition extends LitElement {
       }
       const recordingDisabled = await Promise.all(
         referenced_entities.map((entityId) =>
-          getRecorderEntityOptions(this.hass, entityId)
+          getRecorderEntityOptions(this._api, entityId)
             .then((options) => options.recording_disabled_by !== null)
             // Unknown entity or command unavailable on older cores: don't warn.
             .catch(() => false)
@@ -679,6 +718,10 @@ export class HaPlatformCondition extends LitElement {
         --service-control-items-border-top,
         1px solid var(--divider-color)
       );
+    }
+    .target-error {
+      color: var(--ha-color-on-danger-quiet);
+      padding-bottom: var(--ha-space-2);
     }
     ha-yaml-editor {
       padding: var(--ha-space-4) 0;

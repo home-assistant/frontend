@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { LitElement, html, css, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
@@ -38,7 +38,7 @@ class HaEntityMarker extends LitElement {
 
   @state()
   @consumeEntityState({ entityIdPath: ["entityId"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState;
 
   @property({ attribute: "entity-name" }) public entityName?: string;
 
@@ -200,6 +200,7 @@ class HaEntityMarker extends LitElement {
     }
     .entity-picture {
       background-size: cover;
+      background-position: center;
       height: 100%;
       width: 100%;
     }

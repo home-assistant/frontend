@@ -1,4 +1,7 @@
-import type { HassEntity, UnsubscribeFunc } from "home-assistant-js-websocket";
+import type {
+  HassEntityState,
+  UnsubscribeFunc,
+} from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -64,7 +67,7 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
       entities,
       entitiesFill,
       includeDomains,
-      (stateObj: HassEntity) => "state_class" in stateObj.attributes
+      (stateObj: HassEntityState) => "state_class" in stateObj.attributes
     );
 
     return {

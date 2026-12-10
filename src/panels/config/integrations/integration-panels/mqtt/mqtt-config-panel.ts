@@ -4,6 +4,7 @@ import {
   mdiDevices,
   mdiShape,
   mdiTune,
+  mdiVectorPolyline,
 } from "@mdi/js";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
@@ -213,6 +214,10 @@ export class MQTTConfigPanel extends LitElement {
       <ha-card class="nav-card">
         <div class="card-header">
           ${this.hass.localize("ui.panel.config.mqtt.my_network_title")}
+          <ha-button appearance="filled" href="/config/mqtt/visualization">
+            <ha-svg-icon slot="start" .path=${mdiVectorPolyline}></ha-svg-icon>
+            ${this.hass.localize("ui.panel.config.mqtt.show_map")}
+          </ha-button>
         </div>
         <div class="card-content">
           <ha-list-nav
@@ -221,6 +226,7 @@ export class MQTTConfigPanel extends LitElement {
             )}
           >
             <ha-list-item-button
+              wrap-headline
               href=${`/config/devices/dashboard?historyBack=1&config_entry=${this._configEntry?.entry_id}&status=disabled`}
             >
               <ha-svg-icon slot="start" .path=${mdiDevices}></ha-svg-icon>
@@ -232,6 +238,7 @@ export class MQTTConfigPanel extends LitElement {
               <ha-icon-next slot="end"></ha-icon-next>
             </ha-list-item-button>
             <ha-list-item-button
+              wrap-headline
               href=${`/config/entities?historyBack=1&config_entry=${this._configEntry?.entry_id}`}
             >
               <ha-svg-icon slot="start" .path=${mdiShape}></ha-svg-icon>
@@ -253,7 +260,11 @@ export class MQTTConfigPanel extends LitElement {
       <ha-card class="nav-card">
         <div class="card-content">
           <ha-list-base>
-            <ha-list-item-button @click=${this._openOptionFlow}>
+            <ha-list-item-button
+              wrap-headline
+              wrap-supporting-text
+              @click=${this._openOptionFlow}
+            >
               <ha-svg-icon slot="start" .path=${mdiTune}></ha-svg-icon>
               <div slot="headline">
                 ${this.hass.localize("ui.panel.config.mqtt.option_flow")}
@@ -265,7 +276,11 @@ export class MQTTConfigPanel extends LitElement {
               </div>
               <ha-icon-next slot="end"></ha-icon-next>
             </ha-list-item-button>
-            <ha-list-item-button @click=${this._openConfigFlow}>
+            <ha-list-item-button
+              wrap-headline
+              wrap-supporting-text
+              @click=${this._openConfigFlow}
+            >
               <ha-svg-icon slot="start" .path=${mdiMqttLogo}></ha-svg-icon>
               <div slot="headline">
                 ${this.hass.localize("ui.panel.config.mqtt.config_flow")}
@@ -373,7 +388,7 @@ export class MQTTConfigPanel extends LitElement {
       },
     ];
 
-    callExecuteScript(this.hass, script).catch((err) =>
+    callExecuteScript(this.hass.callWS, script).catch((err) =>
       showToast(this, {
         message: err.message,
       })
@@ -425,6 +440,9 @@ export class MQTTConfigPanel extends LitElement {
         }
 
         .nav-card .card-header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
           padding-bottom: var(--ha-space-2);
         }
         .content {
@@ -439,10 +457,6 @@ export class MQTTConfigPanel extends LitElement {
         ha-card {
           margin: 0 auto var(--ha-space-4);
           max-width: var(--ha-content-width-narrow);
-        }
-        ha-list-item-button::part(headline),
-        ha-list-item-button::part(supporting-text) {
-          white-space: normal;
         }
         ha-select {
           width: 96px;
