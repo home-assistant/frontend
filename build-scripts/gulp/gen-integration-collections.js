@@ -9,7 +9,8 @@ const SOURCE_URL = "https://www.home-assistant.io/integrations/data.json";
 
 const TARGET = join(paths.build_dir, "integration_collections.json");
 
-const COLLECTIONS = { featured: "featured", works_with: "wwha" };
+// "wwha" is Works with Home Assistant
+const FIELDS = ["featured", "wwha"];
 
 gulp.task("gen-integration-collections", async () => {
   const response = await fetch(SOURCE_URL);
@@ -19,19 +20,19 @@ gulp.task("gen-integration-collections", async () => {
 
   const integrations = await response.json();
   const collections = {};
-  for (const [collection, key] of Object.entries(COLLECTIONS)) {
+  for (const field of FIELDS) {
     const domains = integrations
       .filter(
         (integration) =>
-          integration[key] === true &&
+          integration[field] === true &&
           typeof integration.domain === "string" &&
           integration.domain
       )
       .map((integration) => integration.domain);
     if (!domains.length) {
-      throw new Error(`No ${key} integrations found in ${SOURCE_URL}`);
+      throw new Error(`No ${field} integrations found in ${SOURCE_URL}`);
     }
-    collections[collection] = [...new Set(domains)].sort();
+    collections[field] = [...new Set(domains)].sort();
   }
 
   await mkdir(paths.build_dir, { recursive: true });
