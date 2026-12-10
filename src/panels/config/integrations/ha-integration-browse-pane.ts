@@ -8,7 +8,6 @@ import { mdiRadar, mdiViewGridOutline } from "@mdi/js";
 import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
-import { classMap } from "lit/directives/class-map";
 import { ifDefined } from "lit/directives/if-defined";
 import { live } from "lit/directives/live";
 import { consume } from "../../../common/decorators/consume";
@@ -86,7 +85,7 @@ export class HaIntegrationBrowsePane extends LitElement {
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: ContextType<typeof internationalizationContext>;
 
-  @query(".selected, wa-tree-item[selected]")
+  @query("[aria-current], wa-tree-item[selected]")
   private _selectedRow?: HTMLElement;
 
   /** Focuses the selected row. Resolves `false` when none is shown. */
@@ -122,7 +121,7 @@ export class HaIntegrationBrowsePane extends LitElement {
   protected render() {
     const discoveredRow = this.discoveredCount
       ? html`<ha-list-item-button
-          class=${classMap({ selected: this.discovered })}
+          aria-current=${this.discovered ? "true" : nothing}
           @click=${this._discoveredPicked}
         >
           <ha-svg-icon slot="start" .path=${mdiRadar}></ha-svg-icon>
@@ -167,9 +166,7 @@ export class HaIntegrationBrowsePane extends LitElement {
         ${(Object.keys(INTEGRATION_COLLECTIONS) as IntegrationCollection[]).map(
           (collection) =>
             html`<ha-list-item-button
-              class=${classMap({
-                selected: !this.discovered && this.collection === collection,
-              })}
+              aria-current=${!this.discovered && this.collection === collection ? "true" : nothing}
               .collection=${collection}
               @click=${this._viewPicked}
             >
@@ -202,7 +199,7 @@ export class HaIntegrationBrowsePane extends LitElement {
       aria-label=${this._i18n.localize("ui.panel.config.integrations.browse")}
     >
       <ha-list-item-button
-        class=${classMap({ selected: browsing && !this.brand })}
+        aria-current=${browsing && !this.brand ? "true" : nothing}
         @click=${this._viewPicked}
       >
         <ha-svg-icon slot="start" .path=${mdiViewGridOutline}></ha-svg-icon>
@@ -215,7 +212,7 @@ export class HaIntegrationBrowsePane extends LitElement {
       ${this.brands.map(
         ({ item, count }) =>
           html`<ha-list-item-button
-            class=${classMap({ selected: browsing && item.domain === this.brand })}
+            aria-current=${browsing && item.domain === this.brand ? "true" : nothing}
             .brand=${item.domain}
             @click=${this._viewPicked}
           >
@@ -237,7 +234,7 @@ export class HaIntegrationBrowsePane extends LitElement {
       aria-label=${this._i18n.localize("ui.panel.config.integrations.browse")}
     >
       <ha-list-item-button
-        class=${classMap({ selected: this._browsingAll() })}
+        aria-current=${this._browsingAll() ? "true" : nothing}
         @click=${this._viewPicked}
       >
         <ha-svg-icon slot="start" .path=${mdiViewGridOutline}></ha-svg-icon>
@@ -250,7 +247,7 @@ export class HaIntegrationBrowsePane extends LitElement {
       ${this.categories.map(
         (category) =>
           html`<ha-list-item-button
-            class=${classMap({ selected: this._isCurrent(category.slug) })}
+            aria-current=${this._isCurrent(category.slug) ? "true" : nothing}
             .category=${category.slug}
             @click=${this._viewPicked}
           >
@@ -268,7 +265,7 @@ export class HaIntegrationBrowsePane extends LitElement {
   private _renderCategoryTree() {
     return html`<ha-list-base>
         <ha-list-item-button
-          class=${classMap({ selected: this._browsingAll() })}
+          aria-current=${this._browsingAll() ? "true" : nothing}
           @click=${this._viewPicked}
         >
           <ha-svg-icon slot="start" .path=${mdiViewGridOutline}></ha-svg-icon>
@@ -447,15 +444,15 @@ export class HaIntegrationBrowsePane extends LitElement {
       white-space: nowrap;
       text-overflow: ellipsis;
     }
-    :host(:not([narrow])) .selected {
+    :host(:not([narrow])) [aria-current] {
       background-color: var(--ha-color-fill-primary-normal-active);
       --icon-primary-color: var(--ha-color-on-primary-normal);
     }
-    :host(:not([narrow])) .selected::part(headline),
-    :host(:not([narrow])) .selected::part(start) {
+    :host(:not([narrow])) [aria-current]::part(headline),
+    :host(:not([narrow])) [aria-current]::part(start) {
       color: var(--ha-color-on-primary-normal);
     }
-    :host(:not([narrow])) .selected ha-label {
+    :host(:not([narrow])) [aria-current] ha-label {
       --ha-label-background-color: var(--ha-color-fill-primary-loud-resting);
       --ha-label-text-color: var(--ha-color-on-primary-loud);
     }
