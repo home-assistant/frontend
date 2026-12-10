@@ -500,6 +500,11 @@ class HaAppleHomeOverview extends LitElement {
             count: preview.moved.length,
           })
         : "",
+      preview.moved_devices.length
+        ? localize("ui.panel.config.apple_home.bridges.let_ha_manage_devices", {
+            count: preview.moved_devices.length,
+          })
+        : "",
       preview.removed_duplicates.length
         ? localize(
             "ui.panel.config.apple_home.bridges.let_ha_manage_duplicates",

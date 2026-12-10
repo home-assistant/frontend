@@ -108,6 +108,8 @@ export interface HomeKitPreview {
   exceptions: string[];
   /** Shared by two bridges, whose extra copy goes away when they merge */
   removed_duplicates: string[];
+  /** Buttons and doorbells that move to another bridge when they merge */
+  moved_devices: string[];
   /** Confirms this preview when applying, which is refused once it changed */
   token: string;
 }

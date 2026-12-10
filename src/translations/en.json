@@ -10682,6 +10682,7 @@
             "let_ha_manage_text": "Home Assistant packs everything onto as few bridges as it needs, and the rules from your main bridge apply to everything.",
             "switch": "Let Home Assistant manage",
             "let_ha_manage_moved": "{count} paired {count, plural,\n  one {entity moves}\n  other {entities move}\n} to another bridge. The Apple Home app sees {count, plural,\n  one {it}\n  other {them}\n} as new, so {count, plural,\n  one {its}\n  other {their}\n} rooms, scenes and automations are lost.",
+            "let_ha_manage_devices": "{count} {count, plural,\n  one {button or doorbell moves}\n  other {buttons and doorbells move}\n} to another bridge. The Apple Home app sees {count, plural,\n  one {it}\n  other {them}\n} as new, so {count, plural,\n  one {its}\n  other {their}\n} automations are lost.",
             "let_ha_manage_duplicates": "{count} {count, plural,\n  one {entity is}\n  other {entities are}\n} shared by two bridges. Only one copy stays, so the Apple Home app loses the other, with its room, scenes and automations.",
             "let_ha_manage_removed": "{count, plural,\n  one {This bridge is}\n  other {These bridges are}\n} removed: {bridges}.",
             "let_ha_manage_exceptions": "Everything your other bridges share stays shared: {count} {count, plural,\n  one {entity is}\n  other {entities are}\n} added under Always share. New entities only follow the main bridge's rules.",
