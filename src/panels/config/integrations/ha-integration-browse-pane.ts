@@ -4,7 +4,12 @@ import type WaTreeItem from "@home-assistant/webawesome/dist/components/tree-ite
 import "@home-assistant/webawesome/dist/components/tree/tree";
 import type { WaSelectionChangeEvent } from "@home-assistant/webawesome/dist/events/selection-change";
 import type { ContextType } from "@lit/context";
-import { mdiRadar, mdiViewGridOutline } from "@mdi/js";
+import {
+  mdiCheckDecagram,
+  mdiRadar,
+  mdiStar,
+  mdiViewGridOutline,
+} from "@mdi/js";
 import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
@@ -30,6 +35,7 @@ import "../../../components/list/ha-list-base";
 import { internationalizationContext } from "../../../data/context";
 import type { IntegrationCategoryIcons } from "../../../data/icons";
 import { integrationCategoryIcon } from "../../../data/integration_category";
+import type { IntegrationCollection } from "../../../data/integration_collections";
 import type {
   BrowseBrand,
   BrowseBy,
@@ -43,11 +49,16 @@ import type {
  * @summary The browse pane of the add integration dialog: discovered devices,
  * protocols to add a device with, and the brands or categories to browse.
  *
- * @fires browse-view-picked - A brand, category, all integrations or the
- * discovered devices were picked.
+ * @fires browse-view-picked - A collection, brand, category, all integrations
+ * or the discovered devices were picked.
  * @fires protocol-picked - A protocol to add a device with was picked.
  * @fires category-expanded - A category in the tree was expanded or collapsed.
  */
+const COLLECTIONS: { collection: IntegrationCollection; icon: string }[] = [
+  { collection: "featured", icon: mdiStar },
+  { collection: "works_with", icon: mdiCheckDecagram },
+];
+
 @customElement("ha-integration-browse-pane")
 export class HaIntegrationBrowsePane extends LitElement {
   @property({ type: Boolean, reflect: true }) public narrow = false;
@@ -66,6 +77,8 @@ export class HaIntegrationBrowsePane extends LitElement {
   @property({ attribute: false }) public discoveredCount = 0;
 
   @property({ attribute: false }) public protocols: string[] = [];
+
+  @property({ attribute: false }) public collection?: IntegrationCollection;
 
   @property({ attribute: false }) public brand?: string;
 
@@ -159,6 +172,26 @@ export class HaIntegrationBrowsePane extends LitElement {
       <ha-section-title>
         ${this._i18n.localize("ui.panel.config.integrations.browse")}
       </ha-section-title>
+      <ha-list-base>
+        ${COLLECTIONS.map(
+          ({ collection, icon }) =>
+            html`<ha-list-item-button
+              class=${classMap({
+                selected: !this.discovered && this.collection === collection,
+              })}
+              .collection=${collection}
+              @click=${this._viewPicked}
+            >
+              <ha-svg-icon slot="start" .path=${icon}></ha-svg-icon>
+              <span slot="headline">
+                ${this._i18n.localize(
+                  `ui.panel.config.integrations.${collection}`
+                )}
+              </span>
+              ${this.narrow ? html`<ha-icon-next slot="end"></ha-icon-next>` : nothing}
+            </ha-list-item-button>`
+        )}
+      </ha-list-base>
       ${
         this.browseBy === "brand"
           ? this._renderBrandList()
@@ -170,7 +203,7 @@ export class HaIntegrationBrowsePane extends LitElement {
   }
 
   private _renderBrandList() {
-    const browsing = !this.discovered;
+    const browsing = !this.discovered && !this.collection;
     return html`<ha-list-base
       aria-label=${this._i18n.localize("ui.panel.config.integrations.browse")}
     >
@@ -239,44 +272,49 @@ export class HaIntegrationBrowsePane extends LitElement {
   }
 
   private _renderCategoryTree() {
-    return html`<wa-tree
-      aria-label=${this._i18n.localize("ui.panel.config.integrations.browse")}
-      @wa-selection-change=${this._treeSelectionChanged}
-      @wa-expand=${this._treeExpandChanged}
-      @wa-collapse=${this._treeExpandChanged}
-    >
-      <wa-tree-item .selected=${live(this._browsingAll())}>
-        <ha-svg-icon .path=${mdiViewGridOutline}></ha-svg-icon>
-        <span class="name">
-          ${this._i18n.localize("ui.panel.config.integrations.all_integrations")}
-        </span>
-      </wa-tree-item>
-      <wa-divider></wa-divider>
-      ${this.categories.map((category) => {
-        const current = this._isCurrent(category.slug);
-        return html`<wa-tree-item
-          .category=${category.slug}
-          .selected=${live(current && !this.subcategory)}
-          .expanded=${live(this.expanded.has(category.slug))}
+    return html`<ha-list-base>
+        <ha-list-item-button
+          class=${classMap({ selected: this._browsingAll() })}
+          @click=${this._viewPicked}
         >
-          ${this._renderIcon(category.slug)}
-          <span class="name">${category.name}</span>
-          <span class="count">${this.counts.get(category.slug) || 0}</span>
-          ${category.subcategories.map((subcategory) => {
-            const slug = `${category.slug}.${subcategory.slug}`;
-            return html`<wa-tree-item
-              .category=${category.slug}
-              .subcategory=${subcategory.slug}
-              .selected=${live(current && subcategory.slug === this.subcategory)}
-            >
-              ${this._renderIcon(slug)}
-              <span class="name">${subcategory.name}</span>
-              <span class="count">${this.counts.get(slug) || 0}</span>
-            </wa-tree-item>`;
-          })}
-        </wa-tree-item>`;
-      })}
-    </wa-tree>`;
+          <ha-svg-icon slot="start" .path=${mdiViewGridOutline}></ha-svg-icon>
+          <span slot="headline">
+            ${this._i18n.localize("ui.panel.config.integrations.all_integrations")}
+          </span>
+        </ha-list-item-button>
+      </ha-list-base>
+      <wa-divider></wa-divider>
+      <wa-tree
+        aria-label=${this._i18n.localize("ui.panel.config.integrations.browse")}
+        @wa-selection-change=${this._treeSelectionChanged}
+        @wa-expand=${this._treeExpandChanged}
+        @wa-collapse=${this._treeExpandChanged}
+      >
+        ${this.categories.map((category) => {
+          const current = this._isCurrent(category.slug);
+          return html`<wa-tree-item
+            .category=${category.slug}
+            .selected=${live(current && !this.subcategory)}
+            .expanded=${live(this.expanded.has(category.slug))}
+          >
+            ${this._renderIcon(category.slug)}
+            <span class="name">${category.name}</span>
+            <span class="count">${this.counts.get(category.slug) || 0}</span>
+            ${category.subcategories.map((subcategory) => {
+              const slug = `${category.slug}.${subcategory.slug}`;
+              return html`<wa-tree-item
+                .category=${category.slug}
+                .subcategory=${subcategory.slug}
+                .selected=${live(current && subcategory.slug === this.subcategory)}
+              >
+                ${this._renderIcon(slug)}
+                <span class="name">${subcategory.name}</span>
+                <span class="count">${this.counts.get(slug) || 0}</span>
+              </wa-tree-item>`;
+            })}
+          </wa-tree-item>`;
+        })}
+      </wa-tree>`;
   }
 
   private _renderIcon(slug: string, slot?: string) {
@@ -287,18 +325,25 @@ export class HaIntegrationBrowsePane extends LitElement {
   }
 
   private _browsingAll() {
-    return !this.discovered && !this.category && !this.brand;
+    return (
+      !this.discovered && !this.collection && !this.category && !this.brand
+    );
   }
 
   private _isCurrent(slug: string) {
-    return !this.discovered && !this.brand && slug === this.category;
+    return (
+      !this.discovered &&
+      !this.collection &&
+      !this.brand &&
+      slug === this.category
+    );
   }
 
   private _viewPicked(
     ev: HASSDomCurrentTargetEvent<HaListItemButton & BrowseView>
   ) {
-    const { brand, category } = ev.currentTarget;
-    fireEvent(this, "browse-view-picked", { brand, category });
+    const { collection, brand, category } = ev.currentTarget;
+    fireEvent(this, "browse-view-picked", { collection, brand, category });
   }
 
   private _discoveredPicked() {
