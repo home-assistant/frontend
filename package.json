@@ -103,7 +103,7 @@
     "home-assistant-js-websocket": "9.10.0",
     "idb-keyval": "6.3.0",
     "intl-messageformat": "12.2.1",
-    "js-yaml": "5.5.0",
+    "js-yaml": "5.5.1",
     "leaflet": "1.9.4",
     "leaflet.markercluster": "2.0.0",
     "lit": "3.3.3",
