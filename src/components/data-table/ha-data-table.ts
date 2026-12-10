@@ -116,6 +116,8 @@ export interface DataTableColumnData<T = any> extends DataTableSortColumnData {
   forceLTR?: boolean;
   hidden?: boolean;
   lastFixed?: boolean;
+  /** With `flexibleRowHeight`, the cell wraps its text over several lines. */
+  wrap?: boolean;
 }
 
 export type ClonedDataTableColumnData = Omit<DataTableColumnData, "title"> & {
@@ -182,6 +184,13 @@ export class HaDataTable extends LitElement {
 
   @property({ type: Boolean, attribute: "auto-height" })
   public autoHeight = false;
+
+  /**
+   * Rows grow to fit their content instead of keeping one height.
+   * Has no effect with `autoHeight`, which sizes the table from a fixed row height.
+   */
+  @property({ type: Boolean, attribute: "flexible-row-height", reflect: true })
+  public flexibleRowHeight = false;
 
   // eslint-disable-next-line lit/no-native-attributes
   @property({ type: String }) public id = "id";
@@ -554,6 +563,7 @@ export class HaDataTable extends LitElement {
         <div
           class="mdc-data-table__table ${classMap({
             "auto-height": this.autoHeight,
+            "flexible-row-height": this.flexibleRowHeight && !this.autoHeight,
           })}"
           role="table"
           aria-rowcount=${this._countRows(items) + (this.loadError ? 2 : 1)}
@@ -1046,6 +1056,7 @@ export class HaDataTable extends LitElement {
     "mdc-data-table__cell--icon-button": column.type === "icon-button",
     "mdc-data-table__cell--overflow-menu": column.type === "overflow-menu",
     "mdc-data-table__cell--overflow": column.type === "overflow",
+    "mdc-data-table__cell--wrap": Boolean(column.wrap),
     forceLTR: Boolean(column.forceLTR),
   });
 
@@ -1712,6 +1723,28 @@ export class HaDataTable extends LitElement {
           box-sizing: border-box;
           height: var(--data-table-row-height, 52px);
           width: var(--table-row-width, 100%);
+        }
+
+        /* The virtualiser measures each row, so rows can differ in height */
+        .flexible-row-height .mdc-data-table__row:not(.empty-row) {
+          height: auto;
+          min-height: var(--data-table-row-height, 52px);
+        }
+
+        /* Group headers keep their own height and padding, which their
+           actions are centred in */
+        .flexible-row-height .mdc-data-table__cell:not(.group-header) {
+          align-self: flex-start;
+          padding-block: var(--ha-space-3);
+        }
+
+        /* Normal, not pre-wrap, so the cell's own template whitespace
+           collapses; content that keeps its line breaks sets pre-wrap itself */
+        .flexible-row-height .mdc-data-table__cell--wrap,
+        .flexible-row-height .mdc-data-table__cell--wrap .primary,
+        .flexible-row-height .mdc-data-table__cell--wrap .secondary {
+          white-space: normal;
+          overflow-wrap: anywhere;
         }
 
         .mdc-data-table__row.empty-row {

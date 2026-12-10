@@ -56,6 +56,8 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 - `variant.1` Narrow: only the main column and columns marked for narrow show. The main cell lists the other values under its value.
 - `variant.2` Auto height: the table is as tall as its rows, without the inner scroller or the sticky group header.
 - `variant.3` Column types: numeric, icon, icon button, overflow menu and overflow.
+- `variant.4` `[open]` Flexible row height: rows grow to fit their content, from the normal row height up, and cells sit at the top of the row. Group headers keep their normal height. Off by default, so rows keep one height. Has no effect with auto height, whose table height comes from a fixed row height. For tables whose cells can hold several lines, such as the States tool's attributes.
+- `variant.5` `[open]` Wrapping column: with flexible row height, a column marked to wrap shows its text over several lines instead of cutting it off. Off by default.
 
 **States** `[review]`
 
@@ -109,6 +111,7 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 `[review]`
 
 - A `LitElement` with `lit-virtualizer`. Sorting and filtering run in `sort-filter-worker.ts`.
+- Rows have one height from `--data-table-row-height`. `flexible-row-height` lets them grow instead; `lit-virtualizer` already measures each row, so scrolling needs nothing more.
 - Theme-facing custom properties are public API.
 
 ## 4. Usage
