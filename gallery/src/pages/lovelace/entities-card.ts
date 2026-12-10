@@ -6,6 +6,7 @@ import { provideHass } from "../../../../src/fake_data/provide_hass";
 import type {
   EntitiesCardConfig,
   EntitiesCardEntityConfig,
+  StackCardConfig,
 } from "../../../../src/panels/lovelace/cards/types";
 import type { CallServiceConfig } from "../../../../src/panels/lovelace/entity-rows/types";
 import "../../components/demo-cards";
@@ -136,6 +137,22 @@ const ENTITIES = [
     attributes: {
       friendly_name: "Dropdown",
       options: ["Soda", "Beer", "Wine"],
+    },
+  },
+  {
+    entity_id: "input_select.house_mode",
+    state: "Away for the weekend",
+    attributes: {
+      friendly_name: "House mode",
+      options: ["Home", "Night", "Away for the weekend"],
+    },
+  },
+  {
+    entity_id: "select.robot_vacuum_mode",
+    state: "Deep clean with mopping",
+    attributes: {
+      friendly_name: "Vacuum mode",
+      options: ["Quiet", "Standard", "Deep clean with mopping"],
     },
   },
   {
@@ -327,6 +344,16 @@ const CONFIGS = [
     },
   },
   {
+    heading: "Long options in narrow cards",
+    config: {
+      type: "horizontal-stack",
+      cards: [
+        { type: "entities", entities: ["input_select.house_mode"] },
+        { type: "entities", entities: ["select.robot_vacuum_mode"] },
+      ],
+    },
+  },
+  {
     heading: "With title, toggle-able",
     config: {
       type: "entities",
@@ -447,7 +474,7 @@ const CONFIGS = [
       ],
     },
   },
-] satisfies DemoCardConfig<GalleryEntitiesCardConfig>[];
+] satisfies DemoCardConfig<GalleryEntitiesCardConfig | StackCardConfig>[];
 
 @customElement("demo-lovelace-entities-card")
 class DemoEntities extends LitElement {
