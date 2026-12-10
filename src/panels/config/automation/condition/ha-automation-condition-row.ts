@@ -65,13 +65,16 @@ import {
   type InvalidConfig,
   type ValidConfig,
 } from "../../../../data/config";
-import { fullEntitiesContext } from "../../../../data/context";
+import {
+  formattersContext,
+  fullEntitiesContext,
+} from "../../../../data/context";
 import type { EntityRegistryEntry } from "../../../../data/entity/entity_registry";
 import {
   showAlertDialog,
   showPromptDialog,
 } from "../../../../dialogs/generic/show-dialog-box";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistant, HomeAssistantFormatters } from "../../../../types";
 import { isMac } from "../../../../util/is_mac";
 import {
   createCondition,
@@ -169,6 +172,10 @@ export default class HaAutomationConditionRow extends LitElement {
   @consume({ context: fullEntitiesContext, subscribe: true })
   _entityReg: EntityRegistryEntry[] = [];
 
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: HomeAssistantFormatters;
+
   @query("ha-automation-condition-editor")
   public conditionEditor?: HaAutomationConditionEditor;
 
@@ -229,7 +236,16 @@ export default class HaAutomationConditionRow extends LitElement {
       <ha-automation-condition-summary
         slot="header"
         .label=${capitalizeFirstLetter(
-          describeCondition(this.condition, this.hass, this._entityReg)
+          describeCondition(
+            this.condition,
+            this._entityReg,
+            this.hass.localize,
+            this.hass.locale,
+            this.hass.config,
+            this.hass.states,
+            this.hass.entities,
+            this._formatters
+          )
         )}
         .condition=${this.condition}
         .description=${this.conditionDescriptions[this.condition.condition]}
@@ -670,7 +686,10 @@ export default class HaAutomationConditionRow extends LitElement {
           value: portCondition(
             condition,
             createCondition(value, target),
-            this.hass,
+            this.hass.states,
+            this.hass.entities,
+            this.hass.devices,
+            this.hass.areas,
             this.conditionDescriptions
           ),
         });
@@ -792,9 +811,17 @@ export default class HaAutomationConditionRow extends LitElement {
       inputWithClear: true,
       inputType: "string",
       placeholder: capitalizeFirstLetter(
-        describeCondition(this.condition, this.hass, this._entityReg, {
-          ignoreAlias: true,
-        })
+        describeCondition(
+          this.condition,
+          this._entityReg,
+          this.hass.localize,
+          this.hass.locale,
+          this.hass.config,
+          this.hass.states,
+          this.hass.entities,
+          this._formatters,
+          { ignoreAlias: true }
+        )
       ),
       defaultValue: this.condition.alias,
       confirmText: this._localize("ui.common.submit"),

@@ -6,6 +6,7 @@ import type { HassEntityState } from "home-assistant-js-websocket";
 import { theme2hex } from "../../../common/color/convert-color";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { createSearchParam } from "../../../common/url/search-params";
+import { computeRTL } from "../../../common/util/compute_rtl";
 import "../../../components/chart/state-history-charts";
 import "../../../components/ha-alert";
 import "../../../components/ha-card";
@@ -68,7 +69,7 @@ export class HuiHistoryGraphCard extends LitElement implements LovelaceCard {
   private _stateHistory?: HistoryResult;
 
   public getCardSize(): number {
-    return this._config?.title ? 2 : 0 + 2 * (this._entityIds?.length || 1);
+    return (this._config?.title ? 2 : 0) + 2 * (this._entityIds?.length || 1);
   }
 
   getGridOptions(): LovelaceGridOptions {
@@ -163,18 +164,25 @@ export class HuiHistoryGraphCard extends LitElement implements LovelaceCard {
     }
 
     this._subscribed = subscribeHistoryStatesTimeWindow(
-      this.hass!,
+      this.hass!.connection,
+      () => this.hass!.states,
       (combinedHistory) => {
         if (!this._subscribed) {
           // Message came in before we had a chance to unload
           return;
         }
 
+        const hass = this.hass!;
         this._stateHistory = computeHistory(
-          this.hass!,
+          hass.states,
+          hass.entities,
+          hass.config,
+          hass.locale,
+          hass.localize,
+          hass.formatEntityName,
+          computeRTL(hass.language, hass.translationMetadata.translations),
           combinedHistory,
           this._entityIds,
-          this.hass!.localize,
           this._config?.split_device_classes
         );
 
@@ -222,8 +230,15 @@ export class HuiHistoryGraphCard extends LitElement implements LovelaceCard {
       ["mean", "state"]
     );
 
+    const hass = this.hass!;
     this._statisticsHistory = convertStatisticsToHistory(
-      this.hass!,
+      hass.states,
+      hass.entities,
+      hass.config,
+      hass.locale,
+      hass.localize,
+      hass.formatEntityName,
+      computeRTL(hass.language, hass.translationMetadata.translations),
       statistics,
       this._entityIds,
       this._config?.split_device_classes

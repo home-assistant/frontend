@@ -69,7 +69,10 @@ import {
 import { describeTrigger } from "../../../../data/automation_i18n";
 import { portTrigger } from "../../../../data/automation_replace";
 import { validateConfig } from "../../../../data/config";
-import { fullEntitiesContext } from "../../../../data/context";
+import {
+  formattersContext,
+  fullEntitiesContext,
+} from "../../../../data/context";
 import type { EntityRegistryEntry } from "../../../../data/entity/entity_registry";
 import type { TargetSelector } from "../../../../data/selector";
 import type { TriggerDescriptions } from "../../../../data/trigger";
@@ -78,7 +81,7 @@ import {
   showAlertDialog,
   showPromptDialog,
 } from "../../../../dialogs/generic/show-dialog-box";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistant, HomeAssistantFormatters } from "../../../../types";
 import { documentationUrl } from "../../../../util/documentation-url";
 import { isMac } from "../../../../util/is_mac";
 import {
@@ -222,6 +225,10 @@ export default class HaAutomationTriggerRow extends LitElement {
   _entityReg: EntityRegistryEntry[] = [];
 
   @state()
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: HomeAssistantFormatters;
+
+  @state()
   @consume({ context: automationTriggerContext, subscribe: true })
   private _triggers?: AutomationTriggerContext;
 
@@ -329,7 +336,16 @@ export default class HaAutomationTriggerRow extends LitElement {
       </div>
       <h3 slot="header">
         ${capitalizeFirstLetter(
-          describeTrigger(this.trigger, this.hass, this._entityReg)
+          describeTrigger(
+            this.trigger,
+            this._entityReg,
+            this.hass.localize,
+            this.hass.locale,
+            this.hass.config,
+            this.hass.states,
+            this.hass.entities,
+            this._formatters
+          )
         )}
         ${
           type === "platform"
@@ -927,7 +943,10 @@ export default class HaAutomationTriggerRow extends LitElement {
           value: portTrigger(
             trigger,
             createTrigger(value, target),
-            this.hass,
+            this.hass.states,
+            this.hass.entities,
+            this.hass.devices,
+            this.hass.areas,
             this.triggerDescriptions
           ),
         });
@@ -1011,9 +1030,17 @@ export default class HaAutomationTriggerRow extends LitElement {
       ),
       inputType: "string",
       placeholder: capitalizeFirstLetter(
-        describeTrigger(this.trigger, this.hass, this._entityReg, {
-          ignoreAlias: true,
-        })
+        describeTrigger(
+          this.trigger,
+          this._entityReg,
+          this.hass.localize,
+          this.hass.locale,
+          this.hass.config,
+          this.hass.states,
+          this.hass.entities,
+          this._formatters,
+          { ignoreAlias: true }
+        )
       ),
       defaultValue: this.trigger.alias,
       inputWithClear: true,

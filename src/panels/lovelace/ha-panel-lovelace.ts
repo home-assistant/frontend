@@ -367,7 +367,7 @@ export class LovelacePanel extends LitElement {
 
       // If there is no dashboard called "lovelace", redirect to /home
       if (this.urlPath === "lovelace") {
-        const dashboards = await fetchDashboards(this.hass!);
+        const dashboards = await fetchDashboards(this.hass!.callWS);
         const dashboard = dashboards.find((d) => d.url_path === "lovelace");
         if (!dashboard) {
           this._redirectToHome();

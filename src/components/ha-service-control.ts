@@ -1001,7 +1001,10 @@ export class HaServiceControl extends LitElement {
             exclude: currentTarget.exclude,
           },
           { target: { ...serviceData.target } },
-          this.hass
+          this._states!,
+          this._registries!.entities,
+          this._registries!.devices,
+          this._registries!.areas
         );
       }
     }
