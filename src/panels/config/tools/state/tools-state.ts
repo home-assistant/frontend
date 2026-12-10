@@ -991,8 +991,15 @@ class HaPanelDevState extends LitElement {
     this._setOpen(entityId);
   }
 
-  private _closeSidebar() {
+  private async _closeSidebar() {
+    const entityId = this._openEntityId;
     this._setOpen(undefined);
+
+    // The close button goes away with the sidebar, so focus goes back to the row
+    if (entityId) {
+      await this.updateComplete;
+      this._list?.focusRow(entityId);
+    }
   }
 
   private _setOpen(entityId: string | undefined) {

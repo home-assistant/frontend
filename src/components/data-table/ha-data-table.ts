@@ -12,6 +12,7 @@ import {
   eventOptions,
   property,
   query,
+  queryAll,
   state,
 } from "lit/decorators";
 import type { DirectiveResult } from "lit/directive";
@@ -250,6 +251,9 @@ export class HaDataTable extends LitElement {
 
   @query(".sticky-group-header") private _stickyGroupHeader?: HTMLElement;
 
+  @queryAll(".mdc-data-table__row[role='row']")
+  private _rows!: NodeListOf<HTMLElement & { rowId?: unknown }>;
+
   @query(".sticky-group-header .group-header")
   private _stickyGroupHeaderCell?: HTMLElement;
 
@@ -303,6 +307,24 @@ export class HaDataTable extends LitElement {
     this._checkedRows = [];
     this._lastSelectedRowId = null;
     this._checkedRowsChanged();
+  }
+
+  /**
+   * Focus a clickable row's button without scrolling, or the scroller when the
+   * row isn't rendered.
+   */
+  public focusRow(rowId: string): void {
+    const row = Array.from(this._rows).find(
+      (element) => String(element.rowId) === rowId
+    );
+    const button = row?.querySelector<HTMLButtonElement>(".row-button");
+
+    if (button) {
+      button.focus({ preventScroll: true });
+      return;
+    }
+
+    this._focusScroller();
   }
 
   public selectAll(extraFilter?: (row: DataTableRowData) => boolean): void {

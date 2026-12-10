@@ -1,6 +1,6 @@
 import type { ContextType } from "@lit/context";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../common/decorators/consume";
 import {
@@ -14,6 +14,7 @@ import type {
 import "../../../../components/data-table/ha-data-table";
 import type {
   DataTableColumnContainer,
+  HaDataTable,
   RowClickedEvent,
   SortingDirection,
 } from "../../../../components/data-table/ha-data-table";
@@ -102,6 +103,14 @@ export class ToolsStateList extends LitElement {
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @query("ha-data-table") private _table?: HaDataTable;
+
+  public async focusRow(entityId: string) {
+    await this.updateComplete;
+    await this._table?.updateComplete;
+    this._table?.focusRow(entityId);
+  }
 
   public openSettings() {
     const columns = this._columns(this._i18n.localize);
