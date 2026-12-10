@@ -70,11 +70,20 @@ const loadLayouts = (): Map<string, StoredBlock[]> => {
   return read;
 };
 
+/* A loaded view scrolls the document, but the loading screen scrolls inside
+   itself, so only the view loses width to the document's scrollbar. It's
+   given back, so both look up the same width. */
+const layoutWidthKey = (key: string, width: number) =>
+  widthKey(
+    key,
+    width + window.innerWidth - document.documentElement.clientWidth
+  );
+
 export const rememberedViewLayout = (
   key: string,
   width: number
 ): ViewSkeletonLayout | undefined => {
-  const stored = loadLayouts().get(widthKey(key, width));
+  const stored = loadLayouts().get(layoutWidthKey(key, width));
 
   if (!stored?.length) {
     return undefined;
@@ -110,7 +119,7 @@ export const rememberViewLayout = (
   ]);
 
   keys.forEach((key) => {
-    const entryKey = widthKey(key, width);
+    const entryKey = layoutWidthKey(key, width);
     // Moved to the end, as the most recently shown
     stored.delete(entryKey);
     stored.set(entryKey, value);
