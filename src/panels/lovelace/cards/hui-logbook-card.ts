@@ -88,8 +88,6 @@ export class HuiLogbookCard extends LitElement implements LovelaceCard {
     };
   }
 
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public layout?: string;
 
   @state() private _config?: LogbookCardConfig;
@@ -429,7 +427,7 @@ export class HuiLogbookCard extends LitElement implements LovelaceCard {
   }
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
@@ -480,7 +478,6 @@ export class HuiLogbookCard extends LitElement implements LovelaceCard {
                     "is-grid": this.layout === "grid",
                     "is-panel": this.layout === "panel",
                   })}
-                  .hass=${this.hass}
                   .time=${this._time}
                   .entityIds=${this._getEntityIds()}
                   .stateFilter=${this._stateFilter}

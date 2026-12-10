@@ -886,7 +886,6 @@ export class HaConfigDevicePage extends LitElement {
               </a>
             </div>
             <ha-logbook
-              .hass=${this.hass}
               .time=${this._logbookTime}
               .entityIds=${this._entityIds(entities)}
               .deviceIds=${this._deviceIdInList(this.deviceId)}

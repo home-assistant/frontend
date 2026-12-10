@@ -683,7 +683,6 @@ class HaConfigAreaPage extends LitElement {
                   </a>
                 </div>
                 <ha-logbook
-                  .hass=${this.hass}
                   .time=${this._logbookTime}
                   .entityIds=${this._allEntities(memberships)}
                   .deviceIds=${this._allDeviceIds(memberships.devices)}
