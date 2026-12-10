@@ -599,6 +599,157 @@ describe("computeHistory entity names", () => {
       result.line.flatMap((line) => line.data.map(({ name }) => name))
     ).toEqual(["Climate sensor ▸ Humidity", "Thermostat ▸ Temperature"]);
   });
+
+  it("handles entities across two areas and an unassigned entity", () => {
+    const firstEntityId = "sensor.living_room_humidity";
+    const secondEntityId = "sensor.bedroom_humidity";
+    const thirdEntityId = "sensor.hallway_humidity";
+
+    const result = computeHistory(
+      createMockHass(
+        {
+          [firstEntityId]: createMockEntityState(firstEntityId, "50", {
+            unit_of_measurement: "%",
+          }),
+          [secondEntityId]: createMockEntityState(secondEntityId, "60", {
+            unit_of_measurement: "%",
+          }),
+          [thirdEntityId]: createMockEntityState(thirdEntityId, "55", {
+            unit_of_measurement: "%",
+          }),
+        },
+        {
+          entities: {
+            [firstEntityId]: mockEntity({
+              entity_id: firstEntityId,
+              name: "Humidity",
+              device_id: "device_1",
+            }),
+            [secondEntityId]: mockEntity({
+              entity_id: secondEntityId,
+              name: "Humidity",
+              device_id: "device_2",
+            }),
+            [thirdEntityId]: mockEntity({
+              entity_id: thirdEntityId,
+              name: "Humidity",
+              device_id: "device_3",
+            }),
+          },
+          devices: {
+            device_1: mockDevice({
+              id: "device_1",
+              name: "Climate sensor",
+              area_id: "living_room",
+            }),
+            device_2: mockDevice({
+              id: "device_2",
+              name: "Climate sensor",
+              area_id: "bedroom",
+            }),
+            device_3: mockDevice({
+              id: "device_3",
+              name: "Hallway sensor",
+            }),
+          },
+          areas: {
+            living_room: mockArea({
+              area_id: "living_room",
+              name: "Living Room",
+            }),
+            bedroom: mockArea({
+              area_id: "bedroom",
+              name: "Bedroom",
+            }),
+          },
+        }
+      ),
+      {
+        [firstEntityId]: [
+          { s: "50", a: { unit_of_measurement: "%" }, lu: 1_700_000_000 },
+        ],
+        [secondEntityId]: [
+          { s: "60", a: { unit_of_measurement: "%" }, lu: 1_700_000_000 },
+        ],
+        [thirdEntityId]: [
+          { s: "55", a: { unit_of_measurement: "%" }, lu: 1_700_000_000 },
+        ],
+      },
+      [],
+      mockLocalize
+    );
+
+    expect(
+      result.line.flatMap((line) => line.data.map(({ name }) => name)).sort()
+    ).toEqual([
+      "Bedroom ▸ Climate sensor ▸ Humidity",
+      "Hallway sensor ▸ Humidity",
+      "Living Room ▸ Climate sensor ▸ Humidity",
+    ]);
+  });
+
+  it("does not include areas from timeline entities with empty history", () => {
+    const lineEntityId = "sensor.living_room_humidity";
+    const timelineEntityId = "binary_sensor.bedroom_door";
+
+    const result = computeHistory(
+      createMockHass(
+        {
+          [lineEntityId]: createMockEntityState(lineEntityId, "50", {
+            unit_of_measurement: "%",
+          }),
+          [timelineEntityId]: createMockEntityState(timelineEntityId, "on"),
+        },
+        {
+          entities: {
+            [lineEntityId]: mockEntity({
+              entity_id: lineEntityId,
+              name: "Humidity",
+              device_id: "device_1",
+            }),
+            [timelineEntityId]: mockEntity({
+              entity_id: timelineEntityId,
+              name: "Door",
+              device_id: "device_2",
+            }),
+          },
+          devices: {
+            device_1: mockDevice({
+              id: "device_1",
+              name: "Climate sensor",
+              area_id: "living_room",
+            }),
+            device_2: mockDevice({
+              id: "device_2",
+              name: "Door sensor",
+              area_id: "bedroom",
+            }),
+          },
+          areas: {
+            living_room: mockArea({
+              area_id: "living_room",
+              name: "Living Room",
+            }),
+            bedroom: mockArea({
+              area_id: "bedroom",
+              name: "Bedroom",
+            }),
+          },
+        }
+      ),
+      {
+        [lineEntityId]: [
+          { s: "50", a: { unit_of_measurement: "%" }, lu: 1_700_000_000 },
+        ],
+        [timelineEntityId]: [],
+      },
+      [],
+      mockLocalize
+    );
+
+    expect(result.line[0]?.data[0]?.name).toBe("Climate sensor ▸ Humidity");
+    expect(result.timeline).toHaveLength(0);
+  });
 });
 
 describe("isTimelineEntity", () => {
