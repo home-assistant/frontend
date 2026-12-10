@@ -724,9 +724,11 @@ const describeLegacyTrigger = (
 
     if (Array.isArray(trigger.entity_id)) {
       for (const entity of trigger.entity_id.values()) {
-        if (states[entity]) {
-          entities.push(hass.formatEntityName(states[entity]) || entity);
-        }
+        entities.push(
+          states[entity]
+            ? hass.formatEntityName(states[entity]) || entity
+            : entity
+        );
       }
     } else {
       entities.push(
@@ -738,9 +740,9 @@ const describeLegacyTrigger = (
 
     if (Array.isArray(trigger.zone)) {
       for (const zone of trigger.zone.values()) {
-        if (states[zone]) {
-          zones.push(hass.formatEntityName(states[zone]) || zone);
-        }
+        zones.push(
+          states[zone] ? hass.formatEntityName(states[zone]) || zone : zone
+        );
       }
     } else {
       zones.push(
@@ -774,9 +776,9 @@ const describeLegacyTrigger = (
 
     if (Array.isArray(trigger.zone)) {
       for (const zone of trigger.zone.values()) {
-        if (states[zone]) {
-          zones.push(hass.formatEntityName(states[zone]) || zone);
-        }
+        zones.push(
+          states[zone] ? hass.formatEntityName(states[zone]) || zone : zone
+        );
       }
     } else {
       zones.push(
@@ -1299,9 +1301,11 @@ const describeLegacyCondition = (
 
     if (Array.isArray(condition.entity_id)) {
       for (const entity of condition.entity_id.values()) {
-        if (states[entity]) {
-          entities.push(hass.formatEntityName(states[entity]) || entity);
-        }
+        entities.push(
+          states[entity]
+            ? hass.formatEntityName(states[entity]) || entity
+            : entity
+        );
       }
     } else {
       entities.push(
@@ -1313,9 +1317,9 @@ const describeLegacyCondition = (
 
     if (Array.isArray(condition.zone)) {
       for (const zone of condition.zone.values()) {
-        if (states[zone]) {
-          zones.push(hass.formatEntityName(states[zone]) || zone);
-        }
+        zones.push(
+          states[zone] ? hass.formatEntityName(states[zone]) || zone : zone
+        );
       }
     } else {
       zones.push(
