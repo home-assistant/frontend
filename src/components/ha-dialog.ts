@@ -468,7 +468,7 @@ export class HaDialog extends ScrollableFadeMixin(LitElement) {
             --ha-dialog-scrim-backdrop-filter,
             var(--dialog-backdrop-filter, none)
           );
-          background-color: var(--mdc-dialog-scrim-color, none);
+          background-color: var(--mdc-dialog-scrim-color, transparent);
         }
 
         @media all and (max-width: 450px), all and (max-height: 500px) {

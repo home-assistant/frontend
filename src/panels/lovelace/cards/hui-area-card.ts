@@ -696,7 +696,6 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
                               .cameraImage=${cameraEntityId}
                               .cameraView=${this._config.camera_view}
                               .image=${area.picture ? area.picture : undefined}
-                              .hass=${this.hass}
                               fit-mode="cover"
                               .aspectRatio=${
                                 ignoreAspectRatio

@@ -51,7 +51,7 @@ export class HaTooltip extends Tooltip {
         }
 
         .tooltip::part(popup) {
-          animation-duration: var(--ha-tooltip-animation-duration, 0);
+          animation-duration: var(--ha-tooltip-animation-duration, 0s);
         }
 
         .body {

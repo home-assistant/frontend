@@ -31,7 +31,6 @@ import {
   fillFieldDefaults,
   filterTargetForSelector,
   type Selector,
-  type TargetRegistries,
   type TargetSelector,
 } from "./selector";
 import type { HassServiceTargetWithExclude } from "./target";
@@ -88,7 +87,10 @@ const portTarget = (
   target: HassServiceTargetWithExclude | string | undefined,
   filter: TargetFilter,
   oldFilter: TargetFilter,
-  registries: TargetRegistries
+  states: HomeAssistant["states"],
+  entities: HomeAssistant["entities"],
+  devices: HomeAssistant["devices"],
+  areas: HomeAssistant["areas"]
 ): HassServiceTargetWithExclude | undefined => {
   if (!target || filter === undefined) {
     return undefined;
@@ -102,7 +104,10 @@ const portTarget = (
   const result = filterTargetForSelector(
     target,
     { target: filter },
-    registries
+    states,
+    entities,
+    devices,
+    areas
   );
   return Object.keys(result).length ? result : undefined;
 };
@@ -171,7 +176,10 @@ const portPlatformItem = <T extends PlatformTrigger | PlatformCondition>(
         description?: { target?: TargetSelector["target"]; fields: Fields };
       }
     | undefined,
-  registries: TargetRegistries
+  states: HomeAssistant["states"],
+  entities: HomeAssistant["entities"],
+  devices: HomeAssistant["devices"],
+  areas: HomeAssistant["areas"]
 ): T => {
   const target =
     item.target ??
@@ -179,7 +187,10 @@ const portPlatformItem = <T extends PlatformTrigger | PlatformCondition>(
       old?.target,
       getTargetFilter(description),
       getTargetFilter(old?.description),
-      registries
+      states,
+      entities,
+      devices,
+      areas
     );
   const fields = description.fields ?? {};
   // Fill the defaults the editors would fill for a new item, so they don't
@@ -196,7 +207,10 @@ const portPlatformItem = <T extends PlatformTrigger | PlatformCondition>(
 export const portTrigger = (
   oldTrigger: Trigger,
   newTrigger: Trigger,
-  registries: TargetRegistries,
+  states: HomeAssistant["states"],
+  entities: HomeAssistant["entities"],
+  devices: HomeAssistant["devices"],
+  areas: HomeAssistant["areas"],
   descriptions: TriggerDescriptions
 ): Trigger => {
   const trigger = {
@@ -220,14 +234,20 @@ export const portTrigger = (
           description: descriptions[oldTrigger.trigger],
         }
       : undefined,
-    registries
+    states,
+    entities,
+    devices,
+    areas
   );
 };
 
 export const portCondition = (
   oldCondition: Condition,
   newCondition: Condition,
-  registries: TargetRegistries,
+  states: HomeAssistant["states"],
+  entities: HomeAssistant["entities"],
+  devices: HomeAssistant["devices"],
+  areas: HomeAssistant["areas"],
   descriptions: ConditionDescriptions
 ): Condition => {
   const condition = {
@@ -252,7 +272,10 @@ export const portCondition = (
           description: descriptions[oldCondition.condition],
         }
       : undefined,
-    registries
+    states,
+    entities,
+    devices,
+    areas
   );
 };
 
@@ -286,7 +309,11 @@ const isServiceAction = (action: Action): action is ServiceAction =>
 export const portAction = (
   oldAction: Action,
   newAction: Action,
-  registries: TargetRegistries & Pick<HomeAssistant, "services">
+  states: HomeAssistant["states"],
+  entities: HomeAssistant["entities"],
+  devices: HomeAssistant["devices"],
+  areas: HomeAssistant["areas"],
+  services: HomeAssistant["services"]
 ): Action => {
   // `continue_on_error` isn't valid on conditions.
   const keys = keptKeys(ACTION_ROW_CONFIG_KEYS).filter(
@@ -300,14 +327,14 @@ export const portAction = (
   } as Action;
 
   const service = isServiceAction(action)
-    ? getService(registries.services, action.action)
+    ? getService(services, action.action)
     : undefined;
   if (!service || !isServiceAction(action)) {
     return action;
   }
 
   const oldService = isServiceAction(oldAction) ? oldAction : undefined;
-  const oldDescription = getService(registries.services, oldService?.action);
+  const oldDescription = getService(services, oldService?.action);
   const fields = getServiceFields(service);
   const ported = portFields(
     oldService?.data,
@@ -335,7 +362,10 @@ export const portAction = (
         oldService && getServiceTarget(oldService),
         getTargetFilter(service),
         getTargetFilter(oldDescription),
-        registries
+        states,
+        entities,
+        devices,
+        areas
       )
   );
 };

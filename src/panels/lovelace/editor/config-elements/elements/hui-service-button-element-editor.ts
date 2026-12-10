@@ -2,6 +2,7 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { any, assert, enums, object, optional, string } from "superstruct";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-form/ha-form";
@@ -37,6 +38,8 @@ export class HuiServiceButtonElementEditor
 
   @state() private _config?: ServiceButtonElementConfig;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
   public setConfig(config: ServiceButtonElementConfig): void {
     assert(config, serviceButtonElementConfigStruct);
     this._config = config;
@@ -62,11 +65,10 @@ export class HuiServiceButtonElementEditor
       return nothing;
     }
 
-    const translations = this._translations(this.hass.localize);
+    const translations = this._translations(this._localize);
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${this._config}
         .schema=${SCHEMA}
         .computeLabel=${translations.computeLabel}

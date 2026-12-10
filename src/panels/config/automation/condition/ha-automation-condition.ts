@@ -1,3 +1,4 @@
+import type { ContextType } from "@lit/context";
 import { mdiDragHorizontalVariant, mdiPlus } from "@mdi/js";
 import deepClone from "deep-clone-simple";
 import type { HassServiceTarget } from "home-assistant-js-websocket";
@@ -17,7 +18,13 @@ import "../../../../components/ha-tooltip";
 import type { Condition } from "../../../../data/automation";
 import type { ConditionDescriptions } from "../../../../data/condition";
 import { CONDITION_BUILDING_BLOCKS } from "../../../../data/condition";
-import { conditionDescriptionsContext } from "../../../../data/context";
+import {
+  areasContext,
+  conditionDescriptionsContext,
+  devicesContext,
+  internationalizationContext,
+  statesContext,
+} from "../../../../data/context";
 import { createCondition } from "../automation-element-config";
 import { EDITOR_SAVE_FAB_TOAST_BOTTOM_OFFSET } from "../editor-toast";
 import {
@@ -34,6 +41,19 @@ import type HaAutomationConditionRow from "./ha-automation-condition-row";
 export default class HaAutomationCondition extends AutomationSortableListMixin<Condition>(
   LitElement
 ) {
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: ContextType<typeof statesContext>;
+
+  @consume({ context: devicesContext, subscribe: true })
+  private _devices!: ContextType<typeof devicesContext>;
+
+  @consume({ context: areasContext, subscribe: true })
+  private _areas!: ContextType<typeof areasContext>;
+
   @property({ attribute: false }) public conditions!: Condition[];
 
   @property({ attribute: false }) public highlightedConditions?: Condition[];
@@ -65,18 +85,18 @@ export default class HaAutomationCondition extends AutomationSortableListMixin<C
 
   protected firstUpdated(changedProps: PropertyValues<this>) {
     super.firstUpdated(changedProps);
-    this.hass.loadBackendTranslation("conditions");
+    this._i18n.loadBackendTranslation("conditions");
   }
 
   protected updated(changedProperties: PropertyValues<this>) {
-    if (!this.hass) {
+    if (!this._states || !this._devices || !this._areas) {
       return;
     }
 
     const addConditionTargetFromQuery = getAddAutomationElementTargetFromQuery(
-      this.hass.states,
-      this.hass.devices,
-      this.hass.areas,
+      this._states,
+      this._devices,
+      this._areas,
       "condition"
     );
 
@@ -237,8 +257,8 @@ export default class HaAutomationCondition extends AutomationSortableListMixin<C
                                   for="move-row-${idx}"
                                 >
                                   ${renderMoveShortcutHint(
-                                    this.hass.localize("ui.common.move_up"),
-                                    this.hass.localize("ui.common.move_down")
+                                    this._i18n.localize("ui.common.move_up"),
+                                    this._i18n.localize("ui.common.move_down")
                                   )}
                                 </ha-tooltip>`
                               : nothing
@@ -258,7 +278,7 @@ export default class HaAutomationCondition extends AutomationSortableListMixin<C
               .size=${this.root ? "m" : "s"}
             >
               <ha-svg-icon .path=${mdiPlus} slot="start"></ha-svg-icon>
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.automation.editor.conditions.add"
               )}
             </ha-button>

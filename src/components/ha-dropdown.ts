@@ -109,7 +109,7 @@ export class HaDropdown extends Dropdown {
           font-size: var(--ha-dropdown-font-size, var(--ha-font-size-m));
           --wa-color-surface-raised: var(
             --card-background-color,
-            var(--ha-dialog-surface-background, var(--mdc-theme-surface, #fff)),
+            var(--ha-dialog-surface-background, var(--mdc-theme-surface, #fff))
           );
         }
 

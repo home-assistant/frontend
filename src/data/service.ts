@@ -19,10 +19,10 @@ import type { Action } from "./script";
 import { fillFieldDefaults, type Selector } from "./selector";
 
 export const callExecuteScript = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   sequence: Action | Action[]
 ): Promise<{ context: Context; response: Record<string, any> | null }> =>
-  hass.callWS({
+  callWS({
     type: "execute_script",
     sequence,
   });

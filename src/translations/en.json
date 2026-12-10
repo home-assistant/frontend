@@ -4607,7 +4607,15 @@
               "history": "History",
               "more_info": "[%key:ui::common::more_info%]",
               "last_updated": "[%key:ui::dialogs::more_info_control::last_updated%]",
-              "last_changed": "[%key:ui::dialogs::more_info_control::last_changed%]"
+              "last_changed": "[%key:ui::dialogs::more_info_control::last_changed%]",
+              "attributes": "Attributes",
+              "current_entities": "Current entity states",
+              "filter_entities": "Filter entities",
+              "filter_states": "Filter states",
+              "filter_attributes": "Filter attributes",
+              "no_entities": "No entities",
+              "alert_entity_field": "Entity is a mandatory field",
+              "copy_id": "Copy ID to clipboard"
             },
             "templates": {
               "title": "Template",
@@ -6836,7 +6844,7 @@
                   "zone": "[%key:ui::panel::config::automation::editor::triggers::type::zone::label%]",
                   "description": {
                     "picker": "Tests if someone (or something) is in a zone.",
-                    "full": "If {entity} {numberOfEntities, plural,\n one {is}\n other {is}\n} in {zone} {numberOfZones, plural,\n one {zone} \n other {zones}\n}"
+                    "full": "If {entity} {numberOfEntities, plural,\n one {is}\n other {are}\n} in {zone} {numberOfZones, plural,\n one {zone} \n other {zones}\n}"
                   }
                 }
               }
@@ -8323,6 +8331,7 @@
             "category": "Category"
           },
           "all_brands": "All brands",
+          "featured": "Featured",
           "search_all": "Search all brands and integrations",
           "search_section": {
             "brand": "Brands",
@@ -8353,8 +8362,13 @@
           },
           "ignore": {
             "ignore": "Ignore",
+            "ignore_all": "Ignore all",
+            "ignore_all_title": "Ignore all discoveries?",
+            "ignore_all_text": "Are you sure you don't want to set up these {number} integrations? You can undo this by selecting 'Show ignored integrations' in the filter menu.",
+            "ignore_all_failed_title": "Failed to ignore integration(s)",
+            "ignore_all_failed_text": "Failed to ignore one or more integrations.",
             "confirm_ignore_title": "Ignore discovery of {name}?",
-            "confirm_ignore": "Are you sure you don't want to set up this integration? You can undo this by selecting 'Show ignored integrations' in the overflow menu on the top right.",
+            "confirm_ignore": "Are you sure you don't want to set up this integration? You can undo this by selecting 'Show ignored integrations' in the filter menu.",
             "show_ignored": "Show ignored integrations",
             "ignored": "Ignored",
             "confirm_delete_ignore_title": "Stop ignoring {name}?",
@@ -8556,6 +8570,7 @@
             },
             "error": "Error",
             "could_not_load": "Config flow could not be loaded",
+            "manifest_error": "Couldn't load {integration}",
             "not_loaded": "The integration could not be loaded, try to restart Home Assistant.",
             "supported_brand_flow": "Support for {supported_brand} devices is provided by {flow_domain_name}. Do you want to continue?",
             "missing_zwave_zigbee_title": "{integration} is not set up",

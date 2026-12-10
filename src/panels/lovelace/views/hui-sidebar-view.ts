@@ -2,12 +2,13 @@ import { mdiArrowLeft, mdiArrowRight, mdiPlus } from "@mdi/js";
 import type { PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import type { ConfigPath } from "../../../common/util/config-path";
 import { fireEvent } from "../../../common/dom/fire_event";
 import "../../../components/ha-button";
 import type { LovelaceViewElement } from "../../../data/lovelace";
 import type { LovelaceViewConfig } from "../../../data/lovelace/config/view";
-import type { HomeAssistant } from "../../../types";
 import type { HuiBadge } from "../badges/hui-badge";
 import "../badges/hui-view-badges";
 import type { HuiCard } from "../cards/hui-card";
@@ -17,8 +18,6 @@ import type { Lovelace } from "../types";
 
 @customElement("hui-sidebar-view")
 export class SideBarView extends LitElement implements LovelaceViewElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public lovelace?: Lovelace;
 
   @property({ attribute: false }) public path?: ConfigPath;
@@ -30,6 +29,8 @@ export class SideBarView extends LitElement implements LovelaceViewElement {
   @property({ attribute: false }) public badges: HuiBadge[] = [];
 
   @state() private _config?: LovelaceViewConfig;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @query("#main") private _oldMain?: HTMLElement;
 
@@ -105,7 +106,7 @@ export class SideBarView extends LitElement implements LovelaceViewElement {
           ? html`
               <ha-button size="l" @click=${this._addCard}>
                 <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
-                ${this.hass!.localize("ui.panel.lovelace.editor.edit_card.add")}
+                ${this._localize("ui.panel.lovelace.editor.edit_card.add")}
               </ha-button>
             `
           : ""
@@ -155,7 +156,6 @@ export class SideBarView extends LitElement implements LovelaceViewElement {
         element = card;
       } else {
         element = document.createElement("hui-card-options");
-        element.hass = this.hass;
         element.lovelace = this.lovelace;
         element.path = [...this.path!, "cards", idx];
         card.preview = true;

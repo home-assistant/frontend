@@ -116,7 +116,7 @@ class HaPickDashboardRow extends LitElement {
   }
 
   private async _getDashboards() {
-    this._dashboards = await fetchDashboards(this.hass);
+    this._dashboards = await fetchDashboards(this.hass.callWS);
   }
 
   private _dashboardChanged(ev: HaSelectSelectEvent): void {

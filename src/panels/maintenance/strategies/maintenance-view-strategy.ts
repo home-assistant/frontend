@@ -1,6 +1,7 @@
 import { ReactiveElement } from "lit";
 import { customElement } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import type { HassConfig } from "home-assistant-js-websocket";
 import { getAreasFloorHierarchy } from "../../../common/areas/areas-floor-hierarchy";
 import {
   findFilteredEntities,
@@ -12,12 +13,15 @@ import { floorDefaultIcon } from "../../../components/ha-floor-icon";
 import type { LovelaceCardConfig } from "../../../data/lovelace/config/card";
 import type { LovelaceSectionRawConfig } from "../../../data/lovelace/config/section";
 import type { LovelaceViewConfig } from "../../../data/lovelace/config/view";
-import type { HomeAssistant } from "../../../types";
+import type { HomeAssistant, HomeAssistantApi } from "../../../types";
 import type { TileCardConfig } from "../../lovelace/cards/types";
 import { BINARY_STATE_ON } from "../../../common/const";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import { getDeviceEntityDisplayLookup } from "../../../data/device/device_registry";
 import { findBatteryChargingEntity } from "../../../data/entity/entity_registry";
+import { isComponentLoaded } from "../../../common/config/is_component_loaded";
+import { getEnergyPreferences } from "../../../data/energy";
+import { getHomeBatteryStateOfChargeEntities } from "../../../data/energy-battery";
 
 export interface MaintenanceViewStrategyConfig {
   type: "maintenance";
@@ -34,9 +38,43 @@ export const maintenanceEntityFilters: EntityFilter[] = [
   },
 ];
 
+/** Check whether an entity should be left out of the maintenance view. */
+export const isExcludedFromMaintenance = (
+  entities: HomeAssistant["entities"],
+  homeBatteryStateOfChargeEntities: Set<string>,
+  entityId: string
+): boolean =>
+  // A home battery runs low in normal operation, for example on winter days
+  homeBatteryStateOfChargeEntities.has(entityId) ||
+  // People charge their phones and tablets with the companion app themselves
+  entities[entityId]?.platform === "mobile_app";
+
+/** Find the entities the maintenance view tracks. */
 export const findMaintenanceEntities = (
-  sources: EntityFilterSources
-): string[] => findFilteredEntities(sources, maintenanceEntityFilters);
+  sources: EntityFilterSources,
+  homeBatteryStateOfChargeEntities: Set<string>
+): string[] =>
+  findFilteredEntities(sources, maintenanceEntityFilters).filter(
+    (entityId) =>
+      !isExcludedFromMaintenance(
+        sources.entities,
+        homeBatteryStateOfChargeEntities,
+        entityId
+      )
+  );
+
+/** Return the state of charge sensors of the home batteries in the energy settings. */
+export const fetchHomeBatteryStateOfChargeEntities = async (
+  callWS: HomeAssistantApi["callWS"],
+  config: HassConfig
+): Promise<Set<string>> => {
+  if (!isComponentLoaded(config, "energy")) {
+    return new Set();
+  }
+  // Fetching the preferences raises if energy is not configured
+  const prefs = await getEnergyPreferences(callWS).catch(() => undefined);
+  return getHomeBatteryStateOfChargeEntities(prefs);
+};
 
 const LOW_BATTERY_THRESHOLD = 20;
 
@@ -203,7 +241,10 @@ export class MaintenanceViewStrategy extends ReactiveElement {
 
     const sections: LovelaceSectionRawConfig[] = [];
 
-    const entities = findMaintenanceEntities(hass);
+    const entities = findMaintenanceEntities(
+      hass,
+      await fetchHomeBatteryStateOfChargeEntities(hass.callWS, hass.config)
+    );
 
     const floorCount =
       hierarchy.floors.length + (hierarchy.areas.length ? 1 : 0);

@@ -706,12 +706,10 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
         </div>
         <hui-view-container
           class=${this._editMode ? "has-tab-bar" : ""}
-          .hass=${this.hass}
           .theme=${curViewConfig?.theme}
           id="view"
         >
-          <hui-view-background .hass=${this.hass} .background=${background}>
-          </hui-view-background>
+          <hui-view-background .background=${background}> </hui-view-background>
         </hui-view-container>
       </div>
     `;
@@ -1129,7 +1127,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
 
       const urlPath = this.route?.prefix.slice(1);
       await this.hass.loadFragmentTranslation("config");
-      const dashboards = await fetchDashboards(this.hass);
+      const dashboards = await fetchDashboards(this.hass.callWS);
       const dashboard = dashboards.find((d) => d.url_path === urlPath);
 
       showDashboardStrategyEditorDialog(this, {
@@ -1189,7 +1187,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
   private async _editDashboard() {
     const urlPath = this.route?.prefix.slice(1);
     await this.hass.loadFragmentTranslation("config");
-    const dashboards = await fetchDashboards(this.hass);
+    const dashboards = await fetchDashboards(this.hass.callWS);
     const dashboard = dashboards.find((d) => d.url_path === urlPath);
     const lovelace = this.lovelace;
     const lovelaceConfig =

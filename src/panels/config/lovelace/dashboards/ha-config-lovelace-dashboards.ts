@@ -509,7 +509,7 @@ export class HaConfigLovelaceDashboards extends LitElement {
 
   private async _getDashboards() {
     try {
-      this._dashboards = await fetchDashboards(this.hass);
+      this._dashboards = await fetchDashboards(this.hass.callWS);
       this._loadFailed = false;
     } catch {
       this._loadFailed = true;
@@ -713,7 +713,7 @@ export class HaConfigLovelaceDashboards extends LitElement {
         );
         if (defaultConfig) {
           await saveConfig(
-            this.hass!,
+            this.hass.callWS,
             created.url_path,
             duplicateOfUrlPath
               ? replaceDashboardLinks(

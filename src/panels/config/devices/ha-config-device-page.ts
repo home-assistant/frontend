@@ -1633,7 +1633,7 @@ export class HaConfigDevicePage extends LitElement {
   }
 
   private async _signUrl(link: string) {
-    const signedUrl = await getSignedPath(this.hass, link);
+    const signedUrl = await getSignedPath(this.hass.callWS, link);
     fileDownload(signedUrl.path);
   }
 

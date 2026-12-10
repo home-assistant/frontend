@@ -1,7 +1,7 @@
 import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, query, state } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { ifDefined } from "lit/directives/if-defined";
 import { consume } from "../../../common/decorators/consume";
@@ -35,7 +35,6 @@ import { actionHandler } from "../common/directives/action-handler-directive";
 import { findEntities } from "../common/find-entities";
 import { hasAction } from "../common/has-action";
 import "../components/hui-image";
-import type { HuiImage } from "../components/hui-image";
 import { createEntityNotFoundWarning } from "../components/hui-warning";
 import type { LovelaceCard, LovelaceCardEditor } from "../types";
 import type { PictureEntityCardConfig } from "./types";
@@ -80,8 +79,6 @@ class HuiPictureEntityCard extends LitElement implements LovelaceCard {
     };
   }
 
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property({ attribute: false }) public layout?: string;
 
   @state() private _config?: PictureEntityCardConfig;
@@ -112,8 +109,6 @@ class HuiPictureEntityCard extends LitElement implements LovelaceCard {
   })
   private _themes!: Themes;
 
-  @query("hui-image") private _image?: HuiImage;
-
   public getCardSize(): number {
     return 3;
   }
@@ -139,13 +134,6 @@ class HuiPictureEntityCard extends LitElement implements LovelaceCard {
       tap_action: { action: "more-info" },
       ...config,
     };
-  }
-
-  protected shouldUpdate(changedProps: PropertyValues<this>): boolean {
-    if (this._image) {
-      this._image.hass = this.hass;
-    }
-    return changedProps.size > 1 || !changedProps.has("hass");
   }
 
   protected updated(changedProps: PropertyValues): void {
@@ -250,7 +238,6 @@ class HuiPictureEntityCard extends LitElement implements LovelaceCard {
           role=${ifDefined(hasTapAction ? "0" : undefined)}
         >
           <hui-image
-            .hass=${this.hass}
             .image=${image}
             .stateImage=${this._config.state_image}
             .stateFilter=${this._config.state_filter}

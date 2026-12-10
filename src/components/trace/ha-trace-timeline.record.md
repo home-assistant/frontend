@@ -65,7 +65,7 @@ Wraps `hat-trace-timeline`. Turns picking on and adds a logbook note under it.
 
 **Integration** `[review]`
 
-- `integration.1` Takes the `hass` object.
+- `integration.1` Takes no `hass` object. `hat-trace-timeline` reads what it needs from context.
 - `integration.2` Used by the automation and script trace pages.
 
 ### Ruled out

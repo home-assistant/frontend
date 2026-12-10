@@ -90,7 +90,7 @@ Built on the Web Awesome dropdown, from the Home Assistant fork `@home-assistant
 **Integration** `[review]`
 
 - `integration.1` Adds no variants or appearances of its own.
-- `integration.2` Mismatch: the surface colour fallback ends with a stray comma inside `var()`, which makes the fallback invalid.
+- `integration.2` The menu surface uses the card background, then the dialog surface, then the theme surface colour.
 
 ### Ruled out
 
@@ -139,3 +139,4 @@ Built on the Web Awesome dropdown, from the Home Assistant fork `@home-assistant
 | before record | The menu height is reduced by the safe-area inset | The auto size ignores safe areas, so a long menu could end up behind the Android navigation bar or the notch       | code comment      |
 | before record | Migrated from the contributors site               | [Dropdown](https://contributors.home-assistant.io/design/components/dropdown/), contributors site commit `270b5a8` | contributors site |
 | 2026-12-05    | JSDoc corrected to match the code                 | Mismatch fixed in the JSDoc: `integration.1` rewritten                                                             | matthiasdebaat    |
+| 2026-12-08    | Invalid CSS fixed                                 | Stray comma removed from the fallback                                                                              | matthiasdebaat    |

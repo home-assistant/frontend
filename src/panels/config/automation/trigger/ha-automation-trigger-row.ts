@@ -1,4 +1,4 @@
-import { provide } from "@lit/context";
+import { type ContextType, provide } from "@lit/context";
 import "@home-assistant/webawesome/dist/components/divider/divider";
 import {
   mdiArrowDown,
@@ -69,7 +69,18 @@ import {
 import { describeTrigger } from "../../../../data/automation_i18n";
 import { portTrigger } from "../../../../data/automation_replace";
 import { validateConfig } from "../../../../data/config";
-import { fullEntitiesContext } from "../../../../data/context";
+import {
+  apiContext,
+  areasContext,
+  configContext,
+  connectionContext,
+  devicesContext,
+  entitiesContext,
+  formattersContext,
+  fullEntitiesContext,
+  internationalizationContext,
+  statesContext,
+} from "../../../../data/context";
 import type { EntityRegistryEntry } from "../../../../data/entity/entity_registry";
 import type { TargetSelector } from "../../../../data/selector";
 import type { TriggerDescriptions } from "../../../../data/trigger";
@@ -78,7 +89,7 @@ import {
   showAlertDialog,
   showPromptDialog,
 } from "../../../../dialogs/generic/show-dialog-box";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistant, HomeAssistantFormatters } from "../../../../types";
 import { documentationUrl } from "../../../../util/documentation-url";
 import { isMac } from "../../../../util/is_mac";
 import {
@@ -162,6 +173,34 @@ export default class HaAutomationTriggerRow extends LitElement {
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _config!: ContextType<typeof configContext>;
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: ContextType<typeof statesContext>;
+
+  @state()
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities!: ContextType<typeof entitiesContext>;
+
+  @consume({ context: devicesContext, subscribe: true })
+  private _devices!: ContextType<typeof devicesContext>;
+
+  @consume({ context: areasContext, subscribe: true })
+  private _areas!: ContextType<typeof areasContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
+
   @property({ attribute: false }) public trigger!: Trigger;
 
   @property({ type: Boolean }) public disabled = false;
@@ -220,6 +259,10 @@ export default class HaAutomationTriggerRow extends LitElement {
   @state()
   @consume({ context: fullEntitiesContext, subscribe: true })
   _entityReg: EntityRegistryEntry[] = [];
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: HomeAssistantFormatters;
 
   @state()
   @consume({ context: automationTriggerContext, subscribe: true })
@@ -329,7 +372,16 @@ export default class HaAutomationTriggerRow extends LitElement {
       </div>
       <h3 slot="header">
         ${capitalizeFirstLetter(
-          describeTrigger(this.trigger, this.hass, this._entityReg)
+          describeTrigger(
+            this.trigger,
+            this._entityReg,
+            this._localize,
+            this._i18n.locale,
+            this._config.config,
+            this._states,
+            this._entities,
+            this._formatters
+          )
         )}
         ${
           type === "platform"
@@ -783,7 +835,7 @@ export default class HaAutomationTriggerRow extends LitElement {
       this._triggerUnsub = undefined;
     }
 
-    const validateResult = await validateConfig(this.hass, {
+    const validateResult = await validateConfig(this._api.callWS, {
       triggers: trigger,
     });
 
@@ -793,7 +845,7 @@ export default class HaAutomationTriggerRow extends LitElement {
     }
 
     const triggerUnsub = subscribeTrigger(
-      this.hass,
+      this._connection.connection,
       (result) => {
         if (untriggerTimeout !== undefined) {
           clearTimeout(untriggerTimeout);
@@ -927,7 +979,10 @@ export default class HaAutomationTriggerRow extends LitElement {
           value: portTrigger(
             trigger,
             createTrigger(value, target),
-            this.hass,
+            this._states,
+            this._entities,
+            this._devices,
+            this._areas,
             this.triggerDescriptions
           ),
         });
@@ -1011,9 +1066,17 @@ export default class HaAutomationTriggerRow extends LitElement {
       ),
       inputType: "string",
       placeholder: capitalizeFirstLetter(
-        describeTrigger(this.trigger, this.hass, this._entityReg, {
-          ignoreAlias: true,
-        })
+        describeTrigger(
+          this.trigger,
+          this._entityReg,
+          this._localize,
+          this._i18n.locale,
+          this._config.config,
+          this._states,
+          this._entities,
+          this._formatters,
+          { ignoreAlias: true }
+        )
       ),
       defaultValue: this.trigger.alias,
       inputWithClear: true,
@@ -1052,7 +1115,7 @@ export default class HaAutomationTriggerRow extends LitElement {
           {
             link: html`<a
               href=${documentationUrl(
-                this.hass,
+                this._config,
                 "/docs/automation/trigger/#trigger-id"
               )}
               target="_blank"

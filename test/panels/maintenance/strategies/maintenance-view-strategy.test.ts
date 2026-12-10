@@ -8,7 +8,9 @@ import {
   mockDevice,
   mockEntity,
 } from "../../../common/entity/context/context-mock";
+import type { EnergyPreferences } from "../../../../src/data/energy";
 import type { LovelaceSectionConfig } from "../../../../src/data/lovelace/config/section";
+import type { HomeAssistant } from "../../../../src/types";
 import { createMockEntityState, createMockHass } from "../../../fixtures/hass";
 
 describe("filterLowBatteryEntities", () => {
@@ -215,6 +217,19 @@ describe("filterProblemEntities", () => {
   });
 });
 
+const mockEnergyPreferences = (
+  hass: HomeAssistant,
+  prefs: EnergyPreferences | undefined
+) => {
+  // energy/get_prefs raises when energy is not configured
+  hass.callWS = (async () => {
+    if (!prefs) {
+      throw new Error("No prefs");
+    }
+    return prefs;
+  }) as HomeAssistant["callWS"];
+};
+
 describe("MaintenanceViewStrategy.generate", () => {
   it("names problem tiles after the device and the entity", async () => {
     const hass = createMockHass(
@@ -255,6 +270,8 @@ describe("MaintenanceViewStrategy.generate", () => {
       }
     );
 
+    mockEnergyPreferences(hass, undefined);
+
     const view = await MaintenanceViewStrategy.generate(
       { type: "maintenance" },
       hass
@@ -276,6 +293,93 @@ describe("MaintenanceViewStrategy.generate", () => {
       {
         type: "tile",
         entity: "binary_sensor.standalone_problem",
+        name: { type: "entity" },
+      },
+    ]);
+  });
+
+  it("leaves out the state of charge sensor of a home battery", async () => {
+    // Create two battery sensors, both low
+    const hass = createMockHass({
+      "sensor.home_battery_soc": createMockEntityState(
+        "sensor.home_battery_soc",
+        "9",
+        { device_class: "battery" }
+      ),
+      "sensor.remote_battery": createMockEntityState(
+        "sensor.remote_battery",
+        "9",
+        { device_class: "battery" }
+      ),
+    });
+
+    // Set one of them as the home battery's state of charge in the energy settings
+    mockEnergyPreferences(hass, {
+      energy_sources: [
+        {
+          type: "battery",
+          stat_energy_from: "sensor.home_battery_out",
+          stat_energy_to: "sensor.home_battery_in",
+          stat_soc: "sensor.home_battery_soc",
+        },
+      ],
+      device_consumption: [],
+      device_consumption_water: [],
+    } as unknown as EnergyPreferences);
+
+    const view = await MaintenanceViewStrategy.generate(
+      { type: "maintenance" },
+      hass
+    );
+
+    // Skip the section heading and expect only the other battery's tile
+    const section = view.sections?.[0] as LovelaceSectionConfig;
+    expect(section.cards?.slice(1)).toEqual([
+      {
+        type: "tile",
+        entity: "sensor.remote_battery",
+        name: { type: "entity" },
+      },
+    ]);
+  });
+
+  it("leaves out the batteries of companion app devices", async () => {
+    // Create a low phone battery and a low remote battery
+    const hass = createMockHass(
+      {
+        "sensor.phone_battery_level": createMockEntityState(
+          "sensor.phone_battery_level",
+          "9",
+          { device_class: "battery" }
+        ),
+        "sensor.remote_battery": createMockEntityState(
+          "sensor.remote_battery",
+          "9",
+          { device_class: "battery" }
+        ),
+      },
+      {
+        entities: {
+          "sensor.phone_battery_level": mockEntity({
+            entity_id: "sensor.phone_battery_level",
+            platform: "mobile_app",
+          }),
+        },
+      }
+    );
+    mockEnergyPreferences(hass, undefined);
+
+    const view = await MaintenanceViewStrategy.generate(
+      { type: "maintenance" },
+      hass
+    );
+
+    // Skip the section heading and expect only the remote's tile
+    const section = view.sections?.[0] as LovelaceSectionConfig;
+    expect(section.cards?.slice(1)).toEqual([
+      {
+        type: "tile",
+        entity: "sensor.remote_battery",
         name: { type: "entity" },
       },
     ]);

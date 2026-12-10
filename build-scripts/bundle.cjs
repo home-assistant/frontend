@@ -195,12 +195,13 @@ module.exports.babelOptions = ({ latestBuild, isTestBuild, sw, worker }) => ({
       ],
     },
     {
-      // It only constructs `Uint8Array`s, but any reference to one pulls in
-      // every typed array polyfill, and this lands in the `core` entrypoint.
+      // It only uses basic `Uint8Array`, `Set` and `WeakMap` methods, but any
+      // reference to one pulls in every polyfill for its type, and this lands
+      // in the `core` entrypoint.
       test: /[\\/]node_modules[\\/]home-assistant-js-websocket[\\/]/,
       plugins: [
         corejsPolyfills([
-          /^(es|esnext)\.(array-buffer|typed-array|uint8-array)\./,
+          /^(es|esnext)\.(array-buffer|typed-array|uint8-array|set|weak-map)\./,
         ]),
       ],
     },

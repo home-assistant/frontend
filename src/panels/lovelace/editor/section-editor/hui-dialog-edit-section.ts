@@ -402,7 +402,6 @@ export class HuiDialogEditSection
                     this._config.background !== undefined
                       ? html`
                           <hui-section-background
-                            .hass=${this.hass}
                             .background=${this._config.background}
                             .theme=${this._config.theme}
                           ></hui-section-background>
@@ -648,7 +647,7 @@ export class HuiDialogEditSection
       )!;
 
       await saveConfig(
-        this.hass!,
+        this.hass!.callWS,
         urlPath,
         addSection(oldToConfig, ["views", viewIndex], section)
       );
@@ -663,7 +662,7 @@ export class HuiDialogEditSection
         duration: 4000,
         action: {
           action: async () => {
-            await saveConfig(this.hass!, urlPath, oldToConfig);
+            await saveConfig(this.hass!.callWS, urlPath, oldToConfig);
             await this.lovelace!.saveConfig(oldFromConfig);
           },
           text: this.hass!.localize("ui.common.undo"),
