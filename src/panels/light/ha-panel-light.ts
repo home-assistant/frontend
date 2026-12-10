@@ -100,9 +100,8 @@ class PanelLight extends LitElement {
         ${
           this._lovelace
             ? html`
-                <hui-view-container .hass=${this.hass}>
-                  <hui-view-background .hass=${this.hass}>
-                  </hui-view-background>
+                <hui-view-container>
+                  <hui-view-background> </hui-view-background>
                   <hui-view
                     .hass=${this.hass}
                     .narrow=${this.narrow}

@@ -78,7 +78,7 @@ export class HuiViewSidebar extends ConditionalListenerMixin<LovelaceViewSidebar
                 .path=${sectionPath}
               ></hui-section>
             `;
-            return renderSectionContainer(this.hass, section, sectionElement);
+            return renderSectionContainer(section, sectionElement);
           }
         )}
       </div>

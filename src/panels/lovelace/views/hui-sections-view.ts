@@ -476,12 +476,7 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
   );
 
   private _renderSection(section: HuiSection, alignBackground: boolean) {
-    return renderSectionContainer(
-      this.hass,
-      section.config,
-      section,
-      alignBackground
-    );
+    return renderSectionContainer(section.config, section, alignBackground);
   }
 
   private _createSection(): void {

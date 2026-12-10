@@ -402,7 +402,6 @@ export class HuiDialogEditSection
                     this._config.background !== undefined
                       ? html`
                           <hui-section-background
-                            .hass=${this.hass}
                             .background=${this._config.background}
                             .theme=${this._config.theme}
                           ></hui-section-background>
