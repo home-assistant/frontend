@@ -241,6 +241,11 @@ export class HaYamlEditor extends LitElement {
     return this._yaml;
   }
 
+  /** Sets the text as it is, such as an unfinished edit, without parsing it. */
+  set yaml(value: string) {
+    this._yaml = value;
+  }
+
   get codemirror() {
     return this._codeEditor?.codemirror;
   }
