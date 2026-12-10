@@ -37,7 +37,7 @@ The content of a list filter in the filter pane: a search box and a multi-select
 `[review]`
 
 1. **search**: an outlined `ha-input-search`.
-2. **helper**: a line of text under the search, only with `allow-patterns`.
+2. **helper**: the search's hint, a line of text under it, only with `allow-patterns`.
 3. **match option**: a checkbox option for the search text as a pattern, only with `allow-patterns`.
 4. **pattern option**: a ticked checkbox option for each picked pattern.
 5. **none option**: a checkbox option for the items without a value, only with `none-label`.
@@ -73,6 +73,7 @@ The content of a list filter in the filter pane: a search box and a multi-select
 **Accessibility** `[review]`
 
 - `accessibility.1` The list takes `label` as its accessible name.
+- `accessibility.2` The helper is the search's hint, so a screen reader reads it as the search's description.
 
 **Integration** `[review]`
 
