@@ -16,6 +16,7 @@ import {
   type DataTableFiltersValues,
   type FloorAreasFilterValue,
 } from "../../../../data/data_table_filters";
+import type { DeviceRegistryEntry } from "../../../../data/device/device_registry";
 import type { EntitySources } from "../../../../data/entity/entity_sources";
 import type { LabelRegistryEntry } from "../../../../data/label/label_registry";
 import type { HomeAssistantRegistries } from "../../../../types";
@@ -75,6 +76,8 @@ export interface StatesFilterContext {
   stateName?: (stateObj: HassEntityState) => string;
   /** The translated device class, which the entity's domain decides */
   deviceClassName?: (stateObj: HassEntityState) => string | undefined;
+  /** The device's name as the Devices filter lists it, unnamed ones too */
+  deviceName?: (device: DeviceRegistryEntry) => string | undefined;
 }
 
 /**
@@ -184,15 +187,24 @@ export const filterStates = (
   const devices = picked("ha-filter-devices");
 
   if (devices) {
+    const deviceName = (device: DeviceRegistryEntry | undefined) =>
+      device
+        ? (context.deviceName?.(device) ?? computeDeviceName(device))
+        : undefined;
+
     checks.push((stateObj) => {
       const device = entityDevice(stateObj.entity_id, registries);
 
-      // Picking a device also picks its child devices, as the related search
-      // in Core does
+      const parent = device?.parent_device_id
+        ? registries.devices[device.parent_device_id]
+        : undefined;
+
+      // Picking or matching a device also takes its child devices, as the
+      // related search in Core does
       return matchesListFilter(
         devices,
         [device?.id, device?.parent_device_id],
-        [device ? computeDeviceName(device) : undefined]
+        [deviceName(device), deviceName(parent)]
       );
     });
   }

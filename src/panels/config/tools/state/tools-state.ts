@@ -24,7 +24,10 @@ import type {
   HASSDomTargetEvent,
 } from "../../../../common/dom/fire_event";
 import { computeAreaName } from "../../../../common/entity/compute_area_name";
-import { computeDeviceName } from "../../../../common/entity/compute_device_name";
+import {
+  computeDeviceName,
+  computeDeviceNameDisplay,
+} from "../../../../common/entity/compute_device_name";
 import { computeDomain } from "../../../../common/entity/compute_domain";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import { debounce } from "../../../../common/util/debounce";
@@ -451,6 +454,7 @@ class HaPanelDevState extends LitElement {
               stateObj.attributes.device_class
             )
           : undefined,
+      deviceName: (device) => computeDeviceNameDisplay(device, localize),
     })
   );
 
