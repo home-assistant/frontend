@@ -47,7 +47,7 @@ A `LitElement` with a message list and a text input that runs an Assist pipeline
 **Function** `[review]`
 
 - `function.1` Sends text or speech to an Assist pipeline and shows the conversation.
-- `function.2` Plays the spoken response when the pipeline has text to speech.
+- `function.2` Plays the spoken response when the pipeline has text to speech, or has no speech engines and its conversation agent handles audio input and output.
 
 **Variants**
 
@@ -56,7 +56,7 @@ A `LitElement` with a message list and a text input that runs an Assist pipeline
 **States** `[review]`
 
 - `state.1` Processing: the send and microphone buttons are disabled.
-- `state.2` With text in the input, or without speech to text, the send button shows. Otherwise the microphone button shows.
+- `state.2` With text in the input, or when the pipeline can't take speech, the send button shows. Otherwise the microphone button shows. A pipeline takes speech when it has speech to text, or has no speech engines and its conversation agent handles audio input and output.
 - `state.3` Without microphone support, the microphone button shows a warning icon. Pressing it adds a message about the secure connection that is needed.
 - `state.4` Error messages are styled as errors.
 
@@ -69,6 +69,7 @@ A `LitElement` with a message list and a text input that runs an Assist pipeline
 - `behaviour.5` The greeting is in the pipeline language when a translation for it exists, else in the interface language.
 - `behaviour.6` After a spoken answer, it listens again when the agent continues the conversation.
 - `behaviour.7` New messages scroll into view when the last one isn't fully visible.
+- `behaviour.8` A spoken message that never gets a transcript is removed when the pipeline run ends.
 
 **Content**
 
