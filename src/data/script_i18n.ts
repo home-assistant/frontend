@@ -6,7 +6,7 @@ import type {
 import { ensureArray } from "../common/array/ensure-array";
 import { formatNumericDuration } from "../common/datetime/format_duration";
 import { formatListWithAnds } from "../common/string/format-list";
-import { isTemplate } from "../common/string/has-template";
+import { hasTemplate, isTemplate } from "../common/string/has-template";
 import type { LocalizeFunc } from "../common/translations/localize";
 import type { HomeAssistant, HomeAssistantFormatters } from "../types";
 import type { Condition } from "./automation";
@@ -194,6 +194,10 @@ const tryDescribeAction = <T extends ActionType>(
                 ),
             }
           );
+    } else if (hasTemplate(config.delay)) {
+      duration = localize(
+        `${actionTranslationBaseKey}.delay.description.duration_template`
+      );
     } else if (config.delay) {
       duration = localize(
         `${actionTranslationBaseKey}.delay.description.duration_string`,
