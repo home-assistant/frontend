@@ -744,7 +744,14 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
     return html`
       <ha-adaptive-dialog
         .open=${this._open}
-        .width=${this.large || mediaAspectRatio ? "large" : "medium"}
+        .width=${
+          this.large ||
+          mediaAspectRatio ||
+          // The schedule editor shows its time block panel beside the week.
+          (this._currView === "settings" && domain === "schedule")
+            ? "large"
+            : "medium"
+        }
         class=${classMap({
           camera: domain === "camera",
           image: domain === "image",
