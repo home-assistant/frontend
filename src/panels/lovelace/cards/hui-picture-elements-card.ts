@@ -322,7 +322,6 @@ class HuiPictureElementsCard extends LitElement implements LovelaceCard {
           @touchend=${this._editorPreview.blockTouch}
         >
           <hui-image
-            .hass=${this.hass}
             .image=${image}
             .stateImage=${this._config.state_image}
             .stateFilter=${this._config.state_filter}
