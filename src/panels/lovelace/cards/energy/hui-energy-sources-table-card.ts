@@ -740,7 +740,7 @@ export class HuiEnergySourcesTableCard
         const hasCost =
           !!cost_stat ||
           (placeholder &&
-            "number_energy_price" in source &&
+            source.type !== "solar" &&
             (!!source.entity_energy_price ||
               source.number_energy_price != null));
 
