@@ -226,7 +226,7 @@ export class HuiCard extends ConditionalListenerMixin<LovelaceCardConfig>(
     // wave holds the height it had last time, the height of the last card of
     // its type, or a typical height for its type, and at least a row
     const element = this._element;
-    const pending = lovelaceElementPending(element, config.type);
+    const pending = lovelaceElementPending(element);
     this._overlay.loading = pending !== undefined;
     this._overlay.estimating = pending !== undefined;
     this._overlay.estimatedHeight = pending

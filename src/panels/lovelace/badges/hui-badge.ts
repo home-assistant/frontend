@@ -116,7 +116,7 @@ export class HuiBadge extends ConditionalListenerMixin<LovelaceBadgeConfig>(
     // A badge whose code is still loading has nothing to show yet, so it
     // holds a badge's size for the wave until it does
     const element = this._element;
-    const pending = lovelaceElementPending(element, config.type);
+    const pending = lovelaceElementPending(element);
     this._overlay.loading = pending !== undefined;
     this._overlay.style.minHeight = pending ? "var(--ha-badge-size, 36px)" : "";
     this._overlay.style.minWidth = pending
