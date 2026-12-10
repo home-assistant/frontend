@@ -5,6 +5,7 @@ import { customElement, property, state } from "lit/decorators";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
 import { computeDomain } from "../../common/entity/compute_domain";
 import { createSearchParam } from "../../common/url/search-params";
+import { computeRTL } from "../../common/util/compute_rtl";
 import "../../components/chart/state-history-charts";
 import "../../components/chart/statistics-chart";
 import "../../components/ha-alert";
@@ -259,11 +260,17 @@ export class MoreInfoHistory extends LitElement {
           // Message came in before we had a chance to unload
           return;
         }
+        const hass = this.hass!;
         this._stateHistory = computeHistory(
-          this.hass!,
+          hass.states,
+          hass.entities,
+          hass.config,
+          hass.locale,
+          hass.localize,
+          hass.formatEntityName,
+          computeRTL(hass.language, hass.translationMetadata.translations),
           combinedHistory,
-          [this.entityId],
-          this.hass!.localize
+          [this.entityId]
         );
       },
       24,
