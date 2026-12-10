@@ -6,6 +6,10 @@ import type {
 import { ensureArray } from "../common/array/ensure-array";
 import type { DurationUnits } from "../common/datetime/normalize_duration";
 import type { EntityNameItem } from "../common/entity/compute_entity_name_display";
+import type {
+  EntityContentDefault,
+  EntityContentType,
+} from "../common/entity/entity_content";
 import { computeStateDomain } from "../common/entity/compute_state_domain";
 import { supportsFeature } from "../common/entity/supports-feature";
 import { isHelperDomain } from "../panels/config/helpers/const";
@@ -92,6 +96,7 @@ export type Selector =
   | UiClockTimeFormatSelector
   | UiColorSelector
   | UiConditionSelector
+  | UiEntityContentSelector
   | UiStateContentSelector
   | UiTimeFormatSelector
   | UnitOfMeasurementSelector
@@ -701,6 +706,15 @@ export interface UiColorSelector {
     include_state?: boolean;
     extra_options?: readonly UiColorSelectorExtraOption[];
     translation_key?: string;
+  } | null;
+}
+
+export interface UiEntityContentSelector {
+  ui_entity_content: {
+    entity_id?: string;
+    types?: readonly EntityContentType[];
+    default_content?: EntityContentDefault;
+    drag_group?: string;
   } | null;
 }
 
