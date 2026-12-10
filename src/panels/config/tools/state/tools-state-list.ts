@@ -152,7 +152,9 @@ export class ToolsStateList extends LitElement {
     // the settings dialog can't handle
     showDataTableSettingsDialog(this, {
       columns,
-      hiddenColumns: this.hiddenColumns?.filter((column) => column in columns),
+      hiddenColumns: this._settingsHiddenColumns()?.filter(
+        (column) => column in columns
+      ),
       columnOrder: this.columnOrder?.filter((column) => column in columns),
       onUpdate: (columnOrder, hiddenColumns) => {
         fireEvent(this, "tools-state-columns-changed", {
@@ -161,6 +163,23 @@ export class ToolsStateList extends LitElement {
         });
       },
     });
+  }
+
+  // Columns added since the settings were saved aren't in the saved order, so
+  // they're hidden by default. Reordering in the settings adds every column to
+  // the order, which shows them unless they're listed as hidden too
+  private _settingsHiddenColumns(): string[] | undefined {
+    const { columnOrder, hiddenColumns } = this;
+    if (!columnOrder || !hiddenColumns) {
+      return hiddenColumns;
+    }
+    return [
+      ...hiddenColumns,
+      ...DEFAULT_HIDDEN_COLUMNS.filter(
+        (column) =>
+          !columnOrder.includes(column) && !hiddenColumns.includes(column)
+      ),
+    ];
   }
 
   private _columns = memoizeOne(
