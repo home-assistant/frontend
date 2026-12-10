@@ -538,7 +538,8 @@ class HaPanelDevAction extends MatchMinHeightMixin(
     }
     button.progress = true;
     try {
-      const result = (await callExecuteScript(this.hass, script)).response;
+      const result = (await callExecuteScript(this.hass.callWS, script))
+        .response;
       this._response = {
         domain,
         service,
