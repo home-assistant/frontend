@@ -6,6 +6,8 @@ import type {
 } from "home-assistant-js-websocket";
 import { computeDomain } from "../common/entity/compute_domain";
 import { DEFAULT_ENTITY_NAME } from "../common/entity/compute_entity_name_display";
+import { getEntityAreaId } from "../common/entity/context/get_entity_context";
+import type { EntityNameItem } from "../common/entity/entity_name_config";
 import { computeStateDisplayFromEntityAttributes } from "../common/entity/compute_state_display";
 import { computeStateNameFromEntityAttributes } from "../common/entity/compute_state_name";
 import type { LocalizeFunc } from "../common/translations/localize";
@@ -363,6 +365,26 @@ const equalState = (obj1: LineChartState, obj2: LineChartState) =>
       (attr) => obj1.attributes![attr] === obj2.attributes![attr]
     ));
 
+const AREA_ENTITY_NAME: EntityNameItem[] = [
+  { type: "area" },
+  ...DEFAULT_ENTITY_NAME,
+];
+
+const formatHistoryEntityName = (
+  hass: HomeAssistant,
+  state: HassEntityState,
+  includeArea: boolean,
+  separator: string
+): string => {
+  const name = hass.formatEntityName(state, DEFAULT_ENTITY_NAME, { separator });
+  if (!name) {
+    return state.entity_id;
+  }
+  return includeArea
+    ? hass.formatEntityName(state, AREA_ENTITY_NAME, { separator })
+    : name;
+};
+
 const processTimelineEntity = (
   localize: LocalizeFunc,
   locale: FrontendLocaleData,
@@ -370,7 +392,9 @@ const processTimelineEntity = (
   hass: HomeAssistant,
   entityId: string,
   states: EntityHistoryState[],
-  current_state: HassEntityState | undefined
+  current_state: HassEntityState | undefined,
+  includeArea: boolean,
+  nameSeparator: string
 ): TimelineEntity => {
   const data: TimelineState[] = [];
   const first: EntityHistoryState = states[0];
@@ -406,14 +430,7 @@ const processTimelineEntity = (
 
   return {
     name: current_state
-      ? hass.formatEntityName(current_state, DEFAULT_ENTITY_NAME, {
-          separator: computeRTL(
-            hass.language,
-            hass.translationMetadata.translations
-          )
-            ? " ◂ "
-            : " ▸ ",
-        }) || current_state.entity_id
+      ? formatHistoryEntityName(hass, current_state, includeArea, nameSeparator)
       : computeStateNameFromEntityAttributes(entityId, first.a ?? {}),
     entity_id: entityId,
     data,
@@ -424,15 +441,11 @@ const processLineChartEntities = (
   unit: string,
   device_class: string | undefined,
   entities: HistoryStates,
-  hass: HomeAssistant
+  hass: HomeAssistant,
+  includeArea: boolean,
+  nameSeparator: string
 ): LineChartUnit => {
   const data: LineChartEntity[] = [];
-  const nameSeparator = computeRTL(
-    hass.language,
-    hass.translationMetadata.translations
-  )
-    ? " ◂ "
-    : " ▸ ";
 
   const entityIds = Object.keys(entities);
   entityIds.forEach((entityId) => {
@@ -481,9 +494,12 @@ const processLineChartEntities = (
 
     const name =
       entityId in hass.states
-        ? hass.formatEntityName(hass.states[entityId], DEFAULT_ENTITY_NAME, {
-            separator: nameSeparator,
-          }) || entityId
+        ? formatHistoryEntityName(
+            hass,
+            hass.states[entityId],
+            includeArea,
+            nameSeparator
+          )
         : computeStateNameFromEntityAttributes(
             entityId,
             first.a && "friendly_name" in first.a ? first.a : {}
@@ -538,12 +554,27 @@ const statisticAttributes = (
   return attributes;
 };
 
+export const hasMultipleAreas = (
+  entityIds: Iterable<string>,
+  hass: Pick<HomeAssistant, "entities" | "devices">
+): boolean => {
+  const areaIds = new Set<string | undefined>();
+  for (const entityId of entityIds) {
+    areaIds.add(getEntityAreaId(entityId, hass.entities, hass.devices));
+    if (areaIds.size > 1) {
+      return true;
+    }
+  }
+  return false;
+};
+
 export const convertStatisticsToHistory = (
   hass: HomeAssistant,
   statistics: Statistics,
   statisticIds: string[],
   splitDeviceClasses = false,
-  statisticsMetadata?: Record<string, StatisticsMetaData>
+  statisticsMetadata?: Record<string, StatisticsMetaData>,
+  includeArea = hasMultipleAreas(statisticIds, hass)
 ): HistoryResult => {
   // Maintain the statistic id ordering
   const orderedStatistics: Statistics = {};
@@ -576,7 +607,8 @@ export const convertStatisticsToHistory = (
     [],
     hass.localize,
     splitDeviceClasses,
-    true
+    true,
+    includeArea
   );
 
   // remap states array to statistics array
@@ -605,7 +637,8 @@ export const computeHistory = (
   entityIds: string[],
   localize: LocalizeFunc,
   splitDeviceClasses = false,
-  forceNumeric = false
+  forceNumeric = false,
+  includeArea?: boolean
 ): HistoryResult => {
   const lineChartDevices: Record<string, HistoryStates> = {};
   const timelineDevices: TimelineEntity[] = [];
@@ -614,6 +647,13 @@ export const computeHistory = (
 
   // Create a limited history from stateObj if entity has no recorded history.
   const allEntities = new Set([...entityIds, ...Object.keys(stateHistory)]);
+  const showArea = includeArea ?? hasMultipleAreas(allEntities, hass);
+  const nameSeparator = computeRTL(
+    hass.language,
+    hass.translationMetadata.translations
+  )
+    ? " ◂ "
+    : " ▸ ";
   allEntities.forEach((entity) => {
     if (entity in stateHistory) {
       localStateHistory[entity] = stateHistory[entity];
@@ -682,7 +722,9 @@ export const computeHistory = (
           hass,
           entityId,
           stateInfo,
-          currentState
+          currentState,
+          showArea,
+          nameSeparator
         )
       );
     } else if (
@@ -707,7 +749,9 @@ export const computeHistory = (
       unit,
       deviceClass,
       lineChartDevices[key],
-      hass
+      hass,
+      showArea,
+      nameSeparator
     );
   });
 
