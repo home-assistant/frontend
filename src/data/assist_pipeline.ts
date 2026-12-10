@@ -19,6 +19,11 @@ export interface AssistPipeline {
   wake_word_id: string | null;
 }
 
+// Core lists a conversation entity that hears and speaks itself as a pipeline.
+// The pipeline is not stored, and its ID is the entity ID.
+export const isConversationEntityPipeline = (pipeline: AssistPipeline) =>
+  pipeline.id.startsWith("conversation.");
+
 export interface AssistDevice {
   device_id: string;
   pipeline_entity: string | null;
