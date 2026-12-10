@@ -4,6 +4,7 @@ import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { createRef, ref } from "lit/directives/ref";
+import { repeat } from "lit/directives/repeat";
 import memoizeOne from "memoize-one";
 import { arrayWith, arrayWithout } from "../common/array/array-with";
 import { consume } from "../common/decorators/consume";
@@ -212,10 +213,13 @@ export class HaFilterFloorAreas extends LitElement {
         rows.length
           ? html`<ha-list-selectable
               multi
+              aria-label=${this._i18n.localize("ui.panel.config.areas.caption")}
               @ha-list-item-selected=${this._patternToggled}
               @ha-list-item-deselected=${this._patternToggled}
             >
-              ${rows.map(
+              ${repeat(
+                rows,
+                (row) => (row.match ? "match" : `pattern:${row.text}`),
                 (row) =>
                   html`<ha-list-item-option
                     appearance="checkbox"

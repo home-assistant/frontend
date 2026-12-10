@@ -167,6 +167,22 @@ describe("filterStates", () => {
       ids({ "ha-filter-integrations": { ids: [], patterns: ["philips*"] } })
     ).toEqual(["light.kitchen_ceiling"]);
   });
+
+  it("matches a device class pattern against its translated name", () => {
+    expect(
+      filterStates(
+        states,
+        { "ha-filter-device-classes": { ids: [], patterns: ["tempé*"] } },
+        {
+          ...context,
+          deviceClassName: (stateObj) =>
+            stateObj.attributes.device_class === "temperature"
+              ? "Température"
+              : undefined,
+        }
+      )
+    ).toEqual(["sensor.temperature"]);
+  });
 });
 
 describe("entity search", () => {

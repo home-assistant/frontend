@@ -25,6 +25,7 @@ import type {
 } from "../../../../common/dom/fire_event";
 import { computeAreaName } from "../../../../common/entity/compute_area_name";
 import { computeDeviceName } from "../../../../common/entity/compute_device_name";
+import { computeDomain } from "../../../../common/entity/compute_domain";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import { debounce } from "../../../../common/util/debounce";
 import {
@@ -67,8 +68,10 @@ import {
 } from "../../../../data/context";
 import {
   countActiveFilters,
+  hasFilterSelection,
   type DataTableFiltersValues,
 } from "../../../../data/data_table_filters";
+import { computeDeviceClassName } from "../../../../data/entity/device_class";
 import {
   fetchEntitySourcesWithCache,
   type EntitySources,
@@ -93,7 +96,7 @@ import {
   type ToolsStateList,
 } from "./tools-state-list";
 import "./tools-state-sidebar";
-import type { ToolsStateSidebar } from "./tools-state-sidebar";
+import type { SetStateForm, ToolsStateSidebar } from "./tools-state-sidebar";
 
 const TIMESTAMP_STATE = /^\d{4}-\d{2}-\d{2}/;
 
@@ -217,6 +220,12 @@ class HaPanelDevState extends LitElement {
 
   @state() private _sidebarWidth = DEFAULT_SIDEBAR_WIDTH;
 
+  // Whether Set state has unsaved changes, which a swipe on the phone sheet
+  // would drop without asking
+  @state() private _sidebarDirty = false;
+
+  private _restoreForm?: SetStateForm;
+
   @state() private _entitySources?: EntitySources;
 
   /** The states the rows are built from, refreshed less often while searching */
@@ -259,6 +268,20 @@ class HaPanelDevState extends LitElement {
 
     if (changedProps.has("_states")) {
       this._refreshStates();
+    }
+
+    // The layout swaps the sidebar for another one, which takes over what was
+    // typed in Set state
+    if (changedProps.has("narrow") && this.hasUpdated) {
+      this._restoreForm = this._sidebar?.unsavedForm();
+    }
+  }
+
+  protected updated(changedProps: PropertyValues<this>): void {
+    super.updated(changedProps);
+
+    if (changedProps.has("narrow")) {
+      this._restoreForm = undefined;
     }
   }
 
@@ -362,11 +385,16 @@ class HaPanelDevState extends LitElement {
     // As the data tables do, the URL is only written once something changes
   }
 
-  // Defaults stay out, so the URL only holds what was picked
+  // Defaults stay out, so the URL only holds what was picked. A default that
+  // differs from what's saved stays in, as a refresh would bring the saved one
+  // back otherwise
   private _writeUrl(debounced = false) {
-    const defaultSort =
-      this._sort.column === DEFAULT_SORT.column &&
-      this._sort.direction === DEFAULT_SORT.direction;
+    const isDefaultSort = (sort: ToolsStateSort) =>
+      sort.column === DEFAULT_SORT.column &&
+      sort.direction === DEFAULT_SORT.direction;
+
+    const isDefaultWidth = (width: number) =>
+      Math.round(width) === DEFAULT_SIDEBAR_WIDTH;
 
     this._queryParams.write(
       toolsStateParamsFromView({
@@ -374,9 +402,13 @@ class HaPanelDevState extends LitElement {
         filters: this._filters,
         open: this._openEntityId,
         view: this._sidebarView,
-        sort: defaultSort ? undefined : this._sort,
+        sort:
+          isDefaultSort(this._sort) && isDefaultSort(this._storedSort)
+            ? undefined
+            : this._sort,
         sidebar:
-          Math.round(this._sidebarWidth) === DEFAULT_SIDEBAR_WIDTH
+          isDefaultWidth(this._sidebarWidth) &&
+          isDefaultWidth(this._storedSidebarWidth)
             ? undefined
             : this._sidebarWidth,
         showFilters: this._showFilters,
@@ -401,6 +433,14 @@ class HaPanelDevState extends LitElement {
       domainName: (domain) => domainToName(localize, domain),
       entityName: (stateObj) => formatters.formatEntityName(stateObj),
       stateName: (stateObj) => formatters.formatEntityState(stateObj),
+      deviceClassName: (stateObj) =>
+        typeof stateObj.attributes.device_class === "string"
+          ? computeDeviceClassName(
+              localize,
+              computeDomain(stateObj.entity_id),
+              stateObj.attributes.device_class
+            )
+          : undefined,
     })
   );
 
@@ -692,8 +732,10 @@ class HaPanelDevState extends LitElement {
       ? html`<tools-state-sidebar
           .entityId=${openEntityId}
           .view=${this._sidebarView}
+          .restore=${this._restoreForm}
           @tools-state-sidebar-close=${this._closeSidebar}
           @tools-state-sidebar-view-changed=${this._sidebarViewChanged}
+          @tools-state-sidebar-dirty-changed=${this._sidebarDirtyChanged}
         ></tools-state-sidebar>`
       : nothing;
 
@@ -731,7 +773,7 @@ class HaPanelDevState extends LitElement {
       ${
         openEntityId && this.narrow
           ? html`<ha-snap-bottom-sheet
-              dismissable
+              .dismissable=${!this._sidebarDirty}
               .label=${localize("ui.panel.config.tools.tabs.states.title")}
               @bottom-sheet-closed=${this._closeSidebar}
             >
@@ -942,12 +984,19 @@ class HaPanelDevState extends LitElement {
   private _setOpen(entityId: string | undefined) {
     this._openEntityId = entityId;
     this._storedOpen = entityId ?? "";
+    this._sidebarDirty = false;
 
     if (!entityId) {
       this._filtersUnfolded = false;
     }
 
     this._writeUrl();
+  }
+
+  private _sidebarDirtyChanged(
+    ev: HASSDomEvent<HASSDomEvents["tools-state-sidebar-dirty-changed"]>
+  ) {
+    this._sidebarDirty = ev.detail.dirty;
   }
 
   private _sidebarViewChanged(
@@ -1004,12 +1053,19 @@ class HaPanelDevState extends LitElement {
     const type = ev.target.localName;
     const filters = { ...this._filters, [type]: ev.detail.value };
 
-    // A filter also sends back the value it was given, which isn't the user's
-    // choice, so only a real change is stored
-    if (
-      JSON.stringify(filters[type] ?? null) !==
-      JSON.stringify(this._filters[type] ?? null)
-    ) {
+    // A filter also sends back the value it was given, or an empty one for
+    // none, which isn't the user's choice, so only a real change is stored
+    const params = (values: DataTableFiltersValues) =>
+      hasFilterSelection(values[type])
+        ? JSON.stringify(
+            toolsStateParamsFromView({
+              search: "",
+              filters: { [type]: values[type] },
+            })
+          )
+        : "";
+
+    if (params(filters) !== params(this._filters)) {
       this._storedFilters = { ...this._storedFilters, [type]: ev.detail.value };
       this._filters = filters;
       this._writeUrl();

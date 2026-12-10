@@ -73,6 +73,8 @@ export interface StatesFilterContext {
   entityName?: (stateObj: HassEntityState) => string;
   /** The translated state */
   stateName?: (stateObj: HassEntityState) => string;
+  /** The translated device class, which the entity's domain decides */
+  deviceClassName?: (stateObj: HassEntityState) => string | undefined;
 }
 
 /**
@@ -247,7 +249,7 @@ export const filterStates = (
       matchesListFilter(
         deviceClasses,
         [stateObj.attributes.device_class],
-        [stateObj.attributes.device_class]
+        [stateObj.attributes.device_class, context.deviceClassName?.(stateObj)]
       )
     );
   }
