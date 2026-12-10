@@ -15,6 +15,7 @@ import type { ConditionDescriptions } from "../../data/condition";
 import {
   conditionDescriptionsContext,
   configContext,
+  formattersContext,
   fullEntitiesContext,
   internationalizationContext,
   manifestsContext,
@@ -46,7 +47,11 @@ import {
 } from "../../panels/config/automation/trigger/automation-trigger-id";
 import "../../panels/config/automation/trigger/ha-automation-trigger-references";
 import "../../panels/logbook/ha-logbook-renderer";
-import type { HomeAssistant, HomeAssistantConfig } from "../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantConfig,
+  HomeAssistantFormatters,
+} from "../../types";
 import "../ha-alert";
 import "../ha-code-editor";
 import "../ha-icon-button";
@@ -113,6 +118,10 @@ export class HaTracePathDetails extends LitElement {
   @state()
   @consume({ context: manifestsContext, subscribe: true })
   private _manifests?: DomainManifestLookup;
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: HomeAssistantFormatters;
 
   @state()
   @consume({ context: triggerDescriptionsContext, subscribe: true })
@@ -369,16 +378,36 @@ export class HaTracePathDetails extends LitElement {
       : selectedType === "trigger"
         ? describeTrigger(
             migrateAutomationTrigger({ ...currentDetail }) as Trigger,
-            this.hass,
-            this._entityReg
+            this._entityReg,
+            this.hass.localize,
+            this.hass.locale,
+            this.hass.config,
+            this.hass.states,
+            this.hass.entities,
+            this._formatters
           )
         : selectedType === "condition"
-          ? describeCondition(currentDetail, this.hass, this._entityReg)
+          ? describeCondition(
+              currentDetail,
+              this._entityReg,
+              this.hass.localize,
+              this.hass.locale,
+              this.hass.config,
+              this.hass.states,
+              this.hass.entities,
+              this._formatters
+            )
           : selectedType === "action"
             ? describeAction(
-                this.hass,
-                this._entityReg,
                 currentDetail,
+                this._entityReg,
+                this.hass.localize,
+                this.hass.locale,
+                this.hass.config,
+                this.hass.states,
+                this.hass.entities,
+                this.hass.services,
+                this._formatters,
                 undefined,
                 undefined,
                 this._manifests
@@ -409,7 +438,16 @@ export class HaTracePathDetails extends LitElement {
     }
 
     return html`<div class="nested-condition">
-      ${describeCondition(currentDetail, this.hass, this._entityReg)}
+      ${describeCondition(
+        currentDetail,
+        this._entityReg,
+        this.hass.localize,
+        this.hass.locale,
+        this.hass.config,
+        this.hass.states,
+        this.hass.entities,
+        this._formatters
+      )}
       ${this._renderTriggerReferences(currentDetail)}
       ${this._renderTargets(currentDetail, "condition", "s")}
     </div>`;

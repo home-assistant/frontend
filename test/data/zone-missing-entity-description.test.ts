@@ -14,7 +14,7 @@ import {
   TimeZone,
 } from "../../src/data/translation";
 import en from "../../src/translations/en.json";
-import type { HomeAssistant } from "../../src/types";
+import type { HomeAssistant, HomeAssistantFormatters } from "../../src/types";
 
 type TranslationNode = string | { [key: string]: TranslationNode };
 
@@ -54,9 +54,12 @@ const hass = {
       attributes: { friendly_name: "Home" },
     },
   },
+} as unknown as HomeAssistant;
+
+const formatters = {
   formatEntityName: (stateObj: HassEntityState) =>
     stateObj.attributes.friendly_name,
-} as unknown as HomeAssistant;
+} as unknown as HomeAssistantFormatters;
 
 // Entities that no longer exist are named by their ID, as they are when
 // only one is configured
@@ -70,8 +73,13 @@ describe("describing zones with entities that don't exist", () => {
           zone: "zone.home",
           event: "enter",
         } as Trigger,
-        hass,
-        []
+        [],
+        hass.localize,
+        hass.locale,
+        hass.config,
+        hass.states,
+        hass.entities,
+        formatters
       )
     ).toBe("When Anne or person.bob enters Home zone");
   });
@@ -84,8 +92,13 @@ describe("describing zones with entities that don't exist", () => {
           entity_id: "person.anne",
           zone: ["zone.home", "zone.work"],
         } as Condition,
-        hass,
-        []
+        [],
+        hass.localize,
+        hass.locale,
+        hass.config,
+        hass.states,
+        hass.entities,
+        formatters
       )
     ).toBe("If Anne is in Home or zone.work zones");
   });
