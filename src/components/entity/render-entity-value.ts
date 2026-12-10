@@ -5,7 +5,7 @@ import { TIMESTAMP_STATE_DOMAINS } from "../../common/const";
 import { computeDomain } from "../../common/entity/compute_domain";
 import { computeStateDomain } from "../../common/entity/compute_state_domain";
 import type {
-  EntityContentItem,
+  EntityContentPart,
   EntityContentStateVariant,
 } from "../../common/entity/entity_content";
 import {
@@ -196,37 +196,37 @@ const TIMESTAMP_STATE_VARIANTS: EntityStateVariant[] = [
   "last_updated",
 ];
 
-const isTimestampItem = (item: EntityContentItem): boolean => {
-  if (item.type === "state") {
-    return !!item.state && TIMESTAMP_STATE_VARIANTS.includes(item.state);
+const isTimestampPart = (part: EntityContentPart): boolean => {
+  if (part.type === "state") {
+    return !!part.state && TIMESTAMP_STATE_VARIANTS.includes(part.state);
   }
-  if (item.type === "attribute") {
-    return TIMESTAMP_ATTRIBUTES.includes(item.attribute);
+  if (part.type === "attribute") {
+    return TIMESTAMP_ATTRIBUTES.includes(part.attribute);
   }
   return false;
 };
 
-const showsState = (items: EntityContentItem[]): boolean =>
-  items.some((item) => item.type === "state" && !item.state);
+const showsState = (parts: EntityContentPart[]): boolean =>
+  parts.some((part) => part.type === "state" && !part.state);
 
 export const entityContentHasDate = (
   stateObj: HassEntityState | undefined,
-  items: EntityContentItem[]
-): boolean => !!stateObj && hasDateState(stateObj) && showsState(items);
+  parts: EntityContentPart[]
+): boolean => !!stateObj && hasDateState(stateObj) && showsState(parts);
 
 export const entityContentHasTimestamp = (
   entityId: string | undefined,
   stateObj: HassEntityState | undefined,
-  items: EntityContentItem[]
+  parts: EntityContentPart[]
 ): boolean => {
-  if (items.some(isTimestampItem)) {
+  if (parts.some(isTimestampPart)) {
     return true;
   }
   if (!entityId) {
     return false;
   }
   const domain = computeDomain(entityId);
-  if (showsState(items)) {
+  if (showsState(parts)) {
     if (TIMESTAMP_STATE_DOMAINS.has(domain)) {
       return true;
     }
@@ -238,9 +238,9 @@ export const entityContentHasTimestamp = (
       return true;
     }
   }
-  return items.some(
-    (item) =>
-      item.type === "attribute" &&
-      findTimestampDomainContent(domain, item.attribute) !== undefined
+  return parts.some(
+    (part) =>
+      part.type === "attribute" &&
+      findTimestampDomainContent(domain, part.attribute) !== undefined
   );
 };

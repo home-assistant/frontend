@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { EntityContentItem } from "../../../src/common/entity/entity_content";
+import type { EntityContentPart } from "../../../src/common/entity/entity_content";
 import { formatEntityContent } from "../../../src/common/entity/format_entity_content";
 import { mockStateObj } from "./context/context-mock";
 
@@ -16,49 +16,49 @@ const VALUES: Record<string, string> = {
   entity_id: "light.bar_lamp",
 };
 
-const ENTITY: EntityContentItem = { type: "name", name: "entity" };
-const DEVICE: EntityContentItem = { type: "name", name: "device" };
-const AREA: EntityContentItem = { type: "name", name: "area" };
-const STATE: EntityContentItem = { type: "state" };
-const LAST_CHANGED: EntityContentItem = {
+const ENTITY: EntityContentPart = { type: "name", name: "entity" };
+const DEVICE: EntityContentPart = { type: "name", name: "device" };
+const AREA: EntityContentPart = { type: "name", name: "area" };
+const STATE: EntityContentPart = { type: "state" };
+const LAST_CHANGED: EntityContentPart = {
   type: "state",
   state: "last_changed",
 };
-const REMAINING_TIME: EntityContentItem = {
+const REMAINING_TIME: EntityContentPart = {
   type: "state",
   state: "remaining_time",
 };
-const BRIGHTNESS: EntityContentItem = {
+const BRIGHTNESS: EntityContentPart = {
   type: "attribute",
   attribute: "brightness",
 };
-const COLOR_TEMP: EntityContentItem = {
+const COLOR_TEMP: EntityContentPart = {
   type: "attribute",
   attribute: "color_temp",
 };
-const ENTITY_ID: EntityContentItem = { type: "entity_id" };
+const ENTITY_ID: EntityContentPart = { type: "entity_id" };
 
-const text = (value: string): EntityContentItem => ({
+const text = (value: string): EntityContentPart => ({
   type: "text",
   text: value,
 });
 
-const valueKey = (item: EntityContentItem): string => {
-  if (item.type === "name") {
-    return item.name;
+const valueKey = (part: EntityContentPart): string => {
+  if (part.type === "name") {
+    return part.name;
   }
-  if (item.type === "attribute") {
-    return item.attribute;
+  if (part.type === "attribute") {
+    return part.attribute;
   }
-  if (item.type === "state") {
-    return item.state ?? "state";
+  if (part.type === "state") {
+    return part.state ?? "state";
   }
-  return item.type;
+  return part.type;
 };
 
-const format = (items: EntityContentItem[], empty: string[] = []): string => {
-  const line = formatEntityContent(LIGHT, items, (item) => {
-    const key = valueKey(item);
+const format = (parts: EntityContentPart[], empty: string[] = []): string => {
+  const line = formatEntityContent(LIGHT, parts, (part) => {
+    const key = valueKey(part);
     if (empty.includes(key)) {
       return undefined;
     }
@@ -69,7 +69,7 @@ const format = (items: EntityContentItem[], empty: string[] = []): string => {
 
 describe("formatEntityContent", () => {
   describe("names and texts are joined with a space", () => {
-    it.each<[string, EntityContentItem[]]>([
+    it.each<[string, EntityContentPart[]]>([
       ["Bar lamp", [ENTITY]],
       ["Living room Bar lamp", [AREA, ENTITY]],
       ["Living room Hue Go Bar lamp", [AREA, DEVICE, ENTITY]],
@@ -77,13 +77,13 @@ describe("formatEntityContent", () => {
       ["Living room lamp", [AREA, text("lamp")]],
       ["My Bar lamp", [text("My"), ENTITY]],
       ["Front left lamp", [text("Front left"), text("lamp")]],
-    ])("%s", (expected, items) => {
-      expect(format(items)).toBe(expected);
+    ])("%s", (expected, parts) => {
+      expect(format(parts)).toBe(expected);
     });
   });
 
   describe("values are joined with a dot", () => {
-    it.each<[string, EntityContentItem[]]>([
+    it.each<[string, EntityContentPart[]]>([
       ["On", [STATE]],
       ["On · 68 %", [STATE, BRIGHTNESS]],
       ["68 % · 2700 K", [BRIGHTNESS, COLOR_TEMP]],
@@ -95,13 +95,13 @@ describe("formatEntityContent", () => {
       ["Front left · On", [text("Front left"), STATE]],
       ["Living room lamp · On", [AREA, text("lamp"), STATE]],
       ["On · since · 5 minutes ago", [STATE, text("since"), LAST_CHANGED]],
-    ])("%s", (expected, items) => {
-      expect(format(items)).toBe(expected);
+    ])("%s", (expected, parts) => {
+      expect(format(parts)).toBe(expected);
     });
   });
 
   describe("a sign or a space at the edge of a text replaces the dot with a space", () => {
-    it.each<[string, EntityContentItem[]]>([
+    it.each<[string, EntityContentPart[]]>([
       ["Temp: On", [text("Temp:"), STATE]],
       ["On - 68 %", [STATE, text("-"), BRIGHTNESS]],
       ["On · Living room", [STATE, text("·"), AREA]],
@@ -112,13 +112,13 @@ describe("formatEntityContent", () => {
       ["68 % (max) 2700 K", [BRIGHTNESS, text("(max)"), COLOR_TEMP]],
       [":Temp · On", [text(":Temp"), STATE]],
       ["On · since:", [STATE, text("since:")]],
-    ])("%s", (expected, items) => {
-      expect(format(items)).toBe(expected);
+    ])("%s", (expected, parts) => {
+      expect(format(parts)).toBe(expected);
     });
   });
 
   describe("nothing is added inside brackets or before a closing sign", () => {
-    it.each<[string, EntityContentItem[]]>([
+    it.each<[string, EntityContentPart[]]>([
       ["On (68 %)", [STATE, text("("), BRIGHTNESS, text(")")]],
       ["Bar lamp [On]", [ENTITY, text("["), STATE, text("]")]],
       ["« Bar lamp »", [text("« "), ENTITY, text(" »")]],
@@ -127,35 +127,35 @@ describe("formatEntityContent", () => {
       ["Living room: On", [AREA, text(":"), STATE]],
       ["On!", [STATE, text("!")]],
       ["On. 68 %", [STATE, text("."), BRIGHTNESS]],
-    ])("%s", (expected, items) => {
-      expect(format(items)).toBe(expected);
+    ])("%s", (expected, parts) => {
+      expect(format(parts)).toBe(expected);
     });
   });
 
   describe("spaces around a text are not printed twice", () => {
-    it.each<[string, EntityContentItem[]]>([
+    it.each<[string, EntityContentPart[]]>([
       ["On since 5 minutes ago", [STATE, text("  since  "), LAST_CHANGED]],
       ["On", [text("   "), STATE]],
       ["Living room · On", [AREA, text(""), STATE]],
-    ])("%s", (expected, items) => {
-      expect(format(items)).toBe(expected);
+    ])("%s", (expected, parts) => {
+      expect(format(parts)).toBe(expected);
     });
   });
 
   describe("an empty value is left out", () => {
-    it.each<[string, EntityContentItem[], string[]]>([
+    it.each<[string, EntityContentPart[], string[]]>([
       ["Bar lamp", [AREA, ENTITY], ["area"]],
       ["", [AREA], ["area"]],
       ["On", [AREA, STATE], ["area"]],
       ["2700 K", [BRIGHTNESS, COLOR_TEMP], ["brightness"]],
       ["On · 2700 K", [STATE, BRIGHTNESS, COLOR_TEMP], ["brightness"]],
-    ])("%s", (expected, items, empty) => {
-      expect(format(items, empty)).toBe(expected);
+    ])("%s", (expected, parts, empty) => {
+      expect(format(parts, empty)).toBe(expected);
     });
   });
 
   describe("the state replaces the first attribute when no attribute has a value", () => {
-    it.each<[string, EntityContentItem[], string[]]>([
+    it.each<[string, EntityContentPart[], string[]]>([
       ["On", [BRIGHTNESS], ["brightness"]],
       ["On", [BRIGHTNESS, COLOR_TEMP], ["brightness", "color_temp"]],
       ["Living room · On", [AREA, BRIGHTNESS], ["brightness"]],
@@ -166,8 +166,8 @@ describe("formatEntityContent", () => {
       ["On", [REMAINING_TIME], ["remaining_time"]],
       ["On", [STATE, BRIGHTNESS], ["brightness"]],
       ["On", [BRIGHTNESS, STATE], ["brightness"]],
-    ])("%s", (expected, items, empty) => {
-      expect(format(items, empty)).toBe(expected);
+    ])("%s", (expected, parts, empty) => {
+      expect(format(parts, empty)).toBe(expected);
     });
   });
 });

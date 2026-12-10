@@ -19,7 +19,7 @@ import {
 } from "../data/context";
 import { SENSOR_TIMESTAMP_DEVICE_CLASSES } from "../data/sensor";
 import { computeDomain } from "../common/entity/compute_domain";
-import { getDefaultStateContentItems } from "../common/entity/entity_content";
+import { getDefaultStateContentParts } from "../common/entity/entity_content";
 import { entityContentToStateContent } from "../common/entity/legacy_state_content";
 import {
   findTimestampDomainContent,
@@ -153,8 +153,8 @@ class StateDisplay extends LitElement {
       return content;
     }
     const domain = computeStateDomain(this.stateObj);
-    const defaultItems = getDefaultStateContentItems(domain);
-    return entityContentToStateContent(defaultItems);
+    const defaultParts = getDefaultStateContentParts(domain);
+    return entityContentToStateContent(defaultParts);
   }
 
   private _computeContent(

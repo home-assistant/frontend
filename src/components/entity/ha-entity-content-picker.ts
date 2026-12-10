@@ -27,13 +27,13 @@ import { getEntityContext } from "../../common/entity/context/get_entity_context
 import {
   ENTITY_CONTENT_STATE_VARIANTS,
   ENTITY_CONTENT_TYPES,
-  entityNameItemToContentItem,
-  getDefaultStateContentItems,
-  isEntityContentItemSupported,
-  removeEmptyEntityContentItems,
+  entityNameItemToContentPart,
+  getDefaultStateContentParts,
+  isEntityContentPartSupported,
+  removeEmptyEntityContentParts,
   type EntityContent,
   type EntityContentDefault,
-  type EntityContentItem,
+  type EntityContentPart,
   type EntityContentStateVariant,
   type EntityContentType,
 } from "../../common/entity/entity_content";
@@ -64,7 +64,7 @@ type PickerGroup = "name" | "state" | "attribute";
 
 type PickerGroups = Record<PickerGroup, PickerComboBoxItem[]>;
 
-type SortableChip = HTMLElement & { sortableData?: EntityContentItem };
+type SortableChip = HTMLElement & { sortableData?: EntityContentPart };
 
 interface TextEdit {
   index: number;
@@ -87,12 +87,12 @@ const NAME_TYPES = new Set<string>(ENTITY_NAME_TYPES);
 
 const STATE_VARIANTS = new Set<string>(ENTITY_CONTENT_STATE_VARIANTS);
 
-const DEFAULT_NAME_WITHOUT_ENTITY: EntityContentItem[] = [
+const DEFAULT_NAME_WITHOUT_ENTITY: EntityContentPart[] = [
   { type: "name", name: "device" },
   { type: "name", name: "entity" },
 ];
 
-const DEFAULT_STATE_WITHOUT_ENTITY: EntityContentItem[] = [{ type: "state" }];
+const DEFAULT_STATE_WITHOUT_ENTITY: EntityContentPart[] = [{ type: "state" }];
 
 const ROW_VALUE_STYLE =
   "min-width: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--ha-font-size-m); font-weight: var(--ha-font-weight-normal);";
@@ -124,23 +124,23 @@ const matchesSearch = (item: PickerComboBoxItem, search?: string): boolean => {
   return primary.includes(search) || secondary.includes(search);
 };
 
-const formatOptionValue = (item: EntityContentItem): string => {
-  if (item.type === "text") {
-    return `___text:${item.text}___`;
+const formatOptionValue = (part: EntityContentPart): string => {
+  if (part.type === "text") {
+    return `___text:${part.text}___`;
   }
-  if (item.type === "name") {
-    return `___name:${item.name}___`;
+  if (part.type === "name") {
+    return `___name:${part.name}___`;
   }
-  if (item.type === "attribute") {
-    return `___attribute:${item.attribute}___`;
+  if (part.type === "attribute") {
+    return `___attribute:${part.attribute}___`;
   }
-  if (item.type === "state" && item.state) {
-    return `___state:${item.state}___`;
+  if (part.type === "state" && part.state) {
+    return `___state:${part.state}___`;
   }
-  return `___${item.type}___`;
+  return `___${part.type}___`;
 };
 
-const parseOptionValue = (value: string): EntityContentItem | undefined => {
+const parseOptionValue = (value: string): EntityContentPart | undefined => {
   if (!value.startsWith("___") || !value.endsWith("___")) {
     return undefined;
   }
@@ -287,14 +287,14 @@ export class HaEntityContentPicker extends LitElement {
   }
 
   private _renderPicker() {
-    const items = this._items;
-    const itemKeys = this._itemKeys(items);
+    const parts = this._parts;
+    const partKeys = this._partKeys(parts);
     const textEdit = this._textEdit;
 
     return html`
       <ha-generic-picker
         .disabled=${this.disabled}
-        .required=${this.required && !items.length}
+        .required=${this.required && !parts.length}
         .getItems=${this._getFilteredItems}
         .sections=${this._sections()}
         .rowRenderer=${rowRenderer}
@@ -311,9 +311,9 @@ export class HaEntityContentPicker extends LitElement {
         <div slot="field" class="field">
           <ha-sortable
             no-style
-            @item-moved=${this._moveItem}
-            @item-added=${this._itemAdded}
-            @item-removed=${this._itemRemoved}
+            @item-moved=${this._movePart}
+            @item-added=${this._partAdded}
+            @item-removed=${this._partRemoved}
             .group=${this._sortableGroupOptions(this.dragGroup)}
             .disabled=${this.disabled}
             handle-selector="button.primary.action"
@@ -323,9 +323,9 @@ export class HaEntityContentPicker extends LitElement {
               aria-labelledby=${ifDefined(this.label ? "label" : undefined)}
             >
               ${repeat(
-                items,
-                (_item, idx) => itemKeys[idx],
-                (item, idx) => this._renderItem(item, idx)
+                parts,
+                (_part, idx) => partKeys[idx],
+                (part, idx) => this._renderPart(part, idx)
               )}
               ${textEdit && !textEdit.replace ? this._renderTextEdit("") : nothing}
               <ha-button
@@ -333,7 +333,7 @@ export class HaEntityContentPicker extends LitElement {
                 size="s"
                 appearance="filled"
                 .disabled=${this.disabled}
-                @click=${this._addItem}
+                @click=${this._addPart}
               >
                 <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
                 ${this._localize("ui.common.add")}
@@ -346,19 +346,19 @@ export class HaEntityContentPicker extends LitElement {
     `;
   }
 
-  private _renderItem(item: EntityContentItem, idx: number) {
+  private _renderPart(part: EntityContentPart, idx: number) {
     const textEdit = this._textEdit;
     if (textEdit?.replace && textEdit.index === idx) {
-      return this._renderTextEdit(item.type === "text" ? item.text : "");
+      return this._renderTextEdit(part.type === "text" ? part.text : "");
     }
-    const label = this._formatItem(item);
-    const isValid = this._isValidItem(item);
+    const label = this._formatPart(part);
+    const isValid = this._isValidPart(part);
     return html`
       <ha-input-chip
         data-idx=${idx}
-        .sortableData=${item}
-        @remove=${this._removeItem}
-        @click=${this._editItem}
+        .sortableData=${part}
+        @remove=${this._removePart}
+        @click=${this._editPart}
         .label=${label}
         .selected=${!this.disabled}
         .disabled=${this.disabled}
@@ -415,58 +415,58 @@ export class HaEntityContentPicker extends LitElement {
       new Set<EntityContentType>(types ?? ENTITY_CONTENT_TYPES)
   );
 
-  private get _items(): EntityContentItem[] {
+  private get _parts(): EntityContentPart[] {
     if (Array.isArray(this.value)) {
-      return this._listItems(this.value);
+      return this._listParts(this.value);
     }
     if (this.value !== undefined) {
-      return this._textItems(this.value || "");
+      return this._textParts(this.value || "");
     }
-    return this._defaultItems(
+    return this._defaultParts(
       this.defaultContent,
       this._stateObj,
       this._registries
     );
   }
 
-  private _listItems = memoizeOne(removeEmptyEntityContentItems);
+  private _listParts = memoizeOne(removeEmptyEntityContentParts);
 
-  private _itemKeys = memoizeOne((items: EntityContentItem[]): string[] => {
+  private _partKeys = memoizeOne((parts: EntityContentPart[]): string[] => {
     const counts = new Map<string, number>();
-    return items.map((item) => {
-      const optionValue = formatOptionValue(item);
+    return parts.map((part) => {
+      const optionValue = formatOptionValue(part);
       const count = counts.get(optionValue) ?? 0;
       counts.set(optionValue, count + 1);
       return `${optionValue}:${count}`;
     });
   });
 
-  private _textItems = memoizeOne((text: string): EntityContentItem[] => {
+  private _textParts = memoizeOne((text: string): EntityContentPart[] => {
     if (!text) {
       return [];
     }
     return [{ type: "text", text }];
   });
 
-  private _defaultItems = memoizeOne(
+  private _defaultParts = memoizeOne(
     (
       defaultContent: EntityContentDefault | undefined,
       stateObj: HassEntityState | undefined,
       registries: ContextType<typeof registriesContext>
-    ): EntityContentItem[] => {
+    ): EntityContentPart[] => {
       if (defaultContent === "name") {
         if (!stateObj) {
           return DEFAULT_NAME_WITHOUT_ENTITY;
         }
         const nameItems = computeDefaultEntityNameItems(stateObj, registries);
-        return nameItems.map(entityNameItemToContentItem);
+        return nameItems.map(entityNameItemToContentPart);
       }
       if (defaultContent === "state") {
         if (!stateObj) {
           return DEFAULT_STATE_WITHOUT_ENTITY;
         }
         const domain = computeStateDomain(stateObj);
-        return getDefaultStateContentItems(domain);
+        return getDefaultStateContentParts(domain);
       }
       return [];
     }
@@ -496,45 +496,45 @@ export class HaEntityContentPicker extends LitElement {
     }
   );
 
-  private _isValidItem(item: EntityContentItem): boolean {
+  private _isValidPart(part: EntityContentPart): boolean {
     const stateObj = this._stateObj;
     if (!stateObj) {
       return true;
     }
-    if (item.type === "name") {
-      return this._validNames(stateObj, this._registries).has(item.name);
+    if (part.type === "name") {
+      return this._validNames(stateObj, this._registries).has(part.name);
     }
-    if (item.type === "attribute") {
-      return item.attribute in stateObj.attributes;
+    if (part.type === "attribute") {
+      return part.attribute in stateObj.attributes;
     }
-    return isEntityContentItemSupported(item, computeStateDomain(stateObj));
+    return isEntityContentPartSupported(part, computeStateDomain(stateObj));
   }
 
-  private _formatItem(item: EntityContentItem): string {
-    if (item.type === "text") {
-      return `"${item.text}"`;
+  private _formatPart(part: EntityContentPart): string {
+    if (part.type === "text") {
+      return `"${part.text}"`;
     }
-    if (item.type === "name") {
+    if (part.type === "name") {
       return this._localize(
-        `ui.components.entity.entity-content-picker.items.name.${item.name}`
+        `ui.components.entity.entity-content-picker.parts.name.${part.name}`
       );
     }
-    if (item.type === "state") {
+    if (part.type === "state") {
       return this._localize(
-        `ui.components.entity.entity-content-picker.items.state.${item.state ?? "state"}`
+        `ui.components.entity.entity-content-picker.parts.state.${part.state ?? "state"}`
       );
     }
-    if (item.type === "attribute") {
+    if (part.type === "attribute") {
       if (!this._stateObj) {
-        return item.attribute;
+        return part.attribute;
       }
       return this._formatters.formatEntityAttributeName(
         this._stateObj,
-        item.attribute
+        part.attribute
       );
     }
     return this._localize(
-      "ui.components.entity.entity-content-picker.items.entity_id"
+      "ui.components.entity.entity-content-picker.parts.entity_id"
     );
   }
 
@@ -563,12 +563,12 @@ export class HaEntityContentPicker extends LitElement {
       const validNames = this._validNames(stateObj, registries);
 
       const toPickerItem = (
-        item: EntityContentItem,
+        part: EntityContentPart,
         primary: string,
         secondary?: string,
         disabled = false
       ): PickerComboBoxItem => {
-        const id = formatOptionValue(item);
+        const id = formatOptionValue(part);
         return {
           id,
           primary,
@@ -584,7 +584,7 @@ export class HaEntityContentPicker extends LitElement {
       ).map((name) => {
         const isValid = validNames.has(name);
         const primary = localize(
-          `ui.components.entity.entity-content-picker.items.name.${name}`
+          `ui.components.entity.entity-content-picker.parts.name.${name}`
         );
         if (!stateObj) {
           return toPickerItem({ type: "name", name }, primary);
@@ -608,21 +608,21 @@ export class HaEntityContentPicker extends LitElement {
         toPickerItem(
           { type: "state" },
           localize(
-            "ui.components.entity.entity-content-picker.items.state.state"
+            "ui.components.entity.entity-content-picker.parts.state.state"
           ),
           stateObj ? formatters.formatEntityState(stateObj) : undefined
         ),
       ];
       ENTITY_CONTENT_STATE_VARIANTS.forEach((variant) => {
-        const item: EntityContentItem = { type: "state", state: variant };
-        if (domain && !isEntityContentItemSupported(item, domain)) {
+        const part: EntityContentPart = { type: "state", state: variant };
+        if (domain && !isEntityContentPartSupported(part, domain)) {
           return;
         }
         states.push(
           toPickerItem(
-            item,
+            part,
             localize(
-              `ui.components.entity.entity-content-picker.items.state.${variant}`
+              `ui.components.entity.entity-content-picker.parts.state.${variant}`
             )
           )
         );
@@ -671,8 +671,8 @@ export class HaEntityContentPicker extends LitElement {
     if (this._editIndex == null) {
       return undefined;
     }
-    const item = this._items[this._editIndex];
-    return item ? formatOptionValue(item) : undefined;
+    const part = this._parts[this._editIndex];
+    return part ? formatOptionValue(part) : undefined;
   }
 
   private _getFilteredItems = (
@@ -686,12 +686,12 @@ export class HaEntityContentPicker extends LitElement {
       this._localize,
       this._formatters
     );
-    const items = this._items;
-    const currentItem =
-      this._editIndex != null ? items[this._editIndex] : undefined;
-    const currentValue = currentItem ? formatOptionValue(currentItem) : "";
+    const parts = this._parts;
+    const currentPart =
+      this._editIndex != null ? parts[this._editIndex] : undefined;
+    const currentValue = currentPart ? formatOptionValue(currentPart) : "";
 
-    const usedValues = new Set(items.map(formatOptionValue));
+    const usedValues = new Set(parts.map(formatOptionValue));
 
     const visibleGroups = PICKER_GROUPS.filter(
       (group) =>
@@ -741,20 +741,20 @@ export class HaEntityContentPicker extends LitElement {
     this.focus();
   }
 
-  private async _addItem(ev: Event) {
+  private async _addPart(ev: Event) {
     ev.stopPropagation();
     this._editIndex = undefined;
     await this.updateComplete;
     await this._picker?.open();
   }
 
-  private async _editItem(ev: Event) {
+  private async _editPart(ev: Event) {
     ev.stopPropagation();
     const idx = parseInt(
       (ev.currentTarget as HTMLElement).dataset.idx || "",
       10
     );
-    if (this._items[idx]?.type === "text") {
+    if (this._parts[idx]?.type === "text") {
       this._textEdit = { index: idx, replace: true };
       return;
     }
@@ -802,41 +802,41 @@ export class HaEntityContentPicker extends LitElement {
     const value = this._textEditInput?.value ?? "";
     this._textEdit = undefined;
     const text = value.trim() ? value : "";
-    const newItems = [...this._items];
-    const current = newItems[textEdit.index];
+    const newParts = [...this._parts];
+    const current = newParts[textEdit.index];
 
     if (!textEdit.replace) {
       if (!text) {
         return;
       }
-      newItems.splice(textEdit.index, 0, { type: "text", text });
-      this._fireValue(newItems);
+      newParts.splice(textEdit.index, 0, { type: "text", text });
+      this._fireValue(newParts);
       return;
     }
     if (text) {
       if (current?.type === "text" && current.text === text) {
         return;
       }
-      newItems.splice(textEdit.index, 1, { type: "text", text });
-      this._fireValue(newItems);
+      newParts.splice(textEdit.index, 1, { type: "text", text });
+      this._fireValue(newParts);
       return;
     }
     if (current?.type === "text") {
-      newItems.splice(textEdit.index, 1);
-      this._fireValue(newItems);
+      newParts.splice(textEdit.index, 1);
+      this._fireValue(newParts);
     }
   }
 
-  private _moveItem(ev: CustomEvent) {
+  private _movePart(ev: CustomEvent) {
     ev.stopPropagation();
     const { oldIndex, newIndex } = ev.detail;
-    const newItems = [...this._items];
-    const moved = newItems.splice(oldIndex, 1)[0];
+    const newParts = [...this._parts];
+    const moved = newParts.splice(oldIndex, 1)[0];
     if (!moved) {
       return;
     }
-    newItems.splice(newIndex, 0, moved);
-    this._fireValue(newItems);
+    newParts.splice(newIndex, 0, moved);
+    this._fireValue(newParts);
   }
 
   private _sortableGroupOptions = memoizeOne((group?: string) => {
@@ -846,51 +846,51 @@ export class HaEntityContentPicker extends LitElement {
     return {
       name: group,
       put: (_to: unknown, _from: unknown, dragged: HTMLElement) =>
-        this._canAddItem((dragged as SortableChip).sortableData),
+        this._canAddPart((dragged as SortableChip).sortableData),
     };
   });
 
-  private _canAddItem(item?: EntityContentItem): boolean {
-    if (!item) {
+  private _canAddPart(part?: EntityContentPart): boolean {
+    if (!part) {
       return false;
     }
-    if (this.types && !this._allowedTypes.has(item.type as EntityContentType)) {
+    if (this.types && !this._allowedTypes.has(part.type as EntityContentType)) {
       return false;
     }
-    if (item.type === "text") {
+    if (part.type === "text") {
       return true;
     }
-    const optionValue = formatOptionValue(item);
-    return !this._items.some(
+    const optionValue = formatOptionValue(part);
+    return !this._parts.some(
       (existing) => formatOptionValue(existing) === optionValue
     );
   }
 
-  private _itemAdded(ev: HASSDomEvent<HASSDomEvents["item-added"]>) {
+  private _partAdded(ev: HASSDomEvent<HASSDomEvents["item-added"]>) {
     ev.stopPropagation();
     const { index, data } = ev.detail;
     if (!data) {
       return;
     }
-    const newItems = [...this._items];
-    newItems.splice(index, 0, data as EntityContentItem);
-    this._fireValue(newItems);
+    const newParts = [...this._parts];
+    newParts.splice(index, 0, data as EntityContentPart);
+    this._fireValue(newParts);
   }
 
-  private _itemRemoved(ev: HASSDomEvent<HASSDomEvents["item-removed"]>) {
+  private _partRemoved(ev: HASSDomEvent<HASSDomEvents["item-removed"]>) {
     ev.stopPropagation();
-    const newItems = [...this._items];
-    newItems.splice(ev.detail.index, 1);
-    this._fireValue(newItems);
+    const newParts = [...this._parts];
+    newParts.splice(ev.detail.index, 1);
+    this._fireValue(newParts);
   }
 
-  private async _removeItem(ev: Event) {
+  private async _removePart(ev: Event) {
     ev.stopPropagation();
-    const newItems = [...this._items];
+    const newParts = [...this._parts];
     const idx = parseInt((ev.target as HTMLElement).dataset.idx || "", 10);
-    newItems.splice(idx, 1);
-    this._fireValue(newItems);
-    if (!newItems.length) {
+    newParts.splice(idx, 1);
+    this._fireValue(newParts);
+    if (!newParts.length) {
       await this.updateComplete;
       this._addButton?.focus();
     }
@@ -915,21 +915,21 @@ export class HaEntityContentPicker extends LitElement {
         this._textEdit = { index: editIndex, replace: true };
         return;
       }
-      this._textEdit = { index: this._items.length, replace: false };
+      this._textEdit = { index: this._parts.length, replace: false };
       return;
     }
 
-    const item = parseOptionValue(value);
-    if (!item) {
+    const part = parseOptionValue(value);
+    if (!part) {
       return;
     }
-    const newItems = [...this._items];
+    const newParts = [...this._parts];
     if (editIndex != null) {
-      newItems.splice(editIndex, 1, item);
+      newParts.splice(editIndex, 1, part);
     } else {
-      newItems.push(item);
+      newParts.push(part);
     }
-    this._fireValue(newItems);
+    this._fireValue(newParts);
   }
 
   private _fireValue(value: EntityContent | undefined) {

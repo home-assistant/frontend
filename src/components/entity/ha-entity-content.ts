@@ -5,14 +5,14 @@ import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../common/decorators/consume";
 import { computeStateDomain } from "../../common/entity/compute_state_domain";
 import {
-  getDefaultStateContentItems,
+  getDefaultStateContentParts,
   isEmptyEntityContent,
-  isEntityContentItemSupported,
-  removeEmptyEntityContentItems,
+  isEntityContentPartSupported,
+  removeEmptyEntityContentParts,
   type EntityContent,
   type EntityContentDefault,
-  type EntityContentItem,
-  type EntityContentValueItem,
+  type EntityContentPart,
+  type EntityContentValuePart,
 } from "../../common/entity/entity_content";
 import { formatEntityContent } from "../../common/entity/format_entity_content";
 import {
@@ -50,21 +50,21 @@ export class HaEntityContent extends LitElement {
   }
 
   private _computeName(
-    item: Extract<EntityContentItem, { type: "name" }>,
-    items: EntityContentItem[],
+    part: Extract<EntityContentPart, { type: "name" }>,
+    parts: EntityContentPart[],
     options: EntityValueOptions
   ): string | undefined {
     const formatters = options.formatters;
     const name = formatters.formatEntityName(this.stateObj, {
-      type: item.name,
+      type: part.name,
     });
     if (!name) {
       return undefined;
     }
-    const lineHasDevice = items.some(
+    const lineHasDevice = parts.some(
       (other) => other.type === "name" && other.name === "device"
     );
-    if (item.name !== "entity" || !lineHasDevice) {
+    if (part.name !== "entity" || !lineHasDevice) {
       return name;
     }
     const deviceName = formatters.formatEntityName(this.stateObj, {
@@ -77,33 +77,33 @@ export class HaEntityContent extends LitElement {
   }
 
   private _computeValue(
-    item: EntityContentValueItem,
-    items: EntityContentItem[],
+    part: EntityContentValuePart,
+    parts: EntityContentPart[],
     options: EntityValueOptions
   ): EntityValue | undefined {
-    if (item.type === "name") {
-      return this._computeName(item, items, options);
+    if (part.type === "name") {
+      return this._computeName(part, parts, options);
     }
-    if (item.type === "entity_id") {
+    if (part.type === "entity_id") {
       return this.stateObj.entity_id;
     }
-    if (item.type === "attribute") {
-      return renderEntityAttribute(this.stateObj, item.attribute, options);
+    if (part.type === "attribute") {
+      return renderEntityAttribute(this.stateObj, part.attribute, options);
     }
     const domain = computeStateDomain(this.stateObj);
-    if (!isEntityContentItemSupported(item, domain)) {
+    if (!isEntityContentPartSupported(part, domain)) {
       return undefined;
     }
-    return renderEntityState(this.stateObj, item.state ?? "state", options);
+    return renderEntityState(this.stateObj, part.state ?? "state", options);
   }
 
-  private _getItems(): EntityContentItem[] | undefined {
+  private _getParts(): EntityContentPart[] | undefined {
     if (Array.isArray(this.content)) {
-      return removeEmptyEntityContentItems(this.content);
+      return removeEmptyEntityContentParts(this.content);
     }
     if (this.defaultContent === "state") {
       const domain = computeStateDomain(this.stateObj);
-      return getDefaultStateContentItems(domain);
+      return getDefaultStateContentParts(domain);
     }
     return undefined;
   }
@@ -128,7 +128,7 @@ export class HaEntityContent extends LitElement {
       return formatters.formatEntityName(this.stateObj, undefined);
     }
 
-    const content = this._getItems();
+    const content = this._getParts();
 
     if (!content) {
       return nothing;
@@ -140,8 +140,8 @@ export class HaEntityContent extends LitElement {
       timeFormat: this.timeFormat,
     };
 
-    return formatEntityContent(this.stateObj, content, (item) =>
-      this._computeValue(item, content, options)
+    return formatEntityContent(this.stateObj, content, (part) =>
+      this._computeValue(part, content, options)
     );
   }
 }

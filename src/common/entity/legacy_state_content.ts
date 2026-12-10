@@ -1,7 +1,7 @@
 import { ensureArray } from "../array/ensure-array";
 import {
   ENTITY_CONTENT_STATE_VARIANTS,
-  type EntityContentItem,
+  type EntityContentPart,
   type EntityContentStateVariant,
 } from "./entity_content";
 import type { EntityNameType } from "./entity_name_config";
@@ -21,7 +21,7 @@ const LEGACY_STATE_VARIANTS: Record<string, EntityContentStateVariant> = {
   "last-updated": "last_updated",
 };
 
-const stateContentToContentItem = (content: string): EntityContentItem => {
+const stateContentToContentPart = (content: string): EntityContentPart => {
   if (content === "state") {
     return { type: "state" };
   }
@@ -41,7 +41,7 @@ const stateContentToContentItem = (content: string): EntityContentItem => {
 
 export const stateContentToContent = (
   content?: string | string[]
-): EntityContentItem[] | undefined => {
+): EntityContentPart[] | undefined => {
   if (content == null) {
     return undefined;
   }
@@ -49,19 +49,19 @@ export const stateContentToContent = (
   if (!contents.length) {
     return [{ type: "state" }];
   }
-  return contents.map(stateContentToContentItem);
+  return contents.map(stateContentToContentPart);
 };
 
 export const entityContentToStateContent = (
-  items: EntityContentItem[]
+  parts: EntityContentPart[]
 ): string[] => {
   const contents: string[] = [];
-  items.forEach((item) => {
-    if (item.type === "state") {
-      contents.push(item.state ?? "state");
+  parts.forEach((part) => {
+    if (part.type === "state") {
+      contents.push(part.state ?? "state");
     }
-    if (item.type === "attribute") {
-      contents.push(item.attribute);
+    if (part.type === "attribute") {
+      contents.push(part.attribute);
     }
   });
   return contents;

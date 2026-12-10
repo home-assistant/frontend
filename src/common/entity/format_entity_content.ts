@@ -2,8 +2,8 @@ import type { HassEntityState } from "home-assistant-js-websocket";
 import { STRINGS_SEPARATOR_DOT } from "../const";
 import {
   resolveEntityContentParts,
-  type EntityContentItem,
-  type EntityContentValueItem,
+  type EntityContentPart,
+  type EntityContentValuePart,
 } from "./entity_content";
 
 const SIGNS_WITHOUT_SPACE_AFTER = "([{«“‘";
@@ -12,29 +12,29 @@ const SIGNS_WITHOUT_SPACE_BEFORE = ",.:;!?%)]}»”’";
 
 const SIGN_OR_SPACE = /[\p{P}\p{S}\s]/u;
 
-const lastCharacterOfText = (item: EntityContentItem): string => {
-  if (item.type !== "text") {
+const lastCharacterOfText = (part: EntityContentPart): string => {
+  if (part.type !== "text") {
     return "";
   }
-  return item.text.slice(-1);
+  return part.text.slice(-1);
 };
 
-const firstCharacterOfText = (item: EntityContentItem): string => {
-  if (item.type !== "text") {
+const firstCharacterOfText = (part: EntityContentPart): string => {
+  if (part.type !== "text") {
     return "";
   }
-  return item.text.slice(0, 1);
+  return part.text.slice(0, 1);
 };
 
 const isOneOf = (character: string, signs: string): boolean =>
   character !== "" && signs.includes(character);
 
-const joinsLikeName = (item: EntityContentItem): boolean =>
-  item.type === "name" || item.type === "text";
+const joinsLikeName = (part: EntityContentPart): boolean =>
+  part.type === "name" || part.type === "text";
 
 const computeSeparator = (
-  previous: EntityContentItem,
-  next: EntityContentItem
+  previous: EntityContentPart,
+  next: EntityContentPart
 ): string => {
   const before = lastCharacterOfText(previous);
   const after = firstCharacterOfText(next);
@@ -56,23 +56,27 @@ const computeSeparator = (
 
 export const formatEntityContent = <T>(
   stateObj: HassEntityState,
-  items: EntityContentItem[],
-  computeValue: (item: EntityContentValueItem) => T | undefined
+  parts: EntityContentPart[],
+  computeValue: (part: EntityContentValuePart) => T | undefined
 ): (T | string)[] => {
-  const computeItemValue = (item: EntityContentItem) => {
-    if (item.type === "text") {
-      return item.text.trim() || undefined;
+  const computePartValue = (part: EntityContentPart) => {
+    if (part.type === "text") {
+      return part.text.trim() || undefined;
     }
-    return computeValue(item);
+    return computeValue(part);
   };
-  const parts = resolveEntityContentParts(stateObj, items, computeItemValue);
+  const resolvedParts = resolveEntityContentParts(
+    stateObj,
+    parts,
+    computePartValue
+  );
 
   const line: (T | string)[] = [];
-  parts.forEach((part, index) => {
+  resolvedParts.forEach((resolved, index) => {
     if (index > 0) {
-      line.push(computeSeparator(parts[index - 1].item, part.item));
+      line.push(computeSeparator(resolvedParts[index - 1].part, resolved.part));
     }
-    line.push(part.value);
+    line.push(resolved.value);
   });
   return line;
 };

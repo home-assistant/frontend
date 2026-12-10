@@ -33,32 +33,32 @@ const ENTITY_CONTENT_STATE_VARIANT_DOMAINS: Partial<
   install_status: "update",
 };
 
-export type EntityContentItem =
+export type EntityContentPart =
   | { type: "name"; name: EntityNameType }
   | { type: "state"; state?: EntityContentStateVariant }
   | { type: "attribute"; attribute: string }
   | { type: "text"; text: string }
   | { type: "entity_id" };
 
-export type EntityContentValueItem = Exclude<
-  EntityContentItem,
+export type EntityContentValuePart = Exclude<
+  EntityContentPart,
   { type: "text" }
 >;
 
-export type EntityContent = false | string | EntityContentItem[];
+export type EntityContent = false | string | EntityContentPart[];
 
 export type EntityContentDefault = "name" | "state";
 
-interface EntityContentPart<T> {
-  item: EntityContentItem;
+interface ResolvedEntityContentPart<T> {
+  part: EntityContentPart;
   value: T;
 }
 
 const NAME_TYPES = new Set<string>(ENTITY_NAME_TYPES);
 
-const DEFAULT_STATE_CONTENT: EntityContentItem[] = [{ type: "state" }];
+const DEFAULT_STATE_CONTENT: EntityContentPart[] = [{ type: "state" }];
 
-const DEFAULT_STATE_CONTENT_DOMAINS: Record<string, EntityContentItem[]> = {
+const DEFAULT_STATE_CONTENT_DOMAINS: Record<string, EntityContentPart[]> = {
   climate: [
     { type: "state" },
     { type: "attribute", attribute: "current_temperature" },
@@ -81,9 +81,9 @@ const DEFAULT_STATE_CONTENT_DOMAINS: Record<string, EntityContentItem[]> = {
   ],
 };
 
-export const getDefaultStateContentItems = (
+export const getDefaultStateContentParts = (
   domain: string
-): EntityContentItem[] =>
+): EntityContentPart[] =>
   DEFAULT_STATE_CONTENT_DOMAINS[domain] ?? DEFAULT_STATE_CONTENT;
 
 export const isEmptyEntityContent = (content?: EntityContent): boolean => {
@@ -101,80 +101,84 @@ const isStateVariantSupported = (
   return !variantDomain || variantDomain === domain;
 };
 
-export const isEntityContentItemSupported = (
-  item: EntityContentItem,
+export const isEntityContentPartSupported = (
+  part: EntityContentPart,
   domain: string
 ): boolean => {
-  if (item.type !== "state" || !item.state) {
+  if (part.type !== "state" || !part.state) {
     return true;
   }
-  return isStateVariantSupported(item.state, domain);
+  return isStateVariantSupported(part.state, domain);
 };
 
 const countsAsAttribute = (
-  item: EntityContentItem,
+  part: EntityContentPart,
   domain: string
 ): boolean => {
-  if (item.type === "attribute") {
+  if (part.type === "attribute") {
     return true;
   }
-  return !isEntityContentItemSupported(item, domain);
+  return !isEntityContentPartSupported(part, domain);
 };
 
-const showsState = (item: EntityContentItem, domain: string): boolean => {
-  if (item.type !== "state") {
+const showsState = (part: EntityContentPart, domain: string): boolean => {
+  if (part.type !== "state") {
     return false;
   }
-  if (!item.state) {
+  if (!part.state) {
     return true;
   }
-  const variantDomain = ENTITY_CONTENT_STATE_VARIANT_DOMAINS[item.state];
+  const variantDomain = ENTITY_CONTENT_STATE_VARIANT_DOMAINS[part.state];
   return variantDomain === domain;
 };
 
 export const resolveEntityContentParts = <T>(
   stateObj: HassEntityState,
-  items: EntityContentItem[],
-  computeValue: (item: EntityContentItem) => T | undefined
-): EntityContentPart<T>[] => {
+  parts: EntityContentPart[],
+  computeValue: (part: EntityContentPart) => T | undefined
+): ResolvedEntityContentPart<T>[] => {
   const domain = computeStateDomain(stateObj);
-  const parts = items.map((item) => ({ item, value: computeValue(item) }));
+  const resolvedParts = parts.map((part) => ({
+    part,
+    value: computeValue(part),
+  }));
 
-  const attributeParts = parts.filter((part) =>
-    countsAsAttribute(part.item, domain)
+  const resolvedAttributes = resolvedParts.filter((resolved) =>
+    countsAsAttribute(resolved.part, domain)
   );
   const attributesAreEmpty =
-    attributeParts.length > 0 &&
-    attributeParts.every((part) => part.value === undefined);
-  const stateIsShown = items.some((item) => showsState(item, domain));
+    resolvedAttributes.length > 0 &&
+    resolvedAttributes.every((resolved) => resolved.value === undefined);
+  const stateIsShown = parts.some((part) => showsState(part, domain));
 
   if (attributesAreEmpty && !stateIsShown) {
-    const stateItem: EntityContentItem = { type: "state" };
-    const firstAttributeIndex = parts.indexOf(attributeParts[0]);
-    parts[firstAttributeIndex] = {
-      item: stateItem,
-      value: computeValue(stateItem),
+    const statePart: EntityContentPart = { type: "state" };
+    const firstAttributeIndex = resolvedParts.indexOf(resolvedAttributes[0]);
+    resolvedParts[firstAttributeIndex] = {
+      part: statePart,
+      value: computeValue(statePart),
     };
   }
 
-  return parts.filter(
-    (part): part is EntityContentPart<T> => part.value !== undefined
+  return resolvedParts.filter(
+    (resolved): resolved is ResolvedEntityContentPart<T> =>
+      resolved.value !== undefined
   );
 };
 
-export const removeEmptyEntityContentItems = (
-  items: EntityContentItem[]
-): EntityContentItem[] => {
-  const filledItems = items.filter(Boolean);
-  if (filledItems.length === items.length) {
-    return items;
+export const removeEmptyEntityContentParts = (
+  parts: EntityContentPart[]
+): EntityContentPart[] => {
+  const filledParts = parts.filter(Boolean);
+  if (filledParts.length === parts.length) {
+    return parts;
   }
-  return filledItems;
+  return filledParts;
 };
 
-export const entityNameItemToContentItem = (
+export const entityNameItemToContentPart = (
   item: EntityNameItem
-): EntityContentItem => {
+): EntityContentPart => {
   if (item.type === "text") {
     return { type: "text", text: item.text };
   }
@@ -190,7 +194,7 @@ export const entityNameToContent = (
   if (typeof name === "string") {
     return name;
   }
-  return ensureArray(name).map(entityNameItemToContentItem);
+  return ensureArray(name).map(entityNameItemToContentPart);
 };
 
 export const entityContentToEntityName = (
@@ -202,17 +206,17 @@ export const entityContentToEntityName = (
   if (typeof content === "string") {
     return content;
   }
-  const items = removeEmptyEntityContentItems(content);
+  const parts = removeEmptyEntityContentParts(content);
   const nameItems: EntityNameItem[] = [];
-  items.forEach((item) => {
-    if (item.type === "name" && NAME_TYPES.has(item.name)) {
-      nameItems.push({ type: item.name });
+  parts.forEach((part) => {
+    if (part.type === "name" && NAME_TYPES.has(part.name)) {
+      nameItems.push({ type: part.name });
     }
-    if (item.type === "text") {
-      nameItems.push({ type: "text", text: item.text });
+    if (part.type === "text") {
+      nameItems.push({ type: "text", text: part.text });
     }
   });
-  if (!nameItems.length || nameItems.length !== items.length) {
+  if (!nameItems.length || nameItems.length !== parts.length) {
     return undefined;
   }
   return nameItems;

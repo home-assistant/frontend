@@ -906,7 +906,7 @@
             "attribute": "Attributes",
             "other": "Other"
           },
-          "items": {
+          "parts": {
             "name": {
               "entity": "Entity name",
               "device": "Device name",
