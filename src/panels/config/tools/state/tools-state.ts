@@ -30,6 +30,7 @@ import {
   computeDeviceNameDisplay,
 } from "../../../../common/entity/compute_device_name";
 import { computeDomain } from "../../../../common/entity/compute_domain";
+import { stringCompare } from "../../../../common/string/compare";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import { debounce } from "../../../../common/util/debounce";
 import {
@@ -587,7 +588,9 @@ class HaPanelDevState extends LitElement {
 
           const labelEntries = (entry?.labels ?? [])
             .map((labelId) => labels?.[labelId])
-            .filter((label): label is LabelRegistryEntry => !!label);
+            .filter((label): label is LabelRegistryEntry => !!label)
+            .sort((a, b) => stringCompare(a.name, b.name));
+          const deviceClass = stateObj.attributes.device_class;
 
           row = {
             id: entityId,
@@ -604,7 +607,14 @@ class HaPanelDevState extends LitElement {
             integration: integration
               ? (context.domainName?.(integration) ?? integration)
               : undefined,
-            deviceClass: stateObj.attributes.device_class,
+            deviceClass:
+              typeof deviceClass === "string"
+                ? computeDeviceClassName(
+                    this._i18n.localize,
+                    domain,
+                    deviceClass
+                  )
+                : undefined,
             unit: stateObj.attributes.unit_of_measurement,
             lastChanged: stateObj.last_changed,
             lastUpdated: stateObj.last_updated,
