@@ -20,6 +20,7 @@ export interface IntegrationListItem extends HaListVirtualizedItem {
   // A brand title row, not pickable
   is_header?: boolean;
   is_end_space?: boolean;
+  is_marketplace_hint?: boolean;
   result?: "brand" | "category" | "more";
   category?: string;
   subcategory?: string;

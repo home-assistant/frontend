@@ -8356,6 +8356,7 @@
           },
           "search_no_results": "No results for “{term}”",
           "search_helper": "Search for a helper",
+          "search_marketplace": "Can't find the integration you are looking for? Take a look in the marketplace!",
           "add_zwave_js_device": "Add Z-Wave device",
           "add_zha_device": "Add Zigbee device",
           "add_matter_device": "Add Matter device",
