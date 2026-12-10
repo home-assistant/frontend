@@ -12,7 +12,10 @@ export const chartPlaceholderStyles = css`
     display: flex;
     align-items: center;
     justify-content: center;
-    height: min(max(50cqi, 200px), var(--chart-max-height, 350px));
+    /* Kept apart, as ha-chart-base does, so a max height in percent that
+       can't resolve, as in a card sized by its content, leaves the height */
+    height: max(50cqi, 200px);
+    max-height: var(--chart-max-height, 350px);
   }
   .legend-placeholder {
     width: 40%;
