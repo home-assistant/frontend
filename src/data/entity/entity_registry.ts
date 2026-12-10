@@ -352,16 +352,23 @@ export const subscribeEntityRegistryEntries = (
   onChange: (entries: Record<string, ExtEntityRegistryEntry | null>) => void
 ): Promise<UnsubscribeFunc> => {
   let entries: Record<string, ExtEntityRegistryEntry | null> = {};
-  return conn.subscribeMessage<Record<string, ExtEntityRegistryEntry | null>>(
-    (changes) => {
-      entries = { ...entries, ...changes };
-      onChange(entries);
-    },
-    {
-      type: "config/entity_registry/subscribe_entries",
-      entity_ids: entityIds,
-    }
-  );
+  return conn
+    .subscribeMessage<Record<string, ExtEntityRegistryEntry | null>>(
+      (changes) => {
+        entries = { ...entries, ...changes };
+        onChange(entries);
+      },
+      {
+        type: "config/entity_registry/subscribe_entries",
+        entity_ids: entityIds,
+      }
+    )
+    .catch(() => {
+      // Core answered with an error, such as a Core without the command: the
+      // entities read as having no entries, so cards stop waiting for them.
+      onChange(Object.fromEntries(entityIds.map((id) => [id, null])));
+      return () => undefined;
+    });
 };
 
 export const sortEntityRegistryByName = (

@@ -54,4 +54,25 @@ describe("subscribeEntityRegistryEntries", () => {
     });
     expect(first).not.toBe(second);
   });
+
+  // A Core without the command answers with an error. Cards must not wait for
+  // an entry that will never come, like the calendar card's spinner.
+  it("reads the entities as having no entries when Core rejects it", async () => {
+    const subscribeMessage = vi.fn(async () => {
+      throw { code: "unknown_command" };
+    });
+    const onChange = vi.fn();
+
+    const unsub = await subscribeEntityRegistryEntries(
+      { subscribeMessage } as unknown as Connection,
+      ["light.kitchen", "light.hall"],
+      onChange
+    );
+
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({
+      "light.kitchen": null,
+      "light.hall": null,
+    });
+    expect(() => unsub()).not.toThrow();
+  });
 });
