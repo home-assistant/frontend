@@ -37,6 +37,8 @@ export class HuiViewHeader extends LitElement {
 
   @property({ attribute: false }) public lovelace!: Lovelace;
 
+  @property({ attribute: false }) public editMode = false;
+
   @property({ attribute: false }) public card?: HuiCard;
 
   @property({ attribute: false }) public badges: HuiBadge[] = [];
@@ -48,7 +50,7 @@ export class HuiViewHeader extends LitElement {
   private _checkHidden() {
     const allHidden =
       !this.card &&
-      !this.lovelace.editMode &&
+      !this.editMode &&
       this.badges.every((badges) => badges.hidden);
     this.toggleAttribute("hidden", allHidden);
   }
@@ -82,16 +84,17 @@ export class HuiViewHeader extends LitElement {
 
   willUpdate(changedProperties: PropertyValues<this>): void {
     if (
+      !this.hasUpdated ||
       changedProperties.has("badges") ||
-      changedProperties.has("lovelace") ||
+      changedProperties.has("editMode") ||
       changedProperties.has("card")
     ) {
       this._checkHidden();
     }
 
-    if (changedProperties.has("config") || changedProperties.has("lovelace")) {
+    if (changedProperties.has("config") || changedProperties.has("editMode")) {
       this._dragScrollController.enabled =
-        !this.lovelace.editMode && this.config?.badges_wrap === "scroll";
+        !this.editMode && this.config?.badges_wrap === "scroll";
     }
 
     if (changedProperties.has("config")) {
@@ -108,8 +111,8 @@ export class HuiViewHeader extends LitElement {
       if (changedProperties.has("hass")) {
         this.card.hass = this.hass;
       }
-      if (changedProperties.has("lovelace")) {
-        this.card.preview = this.lovelace.editMode;
+      if (changedProperties.has("editMode")) {
+        this.card.preview = this.editMode;
       }
     }
   }
@@ -117,7 +120,7 @@ export class HuiViewHeader extends LitElement {
   private _createCardElement(cardConfig: LovelaceCardConfig) {
     const element = document.createElement("hui-card");
     element.hass = this.hass;
-    element.preview = this.lovelace.editMode;
+    element.preview = this.editMode;
     element.config = cardConfig;
     element.load();
     return element;
@@ -167,7 +170,7 @@ export class HuiViewHeader extends LitElement {
   render() {
     if (!this.lovelace) return nothing;
 
-    const editMode = Boolean(this.lovelace?.editMode);
+    const editMode = this.editMode;
 
     const card = this.card;
 
@@ -258,6 +261,7 @@ export class HuiViewHeader extends LitElement {
                     <hui-view-badges
                       .badges=${this.badges}
                       .lovelace=${this.lovelace!}
+                      .editMode=${this.editMode}
                       .path=${[...this.path, "badges"]}
                       .showAddLabel=${this.badges.length === 0}
                     ></hui-view-badges>

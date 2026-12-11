@@ -92,5 +92,6 @@ A `LitElement` that renders `ha-sortable`, `ha-area-picker` and `ha-svg-icon`. N
 
 ## 5. Decision log
 
-| Date | Decision | Reason | By  |
-| ---- | -------- | ------ | --- |
+| Date       | Decision                       | Reason                                                                                                                                                                           | By             |
+| ---------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| 2026-12-08 | Drag handle kept as is for now | Hiding it could break current flows. The real fix is a way to reorder without dragging, designed in [ux-design#131](https://github.com/OpenHomeFoundation/ux-design/issues/131). | matthiasdebaat |

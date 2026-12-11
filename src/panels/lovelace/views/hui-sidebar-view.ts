@@ -91,18 +91,18 @@ export class SideBarView extends LitElement implements LovelaceViewElement {
   }
 
   protected render(): TemplateResult {
+    const editMode = Boolean(this.lovelace?.editMode) && !this.isStrategy;
     return html`
       <hui-view-badges
         .badges=${this.badges}
         .lovelace=${this.lovelace}
+        .editMode=${editMode}
         .path=${[...this.path!, "badges"]}
         show-add-label
       ></hui-view-badges>
-      <div
-        class="container ${this.lovelace?.editMode ? "edit-mode" : ""}"
-      ></div>
+      <div class="container ${editMode ? "edit-mode" : ""}"></div>
       ${
-        this.lovelace?.editMode
+        editMode
           ? html`
               <ha-button size="l" @click=${this._addCard}>
                 <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>

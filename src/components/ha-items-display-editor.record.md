@@ -101,7 +101,8 @@ A `LitElement` that renders `ha-sortable` around `ha-list-base` with `ha-list-it
 
 ## 5. Decision log
 
-| Date          | Decision                                                                                       | Reason                                                | By           |
-| ------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ------------ |
-| before record | Focus returns to the button after a keyboard toggle, once the parent passes the new value back | Hiding or showing moves the row, which can drop focus | code comment |
-| before record | The drag handle sits above the row's hit area                                                  | So dragging can start                                 | code comment |
+| Date          | Decision                                                                                       | Reason                                                                                                                                                                           | By             |
+| ------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| before record | Focus returns to the button after a keyboard toggle, once the parent passes the new value back | Hiding or showing moves the row, which can drop focus                                                                                                                            | code comment   |
+| before record | The drag handle sits above the row's hit area                                                  | So dragging can start                                                                                                                                                            | code comment   |
+| 2026-12-08    | Drag handle kept as is for now                                                                 | Hiding it could break current flows. The real fix is a way to reorder without dragging, designed in [ux-design#131](https://github.com/OpenHomeFoundation/ux-design/issues/131). | matthiasdebaat |

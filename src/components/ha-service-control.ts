@@ -42,7 +42,6 @@ import {
 } from "../data/selector";
 import type { HassServiceTargetWithExclude } from "../data/target";
 import type {
-  HomeAssistant,
   HomeAssistantConfig,
   HomeAssistantRegistries,
   ValueChangedEvent,
@@ -115,8 +114,6 @@ interface ExtHassService extends Omit<HassService, "fields"> {
 
 @customElement("ha-service-control")
 export class HaServiceControl extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public value?: {
     action: string;
     target?: HassServiceTargetWithExclude;
@@ -159,6 +156,7 @@ export class HaServiceControl extends LitElement {
   @consume({ context: servicesContext, subscribe: true })
   private _services?: ContextType<typeof servicesContext>;
 
+  @state()
   @consume({ context: statesContext, subscribe: true })
   private _states?: ContextType<typeof statesContext>;
 
@@ -621,7 +619,6 @@ export class HaServiceControl extends LitElement {
       serviceData && "target" in serviceData
         ? html`<ha-selector
               class="target-selector"
-              .hass=${this.hass}
               .selector=${targetSelector}
               .disabled=${this.disabled}
               @value-changed=${this._targetChanged}
@@ -840,7 +837,6 @@ export class HaServiceControl extends LitElement {
                   (!this._value?.data ||
                     this._value.data[dataField.key] === undefined))
               }
-              .hass=${this.hass}
               .selector=${selector}
               .key=${dataField.key}
               @value-changed=${this._serviceDataChanged}

@@ -598,7 +598,6 @@ export class HaCardConditionEditor extends LitElement {
                 : this._usesAutomationEditor
                   ? html`
                       <ha-automation-condition-editor
-                        .hass=${this.hass}
                         .condition=${condition}
                         .uiSupported=${true}
                         .disabled=${this.disabled}

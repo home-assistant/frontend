@@ -15,6 +15,7 @@ import type {
   LovelaceCardFeatureContext,
   LovelaceCardFeaturePosition,
 } from "./card-features/types";
+import type { UiAction } from "./components/hui-action-editor";
 import type { LovelaceElement, LovelaceElementConfig } from "./elements/types";
 import type { LovelaceRow, LovelaceRowConfig } from "./entity-rows/types";
 import type { LovelaceHeaderFooterConfig } from "./header-footer/types";
@@ -48,7 +49,20 @@ export interface Lovelace {
    * window's history and scroll position.
    */
   embedded?: boolean;
+  /**
+   * Ids of the generated items that are hidden. In edit mode they are still
+   * shown, with their visibility toggle off.
+   */
+  hiddenIds?: string[];
+  /**
+   * The host applies the controls that generated items declare in their
+   * `metadata`, so strategies add it in edit mode.
+   */
+  strategyEditSupport?: boolean;
 }
+
+export const strategyEditMode = (lovelace?: Lovelace): boolean =>
+  Boolean(lovelace?.editMode && lovelace.strategyEditSupport);
 
 export interface LovelaceBadge extends HTMLElement {
   hass?: HomeAssistant;
@@ -100,6 +114,41 @@ export interface LovelaceConfigForm {
   ) => string | undefined;
 }
 
+export interface LovelaceConfigEditorTab {
+  name: string;
+  schema: readonly HaFormSchema[];
+}
+
+export interface LovelaceConfigEditorAction {
+  default?: UiAction;
+  optional?: boolean;
+}
+
+export type LovelaceConfigEditorActions = Record<
+  string,
+  LovelaceConfigEditorAction
+>;
+
+export type LovelaceConfigEditorSchema =
+  | { schema: readonly HaFormSchema[] }
+  | { tabs: readonly LovelaceConfigEditorTab[] };
+
+export interface LovelaceConfigEditor<
+  T extends LovelaceCardConfig = LovelaceCardConfig,
+  D = T,
+> {
+  configKeyOrder?: readonly string[];
+  schemaDependencies?: readonly string[];
+  assertConfig?(config: T): void;
+  configToData?(config: T): D;
+  dataToConfig?(data: D): T;
+  getSchema(
+    data: D,
+    hass: HomeAssistant
+  ): LovelaceConfigEditorSchema | Promise<LovelaceConfigEditorSchema>;
+  getActions?(data: D, hass: HomeAssistant): LovelaceConfigEditorActions;
+}
+
 export interface LovelaceCardConstructor extends Constructor<LovelaceCard> {
   getStubConfig?: (
     hass: HomeAssistant,
@@ -109,6 +158,7 @@ export interface LovelaceCardConstructor extends Constructor<LovelaceCard> {
   getDefaultConfig?: () => Partial<LovelaceCardConfig>;
   getConfigElement?: () => LovelaceCardEditor;
   getConfigForm?: () => LovelaceConfigForm;
+  getConfigEditor?: () => LovelaceConfigEditor | Promise<LovelaceConfigEditor>;
 }
 
 export interface LovelaceBadgeConstructor extends Constructor<LovelaceBadge> {

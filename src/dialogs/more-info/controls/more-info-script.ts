@@ -119,7 +119,6 @@ class MoreInfoScript extends LitElement {
                 <ha-service-control
                   hide-picker
                   hide-description
-                  .hass=${this.hass}
                   .value=${{
                     ...(this.data ? { data: this.data } : {}),
                     ...this._scriptData,

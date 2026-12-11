@@ -19,7 +19,6 @@ import type {
   SchemaUnion,
 } from "../../../../../components/ha-form/types";
 import type { Action, WaitForTriggerAction } from "../../../../../data/script";
-import type { HomeAssistant } from "../../../../../types";
 import "../../trigger/ha-automation-trigger";
 import type HaAutomationTrigger from "../../trigger/ha-automation-trigger";
 import "../ha-automation-action";
@@ -37,8 +36,6 @@ export class HaWaitForTriggerAction
   private readonly _fieldErrors = new AutomationFieldErrorsController(this, {
     inlineFields: ["timeout", "continue_on_timeout"],
   });
-
-  @property({ attribute: false }) public hass!: HomeAssistant;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
@@ -112,7 +109,6 @@ export class HaWaitForTriggerAction
                 .computeError=${this._fieldErrors.formError(
                   this._computeLabelCallback
                 )}
-                .hass=${this.hass}
                 .data=${this.action}
                 .schema=${this._schema(timeoutType, timeout !== undefined)}
                 .disabled=${this.disabled}
@@ -128,7 +124,6 @@ export class HaWaitForTriggerAction
                 path-key="wait_for_trigger"
                 class=${!this.inSidebar && !this.indent ? "expansion-panel" : ""}
                 .triggers=${ensureArray(this.action.wait_for_trigger)}
-                .hass=${this.hass}
                 .disabled=${this.disabled}
                 .name=${"wait_for_trigger"}
                 @value-changed=${this._valueChanged}
@@ -141,14 +136,14 @@ export class HaWaitForTriggerAction
                       ${
                         !branchesAllowed
                           ? html`<ha-alert alert-type="warning">
-                              ${this.hass.localize(
+                              ${this._localize(
                                 "ui.panel.config.automation.editor.actions.type.wait_for_trigger.branches_need_timeout"
                               )}
                             </ha-alert>`
                           : nothing
                       }
                       <h4>
-                        ${this.hass.localize(
+                        ${this._localize(
                           "ui.panel.config.automation.editor.actions.type.wait_for_trigger.on_complete"
                         )}:
                       </h4>
@@ -157,12 +152,11 @@ export class HaWaitForTriggerAction
                         .actions=${ensureArray(this.action.on_complete ?? [])}
                         .disabled=${this.disabled}
                         @value-changed=${this._onCompleteChanged}
-                        .hass=${this.hass}
                         .narrow=${this.narrow}
                         .optionsInSidebar=${this.indent}
                       ></ha-automation-action>
                       <h4>
-                        ${this.hass.localize(
+                        ${this._localize(
                           "ui.panel.config.automation.editor.actions.type.wait_for_trigger.on_timeout"
                         )}:
                       </h4>
@@ -171,7 +165,6 @@ export class HaWaitForTriggerAction
                         .actions=${ensureArray(this.action.on_timeout ?? [])}
                         .disabled=${this.disabled}
                         @value-changed=${this._onTimeoutChanged}
-                        .hass=${this.hass}
                         .narrow=${this.narrow}
                         .optionsInSidebar=${this.indent}
                       ></ha-automation-action>

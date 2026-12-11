@@ -9,9 +9,8 @@ import { consumeLocalize } from "../../../../common/decorators/consume-context-e
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-button";
 import "../../../../components/ha-svg-icon";
-import { statesContext } from "../../../../data/context";
+import { formattersContext, statesContext } from "../../../../data/context";
 import type { LovelaceConfig } from "../../../../data/lovelace/config/types";
-import type { HomeAssistant } from "../../../../types";
 import { showSaveSuccessToast } from "../../../../util/toast-saved-success";
 import { computeUnusedEntities } from "../../common/compute-unused-entities";
 import {
@@ -27,8 +26,6 @@ import { showSelectViewDialog } from "../select-view/show-select-view-dialog";
 export class HuiUnusedEntities extends LitElement {
   @property({ attribute: false }) public lovelace!: Lovelace;
 
-  public hass!: HomeAssistant;
-
   @property({ type: Boolean }) public narrow = false;
 
   @state() private _unusedEntities: string[] = [];
@@ -39,6 +36,9 @@ export class HuiUnusedEntities extends LitElement {
 
   @consume({ context: statesContext, subscribe: true })
   private _states?: ContextType<typeof statesContext>;
+
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters?: ContextType<typeof formattersContext>;
 
   private get _config(): LovelaceConfig {
     return this.lovelace.config;
@@ -127,7 +127,15 @@ export class HuiUnusedEntities extends LitElement {
   };
 
   private _addToLovelaceView(): void {
-    const cardConfig = computeCards(this.hass, this._selectedEntities, {});
+    if (!this._states || !this._formatters) {
+      return;
+    }
+    const cardConfig = computeCards(
+      this._states,
+      this._formatters.formatEntityName,
+      this._selectedEntities,
+      {}
+    );
     const sectionConfig = computeSection(this._selectedEntities, {});
 
     if (this.lovelace.config.views.length === 1) {

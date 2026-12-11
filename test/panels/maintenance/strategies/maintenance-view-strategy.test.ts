@@ -342,4 +342,105 @@ describe("MaintenanceViewStrategy.generate", () => {
       },
     ]);
   });
+
+  it("leaves out the batteries of companion app devices", async () => {
+    // Create a low phone battery and a low remote battery
+    const hass = createMockHass(
+      {
+        "sensor.phone_battery_level": createMockEntityState(
+          "sensor.phone_battery_level",
+          "9",
+          { device_class: "battery" }
+        ),
+        "sensor.remote_battery": createMockEntityState(
+          "sensor.remote_battery",
+          "9",
+          { device_class: "battery" }
+        ),
+      },
+      {
+        entities: {
+          "sensor.phone_battery_level": mockEntity({
+            entity_id: "sensor.phone_battery_level",
+            platform: "mobile_app",
+          }),
+        },
+      }
+    );
+    mockEnergyPreferences(hass, undefined);
+
+    const view = await MaintenanceViewStrategy.generate(
+      { type: "maintenance" },
+      hass
+    );
+
+    // Skip the section heading and expect only the remote's tile
+    const section = view.sections?.[0] as LovelaceSectionConfig;
+    expect(section.cards?.slice(1)).toEqual([
+      {
+        type: "tile",
+        entity: "sensor.remote_battery",
+        name: { type: "entity" },
+      },
+    ]);
+  });
+
+  const createBatteryHass = () => {
+    const hass = createMockHass({
+      "sensor.car_target_charge": createMockEntityState(
+        "sensor.car_target_charge",
+        "80",
+        { device_class: "battery" }
+      ),
+      "sensor.remote_battery": createMockEntityState(
+        "sensor.remote_battery",
+        "80",
+        { device_class: "battery" }
+      ),
+    });
+    mockEnergyPreferences(hass, undefined);
+    return hass;
+  };
+
+  it("leaves hidden entities out of the view", async () => {
+    const view = await MaintenanceViewStrategy.generate(
+      { type: "maintenance", hidden: ["sensor.car_target_charge"] },
+      createBatteryHass()
+    );
+
+    const section = view.sections?.[0] as LovelaceSectionConfig;
+
+    expect(section.cards?.slice(1)).toEqual([
+      {
+        type: "tile",
+        entity: "sensor.remote_battery",
+        name: { type: "entity" },
+      },
+    ]);
+  });
+
+  it("adds visibility metadata to the tiles only in edit mode", async () => {
+    const hass = createBatteryHass();
+    const tiles = async (editMode: boolean) =>
+      (
+        (
+          await MaintenanceViewStrategy.generate(
+            { type: "maintenance" },
+            hass,
+            {
+              editMode,
+            }
+          )
+        ).sections?.[0] as LovelaceSectionConfig
+      ).cards?.slice(1);
+
+    expect((await tiles(false))?.map((card) => card.metadata)).toEqual([
+      undefined,
+      undefined,
+    ]);
+    expect((await tiles(true))?.map((card) => card.metadata)).toEqual([
+      { id: "sensor.car_target_charge", hideable: true },
+      { id: "sensor.remote_battery", hideable: true },
+    ]);
+  });
 });

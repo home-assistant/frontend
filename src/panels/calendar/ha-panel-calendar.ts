@@ -233,7 +233,6 @@ class PanelCalendar extends SubscribeMixin(LitElement) {
           .calendars=${this._calendars}
           .narrow=${this.narrow}
           .initialView=${this.narrow ? "listWeek" : "dayGridMonth"}
-          .hass=${this.hass}
           .error=${this._computeError(this._events.errorCalendars)}
           @view-changed=${this._handleViewChanged}
         ></ha-full-calendar>
@@ -252,7 +251,12 @@ class PanelCalendar extends SubscribeMixin(LitElement) {
       return;
     }
 
-    this._events.subscribe(this.hass, calendars, this._start, this._end);
+    this._events.subscribe(
+      this.hass.connection,
+      calendars,
+      this._start,
+      this._end
+    );
   }
 
   private _requestSelected(ev: Event) {
