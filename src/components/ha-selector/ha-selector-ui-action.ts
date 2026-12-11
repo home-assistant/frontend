@@ -5,12 +5,9 @@ import type { ActionConfig } from "../../data/lovelace/config/action";
 import type { UiActionSelector } from "../../data/selector";
 import "../../panels/lovelace/components/hui-action-editor";
 import type { ActionRelatedContext } from "../../panels/lovelace/components/hui-action-editor";
-import type { HomeAssistant } from "../../types";
 
 @customElement("ha-selector-ui_action")
 export class HaSelectorUiAction extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public selector!: UiActionSelector;
 
   @property({ attribute: false }) public value?: ActionConfig;
@@ -28,7 +25,6 @@ export class HaSelectorUiAction extends LitElement {
       <hui-action-editor
         .label=${this.label}
         .required=${this.required}
-        .hass=${this.hass}
         .config=${this.value}
         .context=${this.context}
         .actions=${this.selector.ui_action?.actions}
