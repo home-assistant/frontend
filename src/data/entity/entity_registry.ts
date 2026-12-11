@@ -402,9 +402,11 @@ export const subscribeMapEntityRegistry = (
         500,
         true
       );
-      // A rename keeps the domain, so the entity ID tells if the list changed
+      // A rename keeps the domain, so the entity ID tells if the list changed.
+      // The demo's mock events carry no data, so refetch on those too.
       return conn2.subscribeEvents<EntityRegistryUpdatedEvent>((ev) => {
-        if (MAP_DOMAINS.includes(computeDomain(ev.data.entity_id))) {
+        const entityId = ev.data?.entity_id;
+        if (!entityId || MAP_DOMAINS.includes(computeDomain(entityId))) {
           refetch();
         }
       }, "entity_registry_updated");
