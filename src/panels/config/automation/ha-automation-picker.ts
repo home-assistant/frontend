@@ -80,7 +80,6 @@ import {
   duplicateAutomation,
   fetchAutomationFileConfig,
   getAutomationStateConfig,
-  showAutomationEditor,
   triggerAutomationActions,
 } from "../../../data/automation";
 import type { CategoryRegistryEntry } from "../../../data/category_registry";
@@ -96,8 +95,11 @@ import type {
 } from "../../../data/data_table_filters";
 import {
   deserializeFilters,
+  countActiveFilters,
   isFilterUsed,
   isRelatedItemsFilterUsed,
+  listFilterValue,
+  matchesListFilter,
   serializeFilters,
 } from "../../../data/data_table_filters";
 import { UNAVAILABLE } from "../../../data/entity/entity";
@@ -114,6 +116,7 @@ import {
   showConfirmationDialog,
 } from "../../../dialogs/generic/show-dialog-box";
 import "../../../layouts/hass-tabs-subpage-data-table";
+import type { HaTabsSubpageDataTable } from "../../../layouts/hass-tabs-subpage-data-table";
 import { SubscribeMixin } from "../../../mixins/subscribe-mixin";
 import { haStyle } from "../../../resources/styles";
 import type { HomeAssistant, Route, ServiceCallResponse } from "../../../types";
@@ -262,6 +265,9 @@ class HaAutomationPicker extends SubscribeMixin(LitElement) {
   private _activeHiddenColumns?: string[];
 
   @query("#overflow-menu") private _overflowMenu!: HaDropdown;
+
+  @query("hass-tabs-subpage-data-table", true)
+  private _dataTable!: HaTabsSubpageDataTable;
 
   private _sizeController = new ResizeController(this, {
     callback: (entries) => entries[0]?.contentRect.width,
@@ -525,16 +531,9 @@ class HaAutomationPicker extends SubscribeMixin(LitElement) {
         .selected=${this._selected.length}
         @selection-changed=${this._handleSelectionChanged}
         has-filters
-        .filters=${
-          Object.values(this._filters).filter((filter) =>
-            Array.isArray(filter.value)
-              ? filter.value.length
-              : filter.value &&
-                Object.values(filter.value).some((val) =>
-                  Array.isArray(val) ? val.length : val
-                )
-          ).length
-        }
+        .filters=${countActiveFilters(
+          Object.values(this._filters).map((filter) => filter.value)
+        )}
         .columns=${this._columns(this.narrow, this.hass.localize, automations)}
         .initialGroupColumn=${this._tableSettings.grouping}
         .renderGroupActions=${this._groupActions(
@@ -762,6 +761,13 @@ class HaAutomationPicker extends SubscribeMixin(LitElement) {
               "ui.panel.config.automation.picker.bulk_actions.disable"
             )}
           </ha-dropdown-item>
+          <wa-divider></wa-divider>
+          <ha-dropdown-item value="delete_selected" variant="danger">
+            <ha-svg-icon slot="icon" .path=${mdiDelete}></ha-svg-icon>
+            ${this.hass.localize(
+              "ui.panel.config.automation.picker.bulk_actions.delete_selected.button"
+            )}
+          </ha-dropdown-item>
         </ha-dropdown>
         ${
           !this.automations.length
@@ -936,7 +942,7 @@ class HaAutomationPicker extends SubscribeMixin(LitElement) {
   private _labelClicked = (ev: CustomEvent) => {
     const label = ev.detail.label;
     this._setFilter("ha-filter-labels", {
-      value: [label.label_id],
+      value: { ids: [label.label_id] },
       items: undefined,
     });
   };
@@ -944,16 +950,14 @@ class HaAutomationPicker extends SubscribeMixin(LitElement) {
   private _groupActions = memoizeOne(categoryGroupActions);
 
   private _categoryDeleted = (categoryId: string) => {
-    const value = this._filters["ha-filter-categories"]?.value;
+    const value = listFilterValue(this._filters["ha-filter-categories"]?.value);
 
-    if (!Array.isArray(value) || !value.includes(categoryId)) {
+    if (!value?.ids?.includes(categoryId)) {
       return;
     }
 
-    const remaining = value.filter((id) => id !== categoryId);
-
     this._setFilter("ha-filter-categories", {
-      value: remaining.length ? remaining : undefined,
+      value: { ...value, ids: value.ids.filter((id) => id !== categoryId) },
       items: undefined,
     });
   };
@@ -1002,27 +1006,24 @@ class HaAutomationPicker extends SubscribeMixin(LitElement) {
         // the filters below only expose the selected options (as filter.value);
         // applying the filter must be done here
       } else if (isFilterUsed(key, filter, "ha-filter-categories")) {
-        filteredEntityIds = filteredEntityIds.filter((entityId) => {
-          const category = this._entityReg.find(
-            (reg) => reg.entity_id === entityId
-          )?.categories.automation;
-
-          return (
-            category !== undefined &&
-            Array.isArray(filter.value) &&
-            filter.value.includes(category)
-          );
-        });
+        filteredEntityIds = filteredEntityIds.filter((entityId) =>
+          matchesListFilter(filter.value, [
+            this._entityReg.find((reg) => reg.entity_id === entityId)
+              ?.categories.automation,
+          ])
+        );
       } else if (isFilterUsed(key, filter, "ha-filter-labels")) {
         filteredEntityIds = filteredEntityIds.filter((entityId) =>
-          this._entityReg
-            .find((reg) => reg.entity_id === entityId)
-            ?.labels.some((lbl) => (filter.value as string[]).includes(lbl))
+          matchesListFilter(
+            filter.value,
+            this._entityReg.find((reg) => reg.entity_id === entityId)?.labels
+          )
         );
       } else if (isFilterUsed(key, filter, "ha-filter-voice-assistants")) {
         filteredEntityIds = filteredEntityIds.filter((entityId) =>
-          getEntityVoiceAssistantsIds(this._entityReg || [], entityId).some(
-            (va) => (filter.value as string[]).includes(va)
+          matchesListFilter(
+            filter.value,
+            getEntityVoiceAssistantsIds(this._entityReg || [], entityId)
           )
         );
       }
@@ -1175,6 +1176,50 @@ class HaAutomationPicker extends SubscribeMixin(LitElement) {
     }
   }
 
+  private _deleteSelected = () => {
+    // Only rows with an entity registry entry are selectable, so every selected
+    // automation has an ID. The backend still refuses the ones that aren't
+    // stored in automations.yaml, those end up in the failure alert.
+    const automations = this.automations.filter((automation) =>
+      this._selected.includes(automation.entity_id)
+    );
+    let failedCount = 0;
+
+    showConfirmationDialog(this, {
+      title: this.hass.localize(
+        "ui.panel.config.automation.picker.bulk_actions.delete_selected.confirm_title"
+      ),
+      text: this.hass.localize(
+        "ui.panel.config.automation.picker.bulk_actions.delete_selected.confirm_text",
+        { count: automations.length }
+      ),
+      confirmText: this.hass.localize("ui.common.delete"),
+      dismissText: this.hass.localize("ui.common.cancel"),
+      destructive: true,
+      action: async () => {
+        const results = await Promise.allSettled(
+          automations.map((automation) =>
+            deleteAutomation(this.hass, automation.attributes.id!)
+          )
+        );
+        failedCount = rejectedItems(results).length;
+        this._dataTable.clearSelection();
+      },
+    }).then((confirmed) => {
+      if (confirmed && failedCount) {
+        showAlertDialog(this, {
+          title: this.hass.localize(
+            "ui.panel.config.automation.picker.bulk_actions.delete_selected.failed_title"
+          ),
+          text: this.hass.localize(
+            "ui.panel.config.automation.picker.bulk_actions.delete_selected.failed",
+            { count: failedCount }
+          ),
+        });
+      }
+    });
+  };
+
   private _duplicate = async (automation: AutomationItem) => {
     try {
       const config = await fetchAutomationFileConfig(
@@ -1188,7 +1233,7 @@ class HaAutomationPicker extends SubscribeMixin(LitElement) {
           this.hass,
           automation.entity_id
         );
-        showAutomationEditor({ ...response.config, id: undefined });
+        duplicateAutomation(response.config);
         return;
       }
       await showAlertDialog(this, {
@@ -1544,6 +1589,10 @@ ${rejected
     }
     if (value === "disable") {
       this._handleBulkDisable();
+      return;
+    }
+    if (value === "delete_selected") {
+      this._deleteSelected();
       return;
     }
 

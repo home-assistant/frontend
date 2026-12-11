@@ -8,9 +8,13 @@ import {
   mdiMap,
   mdiPlayBoxMultiple,
 } from "@mdi/js";
-import type { LocalizeKeys } from "../common/translations/localize";
+import type {
+  LocalizeFunc,
+  LocalizeKeys,
+} from "../common/translations/localize";
 import type { PageNavigation } from "../layouts/hass-tabs-subpage";
-import type { HomeAssistant, PanelInfo } from "../types";
+import type { HomeAssistant, PanelInfo, Panels } from "../types";
+import { MARKETPLACE_NAME } from "../common/translations/name-placeholders";
 
 export const APP_PANEL = "app";
 export const HOME_PANEL = "home";
@@ -33,21 +37,29 @@ export const getLegacyDefaultPanelUrlPath = (): string | null => {
   return defaultPanel ? JSON.parse(defaultPanel) : null;
 };
 
-export const getDefaultPanelUrlPath = (hass: HomeAssistant): string => {
+export const getDefaultPanelUrlPath = (
+  userData: HomeAssistant["userData"],
+  systemData: HomeAssistant["systemData"],
+  panels: Panels
+): string => {
   const defaultPanel =
-    hass.userData?.default_panel ||
-    hass.systemData?.default_panel ||
+    userData?.default_panel ||
+    systemData?.default_panel ||
     getLegacyDefaultPanelUrlPath() ||
     DEFAULT_PANEL;
   // If default panel is lovelace and no old overview exists, fall back to home
-  if (defaultPanel === LOVELACE_PANEL && !hasLegacyOverviewPanel(hass)) {
+  if (defaultPanel === LOVELACE_PANEL && !panels.lovelace?.config) {
     return DEFAULT_PANEL;
   }
   return defaultPanel;
 };
 
 export const getDefaultPanel = (hass: HomeAssistant): PanelInfo => {
-  const panel = getDefaultPanelUrlPath(hass);
+  const panel = getDefaultPanelUrlPath(
+    hass.userData,
+    hass.systemData,
+    hass.panels
+  );
 
   return (
     (panel ? hass.panels[panel] : undefined) ??
@@ -65,23 +77,28 @@ export const getPanelNameTranslationKey = (panel: PanelInfo) => {
 };
 
 export const getPanelTitle = (
-  hass: Pick<HomeAssistant, "localize">,
+  localize: LocalizeFunc,
   panel: PanelInfo
 ): string | undefined => {
+  if (panel.url_path === "marketplace") {
+    return MARKETPLACE_NAME;
+  }
+
   const translationKey = getPanelNameTranslationKey(panel);
 
-  return hass.localize(translationKey) || panel.title || undefined;
+  return localize(translationKey) || panel.title || undefined;
 };
 
 export const getPanelTitleFromUrlPath = (
-  hass: Pick<HomeAssistant, "localize" | "panels">,
+  localize: LocalizeFunc,
+  panels: Panels,
   urlPath: string
 ): string | undefined => {
-  if (!hass.panels) {
+  if (!panels) {
     return undefined;
   }
 
-  const panel = Object.values(hass.panels).find(
+  const panel = Object.values(panels).find(
     (p: PanelInfo): boolean => p.url_path === urlPath
   );
 
@@ -89,7 +106,7 @@ export const getPanelTitleFromUrlPath = (
     return undefined;
   }
 
-  return getPanelTitle(hass, panel);
+  return getPanelTitle(localize, panel);
 };
 
 /**
@@ -190,6 +207,21 @@ export const getPanelIconPath = (panel: PanelInfo): string | undefined => {
 };
 
 export const FIXED_PANELS = [PROFILE_PANEL, "config", NOT_FOUND_PANEL];
+
+// A panel's url_path can span several segments (e.g. "config/logs"), so the
+// most specific url_path matching the path wins over its first segment.
+export const getSelectedPanelUrlPath = (
+  urlPaths: string[],
+  path: string
+): string =>
+  urlPaths.reduce(
+    (selected, urlPath) =>
+      urlPath.length > selected.length &&
+      (path === `/${urlPath}` || path.startsWith(`/${urlPath}/`))
+        ? urlPath
+        : selected,
+    path.split("/")[1] ?? ""
+  );
 
 export interface PanelMutableParams {
   title?: string | null;

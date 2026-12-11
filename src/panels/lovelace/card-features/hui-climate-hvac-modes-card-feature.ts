@@ -1,5 +1,5 @@
 import { mdiThermostat } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { TemplateResult } from "lit";
 import { html } from "lit";
 import { customElement } from "lit/decorators";
@@ -26,7 +26,9 @@ interface HvacModeOption extends HuiModeSelectOption {
   iconPath: string;
 }
 
-const supportsClimateHvacModesCardFeatureFromState = (stateObj: HassEntity) => {
+const supportsClimateHvacModesCardFeatureFromState = (
+  stateObj: HassEntityState
+) => {
   const domain = computeDomain(stateObj.entity_id);
   return domain === "climate";
 };

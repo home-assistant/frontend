@@ -38,6 +38,7 @@ export class HaCardConditionNot extends LitElement {
         nested
         .hass=${this.hass}
         .conditions=${this.condition.conditions}
+        .disabled=${this.disabled}
         @value-changed=${this._valueChanged}
       >
       </ha-card-conditions-editor>

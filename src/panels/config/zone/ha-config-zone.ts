@@ -1,5 +1,8 @@
 import { mdiPencil, mdiPencilOff, mdiPlus } from "@mdi/js";
-import type { HassEntity, UnsubscribeFunc } from "home-assistant-js-websocket";
+import type {
+  HassEntityState,
+  UnsubscribeFunc,
+} from "home-assistant-js-websocket";
 import type { PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
@@ -82,7 +85,7 @@ export class HaConfigZone extends SubscribeMixin(LitElement) {
 
   @state() private _storageItems?: Zone[];
 
-  @state() private _stateItems?: HassEntity[];
+  @state() private _stateItems?: HassEntityState[];
 
   // Values dragged on the map, shown until the saved data reflects them, so
   // a re-render while the save is in flight does not move the marker back.
@@ -108,10 +111,10 @@ export class HaConfigZone extends SubscribeMixin(LitElement) {
   private _sortedItems = memoizeOne(
     (
       storageItems: Zone[],
-      stateItems: HassEntity[],
+      stateItems: HassEntityState[],
       formatEntityName: HomeAssistant["formatEntityName"],
       language: string
-    ): ({ entry: Zone } | { stateObject: HassEntity })[] => {
+    ): ({ entry: Zone } | { stateObject: HassEntityState })[] => {
       const items = [
         ...storageItems.map((entry) => ({
           entry,
@@ -170,7 +173,7 @@ export class HaConfigZone extends SubscribeMixin(LitElement) {
     `;
   }
 
-  private _renderStateItem(stateObject: HassEntity) {
+  private _renderStateItem(stateObject: HassEntityState) {
     const hass = this.hass;
     const name = hass.formatEntityName(stateObject) || stateObject.entity_id;
     return html`
@@ -250,7 +253,7 @@ export class HaConfigZone extends SubscribeMixin(LitElement) {
   private _getZones = memoizeOne(
     (
       storageItems: Zone[],
-      stateItems: HassEntity[],
+      stateItems: HassEntityState[],
       formatEntityName: HomeAssistant["formatEntityName"],
       zoneEntityIds: Record<string, string>,
       pendingEdits: Record<string, PendingEdit>,

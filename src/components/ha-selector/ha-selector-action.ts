@@ -9,12 +9,9 @@ import { migrateAutomationAction } from "../../data/script";
 import type { ActionSelector } from "../../data/selector";
 import "../../panels/config/automation/action/ha-automation-action";
 import type HaAutomationAction from "../../panels/config/automation/action/ha-automation-action";
-import type { HomeAssistant } from "../../types";
 
 @customElement("ha-selector-action")
 export class HaActionSelector extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean }) public narrow = false;
 
   @property({ attribute: false }) public selector!: ActionSelector;
@@ -56,7 +53,6 @@ export class HaActionSelector extends LitElement {
         .pathKey=${this.name}
         .disabled=${this.disabled}
         .actions=${this._actions(this.value)}
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .optionsInSidebar=${!!this.selector.action?.optionsInSidebar}
       ></ha-automation-action>

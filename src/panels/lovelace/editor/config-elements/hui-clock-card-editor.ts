@@ -17,13 +17,11 @@ import { consumeLocalize } from "../../../../common/decorators/consume-context-e
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
-import type {
-  HaFormSchema,
-  SchemaUnion,
-} from "../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import type { ValueChangedEvent } from "../../../../types";
 import type { ClockCardConfig } from "../../cards/types";
 import type { LovelaceCardEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
 import { TimeFormat } from "../../../../data/translation";
 import { getTimezoneOptions } from "../../../../components/ha-timezone-picker";
@@ -63,9 +61,99 @@ const cardConfigStruct = assign(
   })
 );
 
-type ClockCardFormData = Omit<ClockCardConfig, "time_format"> & {
-  time_format?: ClockCardConfig["time_format"] | "auto";
-};
+const SCHEMA = [
+  { name: "title", selector: { text: {} } },
+  {
+    name: "clock_style",
+    selector: {
+      select: {
+        mode: "box",
+        translation_key: "clock_style",
+        options: ["digital", "analog"],
+      },
+    },
+  },
+  {
+    name: "clock_size",
+    selector: {
+      select: {
+        mode: "dropdown",
+        translation_key: "clock_size",
+        options: ["small", "medium", "large"],
+      },
+    },
+  },
+  { name: "show_seconds", selector: { boolean: {} } },
+  { name: "no_background", selector: { boolean: {} } },
+  {
+    name: "date_format",
+    required: false,
+    selector: {
+      ui_clock_date_format: {},
+    },
+  },
+  {
+    name: "time_format",
+    visible: {
+      field: "clock_style",
+      value: "digital",
+    },
+    selector: {
+      ui_clock_time_format: {},
+    },
+  },
+  {
+    name: "border",
+    visible: { field: "clock_style", value: "analog" },
+    default: false,
+    selector: {
+      boolean: {},
+    },
+  },
+  {
+    name: "ticks",
+    visible: { field: "clock_style", value: "analog" },
+    default: "hour",
+    selector: {
+      select: {
+        mode: "dropdown",
+        translation_key: "ticks",
+        options: ["none", "quarter", "hour", "minute"],
+      },
+    },
+  },
+  {
+    name: "seconds_motion",
+    visible: [
+      { field: "clock_style", value: "analog" },
+      { field: "show_seconds", value: true },
+    ],
+    default: "continuous",
+    selector: {
+      select: {
+        mode: "dropdown",
+        translation_key: "seconds_motion",
+        options: ["continuous", "tick"],
+      },
+    },
+  },
+  {
+    name: "face_style",
+    visible: [
+      { field: "clock_style", value: "analog" },
+      { field: "ticks", operator: "not_eq", value: "none" },
+    ],
+    default: "markers",
+    selector: {
+      select: {
+        mode: "dropdown",
+        translation_key: "face_style",
+        options: ["markers", "numbers_upright", "roman"],
+      },
+    },
+  },
+  { name: "time_zone", selector: { timezone: {} } },
+] as const satisfies readonly HaFormSchema[];
 
 @customElement("hui-clock-card-editor")
 export class HuiClockCardEditor
@@ -77,168 +165,17 @@ export class HuiClockCardEditor
 
   @state() private _config?: ClockCardConfig;
 
-  private _schema = memoizeOne(
-    (localize: LocalizeFunc) =>
-      [
-        { name: "title", selector: { text: {} } },
-        {
-          name: "clock_style",
-          selector: {
-            select: {
-              mode: "box",
-              options: ["digital", "analog"].map((value) => ({
-                value,
-                label: localize(
-                  `ui.panel.lovelace.editor.card.clock.clock_styles.${value}`
-                ),
-              })),
-            },
-          },
-        },
-        {
-          name: "clock_size",
-          selector: {
-            select: {
-              mode: "dropdown",
-              options: ["small", "medium", "large"].map((value) => ({
-                value,
-                label: localize(
-                  `ui.panel.lovelace.editor.card.clock.clock_sizes.${value}`
-                ),
-              })),
-            },
-          },
-        },
-        { name: "show_seconds", selector: { boolean: {} } },
-        { name: "no_background", selector: { boolean: {} } },
-        {
-          name: "date_format",
-          required: false,
-          selector: {
-            ui_clock_date_format: {},
-          },
-        },
-        {
-          name: "time_format",
-          visible: {
-            field: "clock_style",
-            value: "digital",
-          },
-          selector: {
-            select: {
-              mode: "dropdown",
-              options: ["auto", ...Object.values(TimeFormat)].map((value) => ({
-                value,
-                label: localize(
-                  `ui.panel.lovelace.editor.card.clock.time_formats.${value}`
-                ),
-              })),
-            },
-          },
-        },
-        {
-          name: "border",
-          visible: { field: "clock_style", value: "analog" },
-          description: {
-            suffix: localize(
-              `ui.panel.lovelace.editor.card.clock.border.description`
-            ),
-          },
-          default: false,
-          selector: {
-            boolean: {},
-          },
-        },
-        {
-          name: "ticks",
-          visible: { field: "clock_style", value: "analog" },
-          description: {
-            suffix: localize(
-              `ui.panel.lovelace.editor.card.clock.ticks.description`
-            ),
-          },
-          default: "hour",
-          selector: {
-            select: {
-              mode: "dropdown",
-              options: ["none", "quarter", "hour", "minute"].map((value) => ({
-                value,
-                label: localize(
-                  `ui.panel.lovelace.editor.card.clock.ticks.${value}.label`
-                ),
-                description: localize(
-                  `ui.panel.lovelace.editor.card.clock.ticks.${value}.description`
-                ),
-              })),
-            },
-          },
-        },
-        {
-          name: "seconds_motion",
-          visible: [
-            { field: "clock_style", value: "analog" },
-            { field: "show_seconds", value: true },
-          ],
-          description: {
-            suffix: localize(
-              `ui.panel.lovelace.editor.card.clock.seconds_motion.description`
-            ),
-          },
-          default: "continuous",
-          selector: {
-            select: {
-              mode: "dropdown",
-              options: ["continuous", "tick"].map((value) => ({
-                value,
-                label: localize(
-                  `ui.panel.lovelace.editor.card.clock.seconds_motion.${value}.label`
-                ),
-                description: localize(
-                  `ui.panel.lovelace.editor.card.clock.seconds_motion.${value}.description`
-                ),
-              })),
-            },
-          },
-        },
-        {
-          name: "face_style",
-          visible: [
-            { field: "clock_style", value: "analog" },
-            { field: "ticks", operator: "not_eq", value: "none" },
-          ],
-          description: {
-            suffix: localize(
-              `ui.panel.lovelace.editor.card.clock.face_style.description`
-            ),
-          },
-          default: "markers",
-          selector: {
-            select: {
-              mode: "dropdown",
-              options: ["markers", "numbers_upright", "roman"].map((value) => ({
-                value,
-                label: localize(
-                  `ui.panel.lovelace.editor.card.clock.face_style.${value}.label`
-                ),
-                description: localize(
-                  `ui.panel.lovelace.editor.card.clock.face_style.${value}.description`
-                ),
-              })),
-            },
-          },
-        },
-        { name: "time_zone", selector: { timezone: {} } },
-      ] as const satisfies readonly HaFormSchema[]
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(localize, "ui.panel.lovelace.editor.card.clock")
   );
 
-  private _data = memoizeOne((config: ClockCardConfig): ClockCardFormData => {
+  private _data = memoizeOne((config: ClockCardConfig): ClockCardConfig => {
     const dateConfig = getClockCardDateConfig(config);
 
-    const data: ClockCardFormData = {
+    const data: ClockCardConfig = {
       ...config,
       clock_style: config.clock_style ?? "digital",
       clock_size: config.clock_size ?? "small",
-      time_format: config.time_format ?? "auto",
       show_seconds: config.show_seconds ?? false,
       no_background: config.no_background ?? false,
       // Analog clock options
@@ -264,25 +201,28 @@ export class HuiClockCardEditor
       return nothing;
     }
 
+    const translations = this._translations(this._localize);
+
     return html`
       <ha-form
         .data=${this._data(this._config)}
-        .schema=${this._schema(this._localize)}
-        .computeLabel=${this._computeLabelCallback}
-        .computeHelper=${this._computeHelperCallback}
+        .schema=${SCHEMA}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
   }
 
-  private _valueChanged(ev: ValueChangedEvent<ClockCardFormData>): void {
+  private _valueChanged(ev: ValueChangedEvent<ClockCardConfig>): void {
     const config = ev.detail.value;
 
     if (!config.date_format || config.date_format.length === 0) {
       delete config.date_format;
     }
 
-    if (config.time_format === "auto") {
+    if (!config.time_format) {
       delete config.time_format;
     }
 
@@ -310,84 +250,6 @@ export class HuiClockCardEditor
 
     fireEvent(this, "config-changed", { config });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    switch (schema.name) {
-      case "title":
-        return this._localize("ui.panel.lovelace.editor.card.generic.title");
-      case "clock_style":
-        return this._localize(
-          `ui.panel.lovelace.editor.card.clock.clock_style`
-        );
-      case "clock_size":
-        return this._localize(`ui.panel.lovelace.editor.card.clock.clock_size`);
-      case "time_format":
-        return this._localize(
-          `ui.panel.lovelace.editor.card.clock.time_format`
-        );
-      case "time_zone":
-        return this._localize(`ui.panel.lovelace.editor.card.clock.time_zone`);
-      case "show_seconds":
-        return this._localize(
-          `ui.panel.lovelace.editor.card.clock.show_seconds`
-        );
-      case "no_background":
-        return this._localize(
-          `ui.panel.lovelace.editor.card.clock.no_background`
-        );
-      case "date_format":
-        return this._localize(`ui.panel.lovelace.editor.card.clock.date.label`);
-      case "border":
-        return this._localize(
-          `ui.panel.lovelace.editor.card.clock.border.label`
-        );
-      case "ticks":
-        return this._localize(
-          `ui.panel.lovelace.editor.card.clock.ticks.label`
-        );
-      case "seconds_motion":
-        return this._localize(
-          `ui.panel.lovelace.editor.card.clock.seconds_motion.label`
-        );
-      case "face_style":
-        return this._localize(
-          `ui.panel.lovelace.editor.card.clock.face_style.label`
-        );
-      default:
-        return undefined;
-    }
-  };
-
-  private _computeHelperCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    switch (schema.name) {
-      case "date_format":
-        return this._localize(
-          `ui.panel.lovelace.editor.card.clock.date.description`
-        );
-      case "border":
-        return this._localize(
-          `ui.panel.lovelace.editor.card.clock.border.description`
-        );
-      case "ticks":
-        return this._localize(
-          `ui.panel.lovelace.editor.card.clock.ticks.description`
-        );
-      case "seconds_motion":
-        return this._localize(
-          `ui.panel.lovelace.editor.card.clock.seconds_motion.description`
-        );
-      case "face_style":
-        return this._localize(
-          `ui.panel.lovelace.editor.card.clock.face_style.description`
-        );
-      default:
-        return undefined;
-    }
-  };
 }
 
 declare global {

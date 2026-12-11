@@ -1,4 +1,4 @@
-import type { HassConfig, HassEntities } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
@@ -126,9 +126,9 @@ class HuiEnergySankeyCard
   })
   private _darkMode!: boolean;
 
-  // Not @state: labels and area grouping refresh with _data, not per state.
+  // Not @state: labels refresh with _data, not per state.
   @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntities;
+  private _states!: HassEntityStates;
 
   constructor() {
     super();
@@ -379,6 +379,7 @@ class HuiEnergySankeyCard
       minThreshold: minEnergyThreshold,
       maxDevices: this._config.max_devices ?? DEFAULT_MAX_SANKEY_DEVICES,
       untrackedFloor: 0,
+      showUntracked: this._config.show_untracked !== false,
       ceilOtherValue: false,
       initialUntracked: homeNode.value,
       getId: (device) => device.stat_consumption,
@@ -390,7 +391,6 @@ class HuiEnergySankeyCard
 
     const { group_by_area, group_by_floor } = this._config;
     const layout = buildSankeyLayout({
-      states: this._states,
       registries: this._registries,
       computedStyle,
       localize: this._i18n.localize,
@@ -401,6 +401,7 @@ class HuiEnergySankeyCard
       groupByArea: !!group_by_area,
       untrackedConsumption,
       untrackedFloor: 0,
+      showUntracked: this._config.show_untracked !== false,
     });
     nodes.push(...layout.nodes);
     links.push(...layout.links);

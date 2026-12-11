@@ -14,10 +14,11 @@ import { repeat } from "lit/directives/repeat";
 import memoizeOne from "memoize-one";
 import { consume } from "../common/decorators/consume";
 import {
+  FILTER_SEARCH_MIN_OPTIONS,
   FilterPanelController,
   filterPanelStyles,
 } from "../common/controllers/filter-panel-controller";
-import { consumeLocalize } from "../common/decorators/consume-context-entry";
+import { computeDomain } from "../common/entity/compute_domain";
 import { computeRTL } from "../common/util/compute_rtl";
 import { fireEvent } from "../common/dom/fire_event";
 import { stringCompare } from "../common/string/compare";
@@ -56,10 +57,6 @@ interface TypeRow {
 
 @customElement("ha-filter-entity-types")
 export class HaFilterEntityTypes extends LitElement {
-  @state()
-  @consumeLocalize()
-  private _localize!: LocalizeFunc;
-
   @consume({ context: statesContext, subscribe: true })
   @state()
   private _states!: ContextType<typeof statesContext>;
@@ -96,13 +93,13 @@ export class HaFilterEntityTypes extends LitElement {
         @expanded-changed=${this._expandedChanged}
       >
         <div slot="header" class="header">
-          ${this._localize("ui.components.filter-entity-types.caption")}
+          ${this._i18n.localize("ui.components.filter-entity-types.caption")}
           ${
             count
               ? html`<div class="badge">${count}</div>
                   <ha-icon-button
                     .path=${mdiFilterVariantRemove}
-                    .label=${this._localize(
+                    .label=${this._i18n.localize(
                       "ui.components.subpage-data-table.clear_filter"
                     )}
                     @click=${this._clearFilter}
@@ -115,10 +112,15 @@ export class HaFilterEntityTypes extends LitElement {
     `;
   }
 
+  private _domainCount = memoizeOne(
+    (states: ContextType<typeof statesContext>) =>
+      new Set(Object.keys(states).map(computeDomain)).size
+  );
+
   private _renderContent() {
     const rows = this._rows(
       this._states,
-      this._localize,
+      this._i18n.localize,
       this._i18n.locale.language,
       this._filter,
       this._expandedDomains
@@ -129,16 +131,20 @@ export class HaFilterEntityTypes extends LitElement {
     );
 
     return html`<div class="content" ${ref(this._content)}>
-      <ha-input-search
-        appearance="outlined"
-        .value=${this._filter}
-        @input=${this._handleSearchChange}
-      >
-      </ha-input-search>
+      ${
+        this._filter ||
+        this._domainCount(this._states) > FILTER_SEARCH_MIN_OPTIONS
+          ? html`<ha-input-search
+              appearance="outlined"
+              .value=${this._filter}
+              @input=${this._handleSearchChange}
+            ></ha-input-search>`
+          : nothing
+      }
       <ha-list-selectable
         multi
         controlled
-        aria-label=${this._localize("ui.components.filter-entity-types.caption")}
+        aria-label=${this._i18n.localize("ui.components.filter-entity-types.caption")}
         @ha-list-item-selected=${this._handleItemToggled}
         @ha-list-item-deselected=${this._handleItemToggled}
       >
@@ -191,7 +197,7 @@ export class HaFilterEntityTypes extends LitElement {
                 slot="end"
                 data-domain=${row.domain}
                 .path=${row.expanded ? mdiChevronUp : mdiChevronDown}
-                .label=${this._localize(
+                .label=${this._i18n.localize(
                   row.expanded
                     ? "ui.components.filter-entity-types.collapse"
                     : "ui.components.filter-entity-types.expand"

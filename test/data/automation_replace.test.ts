@@ -3,7 +3,7 @@ import type { HassServices } from "home-assistant-js-websocket";
 import { portAction, portTrigger } from "../../src/data/automation_replace";
 import type { TriggerDescriptions } from "../../src/data/trigger";
 import type { HomeAssistant } from "../../src/types";
-import { createMockEntityState, createMockHass } from "../fixtures/hass";
+import { createMockEntityState } from "../fixtures/hass";
 
 // Frozen inputs make any mutation of the old or new item throw.
 const deepFreeze = <T>(value: T): T => {
@@ -77,23 +77,18 @@ const services = {
   },
 } as unknown as HassServices;
 
-const hass = {
-  ...createMockHass(
-    {
-      "light.kitchen": createMockEntityState("light.kitchen", "on"),
-      "light.garage": createMockEntityState("light.garage", "on"),
-      "switch.kettle": createMockEntityState("switch.kettle", "off"),
-    },
-    {
-      entities: {
-        "light.kitchen": { entity_id: "light.kitchen", area_id: "kitchen" },
-        "light.garage": { entity_id: "light.garage", area_id: "garage" },
-        "switch.kettle": { entity_id: "switch.kettle", area_id: "kitchen" },
-      } as unknown as HomeAssistant["entities"],
-    }
-  ),
-  services,
-} as HomeAssistant;
+const states = {
+  "light.kitchen": createMockEntityState("light.kitchen", "on"),
+  "light.garage": createMockEntityState("light.garage", "on"),
+  "switch.kettle": createMockEntityState("switch.kettle", "off"),
+};
+const entities = {
+  "light.kitchen": { entity_id: "light.kitchen", area_id: "kitchen" },
+  "light.garage": { entity_id: "light.garage", area_id: "garage" },
+  "switch.kettle": { entity_id: "switch.kettle", area_id: "kitchen" },
+} as unknown as HomeAssistant["entities"];
+const devices: HomeAssistant["devices"] = {};
+const areas: HomeAssistant["areas"] = {};
 
 describe("portAction", () => {
   it("keeps the target and fitting data when swapping between services", () => {
@@ -109,7 +104,11 @@ describe("portAction", () => {
         data: { transition: 5, brightness_pct: 50 },
       }),
       deepFreeze({ action: "light.turn_off", metadata: {} }),
-      hass
+      states,
+      entities,
+      devices,
+      areas,
+      services
     );
 
     expect(result).toEqual({
@@ -135,7 +134,11 @@ describe("portAction", () => {
         },
       },
       { action: "light.toggle", metadata: {} },
-      hass
+      states,
+      entities,
+      devices,
+      areas,
+      services
     );
 
     expect(result).toMatchObject({
@@ -153,7 +156,11 @@ describe("portAction", () => {
         data: { floor_id: "ground_floor", label_id: "evening" },
       },
       { action: "light.turn_off", metadata: {} },
-      hass
+      states,
+      entities,
+      devices,
+      areas,
+      services
     );
 
     expect(result).toMatchObject({
@@ -171,7 +178,11 @@ describe("portAction", () => {
         },
       },
       { action: "light.turn_off", metadata: {} },
-      hass
+      states,
+      entities,
+      devices,
+      areas,
+      services
     );
 
     expect(result).toMatchObject({
@@ -193,7 +204,11 @@ describe("portAction", () => {
         data: { transition: 5 },
       },
       { action: "switch.turn_on", metadata: {} },
-      hass
+      states,
+      entities,
+      devices,
+      areas,
+      services
     );
 
     expect(result).toEqual({
@@ -208,10 +223,26 @@ describe("portAction", () => {
     const old = { action: "script.first", response_variable: "result" };
 
     expect(
-      portAction(old, { action: "script.second", metadata: {} }, hass)
+      portAction(
+        old,
+        { action: "script.second", metadata: {} },
+        states,
+        entities,
+        devices,
+        areas,
+        services
+      )
     ).toMatchObject({ response_variable: "result" });
     expect(
-      portAction(old, { action: "light.turn_off", metadata: {} }, hass)
+      portAction(
+        old,
+        { action: "light.turn_off", metadata: {} },
+        states,
+        entities,
+        devices,
+        areas,
+        services
+      )
     ).not.toHaveProperty("response_variable");
   });
 
@@ -219,7 +250,11 @@ describe("portAction", () => {
     const result = portAction(
       { action: "light.turn_on", continue_on_error: true, enabled: false },
       { condition: "state", entity_id: "", state: "" },
-      hass
+      states,
+      entities,
+      devices,
+      areas,
+      services
     );
 
     expect(result).toEqual({
@@ -263,7 +298,10 @@ describe("portTrigger", () => {
         options: { behavior: "first", for: { minutes: 1 } },
       }),
       deepFreeze({ trigger: "light.turned_off" }),
-      hass,
+      states,
+      entities,
+      devices,
+      areas,
       triggerDescriptions
     );
 
@@ -283,7 +321,10 @@ describe("portTrigger", () => {
     const result = portTrigger(
       { trigger: "light.turned_on", for: { minutes: 2 } } as never,
       { trigger: "light.turned_off" },
-      hass,
+      states,
+      entities,
+      devices,
+      areas,
       triggerDescriptions
     );
 
@@ -303,7 +344,10 @@ describe("portTrigger", () => {
         to: "on",
       },
       { trigger: "light.turned_off" },
-      hass,
+      states,
+      entities,
+      devices,
+      areas,
       triggerDescriptions
     );
 

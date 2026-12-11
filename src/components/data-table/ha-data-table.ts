@@ -14,6 +14,7 @@ import {
   query,
   state,
 } from "lit/decorators";
+import type { DirectiveResult } from "lit/directive";
 import { classMap } from "lit/directives/class-map";
 import { ifDefined } from "lit/directives/if-defined";
 import { join } from "lit/directives/join";
@@ -45,6 +46,7 @@ import "../ha-checkbox";
 import type { HaCheckbox } from "../ha-checkbox";
 import "../skeleton/ha-skeleton-icon";
 import "../skeleton/ha-skeleton-text";
+import { skeletonOr } from "../skeleton/skeleton-arrival";
 import "../ha-svg-icon";
 import "../input/ha-input-search";
 import { filterData, sortData } from "./sort-filter";
@@ -104,7 +106,9 @@ export interface DataTableColumnData<T = any> extends DataTableSortColumnData {
     | "overflow"
     | "overflow-menu"
     | "flex";
-  template?: (row: T) => TemplateResult | string | typeof nothing;
+  template?: (
+    row: T
+  ) => TemplateResult | DirectiveResult | string | typeof nothing;
   extraTemplate?: (row: T) => TemplateResult | string | typeof nothing;
   minWidth?: string;
   maxWidth?: string;
@@ -112,6 +116,8 @@ export interface DataTableColumnData<T = any> extends DataTableSortColumnData {
   forceLTR?: boolean;
   hidden?: boolean;
   lastFixed?: boolean;
+  /** With `flexibleRowHeight`, the cell wraps its text over several lines. */
+  wrap?: boolean;
 }
 
 export type ClonedDataTableColumnData = Omit<DataTableColumnData, "title"> & {
@@ -178,6 +184,13 @@ export class HaDataTable extends LitElement {
 
   @property({ type: Boolean, attribute: "auto-height" })
   public autoHeight = false;
+
+  /**
+   * Rows grow to fit their content instead of keeping one height.
+   * Has no effect with `autoHeight`, which sizes the table from a fixed row height.
+   */
+  @property({ type: Boolean, attribute: "flexible-row-height", reflect: true })
+  public flexibleRowHeight = false;
 
   // eslint-disable-next-line lit/no-native-attributes
   @property({ type: String }) public id = "id";
@@ -246,10 +259,12 @@ export class HaDataTable extends LitElement {
 
   private _stickyGroupFrame?: number;
 
-  // Resizing doesn't scroll, but changes the width of the sticky group header
-  private _resizeObserver = new ResizeObserver(() =>
-    this._scheduleStickyGroupUpdate()
-  );
+  // Resizing doesn't scroll or render, but changes the width of the sticky
+  // group header and whether the columns overflow
+  private _resizeObserver = new ResizeObserver(() => {
+    this._scheduleStickyGroupUpdate();
+    this._updateRowWidth();
+  });
 
   private _firstVisibleIndex = 0;
 
@@ -327,14 +342,7 @@ export class HaDataTable extends LitElement {
       return;
     }
 
-    if (this._headerRow.scrollWidth > this._headerRow.clientWidth) {
-      this.style.setProperty(
-        "--table-row-width",
-        `${this._headerRow.scrollWidth}px`
-      );
-    } else {
-      this.style.removeProperty("--table-row-width");
-    }
+    this._updateRowWidth();
 
     const activeElement = deepActiveElement();
 
@@ -504,6 +512,14 @@ export class HaDataTable extends LitElement {
 
     const filteredDataLength = this._filteredData?.length || 0;
 
+    const showSkeleton =
+      !filteredDataLength &&
+      Boolean(
+        this.loading ||
+        !this._filteredData ||
+        (this.data.length && !this._filteredDataSourceLength)
+      );
+
     const items = this._filteredData
       ? this._groupData(
           this._filteredData,
@@ -547,6 +563,7 @@ export class HaDataTable extends LitElement {
         <div
           class="mdc-data-table__table ${classMap({
             "auto-height": this.autoHeight,
+            "flexible-row-height": this.flexibleRowHeight && !this.autoHeight,
           })}"
           role="table"
           aria-rowcount=${this._countRows(items) + (this.loadError ? 2 : 1)}
@@ -682,11 +699,14 @@ export class HaDataTable extends LitElement {
               : nothing
           }
           ${
-            !this._filteredData?.length
-              ? this.loading ||
-                !this._filteredData ||
-                (this.data.length && !this._filteredDataSourceLength)
-                ? html`
+            // Only what takes the skeleton rows' place fades in, not rows
+            // that come back after a filter matched nothing
+            skeletonOr(
+              showSkeleton,
+              // Only built while it shows, so loaded tables skip the work
+              !showSkeleton
+                ? nothing
+                : html`
                     <div class="mdc-data-table__content" role="row">
                       <ha-fade-in .duration=${300} easing="ease-in">
                         <div role="cell">
@@ -746,73 +766,83 @@ export class HaDataTable extends LitElement {
                         </div>
                       </ha-fade-in>
                     </div>
-                  `
-                : this.loadError
-                  ? nothing
-                  : html`
-                      <div class="mdc-data-table__content">
-                        <div class="mdc-data-table__row" role="row">
-                          <div
-                            class="mdc-data-table__cell grows center"
-                            role="cell"
-                          >
-                            ${
-                              this.data.length
-                                ? this._i18n?.localize?.(
-                                    "ui.components.data-table.no_match_filter"
-                                  ) || "No rows matching current filters"
-                                : this.noDataText ||
-                                  this._i18n?.localize?.(
-                                    "ui.components.data-table.no-data"
-                                  ) ||
-                                  "No data"
-                            }
+                  `,
+              () =>
+                !this._filteredData?.length
+                  ? this.loadError
+                    ? nothing
+                    : html`
+                        <div class="mdc-data-table__content">
+                          <div class="mdc-data-table__row" role="row">
+                            <div
+                              class="mdc-data-table__cell grows center"
+                              role="cell"
+                            >
+                              ${
+                                this.data.length
+                                  ? this._i18n?.localize?.(
+                                      "ui.components.data-table.no_match_filter"
+                                    ) || "No rows matching current filters"
+                                  : this.noDataText ||
+                                    this._i18n?.localize?.(
+                                      "ui.components.data-table.no-data"
+                                    ) ||
+                                    "No data"
+                              }
+                            </div>
                           </div>
                         </div>
-                      </div>
+                      `
+                  : html`
+                      ${
+                        this.groupColumn &&
+                        !this.autoHeight &&
+                        this._stickyGroup !== undefined
+                          ? html`<div
+                              class="mdc-data-table__row sticky-group-header"
+                              role="row"
+                              aria-rowindex=${ifDefined(
+                                stickyGroupIndex === -1
+                                  ? undefined
+                                  : stickyGroupIndex + (this.loadError ? 3 : 2)
+                              )}
+                              .group=${this._stickyGroup}
+                              @click=${this._collapseStickyGroup}
+                            >
+                              ${keyed(
+                                this._stickyGroup,
+                                this._renderGroupHeader(
+                                  this._stickyGroup,
+                                  this._collapsedGroups.includes(
+                                    this._stickyGroup
+                                  ),
+                                  this._i18n?.localize,
+                                  this.renderGroupActions,
+                                  true
+                                )
+                              )}
+                            </div>`
+                          : nothing
+                      }
+                      <!-- The list fades in as a whole; rows made later as it
+                    scrolls show at once -->
+                      <lit-virtualizer
+                        scroller
+                        class="mdc-data-table__content scroller ha-scrollbar ${classMap(
+                          {
+                            grouped:
+                              Boolean(this.groupColumn) && !this.autoHeight,
+                          }
+                        )}"
+                        tabindex=${ifDefined(!this.autoHeight ? "0" : undefined)}
+                        @scroll=${this._saveScrollPos}
+                        @visibilityChanged=${this._handleVisibilityChanged}
+                        .items=${items}
+                        .keyFunction=${this._keyFunction}
+                        .renderItem=${renderRow}
+                      ></lit-virtualizer>
                     `
-              : html`
-                  ${
-                    this.groupColumn &&
-                    !this.autoHeight &&
-                    this._stickyGroup !== undefined
-                      ? html`<div
-                          class="mdc-data-table__row sticky-group-header"
-                          role="row"
-                          aria-rowindex=${ifDefined(
-                            stickyGroupIndex === -1
-                              ? undefined
-                              : stickyGroupIndex + (this.loadError ? 3 : 2)
-                          )}
-                          .group=${this._stickyGroup}
-                          @click=${this._collapseStickyGroup}
-                        >
-                          ${keyed(
-                            this._stickyGroup,
-                            this._renderGroupHeader(
-                              this._stickyGroup,
-                              this._collapsedGroups.includes(this._stickyGroup),
-                              this._i18n?.localize,
-                              this.renderGroupActions,
-                              true
-                            )
-                          )}
-                        </div>`
-                      : nothing
-                  }
-                  <lit-virtualizer
-                    scroller
-                    class="mdc-data-table__content scroller ha-scrollbar ${classMap(
-                      { grouped: Boolean(this.groupColumn) && !this.autoHeight }
-                    )}"
-                    tabindex=${ifDefined(!this.autoHeight ? "0" : undefined)}
-                    @scroll=${this._saveScrollPos}
-                    @visibilityChanged=${this._handleVisibilityChanged}
-                    .items=${items}
-                    .keyFunction=${this._keyFunction}
-                    .renderItem=${renderRow}
-                  ></lit-virtualizer>
-                `
+            )
           }
         </div>
       </div>
@@ -1026,6 +1056,7 @@ export class HaDataTable extends LitElement {
     "mdc-data-table__cell--icon-button": column.type === "icon-button",
     "mdc-data-table__cell--overflow-menu": column.type === "overflow-menu",
     "mdc-data-table__cell--overflow": column.type === "overflow",
+    "mdc-data-table__cell--wrap": Boolean(column.wrap),
     forceLTR: Boolean(column.forceLTR),
   });
 
@@ -1429,6 +1460,22 @@ export class HaDataTable extends LitElement {
     fireEvent(this, "retry-load");
   }
 
+  // Rows match the header row's width when its columns overflow, so they
+  // scroll sideways with it, and fill the table otherwise
+  private _updateRowWidth() {
+    if (!this._headerRow) {
+      return;
+    }
+    if (this._headerRow.scrollWidth > this._headerRow.clientWidth) {
+      this.style.setProperty(
+        "--table-row-width",
+        `${this._headerRow.scrollWidth}px`
+      );
+    } else {
+      this.style.removeProperty("--table-row-width");
+    }
+  }
+
   private async _calcTableHeight() {
     if (this.autoHeight) {
       return;
@@ -1676,6 +1723,28 @@ export class HaDataTable extends LitElement {
           box-sizing: border-box;
           height: var(--data-table-row-height, 52px);
           width: var(--table-row-width, 100%);
+        }
+
+        /* The virtualiser measures each row, so rows can differ in height */
+        .flexible-row-height .mdc-data-table__row:not(.empty-row) {
+          height: auto;
+          min-height: var(--data-table-row-height, 52px);
+        }
+
+        /* Group headers keep their own height and padding, which their
+           actions are centred in */
+        .flexible-row-height .mdc-data-table__cell:not(.group-header) {
+          align-self: flex-start;
+          padding-block: var(--ha-space-3);
+        }
+
+        /* Normal, not pre-wrap, so the cell's own template whitespace
+           collapses; content that keeps its line breaks sets pre-wrap itself */
+        .flexible-row-height .mdc-data-table__cell--wrap,
+        .flexible-row-height .mdc-data-table__cell--wrap .primary,
+        .flexible-row-height .mdc-data-table__cell--wrap .secondary {
+          white-space: normal;
+          overflow-wrap: anywhere;
         }
 
         .mdc-data-table__row.empty-row {

@@ -1,13 +1,28 @@
-import { mdiClose, mdiHelpCircleOutline } from "@mdi/js";
+import {
+  mdiClose,
+  mdiFullscreen,
+  mdiFullscreenExit,
+  mdiHelpCircleOutline,
+} from "@mdi/js";
+import type { ContextType } from "@lit/context";
 import deepFreeze from "deep-freeze";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
+import { classMap } from "lit/directives/class-map";
+import { consume } from "../../../../common/decorators/consume";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { ctrlOrCmdLabel } from "../../../../common/keyboard/ctrl-or-cmd";
-import { fireEntityRelatedContext } from "../../../../data/context";
-import { computeRTLDirection } from "../../../../common/util/compute_rtl";
+import {
+  configContext,
+  fireEntityRelatedContext,
+  internationalizationContext,
+} from "../../../../data/context";
+import {
+  computeRTL,
+  emitRTLDirection,
+} from "../../../../common/util/compute_rtl";
 import { stripDefaults } from "../../../../common/util/strip-defaults";
 import { withViewTransition } from "../../../../common/util/view-transition";
 import "../../../../components/ha-button";
@@ -29,7 +44,10 @@ import {
   haStyleDialog,
   haStyleDialogFixedTop,
 } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantInternationalization,
+} from "../../../../types";
 import { showSaveSuccessToast } from "../../../../util/toast-saved-success";
 import "../../badges/hui-badge";
 import { getConfigEntityId } from "../../common/get-config-entity-id";
@@ -64,9 +82,20 @@ export class HuiDialogEditBadge
 
   @property({ type: Boolean, reflect: true }) public large = false;
 
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: ContextType<typeof configContext>;
+
   @state() private _params?: EditBadgeDialogParams;
 
   @state() private _open = false;
+
+  @state() private _animateWidth = false;
+
+  private _largeBeforeCodeEditor = false;
 
   @state() private _badgeConfig?: LovelaceBadgeConfig;
 
@@ -92,6 +121,7 @@ export class HuiDialogEditBadge
     this._badgeConfig = params.badgeConfig;
 
     this.large = false;
+    this._animateWidth = false;
     if (this._badgeConfig && !Object.isFrozen(this._badgeConfig)) {
       this._badgeConfig = deepFreeze(this._badgeConfig);
     }
@@ -138,7 +168,10 @@ export class HuiDialogEditBadge
 
       if (oldConfig?.type !== this._badgeConfig.type) {
         this._documentationURL = this._badgeConfig.type
-          ? getBadgeDocumentationURL(this.hass, this._badgeConfig.type)
+          ? getBadgeDocumentationURL(
+              this._hassConfig.config.version,
+              this._badgeConfig.type
+            )
           : undefined;
       }
     }
@@ -176,16 +209,16 @@ export class HuiDialogEditBadge
           badgeName = badgeName.substring(0, badgeName.length - 6);
         }
       } else {
-        badgeName = this.hass!.localize(
+        badgeName = this._i18n.localize(
           `ui.panel.lovelace.editor.badge.${this._badgeConfig.type}.name`
         );
       }
-      heading = this.hass!.localize(
+      heading = this._i18n.localize(
         "ui.panel.lovelace.editor.edit_badge.typed_header",
         { type: badgeName }
       );
     } else {
-      heading = this.hass!.localize(
+      heading = this._i18n.localize(
         "ui.panel.lovelace.editor.edit_badge.header"
       );
     }
@@ -195,6 +228,11 @@ export class HuiDialogEditBadge
         .open=${this._open}
         .accessibleLabel=${heading}
         .width=${this.large ? "full" : "large"}
+        class=${classMap({
+          "animate-width": this._animateWidth,
+          "yaml-mode": !this._GUImode,
+        })}
+        @dialog-set-fullscreen=${this._stopWidthAnimation}
         .preventScrimClose=${this.isEffectiveDirtyState}
         @keydown=${this._ignoreKeydown}
         @closed=${this._dialogClosed}
@@ -202,15 +240,21 @@ export class HuiDialogEditBadge
         <ha-icon-button
           slot="headerNavigationIcon"
           @click=${this._cancel}
-          .label=${this.hass.localize("ui.common.close")}
+          .label=${this._i18n.localize("ui.common.close")}
           .path=${mdiClose}
         ></ha-icon-button>
-        <span
-          slot="headerTitle"
-          class="title-enlargeable"
-          @click=${this._enlarge}
-          >${heading}</span
-        >
+        <span slot="headerTitle">${heading}</span>
+        <ha-icon-button
+          slot="headerActionItems"
+          class="enlarge"
+          .path=${this.large ? mdiFullscreenExit : mdiFullscreen}
+          .label=${this._i18n.localize(
+            this.large
+              ? "ui.panel.lovelace.editor.edit_badge.shrink"
+              : "ui.panel.lovelace.editor.edit_badge.enlarge"
+          )}
+          @click=${this._toggleLarge}
+        ></ha-icon-button>
         ${
           this._documentationURL !== undefined
             ? html`
@@ -218,10 +262,15 @@ export class HuiDialogEditBadge
                   .path=${mdiHelpCircleOutline}
                   slot="headerActionItems"
                   .href=${this._documentationURL}
-                  .label=${this.hass!.localize("ui.panel.lovelace.menu.help")}
+                  .label=${this._i18n.localize("ui.panel.lovelace.menu.help")}
                   target="_blank"
                   rel="noreferrer"
-                  dir=${computeRTLDirection(this.hass)}
+                  dir=${emitRTLDirection(
+                    computeRTL(
+                      this._i18n.language,
+                      this._i18n.translationMetadata.translations
+                    )
+                  )}
                 ></ha-icon-button>
               `
             : nothing
@@ -251,7 +300,7 @@ export class HuiDialogEditBadge
                 ? html`
                     <ha-spinner
                       size="small"
-                      .accessibleLabel=${this.hass!.localize(
+                      .accessibleLabel=${this._i18n.localize(
                         "ui.panel.lovelace.editor.edit_badge.preview_error"
                       )}
                     ></ha-spinner>
@@ -272,14 +321,18 @@ export class HuiDialogEditBadge
                     class="gui-mode-button"
                     id="toggle-editor-mode"
                   >
-                    ${this.hass!.localize(
+                    ${this._i18n.localize(
                       !this._badgeEditorEl || this._GUImode
                         ? "ui.panel.lovelace.editor.edit_badge.show_code_editor"
                         : "ui.panel.lovelace.editor.edit_badge.show_visual_editor"
                     )}
                   </ha-button>
-                  <ha-tooltip slot="secondaryAction" for="toggle-editor-mode">
-                    ${ctrlOrCmdLabel(this.hass!.localize)}+Shift+Y
+                  <ha-tooltip
+                    slot="secondaryAction"
+                    for="toggle-editor-mode"
+                    association="description"
+                  >
+                    ${ctrlOrCmdLabel(this._i18n.localize)}+Shift+Y
                   </ha-tooltip>
                 `
               : nothing
@@ -289,7 +342,7 @@ export class HuiDialogEditBadge
             slot="secondaryAction"
             @click=${this._cancel}
           >
-            ${this.hass!.localize("ui.common.cancel")}
+            ${this._i18n.localize("ui.common.cancel")}
           </ha-button>
           <ha-button
             slot="primaryAction"
@@ -297,17 +350,21 @@ export class HuiDialogEditBadge
             @click=${this._save}
             .loading=${this._saving}
           >
-            ${this.hass!.localize("ui.common.save")}
+            ${this._i18n.localize("ui.common.save")}
           </ha-button>
         </ha-dialog-footer>
       </ha-dialog>
     `;
   }
 
-  private _enlarge() {
-    withViewTransition(() => {
-      this.large = !this.large;
-    });
+  private _toggleLarge() {
+    this._animateWidth = true;
+    this.large = !this.large;
+  }
+
+  // The code editor's fullscreen changes the height at once, so the width must not lag behind
+  private _stopWidthAnimation() {
+    this._animateWidth = false;
   }
 
   private _ignoreKeydown(ev: KeyboardEvent) {
@@ -326,11 +383,21 @@ export class HuiDialogEditBadge
 
   private _handleGUIModeChanged(ev: HASSDomEvent<GUIModeChangedEvent>): void {
     ev.stopPropagation();
+    // Fired again on every error while staying in the same mode
+    if (ev.detail.guiMode !== this._GUImode) {
+      if (ev.detail.guiMode) {
+        this.large = this._largeBeforeCodeEditor;
+      } else {
+        this._largeBeforeCodeEditor = this.large;
+        this.large = true;
+      }
+    }
     this._GUImode = ev.detail.guiMode;
     this._guiModeAvailable = ev.detail.guiModeAvailable;
   }
 
   private _toggleMode(): void {
+    this._animateWidth = true;
     withViewTransition(() => {
       this._badgeEditorEl?.toggleMode();
     });
@@ -361,14 +428,14 @@ export class HuiDialogEditBadge
       setTimeout(resolve, 0);
     });
     const confirm = await showConfirmationDialog(this, {
-      title: this.hass!.localize(
+      title: this._i18n.localize(
         "ui.panel.lovelace.editor.edit_badge.unsaved_changes"
       ),
-      text: this.hass!.localize(
+      text: this._i18n.localize(
         "ui.panel.lovelace.editor.edit_badge.confirm_cancel"
       ),
-      dismissText: this.hass!.localize("ui.common.stay"),
-      confirmText: this.hass!.localize("ui.common.leave"),
+      dismissText: this._i18n.localize("ui.common.stay"),
+      confirmText: this._i18n.localize("ui.common.leave"),
     });
     if (confirm) {
       this._cancel();
@@ -395,7 +462,7 @@ export class HuiDialogEditBadge
     await this._params!.saveBadgeConfig(this._badgeConfig!);
     this._saving = false;
     this._markDirtyStateClean();
-    showSaveSuccessToast(this, this.hass);
+    showSaveSuccessToast(this, this._i18n.localize);
     this.closeDialog();
   }
 
@@ -494,8 +561,29 @@ export class HuiDialogEditBadge
         ha-dialog ha-icon-button[slot="headerActionItems"] {
           color: var(--secondary-text-color);
         }
-        .title-enlargeable {
-          display: block;
+        @supports (min-height: min(1px, 2px)) {
+          @media (min-width: 1000px) {
+            ha-dialog.yaml-mode {
+              /* Minus the toolbar of the code editor */
+              --code-mirror-min-height: min(
+                500px,
+                var(--code-mirror-max-height, 100vh) - 28px
+              );
+            }
+          }
+        }
+        ha-dialog.animate-width {
+          --ha-dialog-width-transition:
+            min-width var(--ha-animation-duration-normal) ease-out,
+            max-width var(--ha-animation-duration-normal) ease-out;
+        }
+        ha-dialog[fullscreen] .enlarge {
+          display: none;
+        }
+        @media (max-width: 999px) {
+          .enlarge {
+            display: none;
+          }
         }
       `,
     ];

@@ -1,5 +1,5 @@
 import { mdiChartBox, mdiChevronDown, mdiChevronUp } from "@mdi/js";
-import type { HassConfig, HassEntity } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import {
   css,
   html,
@@ -85,7 +85,7 @@ export class HuiDistributionCard extends LitElement implements LovelaceCard {
     const maxEntities = 3;
 
     // Strategy 1: Try to find power sensors (W, kW) - most common use case
-    const powerFilter = (stateObj: HassEntity): boolean => {
+    const powerFilter = (stateObj: HassEntityState): boolean => {
       const stateValue = Number(stateObj.state);
       const deviceClass = stateObj.attributes.device_class;
       return deviceClass === "power" && !isNaN(stateValue);
@@ -150,7 +150,7 @@ export class HuiDistributionCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityStates({ entityIdPath: ["_entityIds"] })
-  private _stateObjs?: Record<string, HassEntity>;
+  private _stateObjs?: Record<string, HassEntityState>;
 
   @state()
   @consume({ context: formattersContext, subscribe: true })
@@ -217,7 +217,7 @@ export class HuiDistributionCard extends LitElement implements LovelaceCard {
   private _validateDeviceClasses = memoizeOne(
     (
       entityIds: string[],
-      stateObjs: Record<string, HassEntity>,
+      stateObjs: Record<string, HassEntityState>,
       localize: LocalizeFunc
     ): string | null => {
       const domains = new Set<string>();

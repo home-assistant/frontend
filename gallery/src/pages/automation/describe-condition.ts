@@ -6,6 +6,7 @@ import "../../../../src/components/ha-card";
 import "../../../../src/components/ha-yaml-editor";
 import type { Condition } from "../../../../src/data/automation";
 import { describeCondition } from "../../../../src/data/automation_i18n";
+import { updateHassGroups } from "../../../../src/data/context/updateContext";
 import { provideHass } from "../../../../src/fake_data/provide_hass";
 import type { HomeAssistant } from "../../../../src/types";
 
@@ -65,6 +66,19 @@ export class DemoAutomationDescribeCondition extends LitElement {
 
   @state() _condition = initialCondition;
 
+  private _describe(condition: Condition) {
+    return describeCondition(
+      condition,
+      [],
+      this.hass.localize,
+      this.hass.locale,
+      this.hass.config,
+      this.hass.states,
+      this.hass.entities,
+      updateHassGroups.formatters(this.hass)
+    );
+  }
+
   protected render() {
     if (!this.hass) {
       return nothing;
@@ -76,7 +90,7 @@ export class DemoAutomationDescribeCondition extends LitElement {
           <span>
             ${
               this._condition
-                ? describeCondition(this._condition, this.hass, [])
+                ? this._describe(this._condition)
                 : "<invalid YAML>"
             }
           </span>
@@ -90,7 +104,7 @@ export class DemoAutomationDescribeCondition extends LitElement {
         ${conditions.map(
           (conf) => html`
             <div class="condition">
-              <span>${describeCondition(conf as any, this.hass, [])}</span>
+              <span>${this._describe(conf as any)}</span>
               <pre>${dump(conf)}</pre>
             </div>
           `

@@ -1,6 +1,6 @@
 import { mdiSwapHorizontal } from "@mdi/js";
 import type { RenderItemFunction } from "@lit-labs/virtualizer/virtualize";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 import type { ContextType } from "@lit/context";
 import { customElement, property, query, state } from "lit/decorators";
@@ -58,7 +58,9 @@ export type HaDevicePickerDeviceFilterFunc = (
   device: DeviceRegistryEntry
 ) => boolean;
 
-export type HaDevicePickerEntityFilterFunc = (entity: HassEntity) => boolean;
+export type HaDevicePickerEntityFilterFunc = (
+  entity: HassEntityState
+) => boolean;
 
 @customElement("ha-device-picker")
 export class HaDevicePicker extends LitElement {
@@ -109,6 +111,10 @@ export class HaDevicePicker extends LitElement {
   @property() public value?: string;
 
   @property() public helper?: string;
+
+  @property({ type: Boolean }) public invalid = false;
+
+  @property({ attribute: "error-message" }) public errorMessage?: string;
 
   @property() public placeholder?: string;
 
@@ -529,6 +535,8 @@ export class HaDevicePicker extends LitElement {
         .autofocus=${this.autofocus}
         .disabled=${this.disabled}
         .helper=${this.helper}
+        .invalid=${this.invalid}
+        .errorMessage=${this.errorMessage}
         .label=${this.label}
         .searchLabel=${this.searchLabel}
         .notFoundLabel=${this._notFoundLabel}

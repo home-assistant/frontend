@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import {
   mdiArrowCollapseHorizontal,
   mdiArrowDown,
@@ -16,7 +16,7 @@ import {
 } from "../../../src/common/entity/cover_icon";
 
 const withDeviceClass = (deviceClass: string) =>
-  ({ attributes: { device_class: deviceClass } }) as unknown as HassEntity;
+  ({ attributes: { device_class: deviceClass } }) as unknown as HassEntityState;
 
 describe("computeOpenIcon", () => {
   it("returns the device class icon for door, gate, curtain and awning", () => {

@@ -7,6 +7,7 @@ import { consume } from "../common/decorators/consume";
 import type { HASSDomEvent } from "../common/dom/fire_event";
 import { fireEvent } from "../common/dom/fire_event";
 import { isSwipeLocked } from "../common/dom/is-swipe-locked";
+import { setModalOpen } from "../common/dom/open-modals";
 import { SwipeGestureRecognizer } from "../common/util/swipe-gesture-recognizer";
 import { configContext } from "../data/context";
 import { ScrollableFadeMixin } from "../mixins/scrollable-fade-mixin";
@@ -29,12 +30,18 @@ export const BOTTOM_SHEET_ANIMATION_DURATION_MS = 300;
  * @cssprop --ha-bottom-sheet-surface-backdrop-filter - Bottom sheet surface backdrop filter.
  * @cssprop --ha-bottom-sheet-scrim-backdrop-filter - Bottom sheet scrim backdrop filter.
  * @cssprop --ha-bottom-sheet-scrim-color - Bottom sheet scrim color.
+ * @cssprop --ha-bottom-sheet-padding - Padding of the bottom sheet surface.
+ * @cssprop --ha-bottom-sheet-content-padding - Padding of the bottom sheet content. Defaults to `0`; with `flexcontent`, falls back to `--ha-bottom-sheet-padding`, then to safe-area padding.
+ * @cssprop --ha-bottom-sheet-handle-color - Color of the drag handle. Defaults to `var(--divider-color)`.
  *
  * @cssprop --ha-dialog-surface-background - Bottom sheet background color fallback.
  * @cssprop --ha-dialog-surface-backdrop-filter - Bottom sheet surface backdrop filter fallback.
  * @cssprop --ha-dialog-scrim-backdrop-filter - Bottom sheet scrim backdrop filter fallback.
  * @cssprop --dialog-backdrop-filter - Bottom sheet scrim backdrop filter legacy fallback.
  * @cssprop --mdc-dialog-scrim-color - Bottom sheet scrim color legacy fallback.
+ * @cssprop --ha-dialog-border-radius - Top border radius fallback.
+ * @cssprop --dialog-transform - Transform of the bottom sheet.
+ * @cssprop --dialog-transition - Transition of the bottom sheet.
  */
 @customElement("ha-bottom-sheet")
 export class HaBottomSheet extends ScrollableFadeMixin(LitElement) {
@@ -79,9 +86,12 @@ export class HaBottomSheet extends ScrollableFadeMixin(LitElement) {
 
   private _escapePressed = false;
 
-  private _handleShow = async () => {
+  private _handleShow = async (ev: Event) => {
     this._drawerOpen = true;
     this.open = true;
+    if (ev.eventPhase === Event.AT_TARGET) {
+      setModalOpen(this._drawer, true);
+    }
     fireEvent(this, "opened");
 
     await this.updateComplete;
@@ -131,6 +141,7 @@ export class HaBottomSheet extends ScrollableFadeMixin(LitElement) {
     if (ev.eventPhase === Event.AT_TARGET) {
       this.open = false;
       this._drawerOpen = false;
+      setModalOpen(this._drawer, false);
       fireEvent(this, "closed");
     }
   };
@@ -243,6 +254,10 @@ export class HaBottomSheet extends ScrollableFadeMixin(LitElement) {
   }
 
   private _handleTouchStart = (ev: TouchEvent) => {
+    if (ev.touches.length > 1) {
+      this._cancelResizing();
+      return;
+    }
     if (this.preventScrimClose) {
       return;
     }
@@ -269,6 +284,10 @@ export class HaBottomSheet extends ScrollableFadeMixin(LitElement) {
   }
 
   private _handleTouchMove = (ev: TouchEvent) => {
+    if (ev.touches.length > 1) {
+      this._cancelResizing();
+      return;
+    }
     const currentY = ev.touches[0].clientY;
     const delta = this._gestureRecognizer.move(currentY);
 
@@ -341,6 +360,18 @@ export class HaBottomSheet extends ScrollableFadeMixin(LitElement) {
     }
   };
 
+  /**
+   * A second finger makes it a pinch, like zooming a camera picture, which
+   * never moves the sheet. Puts the sheet back where it was.
+   */
+  private _cancelResizing() {
+    this._unregisterResizeHandlers();
+    if (this._isDragging) {
+      this._isDragging = false;
+      this._animateSnapBack();
+    }
+  }
+
   private _unregisterResizeHandlers = () => {
     document.removeEventListener("touchmove", this._handleTouchMove);
     document.removeEventListener("touchend", this._handleTouchEnd);
@@ -349,6 +380,9 @@ export class HaBottomSheet extends ScrollableFadeMixin(LitElement) {
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    if (this._drawer) {
+      setModalOpen(this._drawer, false);
+    }
     this.removeEventListener(
       "slider-interaction-start",
       this._handleSliderInteractionStart,

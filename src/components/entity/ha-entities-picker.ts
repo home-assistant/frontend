@@ -33,7 +33,7 @@ class HaEntitiesPicker extends LitElement {
 
   /**
    * Show entities from specific domains.
-   * @type {string}
+   * @type {Array}
    * @attr include-domains
    */
   @property({ type: Array, attribute: "include-domains" })

@@ -61,6 +61,9 @@ import "../dialogs/ha-energy-power-config";
 import {
   buildPowerExcludeList,
   getInitialPowerConfig,
+  getPowerSensor,
+  isEnergyChanged,
+  isPowerChanged,
   getPowerHelperEntityId,
   getPowerTypeFromConfig,
   isPowerConfigValid,
@@ -136,7 +139,15 @@ export class HaEnergyGridSourceEditor extends EnergyEditorMixin(
               this._source,
               this._powerType,
               this._powerConfig,
-              this._energy_units
+              this._energy_units,
+              // A saved grid gets the offer only after its power settings or
+              // energy statistics change, so it still saves without new helpers
+              isPowerChanged(
+                this._powerType,
+                this._powerConfig,
+                this.params.source?.power_config,
+                this.params.source?.stat_rate
+              ) || isEnergyChanged(this._source, this.params.source)
             )
           : [];
       return deepEqual(pending, this._pending) ? this._pending : pending;
@@ -261,7 +272,7 @@ export class HaEnergyGridSourceEditor extends EnergyEditorMixin(
   protected get editorStatus(): EnergyEditorStatus {
     const pending = this._pending ?? [];
     return {
-      dirty: this.isDirtyState || (!!this.params.source && !!pending.length),
+      dirty: this.isDirtyState,
       valid: this._isValid(pending),
       saving: this._saving,
     };
@@ -277,7 +288,8 @@ export class HaEnergyGridSourceEditor extends EnergyEditorMixin(
     const labelStatistic =
       this._source.stat_energy_from ||
       this._source.stat_energy_to ||
-      pending[0]?.rate;
+      pending[0]?.rate ||
+      getPowerSensor(this._powerType, this._powerConfig);
 
     // External statistics (from integrations) cannot use entity/number cost tracking
     const externalImportSource =
@@ -823,24 +835,35 @@ export class HaEnergyGridSourceEditor extends EnergyEditorMixin(
       deviceClass: "energy",
       states: this._states,
       entities: this._entities,
-      requests: pending.map(({ energy, rate, units }) => ({
-        rate,
-        units,
-        name: this._localize(
-          energy === "stat_energy_from"
-            ? "ui.panel.config.energy.grid.dialog.imported_energy_name"
-            : "ui.panel.config.energy.grid.dialog.exported_energy_name",
-          {
-            name: computeEnergyLabel(
-              this._states,
-              this._formatEntityName,
-              rate,
-              this.params.statsMetadata?.[rate],
-              draft.name
+      requests: pending.map(({ energy, rate, units, sign }) => {
+        const name = computeEnergyLabel(
+          this._states,
+          this._formatEntityName,
+          rate,
+          this.params.statsMetadata?.[rate],
+          draft.name
+        );
+        const imported = energy === "stat_energy_from";
+        return {
+          rate,
+          units,
+          name: this._localize(
+            imported
+              ? "ui.panel.config.energy.grid.dialog.imported_energy_name"
+              : "ui.panel.config.energy.grid.dialog.exported_energy_name",
+            { name }
+          ),
+          split: sign && {
+            sign,
+            name: this._localize(
+              imported
+                ? "ui.panel.config.energy.grid.dialog.imported_power_name"
+                : "ui.panel.config.energy.grid.dialog.exported_power_name",
+              { name }
             ),
-          }
-        ),
-      })),
+          },
+        };
+      }),
       intro: this._localize(
         "ui.panel.config.energy.grid.dialog.energy_sensors_needed"
       ),

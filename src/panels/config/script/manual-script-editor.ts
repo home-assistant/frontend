@@ -2,7 +2,7 @@ import { mdiHelpCircleOutline } from "@mdi/js";
 import { load, YAML11_SCHEMA } from "js-yaml";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, query, queryAll } from "lit/decorators";
+import { customElement, property, query, queryAll } from "lit/decorators";
 import {
   any,
   array,
@@ -13,6 +13,7 @@ import {
   optional,
   string,
 } from "superstruct";
+import type { HomeAssistant } from "../../../types";
 import { ensureArray } from "../../../common/array/ensure-array";
 import { canOverrideAlphanumericInput } from "../../../common/dom/can-override-input";
 import { fireEvent } from "../../../common/dom/fire_event";
@@ -57,6 +58,8 @@ const scriptConfigStruct = object({
 export class HaManualScriptEditor extends ManualEditorMixin<ScriptConfig>(
   LitElement
 ) {
+  @property({ attribute: false }) public hass!: HomeAssistant;
+
   @query("ha-script-fields")
   private _scriptFields?: HaScriptFields;
 
@@ -159,7 +162,6 @@ export class HaManualScriptEditor extends ManualEditorMixin<ScriptConfig>(
       @open-sidebar=${this.openSidebar}
       @request-close-sidebar=${this.triggerCloseSidebar}
       @close-sidebar=${this.handleCloseSidebar}
-      .hass=${this.hass}
       .editorDirty=${this.dirty}
       .narrow=${this.narrow}
       .disabled=${this.disabled || this.saving}

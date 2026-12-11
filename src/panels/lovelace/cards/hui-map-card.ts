@@ -6,8 +6,8 @@ import {
 import type {
   Connection,
   HassConfig,
-  HassEntities,
-  HassEntity,
+  HassEntityStates,
+  HassEntityState,
 } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
@@ -211,21 +211,21 @@ class HuiMapCard extends LitElement implements LovelaceCard {
 
   // Read on demand; rerenders come from _trackedStates
   @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntities;
+  private _states!: HassEntityStates;
 
   // The states the markers, trails and conditions are built from, so only
   // changes to those rerender the card
   @state()
   @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntities, Record<string, HassEntity> | undefined>({
+  @transform<HassEntityStates, Record<string, HassEntityState> | undefined>({
     transformer: function (this: HuiMapCard, states) {
       return this._selectTrackedStates(states);
     },
     watch: ["_config"],
   })
-  private _trackedStates?: Record<string, HassEntity>;
+  private _trackedStates?: Record<string, HassEntityState>;
 
-  private _lastTrackedStates?: Record<string, HassEntity>;
+  private _lastTrackedStates?: Record<string, HassEntityState>;
 
   @state() private _clusterMarkers = true;
 
@@ -266,13 +266,13 @@ class HuiMapCard extends LitElement implements LovelaceCard {
   }
 
   private _selectTrackedStates(
-    states: HassEntities | undefined
-  ): Record<string, HassEntity> | undefined {
+    states: HassEntityStates | undefined
+  ): Record<string, HassEntityState> | undefined {
     const config = this._config;
     if (!states || !config) {
       return undefined;
     }
-    const next: Record<string, HassEntity> = {};
+    const next: Record<string, HassEntityState> = {};
     const track = (entityId: string) => {
       const stateObj = states[entityId];
       if (stateObj) {
@@ -530,7 +530,7 @@ class HuiMapCard extends LitElement implements LovelaceCard {
       this._config?.geo_location_sources &&
       !deepEqual(
         this._getSourceEntities(
-          changed.get("_trackedStates") as HassEntities | undefined
+          changed.get("_trackedStates") as HassEntityStates | undefined
         ),
         this._getSourceEntities(this._trackedStates)
       )
@@ -717,15 +717,9 @@ class HuiMapCard extends LitElement implements LovelaceCard {
     ) {
       return;
     }
-    // Read live so a resubscribe after a reconnect sees current states.
-    const currentStates = () => this._states ?? {};
     this._subscribed = subscribeHistoryStatesTimeWindow(
-      {
-        connection: this._connection,
-        get states() {
-          return currentStates();
-        },
-      },
+      this._connection,
+      () => this._states ?? {},
       (combinedHistory) => {
         if (!this._subscribed) {
           // Message came in before we had a chance to unload
@@ -981,7 +975,7 @@ class HuiMapCard extends LitElement implements LovelaceCard {
     return entityMapColor(entityId, this._entityReg, computedStyles);
   }
 
-  private _getSourceEntities(states?: HassEntities): GeoEntity[] {
+  private _getSourceEntities(states?: HassEntityStates): GeoEntity[] {
     if (!states || !this._config?.geo_location_sources) {
       return [];
     }

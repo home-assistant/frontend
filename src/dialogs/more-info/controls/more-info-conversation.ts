@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -15,7 +15,7 @@ import { getAssistPipeline } from "../../../data/assist_pipeline";
 
 @customElement("more-info-conversation")
 class MoreInfoConversation extends LitElement {
-  @property({ attribute: false }) public stateObj?: HassEntity;
+  @property({ attribute: false }) public stateObj?: HassEntityState;
 
   @state() public _pipeline?: AssistPipeline;
 
@@ -37,7 +37,7 @@ class MoreInfoConversation extends LitElement {
     }
 
     const oldStateObj = changedProperties.get("stateObj") as
-      HassEntity | undefined;
+      HassEntityState | undefined;
 
     if (!oldStateObj || oldStateObj.entity_id !== this.stateObj.entity_id) {
       this._getPipeline();

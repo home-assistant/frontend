@@ -5,7 +5,7 @@ import {
   differenceInMilliseconds,
   startOfHour,
 } from "date-fns";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -362,7 +362,7 @@ class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFor
     fireEvent(this, "dialog-closed", { dialog: this.localName });
   }
 
-  private _isEditableCalendar = (entityStateObj: HassEntity) =>
+  private _isEditableCalendar = (entityStateObj: HassEntityState) =>
     supportsFeature(entityStateObj, CalendarEntityFeature.CREATE_EVENT);
 
   private _getLocaleStrings = memoizeOne(

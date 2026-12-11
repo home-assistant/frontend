@@ -1,5 +1,5 @@
 import { differenceInDays, subHours } from "date-fns";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
@@ -14,6 +14,7 @@ import {
 import { transform } from "../../../common/decorators/transform";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import { createSearchParam } from "../../../common/url/search-params";
+import "../../../components/chart/statistics-chart";
 import "../../../components/ha-card";
 import "../../../components/ha-icon-next";
 import "../../../components/ha-tooltip";
@@ -66,7 +67,7 @@ export class HuiStatisticsGraphCard extends LitElement implements LovelaceCard {
       entities,
       entitiesFill,
       includeDomains,
-      (stateObj: HassEntity) => "state_class" in stateObj.attributes
+      (stateObj: HassEntityState) => "state_class" in stateObj.attributes
     );
     return {
       type: "statistics-graph",
@@ -100,7 +101,7 @@ export class HuiStatisticsGraphCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityStates({ entityIdPath: ["_entityIds"] })
-  private _stateObjs?: Record<string, HassEntity>;
+  private _stateObjs?: Record<string, HassEntityState>;
 
   @state()
   @consume({ context: formattersContext, subscribe: true })
@@ -198,7 +199,7 @@ export class HuiStatisticsGraphCard extends LitElement implements LovelaceCard {
   private _computeNames = memoizeOne(
     (
       entities: GraphEntityConfig[],
-      stateObjs: Record<string, HassEntity> | undefined,
+      stateObjs: Record<string, HassEntityState> | undefined,
       formatEntityName: HomeAssistantFormatters["formatEntityName"],
       metadata: Record<string, StatisticsMetaData> | undefined
     ) => {

@@ -1,5 +1,9 @@
+import type { ContextType } from "@lit/context";
 import { startOfYesterday } from "date-fns";
-import type { HassServiceTarget } from "home-assistant-js-websocket";
+import type {
+  Connection,
+  HassServiceTarget,
+} from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -7,19 +11,38 @@ import { classMap } from "lit/directives/class-map";
 import memoizeOne from "memoize-one";
 import { ensureArray } from "../../../common/array/ensure-array";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
 import { applyThemesOnElement } from "../../../common/dom/apply_themes_on_element";
 import { getEntityEntryContext } from "../../../common/entity/context/get_entity_context";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import { createSearchParam } from "../../../common/url/search-params";
 import "../../../components/ha-alert";
 import "../../../components/ha-card";
 import "../../../components/ha-icon-next";
 import "../../../components/ha-tooltip";
 import {
+  apiContext,
+  configContext,
+  connectionContext,
+  registriesContext,
+  statesContext,
+  uiContext,
+} from "../../../data/context";
+import {
   fetchDeviceCompositeSplits,
   type DeviceCompositeSplits,
 } from "../../../data/device/device_registry";
 import { resolveEntityIDs } from "../../../data/selector";
-import type { HomeAssistant } from "../../../types";
+import type { Themes } from "../../../data/ws-themes";
+import type {
+  HomeAssistant,
+  HomeAssistantConfig,
+  HomeAssistantConnection,
+  HomeAssistantRegistries,
+  HomeAssistantUI,
+} from "../../../types";
 import "../../logbook/ha-logbook";
 import type { HaLogbook } from "../../logbook/ha-logbook";
 import type { LogbookNameDetail } from "../../logbook/logbook-entry-model";
@@ -65,8 +88,6 @@ export class HuiLogbookCard extends LitElement implements LovelaceCard {
     };
   }
 
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public layout?: string;
 
   @state() private _config?: LogbookCardConfig;
@@ -78,6 +99,38 @@ export class HuiLogbookCard extends LitElement implements LovelaceCard {
   @state() private _stateFilter?: string[];
 
   @state() private _compositeSplits?: DeviceCompositeSplits;
+
+  @state()
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries!: HomeAssistantRegistries;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: ContextType<typeof statesContext>;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, boolean>({
+    transformer: ({ config }) => isComponentLoaded(config, "logbook"),
+  })
+  private _logbookLoaded!: boolean;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, Themes>({
+    transformer: ({ themes }) => themes,
+  })
+  private _themes!: Themes;
+
+  @consume({ context: connectionContext, subscribe: true })
+  @transform<HomeAssistantConnection, Connection>({
+    transformer: ({ connection }) => connection,
+  })
+  private _connection?: Connection;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   private _loadingCompositeSplits = false;
 
@@ -181,9 +234,9 @@ export class HuiLogbookCard extends LitElement implements LovelaceCard {
   private _getEntityIds(): string[] {
     return this._getMemoizedEntityIds(
       this._getTarget(),
-      this.hass.entities,
-      this.hass.devices,
-      this.hass.areas
+      this._registries.entities,
+      this._registries.devices,
+      this._registries.areas
     );
   }
 
@@ -202,7 +255,7 @@ export class HuiLogbookCard extends LitElement implements LovelaceCard {
   private _getTarget(): HassServiceTarget {
     return this._getMemoizedTarget(
       this._targetPickerValue,
-      this.hass.devices,
+      this._registries.devices,
       this._compositeSplits
     );
   }
@@ -236,8 +289,8 @@ export class HuiLogbookCard extends LitElement implements LovelaceCard {
     this._loadingCompositeSplits = true;
     try {
       this._compositeSplits = await fetchDeviceCompositeSplits(
-        this.hass.connection,
-        this.hass.callWS
+        this._connection!,
+        this._api.callWS
       );
     } catch (_err) {
       this._compositeSplits = {};
@@ -253,7 +306,13 @@ export class HuiLogbookCard extends LitElement implements LovelaceCard {
       devices: HomeAssistant["devices"],
       areas: HomeAssistant["areas"]
     ): string[] =>
-      resolveEntityIDs(this.hass, targetPickerValue, entities, devices, areas)
+      resolveEntityIDs(
+        this._states,
+        targetPickerValue,
+        entities,
+        devices,
+        areas
+      )
   );
 
   private _getNameDetail(): LogbookNameDetail | undefined {
@@ -263,10 +322,10 @@ export class HuiLogbookCard extends LitElement implements LovelaceCard {
     }
     return this._getAutoNameDetail(
       this._getEntityIds(),
-      this.hass.entities,
-      this.hass.devices,
-      this.hass.areas,
-      this.hass.floors
+      this._registries.entities,
+      this._registries.devices,
+      this._registries.areas,
+      this._registries.floors
     );
   }
 
@@ -316,11 +375,13 @@ export class HuiLogbookCard extends LitElement implements LovelaceCard {
   protected willUpdate(changedProperties: PropertyValues<this>) {
     super.willUpdate(changedProperties);
     if (
-      this.hass &&
+      this._connection &&
       this._compositeSplits === undefined &&
       !this._loadingCompositeSplits &&
-      this._getMissingDeviceIds(this._targetPickerValue, this.hass.devices)
-        .length
+      this._getMissingDeviceIds(
+        this._targetPickerValue,
+        this._registries.devices
+      ).length
     ) {
       // A targeted device is missing from the registry; it might be a legacy
       // composite device that was split.
@@ -334,14 +395,14 @@ export class HuiLogbookCard extends LitElement implements LovelaceCard {
     }
     const missing = this._getMissingDeviceIds(
       this._getTarget(),
-      this.hass.devices
+      this._registries.devices
     );
     if (!missing.length) {
       return nothing;
     }
     return html`
       <ha-alert alert-type="warning">
-        ${this.hass.localize("ui.card.logbook.device_not_found", {
+        ${this._localize("ui.card.logbook.device_not_found", {
           count: missing.length,
         })}
       </ha-alert>
@@ -350,32 +411,30 @@ export class HuiLogbookCard extends LitElement implements LovelaceCard {
 
   protected updated(changedProperties: PropertyValues) {
     super.updated(changedProperties);
-    if (!this._config || !this.hass) {
+    if (!this._config || !this._themes) {
       return;
     }
 
-    const configChanged = changedProperties.has("_config");
-    const hassChanged = changedProperties.has("hass");
-    const oldHass = changedProperties.get("hass") as HomeAssistant | undefined;
     const oldConfig = changedProperties.get("_config") as LogbookCardConfig;
 
     if (
-      (hassChanged && oldHass?.themes !== this.hass.themes) ||
-      (configChanged && oldConfig?.theme !== this._config.theme)
+      changedProperties.has("_themes") ||
+      (changedProperties.has("_config") &&
+        oldConfig?.theme !== this._config.theme)
     ) {
-      applyThemesOnElement(this, this.hass.themes, this._config.theme);
+      applyThemesOnElement(this, this._themes, this._config.theme);
     }
   }
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
-    if (!isComponentLoaded(this.hass.config, "logbook")) {
+    if (!this._logbookLoaded) {
       return html`
         <hui-warning>
-          ${this.hass.localize("ui.components.logbook.not_loaded", {
+          ${this._localize("ui.components.logbook.not_loaded", {
             platform: "logbook",
           })}</hui-warning
         >
@@ -391,14 +450,14 @@ export class HuiLogbookCard extends LitElement implements LovelaceCard {
                 <a
                   id=${this._showMoreLinkId}
                   href=${this._showMoreUrl()}
-                  aria-label=${this.hass.localize(
+                  aria-label=${this._localize(
                     "ui.dialogs.more_info_control.show_more"
                   )}
                 >
                   <ha-icon-next></ha-icon-next>
                 </a>
                 <ha-tooltip for=${this._showMoreLinkId} placement="left">
-                  ${this.hass.localize("ui.dialogs.more_info_control.show_more")}
+                  ${this._localize("ui.dialogs.more_info_control.show_more")}
                 </ha-tooltip>
               </h1>`
             : nothing
@@ -411,7 +470,7 @@ export class HuiLogbookCard extends LitElement implements LovelaceCard {
             this._compositeSplits === undefined &&
             this._getMissingDeviceIds(
               this._targetPickerValue,
-              this.hass.devices
+              this._registries.devices
             ).length
               ? nothing
               : html`<ha-logbook
@@ -419,7 +478,6 @@ export class HuiLogbookCard extends LitElement implements LovelaceCard {
                     "is-grid": this.layout === "grid",
                     "is-panel": this.layout === "panel",
                   })}
-                  .hass=${this.hass}
                   .time=${this._time}
                   .entityIds=${this._getEntityIds()}
                   .stateFilter=${this._stateFilter}

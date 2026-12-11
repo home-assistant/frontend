@@ -32,6 +32,7 @@ import { UndoRedoController } from "../../common/controllers/undo-redo-controlle
 import { fireEvent } from "../../common/dom/fire_event";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
 import { ctrlOrCmdLabel } from "../../common/keyboard/ctrl-or-cmd";
+import { renderMoveShortcutHint } from "../../common/keyboard/render-move-shortcut-hint";
 import type { NavigateOptions } from "../../common/navigate";
 import { goBack, navigate, replaceCurrentUrl } from "../../common/navigate";
 import type { LocalizeKeys } from "../../common/translations/localize";
@@ -280,7 +281,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
         subItems: [
           {
             icon: mdiDevices,
-            key: "ui.panel.lovelace.menu.add_device",
+            key: "ui.panel.lovelace.menu.add_device_or_integration",
             visible: true,
             action: this._addDevice,
             overflowAction: this._addDevice,
@@ -472,7 +473,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
       typeof this._curView === "number" ? views[this._curView] : undefined;
 
     const dashboardTitle = this.panel
-      ? getPanelTitle(this.hass, this.panel)
+      ? getPanelTitle(this.hass.localize, this.panel)
       : undefined;
 
     const background = curViewConfig?.background || this.config.background;
@@ -528,6 +529,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
         `;
         return html`
           <ha-tab-group-tab
+            id="move-view-${index}"
             slot="nav"
             panel=${index}
             .active=${current}
@@ -552,6 +554,20 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
                       class="edit-icon view handle"
                       .path=${mdiDragHorizontalVariant}
                     ></ha-svg-icon>
+                    <ha-tooltip
+                      trigger="focus"
+                      association="description"
+                      for="move-view-${index}"
+                    >
+                      ${renderMoveShortcutHint(
+                        this.hass.localize(
+                          `ui.panel.lovelace.editor.edit_view.${rtl ? "move_right" : "move_left"}`
+                        ),
+                        this.hass.localize(
+                          `ui.panel.lovelace.editor.edit_view.${rtl ? "move_left" : "move_right"}`
+                        )
+                      )}
+                    </ha-tooltip>
                     <ha-icon-button
                       .label=${this.hass!.localize(
                         `ui.panel.lovelace.editor.edit_view.${rtl ? "move_right" : "move_left"}`
@@ -690,12 +706,10 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
         </div>
         <hui-view-container
           class=${this._editMode ? "has-tab-bar" : ""}
-          .hass=${this.hass}
           .theme=${curViewConfig?.theme}
           id="view"
         >
-          <hui-view-background .hass=${this.hass} .background=${background}>
-          </hui-view-background>
+          <hui-view-background .background=${background}> </hui-view-background>
         </hui-view-container>
       </div>
     `;
@@ -1113,12 +1127,14 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
 
       const urlPath = this.route?.prefix.slice(1);
       await this.hass.loadFragmentTranslation("config");
-      const dashboards = await fetchDashboards(this.hass);
+      const dashboards = await fetchDashboards(this.hass.callWS);
       const dashboard = dashboards.find((d) => d.url_path === urlPath);
 
       showDashboardStrategyEditorDialog(this, {
         config: this.lovelace!.rawConfig,
-        title: this.panel ? getPanelTitle(this.hass, this.panel) : undefined,
+        title: this.panel
+          ? getPanelTitle(this.hass.localize, this.panel)
+          : undefined,
         saveConfig: this.lovelace!.saveConfig,
         takeControl: () => {
           showSaveDialog(this, {
@@ -1171,7 +1187,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
   private async _editDashboard() {
     const urlPath = this.route?.prefix.slice(1);
     await this.hass.loadFragmentTranslation("config");
-    const dashboards = await fetchDashboards(this.hass);
+    const dashboards = await fetchDashboards(this.hass.callWS);
     const dashboard = dashboards.find((d) => d.url_path === urlPath);
     const lovelace = this.lovelace;
     const lovelaceConfig =
@@ -1377,7 +1393,6 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
       const unusedEntities = document.createElement("hui-unused-entities");
       // Wait for promise to resolve so that the element has been upgraded.
       import("./editor/unused-entities/hui-unused-entities").then(() => {
-        unusedEntities.hass = this.hass!;
         unusedEntities.lovelace = this.lovelace!;
         unusedEntities.narrow = this.narrow;
       });

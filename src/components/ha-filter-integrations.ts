@@ -9,10 +9,10 @@ import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
 import { consume } from "../common/decorators/consume";
 import {
+  FILTER_SEARCH_MIN_OPTIONS,
   FilterPanelController,
   filterPanelStyles,
 } from "../common/controllers/filter-panel-controller";
-import { consumeLocalize } from "../common/decorators/consume-context-entry";
 import { arrayWith, arrayWithout } from "../common/array/array-with";
 import type {
   HASSDomCurrentTargetEvent,
@@ -35,6 +35,10 @@ import "./list/ha-list-selectable";
 import type { HaListSelectable } from "./list/ha-list-selectable";
 import "./input/ha-input-search";
 import type { HaInputSearch } from "./input/ha-input-search";
+
+const isListed = (manifest: IntegrationManifest) =>
+  !manifest.integration_type ||
+  !["entity", "system", "hardware"].includes(manifest.integration_type);
 
 export interface IntegrationFilterCount {
   key: string;
@@ -61,9 +65,6 @@ export class HaFilterIntegrations extends LitElement {
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: ContextType<typeof internationalizationContext>;
-
-  @consumeLocalize()
-  private _localize!: LocalizeFunc;
 
   @consume({ context: manifestsContext, subscribe: true })
   @state()
@@ -92,13 +93,13 @@ export class HaFilterIntegrations extends LitElement {
         @expanded-changed=${this._expandedChanged}
       >
         <div slot="header" class="header">
-          ${this._localize("ui.panel.config.integrations.caption")}
+          ${this._i18n.localize("ui.panel.config.integrations.caption")}
           ${
             this.value?.length
               ? html`<div class="badge">${this.value?.length}</div>
                   <ha-icon-button
                     .path=${mdiFilterVariantRemove}
-                    .label=${this._localize(
+                    .label=${this._i18n.localize(
                       "ui.components.subpage-data-table.clear_filter"
                     )}
                     @click=${this._clearFilter}
@@ -112,15 +113,19 @@ export class HaFilterIntegrations extends LitElement {
           ? html`<div class="content" ${ref(this._content)}>
               ${
                 manifests
-                  ? html`<ha-input-search
-                        appearance="outlined"
-                        .value=${this._filter}
-                        @input=${this._handleSearchChange}
-                      >
-                      </ha-input-search>
+                  ? html`${
+                        this._filter ||
+                        this._listedCount(manifests) > FILTER_SEARCH_MIN_OPTIONS
+                          ? html`<ha-input-search
+                              appearance="outlined"
+                              .value=${this._filter}
+                              @input=${this._handleSearchChange}
+                            ></ha-input-search>`
+                          : nothing
+                      }
                       <ha-list-selectable
                         multi
-                        aria-label=${this._localize(
+                        aria-label=${this._i18n.localize(
                           "ui.panel.config.integrations.caption"
                         )}
                         @ha-list-item-selected=${this._handleItemToggled}
@@ -128,7 +133,7 @@ export class HaFilterIntegrations extends LitElement {
                       >
                         ${repeat(
                           this._integrations(
-                            this._localize,
+                            this._i18n.localize,
                             manifests,
                             this._filter,
                             this._i18n.locale.language
@@ -196,6 +201,10 @@ export class HaFilterIntegrations extends LitElement {
     this._i18n.loadBackendTranslation("title");
   }
 
+  private _listedCount = memoizeOne(
+    (manifests: IntegrationManifest[]) => manifests.filter(isListed).length
+  );
+
   private _integrations = memoizeOne(
     (
       localize: LocalizeFunc,
@@ -210,10 +219,7 @@ export class HaFilterIntegrations extends LitElement {
         }))
         .filter(
           (mnfst) =>
-            (!mnfst.integration_type ||
-              !["entity", "system", "hardware"].includes(
-                mnfst.integration_type
-              )) &&
+            isListed(mnfst) &&
             (!filter ||
               mnfst.name.toLowerCase().includes(filter) ||
               mnfst.domain.toLowerCase().includes(filter))

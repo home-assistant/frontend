@@ -1,6 +1,7 @@
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup } from "lit";
 import { html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { assert, assign, boolean, object, optional, string } from "superstruct";
 import { mdiGestureTap } from "@mdi/js";
@@ -9,15 +10,23 @@ import {
   ITEM_TAP_ACTION_TOGGLE,
 } from "../../cards/hui-todo-list-card";
 import { isComponentLoaded } from "../../../../common/config/is_component_loaded";
+import { consume } from "../../../../common/decorators/consume";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../../common/decorators/consume-context-entry";
+import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-form/ha-form";
-import type { HomeAssistant } from "../../../../types";
+import { configContext } from "../../../../data/context";
+import type { HomeAssistantConfig } from "../../../../types";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import type { TodoListCardConfig } from "../../cards/types";
 import type { LovelaceCardEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
-import type { SchemaUnion } from "../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import { configElementStyle } from "./config-elements-style";
 import { TodoListEntityFeature, TodoSortMode } from "../../../../data/todo";
 import { supportsFeature } from "../../../../common/entity/supports-feature";
@@ -44,12 +53,26 @@ export class HuiTodoListEditor
   extends LitElement
   implements LovelaceCardEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, boolean>({
+    transformer: (value) =>
+      !!value?.config && isComponentLoaded(value.config, "todo"),
+  })
+  private _todoLoaded = false;
 
   @state() private _config?: TodoListCardConfig;
 
+  @state()
+  @consumeEntityState({ entityIdPath: ["_config", "entity"] })
+  private _stateObj?: HassEntityState;
+
   private _schema = memoizeOne(
-    (localize: LocalizeFunc, supportsManualSort: boolean) =>
+    (supportsManualSort: boolean) =>
       [
         { name: "title", selector: { text: {} } },
         {
@@ -66,12 +89,10 @@ export class HuiTodoListEditor
           name: "display_order",
           selector: {
             select: {
-              options: Object.values(TodoSortMode).map((sort) => ({
-                value: sort,
-                label: localize(
-                  `ui.panel.lovelace.editor.card.todo-list.sort_modes.${sort === TodoSortMode.NONE && supportsManualSort ? "manual" : sort}`
-                ),
-              })),
+              translation_key: supportsManualSort
+                ? "display_order_manual"
+                : "display_order",
+              options: Object.values(TodoSortMode),
             },
           },
         },
@@ -105,18 +126,18 @@ export class HuiTodoListEditor
               selector: {
                 select: {
                   mode: "dropdown",
-                  options: Object.values(ITEM_TAP_ACTIONS).map((action) => ({
-                    value: action,
-                    label: localize(
-                      `ui.panel.lovelace.editor.card.todo-list.actions.${action}`
-                    ),
-                  })),
+                  translation_key: "item_tap_action",
+                  options: ITEM_TAP_ACTIONS,
                 },
               },
             },
           ],
         },
-      ] as const
+      ] as const satisfies readonly HaFormSchema[]
+  );
+
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(localize, "ui.panel.lovelace.editor.card.todo-list")
   );
 
   private _data = memoizeOne((config) => ({
@@ -131,16 +152,18 @@ export class HuiTodoListEditor
   }
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
+    const translations = this._translations(this._localize);
+
     return html`
         ${
-          !isComponentLoaded(this.hass.config, "todo")
+          !this._todoLoaded
             ? html`
                 <ha-alert alert-type="error">
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.lovelace.editor.card.shopping-list.integration_not_loaded"
                   )}
                 </ha-alert>
@@ -148,11 +171,11 @@ export class HuiTodoListEditor
             : ""
         }
         <ha-form
-          .hass=${this.hass}
           .data=${this._data(this._config)}
-          .schema=${this._schema(this.hass.localize, this._todoListSupportsFeature(TodoListEntityFeature.MOVE_TODO_ITEM))}
-          .computeLabel=${this._computeLabelCallback}
-          .computeHelper=${this._computeHelperCallback}
+          .schema=${this._schema(this._todoListSupportsFeature(TodoListEntityFeature.MOVE_TODO_ITEM))}
+          .computeLabel=${translations.computeLabel}
+          .computeHelper=${translations.computeHelper}
+          .localizeValue=${translations.localizeValue}
           @value-changed=${this._valueChanged}
         ></ha-form>
       </div>
@@ -168,51 +191,8 @@ export class HuiTodoListEditor
   }
 
   private _todoListSupportsFeature(feature: number): boolean {
-    const entityStateObj = this._config?.entity
-      ? this.hass!.states[this._config?.entity]
-      : undefined;
-    return !!entityStateObj && supportsFeature(entityStateObj, feature);
+    return !!this._stateObj && supportsFeature(this._stateObj, feature);
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    switch (schema.name) {
-      case "theme":
-        return `${this.hass!.localize(
-          "ui.panel.lovelace.editor.card.generic.theme"
-        )} (${this.hass!.localize(
-          "ui.panel.lovelace.editor.card.config.optional"
-        )})`;
-      case "hide_completed":
-      case "hide_create":
-      case "hide_section_headers":
-      case "display_order":
-      case "item_tap_action":
-      case "due_date_period":
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.todo-list.${schema.name}`
-        );
-      default:
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.generic.${schema.name}`
-        );
-    }
-  };
-
-  private _computeHelperCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    switch (schema.name) {
-      case "hide_section_headers":
-      case "due_date_period":
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.todo-list.${schema.name}_helper`
-        );
-      default:
-        return undefined;
-    }
-  };
 
   static get styles(): CSSResultGroup {
     return configElementStyle;

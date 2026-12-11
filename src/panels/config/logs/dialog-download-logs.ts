@@ -116,7 +116,7 @@ class DownloadLogsDialog extends LitElement {
       provider !== "core"
         ? `${provider}_${timeString}.log`
         : `home-assistant_${timeString}.log`;
-    const signedUrl = await getSignedPath(this.hass, downloadUrl);
+    const signedUrl = await getSignedPath(this.hass.callWS, downloadUrl);
     fileDownload(signedUrl.path, logFileName);
     this.closeDialog();
   }

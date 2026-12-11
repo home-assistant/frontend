@@ -1,4 +1,4 @@
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { ensureArray } from "../../common/array/ensure-array";
 import { THEME_COLORS } from "../../common/color/compute-color";
 import { createDurationData } from "../../common/datetime/create_duration_data";
@@ -22,7 +22,7 @@ import type { FrontendLocaleData } from "../translation";
 export interface FormatSelectorValueOptions {
   locale: FrontendLocaleData;
   localize: LocalizeFunc;
-  states: HassEntities;
+  states: HassEntityStates;
   devices: Record<string, DeviceRegistryEntry>;
   areas: Record<string, AreaRegistryEntry>;
   floors: Record<string, FloorRegistryEntry>;
