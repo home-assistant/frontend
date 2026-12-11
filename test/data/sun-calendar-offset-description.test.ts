@@ -89,6 +89,7 @@ describe("legacy sun trigger offset description", () => {
     [{ hours: 0, minutes: 0, seconds: 0 }, "When the sun sets"],
     [-1800, "When the sun sets offset by -30:00"],
     [1800, "When the sun sets offset by +30:00"],
+    ["-0:45", "When the sun sets offset by -45:00"],
   ])("describes %j", (offset, expected) => {
     expect(
       describeTrigger(
