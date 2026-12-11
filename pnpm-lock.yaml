@@ -407,14 +407,14 @@ importers:
         specifier: 6.21.0
         version: 6.21.0(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
       marked:
-        specifier: 18.4.0
-        version: 18.4.0
+        specifier: 18.4.1
+        version: 18.4.1
       marked-footnote:
         specifier: 1.4.0
-        version: 1.4.0(marked@18.4.0)
+        version: 1.4.0(marked@18.4.1)
       marked-gfm-heading-id:
         specifier: 4.1.5
-        version: 4.1.5(marked@18.4.0)
+        version: 4.1.5(marked@18.4.1)
       memoize-one:
         specifier: 7.0.0
         version: 7.0.0
@@ -7181,8 +7181,8 @@ packages:
     engines: {node: '>= 20'}
     hasBin: true
 
-  marked@18.4.0:
-    resolution: {integrity: sha512-evbvoaiBPFO2lk2kSkIbrwjPMuX/HjKyefPdZbtwccsJWY91xlLF/SzB5hRsAOwStztmKC09i+IGsUcTYMt//A==}
+  marked@18.4.1:
+    resolution: {integrity: sha512-t0LCLuEv9HH38OZDnLhwUQZ/bwCeg0tK8eY3ssZHKEtiYW0nS5CKWqwETSt/pP6OC46Zwa26S1m5bwbjKTJgPA==}
     engines: {node: '>= 20'}
     hasBin: true
 
@@ -16145,20 +16145,20 @@ snapshots:
       - react
       - use-sync-external-store
 
-  marked-footnote@1.4.0(marked@18.4.0):
+  marked-footnote@1.4.0(marked@18.4.1):
     dependencies:
-      marked: 18.4.0
+      marked: 18.4.1
 
-  marked-gfm-heading-id@4.1.5(marked@18.4.0):
+  marked-gfm-heading-id@4.1.5(marked@18.4.1):
     dependencies:
       github-slugger: 2.0.0
-      marked: 18.4.0
+      marked: 18.4.1
 
   marked@11.2.0: {}
 
   marked@16.4.2: {}
 
-  marked@18.4.0: {}
+  marked@18.4.1: {}
 
   math-intrinsics@1.1.0: {}
 
