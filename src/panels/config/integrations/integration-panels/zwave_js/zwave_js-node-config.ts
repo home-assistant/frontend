@@ -749,7 +749,7 @@ class ZWaveJSNodeConfig extends LitElement {
     const [nodeMetadata, config, capabilities] = await Promise.all([
       fetchZwaveNodeMetadata(this.hass, device.id),
       fetchZwaveNodeConfigParameters(this.hass, device.id),
-      fetchZwaveNodeCapabilities(this.hass, device.id),
+      fetchZwaveNodeCapabilities(this.hass.connection, device.id),
     ]);
     if (device.id !== this.deviceId) {
       // The user navigated to another node while the data was loading

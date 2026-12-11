@@ -725,10 +725,10 @@ export const fetchZwaveNodeStatus = (
   });
 
 export const fetchZwaveNodeCapabilities = (
-  hass: HomeAssistant,
+  connection: Connection,
   device_id: string
 ): Promise<ZWaveJSNodeCapabilities> =>
-  hass.callWS({
+  callWS(connection, {
     type: "zwave_js/node_capabilities",
     device_id,
   });
@@ -846,6 +846,26 @@ export const reinterviewZwaveNode = (
       device_id,
     }
   );
+
+export const refreshZwaveNodeValues = (
+  connection: Connection,
+  device_id: string
+): Promise<void> =>
+  callWS(connection, {
+    type: "zwave_js/refresh_node_values",
+    device_id,
+  });
+
+export const refreshZwaveNodeCCValues = (
+  connection: Connection,
+  device_id: string,
+  command_class_id: number
+): Promise<void> =>
+  callWS(connection, {
+    type: "zwave_js/refresh_node_cc_values",
+    device_id,
+    command_class_id,
+  });
 
 export const rebuildZwaveNodeRoutes = (
   hass: HomeAssistant,
