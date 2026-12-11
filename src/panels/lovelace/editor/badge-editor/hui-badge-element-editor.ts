@@ -61,7 +61,6 @@ export class HuiBadgeElementEditor extends HuiTypedElementEditor<LovelaceBadgeCo
       case "visibility":
         content = html`
           <hui-badge-visibility-editor
-            .hass=${this.hass}
             .config=${this.value}
             .entityId=${this.value ? getConfigEntityId(this.value) : undefined}
             @value-changed=${this._configChanged}

@@ -2,15 +2,12 @@ import { css, html, LitElement } from "lit";
 import { customElement, property } from "lit/decorators";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LovelaceSectionRawConfig } from "../../../../data/lovelace/config/section";
-import type { HomeAssistant } from "../../../../types";
 import type { VisibilityCondition } from "../../common/validate-condition";
 import "../conditions/ha-card-conditions-editor";
 import "../conditions/ha-visibility-status";
 
 @customElement("hui-section-visibility-editor")
 export class HuiDialogEditSection extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public config!: LovelaceSectionRawConfig;
 
   render() {
@@ -18,7 +15,6 @@ export class HuiDialogEditSection extends LitElement {
     return html`
       <ha-visibility-status .conditions=${conditions}></ha-visibility-status>
       <ha-card-conditions-editor
-        .hass=${this.hass}
         .conditions=${conditions}
         @value-changed=${this._valueChanged}
       >
