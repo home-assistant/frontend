@@ -8,6 +8,7 @@ import { consume } from "../../../../../common/decorators/consume";
 import type { HASSDomEvent } from "../../../../../common/dom/fire_event";
 import { computeDeviceNameDisplay } from "../../../../../common/entity/compute_device_name";
 import { caseInsensitiveStringCompare } from "../../../../../common/string/compare";
+import "../../../../../components/ha-alert";
 import "../../../../../components/ha-button";
 import "../../../../../components/ha-dialog";
 import "../../../../../components/ha-dialog-footer";
@@ -47,7 +48,9 @@ class DialogZWaveJSRefreshNodeValues extends DialogMixin<ZWaveJSRefreshNodeValue
 
   @state() private _commandClass: string | number = ALL_VALUES;
 
-  @state() private _status?: "started" | "finished" | "failed";
+  @state() private _capabilitiesError?: string;
+
+  @state() private _status?: "sending" | "requested" | "failed";
 
   @state() private _error?: string;
 
@@ -87,6 +90,16 @@ class DialogZWaveJSRefreshNodeValues extends DialogMixin<ZWaveJSRefreshNodeValue
                     )}
                   </p>
                 </div>
+                ${
+                  this._capabilitiesError
+                    ? html`<ha-alert alert-type="warning">
+                        ${this._i18n.localize(
+                          "ui.panel.config.zwave_js.refresh_node_values.capabilities_failed",
+                          { error: this._capabilitiesError }
+                        )}
+                      </ha-alert>`
+                    : nothing
+                }
                 <ha-select
                   .label=${this._i18n.localize(
                     "ui.panel.config.zwave_js.refresh_node_values.values_to_refresh"
@@ -111,67 +124,62 @@ class DialogZWaveJSRefreshNodeValues extends DialogMixin<ZWaveJSRefreshNodeValue
               `
             : nothing
         }
-        ${
-          this._status === "started"
-            ? html`
-                <div class="flex-container">
-                  <ha-spinner></ha-spinner>
-                  <div>
+        <div role="status" aria-live="polite">
+          ${
+            this._status === "sending"
+              ? html`
+                  <div class="flex-container">
+                    <ha-spinner></ha-spinner>
                     <p>
                       ${this._i18n.localize(
-                        "ui.panel.config.zwave_js.refresh_node_values.in_progress",
+                        "ui.panel.config.zwave_js.refresh_node_values.sending",
                         { device }
                       )}
                     </p>
-                    <p>
-                      ${this._i18n.localize(
-                        "ui.panel.config.zwave_js.refresh_node_values.run_in_background"
-                      )}
-                    </p>
                   </div>
-                </div>
-              `
-            : nothing
-        }
-        ${
-          this._status === "failed"
-            ? html`
-                <div class="flex-container">
-                  <ha-svg-icon
-                    .path=${mdiCloseCircle}
-                    class="failed"
-                  ></ha-svg-icon>
-                  <div>
+                `
+              : nothing
+          }
+          ${
+            this._status === "failed"
+              ? html`
+                  <div class="flex-container">
+                    <ha-svg-icon
+                      .path=${mdiCloseCircle}
+                      class="failed"
+                    ></ha-svg-icon>
+                    <div>
+                      <p>
+                        ${this._i18n.localize(
+                          "ui.panel.config.zwave_js.refresh_node_values.refresh_failed",
+                          { device }
+                        )}
+                      </p>
+                      ${this._error ? html`<p><em>${this._error}</em></p>` : nothing}
+                    </div>
+                  </div>
+                `
+              : nothing
+          }
+          ${
+            this._status === "requested"
+              ? html`
+                  <div class="flex-container">
+                    <ha-svg-icon
+                      .path=${mdiCheckCircle}
+                      class="success"
+                    ></ha-svg-icon>
                     <p>
                       ${this._i18n.localize(
-                        "ui.panel.config.zwave_js.refresh_node_values.refresh_failed",
+                        "ui.panel.config.zwave_js.refresh_node_values.refresh_requested",
                         { device }
                       )}
                     </p>
-                    ${this._error ? html`<p><em>${this._error}</em></p>` : nothing}
                   </div>
-                </div>
-              `
-            : nothing
-        }
-        ${
-          this._status === "finished"
-            ? html`
-                <div class="flex-container">
-                  <ha-svg-icon
-                    .path=${mdiCheckCircle}
-                    class="success"
-                  ></ha-svg-icon>
-                  <p>
-                    ${this._i18n.localize(
-                      "ui.panel.config.zwave_js.refresh_node_values.refresh_complete",
-                      { device }
-                    )}
-                  </p>
-                </div>
-              `
-            : nothing
-        }
+                `
+              : nothing
+          }
+        </div>
         <ha-dialog-footer slot="footer">
           ${
             !this._status
@@ -228,10 +236,14 @@ class DialogZWaveJSRefreshNodeValues extends DialogMixin<ZWaveJSRefreshNodeValue
     if (!this.params) {
       return;
     }
-    this._capabilities = await fetchZwaveNodeCapabilities(
-      this._connection.connection,
-      this.params.device.id
-    );
+    try {
+      this._capabilities = await fetchZwaveNodeCapabilities(
+        this._connection.connection,
+        this.params.device.id
+      );
+    } catch (err: any) {
+      this._capabilitiesError = err.message;
+    }
   }
 
   private _commandClassSelected(
@@ -242,7 +254,7 @@ class DialogZWaveJSRefreshNodeValues extends DialogMixin<ZWaveJSRefreshNodeValue
 
   private async _refresh(): Promise<void> {
     const deviceId = this.params!.device.id;
-    this._status = "started";
+    this._status = "sending";
     try {
       await (this._commandClass === ALL_VALUES
         ? refreshZwaveNodeValues(this._connection.connection, deviceId)
@@ -251,7 +263,8 @@ class DialogZWaveJSRefreshNodeValues extends DialogMixin<ZWaveJSRefreshNodeValue
             deviceId,
             Number(this._commandClass)
           ));
-      this._status = "finished";
+      // The device reports its values later, this only confirms the request
+      this._status = "requested";
     } catch (err: any) {
       this._error = err.message;
       this._status = "failed";
@@ -284,6 +297,11 @@ class DialogZWaveJSRefreshNodeValues extends DialogMixin<ZWaveJSRefreshNodeValue
 
         ha-svg-icon.introduction {
           color: var(--primary-color);
+        }
+
+        ha-alert {
+          display: block;
+          margin-bottom: var(--ha-space-2);
         }
 
         ha-select {

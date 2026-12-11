@@ -9759,10 +9759,10 @@
             "all_values": "All values",
             "battery_device_warning": "Battery-powered devices only respond when they are awake. Refer to your device's manual for instructions on how to wake the device.",
             "start_refresh": "Refresh values",
-            "in_progress": "Refreshing the values of {device}. This may take some time.",
-            "run_in_background": "You can close this dialog and the refresh will continue in the background.",
+            "capabilities_failed": "The command classes of this device could not be loaded, so you can only refresh all values: {error}",
+            "sending": "Asking {device} to refresh its values.",
             "refresh_failed": "The values of {device} could not be refreshed.",
-            "refresh_complete": "The values of {device} have been refreshed."
+            "refresh_requested": "{device} has been asked to report its current values. They will update in Home Assistant as the device reports them."
           },
           "update_firmware": {
             "title": "Update device firmware",
