@@ -126,7 +126,10 @@ export interface HomeKitEntityOptionField {
 export interface HomeKitEntityOptions {
   entry_id: string | null;
   fields: HomeKitEntityOptionField[];
+  /** Without secrets, like a lock code, which are never sent back */
   values: Record<string, unknown>;
+  /** The secrets that are set; leaving one out of an update keeps it */
+  set_secrets: string[];
   defaults: Record<string, unknown>;
   detected: Record<string, unknown>;
   /** Bridges from before Apple Home use different options; chosen in Repairs */

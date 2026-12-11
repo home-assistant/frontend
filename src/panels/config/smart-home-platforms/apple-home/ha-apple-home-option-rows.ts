@@ -184,6 +184,10 @@ export class HaAppleHomeOptionRows extends LitElement {
     const description = localize(
       `ui.panel.config.apple_home.options.descriptions.${field.name}` as any
     );
+    // A secret that is set stays hidden, and typing a new one replaces it
+    const secretSet =
+      this.options!.set_secrets.includes(field.name) &&
+      !(field.name in this._draft);
     return html`
       <ha-row-item wrap-supporting-text class=${disabled ? "disabled" : ""}>
         <span slot="headline"
@@ -203,6 +207,11 @@ export class HaAppleHomeOptionRows extends LitElement {
           .hass=${this.hass}
           .selector=${field.selector as Selector}
           .value=${this._value(field.name)}
+          .placeholder=${
+            secretSet
+              ? localize("ui.panel.config.apple_home.options.secret_set")
+              : undefined
+          }
           .localizeValue=${this._localizeValue}
           .disabled=${disabled}
           .required=${false}
@@ -238,7 +247,16 @@ export class HaAppleHomeOptionRows extends LitElement {
       this._setDraft({ ...this._draft, [name]: ev.detail.value });
       return;
     }
+    // Saved, but never sent back, so the field keeps what was typed
+    if (this._isSecret(name)) {
+      this._draft = { ...this._draft, [name]: ev.detail.value };
+    }
     this._save(name, ev.detail.value);
+  }
+
+  private _isSecret(name: string) {
+    const field = this.options!.fields.find((option) => option.name === name);
+    return field?.selector.text?.type === "password";
   }
 
   private _save(name: string, value: unknown) {

@@ -10873,6 +10873,7 @@
             "card_title": "Options",
             "conflict": "Bridges set up before Apple Home use different settings for this entity. Choose one in Repairs before changing them here.",
             "open_repairs": "Open Repairs",
+            "secret_set": "Set. Type a new one to replace it.",
             "descriptions": {
               "name": "The name the Apple Home app uses",
               "copy_video": "Send the camera stream as is. Saves CPU, works when the camera uses H.264.",
