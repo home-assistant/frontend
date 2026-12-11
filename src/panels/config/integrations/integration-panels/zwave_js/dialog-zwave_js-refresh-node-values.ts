@@ -68,7 +68,6 @@ class DialogZWaveJSRefreshNodeValues extends DialogMixin<ZWaveJSRefreshNodeValue
     return html`
       <ha-dialog
         open
-        width="small"
         header-title=${this._i18n.localize(
           "ui.panel.config.zwave_js.refresh_node_values.title"
         )}
