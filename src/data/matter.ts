@@ -350,3 +350,46 @@ export const interviewMatterNode = (
     type: "matter/interview_node",
     device_id,
   });
+
+/**
+ * The network commands core offers for a device, each flag named after its
+ * command. A flag core does not send is a command it does not have.
+ */
+export interface MatterNetworkCapabilities {
+  import_thread_dataset?: boolean;
+  adopt_thread_network?: boolean;
+  import_wifi_credentials?: boolean;
+}
+
+export type MatterNetworkAction = keyof MatterNetworkCapabilities;
+
+const MATTER_NETWORK_ACTIONS: MatterNetworkAction[] = [
+  "import_thread_dataset",
+  "adopt_thread_network",
+  "import_wifi_credentials",
+];
+
+export const getMatterNetworkCapabilities = (
+  callWS: HomeAssistant["callWS"],
+  device_id: string
+): Promise<MatterNetworkCapabilities> =>
+  callWS({
+    type: "matter/network_capabilities",
+    device_id,
+  });
+
+/** The network actions core offers for a device, in menu order. */
+export const matterNetworkActions = (
+  capabilities: MatterNetworkCapabilities
+): MatterNetworkAction[] =>
+  MATTER_NETWORK_ACTIONS.filter((action) => capabilities[action] === true);
+
+export const runMatterNetworkAction = (
+  callWS: HomeAssistant["callWS"],
+  device_id: string,
+  action: MatterNetworkAction
+): Promise<void> =>
+  callWS({
+    type: `matter/${action}`,
+    device_id,
+  });

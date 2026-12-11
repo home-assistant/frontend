@@ -10125,7 +10125,33 @@
             "open_commissioning_window": "Share device",
             "manage_fabrics": "Manage fabrics",
             "manage_lock": "Manage access",
-            "view_thread_network": "View Thread network"
+            "view_thread_network": "View Thread network",
+            "import_thread_dataset": "Import Thread network",
+            "adopt_thread_network": "Join preferred Thread network",
+            "import_wifi_credentials": "Import Wi-Fi credentials"
+          },
+          "network_actions": {
+            "import_thread_dataset": {
+              "title": "Import Thread network?",
+              "text": "Home Assistant reads the credentials of this border router's Thread network and stores them. It keeps them up to date when the border router changes the network.",
+              "confirm": "Import",
+              "done": "Thread network imported",
+              "failed": "Could not import the Thread network"
+            },
+            "adopt_thread_network": {
+              "title": "Join preferred Thread network?",
+              "text": "This border router has no Thread network yet. It gets the credentials of your preferred Thread network and joins it as another border router.",
+              "confirm": "Join",
+              "done": "The border router joined your preferred Thread network",
+              "failed": "The border router did not join the Thread network"
+            },
+            "import_wifi_credentials": {
+              "title": "Import Wi-Fi credentials?",
+              "text": "Home Assistant reads the name and password of the Wi-Fi network this device runs and uses them to add Wi-Fi devices with Matter. They replace the Wi-Fi credentials used for that before.",
+              "confirm": "Import",
+              "done": "Wi-Fi credentials imported",
+              "failed": "Could not import the Wi-Fi credentials"
+            }
           },
           "manage_fabrics": {
             "title": "Connected fabrics",

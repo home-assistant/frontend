@@ -2,8 +2,10 @@ import type { Connection } from "home-assistant-js-websocket";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MatterCommissioningParameters } from "../../src/data/matter";
 import {
+  matterNetworkActions,
   matterShareRemainingSeconds,
   matterShareTargetExternal,
+  runMatterNetworkAction,
   watchForNewMatterDevice,
 } from "../../src/data/matter";
 import { subscribeDeviceRegistry } from "../../src/data/ws-device_registry";
@@ -273,5 +275,34 @@ describe("matterShareRemainingSeconds", () => {
     expect(
       matterShareRemainingSeconds(300, requestedAt, requestedAt + 300_000)
     ).toBe(0);
+  });
+});
+
+describe("matterNetworkActions", () => {
+  it("offers the actions core flags, in menu order", () => {
+    expect(
+      matterNetworkActions({
+        import_wifi_credentials: true,
+        adopt_thread_network: false,
+        import_thread_dataset: true,
+      })
+    ).toEqual(["import_thread_dataset", "import_wifi_credentials"]);
+  });
+
+  it("offers nothing a core without the commands leaves out", () => {
+    expect(matterNetworkActions({})).toEqual([]);
+  });
+});
+
+describe("runMatterNetworkAction", () => {
+  it("calls the command named after the action", async () => {
+    const callWS = vi.fn().mockResolvedValue(null);
+
+    await runMatterNetworkAction(callWS, "device-1", "adopt_thread_network");
+
+    expect(callWS).toHaveBeenCalledWith({
+      type: "matter/adopt_thread_network",
+      device_id: "device-1",
+    });
   });
 });

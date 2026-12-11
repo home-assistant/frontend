@@ -1479,6 +1479,7 @@ export class HaConfigDevicePage extends LitElement {
           this._i18n.localize,
           this._hassConfig.config,
           this._displayEntities,
+          this._hassConfig.user,
           device
         )
         .then((actions) => {
