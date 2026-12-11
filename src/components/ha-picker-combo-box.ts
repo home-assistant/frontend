@@ -149,6 +149,10 @@ export class HaPickerComboBox extends ScrollableFadeMixin(LitElement) {
 
   @property() public label?: string;
 
+  /** Accessible name for the search field, so it keeps a name once the placeholder is gone */
+  @property({ attribute: "accessible-label" })
+  public accessibleLabel?: string;
+
   @property() public value?: string;
 
   @property({ attribute: false })
@@ -366,6 +370,7 @@ export class HaPickerComboBox extends ScrollableFadeMixin(LitElement) {
     return html`<ha-input-search
         appearance="outlined"
         .placeholder=${searchLabel}
+        .accessibleLabel=${this.accessibleLabel}
         @blur=${this._resetSelectedItem}
         @input=${this._filterChanged}
       >

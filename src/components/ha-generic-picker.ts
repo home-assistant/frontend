@@ -344,6 +344,7 @@ export class HaGenericPicker extends PickerMixin(LitElement) {
         .shown=${this._opened}
         .allowCustomValue=${this.allowCustomValue}
         .label=${this.searchLabel}
+        .accessibleLabel=${this.ariaLabel || this.label || this.placeholder}
         .value=${this._selectedValue ?? this.value}
         @value-changed=${this._valueChanged}
         .rowRenderer=${this.rowRenderer}

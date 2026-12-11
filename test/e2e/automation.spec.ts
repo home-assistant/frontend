@@ -54,6 +54,8 @@ test.describe("Automation editor", () => {
     const search = entities.locator("ha-input-search input");
     await expect(search).toBeFocused();
     await page.keyboard.type("battery");
+    // The placeholder is gone, so the name has to come from the picker.
+    await expect(search).toHaveAccessibleName("Select an entity");
     // Wait for the top match to be highlighted, so one key reaches the second.
     await expect(
       entities.getByRole("option", { name: "Battery Input sensor" })

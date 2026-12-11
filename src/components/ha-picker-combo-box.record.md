@@ -81,6 +81,7 @@ Built on `LitElement` with `ScrollableFadeMixin`. The search field and list insi
 - `accessibility.4` Section chips have a localised label that says they filter by that section.
 - `accessibility.5` Focus is delegated to the search field.
 - `accessibility.6` When a key moves the active row, the status region reads the row's text, whether it is the selected item, and its place among the rows that can be picked.
+- `accessibility.7` The search field takes `accessibleLabel` as its name. Without it the field has no name, and screen readers only read the placeholder while the field is empty.
 
 **Integration**
 

@@ -100,6 +100,7 @@ Built on `LitElement` with `PickerMixin`. A field that opens a searchable list i
 - `accessibility.12` The field fills the width it gets.
 - `accessibility.13` The list is announced as a list of options, and the picked option as selected.
 - `accessibility.14` The clear button is announced as "Clear", in the language of the user.
+- `accessibility.15` The search field in the list is named after the picker: its aria-label, label or placeholder.
 
 **Integration** `[review]`
 
@@ -139,3 +140,4 @@ Built on `LitElement` with `PickerMixin`. A field that opens a searchable list i
 | before record | The unknown state can be turned off                                                              | For a value that isn't in the list but that the value renderer shows on its own | code comment              |
 | before record | The popover uses the radius of a dropdown menu                                                   | It is a menu surface, not a dialog                                              | code comment              |
 | 2026-12-05    | The field, list and keyboard statements that the area, device and entity pickers share live here | Design review of #56520: they come from the generic picker                      | Matthias (matthiasdebaat) |
+| 2026-12       | The search field is named after the picker                                                       | NVDA read no name after typing, and "Search" would repeat the placeholder       | #55484                    |
