@@ -41,7 +41,7 @@ Built on `LitElement` with `ScrollableFadeMixin`. The search field and list insi
 2. **section chips**: optional `ha-filter-chip` elements to show one section, with optional separators.
 3. **section title**: a sticky `ha-section-title` for the section in view.
 4. **list**: a plain or virtualized selectable list of `ha-list-item-option` rows.
-5. **status**: a visually hidden live region with the number of results.
+5. **status**: a visually hidden live region with the number of results or the active row.
 
 ### Statements
 
@@ -80,6 +80,7 @@ Built on `LitElement` with `ScrollableFadeMixin`. The search field and list insi
 - `accessibility.3` The number of matches is announced in a status region once typing pauses.
 - `accessibility.4` Section chips have a localised label that says they filter by that section.
 - `accessibility.5` Focus is delegated to the search field.
+- `accessibility.6` When a key moves the active row, the status region reads the row's text, whether it is the selected item, and its place among the rows that can be picked.
 
 **Integration**
 
@@ -119,3 +120,4 @@ A `LitElement` with `ScrollableFadeMixin`. Uses `ha-list-selectable` or `ha-list
 | before record | Placeholder rows in the plain list are wrapped in a list item            | So list indexes stay equal to item indexes                                                                                                       | code comment |
 | before record | Section titles are left out of the search index                          | Fuse would index every row as text when the first one is a title                                                                                 | code comment |
 | before record | Mouse down on the list doesn't move focus                                | A focus change would scroll the list to the active row and make the click miss                                                                   | code comment |
+| 2026-12       | The active row is read out in the status region                          | Focus stays in the search field, so NVDA with Chrome said nothing when arrow keys moved the active row                                           | #55484       |

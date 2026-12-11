@@ -35,3 +35,44 @@ export const searchResultsStatus = <T>(
   }
   return localize?.("ui.components.combo-box.result_count", { count, term });
 };
+
+/**
+ * The screen reader message for the active row of a list whose focus stays in
+ * a search field: the row's text and its place among the rows that can be
+ * picked.
+ *
+ * Returns undefined when the active row can't be picked.
+ * @param items - The list rows, with section titles as strings
+ * @param index - The index of the active row
+ * @param isOption - Whether a row can be picked, so placeholder and disabled
+ * rows are skipped and not counted
+ * @param selectedId - The id of the selected item
+ * @param localize - The localize function
+ */
+export const activeOptionStatus = <
+  T extends { id: string; primary: string; secondary?: string },
+>(
+  items: readonly (T | string)[],
+  index: number,
+  isOption: (item: T) => boolean,
+  selectedId?: string,
+  localize?: LocalizeFunc
+): string | undefined => {
+  const options = items.filter(
+    (item): item is T => typeof item !== "string" && isOption(item)
+  );
+  const item = items[index];
+  if (typeof item === "string" || !item || !options.includes(item)) {
+    return undefined;
+  }
+  return localize?.(
+    item.id === selectedId
+      ? "ui.components.combo-box.selected_option"
+      : "ui.components.combo-box.active_option",
+    {
+      option: [item.primary, item.secondary].filter(Boolean).join(", "),
+      index: options.indexOf(item) + 1,
+      count: options.length,
+    }
+  );
+};
