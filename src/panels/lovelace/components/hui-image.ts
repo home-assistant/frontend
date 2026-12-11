@@ -173,6 +173,9 @@ export class HuiImage extends LitElement {
       } else if (!this._connection?.connected) {
         this._stopUpdateCameraInterval();
         this._stopIntersectionObserver();
+        // The observer reports the visibility again on reconnect; the image
+        // only refreshes when that is a change.
+        this._imageVisible = undefined;
         this._loadState = LoadState.Loading;
         this._cameraImageSrc = undefined;
         this._loadedImageSrc = undefined;
