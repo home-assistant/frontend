@@ -52,11 +52,12 @@ test.describe("Automation editor", () => {
     const entities = editor.locator("ha-entities-picker").first();
     await entities.getByRole("button", { name: "Select an entity *" }).click();
     const search = entities.locator("ha-input-search input");
-    await search.fill("battery");
+    await expect(search).toBeFocused();
+    await page.keyboard.type("battery");
+    // Wait for the top match to be highlighted, so one key reaches the second.
     await expect(
-      entities.getByRole("option", { name: "Battery Output sensor" })
-    ).toBeVisible();
-    // The top match is already highlighted, so one key reaches the second.
+      entities.getByRole("option", { name: "Battery Input sensor" })
+    ).toHaveAttribute("active");
     await search.press("ArrowDown");
     await search.press("Enter");
 
