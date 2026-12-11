@@ -3193,6 +3193,11 @@
         },
         "header": "Configure Home Assistant",
         "dashboard": {
+          "restart_required": "Restart Home Assistant to apply changes",
+          "reboot_required": "Reboot your system to apply changes",
+          "restart_sources": "Requested by: {integrations}",
+          "restart": "Restart",
+          "reboot": "Reboot",
           "devices": {
             "main": "Devices & services",
             "secondary": "Integrations, devices, entities, and helpers"
