@@ -51,7 +51,7 @@ import { WaveMotion } from "./wave";
 
 type HandleMotion = "follow" | "drag" | "swipe" | "request" | "return";
 
-type DrawnMotion = "follow" | "drag" | "return";
+type DrawnMotion = "follow" | "drag" | "swipe" | "return";
 
 type ModeSprings = Record<CoverControlMode, PercentSpring>;
 
@@ -270,6 +270,11 @@ export class HaStateControlCover extends LitElement {
     this._frame = undefined;
     const dt = Math.min(100, time - this._lastFrame) / 1000;
     this._lastFrame = time;
+    if (this._drawnMotion === "swipe" && this.request?.mode !== "position") {
+      // Resume following the reported position from the end of the swipe.
+      this._coverSprings.position.jumpTo(this._drawnPosition.value);
+      this._drawnMotion = "follow";
+    }
     let changed = false;
     for (const mode of MODES) {
       const goal = this._drawingGoal(mode);
@@ -287,6 +292,9 @@ export class HaStateControlCover extends LitElement {
   };
 
   private _nextDrawnMotion(): DrawnMotion {
+    if (this._drawnMotion === "swipe") {
+      return "swipe";
+    }
     if (this._drag && this.mode === "position") {
       return "drag";
     }
@@ -306,6 +314,7 @@ export class HaStateControlCover extends LitElement {
     this._drawnMotion = this._nextDrawnMotion();
     switch (this._drawnMotion) {
       case "drag":
+      case "swipe":
         return drawn.jumpTo(this._handleSprings.position.value);
       case "return":
         return this._moveSpring(drawn, cover, dt, RETURN_SPRING);
@@ -508,6 +517,9 @@ export class HaStateControlCover extends LitElement {
         const passedHalfway = Boolean(this._drag?.swipe?.passedHalfway);
         this._setDrag(undefined);
         if (passedHalfway) {
+          if (mode === "position") {
+            this._drawnMotion = "swipe";
+          }
           fireEvent(this, "cover-command", { mode, action });
         }
       },
