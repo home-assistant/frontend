@@ -9941,7 +9941,7 @@
             "set_wifi_credentials_description": "Set the Wi-Fi credentials for Matter devices",
             "set_wifi_credentials_action": "Set",
             "set_thread_credentials": "Set Thread credentials",
-            "set_thread_credentials_description": "Set the Thread operation dataset for Matter devices",
+            "set_thread_credentials_description": "Set the Active Operational Dataset for Matter devices",
             "set_thread_credentials_action": "Set",
             "prompts": {
               "network_name": {
@@ -9965,8 +9965,8 @@
                 "confirm": "Accept device"
               },
               "set_thread": {
-                "title": "Set Thread operation",
-                "input_label": "Dataset",
+                "title": "Set Thread credentials",
+                "input_label": "Active Operational Dataset (TLV)",
                 "confirm": "Set Thread"
               }
             }
