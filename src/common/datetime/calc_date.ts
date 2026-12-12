@@ -10,6 +10,7 @@ import {
   endOfDay,
   differenceInDays,
   addDays,
+  isSameMinute,
 } from "date-fns";
 import { TZDate } from "@date-fns/tz";
 import type { HassConfig } from "home-assistant-js-websocket";
@@ -138,13 +139,14 @@ export const shiftDateRange = (
   } else if (
     calcDateProperty(
       startDate,
-      (date) => startOfDay(date).getMilliseconds() === date.getMilliseconds(),
+      (date) => isSameMinute(date, startOfDay(date)),
       locale,
       config
     ) &&
+    // Picked days end at 23:59, presets at 23:59:59.999
     calcDateProperty(
       endDate,
-      (date) => endOfDay(date).getMilliseconds() === date.getMilliseconds(),
+      (date) => isSameMinute(date, endOfDay(date)),
       locale,
       config
     )
