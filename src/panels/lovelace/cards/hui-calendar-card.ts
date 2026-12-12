@@ -15,12 +15,10 @@ import "../../../components/ha-spinner";
 import type { Calendar } from "../../../data/calendar";
 import { getCalendarColors } from "../../../data/calendar";
 import { CalendarEventsController } from "../../../data/calendar-events-controller";
-import {
-  connectionContext,
-  fullEntitiesContext,
-  uiContext,
-} from "../../../data/context";
-import type { EntityRegistryEntry } from "../../../data/entity/entity_registry";
+import { ConnectionSubscriptionController } from "../../../data/connection-subscription-controller";
+import { connectionContext, uiContext } from "../../../data/context";
+import type { ExtEntityRegistryEntry } from "../../../data/entity/entity_registry";
+import { subscribeEntityRegistryEntries } from "../../../data/entity/entity_registry";
 import type { Themes } from "../../../data/ws-themes";
 import type {
   CalendarViewChanged,
@@ -74,9 +72,10 @@ export class HuiCalendarCard extends LitElement implements LovelaceCard {
 
   @state() private _narrow = false;
 
-  @state()
-  @consume({ context: fullEntitiesContext, subscribe: true })
-  private _entityRegistry?: EntityRegistryEntry[];
+  @state() private _registryEntries?: Record<
+    string,
+    ExtEntityRegistryEntry | null
+  >;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
@@ -103,6 +102,22 @@ export class HuiCalendarCard extends LitElement implements LovelaceCard {
 
   private _events = new CalendarEventsController(this);
 
+  constructor() {
+    super();
+    new ConnectionSubscriptionController(this, {
+      enabled: () => Boolean(this._config),
+      key: () => this._config?.entities.join(),
+      subscribe: (connection) =>
+        subscribeEntityRegistryEntries(
+          connection,
+          this._config!.entities,
+          (entries) => {
+            this._registryEntries = entries;
+          }
+        ),
+    });
+  }
+
   public setConfig(config: CalendarCardConfig): void {
     if (!config.entities?.length) {
       throw new Error("Entities must be specified");
@@ -123,33 +138,27 @@ export class HuiCalendarCard extends LitElement implements LovelaceCard {
   public willUpdate(changedProps: PropertyValues): void {
     super.willUpdate(changedProps);
 
-    // Don't build calendars until entity registry is loaded
-    if (!this._entityRegistry) {
+    // Don't build calendars until the registry entries are loaded
+    if (!this._registryEntries) {
       return;
     }
 
-    // Reset loading state when config changes or entity registry updates
-    if (changedProps.has("_config") || changedProps.has("_entityRegistry")) {
+    // Reset loading state when config changes or registry entries update
+    if (changedProps.has("_config") || changedProps.has("_registryEntries")) {
       this._eventsLoaded = false;
     }
 
     if (
       !this.hasUpdated ||
       (changedProps.has("_config") && this._config?.entities) ||
-      changedProps.has("_entityRegistry")
+      changedProps.has("_registryEntries")
     ) {
       const computedStyles = getComputedStyle(this);
-      const entityOptionsMap = new Map(
-        this._entityRegistry?.map((entry) => [
-          entry.entity_id,
-          entry.options,
-        ]) ?? []
-      );
       if (this._config?.entities) {
         this._calendars = this._config.entities.map((entity, idx) => ({
           entity_id: entity,
           ...getCalendarColors(
-            entityOptionsMap.get(entity)?.calendar?.color,
+            this._registryEntries?.[entity]?.options?.calendar?.color,
             idx,
             computedStyles
           ),
@@ -188,7 +197,7 @@ export class HuiCalendarCard extends LitElement implements LovelaceCard {
       return nothing;
     }
 
-    const loading = !this._entityRegistry || !this._eventsLoaded;
+    const loading = !this._registryEntries || !this._eventsLoaded;
     const rows = this._config.grid_options
       ? this._config.grid_options.rows
       : this._config.layout_options?.grid_rows;
@@ -248,8 +257,8 @@ export class HuiCalendarCard extends LitElement implements LovelaceCard {
       return;
     }
 
-    // Resubscribe when entity registry changes (to update colors)
-    if (changedProps.has("_entityRegistry") && this._entityRegistry) {
+    // Resubscribe when registry entries change (to update colors)
+    if (changedProps.has("_registryEntries") && this._registryEntries) {
       this._events.unsubscribeAll().then(() => {
         this._subscribeCalendarEvents();
       });
@@ -257,7 +266,7 @@ export class HuiCalendarCard extends LitElement implements LovelaceCard {
 
     // If no calendars configured, mark events as loaded to hide spinner
     if (
-      this._entityRegistry &&
+      this._registryEntries &&
       !this._calendars.length &&
       !this._eventsLoaded
     ) {

@@ -1,10 +1,5 @@
 import { mdiClose } from "@mdi/js";
-import type {
-  Connection,
-  HassConfig,
-  HassEntityState,
-  UnsubscribeFunc,
-} from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
@@ -32,26 +27,22 @@ import {
   FORMAT_NUMBER,
   callAlarmAction,
 } from "../../../data/alarm_control_panel";
+import { ConnectionSubscriptionController } from "../../../data/connection-subscription-controller";
 import {
   apiContext,
   configContext,
-  connectionContext,
   formattersContext,
   uiContext,
 } from "../../../data/context";
 import { UNAVAILABLE } from "../../../data/entity/entity";
 import type { ExtEntityRegistryEntry } from "../../../data/entity/entity_registry";
-import {
-  getExtendedEntityRegistryEntry,
-  subscribeEntityRegistry,
-} from "../../../data/entity/entity_registry";
+import { subscribeEntityRegistryEntries } from "../../../data/entity/entity_registry";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import type { Themes } from "../../../data/ws-themes";
 import type {
   HomeAssistant,
   HomeAssistantApi,
   HomeAssistantConfig,
-  HomeAssistantConnection,
   HomeAssistantFormatters,
   HomeAssistantUI,
 } from "../../../types";
@@ -152,26 +143,26 @@ class HuiAlarmPanelCard extends LitElement implements LovelaceCard {
   @consume({ context: apiContext, subscribe: true })
   private _api!: HomeAssistantApi;
 
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: ({ connection }) => connection,
-  })
-  private _connection?: Connection;
-
   @state() private _entry?: ExtEntityRegistryEntry | null;
 
   @state() private _value?: string;
 
-  private _unsubEntityRegistry?: UnsubscribeFunc;
-
-  public connectedCallback() {
-    super.connectedCallback();
-    this._subscribeEntityEntry();
-  }
-
-  public disconnectedCallback() {
-    super.disconnectedCallback();
-    this._unsubscribeEntityRegistry();
+  constructor() {
+    super();
+    new ConnectionSubscriptionController(this, {
+      enabled: () => Boolean(this._config?.entity),
+      key: () => this._config?.entity,
+      subscribe: (connection) => {
+        const entityId = this._config!.entity;
+        return subscribeEntityRegistryEntries(
+          connection,
+          [entityId],
+          (entries) => {
+            this._entry = entries[entityId];
+          }
+        );
+      },
+    });
   }
 
   public async getCardSize(): Promise<number> {
@@ -201,7 +192,6 @@ class HuiAlarmPanelCard extends LitElement implements LovelaceCard {
     }
 
     this._config = { ...config };
-    this._subscribeEntityEntry();
   }
 
   protected updated(changedProps: PropertyValues): void {
@@ -224,38 +214,6 @@ class HuiAlarmPanelCard extends LitElement implements LovelaceCard {
     ) {
       applyThemesOnElement(this, this._themes, this._config.theme);
     }
-  }
-
-  private _unsubscribeEntityRegistry() {
-    if (this._unsubEntityRegistry) {
-      this._unsubEntityRegistry();
-      this._unsubEntityRegistry = undefined;
-    }
-  }
-
-  private _subscribeEntityEntry() {
-    this._unsubscribeEntityRegistry();
-    if (!this.isConnected || !this._config?.entity || !this._connection) {
-      return;
-    }
-    this._unsubEntityRegistry = subscribeEntityRegistry(
-      this._connection,
-      async (entries) => {
-        if (
-          !entries.some((entry) => entry.entity_id === this._config!.entity)
-        ) {
-          return;
-        }
-        try {
-          this._entry = await getExtendedEntityRegistryEntry(
-            this._api.callWS,
-            this._config!.entity
-          );
-        } catch (_e) {
-          this._entry = null;
-        }
-      }
-    );
   }
 
   protected render() {

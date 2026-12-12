@@ -40,7 +40,7 @@ Container components may keep `hass` when they own it and feed providers. Leaf c
 | `reducedMotionContext`                                               | `prefers-reduced-motion` media query                                                                      |
 | `brandsAccessTokenContext`                                           | the `hass` rerender that brand images wait for to get their token                                         |
 
-Lazy contexts subscribe on first consumer and tear down after the last consumer: `labelsContext`, `fullEntitiesContext`, `configEntriesContext`, `manifestsContext`, `triggerDescriptionsContext`, and `conditionDescriptionsContext`.
+Lazy contexts subscribe on first consumer and tear down after the last consumer: `labelsContext`, `fullEntitiesContext`, `mapEntitiesContext` (only zones, persons and device trackers, for map colors), `configEntriesContext`, `manifestsContext`, `triggerDescriptionsContext`, and `conditionDescriptionsContext`.
 
 The single-field contexts such as `localizeContext`, `themesContext`, and `userContext` are deprecated. Use grouped contexts instead.
 

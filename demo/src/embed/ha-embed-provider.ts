@@ -200,6 +200,26 @@ export class HaEmbedProvider extends LitElement {
         return extEntry(entry);
       }
     );
+    // The embedded registry never changes, so the entries are sent once
+    hass.mockWS(
+      "config/entity_registry/subscribe_entries",
+      (
+        msg: { entity_ids: string[] },
+        currentHass: MockHomeAssistant,
+        onChange?: (event: Record<string, unknown>) => void
+      ) => {
+        const entries = registryEntries(currentHass);
+        onChange!(
+          Object.fromEntries(
+            msg.entity_ids.map((entityId) => {
+              const entry = entries.find((item) => item.entity_id === entityId);
+              return [entityId, entry ? extEntry(entry) : null];
+            })
+          )
+        );
+        return () => undefined;
+      }
+    );
     mockExtractFromTarget(hass);
     hass.mockWS("energy/get_prefs", (): EnergyPreferences => ({
       ...EMPTY_PREFERENCES,
