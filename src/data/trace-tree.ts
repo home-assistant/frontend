@@ -282,7 +282,7 @@ export class TraceTree {
                 branchPath,
                 prefix,
                 ensureArray<Action>(option.sequence ?? []),
-                disabled,
+                isDisabled(option, disabled),
                 choices.includes(i) || this._hasTracedSteps(prefix)
               ),
               option,

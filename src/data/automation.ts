@@ -793,6 +793,7 @@ export interface OptionSidebarConfig extends BaseSidebarConfig {
   type: "option";
   save: (value: unknown) => void;
   rename: () => void;
+  disable: () => void;
   duplicate: () => void;
   toggleYamlMode: (yamlMode?: boolean) => void;
   yamlMode?: boolean;
