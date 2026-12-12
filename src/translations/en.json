@@ -4620,14 +4620,7 @@
               "more_info": "[%key:ui::common::more_info%]",
               "last_updated": "[%key:ui::dialogs::more_info_control::last_updated%]",
               "last_changed": "[%key:ui::dialogs::more_info_control::last_changed%]",
-              "attributes": "Attributes",
-              "current_entities": "Current entity states",
-              "filter_entities": "Filter entities",
-              "filter_states": "Filter states",
-              "filter_attributes": "Filter attributes",
-              "no_entities": "No entities",
-              "alert_entity_field": "Entity is a mandatory field",
-              "copy_id": "Copy ID to clipboard"
+              "attributes": "Attributes"
             },
             "templates": {
               "title": "Template",

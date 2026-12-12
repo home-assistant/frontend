@@ -164,8 +164,7 @@ const URL_NORMALIZATION_ASSERTIONS: RouteSmokeCase[] = [
 
 const TOOLS_SUBPAGES: { route: string; element: string }[] = [
   { route: "yaml", element: "tools-yaml-config" },
-  // The new States tool is a Labs preview feature, off here
-  { route: "state", element: "tools-state-legacy" },
+  { route: "state", element: "tools-state" },
   { route: "action", element: "tools-action" },
   { route: "template", element: "tools-template" },
   { route: "event", element: "tools-event" },
@@ -185,7 +184,7 @@ const TOOLS_ROUTE_ASSERTIONS = [
 const TOOLS_REDIRECT_ASSERTIONS = [
   ...["/developer-tools", "/config/developer-tools"].flatMap((oldBase) => [
     routeCase(oldBase, "ha-panel-tools"),
-    routeCase(`${oldBase}/state`, "tools-state-legacy"),
+    routeCase(`${oldBase}/state`, "tools-state"),
   ]),
 ];
 
