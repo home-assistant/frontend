@@ -16,6 +16,7 @@ import type { HaInput } from "../../../../../components/input/ha-input";
 import { updateDeviceRegistryEntry } from "../../../../../data/device/device_registry";
 import type { EntityRegistryEntry } from "../../../../../data/entity/entity_registry";
 import {
+  fetchEntityRegistry,
   getAutomaticEntityIds,
   subscribeEntityRegistry,
   updateEntityRegistryEntry,
@@ -33,6 +34,8 @@ class ZHADeviceCard extends SubscribeMixin(LitElement) {
   @property({ attribute: false }) public hass!: HomeAssistant;
 
   @property({ attribute: false }) public device?: ZHADevice;
+
+  @property({ attribute: false }) public isNewDevice = false;
 
   @property({ type: Boolean }) public narrow = false;
 
@@ -186,10 +189,14 @@ class ZHADeviceCard extends SubscribeMixin(LitElement) {
         device.area_id = updated.area_id;
         this._name = undefined;
         this._area = undefined;
+        if (!this.isNewDevice) {
+          return;
+        }
         this._entityIdsPending = true;
         savingDevice = false;
       }
-      const entityIds = this._entities
+      const entities = await fetchEntityRegistry(this.hass.connection);
+      const entityIds = entities
         .filter((entity) => entity.device_id === device.device_reg_id)
         .map((entity) => entity.entity_id);
       if (entityIds.length) {
