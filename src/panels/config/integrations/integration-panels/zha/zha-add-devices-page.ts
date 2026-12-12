@@ -35,6 +35,8 @@ class ZHAAddDevicesPage extends LitElement {
 
   @state() private _showLogs = false;
 
+  private _deviceIdsAtOpen?: Set<string>;
+
   private _ieeeAddress?: string;
 
   private _addDevicesTimeoutHandle: any = undefined;
@@ -63,6 +65,7 @@ class ZHAAddDevicesPage extends LitElement {
     this._unsubscribe();
     this._error = undefined;
     this._discoveredDevices = {};
+    this._deviceIdsAtOpen = undefined;
     this._formattedEvents = "";
   }
 
@@ -160,6 +163,7 @@ class ZHAAddDevicesPage extends LitElement {
                         class="card"
                         .hass=${this.hass}
                         .device=${device}
+                        .isNewDevice=${this._deviceIdsAtOpen?.has(device.device_reg_id) === false}
                         .narrow=${this.narrow}
                         .showHelp=${this._showHelp}
                       ></zha-device-pairing-status-card>
@@ -228,6 +232,7 @@ class ZHAAddDevicesPage extends LitElement {
     if (!this.hass) {
       return;
     }
+    this._deviceIdsAtOpen ??= new Set(Object.keys(this.hass.devices));
     // "Try again" lands here with the previous subscription still open.
     // Only subscribe once it is closed, so the backend ends that debug logging
     // session before starting the next one
