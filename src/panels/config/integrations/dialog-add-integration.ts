@@ -1,4 +1,4 @@
-import { mdiMenuDown, mdiWeb } from "@mdi/js";
+import { mdiMenuDown, mdiStorefrontOutline, mdiWeb } from "@mdi/js";
 import Fuse from "fuse.js";
 import type { PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
@@ -1369,11 +1369,18 @@ class AddIntegrationDialog extends DialogHistoryMixin<
                       ? html`${
                             this._filter && !rows.length
                               ? html`<div class="empty-search">
-                                  ${this._i18n.localize(
-                                    "ui.panel.config.integrations.search_no_results",
-                                    { term: this._filter }
-                                  )}
-                                </div>`
+                                    ${this._i18n.localize(
+                                      "ui.panel.config.integrations.search_no_results",
+                                      { term: this._filter }
+                                    )}
+                                  </div>
+                                  ${
+                                    !this._integrationFilter
+                                      ? html`<ha-list-base>
+                                          ${this._renderMarketplaceHint()}
+                                        </ha-list-base>`
+                                      : nothing
+                                  }`
                               : nothing
                           }
                           ${
@@ -1407,7 +1414,15 @@ class AddIntegrationDialog extends DialogHistoryMixin<
                                 : nothing
                             }
                             <ha-list-virtualized
-                              .rows=${this._filter ? rows : this._withEndSpace(rows)}
+                              .rows=${this._withEndRows(
+                                rows,
+                                !this._integrationFilter &&
+                                  isComponentLoaded(
+                                    this._hassConfig,
+                                    "marketplace"
+                                  ),
+                                !this._filter
+                              )}
                               .rowRenderer=${this._renderRow}
                               style=${styleMap({
                                 display:
@@ -1627,12 +1642,52 @@ class AddIntegrationDialog extends DialogHistoryMixin<
     this._pushDrilledLevels(wasDrilled);
   }
 
-  private _withEndSpace = memoizeOne(
-    (rows: IntegrationListItem[]): IntegrationListItem[] => [
+  private _withEndRows = memoizeOne(
+    (
+      rows: IntegrationListItem[],
+      hint: boolean,
+      space: boolean
+    ): IntegrationListItem[] => [
       ...rows,
-      { id: "end-space", domain: "", name: "", is_end_space: true },
+      ...(hint
+        ? [
+            {
+              id: "marketplace-hint",
+              domain: "",
+              name: "",
+              interactive: true,
+              is_marketplace_hint: true,
+            },
+          ]
+        : []),
+      ...(space
+        ? [{ id: "end-space", domain: "", name: "", is_end_space: true }]
+        : []),
     ]
   );
+
+  private _renderMarketplaceHint() {
+    if (!isComponentLoaded(this._hassConfig, "marketplace")) {
+      return nothing;
+    }
+    return html`<ha-list-item-button
+      wrap-headline
+      style="margin: var(--ha-space-2) var(--ha-space-4) var(--ha-space-4); width: calc(100% - 2 * var(--ha-space-4)); box-sizing: border-box; border: 1px solid var(--ha-color-border-neutral-quiet); border-radius: var(--ha-border-radius-lg)"
+      @click=${this._openMarketplace}
+    >
+      <ha-svg-icon slot="start" .path=${mdiStorefrontOutline}></ha-svg-icon>
+      <span slot="headline">
+        ${this._i18n.localize("ui.panel.config.integrations.search_marketplace")}
+      </span>
+      <ha-icon-next slot="end"></ha-icon-next>
+    </ha-list-item-button>`;
+  }
+
+  private _openMarketplace = async () => {
+    const search = this._filter ?? "";
+    await this.closeDialog();
+    navigate(`/marketplace/browse/?search=${encodeURIComponent(search)}`);
+  };
 
   private _getProtocols = memoizeOne((components: string[]) =>
     PROTOCOL_INTEGRATIONS.filter((domain) => components.includes(domain))
@@ -1759,6 +1814,9 @@ class AddIntegrationDialog extends DialogHistoryMixin<
     }
     if (integration.is_end_space) {
       return html`<div style="height: var(--ha-space-2)"></div>`;
+    }
+    if (integration.is_marketplace_hint) {
+      return this._renderMarketplaceHint();
     }
     if (integration.is_header) {
       return html`<ha-section-title>${integration.name}</ha-section-title>`;
