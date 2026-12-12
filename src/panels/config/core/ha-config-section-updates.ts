@@ -45,6 +45,7 @@ import {
   filterUpdateEntities,
   filterUpdateEntitiesParameterized,
   installUpdates,
+  isReadOnlyCoreUpdate,
   isSystemUpdate,
   latestVersionIsSkipped,
   updateIsInstalling,
@@ -525,7 +526,8 @@ class HaConfigSectionUpdates extends SubscribeMixin(LitElement) {
       return filterUpdateEntities(entities, formatEntityName).filter(
         (entity) =>
           latestVersionIsSkipped(entity) &&
-          supportsFeature(entity, UpdateEntityFeature.INSTALL)
+          (supportsFeature(entity, UpdateEntityFeature.INSTALL) ||
+            isReadOnlyCoreUpdate(entity))
       );
     }
   );

@@ -119,6 +119,15 @@ export const isSystemUpdate = (entity: UpdateEntity): boolean => {
   );
 };
 
+export const isReadOnlyCoreUpdate = (entity: UpdateEntity): boolean =>
+  entity.attributes.title === HOME_ASSISTANT_CORE_TITLE &&
+  !supportsFeature(entity, UpdateEntityFeature.INSTALL);
+
+// Container Core updates need to appear in system updates despite lacking an install action.
+const isPrimaryUpdate = (entity: UpdateEntity, showSkipped = false): boolean =>
+  updateCanInstall(entity, showSkipped) ||
+  (isReadOnlyCoreUpdate(entity) && updateAvailable(entity, showSkipped));
+
 export const filterUpdateEntities = (
   entities: HassEntityStates,
   formatEntityName: HomeAssistant["formatEntityName"],
@@ -165,7 +174,7 @@ export const countInstallableUpdates = (
   findUpdateEntityIds(getEntityIds(states)).filter(
     (entityId) =>
       !entities?.[entityId]?.hidden &&
-      updateCanInstall(states[entityId] as UpdateEntity)
+      isPrimaryUpdate(states[entityId] as UpdateEntity)
   ).length;
 
 export const filterUpdateEntitiesParameterized = (
@@ -176,9 +185,12 @@ export const filterUpdateEntitiesParameterized = (
 ) =>
   filterUpdateEntities(entities, formatEntityName).filter((entity) => {
     if (showNotInstallable) {
-      return updateCanNotInstall(entity, showSkipped);
+      return (
+        updateCanNotInstall(entity, showSkipped) &&
+        !isReadOnlyCoreUpdate(entity)
+      );
     }
-    return updateCanInstall(entity, showSkipped);
+    return isPrimaryUpdate(entity, showSkipped);
   });
 
 export const installUpdates = (
