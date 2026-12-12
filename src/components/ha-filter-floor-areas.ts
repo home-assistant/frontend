@@ -2,9 +2,11 @@ import type { ContextType } from "@lit/context";
 import { mdiFilterVariantRemove } from "@mdi/js";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
 import { createRef, ref } from "lit/directives/ref";
+import { repeat } from "lit/directives/repeat";
 import memoizeOne from "memoize-one";
+import { arrayWith, arrayWithout } from "../common/array/array-with";
 import { consume } from "../common/decorators/consume";
 import { transform } from "../common/decorators/transform";
 import { getDeviceAreaId } from "../common/entity/context/get_device_context";
@@ -33,6 +35,9 @@ import { findRelated } from "../data/search";
 import "./ha-expansion-panel";
 import "./ha-floor-area-tree";
 import "./ha-icon-button";
+import "./item/ha-list-item-option";
+import type { HaListBase } from "./list/ha-list-base";
+import "./list/ha-list-selectable";
 import "./input/ha-input-search";
 import type { HaInputSearch } from "./input/ha-input-search";
 
@@ -80,11 +85,30 @@ export class HaFilterFloorAreas extends LitElement {
   @property({ type: Boolean, attribute: "include-disabled-entities" })
   public includeDisabledEntities = false;
 
+  /** The page matches the items itself, so no lookup is made for them */
+  @property({ type: Boolean, attribute: "no-lookup" }) public noLookup = false;
+
+  /**
+   * Lets the search text be picked as a pattern the page matches area names
+   * against, where `*` matches anything. Only with `no-lookup`
+   */
+  @property({ type: Boolean, attribute: "allow-patterns" })
+  public allowPatterns = false;
+
   @property({ type: Boolean }) public narrow = false;
 
   @property({ type: Boolean, reflect: true }) public expanded = false;
 
   @state() private _filter = "";
+
+  @query("ha-list-selectable") private _patternList?: HaListBase;
+
+  @query("ha-input-search") private _searchInput?: HaInputSearch;
+
+  // The pattern row to focus once the value changes, as the focused match or
+  // pattern row is removed: the new pattern's row, or else the row that takes
+  // the removed one's place
+  private _refocus?: { text?: string; index: number };
 
   private _content = createRef<HTMLElement>();
 
@@ -126,11 +150,40 @@ export class HaFilterFloorAreas extends LitElement {
     }
   }
 
+  protected updated(properties: PropertyValues) {
+    super.updated(properties);
+
+    if (properties.has("value") && this._refocus) {
+      this._focusPatternRow(this._refocus);
+      this._refocus = undefined;
+    }
+  }
+
+  private async _focusPatternRow(target: { text?: string; index: number }) {
+    await this._patternList?.updateComplete;
+    // Focus moved on, like to the search, so leave it there
+    if (this.shadowRoot?.activeElement) {
+      return;
+    }
+    const rows = this._patternRows();
+    const byText = target.text
+      ? rows.findIndex((row) => !row.match && row.text === target.text)
+      : -1;
+    const index =
+      byText !== -1 ? byText : Math.min(target.index, rows.length - 1);
+    if (this._patternList && index >= 0) {
+      this._patternList.focusItemAtIndex(index);
+    } else {
+      this._searchInput?.focus();
+    }
+  }
+
   protected render() {
     const count =
       (this.value?.areas?.length || 0) +
       (this.value?.floors?.length || 0) +
-      (this.value?.no_area ? 1 : 0);
+      (this.value?.no_area ? 1 : 0) +
+      (this.value?.patterns?.length || 0);
 
     return html`
       <ha-expansion-panel
@@ -161,6 +214,7 @@ export class HaFilterFloorAreas extends LitElement {
               <div class="content" ${ref(this._content)}>
                 ${
                   this._filter ||
+                  this.allowPatterns ||
                   Object.keys(this._floorsReg).length +
                     Object.keys(this._areasReg).length >
                     FILTER_SEARCH_MIN_OPTIONS
@@ -171,6 +225,7 @@ export class HaFilterFloorAreas extends LitElement {
                       ></ha-input-search>`
                     : nothing
                 }
+                ${this.allowPatterns ? this._renderPatterns() : nothing}
                 <ha-floor-area-tree
                   no-area
                   .value=${this.value}
@@ -183,6 +238,91 @@ export class HaFilterFloorAreas extends LitElement {
           : nothing
       }
     `;
+  }
+
+  // The same helper, match option and pattern options as ha-filter-list
+  private _renderPatterns() {
+    const rows = this._patternRows();
+
+    return html`<p class="helper">
+        ${this._i18n.localize("ui.components.subpage-data-table.pattern_helper")}
+      </p>
+      ${
+        rows.length
+          ? html`<ha-list-selectable
+              multi
+              aria-label=${this._i18n.localize("ui.panel.config.areas.caption")}
+              @ha-list-item-selected=${this._patternToggled}
+              @ha-list-item-deselected=${this._patternToggled}
+            >
+              ${repeat(
+                rows,
+                (row) => (row.match ? "match" : `pattern:${row.text}`),
+                (row) =>
+                  html`<ha-list-item-option
+                    appearance="checkbox"
+                    selection-position="end"
+                    .value=${row.text}
+                    .selected=${!row.match}
+                  >
+                    <span slot="headline"
+                      >${
+                        row.match
+                          ? this._i18n.localize(
+                              "ui.components.subpage-data-table.match_pattern",
+                              { pattern: row.text }
+                            )
+                          : row.text
+                      }</span
+                    >
+                  </ha-list-item-option>`
+              )}
+            </ha-list-selectable>`
+          : nothing
+      }`;
+  }
+
+  private _patternRows(): { text: string; match: boolean }[] {
+    const text = this._filter.trim();
+    const patterns = this.value?.patterns ?? [];
+
+    return [
+      ...(text && !patterns.includes(text) ? [{ text, match: true }] : []),
+      ...patterns.map((pattern) => ({ text: pattern, match: false })),
+    ];
+  }
+
+  private _patternToggled(ev: CustomEvent<number>) {
+    const row = this._patternRows()[ev.detail];
+
+    if (!row) {
+      return;
+    }
+
+    const value = this.value ?? {};
+
+    if (
+      (!row.match || ev.type === "ha-list-item-selected") &&
+      this._patternList?.matches(":focus-within")
+    ) {
+      this._refocus = {
+        text: row.match ? row.text : undefined,
+        index: ev.detail,
+      };
+    }
+
+    if (row.match) {
+      if (ev.type !== "ha-list-item-selected") {
+        return;
+      }
+
+      this.value = { ...value, patterns: arrayWith(value.patterns, row.text) };
+      this._filter = "";
+
+      return;
+    }
+
+    this.value = { ...value, patterns: arrayWithout(value.patterns, row.text) };
   }
 
   private _treeChanged(ev: CustomEvent<{ value: FloorAreasFilterValue }>) {
@@ -211,11 +351,20 @@ export class HaFilterFloorAreas extends LitElement {
       !this.value ||
       (!this.value.areas?.length &&
         !this.value.floors?.length &&
-        !this.value.no_area)
+        !this.value.no_area &&
+        !this.value.patterns?.length)
     ) {
       this.value = {};
       fireEvent(this, "data-table-filter-changed", {
         value: {},
+        items: undefined,
+      });
+      return;
+    }
+
+    if (this.noLookup) {
+      fireEvent(this, "data-table-filter-changed", {
+        value: this.value,
         items: undefined,
       });
       return;
@@ -324,6 +473,12 @@ export class HaFilterFloorAreas extends LitElement {
         ha-input-search {
           display: block;
           padding: var(--ha-space-1) var(--ha-space-2) 0;
+        }
+        .helper {
+          margin: 0;
+          padding: var(--ha-space-1) var(--ha-space-4) 0;
+          color: var(--secondary-text-color);
+          font-size: var(--ha-font-size-s);
         }
         .header {
           display: flex;

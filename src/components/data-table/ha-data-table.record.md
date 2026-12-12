@@ -67,6 +67,7 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 - `state.4` Selected rows are marked and carry `aria-selected`. Rows that can't be selected have a disabled checkbox.
 - `state.5` Clickable: the main value is a button and rows react to clicks.
 - `state.6` Collapsed groups hide their rows.
+- `state.7` `[open]` Current row: the row whose id is `activeRowId` has a primary outline, like the automation editor's row in its sidebar, and carries `aria-current`. None by default. For pages that show a row beside the table, such as the States tool's sidebar.
 
 **Behaviour** `[review]`
 
@@ -93,6 +94,7 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 - `accessibility.5` After a mouse click on a heading, focus moves to the scroller. A keyboard click keeps focus on the sort button.
 - `accessibility.6` The sticky copy of a group header hides its button and name from assistive technology, and its button is inert.
 - `accessibility.7` Focused rows stay clear of the sticky group header.
+- `accessibility.8` A page can return focus to a clickable row with `focusRow`, without scrolling. When the row isn't rendered, focus goes to the scroller.
 
 **Integration**
 
