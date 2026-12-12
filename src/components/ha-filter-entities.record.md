@@ -61,7 +61,7 @@ Built on `ha-expansion-panel`, `ha-input-search` and `ha-list-selectable-virtual
 
 - `behaviour.1` Entities of the filtered type's own domain are left out.
 - `behaviour.2` Search matches the entity ID and name, ignoring case.
-- `behaviour.3` On a change it looks up the related items and fires the filter change with them.
+- `behaviour.3` On a change it looks up the related items and fires the filter change with them. A pattern looks up every entity whose name or entity ID it matches.
 
 **Content** `[review]`
 
@@ -89,7 +89,7 @@ Built on `ha-expansion-panel`, `ha-input-search` and `ha-list-selectable-virtual
 
 `[review]`
 
-A `LitElement` with the shared filter panel controller and styles. No custom properties of its own.
+A `LitElement` with the shared filter panel controller and styles. It renders its list with `ha-filter-list`.
 
 ## 4. Usage
 

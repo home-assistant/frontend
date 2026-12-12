@@ -994,6 +994,8 @@
         "no_device_class": "No device class",
         "no_voice_assistant": "No voice assistant",
         "no_blueprint": "No blueprint",
+        "match_pattern": "Match {pattern}",
+        "pattern_helper": "Pick from the list, or match any text. * matches anything.",
         "exit_selection_mode": "Exit selection mode",
         "enter_selection_mode": "Enter selection mode",
         "sort_by": "Sort by {sortColumn}",

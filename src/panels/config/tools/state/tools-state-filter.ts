@@ -4,9 +4,9 @@ import type {
 } from "home-assistant-js-websocket";
 import { computeDomain } from "../../../../common/entity/compute_domain";
 import { getEntityAreaId } from "../../../../common/entity/context/get_entity_context";
-import { escapeRegExp } from "../../../../common/string/escape_regexp";
 import {
   matchesListFilter,
+  wildcardRegExp,
   type DataTableFiltersItems,
   type DataTableFiltersValue,
   type DataTableFiltersValues,
@@ -15,9 +15,6 @@ import type { EntitySources } from "../../../../data/entity/entity_sources";
 import type { HomeAssistantRegistries } from "../../../../types";
 
 export const ATTRIBUTE_FILTER = "tools-state-filter-attribute";
-
-export const wildcardRegExp = (filter: string): RegExp =>
-  RegExp(escapeRegExp(filter).replace(/\\\*/g, ".*"), "i");
 
 export const attributeFilterText = (
   value: DataTableFiltersValue

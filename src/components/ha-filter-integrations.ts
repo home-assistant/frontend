@@ -4,37 +4,33 @@ import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { createRef, ref } from "lit/directives/ref";
-import { repeat } from "lit/directives/repeat";
 import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
 import { consume } from "../common/decorators/consume";
 import {
-  FILTER_SEARCH_MIN_OPTIONS,
   FilterPanelController,
   filterPanelStyles,
 } from "../common/controllers/filter-panel-controller";
-import { arrayWith, arrayWithout } from "../common/array/array-with";
-import type {
-  HASSDomCurrentTargetEvent,
-  HASSDomEvent,
-} from "../common/dom/fire_event";
+import type { HASSDomEvent } from "../common/dom/fire_event";
 import { fireEvent } from "../common/dom/fire_event";
 import { stringCompare } from "../common/string/compare";
 import type { LocalizeFunc } from "../common/translations/localize";
 import { internationalizationContext, manifestsContext } from "../data/context";
+import type { ListFilterValue } from "../data/data_table_filters";
+import {
+  hasFilterSelection,
+  listFilterCount,
+  listFilterValue,
+} from "../data/data_table_filters";
 import type { IntegrationManifest } from "../data/integration";
 import { domainToName } from "../data/integration";
 import "./ha-domain-icon";
 import "./ha-expansion-panel";
 import "./ha-badge";
+import "./ha-filter-list";
+import type { FilterListItem } from "./ha-filter-list";
 import "./ha-svg-icon";
 import "./ha-tooltip";
-import "./item/ha-list-item-option";
-import type { HaListItemOption } from "./item/ha-list-item-option";
-import "./list/ha-list-selectable";
-import type { HaListSelectable } from "./list/ha-list-selectable";
-import "./input/ha-input-search";
-import type { HaInputSearch } from "./input/ha-input-search";
 
 const isListed = (manifest: IntegrationManifest) =>
   !manifest.integration_type ||
@@ -50,11 +46,16 @@ export interface IntegrationFilterCount {
 
 @customElement("ha-filter-integrations")
 export class HaFilterIntegrations extends LitElement {
-  @property({ attribute: false }) public value?: string[];
+  // A plain list of domains is sent while patterns are off
+  @property({ attribute: false }) public value?: string[] | ListFilterValue;
 
   @property({ type: Boolean }) public narrow = false;
 
   @property({ type: Boolean, reflect: true }) public expanded = false;
+
+  /** Lets free text be picked too, which sends a list filter value */
+  @property({ type: Boolean, attribute: "allow-patterns" })
+  public allowPatterns = false;
 
   /** Counts to show beside each integration, by domain. */
   @property({ attribute: false }) public counts?: Record<
@@ -75,7 +76,7 @@ export class HaFilterIntegrations extends LitElement {
       Object.values(manifests)
   );
 
-  @state() private _filter?: string;
+  @state() private _search = "";
 
   private _content = createRef<HTMLElement>();
 
@@ -86,6 +87,8 @@ export class HaFilterIntegrations extends LitElement {
       ? this._manifestList(this._manifests)
       : undefined;
 
+    const count = listFilterCount(listFilterValue(this.value));
+
     return html`
       <ha-expansion-panel
         left-chevron
@@ -95,8 +98,8 @@ export class HaFilterIntegrations extends LitElement {
         <div slot="header" class="header">
           ${this._i18n.localize("ui.panel.config.integrations.caption")}
           ${
-            this.value?.length
-              ? html`<div class="badge">${this.value?.length}</div>
+            count
+              ? html`<div class="badge">${count}</div>
                   <ha-icon-button
                     .path=${mdiFilterVariantRemove}
                     .label=${this._i18n.localize(
@@ -113,52 +116,22 @@ export class HaFilterIntegrations extends LitElement {
           ? html`<div class="content" ${ref(this._content)}>
               ${
                 manifests
-                  ? html`${
-                        this._filter ||
-                        this._listedCount(manifests) > FILTER_SEARCH_MIN_OPTIONS
-                          ? html`<ha-input-search
-                              appearance="outlined"
-                              .value=${this._filter}
-                              @input=${this._handleSearchChange}
-                            ></ha-input-search>`
-                          : nothing
-                      }
-                      <ha-list-selectable
-                        multi
-                        aria-label=${this._i18n.localize(
-                          "ui.panel.config.integrations.caption"
-                        )}
-                        @ha-list-item-selected=${this._handleItemToggled}
-                        @ha-list-item-deselected=${this._handleItemToggled}
-                      >
-                        ${repeat(
-                          this._integrations(
-                            this._i18n.localize,
-                            manifests,
-                            this._filter,
-                            this._i18n.locale.language
-                          ),
-                          (i) => i.domain,
-                          (integration) =>
-                            html`<ha-list-item-option
-                              appearance="checkbox"
-                              selection-position="end"
-                              .value=${integration.domain}
-                              .selected=${
-                                this.value?.includes(integration.domain) ??
-                                false
-                              }
-                            >
-                              <ha-domain-icon
-                                slot="start"
-                                .domain=${integration.domain}
-                                brand-fallback
-                              ></ha-domain-icon>
-                              <span slot="headline">${integration.name}</span>
-                              ${this._renderCounts(integration.domain)}
-                            </ha-list-item-option>`
-                        )}
-                      </ha-list-selectable>`
+                  ? html`<ha-filter-list
+                      .items=${this._integrations(
+                        this._i18n.localize,
+                        manifests,
+                        this._i18n.locale.language,
+                        this.counts
+                      )}
+                      .value=${listFilterValue(this.value)}
+                      .label=${this._i18n.localize(
+                        "ui.panel.config.integrations.caption"
+                      )}
+                      .search=${this._search}
+                      .allowPatterns=${this.allowPatterns}
+                      @filter-list-search-changed=${this._searchChanged}
+                      @filter-list-value-changed=${this._valueChanged}
+                    ></ha-filter-list>`
                   : nothing
               }
             </div>`
@@ -167,14 +140,28 @@ export class HaFilterIntegrations extends LitElement {
     `;
   }
 
-  private _renderCounts(domain: string): TemplateResult | typeof nothing {
-    const counts = this.counts?.[domain];
+  private _renderCounts(
+    domain: string,
+    allCounts: Record<string, IntegrationFilterCount[]> | undefined
+  ): TemplateResult | undefined {
+    const counts = allCounts?.[domain];
 
     if (!counts?.length) {
-      return nothing;
+      return undefined;
     }
 
-    return html`<span slot="supporting-text" class="counts">
+    return html`<span
+      slot="supporting-text"
+      style=${styleMap({
+        display: "flex",
+        "flex-wrap": "wrap",
+        gap: "var(--ha-space-1)",
+        "margin-top": "var(--ha-space-1)",
+        "--ha-badge-size": "22px",
+        "--ha-badge-icon-size": "14px",
+        "--ha-badge-font-size": "var(--ha-font-size-xs)",
+      })}
+    >
       ${counts.map(
         (item) =>
           html`<ha-badge
@@ -201,49 +188,43 @@ export class HaFilterIntegrations extends LitElement {
     this._i18n.loadBackendTranslation("title");
   }
 
-  private _listedCount = memoizeOne(
-    (manifests: IntegrationManifest[]) => manifests.filter(isListed).length
-  );
-
   private _integrations = memoizeOne(
     (
       localize: LocalizeFunc,
       manifest: IntegrationManifest[],
-      filter: string | undefined,
-      language: string
-    ) =>
+      language: string,
+      counts: Record<string, IntegrationFilterCount[]> | undefined
+    ): FilterListItem[] =>
       manifest
+        .filter(isListed)
         .map((mnfst) => ({
-          ...mnfst,
-          name: domainToName(localize, mnfst.domain, mnfst),
+          value: mnfst.domain,
+          label: domainToName(localize, mnfst.domain, mnfst),
+          keywords: [mnfst.domain],
+          icon: html`<ha-domain-icon
+            slot="start"
+            .domain=${mnfst.domain}
+            brand-fallback
+          ></ha-domain-icon>`,
+          supporting: this._renderCounts(mnfst.domain, counts),
         }))
-        .filter(
-          (mnfst) =>
-            isListed(mnfst) &&
-            (!filter ||
-              mnfst.name.toLowerCase().includes(filter) ||
-              mnfst.domain.toLowerCase().includes(filter))
-        )
-        .sort((a, b) => stringCompare(a.name, b.name, language))
+        .sort((a, b) => stringCompare(a.label, b.label, language))
   );
 
-  private _handleItemToggled(
-    ev: HASSDomEvent<number> & HASSDomCurrentTargetEvent<HaListSelectable>
-  ) {
-    const domain = (
-      ev.currentTarget.items[ev.detail] as HaListItemOption | undefined
-    )?.value;
-    if (!domain) {
-      return;
-    }
+  private _searchChanged(ev: HASSDomEvent<{ search: string }>) {
+    this._search = ev.detail.search;
+  }
 
-    this.value =
-      ev.type === "ha-list-item-selected"
-        ? arrayWith(this.value, domain)
-        : arrayWithout(this.value, domain);
+  private _valueChanged(ev: HASSDomEvent<{ value: ListFilterValue }>) {
+    const value = ev.detail.value;
+    this.value = this.allowPatterns ? value : (value.ids ?? []);
 
     fireEvent(this, "data-table-filter-changed", {
-      value: this.value.length ? this.value : undefined,
+      value: hasFilterSelection(value)
+        ? this.allowPatterns
+          ? value
+          : value.ids
+        : undefined,
       items: undefined,
     });
   }
@@ -257,24 +238,10 @@ export class HaFilterIntegrations extends LitElement {
     });
   }
 
-  private _handleSearchChange(ev: InputEvent) {
-    const target = ev.target as HaInputSearch;
-    this._filter = (target.value ?? "").toLowerCase();
-  }
-
   static get styles(): CSSResultGroup {
     return [
       filterPanelStyles,
       css`
-        ha-list-selectable {
-          display: flex;
-          flex: 1;
-          min-height: 0;
-        }
-        ha-list-selectable::part(base) {
-          flex: 1;
-          min-height: 0;
-        }
         .header {
           display: flex;
           align-items: center;
@@ -298,19 +265,6 @@ export class HaFilterIntegrations extends LitElement {
           text-align: center;
           padding: 0px 2px;
           color: var(--text-primary-color);
-        }
-        ha-input-search {
-          display: block;
-          padding: var(--ha-space-1) var(--ha-space-2) 0;
-        }
-        .counts {
-          display: flex;
-          flex-wrap: wrap;
-          gap: var(--ha-space-1);
-          margin-top: var(--ha-space-1);
-          --ha-badge-size: 22px;
-          --ha-badge-icon-size: 14px;
-          --ha-badge-font-size: var(--ha-font-size-xs);
         }
       `,
     ];

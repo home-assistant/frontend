@@ -87,7 +87,7 @@ A filter for the filter pane, built on `LitElement`. Shows the options the calle
 
 `[review]`
 
-A `LitElement` that uses `FilterPanelController` and `filterPanelStyles` for the expand and collapse animation.
+A `LitElement` that uses `FilterPanelController` and `filterPanelStyles` for the expand and collapse animation. It renders its list with `ha-filter-list`.
 
 ## 4. Usage
 
