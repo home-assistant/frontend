@@ -59,6 +59,10 @@ export class HaDeviceInfoZWaveJS extends SubscribeMixin(LitElement) {
       return;
     }
 
+    // This element is reused across devices, so drop results that arrive
+    // after the page has moved to another device
+    const deviceId = this.device.id;
+
     const configEntries = await getConfigEntries(this.hass, {
       domain: "zwave_js",
     });
@@ -75,16 +79,24 @@ export class HaDeviceInfoZWaveJS extends SubscribeMixin(LitElement) {
 
     this._configEntry = configEntry;
 
-    this._node = await fetchZwaveNodeStatus(this.hass, this.device.id);
+    const node = await fetchZwaveNodeStatus(this.hass, deviceId);
+    if (this.device.id !== deviceId) {
+      return;
+    }
+    this._node = node;
+    this._rfRegion = undefined;
 
     // The RF region belongs to the adapter, so only its device shows it
-    this._rfRegion = this._node.is_controller_node
-      ? (
-          await fetchZwaveNetworkStatus(this.hass.connection, {
-            device_id: this.device.id,
-          })
-        ).controller.rf_region
-      : undefined;
+    if (!node.is_controller_node) {
+      return;
+    }
+
+    const network = await fetchZwaveNetworkStatus(this.hass.connection, {
+      device_id: deviceId,
+    });
+    if (this.device.id === deviceId) {
+      this._rfRegion = network.controller.rf_region;
+    }
   }
 
   protected render() {
