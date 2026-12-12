@@ -3315,6 +3315,10 @@
           "lorawan": {
             "main": "LoRaWAN",
             "secondary": "Long-range wireless devices and connections"
+          },
+          "smart_home_platforms": {
+            "main": "Smart home platforms",
+            "secondary": "Other smart home platforms"
           }
         },
         "common": {
@@ -5895,7 +5899,8 @@
               "and_more": "And more",
               "try_one_month": "Try 1 month for free",
               "sign_in": "Sign in"
-            }
+            },
+            "moved_platforms": "Amazon Alexa and Google Assistant moved to {link}."
           },
           "debug": {
             "header": "Debug assistant",
@@ -10682,6 +10687,15 @@
             "integration_not_configured": "Set up the device integration to add this device to Home Assistant.",
             "unsupported_model": "This device model is not supported by a configured integration."
           }
+        },
+        "smart_home_platforms": {
+          "alexa": "Amazon Alexa",
+          "google": "Google Assistant",
+          "status_on": "On",
+          "status_off": "Off",
+          "status_not_set_up": "Not set up",
+          "manual_setup": "You can also set this up yourself without Home Assistant Cloud. See the {documentation}.",
+          "documentation": "documentation"
         }
       },
       "lovelace": {
