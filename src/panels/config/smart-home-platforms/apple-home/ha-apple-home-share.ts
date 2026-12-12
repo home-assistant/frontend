@@ -32,6 +32,7 @@ import "../../../../components/ha-svg-icon";
 import "../../../../components/ha-select-box";
 import "../../../../components/ha-state-icon";
 import "../../../../components/ha-tip";
+import "../../../../components/input/ha-input";
 import "../../../../components/item/ha-list-item-base";
 import "../../../../components/item/ha-list-item-button";
 import "../../../../components/item/ha-list-item-option";
@@ -140,6 +141,9 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
   @state() private _pending?: HomeKitRules;
 
   @state() private _adding?: AddingKind;
+
+  /** The pattern typed in the Exceptions card being added to */
+  @state() private _pattern = "";
 
   /** Where, as picked but not saved yet */
   @state() private _whereDraft?: WhereDraft;
@@ -531,18 +535,34 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
             ? html`<div class="card-content">
                 <ha-entity-picker
                   autofocus
-                  allow-custom-entity
                   .hass=${this.hass}
                   .excludeEntities=${entityIds}
                   .placeholder=${localize(
                     "ui.panel.config.apple_home.share.exception_placeholder"
                   )}
-                  .helper=${localize(
-                    "ui.panel.config.apple_home.share.exception_helper"
-                  )}
                   .kind=${kind}
                   @value-changed=${this._addException}
                 ></ha-entity-picker>
+                <div class="pattern-row">
+                  <ha-input
+                    .label=${localize(
+                      "ui.panel.config.apple_home.share.pattern_label"
+                    )}
+                    .hint=${this._patternHint()}
+                    .value=${this._pattern}
+                    .kind=${kind}
+                    @input=${this._patternInput}
+                    @keydown=${this._patternKeydown}
+                  ></ha-input>
+                  <ha-button
+                    appearance="filled"
+                    .kind=${kind}
+                    .disabled=${!isPattern(this._pattern)}
+                    @click=${this._addPattern}
+                  >
+                    ${localize("ui.common.add")}
+                  </ha-button>
+                </div>
               </div>`
             : nothing
         }
@@ -928,6 +948,44 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
 
   private _startAdding(ev) {
     this._adding = ev.currentTarget.kind;
+    this._pattern = "";
+  }
+
+  private _patternHint() {
+    const localize = this.hass.localize;
+    if (!isPattern(this._pattern)) {
+      return localize("ui.panel.config.apple_home.share.exception_helper");
+    }
+    const regex = patternRegex(this._pattern.trim());
+    return localize("ui.panel.config.apple_home.share.pattern_matches", {
+      count: Object.keys(this.hass.states).filter((entityId) =>
+        regex.test(entityId)
+      ).length,
+    });
+  }
+
+  private _patternInput(ev) {
+    this._pattern = ev.target.value;
+  }
+
+  private _patternKeydown(ev: KeyboardEvent) {
+    if (ev.key === "Enter") {
+      this._addPattern(ev);
+    }
+  }
+
+  private _addPattern(ev) {
+    const kind: "always" | "never" = ev.currentTarget.kind;
+    const pattern = this._pattern.trim();
+    if (!isPattern(pattern)) {
+      return;
+    }
+    this._adding = undefined;
+    this._pattern = "";
+    const globs = this._rules[GLOBS[kind]];
+    if (!globs.includes(pattern)) {
+      this._save({ ...this._rules, [GLOBS[kind]]: [...globs, pattern] });
+    }
   }
 
   private _addException(ev) {
@@ -937,13 +995,6 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
       return;
     }
     this._adding = undefined;
-    if (isPattern(value)) {
-      const globs = this._rules[GLOBS[kind]];
-      if (!globs.includes(value)) {
-        this._save({ ...this._rules, [GLOBS[kind]]: [...globs, value] });
-      }
-      return;
-    }
     const entityId = value;
     const other = kind === "always" ? "never" : "always";
     this._save({
@@ -1035,6 +1086,18 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
         }
         .empty {
           opacity: 0.6;
+        }
+        .pattern-row {
+          display: flex;
+          align-items: flex-start;
+          gap: var(--ha-space-2);
+          margin-top: var(--ha-space-4);
+        }
+        .pattern-row ha-input {
+          flex: 1;
+        }
+        .pattern-row ha-button {
+          margin-top: var(--ha-space-2);
         }
         .card-content.select {
           padding-top: var(--ha-space-2);
