@@ -67,11 +67,13 @@ Built on `LitElement`. Edits an action call: the action, its target and its data
 
 **Behaviour** `[review]`
 
-- `behaviour.1` Fields are only shown when an entity in the target supports them, by feature or attribute. With a template target, all fields are shown.
+- `behaviour.1` Fields are only shown when an entity in the target supports them, by feature or attribute. With a template target, all fields pass this check. Their `visible` condition still applies, see `behaviour.6`.
 - `behaviour.2` A field with a template switches to a template or object selector and keeps it until the field is cleared.
 - `behaviour.3` Clicking a field name or description toggles its checkbox.
 - `behaviour.4` In narrow mode, fields stack below their name, except switches. Target-like selectors always stack.
 - `behaviour.5` Errors for fields that aren't shown are listed at the end with the field key.
+- `behaviour.6` A field or section can have a `visible` condition. It is hidden when the condition does not match. If the condition reads a field that holds a template, the field stays visible.
+- `behaviour.7` When the user changes a field, the values of hidden fields are removed. A required field that shows again gets its default value back.
 
 **Content** `[review]`
 
