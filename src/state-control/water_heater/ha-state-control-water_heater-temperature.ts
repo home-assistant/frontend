@@ -6,6 +6,7 @@ import { customElement, property, state } from "lit/decorators";
 import { keyed } from "lit/directives/keyed";
 import { styleMap } from "lit/directives/style-map";
 import { consume } from "../../common/decorators/consume";
+import { fitText } from "../../common/dom/fit-text-directive";
 import { UNIT_F } from "../../common/const";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
@@ -152,7 +153,7 @@ export class HaStateControlWaterHeaterTemperature extends LitElement {
   private _renderLabel() {
     if (this.stateObj.state === UNAVAILABLE) {
       return html`
-        <p class="label disabled">
+        <p class="label disabled" ${fitText()}>
           ${this._formatters.formatEntityState(this.stateObj, UNAVAILABLE)}
         </p>
       `;
@@ -166,14 +167,16 @@ export class HaStateControlWaterHeaterTemperature extends LitElement {
       !this._targetTemperature
     ) {
       return html`
-        <p class="label">
+        <p class="label" ${fitText()}>
           ${this._formatters.formatEntityState(this.stateObj)}
         </p>
       `;
     }
 
     return html`
-      <p class="label">${this._localize("ui.card.water_heater.target")}</p>
+      <p class="label" ${fitText()}>
+        ${this._localize("ui.card.water_heater.target")}
+      </p>
     `;
   }
 
