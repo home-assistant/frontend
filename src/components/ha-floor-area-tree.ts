@@ -55,6 +55,12 @@ export class HaFloorAreaTree extends LitElement {
   /** Adds a choice for items without an area */
   @property({ type: Boolean, attribute: "no-area" }) public noArea = false;
 
+  /** Text below a floor or an area, like how many items it has */
+  @property({ attribute: false }) public supportingText?: (
+    type: FloorAreaType,
+    id: string
+  ) => string | undefined;
+
   /** Accessible name of the list */
   @property() public label?: string;
 
@@ -121,6 +127,7 @@ export class HaFloorAreaTree extends LitElement {
               >
                 <ha-floor-icon slot="start" .floor=${floor}></ha-floor-icon>
                 <span slot="headline">${floor.name}</span>
+                ${this._renderSupportingText("floors", floor.floor_id)}
               </ha-list-item-option>
               ${repeat(
                 floor.areas,
@@ -198,8 +205,14 @@ export class HaFloorAreaTree extends LitElement {
               ></ha-svg-icon>`
         }
         <span slot="headline">${area.name}</span>
+        ${this._renderSupportingText("areas", area.area_id)}
       </ha-list-item-option>
     `;
+  }
+
+  private _renderSupportingText(type: FloorAreaType, id: string) {
+    const text = this.supportingText?.(type, id);
+    return text ? html`<span slot="supporting-text">${text}</span>` : nothing;
   }
 
   private _handleAdded(ev: CustomEvent<number>) {

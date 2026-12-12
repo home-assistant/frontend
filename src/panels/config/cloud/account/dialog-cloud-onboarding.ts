@@ -395,7 +395,7 @@ export class DialogCloudOnboarding extends LitElement {
   private _assistantCard(
     name: string,
     icon: string,
-    colorKey: string,
+    platform: "alexa" | "google",
     tagline: string,
     bullets: string[],
     linked: boolean
@@ -403,7 +403,7 @@ export class DialogCloudOnboarding extends LitElement {
     return html`
       <div class="option-card">
         <div class="option-head">
-          <div class="option-icon ${colorKey}">
+          <div class="option-icon ${platform}">
             <ha-svg-icon .path=${icon}></ha-svg-icon>
           </div>
           <div class="option-heading">
@@ -428,7 +428,7 @@ export class DialogCloudOnboarding extends LitElement {
                 <div class="option-actions">
                   <ha-button
                     appearance="plain"
-                    href="/config/voice-assistants/assistants?historyBack=1"
+                    href=${`/config/smart-home-platforms/${platform}?historyBack=1`}
                     @click=${this.closeDialog}
                   >
                     ${this.hass.localize(
@@ -449,7 +449,7 @@ export class DialogCloudOnboarding extends LitElement {
                 </ul>
                 <div class="option-actions">
                   <ha-button
-                    href="/config/voice-assistants/assistants?historyBack=1"
+                    href=${`/config/smart-home-platforms/${platform}?historyBack=1`}
                     @click=${this.closeDialog}
                   >
                     ${this.hass.localize(

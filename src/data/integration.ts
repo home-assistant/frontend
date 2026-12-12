@@ -13,6 +13,7 @@ import type { HomeAssistant } from "../types";
 export const integrationsWithPanel = {
   bluetooth: "config/bluetooth",
   dhcp: "config/dhcp",
+  homekit: "config/apple-home",
   infrared: "config/infrared",
   lorawan: "config/lorawan",
   matter: "config/matter",

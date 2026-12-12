@@ -397,7 +397,7 @@ export class CloudAccountOverview extends LitElement {
                 "ui.panel.config.cloud.account.overview.feature_alexa_google"
               ),
               this._alexaGoogleStatus(),
-              "/config/voice-assistants/assistants?historyBack=1"
+              "/config/smart-home-platforms?historyBack=1"
             )}
             ${this._featureRow(
               mdiVideo,

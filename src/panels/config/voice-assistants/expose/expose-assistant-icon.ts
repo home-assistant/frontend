@@ -3,7 +3,8 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
 import { slugify } from "../../../../common/string/slugify";
-import { voiceAssistants } from "../../../../data/expose";
+import type { SharingPlatformId } from "../../../../data/expose";
+import { sharingPlatforms } from "../../../../data/expose";
 import type { HomeAssistant } from "../../../../types";
 import "../../../../components/ha-svg-icon";
 import "../../../../components/ha-tooltip";
@@ -17,11 +18,10 @@ export class VoiceAssistantExposeAssistantIcon extends LitElement {
 
   @property({ type: Boolean }) public manual = false;
 
-  @property() public assistant?:
-    "conversation" | "cloud.alexa" | "cloud.google_assistant";
+  @property() public assistant?: SharingPlatformId;
 
   render() {
-    if (!this.assistant || !voiceAssistants[this.assistant]) return nothing;
+    if (!this.assistant || !sharingPlatforms[this.assistant]) return nothing;
     const id = slugify(this.id) + "-" + this.assistant;
     return html`
       <div class="container" id=${id}>

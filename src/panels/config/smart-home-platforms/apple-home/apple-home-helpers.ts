@@ -1,0 +1,480 @@
+import {
+  mdiAccount,
+  mdiAirHumidifier,
+  mdiButtonPointer,
+  mdiCast,
+  mdiCctv,
+  mdiCrosshairsGps,
+  mdiFan,
+  mdiFormatListBulleted,
+  mdiGauge,
+  mdiGestureTapButton,
+  mdiLightbulb,
+  mdiLock,
+  mdiPalette,
+  mdiRadioboxMarked,
+  mdiRemote,
+  mdiRobot,
+  mdiRobotMower,
+  mdiRobotVacuum,
+  mdiScriptText,
+  mdiShieldHome,
+  mdiTelevision,
+  mdiThermostat,
+  mdiToggleSwitch,
+  mdiToggleSwitchOutline,
+  mdiValve,
+  mdiWaterBoiler,
+  mdiWindowShutter,
+} from "@mdi/js";
+import { deleteConfigEntry } from "../../../../data/config_entries";
+import { formatListWithAnds } from "../../../../common/string/format-list";
+import { computeDomain } from "../../../../common/entity/compute_domain";
+import { goBack, navigate } from "../../../../common/navigate";
+import { entitiesFilterQueryString } from "../../../../common/url/entities-query-params";
+import { afterNextRender } from "../../../../common/util/render-status";
+import type {
+  HomeKitAccessory,
+  HomeKitBridge,
+  HomeKitCatalog,
+  HomeKitEntityInfo,
+  HomeKitOverview,
+  HomeKitRules,
+  HomeKitUnmatched,
+} from "../../../../data/homekit";
+import type { LabelRegistryEntry } from "../../../../data/label/label_registry";
+import {
+  effectiveHomeKitDomains,
+  isDefaultHomeKitDomains,
+  isHomeKitPreviewOutdated,
+  previewHomeKitRules,
+  unpairHomeKitEntry,
+  updateHomeKitRules,
+} from "../../../../data/homekit";
+import { showConfirmationDialog } from "../../../../dialogs/generic/show-dialog-box";
+import type { HomeAssistant } from "../../../../types";
+import { showAppleHomeAffectedDialog } from "./dialogs/show-dialog-apple-home-affected";
+
+export const APPLE_HOME_PATH = "/config/apple-home";
+
+/** The entities table, showing what Apple Home shares */
+export const APPLE_HOME_ENTITIES_PATH = `/config/entities?${entitiesFilterQueryString(
+  { "ha-filter-voice-assistants": ["homekit"] }
+)}`;
+
+/** The cards of the Types page, and the domains each lists */
+export const DOMAIN_GROUPS = {
+  devices: [
+    "light",
+    "switch",
+    "input_boolean",
+    "remote",
+    "cover",
+    "climate",
+    "fan",
+    "humidifier",
+    "water_heater",
+    "media_player",
+    "vacuum",
+    "lawn_mower",
+    "valve",
+  ],
+  sensors: ["binary_sensor", "sensor", "person", "device_tracker"],
+  security: ["alarm_control_panel"],
+  automations: [
+    "scene",
+    "script",
+    "automation",
+    "button",
+    "input_button",
+    "select",
+    "input_select",
+  ],
+} as const satisfies Record<string, readonly string[]>;
+
+export const DOMAIN_ICONS: Record<string, string> = {
+  light: mdiLightbulb,
+  switch: mdiToggleSwitch,
+  input_boolean: mdiToggleSwitchOutline,
+  remote: mdiRemote,
+  cover: mdiWindowShutter,
+  climate: mdiThermostat,
+  fan: mdiFan,
+  humidifier: mdiAirHumidifier,
+  water_heater: mdiWaterBoiler,
+  media_player: mdiCast,
+  vacuum: mdiRobotVacuum,
+  lawn_mower: mdiRobotMower,
+  valve: mdiValve,
+  binary_sensor: mdiRadioboxMarked,
+  sensor: mdiGauge,
+  person: mdiAccount,
+  device_tracker: mdiCrosshairsGps,
+  alarm_control_panel: mdiShieldHome,
+  scene: mdiPalette,
+  script: mdiScriptText,
+  automation: mdiRobot,
+  button: mdiGestureTapButton,
+  input_button: mdiButtonPointer,
+  select: mdiFormatListBulleted,
+  input_select: mdiFormatListBulleted,
+};
+
+export const accessoryIcon = (entityId: string) => {
+  switch (computeDomain(entityId)) {
+    case "camera":
+      return mdiCctv;
+    case "lock":
+      return mdiLock;
+    case "remote":
+      return mdiRemote;
+    default:
+      return mdiTelevision;
+  }
+};
+
+export const entityName = (hass: HomeAssistant, entityId: string): string => {
+  const stateObj = hass.states[entityId];
+  return stateObj ? hass.formatEntityName(stateObj) : entityId;
+};
+
+/**
+ * The first entities by name, for example "Garage light, Porch light and 3
+ * more". Patterns are listed as they are.
+ */
+const names = (
+  hass: HomeAssistant,
+  entityIds: string[],
+  patterns: string[] = []
+) => {
+  const all = [
+    ...entityIds.map((entityId) => entityName(hass, entityId)),
+    ...patterns,
+  ];
+  const shown = all.slice(0, 2);
+  const rest = all.length - shown.length;
+  return formatListWithAnds(
+    hass.locale,
+    rest
+      ? [
+          ...shown,
+          hass.localize("ui.panel.config.apple_home.more", { count: rest }),
+        ]
+      : shown
+  );
+};
+
+/** The bridge whose rules a page edits, or none for Apple Home as a whole. */
+export const rulesTarget = (
+  overview: HomeKitOverview,
+  bridgeId: string | null
+): { bridge?: HomeKitBridge; rules: HomeKitRules } => {
+  if (overview.management === "manual") {
+    const bridge =
+      overview.bridges.find((b) => b.entry_id === bridgeId) ??
+      overview.bridges.find((b) => b.main);
+    if (bridge?.rules) {
+      return { bridge, rules: bridge.rules };
+    }
+  }
+  return { rules: overview.rules };
+};
+
+/**
+ * For example "Paired", "Not paired" or "Paused". The pairing is only known
+ * while it runs, so a stopped one is not called "Not paired".
+ */
+export const pairingStatus = (
+  localize: HomeAssistant["localize"],
+  entry: HomeKitBridge | HomeKitAccessory,
+  short = false
+) => {
+  if (entry.disabled || entry.status === "paused") {
+    return localize("ui.panel.config.apple_home.pairing.paused");
+  }
+  if (entry.status === "starting") {
+    return localize("ui.panel.config.apple_home.pairing.starting");
+  }
+  if (entry.status !== "running") {
+    return localize("ui.panel.config.apple_home.pairing.not_running");
+  }
+  return localize(
+    entry.paired
+      ? short
+        ? "ui.panel.config.apple_home.pairing.paired_short"
+        : "ui.panel.config.apple_home.pairing.paired"
+      : short
+        ? "ui.panel.config.apple_home.pairing.not_paired_short"
+        : "ui.panel.config.apple_home.pairing.not_paired"
+  );
+};
+
+/** Entities shown as another type, of one bridge or all of them */
+export const showAsChangedIds = (
+  entities: Record<string, HomeKitEntityInfo> | undefined,
+  bridgeId?: string | null
+): string[] =>
+  Object.entries(entities ?? {})
+    .filter(
+      ([, info]) => info.show_as && (!bridgeId || info.entry_id === bridgeId)
+    )
+    .map(([entityId]) => entityId);
+
+/** For example "Default types · 11 of 14", "All types" or "Custom · 5 of 14". */
+export const describeTypes = (
+  localize: HomeAssistant["localize"],
+  rules: HomeKitRules,
+  catalog?: HomeKitCatalog
+) => {
+  if (!catalog) {
+    return localize("ui.panel.config.apple_home.share.types_default_short");
+  }
+  const total = catalog.domains.length;
+  const on = effectiveHomeKitDomains(rules, catalog);
+  if (isDefaultHomeKitDomains(rules.domains, catalog)) {
+    return localize("ui.panel.config.apple_home.share.types_default", {
+      count: on.length,
+      total,
+    });
+  }
+  if (on.length === total) {
+    return localize("ui.panel.config.apple_home.share.types_all");
+  }
+  if (!on.length) {
+    return localize("ui.panel.config.apple_home.share.types_none");
+  }
+  return localize("ui.panel.config.apple_home.share.types_custom", {
+    count: on.length,
+    total,
+  });
+};
+
+export const describeWhere = (
+  hass: HomeAssistant,
+  rules: HomeKitRules,
+  labels: LabelRegistryEntry[] = []
+): string => {
+  if (rules.where === null) {
+    return hass.localize("ui.panel.config.apple_home.share.where_all");
+  }
+  const places = [
+    ...rules.where.floors.map((id) => hass.floors[id]?.name ?? id),
+    ...rules.where.areas.map((id) => hass.areas[id]?.name ?? id),
+    ...rules.where.labels.map(
+      (id) => labels.find((label) => label.label_id === id)?.name ?? id
+    ),
+  ];
+  return places.length
+    ? formatListWithAnds(hass.locale, places)
+    : hass.localize("ui.panel.config.apple_home.share.where_none");
+};
+
+/** For example "1 never shared: Garage light". */
+export const describeExceptions = (
+  hass: HomeAssistant,
+  rules: HomeKitRules
+) => {
+  const localize = hass.localize;
+  const always = rules.always.length + rules.always_globs.length;
+  const never = rules.never.length + rules.never_globs.length;
+  const parts: string[] = [];
+  if (always) {
+    parts.push(
+      localize("ui.panel.config.apple_home.share.exceptions_always", {
+        count: always,
+        names: names(hass, rules.always, rules.always_globs),
+      })
+    );
+  }
+  if (never) {
+    parts.push(
+      localize("ui.panel.config.apple_home.share.exceptions_never", {
+        count: never,
+        names: names(hass, rules.never, rules.never_globs),
+      })
+    );
+  }
+  return parts.length
+    ? parts.join(" · ")
+    : localize("ui.panel.config.apple_home.share.exceptions_none");
+};
+
+/** For example "2 changed: Garden sprinkler, Coffee machine". */
+export const describeShowAs = (hass: HomeAssistant, changed: string[]) => {
+  if (!changed.length) {
+    return hass.localize("ui.panel.config.apple_home.share.show_as_none");
+  }
+  return hass.localize("ui.panel.config.apple_home.share.show_as_changed", {
+    count: changed.length,
+    names: names(hass, changed),
+  });
+};
+
+/**
+ * What a bridge shares, in one line, for example "Living Room" or
+ * "All covers, except Garage door".
+ */
+export const describeBridge = (
+  hass: HomeAssistant,
+  overview: HomeKitOverview,
+  bridge: HomeKitBridge,
+  catalog?: HomeKitCatalog,
+  labels?: LabelRegistryEntry[]
+): string | undefined => {
+  const localize = hass.localize;
+  if (overview.management === "auto") {
+    return bridge.entity_count >= bridge.capacity
+      ? localize("ui.panel.config.apple_home.bridges.full")
+      : undefined;
+  }
+  if (overview.bridges.length === 1 || !bridge.rules) {
+    return undefined;
+  }
+  const rules = bridge.rules;
+  const parts: string[] = [];
+  const on = catalog ? effectiveHomeKitDomains(rules, catalog) : [];
+  const isDefault =
+    rules.domains === null ||
+    (catalog !== undefined && isDefaultHomeKitDomains(rules.domains, catalog));
+  if (bridge.main && isDefault && rules.where === null) {
+    parts.push(localize("ui.panel.config.apple_home.bridges.everything_else"));
+  } else {
+    if (!isDefault && catalog && on.length && on.length <= 2) {
+      parts.push(
+        localize("ui.panel.config.apple_home.bridges.all_of", {
+          types: formatListWithAnds(
+            hass.locale,
+            on.map((type) =>
+              localize(`ui.panel.config.apple_home.types.${type}.name` as any)
+            )
+          ).toLowerCase(),
+        })
+      );
+    } else if (
+      !isDefault &&
+      catalog &&
+      on.length === 0 &&
+      rules.always.length
+    ) {
+      parts.push(names(hass, rules.always));
+    } else if (!isDefault && catalog) {
+      parts.push(describeTypes(localize, rules, catalog));
+    }
+    if (rules.where !== null) {
+      parts.push(describeWhere(hass, rules, labels));
+    }
+  }
+  const description = parts.join(" · ");
+  if (rules.never.length) {
+    return localize("ui.panel.config.apple_home.bridges.except", {
+      shares: description,
+      names: names(hass, rules.never),
+    });
+  }
+  return description || undefined;
+};
+
+/**
+ * Save rules, asking first when the change affects paired entities.
+ *
+ * Returns false when the user cancelled.
+ */
+export const saveRulesWithPreview = async (
+  element: HTMLElement,
+  hass: HomeAssistant,
+  rules: HomeKitRules,
+  bridgeId?: string,
+  attempts = 3
+): Promise<boolean> => {
+  const preview = await previewHomeKitRules(hass, rules, bridgeId);
+  let unmatched: HomeKitUnmatched = "keep";
+  if (preview.no_longer_matching.length) {
+    const choice = await showAppleHomeAffectedDialog(element, {
+      entities: preview.no_longer_matching.map((entityId) =>
+        entityName(hass, entityId)
+      ),
+    });
+    if (!choice) {
+      return false;
+    }
+    unmatched = choice;
+  }
+  try {
+    await updateHomeKitRules(hass, rules, unmatched, bridgeId, preview.token);
+  } catch (err: unknown) {
+    // Something changed since the preview, so ask again with the new one
+    if (isHomeKitPreviewOutdated(err) && attempts > 1) {
+      return saveRulesWithPreview(element, hass, rules, bridgeId, attempts - 1);
+    }
+    throw err;
+  }
+  return true;
+};
+
+export const confirmUnpair = async (
+  element: HTMLElement,
+  hass: HomeAssistant,
+  entryId: string
+) => {
+  const localize = hass.localize;
+  const confirmed = await showConfirmationDialog(element, {
+    title: localize("ui.panel.config.apple_home.settings.unpair"),
+    text: localize("ui.panel.config.apple_home.settings.unpair_confirm"),
+    confirmText: localize("ui.panel.config.apple_home.settings.unpair"),
+    destructive: true,
+  });
+  if (confirmed) {
+    await unpairHomeKitEntry(hass, entryId);
+  }
+};
+
+export const confirmDeleteEntry = async (
+  element: HTMLElement,
+  hass: HomeAssistant,
+  entryId: string,
+  kind: "bridge" | "accessory"
+) => {
+  const localize = hass.localize;
+  const confirmed = await showConfirmationDialog(element, {
+    title: localize(`ui.panel.config.apple_home.settings.delete_${kind}`),
+    text: localize(`ui.panel.config.apple_home.settings.delete_${kind}_text`),
+    confirmText: localize("ui.common.delete"),
+    destructive: true,
+  });
+  if (confirmed) {
+    await deleteConfigEntry(hass, entryId);
+    navigate(APPLE_HOME_PATH, { replace: true });
+  }
+};
+
+/** Asks before leaving a page with changes that are not saved. */
+export const confirmDiscardChanges = (
+  element: HTMLElement,
+  hass: HomeAssistant,
+  addHistory = true
+) =>
+  showConfirmationDialog(element, {
+    addHistory,
+    title: hass.localize("ui.panel.config.apple_home.unsaved_title"),
+    text: hass.localize("ui.panel.config.apple_home.unsaved_text"),
+    confirmText: hass.localize("ui.common.leave"),
+    dismissText: hass.localize("ui.common.stay"),
+    destructive: true,
+  });
+
+/**
+ * Goes back from a page, asking first when it has changes that are not
+ * saved. Asked here, since without history to go back to, the fallback
+ * navigation does not ask.
+ */
+export const leavePage = async (
+  element: HTMLElement,
+  hass: HomeAssistant,
+  dirty: boolean,
+  fallbackPath: string
+) => {
+  if (dirty && !(await confirmDiscardChanges(element, hass))) {
+    return;
+  }
+  afterNextRender(() => goBack(fallbackPath));
+};

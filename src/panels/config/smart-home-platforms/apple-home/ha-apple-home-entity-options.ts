@@ -1,0 +1,177 @@
+import type { CSSResultGroup, PropertyValues } from "lit";
+import { html, LitElement, nothing } from "lit";
+import { customElement, property, query, state } from "lit/decorators";
+import { extractSearchParam } from "../../../../common/url/search-params";
+import "../../../../components/ha-alert";
+import "../../../../components/ha-button";
+import "../../../../components/ha-card";
+import type { HomeKitEntityOptions } from "../../../../data/homekit";
+import { fetchHomeKitEntityOptions } from "../../../../data/homekit";
+import type { HASSDomEvent } from "../../../../common/dom/fire_event";
+import "../../../../layouts/hass-subpage";
+import { DirtyStateProviderMixin } from "../../../../mixins/dirty-state-provider-mixin";
+import { PreventUnsavedMixin } from "../../../../mixins/prevent-unsaved-mixin";
+import { haStyle } from "../../../../resources/styles";
+import type { HomeAssistant } from "../../../../types";
+import {
+  APPLE_HOME_PATH,
+  confirmDiscardChanges,
+  entityName,
+  leavePage,
+} from "./apple-home-helpers";
+import { appleHomePageStyles } from "./apple-home-styles";
+import "./ha-apple-home-option-rows";
+import type { HaAppleHomeOptionRows } from "./ha-apple-home-option-rows";
+
+/**
+ * The HomeKit options of one bridged entity, or the Video stream subpage of
+ * a camera paired on its own.
+ */
+@customElement("ha-apple-home-entity-options")
+class HaAppleHomeEntityOptions extends PreventUnsavedMixin(
+  DirtyStateProviderMixin<Record<string, unknown>, "options">()(LitElement)
+) {
+  @property({ attribute: false }) public hass!: HomeAssistant;
+
+  @property({ attribute: false }) public itemId = "";
+
+  @property({ type: Boolean }) public narrow = false;
+
+  @state() private _saving = false;
+
+  @state() private _options?: HomeKitEntityOptions;
+
+  @state() private _error?: string;
+
+  @query("ha-apple-home-option-rows[form]")
+  private _form?: HaAppleHomeOptionRows;
+
+  protected willUpdate(changedProps: PropertyValues<this>) {
+    super.willUpdate(changedProps);
+    if (changedProps.has("itemId") && this.itemId) {
+      // The video stream form brings its changes
+      this._initDirtyTracking({ type: "deep" });
+      this._fetchOptions();
+    }
+  }
+
+  private async _fetchOptions() {
+    this._options = undefined;
+    this._error = undefined;
+    try {
+      this._options = await fetchHomeKitEntityOptions(this.hass, this.itemId);
+    } catch (err: any) {
+      this._error = err.message;
+    }
+  }
+
+  private _optionsChanged(ev: HASSDomEvent<{ options: HomeKitEntityOptions }>) {
+    this._options = ev.detail.options;
+  }
+
+  protected render() {
+    const localize = this.hass.localize;
+    const name = entityName(this.hass, this.itemId);
+    const videoStream = extractSearchParam("group") === "video_stream";
+    return html`
+      <hass-subpage
+        .hass=${this.hass}
+        .backCallback=${this._back}
+        .header=${
+          videoStream
+            ? localize("ui.panel.config.apple_home.options.video_stream")
+            : name
+        }
+        .narrow=${this.narrow}
+      >
+        <div class="content">
+          ${
+            this._error
+              ? html`<ha-alert alert-type="error">${this._error}</ha-alert>`
+              : nothing
+          }
+          ${
+            videoStream
+              ? html`<ha-card>
+                  <div class="card-content list">
+                    <ha-apple-home-option-rows
+                      form
+                      .hass=${this.hass}
+                      .entityId=${this.itemId}
+                      .options=${this._options}
+                      .groups=${["video_stream"]}
+                      @apple-home-options-changed=${this._optionsChanged}
+                    ></ha-apple-home-option-rows>
+                  </div>
+                  <div class="card-actions">
+                    <ha-button
+                      .loading=${this._saving}
+                      .disabled=${!this.isDirtyState}
+                      @click=${this._save}
+                    >
+                      ${localize("ui.common.save")}
+                    </ha-button>
+                  </div>
+                </ha-card>`
+              : html`
+                  <ha-card>
+                    <div class="card-header">
+                      ${localize("ui.panel.config.apple_home.options.card_title")}
+                    </div>
+                    <div class="card-content list">
+                      <ha-apple-home-option-rows
+                        .hass=${this.hass}
+                        .entityId=${this.itemId}
+                        .options=${this._options}
+                        .groups=${["options"]}
+                        @apple-home-options-changed=${this._optionsChanged}
+                      ></ha-apple-home-option-rows>
+                    </div>
+                  </ha-card>
+                  <ha-card>
+                    <div class="card-header">
+                      ${localize("ui.panel.config.apple_home.options.linked")}
+                    </div>
+                    <div class="card-content list">
+                      <ha-apple-home-option-rows
+                        .hass=${this.hass}
+                        .entityId=${this.itemId}
+                        .options=${this._options}
+                        .groups=${["linked"]}
+                        @apple-home-options-changed=${this._optionsChanged}
+                      ></ha-apple-home-option-rows>
+                    </div>
+                  </ha-card>
+                `
+          }
+        </div>
+      </hass-subpage>
+    `;
+  }
+
+  private async _save() {
+    this._saving = true;
+    try {
+      await this._form?.save();
+    } finally {
+      this._saving = false;
+    }
+  }
+
+  protected async promptDiscardChanges(): Promise<boolean> {
+    return confirmDiscardChanges(this, this.hass, false);
+  }
+
+  private _back = () =>
+    leavePage(this, this.hass, this.isDirtyState, APPLE_HOME_PATH);
+
+  static get styles(): CSSResultGroup {
+    return [haStyle, appleHomePageStyles];
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "ha-apple-home-entity-options": HaAppleHomeEntityOptions;
+  }
+}
