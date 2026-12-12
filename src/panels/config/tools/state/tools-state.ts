@@ -30,6 +30,7 @@ import {
   computeDeviceNameDisplay,
 } from "../../../../common/entity/compute_device_name";
 import { computeDomain } from "../../../../common/entity/compute_domain";
+import { stringCompare } from "../../../../common/string/compare";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import { debounce } from "../../../../common/util/debounce";
 import {
@@ -87,6 +88,7 @@ import "./tools-state-filter-attribute";
 import {
   entityArea,
   entityDevice,
+  entityFloor,
   entitySearchText,
   filterStates,
   hasStatesFilter,
@@ -527,7 +529,7 @@ class HaPanelDevState extends LitElement {
         context
       ),
       states,
-      this._registries,
+      context,
       this._formatters,
       this._deviceColumnShown(),
       stateListColumnShown("attributes", this._hiddenColumns, this._columnOrder)
@@ -546,7 +548,7 @@ class HaPanelDevState extends LitElement {
   // replaced on every change, so a refresh only builds the changed rows
   private _rowCache = memoizeOne(
     (
-      _registries: ContextType<typeof registriesContext>,
+      _context: StatesFilterContext,
       _formatters: ContextType<typeof formattersContext>,
       _deviceColumnShown: boolean,
       _attributesShown: boolean
@@ -557,13 +559,15 @@ class HaPanelDevState extends LitElement {
     (
       ids: string[],
       states: HassEntityStates,
-      registries: ContextType<typeof registriesContext>,
+      context: StatesFilterContext,
       formatters: ContextType<typeof formattersContext>,
       deviceColumnShown: boolean,
       attributesShown: boolean
     ): StateRow[] => {
+      const { registries, entitySources, labels } = context;
+
       const cache = this._rowCache(
-        registries,
+        context,
         formatters,
         deviceColumnShown,
         attributesShown
@@ -574,8 +578,19 @@ class HaPanelDevState extends LitElement {
         let row = cache.get(stateObj);
 
         if (!row) {
+          const entry = registries.entities[entityId];
           const device = entityDevice(entityId, registries);
           const area = entityArea(entityId, registries);
+          const domain = computeDomain(entityId);
+
+          const integration =
+            entry?.platform ?? entitySources?.[entityId]?.domain;
+
+          const labelEntries = (entry?.labels ?? [])
+            .map((labelId) => labels?.[labelId])
+            .filter((label): label is LabelRegistryEntry => !!label)
+            .sort((a, b) => stringCompare(a.name, b.name));
+          const deviceClass = stateObj.attributes.device_class;
 
           row = {
             id: entityId,
@@ -587,6 +602,25 @@ class HaPanelDevState extends LitElement {
             stateTranslated: formatters.formatEntityState(stateObj),
             device: device ? computeDeviceName(device) : undefined,
             area: area ? computeAreaName(area) : undefined,
+            floor: entityFloor(entityId, registries)?.name,
+            domain: context.domainName?.(domain) ?? domain,
+            integration: integration
+              ? (context.domainName?.(integration) ?? integration)
+              : undefined,
+            deviceClass:
+              typeof deviceClass === "string"
+                ? computeDeviceClassName(
+                    this._i18n.localize,
+                    domain,
+                    deviceClass
+                  )
+                : undefined,
+            unit: stateObj.attributes.unit_of_measurement,
+            lastChanged: stateObj.last_changed,
+            lastUpdated: stateObj.last_updated,
+            labelNames:
+              labelEntries.map((label) => label.name).join(", ") || undefined,
+            labels: labelEntries.length ? labelEntries : undefined,
             attributes: attributesShown
               ? this._attributesText(stateObj)
               : undefined,
