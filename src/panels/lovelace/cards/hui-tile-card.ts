@@ -71,6 +71,7 @@ import {
 } from "./tile/tile-card-helpers";
 import { tileCardStyle } from "./tile/tile-card-style";
 import type { TileCardConfig } from "./types";
+import { LovelaceConfigError } from "./hui-error-card";
 
 @customElement("hui-tile-card")
 export class HuiTileCard extends LitElement implements LovelaceCard {
@@ -219,7 +220,10 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
 
   public setConfig(config: TileCardConfig): void {
     if (!config.entity) {
-      throw new Error("Specify an entity");
+      throw new LovelaceConfigError(
+        "Specify an entity",
+        "ui.errors.config.entity_required"
+      );
     }
 
     this._config = {

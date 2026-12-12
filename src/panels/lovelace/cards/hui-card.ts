@@ -10,8 +10,10 @@ import { migrateLayoutToGridOptions } from "../common/compute-card-grid-size";
 import { computeCardSize } from "../common/compute-card-size";
 import { getConfigEntityId } from "../common/get-config-entity-id";
 import { tryCreateCardElement } from "../create-element/create-card-element";
+import { LovelaceConfigError } from "./hui-error-card";
 import { createErrorCardElement } from "../create-element/create-element-base";
 import type { LovelaceCard, LovelaceGridOptions } from "../types";
+import type { ErrorCardConfig } from "./types";
 
 declare global {
   interface HASSDomEvents {
@@ -143,10 +145,14 @@ export class HuiCard extends ConditionalListenerMixin<LovelaceCardConfig>(
       this._element = tryCreateCardElement(config);
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : undefined;
-      this._element = createErrorCardElement({
+      const errorConfig: ErrorCardConfig = {
         type: "error",
         message: errorMessage,
-      });
+      };
+      if (err instanceof LovelaceConfigError) {
+        errorConfig.message_translation_key = err.translationKey;
+      }
+      this._element = createErrorCardElement(errorConfig);
     }
     this._elementConfig = config;
     if (this.hass) {

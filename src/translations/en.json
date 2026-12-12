@@ -3001,6 +3001,7 @@
         "configuration_error": "Configuration error",
         "configuration_warning": "Configuration warning",
         "configuration_error_reason": "The configuration is not valid. Check the logs for more information.",
+        "entity_required": "Specify an entity",
         "no_type_provided": "No type provided.",
         "editor_not_supported": "Visual editor is not supported for this configuration",
         "key_missing": "Required key ''{key}'' is missing.",
