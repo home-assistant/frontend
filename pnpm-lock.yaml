@@ -507,8 +507,8 @@ importers:
         specifier: 8.1.5
         version: 8.1.5(@babel/core@8.1.5)
       '@babel/plugin-transform-runtime':
-        specifier: 8.1.5
-        version: 8.1.5(@babel/core@8.1.5)
+        specifier: 8.1.6
+        version: 8.1.6(@babel/core@8.1.5)
       '@babel/preset-env':
         specifier: 8.1.5
         version: 8.1.5(@babel/core@8.1.5)
@@ -1625,8 +1625,8 @@ packages:
     peerDependencies:
       '@babel/core': ^8.0.0
 
-  '@babel/plugin-transform-runtime@8.1.5':
-    resolution: {integrity: sha512-3TuJX0NdBoWUGtt6TcyRB+KLuRAjHIKQO0dZ8btdAxUtgJvjn5lpNTCBWGA2D2Mk00J+fHi6U/18KBJibliqhw==}
+  '@babel/plugin-transform-runtime@8.1.6':
+    resolution: {integrity: sha512-59d4BvM0QdajdMQNbENFgjLrT34aEnWkkuOnkpgCT4fKecKTcZo8UQRcsgFZhRPPUY7X6G8ZV4K/vZaa0zjbjA==}
     engines: {node: ^22.18.0 || >=24.11.0}
     peerDependencies:
       '@babel/core': ^8.0.0
@@ -10255,7 +10255,7 @@ snapshots:
       '@babel/core': 8.1.5
       '@babel/helper-plugin-utils': 8.1.5(@babel/core@8.1.5)
 
-  '@babel/plugin-transform-runtime@8.1.5(@babel/core@8.1.5)':
+  '@babel/plugin-transform-runtime@8.1.6(@babel/core@8.1.5)':
     dependencies:
       '@babel/core': 8.1.5
       '@babel/helper-module-imports': 8.1.5

@@ -144,7 +144,7 @@
     "@babel/helper-define-polyfill-provider": "1.0.0",
     "@babel/plugin-transform-class-properties": "8.1.5",
     "@babel/plugin-transform-private-methods": "8.1.5",
-    "@babel/plugin-transform-runtime": "8.1.5",
+    "@babel/plugin-transform-runtime": "8.1.6",
     "@babel/preset-env": "8.1.5",
     "@bundle-stats/plugin-webpack-filter": "4.23.1",
     "@eslint/js": "10.0.1",
