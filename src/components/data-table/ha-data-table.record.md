@@ -41,7 +41,7 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 3. **load error row**: an error alert with a retry button.
 4. **rows**: virtualised with `lit-virtualizer`.
 5. **group headers**: a collapse button, the group name and optional group actions.
-6. **sticky group header**: a copy of the current group header pinned at the top while scrolling.
+6. **sticky group header**: a copy of the current group header pinned at the top while scrolling, unless that group is collapsed.
 7. **skeleton rows**: shown while loading.
 8. **empty row**: a message when there is no data or nothing matches.
 
@@ -78,6 +78,7 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 - `behaviour.6` Toggling a group keeps its header in view.
 - `behaviour.7` Cells cut off by their width get a title with the full text on hover or focus.
 - `behaviour.8` Columns can be reordered and hidden. The scroll position is restored.
+- `behaviour.9` Collapsed groups don't get a sticky group header.
 
 **Content** `[review]`
 
@@ -131,3 +132,4 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 | before record | A keyboard click on a heading keeps focus on the sort button         | A keyboard click has no click detail                                                                                                              | code comment |
 | before record | A toggled group's header is scrolled to the very top directly        | scrollIntoView would leave room for the sticky header                                                                                             | code comment |
 | before record | A header less than a pixel below the top counts as reached           | Rows can sit at fractional positions                                                                                                              | code comment |
+| 2026-11-17    | A collapsed group's header isn't pinned                              | A collapsed group has no rows to keep in context, so the copy would only cover the next group's header                                            | PR #55985    |
