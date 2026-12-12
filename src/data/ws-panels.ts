@@ -2,7 +2,7 @@ import type { Connection } from "home-assistant-js-websocket";
 import { createCollection } from "home-assistant-js-websocket";
 import type { Panels } from "../types";
 
-const fetchPanels = (conn) =>
+export const fetchPanels = (conn) =>
   conn.sendMessagePromise({
     type: "get_panels",
   });
