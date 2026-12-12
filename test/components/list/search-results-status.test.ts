@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { searchResultsStatus } from "../../../src/components/list/search-results-status";
+import {
+  activeOptionStatus,
+  searchResultsStatus,
+} from "../../../src/components/list/search-results-status";
 import { mockLocalize } from "../../fixtures/hass";
 
 interface Row {
@@ -55,6 +58,48 @@ describe("searchResultsStatus", () => {
   it("is undefined without a search", () => {
     expect(
       searchResultsStatus("", [{ id: "a" }], isResult, mockLocalize)
+    ).toBeUndefined();
+  });
+});
+
+describe("activeOptionStatus", () => {
+  interface Option {
+    id: string;
+    primary: string;
+    secondary?: string;
+    disabled?: boolean;
+  }
+
+  const rows: (Option | string)[] = [
+    "Sensors",
+    { id: "off", primary: "Old battery", disabled: true },
+    { id: "in", primary: "Battery Input", secondary: "Inverter" },
+    { id: "out", primary: "Battery Output" },
+  ];
+  const canPick = (row: Option) => !row.disabled;
+
+  // The position must match what arrow keys can reach.
+  it("counts only the rows that can be picked", () => {
+    expect(activeOptionStatus(rows, 2, canPick, undefined, mockLocalize)).toBe(
+      'ui.components.combo-box.active_option: {"option":"Battery Input, Inverter","index":1,"count":2}'
+    );
+  });
+
+  it("says when the active row is the selected item", () => {
+    expect(activeOptionStatus(rows, 3, canPick, "out", mockLocalize)).toBe(
+      'ui.components.combo-box.selected_option: {"option":"Battery Output","index":2,"count":2}'
+    );
+  });
+
+  it("is undefined for section titles, disabled rows and no active row", () => {
+    expect(activeOptionStatus(rows, 0, canPick, undefined, mockLocalize)).toBe(
+      undefined
+    );
+    expect(activeOptionStatus(rows, 1, canPick, undefined, mockLocalize)).toBe(
+      undefined
+    );
+    expect(
+      activeOptionStatus(rows, -1, canPick, undefined, mockLocalize)
     ).toBeUndefined();
   });
 });

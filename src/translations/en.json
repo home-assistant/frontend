@@ -1811,6 +1811,8 @@
         "add": "Add interaction"
       },
       "combo-box": {
+        "active_option": "{option}, {index} of {count}",
+        "selected_option": "{option}, selected, {index} of {count}",
         "no_match": "No matching items found",
         "no_items": "No items available",
         "unknown_item": "Unknown item",

@@ -62,6 +62,17 @@ found label that takes the search, or says there are no results for it. Section
 titles, placeholder rows, "Add custom item", the additional items and rows that
 `isSearchResult` rejects are not counted.
 
+When a key moves the cursor, the same message reads the active row instead: its
+primary and secondary text, whether it is the `value` row, and its place among
+the rows that can be picked, like "Battery Output, 2 of 4". This replaces a
+result count that is still waiting. Moving focus out of the search field clears
+the message, so the same row is read out again when navigation starts over.
+
+The placeholder only names the search field while it is empty. Set
+`accessibleLabel` so the field keeps a name once something is typed.
+`ha-generic-picker` passes its aria-label, label or placeholder, and the
+placeholder is read after it as a hint, like "Device, edit, Search".
+
 ## Implementation
 
 Without `sections`, the component filters the items from `getItems` itself as the
@@ -81,6 +92,7 @@ means supplying one.
 | getAdditionalItems | Function           | -         | Extra items appended to search results, for example "add new".                                                                          |
 | value              | String             | -         | Id of the current item. Marks its row `selected`, and the virtualized list opens with that row in view.                                 |
 | label              | String             | -         | Placeholder for the search field. Falls back to a localized "Search".                                                                   |
+| accessibleLabel    | String             | -         | Accessible name for the search field. Without it the field has no name once something is typed.                                         |
 | mode               | "popover"/"dialog" | "popover" | Adjusts padding for the surface the list sits in.                                                                                       |
 | shown              | Boolean            | true      | Whether the surface finished animating. `ha-generic-picker` sets it so the virtualizer does not measure rows mid-animation.             |
 | sections           | Array              | -         | Filter chips. Section headers are plain strings returned by `getItems`, and the sticky title shows the one above the first visible row. |
