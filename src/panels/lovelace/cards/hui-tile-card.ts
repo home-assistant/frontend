@@ -21,9 +21,14 @@ import {
 import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { computeDomain } from "../../../common/entity/compute_domain";
+import {
+  entityContentToEntityName,
+  isEmptyEntityContent,
+} from "../../../common/entity/entity_content";
 import { stateActive } from "../../../common/entity/state_active";
 import { stateColorCss } from "../../../common/entity/state_color";
 import type { LocalizeFunc } from "../../../common/translations/localize";
+import "../../../components/entity/ha-entity-content";
 import "../../../components/ha-card";
 import "../../../components/ha-state-icon";
 import "../../../components/tile/ha-tile-badge";
@@ -39,7 +44,6 @@ import {
 } from "../../../data/context";
 import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
 import { timerJustFinished } from "../../../data/timer";
-import "../../../state-display/state-display";
 import type {
   HomeAssistant,
   HomeAssistantConfig,
@@ -68,6 +72,7 @@ import {
   getTileImageUrl,
   hasTileCardAction,
   hasTileIconAction,
+  migrateTileCardConfig,
 } from "./tile/tile-card-helpers";
 import { tileCardStyle } from "./tile/tile-card-style";
 import type { TileCardConfig } from "./types";
@@ -224,7 +229,7 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
 
     this._config = {
       ...getTileActionDefaults(config.entity),
-      ...config,
+      ...migrateTileCardConfig(config),
     };
     this._featureContext = {
       entity_id: config.entity,
@@ -367,22 +372,14 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
       `;
     }
 
-    const name = this._formatters.formatEntityName(stateObj, this._config.name);
+    const { primary, secondary } = this._config;
+
+    const entityName = entityContentToEntityName(primary);
+    const name = this._formatters.formatEntityName(stateObj, entityName);
 
     const active = stateActive(stateObj);
     const color = this._computeStateColor(stateObj, this._config.color);
     const domain = computeDomain(stateObj.entity_id);
-
-    const stateDisplay = this._config.hide_state
-      ? nothing
-      : html`
-          <state-display
-            .stateObj=${stateObj}
-            .content=${this._config.state_content}
-            .timeFormat=${this._config.time_format}
-          >
-          </state-display>
-        `;
 
     const style = {
       "--tile-color": color,
@@ -406,7 +403,7 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
         style=${styleMap(style)}
         class=${classMap({ active })}
         role=${ifDefined(hasFeatures ? "group" : undefined)}
-        aria-labelledby=${ifDefined(hasFeatures ? "name" : undefined)}
+        aria-label=${ifDefined(hasFeatures ? name : undefined)}
       >
         <ha-tile-container
           .featurePosition=${featurePosition}
@@ -455,11 +452,26 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
             )}
           </ha-tile-icon>
           <ha-tile-info slot="info">
-            <span slot="primary" class="primary" id="name">${name}</span>
+            <ha-entity-content
+              slot="primary"
+              class="primary"
+              default-content="name"
+              .stateObj=${stateObj}
+              .content=${primary}
+              .timeFormat=${this._config.time_format}
+            ></ha-entity-content>
             ${
-              stateDisplay
-                ? html`<span slot="secondary">${stateDisplay}</span>`
-                : nothing
+              isEmptyEntityContent(secondary)
+                ? nothing
+                : html`
+                    <ha-entity-content
+                      slot="secondary"
+                      default-content="state"
+                      .stateObj=${stateObj}
+                      .content=${secondary}
+                      .timeFormat=${this._config.time_format}
+                    ></ha-entity-content>
+                  `
             }
           </ha-tile-info>
           ${
