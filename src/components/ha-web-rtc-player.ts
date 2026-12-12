@@ -44,6 +44,20 @@ const MAX_RETRIES = 1;
 // Gives the backend time to tear down the failed session before the next one
 const RETRY_DELAY = 1000;
 
+const H265_MIME_TYPE = "video/h265";
+
+// Some devices list H.265 in their WebRTC capabilities but decode no frames
+const H265_DECODING_CONFIGURATION: MediaDecodingConfiguration = {
+  type: "webrtc",
+  video: {
+    contentType: H265_MIME_TYPE,
+    width: 1920,
+    height: 1080,
+    bitrate: 4000000,
+    framerate: 30,
+  },
+};
+
 interface WebRtcPlayerError {
   type: "not_supported" | "start_failed" | "connect_failed" | "no_connection";
   message?: string;
@@ -448,6 +462,12 @@ export class HaWebRtcPlayer extends LitElement {
       offerToReceiveVideo: true,
     };
 
+    await this._dropUnplayableH265(peerConnection);
+
+    if (this._peerConnection !== peerConnection) {
+      return;
+    }
+
     this._logEvent("start createOffer", offerOptions);
 
     const offer: RTCSessionDescriptionInit =
@@ -557,6 +577,61 @@ export class HaWebRtcPlayer extends LitElement {
       this._retryMicrophoneTrack = undefined;
       this._startWebRtc(track);
     }, RETRY_DELAY);
+  }
+
+  private async _dropUnplayableH265(
+    peerConnection: RTCPeerConnection
+  ): Promise<void> {
+    if (
+      !navigator.mediaCapabilities?.decodingInfo ||
+      typeof RTCRtpTransceiver === "undefined" ||
+      !("setCodecPreferences" in RTCRtpTransceiver.prototype)
+    ) {
+      return;
+    }
+
+    const codecs = RTCRtpReceiver.getCapabilities?.("video")?.codecs;
+    if (
+      !codecs?.some((codec) => codec.mimeType.toLowerCase() === H265_MIME_TYPE)
+    ) {
+      return;
+    }
+
+    let decodingInfo: MediaCapabilitiesDecodingInfo;
+    try {
+      decodingInfo = await navigator.mediaCapabilities.decodingInfo(
+        H265_DECODING_CONFIGURATION
+      );
+    } catch (err: unknown) {
+      this._logEvent("H.265 decodingInfo failed", err);
+      return;
+    }
+
+    this._logEvent("H.265 decodingInfo", decodingInfo);
+
+    if (decodingInfo.supported && decodingInfo.smooth) {
+      return;
+    }
+
+    const videoTransceiver = peerConnection
+      .getTransceivers()
+      .find((transceiver) => transceiver.receiver.track.kind === "video");
+    if (!videoTransceiver) {
+      return;
+    }
+
+    // The capabilities list RTX once for all codecs, without payload types to
+    // tie it to H.265, and the browser only offers it for the codecs kept here
+    try {
+      videoTransceiver.setCodecPreferences(
+        codecs.filter(
+          (codec) => codec.mimeType.toLowerCase() !== H265_MIME_TYPE
+        )
+      );
+    } catch (err: unknown) {
+      // Thrown when only RTX/RED/FEC would remain, keep H.265 then
+      this._logEvent("H.265 setCodecPreferences failed", err);
+    }
   }
 
   private async _handleOfferEvent(
