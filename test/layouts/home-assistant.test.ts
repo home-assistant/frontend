@@ -40,6 +40,7 @@ describe("home-assistant reload for an update", () => {
   beforeEach(() => {
     vi.mocked(navigate).mockClear();
     vi.mocked(reloadForUpdate).mockClear();
+    window.isDirtyState = false;
     el = document.createElement("home-assistant") as unknown as Record<
       string,
       any
@@ -62,6 +63,15 @@ describe("home-assistant reload for an update", () => {
     await reloadOn("history", Promise.resolve(PANELS));
 
     expect(navigate).toHaveBeenCalledWith("/", { replace: true });
+    expect(reloadForUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays on the page when it blocks the reload", async () => {
+    window.isDirtyState = true;
+
+    await reloadOn("history", Promise.resolve(PANELS));
+
+    expect(navigate).not.toHaveBeenCalled();
     expect(reloadForUpdate).toHaveBeenCalledTimes(1);
   });
 

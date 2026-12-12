@@ -282,7 +282,9 @@ export class HomeAssistantAppEl extends QuickBarMixin(HassElement) {
     const panels: Panels | undefined = await fetchPanels(connection).catch(
       () => undefined
     );
-    if (panels && !panels[this._panelUrl]) {
+    // Navigation closes the dialogs. A page that blocks the reload stays as
+    // it is, and the reload waits for it.
+    if (!window.isDirtyState && panels && !panels[this._panelUrl]) {
       await navigate("/", { replace: true });
     }
     reloadForUpdate();
