@@ -15,6 +15,7 @@ import type { HttpConfigState } from "../data/http";
 import type { WindowWithPreloads } from "../data/preloads";
 import type { RecorderInfo } from "../data/recorder";
 import { getRecorderInfo } from "../data/recorder";
+import { fetchPanels } from "../data/ws-panels";
 import { showHttpPendingConfigDialog } from "../dialogs/http-pending-config/show-dialog-http-pending-config";
 import { getOpenDialogParams } from "../dialogs/make-dialog-manager";
 import type { MoreInfoDialogParams } from "../dialogs/more-info/ha-more-info-dialog";
@@ -22,7 +23,7 @@ import { showMoreInfoDialog } from "../dialogs/more-info/show-ha-more-info-dialo
 import "../resources/custom-card-support";
 import { HassElement } from "../state/hass-element";
 import QuickBarMixin from "../state/quick-bar-mixin";
-import type { HomeAssistant, Route } from "../types";
+import type { HomeAssistant, Panels, Route } from "../types";
 import { storeState } from "../util/ha-pref-storage";
 import { renderLaunchScreenContent } from "../util/launch-screen";
 import { checkOnboardingSurveyToast } from "../util/onboarding-survey";
@@ -266,13 +267,27 @@ export class HomeAssistantAppEl extends QuickBarMixin(HassElement) {
           if (registration) {
             registration.update();
           } else if (oldVersion) {
-            reloadForUpdate();
+            this._reloadForUpdate(connection);
           }
         });
       } else if (oldVersion) {
-        reloadForUpdate();
+        this._reloadForUpdate(connection);
       }
     }
+  }
+
+  // No service worker handles the reload, so Core answers it. While Core
+  // starts, it serves a 404 for a panel that is not registered yet.
+  private async _reloadForUpdate(connection: Connection) {
+    const panels: Panels | undefined = await fetchPanels(connection).catch(
+      () => undefined
+    );
+    // Navigation closes the dialogs. A page that blocks the reload stays as
+    // it is, and the reload waits for it.
+    if (!window.isDirtyState && panels && !panels[this._panelUrl]) {
+      await navigate("/", { replace: true });
+    }
+    reloadForUpdate();
   }
 
   protected async checkHttpPendingConfig() {
