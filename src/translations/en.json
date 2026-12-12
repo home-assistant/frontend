@@ -9140,6 +9140,17 @@
             "low_battery_count": "{count, plural,\n  one {# device with a low battery}\n  other {# devices with a low battery}\n}",
             "low_battery_advice": "Replace the battery before the device goes offline.",
             "low_battery_tip": "Battery levels can drop suddenly. A weak signal drains them faster.",
+            "stale_children": "Routers holding departed devices",
+            "stale_children_count": "{count, plural,\n  one {# router still holds devices that left}\n  other {# routers still hold devices that left}\n}",
+            "stale_children_advice": "Devices nearby may fail to join it. Unplugging it briefly often helps.",
+            "stale_children_tip": "Some routers never forget devices that left the network. The places they keep for them are missing for devices nearby, which then connect to a router further away or drop out. Unplugging the router for 10 seconds often clears the list; if it does not, re-pair it. Once it has forgotten them, the router drops off this list.",
+            "stale_children_value": "{count, plural,\n  one {# departed}\n  other {# departed}\n}",
+            "departed_list": "Holds: {devices}",
+            "departed_entry": "{address} ({power})",
+            "departed_mains": "mains",
+            "departed_battery": "battery",
+            "served_list": "Serves: {devices}",
+            "served_more": "{devices} and {count} more",
             "show_map": "Show map"
           },
           "add_device_page": {

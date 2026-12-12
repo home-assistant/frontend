@@ -3,6 +3,7 @@ import {
   mdiBatteryAlertVariantOutline,
   mdiClockOutline,
   mdiHelpCircleOutline,
+  mdiRouterWireless,
   mdiSignalCellular1,
   mdiSignalCellular2,
   mdiSignalCellular3,
@@ -70,6 +71,9 @@ import {
   powerSource,
   signalBand,
   sortByArea,
+  staleChildCount,
+  servedDevices,
+  staleChildren,
   WORTH_A_LOOK,
 } from "./network-health";
 
@@ -83,6 +87,7 @@ const BAND_ICON: Record<SignalBand, string> = {
 const FINDING_ICON: Record<WorthALookKey, string> = {
   weak_signal: mdiSignalCellular1,
   low_battery: mdiBatteryAlertVariantOutline,
+  stale_children: mdiRouterWireless,
 };
 
 /** Domains whose icon tells what a device is, most telling first. */
@@ -103,6 +108,9 @@ const PRIMARY_DOMAINS = [
  * page, so they do not freeze while the page is open.
  */
 const DEVICE_REFRESH_INTERVAL = 60000;
+
+/** How many devices a router serves are named before the rest are counted. */
+const SERVED_NAMED = 3;
 
 const BASE_PATH = "/config/zha/network-health";
 
@@ -235,6 +243,11 @@ class ZHANetworkHealthPage extends LitElement {
 
   private _devicesWithEntities = memoizeOne(devicesWithEntities);
 
+  /** Every device the network has, to tell a departed child from a present one. */
+  private _knownIeees = memoizeOne(
+    (devices: ZHADevice[]) => new Set(devices.map((device) => device.ieee))
+  );
+
   private _entityRegById = memoizeOne(
     (entityReg: EntityRegistryEntry[]) =>
       new Map(entityReg.map((entry) => [entry.entity_id, entry]))
@@ -313,7 +326,12 @@ class ZHANetworkHealthPage extends LitElement {
     }
 
     const devices = this._activeDevices(this._devices, this._haDevices);
-    const found = findings(devices, this._readings, this._links(this._devices));
+    const found = findings(
+      devices,
+      this._readings,
+      this._links(this._devices),
+      this._knownIeees(this._devices)
+    );
 
     if (subpage) {
       // Grouped by room; within a room the worst reading stays first.
@@ -607,6 +625,15 @@ class ZHANetworkHealthPage extends LitElement {
       icon = batteryLevelIconPath(level);
       iconClass = "warning";
       value = formatNumberWithUnit(level, "%", this._i18n.locale);
+    } else if (key === "stale_children") {
+      icon = FINDING_ICON.stale_children;
+      iconClass = "warning";
+      value = this._i18n.localize(
+        "ui.panel.config.zha.network_health.stale_children_value",
+        {
+          count: staleChildCount(device, this._knownIeees(this._devices!)),
+        }
+      );
     } else {
       const links = this._links(this._devices!);
       const band = signalBand(device, links);
@@ -636,6 +663,8 @@ class ZHANetworkHealthPage extends LitElement {
             router: parent,
           })
         : undefined,
+      key === "stale_children" ? this._departedList(device) : undefined,
+      key === "stale_children" ? this._servedList(device) : undefined,
     ].filter(Boolean);
 
     return html`
@@ -651,6 +680,62 @@ class ZHANetworkHealthPage extends LitElement {
         <ha-icon-next slot="end"></ha-icon-next>
       </ha-list-item-button>
     `;
+  }
+
+  /**
+   * The departed devices a router still holds. They are gone from the
+   * network, so only the start of their address and their power source are
+   * known; the address start often names the maker.
+   */
+  private _departedList(router: ZHADevice): string {
+    const localize = this._i18n.localize;
+    const entries = staleChildren(router, this._knownIeees(this._devices!)).map(
+      (neighbor) => {
+        const address = `${neighbor.ieee.split(":").slice(0, 3).join(":")}…`;
+        // The table says "Unknown" when the router never learned it.
+        const power =
+          neighbor.rx_on_when_idle === "On"
+            ? "mains"
+            : neighbor.rx_on_when_idle === "Off"
+              ? "battery"
+              : undefined;
+        return power
+          ? localize("ui.panel.config.zha.network_health.departed_entry", {
+              address,
+              power: localize(
+                `ui.panel.config.zha.network_health.departed_${power}`
+              ),
+            })
+          : address;
+      }
+    );
+    return localize("ui.panel.config.zha.network_health.departed_list", {
+      devices: entries.join(", "),
+    });
+  }
+
+  /**
+   * The devices that depend on a router, so a misbehaving one can be tied to
+   * the devices it lets down. Only the first few are named.
+   */
+  private _servedList(router: ZHADevice): string | undefined {
+    const served = servedDevices(router, this._devices!);
+    if (!served.length) {
+      return undefined;
+    }
+    const named = served.slice(0, SERVED_NAMED).map(this._deviceName);
+    const more = served.length - named.length;
+    return this._i18n.localize(
+      "ui.panel.config.zha.network_health.served_list",
+      {
+        devices: more
+          ? this._i18n.localize(
+              "ui.panel.config.zha.network_health.served_more",
+              { devices: named.join(", "), count: more }
+            )
+          : named.join(", "),
+      }
+    );
   }
 
   private _sorted(
