@@ -190,7 +190,7 @@
     "fancy-log": "2.0.0",
     "fs-extra": "11.4.1",
     "generate-license-file": "4.2.5",
-    "glob": "15.0.2",
+    "glob": "15.0.3",
     "globals": "17.15.0",
     "gulp": "5.0.1",
     "gulp-json-transform": "0.5.0",
