@@ -11,10 +11,18 @@ import type {
 } from "../../common/dom/extract-skeleton";
 import { extractSkeleton } from "../../common/dom/extract-skeleton";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
+import { fireEvent } from "../../common/dom/fire_event";
 import { parseAnimationDuration } from "../../common/util/parse-animation-duration";
 import { internationalizationContext } from "../../data/context";
 import type { HaSkeleton } from "./ha-skeleton";
 import "./ha-skeleton";
+import {
+  rememberedSkeletonHeight,
+  rememberSkeletonHeight,
+} from "./skeleton-sizes";
+
+/* How long after loading the content can still settle into its size */
+const SETTLE_TIME = 2000;
 
 export interface SkeletonLoadingDetail {
   loading: boolean;
@@ -107,6 +115,12 @@ const leftOut = (root: Element | ShadowRoot): HTMLElement[] =>
  * Shows a skeleton of its content while that content loads, read from the
  * content itself: each line of text, icon, image, control and drawing gets
  * its own piece. When loading ends, the pieces go and each part fades in.
+ * The skeleton only fades in once loading has lasted 500ms, as a spinner
+ * does, so a quick load shows the content without it. Where a skeleton of
+ * the whole page was already showing, set `--ha-skeleton-overlay-appear` to
+ * `none` around it, and a load that starts meanwhile shows its skeleton
+ * straight away instead, so the skeleton carries on rather than leaving a
+ * gap.
  *
  * Loading is on while `loading` is set, or while anything inside has fired
  * a `skeleton-loading` event with `{ loading: true }` and not yet
@@ -120,6 +134,15 @@ const leftOut = (root: Element | ShadowRoot): HTMLElement[] =>
  *   `extract-skeleton`, to change how that part is read or leave it out
  * - call `refresh()` when the content changes without changing size
  *
+ * With a `skeleton-key`, it remembers how big the content was once loaded,
+ * and next time holds that size while it loads, stretching the content to
+ * fill it. It remembers again whenever an overlay inside finishes loading or
+ * settles, such as a stack card's cards whose code came later than the
+ * stack's own. Give each piece of content its own key, such as one made with
+ * `skeletonKey()` from its config. While `estimating`, content without a
+ * size of its own borrows one remembered under `skeleton-type-key`, or uses
+ * `estimatedHeight`.
+ *
  * With nothing to read yet, such as before the content's code has loaded,
  * it fills itself with one plain wave. The skeleton follows the host's
  * corner radius.
@@ -132,6 +155,23 @@ export class HaSkeletonOverlay extends LitElement {
   @property({ type: Boolean }) public loading = false;
 
   @property() public effect: HaSkeleton["effect"] = "sheen";
+
+  /** Remember the loaded size under this key, and hold it next time */
+  @property({ attribute: "skeleton-key" }) public skeletonKey?: string;
+
+  /** Also remember the loaded size under this broader key, such as a card's type */
+  @property({ attribute: "skeleton-type-key" }) public skeletonTypeKey?: string;
+
+  /**
+   * Set while the content has nothing to read a size from yet, such as before
+   * a card's code has loaded. With no size remembered under `skeleton-key`,
+   * it then holds the latest size remembered under `skeleton-type-key`, or
+   * else `estimatedHeight`.
+   */
+  @property({ type: Boolean }) public estimating = false;
+
+  /** The height in pixels to hold while estimating, with nothing remembered */
+  @property({ attribute: false }) public estimatedHeight?: number;
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
@@ -161,6 +201,10 @@ export class HaSkeletonOverlay extends LitElement {
 
   private _wasLoading = false;
 
+  /* Whether this load's skeleton shows straight away rather than waiting,
+     decided as it starts, so it doesn't start over when that changes */
+  private _appearAtOnce = false;
+
   /* What to fade in once loading has ended */
   private _arriving?: ArrivingParts;
 
@@ -168,6 +212,13 @@ export class HaSkeletonOverlay extends LitElement {
   private _fades: Animation[] = [];
 
   private _measureFrame?: number;
+
+  /* The width the remembered size was last looked up for in this load */
+  private _reservedForWidth?: number;
+
+  private _settleObserver?: ResizeObserver;
+
+  private _settleTimeout?: number;
 
   private _resizeObserver = new ResizeObserver(() => this._scheduleMeasure());
 
@@ -180,19 +231,25 @@ export class HaSkeletonOverlay extends LitElement {
     // On the host rather than the slot, so content that says it's loading
     // as it connects, before the first render, is heard
     this.addEventListener("skeleton-loading", this._skeletonLoading);
+    this.addEventListener("skeleton-settling", this._nestedSettling);
   }
 
   public connectedCallback() {
     super.connectedCallback();
-    this._resizeObserver.observe(this);
-    this._intersectionObserver.observe(this);
-    this._scheduleMeasure();
+    if (this._wasLoading) {
+      this._observe();
+    } else if (this.hasUpdated) {
+      // Disconnecting stopped remembering, and content put back after
+      // loading, such as a card whose code came late, settles into its size
+      // again here
+      this._settle();
+    }
   }
 
   public disconnectedCallback() {
     super.disconnectedCallback();
-    this._resizeObserver.disconnect();
-    this._intersectionObserver.disconnect();
+    this._unobserve();
+    this._stopRemembering();
 
     if (this._measureFrame !== undefined) {
       cancelAnimationFrame(this._measureFrame);
@@ -204,9 +261,17 @@ export class HaSkeletonOverlay extends LitElement {
     this._showParts();
   }
 
-  /** Read the skeleton again, after the content changed but not its size */
+  /**
+   * Read the skeleton again, after the content changed but not its size. Once
+   * loaded, remember its size again instead, such as after content that
+   * stayed in while hidden is shown.
+   */
   public refresh() {
-    this._scheduleMeasure();
+    if (this._isLoading) {
+      this._scheduleMeasure();
+    } else {
+      this._settle();
+    }
   }
 
   private get _isLoading() {
@@ -223,10 +288,41 @@ export class HaSkeletonOverlay extends LitElement {
       this._customSkeleton = [...this.children].some(
         (child) => child.slot === "skeleton"
       );
+      this._appearAtOnce =
+        getComputedStyle(this)
+          .getPropertyValue("--ha-skeleton-overlay-appear")
+          .trim() === "none";
+      this._reservedForWidth = undefined;
+      this._stopRemembering();
+      this._observe();
+    }
+
+    const keysChanged =
+      changedProperties.has("skeletonKey") ||
+      changedProperties.has("skeletonTypeKey");
+
+    // What to hold changes, so it's looked up again
+    if (
+      keysChanged ||
+      changedProperties.has("estimating") ||
+      changedProperties.has("estimatedHeight")
+    ) {
+      this._reservedForWidth = undefined;
+
+      if (loading) {
+        this._scheduleMeasure();
+      }
     }
 
     if (!loading && this._wasLoading) {
+      this._unobserve();
       this._endLoading();
+      this._settle();
+    } else if (!loading && keysChanged) {
+      // Content that never loaded here, such as a card whose code was
+      // already there, still has a size worth remembering
+      this._stopRemembering();
+      this._settle();
     }
 
     this._wasLoading = loading;
@@ -271,7 +367,14 @@ export class HaSkeletonOverlay extends LitElement {
       ${
         loading
           ? html`
-              <div class="skeleton" role="progressbar" aria-label=${label}>
+              <div
+                class=${classMap({
+                  skeleton: true,
+                  "at-once": this._appearAtOnce,
+                })}
+                role="progressbar"
+                aria-label=${label}
+              >
                 <slot
                   name="skeleton"
                   @slotchange=${this._skeletonSlotChanged}
@@ -323,15 +426,33 @@ export class HaSkeletonOverlay extends LitElement {
     this._scheduleMeasure();
   };
 
-  private _contentChanged() {
+  /* Sizes and visibility only matter while loading, so an overlay around
+     content that has loaded costs nothing */
+  private _observe() {
     this._resizeObserver.disconnect();
     this._resizeObserver.observe(this);
     this._contentSlot
       ?.assignedElements()
       .forEach((element) => this._resizeObserver.observe(element));
-
-    this._pruneSources();
+    this._intersectionObserver.observe(this);
     this._scheduleMeasure();
+  }
+
+  private _unobserve() {
+    this._resizeObserver.disconnect();
+    this._intersectionObserver.disconnect();
+  }
+
+  private _contentChanged() {
+    if (!this._isLoading) {
+      // Loaded content put in later, such as a card a visibility condition
+      // shows, settles into a size worth remembering too
+      this._settle();
+      return;
+    }
+
+    this._observe();
+    this._pruneSources();
   }
 
   /* Content that went away, or moved out of this overlay, can't finish
@@ -404,9 +525,16 @@ export class HaSkeletonOverlay extends LitElement {
 
   /* Read the skeleton from the content, and hide the parts it stands in for */
   private _measure() {
+    // A part that said it was loading may have gone without saying it's done
     this._pruneSources();
 
-    if (!this._isLoading || this._customSkeleton) {
+    if (!this._isLoading) {
+      return;
+    }
+
+    this._reserve();
+
+    if (this._customSkeleton) {
       return;
     }
 
@@ -419,6 +547,104 @@ export class HaSkeletonOverlay extends LitElement {
     if (JSON.stringify(skeleton.pieces) !== JSON.stringify(this._pieces)) {
       this._pieces = skeleton.pieces;
     }
+  }
+
+  /* Hold the height the content had last time it loaded at this width, or
+     while estimating, a height borrowed from its type or estimated. It's
+     looked up again whenever the width changes, as a layout can settle into
+     its columns after the first measure. */
+  private _reserve() {
+    if (!this.skeletonKey && !this.estimating) {
+      // Nothing to hold now, so let go of what was held for earlier content
+      this._release();
+      return;
+    }
+
+    const width = this.getBoundingClientRect().width;
+
+    // Not laid out yet, or already looked up at this width
+    if (!width || width === this._reservedForWidth) {
+      return;
+    }
+
+    this._reservedForWidth = width;
+
+    const remembered = (key?: string) =>
+      key ? rememberedSkeletonHeight(key, width) : undefined;
+
+    const height =
+      remembered(this.skeletonKey) ??
+      (this.estimating
+        ? (remembered(this.skeletonTypeKey) ?? this.estimatedHeight)
+        : undefined);
+
+    if (height === undefined) {
+      this._release();
+      return;
+    }
+
+    this.style.setProperty(
+      "--ha-skeleton-overlay-reserved-height",
+      `${height}px`
+    );
+    this.toggleAttribute("reserved", true);
+  }
+
+  private _release() {
+    this.removeAttribute("reserved");
+    this.style.removeProperty("--ha-skeleton-overlay-reserved-height");
+  }
+
+  /* The content may settle into a new size, and so may any overlay around
+     it, such as a stack's around one of its cards */
+  private _settle() {
+    this._rememberWhenSettled();
+
+    if (this.isConnected) {
+      fireEvent(this, "skeleton-settling");
+    }
+  }
+
+  /* An overlay inside is settling. One that's loading remembers once it has
+     loaded anyway. The event goes on, for any overlay further out. */
+  private _nestedSettling = (ev: Event) => {
+    if (ev.composedPath()[0] !== this && !this._isLoading) {
+      this._rememberWhenSettled();
+    }
+  };
+
+  /* Remember the size the content settles into once it has loaded */
+  private _rememberWhenSettled() {
+    // One session at a time, and none while away, which would never end
+    this._stopRemembering();
+
+    const keys = [this.skeletonKey, this.skeletonTypeKey].filter(
+      (key): key is string => Boolean(key)
+    );
+
+    if (!keys.length || !this.isConnected) {
+      return;
+    }
+
+    this._settleObserver = new ResizeObserver(() => {
+      const { width, height } = this.getBoundingClientRect();
+
+      if (width && height) {
+        keys.forEach((key) => rememberSkeletonHeight(key, width, height));
+      }
+    });
+    this._settleObserver.observe(this);
+    this._settleTimeout = window.setTimeout(
+      () => this._stopRemembering(),
+      SETTLE_TIME
+    );
+  }
+
+  private _stopRemembering() {
+    this._settleObserver?.disconnect();
+    this._settleObserver = undefined;
+    clearTimeout(this._settleTimeout);
+    this._settleTimeout = undefined;
   }
 
   private _hideParts(skeleton: ExtractedSkeleton) {
@@ -479,9 +705,9 @@ export class HaSkeletonOverlay extends LitElement {
 
   /* Show the content again before the next paint, and note what to fade in */
   private _endLoading() {
-    // Under a skeleton of its own, or before the first reading, the whole
-    // content was hidden rather than its parts
-    const wholeContent = this._customSkeleton || this._pieces === undefined;
+    // Under a skeleton of its own, or with nothing read from it, the whole
+    // content was hidden or not there yet, rather than its parts
+    const wholeContent = this._customSkeleton || !this._pieces?.length;
 
     this._arriving = {
       content: wholeContent
@@ -498,6 +724,7 @@ export class HaSkeletonOverlay extends LitElement {
     };
 
     this._showParts();
+    this._release();
     this._pieces = undefined;
   }
 
@@ -541,15 +768,45 @@ export class HaSkeletonOverlay extends LitElement {
     .content {
       display: contents;
     }
+    /* Holds the size the content had last time, and stretches the content
+       to fill it */
+    :host([reserved]) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    :host([reserved])::before {
+      content: "";
+      grid-area: 1 / 1;
+      height: var(--ha-skeleton-overlay-reserved-height);
+    }
+    :host([reserved]) ::slotted(*) {
+      grid-area: 1 / 1;
+    }
     slot.hidden::slotted(*) {
       opacity: 0;
     }
+    /* Shown once loading has lasted a moment, so content that loads quickly,
+       such as on a local network, never flashes its skeleton. The parts it
+       stands in for are hidden meanwhile, so nothing half loaded shows. */
     .skeleton {
       position: absolute;
       inset: 0;
       overflow: hidden;
       border-radius: inherit;
       pointer-events: none;
+      animation: skeleton-appear var(--ha-animation-duration-normal, 250ms)
+        ease-in 500ms both;
+    }
+    .skeleton.at-once {
+      animation: none;
+    }
+    @keyframes skeleton-appear {
+      from {
+        opacity: 0;
+      }
+      to {
+        opacity: 1;
+      }
     }
     /* Rounded by the layer it fills, which follows the host */
     .fill {
@@ -610,10 +867,12 @@ declare global {
 
   interface HASSDomEvents {
     "skeleton-loading": SkeletonLoadingDetail;
+    "skeleton-settling": undefined;
   }
 
   // for add event listener
   interface HTMLElementEventMap {
     "skeleton-loading": HASSDomEvent<HASSDomEvents["skeleton-loading"]>;
+    "skeleton-settling": HASSDomEvent<HASSDomEvents["skeleton-settling"]>;
   }
 }
