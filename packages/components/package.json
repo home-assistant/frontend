@@ -63,7 +63,7 @@
   },
   "devDependencies": {
     "@custom-elements-manifest/analyzer": "0.11.0",
-    "@rslib/core": "1.1.1",
+    "@rslib/core": "1.1.2",
     "@storybook/addon-a11y": "10.6.10",
     "@storybook/addon-docs": "10.6.10",
     "@storybook/web-components-vite": "10.6.10",
