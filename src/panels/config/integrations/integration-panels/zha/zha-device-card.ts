@@ -6,6 +6,7 @@ import memoizeOne from "memoize-one";
 import type { HASSDomCurrentTargetEvent } from "../../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import { stringCompare } from "../../../../../common/string/compare";
+import { rejectedItems } from "../../../../../common/util/promise-all-settled-results";
 import "../../../../../components/entity/state-badge";
 import "../../../../../components/ha-area-picker";
 import "../../../../../components/ha-button";
@@ -43,9 +44,11 @@ class ZHADeviceCard extends SubscribeMixin(LitElement) {
 
   @state() private _saving = false;
 
+  @state() private _entityIdsPending = false;
+
   private get _changes() {
     const device = this.device!;
-    return {
+    const changes = {
       ...(this._name !== undefined &&
         this._name !== (device.user_given_name || device.name) && {
           name_by_user: this._name || null,
@@ -53,6 +56,7 @@ class ZHADeviceCard extends SubscribeMixin(LitElement) {
       ...(this._area !== undefined &&
         this._area !== (device.area_id ?? null) && { area_id: this._area }),
     };
+    return Object.keys(changes).length ? changes : undefined;
   }
 
   private _deviceEntities = memoizeOne(
@@ -141,7 +145,8 @@ class ZHADeviceCard extends SubscribeMixin(LitElement) {
         </div>
         <div class="card-actions">
           <ha-button
-            .disabled=${this._saving || !Object.keys(this._changes).length}
+            .loading=${this._saving}
+            .disabled=${this._saving || (!this._changes && !this._entityIdsPending)}
             @click=${this._save}
           >
             ${this.hass.localize("ui.common.save")}
@@ -164,19 +169,26 @@ class ZHADeviceCard extends SubscribeMixin(LitElement) {
       return;
     }
     const changes = this._changes;
-    if (!Object.keys(changes).length) {
+    if (!changes && !this._entityIdsPending) {
       return;
     }
     const device = this.device;
     this._saving = true;
-    let deviceSaved = false;
+    let savingDevice = !!changes;
     try {
-      const updated = await updateDeviceRegistryEntry(
-        this.hass.callWS,
-        device.device_reg_id,
-        changes
-      );
-      deviceSaved = true;
+      if (changes) {
+        const updated = await updateDeviceRegistryEntry(
+          this.hass.callWS,
+          device.device_reg_id,
+          changes
+        );
+        device.user_given_name = updated.name_by_user;
+        device.area_id = updated.area_id;
+        this._name = undefined;
+        this._area = undefined;
+        this._entityIdsPending = true;
+        savingDevice = false;
+      }
       const entityIds = this._entities
         .filter((entity) => entity.device_id === device.device_reg_id)
         .map((entity) => entity.entity_id);
@@ -185,7 +197,7 @@ class ZHADeviceCard extends SubscribeMixin(LitElement) {
           this.hass.callWS,
           entityIds
         );
-        await Promise.all(
+        const results = await Promise.allSettled(
           Object.entries(mapping).map(([oldId, newId]) =>
             newId && newId !== oldId
               ? updateEntityRegistryEntry(this.hass.callWS, oldId, {
@@ -194,17 +206,18 @@ class ZHADeviceCard extends SubscribeMixin(LitElement) {
               : undefined
           )
         );
+        const [failure] = rejectedItems(results);
+        if (failure) {
+          throw failure.reason;
+        }
       }
-      device.user_given_name = updated.name_by_user;
-      device.area_id = updated.area_id;
-      this._name = undefined;
-      this._area = undefined;
+      this._entityIdsPending = false;
     } catch (err: unknown) {
       showAlertDialog(this, {
         text: this.hass.localize(
-          deviceSaved
-            ? "ui.panel.config.integrations.config_flow.error_saving_entity"
-            : "ui.panel.config.integrations.config_flow.error_saving_device",
+          savingDevice
+            ? "ui.panel.config.integrations.config_flow.error_saving_device"
+            : "ui.panel.config.integrations.config_flow.error_saving_entity",
           { error: getWsErrorMessage(err) ?? String(err) }
         ),
       });
