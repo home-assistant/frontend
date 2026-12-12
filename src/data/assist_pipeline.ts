@@ -1,6 +1,9 @@
 import type { HomeAssistant } from "../types";
 import type { ChatLogToolResult } from "./chat_log";
-import type { ConversationResult } from "./conversation";
+import {
+  conversationAgentHandlesAudio,
+  type ConversationResult,
+} from "./conversation";
 import type { SpeechMetadata } from "./stt";
 
 export interface AssistPipeline {
@@ -403,6 +406,29 @@ export const getAssistPipelineRun = (
     pipeline_id,
     pipeline_run_id,
   });
+
+// Core only lets the conversation entity handle audio when the pipeline has
+// no speech engines
+const pipelineAgentHandlesAudio = (
+  pipeline: AssistPipeline | undefined,
+  states: HomeAssistant["states"]
+): boolean =>
+  !!pipeline &&
+  !pipeline.stt_engine &&
+  !pipeline.tts_engine &&
+  conversationAgentHandlesAudio(states[pipeline.conversation_engine]);
+
+export const pipelineHasSpeechInput = (
+  pipeline: AssistPipeline | undefined,
+  states: HomeAssistant["states"]
+): boolean =>
+  !!pipeline?.stt_engine || pipelineAgentHandlesAudio(pipeline, states);
+
+export const pipelineHasSpeechOutput = (
+  pipeline: AssistPipeline | undefined,
+  states: HomeAssistant["states"]
+): boolean =>
+  !!pipeline?.tts_engine || pipelineAgentHandlesAudio(pipeline, states);
 
 export const listAssistPipelines = (callWS: HomeAssistant["callWS"]) =>
   callWS<{
