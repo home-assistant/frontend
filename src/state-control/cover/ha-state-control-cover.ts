@@ -34,6 +34,7 @@ import {
   isOpening,
 } from "../../data/cover";
 import { UNAVAILABLE } from "../../data/entity/entity";
+import type { GateOpeningDirection } from "../../data/entity/entity_registry";
 import type { HomeAssistantFormatters, HomeAssistantUI } from "../../types";
 import { coverDrawingStyles } from "./cover-drawing-styles";
 import { coverShape } from "./shapes";
@@ -111,6 +112,10 @@ export class HaStateControlCover extends LitElement {
   @property({ attribute: false }) public mode: CoverControlMode = "position";
 
   @property({ attribute: false }) public request?: CoverRequest;
+
+  /** Side that horizontal covers open to. Defaults to left, or right in right-to-left languages. */
+  @property({ attribute: false })
+  public openingDirection?: GateOpeningDirection;
 
   @state()
   @consume({ context: formattersContext, subscribe: true })
@@ -205,6 +210,11 @@ export class HaStateControlCover extends LitElement {
 
   private get _isRtl(): boolean {
     return mainWindow.document.dir === "rtl";
+  }
+
+  private _mirrored(shape: CoverShape): boolean {
+    const direction = this.openingDirection ?? (this._isRtl ? "right" : "left");
+    return isHorizontal(shape) && direction === "right";
   }
 
   private get _canSetValue(): boolean {
@@ -404,7 +414,7 @@ export class HaStateControlCover extends LitElement {
     }
     let x = ((ev.clientX - rect.left) / rect.width) * VIEWBOX_SIZE;
     const y = ((ev.clientY - rect.top) / rect.height) * VIEWBOX_SIZE;
-    if (isHorizontal(shape) && this._isRtl) {
+    if (this._mirrored(shape)) {
       x = VIEWBOX_SIZE - x;
     }
     return shape.valueAt(x, y);
@@ -560,7 +570,12 @@ export class HaStateControlCover extends LitElement {
 
   private _keyStep(ev: KeyboardEvent): number | undefined {
     const step = ev.shiftKey ? 10 : 1;
-    const horizontalSign = this._isRtl ? -1 : 1;
+    const shape = this._shape;
+    // Horizontal covers move the handle the way the arrow points; others follow the reading direction.
+    const rightIncreases = isHorizontal(shape)
+      ? this._mirrored(shape)
+      : !this._isRtl;
+    const horizontalSign = rightIncreases ? 1 : -1;
     switch (ev.key) {
       case "ArrowUp":
         return step;
@@ -750,7 +765,7 @@ export class HaStateControlCover extends LitElement {
       tiltOpenness: this._drawnTiltOpenness(),
       wave: this._wave,
     });
-    const flip = isHorizontal(shape) && this._isRtl;
+    const flip = this._mirrored(shape);
     const movingHintAngle = this._movingHintAngle(shape);
     const value = Math.round(this._drag?.value ?? this._handleGoal(mode));
     const slider = interactive && this._canSetValue;

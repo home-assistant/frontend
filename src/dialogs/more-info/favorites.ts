@@ -18,6 +18,7 @@ import type {
   FavoritesDomain,
 } from "../../data/entity/entity_registry";
 import {
+  getExtendedEntityRegistryEntries,
   hasCustomFavoriteOptionValues,
   isFavoritesDomain,
   updateEntityRegistryEntry,
@@ -62,9 +63,7 @@ export interface FavoritesDialogHandler {
   hasCustomFavorites: (entry: ExtEntityRegistryEntry) => boolean;
   // Omitted means there is always something to copy (domains with defaults).
   canCopy?: (entry: ExtEntityRegistryEntry) => boolean;
-  getResetOptions: (
-    stateObj: HassEntityState
-  ) => Partial<Record<FavoriteOption, undefined>>;
+  getResetOptions: () => Partial<Record<FavoriteOption, undefined>>;
   getLabels: (hass: HomeAssistant) => FavoritesDialogLabels;
   copy: (ctx: FavoritesDialogContext) => Promise<void>;
 }
@@ -130,11 +129,16 @@ const copyFavoriteOptionsToEntities = async (
   });
 
   if (selected?.entity) {
+    // The update replaces the whole options domain, so keep the targets' other options.
+    const entries = await getExtendedEntityRegistryEntries(
+      hass,
+      selected.entity
+    );
     const result = await Promise.allSettled(
       selected.entity.map((entityId: string) =>
         updateEntityRegistryEntry(hass.callWS, entityId, {
           options_domain: domain,
-          options,
+          options: { ...entries[entityId]?.options?.[domain], ...options },
         })
       )
     );
@@ -172,17 +176,9 @@ const createNumericFavoritesDialogHandler = <TEntity extends HassEntityState>({
     specs.some((spec) =>
       hasCustomFavoriteOptionValues(spec.getStoredFavorites(entry))
     ),
-  getResetOptions: (stateObj) =>
-    specs.reduce<Partial<Record<FavoriteOption, undefined>>>(
-      (options, spec) => {
-        if (spec.supports(stateObj as TEntity)) {
-          options[spec.option] = undefined;
-        }
-
-        return options;
-      },
-      {}
-    ),
+  // Clear every spec, as hasCustomFavorites checks every spec.
+  getResetOptions: () =>
+    Object.fromEntries(specs.map((spec) => [spec.option, undefined])),
   getLabels: (hass) => getFavoritesDialogLabels(hass, domain),
   copy: async ({ entry, hass, host, stateObj }) => {
     const sourceStateObj = stateObj as TEntity;
