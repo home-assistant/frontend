@@ -42,6 +42,7 @@ const cardConfigStruct = assign(
     hide_completed: optional(boolean()),
     hide_create: optional(boolean()),
     hide_section_headers: optional(boolean()),
+    show_search: optional(boolean()),
     display_order: optional(string()),
     item_tap_action: optional(string()),
     due_date_period: optional(object()),
@@ -85,6 +86,7 @@ export class HuiTodoListEditor
         { name: "hide_completed", selector: { boolean: {} } },
         { name: "hide_create", selector: { boolean: {} } },
         { name: "hide_section_headers", selector: { boolean: {} } },
+        { name: "show_search", selector: { boolean: {} } },
         {
           name: "display_order",
           selector: {

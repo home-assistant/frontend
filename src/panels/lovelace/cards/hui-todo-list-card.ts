@@ -4,6 +4,7 @@ import {
   mdiDeleteSweep,
   mdiDotsVertical,
   mdiDragHorizontalVariant,
+  mdiMagnify,
   mdiPlus,
   mdiSort,
 } from "@mdi/js";
@@ -41,6 +42,7 @@ import type { HASSDomCurrentTargetEvent } from "../../../common/dom/fire_event";
 import { stopPropagation } from "../../../common/dom/stop_propagation";
 import { supportsFeature } from "../../../common/entity/supports-feature";
 import { caseInsensitiveStringCompare } from "../../../common/string/compare";
+import { debounce } from "../../../common/util/debounce";
 import "../../../components/ha-card";
 import "../../../components/ha-checkbox";
 import type { HaCheckbox } from "../../../components/ha-checkbox";
@@ -48,6 +50,7 @@ import "../../../components/ha-dropdown";
 import type { HaDropdownSelectEvent } from "../../../components/ha-dropdown";
 import "../../../components/ha-dropdown-item";
 import "../../../components/ha-icon-button";
+import type { HaIconButton } from "../../../components/ha-icon-button";
 import "../../../components/ha-markdown-element";
 import "../../../components/ha-relative-time";
 import "../../../components/ha-sortable";
@@ -56,8 +59,11 @@ import "../../../components/item/ha-list-item-option";
 import type { HaListItemOption } from "../../../components/item/ha-list-item-option";
 import "../../../components/list/ha-list-selectable";
 import type { HaListSelectable } from "../../../components/list/ha-list-selectable";
+import { searchResultsStatus } from "../../../components/list/search-results-status";
 import "../../../components/input/ha-input";
 import type { HaInput } from "../../../components/input/ha-input";
+import "../../../components/input/ha-input-search";
+import type { HaInputSearch } from "../../../components/input/ha-input-search";
 import {
   apiContext,
   configContext,
@@ -76,6 +82,8 @@ import {
   TodoSortMode,
   createItem,
   deleteItems,
+  filterTodoItems,
+  getTodoDueDate,
   moveItem,
   subscribeItems,
   updateItem,
@@ -180,9 +188,19 @@ export class HuiTodoListCard extends LitElement implements LovelaceCard {
 
   @state() private _reordering = false;
 
+  @state() private _showSearch = false;
+
+  @state() private _search = "";
+
+  @state() private _searchStatus?: string;
+
   @query("ha-input", true) private _input!: HaInput;
 
   @query("ha-list-selectable") private _list?: HaListSelectable;
+
+  @query("ha-input-search") private _searchInput?: HaInputSearch;
+
+  @query(".searchButton") private _searchButton?: HaIconButton;
 
   private _unsubItems?: Promise<UnsubscribeFunc>;
 
@@ -201,6 +219,7 @@ export class HuiTodoListCard extends LitElement implements LovelaceCard {
     this._unsubItems?.then((unsub) => unsub());
     this._unsubItems = undefined;
     this._clearRefreshTimer();
+    this._updateSearchStatus.cancel();
   }
 
   public getCardSize(): number {
@@ -244,8 +263,8 @@ export class HuiTodoListCard extends LitElement implements LovelaceCard {
     ) {
       const sortOrder = sort === TodoSortMode.DUEDATE_ASC ? 1 : -1;
       return items.sort((a, b) => {
-        const aDue = this._getDueDate(a) ?? Infinity;
-        const bDue = this._getDueDate(b) ?? Infinity;
+        const aDue = getTodoDueDate(a) ?? Infinity;
+        const bDue = getTodoDueDate(b) ?? Infinity;
         if (aDue === bDue) {
           return 0;
         }
@@ -279,6 +298,7 @@ export class HuiTodoListCard extends LitElement implements LovelaceCard {
       items?: TodoItem[],
       sort?: string | undefined,
       due_date_period?: TodoDueDatePeriod,
+      search?: string,
       _memoTime?: number
     ): TodoItem[] =>
       items
@@ -286,7 +306,8 @@ export class HuiTodoListCard extends LitElement implements LovelaceCard {
             this._filterItems(
               items,
               [TodoItemStatus.Completed],
-              due_date_period
+              due_date_period,
+              search
             ),
             sort
           )
@@ -298,6 +319,7 @@ export class HuiTodoListCard extends LitElement implements LovelaceCard {
       items?: TodoItem[],
       sort?: string | undefined,
       due_date_period?: TodoDueDatePeriod,
+      search?: string,
       _memoTime?: number
     ): TodoItem[] =>
       items
@@ -305,7 +327,8 @@ export class HuiTodoListCard extends LitElement implements LovelaceCard {
             this._filterItems(
               items,
               [TodoItemStatus.NeedsAction],
-              due_date_period
+              due_date_period,
+              search
             ),
             sort
           )
@@ -317,11 +340,12 @@ export class HuiTodoListCard extends LitElement implements LovelaceCard {
       items?: TodoItem[],
       sort?: string | undefined,
       due_date_period?: TodoDueDatePeriod,
+      search?: string,
       _memoTime?: number
     ): TodoItem[] =>
       items
         ? this._sortItems(
-            this._filterItems(items, [null], due_date_period),
+            this._filterItems(items, [null], due_date_period, search),
             sort
           )
         : []
@@ -330,23 +354,15 @@ export class HuiTodoListCard extends LitElement implements LovelaceCard {
   private _filterItems(
     items: TodoItem[],
     status: (TodoItemStatus | null)[],
-    period?: TodoDueDatePeriod
+    period?: TodoDueDatePeriod,
+    search?: string
   ): TodoItem[] {
     const endDate =
       period && period.calendar && period.calendar.period
         ? this._addPeriod(new Date(), period.calendar)
         : undefined;
 
-    return items.filter((item) => {
-      if (!status.includes(item.status || null)) {
-        return false;
-      }
-      if (!endDate) {
-        return true;
-      }
-      const dueDate = this._getDueDate(item);
-      return dueDate && dueDate <= endDate;
-    });
+    return filterTodoItems(items, { status, endDate, search });
   }
 
   private _addPeriod(
@@ -399,7 +415,7 @@ export class HuiTodoListCard extends LitElement implements LovelaceCard {
       refreshAt = browserMidnight;
     }
     for (const item of this._items ?? []) {
-      const due = this._getDueDate(item)?.getTime();
+      const due = getTodoDueDate(item)?.getTime();
       if (due !== undefined && due > now && due < refreshAt) {
         refreshAt = due;
       }
@@ -408,6 +424,10 @@ export class HuiTodoListCard extends LitElement implements LovelaceCard {
       () => {
         this._refreshTimer = undefined;
         this.requestUpdate();
+        // The due date window moved, so the search can match other items
+        if (this._search) {
+          this._updateSearchStatus();
+        }
       },
       refreshAt - now + 1000
     );
@@ -430,6 +450,19 @@ export class HuiTodoListCard extends LitElement implements LovelaceCard {
     } else if (changedProperties.has("_entityId") || !this._items) {
       this._items = undefined;
       this._subscribeItems();
+    }
+
+    if (
+      changedProperties.has("_entityId") ||
+      (changedProperties.has("_config") && !this._config?.show_search)
+    ) {
+      this._closeSearch();
+    } else if (
+      this._search &&
+      (changedProperties.has("_items") || changedProperties.has("_config"))
+    ) {
+      // Keep the announced count in step when the list changes during a search
+      this._updateSearchStatus();
     }
 
     if (!this._refreshTimer || changedProperties.has("_items")) {
@@ -482,16 +515,20 @@ export class HuiTodoListCard extends LitElement implements LovelaceCard {
         ).getTime()
       : 0;
 
+    const search = this._search.trim();
+
     const checkedItems = this._getCheckedItems(
       this._items,
       this._config.display_order,
       this._config.due_date_period,
+      search,
       memoTime
     );
     const uncheckedItems = this._getUncheckedItems(
       this._items,
       this._config.display_order,
       this._config.due_date_period,
+      search,
       memoTime
     );
 
@@ -499,6 +536,7 @@ export class HuiTodoListCard extends LitElement implements LovelaceCard {
       this._items,
       this._config.display_order,
       this._config.due_date_period,
+      search,
       memoTime
     );
 
@@ -511,6 +549,10 @@ export class HuiTodoListCard extends LitElement implements LovelaceCard {
         )
       : undefined;
 
+    const showAddRow =
+      !this._config.hide_create &&
+      this._todoListSupportsFeature(TodoListEntityFeature.CREATE_TODO_ITEM);
+
     return html`
       <ha-card
         .header=${this._config.title}
@@ -519,30 +561,69 @@ export class HuiTodoListCard extends LitElement implements LovelaceCard {
         })}
       >
         ${
-          !this._config.hide_create &&
-          this._todoListSupportsFeature(TodoListEntityFeature.CREATE_TODO_ITEM)
+          showAddRow || this._config.show_search
             ? html`
                 <div class="addRow">
-                  <ha-input
+                  ${
+                    showAddRow
+                      ? html`<ha-input
+                          .placeholder=${this._i18n.localize(
+                            "ui.panel.lovelace.cards.todo-list.add_item"
+                          )}
+                          enterkeyhint="done"
+                          @keydown=${this._addKeyPress}
+                          .disabled=${unavailable}
+                        >
+                          <ha-icon-button
+                            slot="end"
+                            class="addButton"
+                            .path=${mdiPlus}
+                            .label=${this._i18n.localize(
+                              "ui.panel.lovelace.cards.todo-list.add_item"
+                            )}
+                            .disabled=${unavailable}
+                            @click=${this._addItem}
+                          >
+                          </ha-icon-button>
+                        </ha-input>`
+                      : nothing
+                  }
+                  ${
+                    this._config.show_search
+                      ? html`<ha-icon-button
+                          class="searchButton"
+                          .path=${mdiMagnify}
+                          .label=${this._i18n.localize(
+                            "ui.panel.lovelace.cards.todo-list.search_items"
+                          )}
+                          .ariaPressed=${this._showSearch ? "true" : "false"}
+                          .selected=${this._showSearch}
+                          @click=${this._toggleSearch}
+                        ></ha-icon-button>`
+                      : nothing
+                  }
+                </div>
+              `
+            : nothing
+        }
+        ${
+          this._showSearch
+            ? html`
+                <div class="searchRow" @keydown=${this._searchKeyDown}>
+                  <ha-input-search
+                    appearance="outlined"
+                    .value=${this._search}
                     .placeholder=${this._i18n.localize(
-                      "ui.panel.lovelace.cards.todo-list.add_item"
+                      "ui.panel.lovelace.cards.todo-list.search_items"
                     )}
-                    enterkeyhint="done"
-                    @keydown=${this._addKeyPress}
-                    .disabled=${unavailable}
-                  >
-                    <ha-icon-button
-                      slot="end"
-                      class="addButton"
-                      .path=${mdiPlus}
-                      .label=${this._i18n.localize(
-                        "ui.panel.lovelace.cards.todo-list.add_item"
-                      )}
-                      .disabled=${unavailable}
-                      @click=${this._addItem}
-                    >
-                    </ha-icon-button>
-                  </ha-input>
+                    .accessibleLabel=${this._i18n.localize(
+                      "ui.panel.lovelace.cards.todo-list.search_items"
+                    )}
+                    @input=${this._searchChanged}
+                  ></ha-input-search>
+                </div>
+                <div class="visually-hidden" role="status">
+                  ${this._searchStatus ?? nothing}
                 </div>
               `
             : nothing
@@ -565,11 +646,19 @@ export class HuiTodoListCard extends LitElement implements LovelaceCard {
               !this._items
                 ? nothing
                 : !uncheckedItems.length && !itemsWithoutStatus.length
-                  ? html`<p class="empty">
-                      ${this._i18n.localize(
-                        "ui.panel.lovelace.cards.todo-list.no_unchecked_items"
-                      )}
-                    </p>`
+                  ? search
+                    ? !checkedItems.length || this._config.hide_completed
+                      ? html`<p class="empty">
+                          ${this._i18n.localize(
+                            "ui.panel.lovelace.cards.todo-list.no_matching_items"
+                          )}
+                        </p>`
+                      : nothing
+                    : html`<p class="empty">
+                        ${this._i18n.localize(
+                          "ui.panel.lovelace.cards.todo-list.no_unchecked_items"
+                        )}
+                      </p>`
                   : this._reordering
                     ? html`<div class="header" role="separator">
                           <h2>
@@ -577,7 +666,7 @@ export class HuiTodoListCard extends LitElement implements LovelaceCard {
                               "ui.panel.lovelace.cards.todo-list.reorder_items"
                             )}
                           </h2>
-                          ${this._renderMenu(this._config, unavailable)}
+                          ${this._renderMenu(this._config, unavailable, search)}
                         </div>
                         ${this._renderItems(reorderableItems ?? [], unavailable)}`
                     : nothing
@@ -593,7 +682,7 @@ export class HuiTodoListCard extends LitElement implements LovelaceCard {
                                 "ui.panel.lovelace.cards.todo-list.unchecked_items"
                               )}
                             </h2>
-                            ${this._renderMenu(this._config, unavailable)}
+                            ${this._renderMenu(this._config, unavailable, search)}
                           </div>`
                         : nothing
                     }
@@ -618,7 +707,11 @@ export class HuiTodoListCard extends LitElement implements LovelaceCard {
                         </h2>
                         ${
                           !uncheckedItems.length
-                            ? this._renderMenu(this._config, unavailable)
+                            ? this._renderMenu(
+                                this._config,
+                                unavailable,
+                                search
+                              )
                             : nothing
                         }
                       </div>
@@ -641,6 +734,7 @@ export class HuiTodoListCard extends LitElement implements LovelaceCard {
                                 )}
                               </h2>
                               ${
+                                !search &&
                                 this._todoListSupportsFeature(
                                   TodoListEntityFeature.DELETE_TODO_ITEM
                                 )
@@ -685,7 +779,15 @@ export class HuiTodoListCard extends LitElement implements LovelaceCard {
     `;
   }
 
-  private _renderMenu(config: TodoListCardConfig, _unavailable: boolean) {
+  private _renderMenu(
+    config: TodoListCardConfig,
+    _unavailable: boolean,
+    search: string
+  ) {
+    // Reordering acts on the whole list, not on search results
+    if (search) {
+      return nothing;
+    }
     return (!config.display_order ||
       config.display_order === TodoSortMode.NONE) &&
       this._todoListSupportsFeature(TodoListEntityFeature.MOVE_TODO_ITEM)
@@ -710,14 +812,6 @@ export class HuiTodoListCard extends LitElement implements LovelaceCard {
       : nothing;
   }
 
-  private _getDueDate(item: TodoItem): Date | undefined {
-    return item.due
-      ? item.due.includes("T")
-        ? new Date(item.due)
-        : endOfDay(new Date(`${item.due}T00:00:00`))
-      : undefined;
-  }
-
   private _renderItems(items: TodoItem[], unavailable = false) {
     return html`
       ${repeat(
@@ -733,7 +827,7 @@ export class HuiTodoListCard extends LitElement implements LovelaceCard {
             );
           const showReorder =
             item.status !== TodoItemStatus.Completed && this._reordering;
-          const due = this._getDueDate(item);
+          const due = getTodoDueDate(item);
           const today =
             due && !item.due!.includes("T") && isSameDay(new Date(), due);
           return html`
@@ -997,6 +1091,8 @@ export class HuiTodoListCard extends LitElement implements LovelaceCard {
   private _addItem(ev) {
     const newItem = this._newItem;
     if (newItem.value!.length > 0) {
+      // Close the search so the new item is not hidden by the filter
+      this._closeSearch();
       if (this._config?.due_date_period) {
         const item = {
           summary: newItem.value!,
@@ -1041,6 +1137,69 @@ export class HuiTodoListCard extends LitElement implements LovelaceCard {
 
   private _toggleReorder() {
     this._reordering = !this._reordering;
+    if (this._reordering) {
+      this._closeSearch();
+    }
+  }
+
+  private async _toggleSearch() {
+    if (this._showSearch) {
+      this._closeSearch();
+      return;
+    }
+    this._reordering = false;
+    this._showSearch = true;
+    await this.updateComplete;
+    await this._searchInput?.updateComplete;
+    this._searchInput?.focus();
+  }
+
+  private _closeSearch() {
+    this._showSearch = false;
+    this._search = "";
+    this._searchStatus = undefined;
+  }
+
+  private _searchChanged(ev: HASSDomCurrentTargetEvent<HaInputSearch>) {
+    this._search = ev.currentTarget.value ?? "";
+    this._updateSearchStatus();
+  }
+
+  // Focus stays in the search field, so screen readers hear nothing when the
+  // list changes. Announce how many items match once typing pauses.
+  private _updateSearchStatus = debounce(() => {
+    if (!this._items || !this._config || !this._i18n) {
+      return;
+    }
+    const status: (TodoItemStatus | null)[] = [
+      null,
+      TodoItemStatus.NeedsAction,
+    ];
+    if (!this._config.hide_completed) {
+      status.push(TodoItemStatus.Completed);
+    }
+    const search = this._search.trim();
+    this._searchStatus = searchResultsStatus(
+      search,
+      this._filterItems(
+        this._items,
+        status,
+        this._config.due_date_period,
+        search
+      ),
+      () => true,
+      this._i18n.localize
+    );
+  }, 500);
+
+  private _searchKeyDown(ev: KeyboardEvent) {
+    if (ev.key === "Escape") {
+      // Keep a surrounding dialog open
+      ev.preventDefault();
+      ev.stopPropagation();
+      this._closeSearch();
+      this._searchButton?.focus();
+    }
   }
 
   private async _itemMoved(ev: CustomEvent) {
@@ -1117,6 +1276,33 @@ export class HuiTodoListCard extends LitElement implements LovelaceCard {
 
     .addRow ha-icon-button {
       --ha-icon-button-size: 32px;
+    }
+
+    .searchButton {
+      /* Line up with the section header menus */
+      margin-inline-start: auto;
+      margin-inline-end: var(--ha-space-2);
+      padding-inline-start: var(--ha-space-2);
+    }
+
+    .searchRow {
+      display: flex;
+      padding: var(--ha-space-2) var(--ha-space-4) 0;
+    }
+
+    .visually-hidden {
+      position: absolute;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      height: 1px;
+      width: 1px;
+      margin: -1px;
+      padding: 0;
+      border: 0;
+    }
+
+    .searchRow ha-input-search {
+      flex-grow: 1;
     }
 
     .addRow,
