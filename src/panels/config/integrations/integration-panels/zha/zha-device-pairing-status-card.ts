@@ -21,6 +21,8 @@ class ZHADevicePairingStatusCard extends LitElement {
 
   @property({ attribute: false }) public device?: ZHADevice;
 
+  @property({ attribute: false }) public isNewDevice = false;
+
   @property({ type: Boolean }) public narrow = false;
 
   @state() private _showHelp = false;
@@ -82,6 +84,7 @@ class ZHADevicePairingStatusCard extends LitElement {
                     class="card"
                     .hass=${this.hass}
                     .device=${this.device}
+                    .isNewDevice=${this.isNewDevice}
                     .narrow=${this.narrow}
                     .showHelp=${this._showHelp}
                   ></zha-device-card>

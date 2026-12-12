@@ -3,16 +3,20 @@ import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import type { HASSDomCurrentTargetEvent } from "../../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import { stringCompare } from "../../../../../common/string/compare";
+import { rejectedItems } from "../../../../../common/util/promise-all-settled-results";
 import "../../../../../components/entity/state-badge";
 import "../../../../../components/ha-area-picker";
+import "../../../../../components/ha-button";
 import "../../../../../components/ha-card";
 import "../../../../../components/input/ha-input";
 import type { HaInput } from "../../../../../components/input/ha-input";
 import { updateDeviceRegistryEntry } from "../../../../../data/device/device_registry";
 import type { EntityRegistryEntry } from "../../../../../data/entity/entity_registry";
 import {
+  fetchEntityRegistry,
   getAutomaticEntityIds,
   subscribeEntityRegistry,
   updateEntityRegistryEntry,
@@ -21,7 +25,8 @@ import type { ZHADevice } from "../../../../../data/zha";
 import { showAlertDialog } from "../../../../../dialogs/generic/show-dialog-box";
 import { SubscribeMixin } from "../../../../../mixins/subscribe-mixin";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant } from "../../../../../types";
+import type { HomeAssistant, ValueChangedEvent } from "../../../../../types";
+import { getWsErrorMessage } from "../../../../../util/ws-error";
 import type { EntityRegistryStateEntry } from "../../../devices/ha-config-device-page";
 
 @customElement("zha-device-card")
@@ -30,9 +35,32 @@ class ZHADeviceCard extends SubscribeMixin(LitElement) {
 
   @property({ attribute: false }) public device?: ZHADevice;
 
+  @property({ attribute: false }) public isNewDevice = false;
+
   @property({ type: Boolean }) public narrow = false;
 
   @state() private _entities: EntityRegistryEntry[] = [];
+
+  @state() private _name?: string;
+
+  @state() private _area?: string | null;
+
+  @state() private _saving = false;
+
+  @state() private _entityIdsPending = false;
+
+  private get _changes() {
+    const device = this.device!;
+    const changes = {
+      ...(this._name !== undefined &&
+        this._name !== (device.user_given_name || device.name) && {
+          name_by_user: this._name || null,
+        }),
+      ...(this._area !== undefined &&
+        this._area !== (device.area_id ?? null) && { area_id: this._area }),
+    };
+    return Object.keys(changes).length ? changes : undefined;
+  }
 
   private _deviceEntities = memoizeOne(
     (
@@ -104,92 +132,111 @@ class ZHADeviceCard extends SubscribeMixin(LitElement) {
             )}
           </div>
           <ha-input
-            @change=${this._rename}
-            .value=${this.device.user_given_name || this.device.name}
+            @input=${this._nameChanged}
+            .disabled=${this._saving}
+            .value=${this._name ?? (this.device.user_given_name || this.device.name)}
             .label=${this.hass.localize(
               "ui.dialogs.zha_device_info.zha_device_card.device_name_placeholder"
             )}
           ></ha-input>
           <ha-area-picker
             .device=${this.device.device_reg_id}
-            .value=${this.device.area_id ?? undefined}
+            .disabled=${this._saving}
+            .value=${(this._area === undefined ? this.device.area_id : this._area) ?? undefined}
             @value-changed=${this._areaPicked}
           ></ha-area-picker>
+        </div>
+        <div class="card-actions">
+          <ha-button
+            .loading=${this._saving}
+            .disabled=${this._saving || (!this._changes && !this._entityIdsPending)}
+            @click=${this._save}
+          >
+            ${this.hass.localize("ui.common.save")}
+          </ha-button>
         </div>
       </ha-card>
     `;
   }
 
-  private async _rename(event: InputEvent): Promise<void> {
-    if (!this.hass || !this.device) {
+  private _nameChanged(ev: HASSDomCurrentTargetEvent<HaInput>) {
+    this._name = ev.currentTarget.value;
+  }
+
+  private _areaPicked(ev: ValueChangedEvent<string | undefined>) {
+    this._area = ev.detail.value ?? null;
+  }
+
+  private async _save() {
+    if (!this.device || this._saving) {
+      return;
+    }
+    const changes = this._changes;
+    if (!changes && !this._entityIdsPending) {
       return;
     }
     const device = this.device;
-
-    const oldDeviceName = device.user_given_name || device.name;
-    const newDeviceName = (event.target as HaInput).value;
-    this.device.user_given_name = newDeviceName;
-    await updateDeviceRegistryEntry(this.hass.callWS, device.device_reg_id, {
-      name_by_user: newDeviceName,
-    });
-
-    if (!oldDeviceName || !newDeviceName || oldDeviceName === newDeviceName) {
-      return;
-    }
-    const entities = this._deviceEntities(
-      device.device_reg_id,
-      this._entities,
-      this.hass.states,
-      this.hass.formatEntityName
-    );
-
-    const entityIdsMapping = await getAutomaticEntityIds(
-      this.hass.callWS,
-      entities.map((entity) => entity.entity_id)
-    );
-
-    const updateProms = entities.map((entity) => {
-      const newEntityId = entityIdsMapping[entity.entity_id];
-
-      if (!newEntityId || newEntityId === entity.entity_id) {
-        return undefined;
+    this._saving = true;
+    let savingDevice = !!changes;
+    try {
+      if (changes) {
+        const updated = await updateDeviceRegistryEntry(
+          this.hass.callWS,
+          device.device_reg_id,
+          changes
+        );
+        device.user_given_name = updated.name_by_user;
+        device.area_id = updated.area_id;
+        this._name = undefined;
+        this._area = undefined;
+        if (!this.isNewDevice) {
+          return;
+        }
+        this._entityIdsPending = true;
+        savingDevice = false;
       }
-
-      return updateEntityRegistryEntry(this.hass!.callWS, entity.entity_id, {
-        new_entity_id: newEntityId,
+      const entities = await fetchEntityRegistry(this.hass.connection);
+      const entityIds = entities
+        .filter((entity) => entity.device_id === device.device_reg_id)
+        .map((entity) => entity.entity_id);
+      if (entityIds.length) {
+        const mapping = await getAutomaticEntityIds(
+          this.hass.callWS,
+          entityIds
+        );
+        const results = await Promise.allSettled(
+          Object.entries(mapping).map(([oldId, newId]) =>
+            newId && newId !== oldId
+              ? updateEntityRegistryEntry(this.hass.callWS, oldId, {
+                  new_entity_id: newId,
+                })
+              : undefined
+          )
+        );
+        const [failure] = rejectedItems(results);
+        if (failure) {
+          throw failure.reason;
+        }
+      }
+      this._entityIdsPending = false;
+    } catch (err: unknown) {
+      showAlertDialog(this, {
+        text: this.hass.localize(
+          savingDevice
+            ? "ui.panel.config.integrations.config_flow.error_saving_device"
+            : "ui.panel.config.integrations.config_flow.error_saving_entity",
+          { error: getWsErrorMessage(err) ?? String(err) }
+        ),
       });
-    });
-    await Promise.all(updateProms);
+    } finally {
+      this._saving = false;
+    }
   }
 
   private _openMoreInfo(ev: MouseEvent): void {
     fireEvent(this, "hass-more-info", {
       entityId: (ev.currentTarget as any).stateObj.entity_id,
     });
-  }
-
-  private async _areaPicked(ev: CustomEvent) {
-    const picker = ev.currentTarget as any;
-
-    const area = ev.detail.value;
-    try {
-      await updateDeviceRegistryEntry(
-        this.hass.callWS,
-        this.device!.device_reg_id,
-        {
-          area_id: area,
-        }
-      );
-      this.device!.area_id = area;
-    } catch (err: any) {
-      showAlertDialog(this, {
-        text: this.hass.localize(
-          "ui.panel.config.integrations.config_flow.error_saving_device",
-          { error: err.message }
-        ),
-      });
-      picker.value = null;
-    }
   }
 
   static get styles(): CSSResultGroup {
