@@ -1270,6 +1270,7 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
 
         ha-adaptive-dialog {
           --dialog-content-padding: 0;
+          --ha-dialog-header-title-overflow: visible;
         }
 
         /* The dialog's margin, the safe area like the dialog's height limit,
