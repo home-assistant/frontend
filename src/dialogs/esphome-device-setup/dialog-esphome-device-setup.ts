@@ -10,6 +10,8 @@ import { consume } from "../../common/decorators/consume";
 import { transform } from "../../common/decorators/transform";
 import { debounce } from "../../common/util/debounce";
 import type { HASSDomCurrentTargetEvent } from "../../common/dom/fire_event";
+import { computeDeviceNameDisplay } from "../../common/entity/compute_device_name";
+import { formatListWithAnds } from "../../common/string/format-list";
 import type { LocalizeKeys } from "../../common/translations/localize";
 import "../../components/ha-alert";
 import "../../components/ha-button";
@@ -48,8 +50,10 @@ import {
   ESPHOME_CAPABILITY_ACCENTS,
   ESPHOME_CAPABILITY_ICONS,
   ESPHOME_CAPABILITY_TITLE_KEYS,
+  fetchESPHomeRemoteConsumers,
   findESPHomeZWaveFlow,
   getESPHomeAudioControls,
+  getESPHomeRemoteEntries,
   getESPHomeSetupCapabilityIds,
   getESPHomeSwitch,
   getESPHomeWizardSwitches,
@@ -59,6 +63,9 @@ import {
   type ESPHomeAudioControls,
   type ESPHomeCapabilityId,
   type ESPHomeCapabilityStatus,
+  type ESPHomeRemoteConsumers,
+  type ESPHomeRemoteEntries,
+  type ESPHomeRemoteId,
   type ESPHomeSetupStatus,
 } from "../../data/esphome_setup";
 import {
@@ -68,7 +75,7 @@ import {
 } from "../../data/usb";
 import { showAddIntegrationDialog } from "../../panels/config/integrations/show-add-integration-dialog";
 import { haStyle, haStyleDialog } from "../../resources/styles";
-import type { HomeAssistant, HomeAssistantUI } from "../../types";
+import type { HomeAssistantUI } from "../../types";
 import { documentationUrl } from "../../util/documentation-url";
 import { getWsErrorMessage } from "../../util/ws-error";
 import {
@@ -97,6 +104,8 @@ const CAPABILITY_SHORT_KEYS: Record<ESPHomeCapabilityId, LocalizeKeys> = {
   connectivity:
     "ui.panel.config.devices.esphome.setup_capability_connectivity_short",
   serial: "ui.panel.config.devices.esphome.setup_capability_serial_short",
+  infrared: "ui.panel.config.devices.esphome.setup_capability_infrared_short",
+  radio: "ui.panel.config.devices.esphome.setup_capability_radio_short",
 };
 
 const CAPABILITY_DESCRIPTION_KEYS: Record<ESPHomeCapabilityId, LocalizeKeys> = {
@@ -106,7 +115,13 @@ const CAPABILITY_DESCRIPTION_KEYS: Record<ESPHomeCapabilityId, LocalizeKeys> = {
   connectivity:
     "ui.panel.config.devices.esphome.setup_capability_connectivity_description",
   serial: "ui.panel.config.devices.esphome.setup_capability_serial_description",
+  infrared:
+    "ui.panel.config.devices.esphome.setup_capability_infrared_description",
+  radio: "ui.panel.config.devices.esphome.setup_capability_radio_description",
 };
+
+const isRemote = (id: ESPHomeCapabilityId): id is ESPHomeRemoteId =>
+  id === "infrared" || id === "radio";
 
 @customElement("dialog-esphome-device-setup")
 class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParams>(
@@ -148,15 +163,7 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
 
   @state()
   @consume({ context: devicesContext, subscribe: true })
-  @transform<HomeAssistant["devices"], string | undefined>({
-    transformer: function (this: DialogESPHomeDeviceSetup, devices) {
-      const deviceId = this.params?.deviceId;
-      return deviceId
-        ? devices[deviceId]?.connections.find(([type]) => type === "mac")?.[1]
-        : undefined;
-    },
-  })
-  private _macAddress?: string;
+  private _devices?: ContextType<typeof devicesContext>;
 
   @state() private _zwaveFlows: DataEntryFlowProgress[] = [];
 
@@ -170,6 +177,11 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
   @state() private _serialUsageError?: string;
 
   private _serialUsageRequest = 0;
+
+  /** Empty until a scan succeeds. Failures keep the previous value. */
+  @state() private _remoteConsumers: ESPHomeRemoteConsumers = {};
+
+  private _remoteConsumersRequest = 0;
 
   @state() private _fetching = true;
 
@@ -220,11 +232,15 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
       this._loadStarted = true;
       this._capabilities = this.params.capabilities;
       this._wizard = this.params.wizard;
+      this._remoteConsumers = this.params.remoteConsumers ?? {};
       this._load();
-    } else if (this._loadStarted && this._capabilities?.serial_proxies.length) {
-      if (changedProps.has("_configEntries")) {
+    } else if (this._loadStarted && changedProps.has("_configEntries")) {
+      if (this._capabilities?.serial_proxies.length) {
         this._refreshSerialPorts();
-      } else if (
+      }
+      this._refreshRemoteConsumers();
+    } else if (this._loadStarted && this._capabilities?.serial_proxies.length) {
+      if (
         changedProps.has("_states") &&
         this._unavailableEntityCount(this._states) !==
           this._unavailableEntityCount(
@@ -346,9 +362,7 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
             <span class="check-title">
               ${localize(ESPHOME_CAPABILITY_TITLE_KEYS[id])}
             </span>
-            <span class="check-short">
-              ${localize(CAPABILITY_SHORT_KEYS[id])}
-            </span>
+            <span class="check-short">${this._shortText(id, status)}</span>
           </span>
           <span class="check-end">
             ${this._statusBadge(status)}
@@ -386,12 +400,85 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
                       : nothing
                   }
                   ${id === "serial" ? this._renderSerialPortList() : nothing}
+                  ${
+                    isRemote(id)
+                      ? html`
+                          <div class="actions">
+                            <ha-button
+                              appearance=${
+                                status === "completed" ? "outlined" : "accent"
+                              }
+                              @click=${this._addRemoteDevice}
+                            >
+                              ${localize(
+                                "ui.panel.config.devices.esphome.setup_add_device"
+                              )}
+                            </ha-button>
+                          </div>
+                        `
+                      : nothing
+                  }
                 </div>
               `
             : nothing
         }
       </div>
     `;
+  }
+
+  /** A finished remote row names the devices it controls. */
+  private _shortText(id: ESPHomeCapabilityId, status: ESPHomeCapabilityStatus) {
+    const i18n = this._i18n!;
+    const names =
+      isRemote(id) && status === "completed" ? this._remoteNames(id) : [];
+    if (names.length) {
+      const listed =
+        names.length > 2
+          ? [
+              names[0],
+              i18n.localize(
+                "ui.panel.config.devices.esphome.setup_remote_devices_more",
+                { count: names.length - 1 }
+              ),
+            ]
+          : names;
+      return i18n.localize(
+        "ui.panel.config.devices.esphome.setup_remote_devices",
+        {
+          count: names.length,
+          names: formatListWithAnds(i18n.locale, listed),
+        }
+      );
+    }
+    return i18n.localize(CAPABILITY_SHORT_KEYS[id]);
+  }
+
+  /** The devices the remote controls, or their entries when they have none. */
+  private _remoteNames(id: ESPHomeRemoteId): string[] {
+    const devices = Object.values(this._devices ?? {});
+    return (this._remoteEntries()[id] ?? []).flatMap((entryId) => {
+      const entryDevices = devices.filter((device) =>
+        device.config_entries.includes(entryId)
+      );
+      if (entryDevices.length) {
+        return entryDevices.map((device) =>
+          computeDeviceNameDisplay(device, this._i18n!.localize)
+        );
+      }
+      const title = this._configEntries?.find(
+        (entry) => entry.entry_id === entryId
+      )?.title;
+      return title ? [title] : [];
+    });
+  }
+
+  private get _macAddress(): string | undefined {
+    const deviceId = this.params?.deviceId;
+    return deviceId
+      ? this._devices?.[deviceId]?.connections.find(
+          ([type]) => type === "mac"
+        )?.[1]
+      : undefined;
   }
 
   private _statusBadge(status: ESPHomeCapabilityStatus) {
@@ -768,6 +855,11 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
     `;
   }
 
+  private _addRemoteDevice = (ev: Event) => {
+    ev.stopPropagation();
+    showAddIntegrationDialog(this);
+  };
+
   private _setupSerialPort = async (ev: Event) => {
     ev.stopPropagation();
     if (!this._api) {
@@ -822,6 +914,7 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
             ),
       zwaveFlowInProgress:
         findESPHomeZWaveFlow(this._zwaveFlows, this._macAddress) !== undefined,
+      remoteEntries: this._remoteEntries(),
     });
     // A failed scan left no usage data. Keep the row, but do not show
     // Configured or Set up from that missing result.
@@ -841,6 +934,7 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
     }
     this._fetching = true;
     this._error = undefined;
+    const remoteConsumers = this._refreshRemoteConsumers();
     try {
       const [capabilities, wizard] = await Promise.all([
         fetchESPHomeDeviceCapabilities(this._api, this.params.deviceId),
@@ -857,7 +951,7 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
           return;
         }
       }
-      await this._refreshSerialPorts();
+      await Promise.all([this._refreshSerialPorts(), remoteConsumers]);
       if (!this.isConnected) {
         return;
       }
@@ -942,6 +1036,40 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
     }
     this._serialUsageError = undefined;
     this._serialPorts = result.ports;
+  }
+
+  private _remoteEntries(): ESPHomeRemoteEntries {
+    if (!this.params) {
+      return {};
+    }
+    return getESPHomeRemoteEntries(
+      this.params.deviceId,
+      this._entities ? Object.values(this._entities) : [],
+      this._states ?? {},
+      this._remoteConsumers
+    );
+  }
+
+  private async _refreshRemoteConsumers() {
+    if (
+      !this._api ||
+      !this._hassConfig ||
+      !Object.keys(this._remoteEntries()).length
+    ) {
+      return;
+    }
+    const request = ++this._remoteConsumersRequest;
+    try {
+      const consumers = await fetchESPHomeRemoteConsumers(
+        this._api,
+        this._hassConfig.config
+      );
+      if (request === this._remoteConsumersRequest && this.isConnected) {
+        this._remoteConsumers = consumers;
+      }
+    } catch {
+      // Keep the last list.
+    }
   }
 
   private _toggleCapability(ev: HASSDomCurrentTargetEvent<HTMLButtonElement>) {
