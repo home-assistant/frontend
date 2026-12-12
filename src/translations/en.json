@@ -14942,6 +14942,15 @@
         "reload_lovelace": "Reload UI"
       },
       "media-browser": {
+        "collection": {
+          "create": "Create collection",
+          "delete": "Delete collection",
+          "delete_confirm_title": "Delete collection?",
+          "delete_confirm_text": "{name} will be permanently deleted. Its media files will stay in their original locations.",
+          "delete_failed": "Failed to delete collection",
+          "edit": "Edit collection",
+          "open_failed": "Failed to open collection settings"
+        },
         "error": {
           "player_not_exist": "Media player {name} does not exist"
         }

@@ -247,20 +247,31 @@ export class HaMediaPlayerBrowse extends LitElement {
   }
 
   public async refresh() {
-    const currentId = this.navigateIds[this.navigateIds.length - 1];
+    const { entityId, navigateIds } = this;
+    const currentId = navigateIds[navigateIds.length - 1];
+    const isCurrent = () =>
+      this.isConnected &&
+      this.navigateIds === navigateIds &&
+      this.entityId === entityId;
     try {
-      this._currentItem = await this._fetchData(
-        this.entityId,
+      const item = await this._fetchData(
+        entityId,
         currentId.media_content_id,
         currentId.media_content_type
       );
+      if (!isCurrent()) {
+        return;
+      }
+      this._currentItem = item;
       // Update the parent with latest item.
       fireEvent(this, "media-browsed", {
-        ids: this.navigateIds,
-        current: this._currentItem,
+        ids: navigateIds,
+        current: item,
       });
     } catch (err) {
-      this._setError(err);
+      if (isCurrent()) {
+        this._setError(err);
+      }
     }
   }
 
