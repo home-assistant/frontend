@@ -899,6 +899,38 @@
           "state": "State",
           "add_custom_state": "Add custom state"
         },
+        "entity-content-picker": {
+          "groups": {
+            "name": "Names",
+            "state": "State",
+            "attribute": "Attributes",
+            "other": "Other"
+          },
+          "parts": {
+            "name": {
+              "entity": "Entity name",
+              "device": "Device name",
+              "parent_device": "Parent device name",
+              "area": "Area name",
+              "floor": "Floor name"
+            },
+            "state": {
+              "state": "State",
+              "last_changed": "Last changed",
+              "last_updated": "Last updated",
+              "remaining_time": "Remaining time",
+              "install_status": "Install status"
+            },
+            "entity_id": "Entity ID"
+          },
+          "text": "Text",
+          "text_secondary": "Type your own",
+          "text_placeholder": "Your text",
+          "add_text": "Add text",
+          "search": "Search",
+          "nothing_left": "Nothing left to add",
+          "restore": "Restore default"
+        },
         "entity-state-content-picker": {
           "add": "Add",
           "custom_attribute": "Custom attribute"
