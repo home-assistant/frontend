@@ -259,6 +259,51 @@ describe("TraceTree", () => {
   });
 });
 
+describe("TraceTree wait_for_trigger branches", () => {
+  const wait = {
+    wait_for_trigger: [],
+    on_complete: [{ delay: 1 }],
+    on_timeout: [{ delay: 2 }],
+  };
+
+  it.each([
+    ["on_complete", { wait: { completed: true, remaining: 5, trigger: {} } }],
+    ["on_timeout", { wait: { completed: false, remaining: 0 }, timeout: true }],
+    // A timeout that continues is only traced as a wait without a trigger
+    ["on_timeout", { wait: { completed: false, remaining: 0, trigger: null } }],
+    // A running wait has not taken a branch yet
+    ["neither", { wait: { completed: false, remaining: 5, trigger: null } }],
+  ] as const)("tracks the %s branch the wait took", (choice, result) => {
+    const [onComplete, onTimeout] = new TraceTree(
+      createTrace([wait], [{ path: "sequence/0", timestamp, result }])
+    ).sequence[0].branches;
+    expect(onComplete.path).toBe("sequence/0/on_complete");
+    expect(onComplete.hasTrace).toBe(choice === "on_complete");
+    expect(onTimeout.hasTrace).toBe(choice === "on_timeout");
+  });
+
+  it("does not finish a wait whose branch has not finished", () => {
+    const branch = thenBranchOf(
+      [wait],
+      [
+        {
+          ...step,
+          result: { wait: { completed: true, remaining: 5, trigger: {} } },
+        },
+      ],
+      { state: "running", script_execution: null }
+    );
+    expect(branch.finished).toBe(false);
+  });
+
+  it("has no branches without on_complete or on_timeout actions", () => {
+    expect(
+      new TraceTree(createTrace([{ wait_for_trigger: [] }])).sequence[0]
+        .branches
+    ).toEqual([]);
+  });
+});
+
 describe("TraceTree branch completion", () => {
   it("marks only branches with traced steps as tracked", () => {
     const [thenBranch, elseBranch] = new TraceTree(
@@ -338,6 +383,42 @@ describe("TraceTree branch completion", () => {
         { last_step: "sequence/1" }
       );
       expect(branch.finished).toBe(expected);
+    }
+  );
+
+  it.each([
+    [
+      "on_complete",
+      "on_timeout",
+      { completed: true, remaining: 5, trigger: {} },
+    ],
+    ["on_timeout", "on_complete", { completed: false, remaining: 0 }],
+  ] as const)(
+    "only defers a wait_for_trigger on its taken %s slot",
+    (taken, other, wait) => {
+      // A parallel sibling may still be running, so the wait must stand on
+      // its own: an empty taken slot finishes it even if the other has actions.
+      const finishedWith = (slot: string, records: ActionTraceStep[] = []) =>
+        thenBranchOf(
+          [{ wait_for_trigger: [], [slot]: [{ delay: 1 }] } as Action],
+          [{ ...step, result: { wait } }, ...records],
+          { state: "running" }
+        ).finished;
+      const slotDelay = (slotTimestamp: string): ActionTraceStep => ({
+        path: `${lastPath}/${taken}/0`,
+        timestamp: slotTimestamp,
+        result: { delay: 1, done: true },
+      });
+      expect(finishedWith(other)).toBe(true);
+      expect(finishedWith(taken)).toBe(false);
+      // The taken slot finishing finishes the wait, without waiting on the run.
+      expect(finishedWith(taken, [slotDelay("2026-09-17T00:00:01Z")])).toBe(
+        true
+      );
+      // A slot that finished in an earlier invocation says nothing about this one.
+      expect(finishedWith(taken, [slotDelay("2026-09-16T23:59:59Z")])).toBe(
+        false
+      );
     }
   );
 

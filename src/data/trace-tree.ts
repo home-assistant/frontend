@@ -10,6 +10,7 @@ import type {
   ParallelAction,
   RepeatAction,
   SequenceAction,
+  WaitForTriggerAction,
 } from "./script";
 import type {
   ActionTraceStep,
@@ -325,6 +326,38 @@ export class TraceTree {
         });
         break;
       }
+      case "wait_for_trigger": {
+        const wait = config as WaitForTriggerAction;
+        if (
+          !ensureArray(wait.on_complete ?? []).length &&
+          !ensureArray(wait.on_timeout ?? []).length
+        ) {
+          break;
+        }
+        const records = this.trace.trace[path] as
+          WaitActionTraceStep[] | undefined;
+        node.branches = (["on_complete", "on_timeout"] as const).map(
+          (choice) => {
+            const prefix = `${path}/${choice}/`;
+            const hasTrace =
+              !!records?.some((record) =>
+                choice === "on_complete"
+                  ? !!record.result?.wait?.trigger
+                  : !record.result?.wait?.trigger &&
+                    (!!record.result?.timeout ||
+                      record.result?.wait?.remaining === 0)
+              ) || this._hasTracedSteps(prefix);
+            return this._branch(
+              `${path}/${choice}`,
+              prefix,
+              ensureArray<Action>(wait[choice] ?? []),
+              disabled,
+              hasTrace
+            );
+          }
+        );
+        break;
+      }
       case "repeat": {
         const repeat = config as RepeatAction;
         const prefix = `${path}/repeat/sequence/`;
@@ -479,14 +512,18 @@ export class TraceTree {
 
   // Reaching the last step does not mean it completed or allowed continuation.
   // The prefix includes the trailing slash, e.g. "sequence/0/then/".
-  private _branchFinished(pathPrefix: string, steps: Action[]) {
+  // `since` ignores a last step recorded before the current invocation.
+  private _branchFinished(pathPrefix: string, steps: Action[], since?: string) {
     if (steps.length === 0) {
       return true;
     }
 
     const lastPath = `${pathPrefix}${steps.length - 1}`;
     const lastTrace = this.trace.trace[lastPath];
-    if (!lastTrace?.length) {
+    if (
+      !lastTrace?.length ||
+      (since !== undefined && lastTrace[lastTrace.length - 1].timestamp < since)
+    ) {
       return false;
     }
 
@@ -576,8 +613,20 @@ export class TraceTree {
       }
 
       const result = (lastRecord as WaitActionTraceStep).result;
-      if (result?.wait || result?.enabled === false) {
+      if (result?.enabled === false) {
         return true;
+      }
+      if (result?.wait) {
+        if (!("wait_for_trigger" in action)) {
+          return true;
+        }
+        // A wait whose taken slot has actions is finished once that slot is.
+        const slot = result.wait.trigger ? "on_complete" : "on_timeout";
+        return this._branchFinished(
+          `${lastRecord.path}/${slot}/`,
+          ensureArray<Action>(action[slot] ?? []),
+          lastRecord.timestamp
+        );
       }
     }
 
@@ -597,9 +646,15 @@ export class TraceTree {
     const parts = path.split("/");
     for (let index = parts.length - 1; index > 0; index--) {
       if (
-        !["action", "sequence", "then", "else", "default"].includes(
-          parts[index - 1]
-        )
+        ![
+          "action",
+          "sequence",
+          "then",
+          "else",
+          "default",
+          "on_complete",
+          "on_timeout",
+        ].includes(parts[index - 1])
       ) {
         continue;
       }
