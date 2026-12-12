@@ -10,7 +10,7 @@ import {
   mdiTrashCan,
 } from "@mdi/js";
 import type { PropertyValues } from "lit";
-import { LitElement, css, html } from "lit";
+import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import type { HASSDomTargetEvent } from "../../../common/dom/fire_event";
@@ -35,6 +35,7 @@ import type { AssistPipeline } from "../../../data/assist_pipeline";
 import {
   createAssistPipeline,
   deleteAssistPipeline,
+  isConversationEntityPipeline,
   listAssistPipelines,
   setAssistPipelinePreferred,
   updateAssistPipeline,
@@ -45,6 +46,11 @@ import {
   getExposeNewEntities,
   setExposeNewEntities,
 } from "../../../data/expose";
+import { domainToName } from "../../../data/integration";
+import {
+  fetchEntityConfigFlow,
+  showEntityConfigFlow,
+} from "../../../dialogs/config-flow/entity-config-flow";
 import {
   showAlertDialog,
   showConfirmationDialog,
@@ -87,6 +93,10 @@ export class AssistPref extends LitElement {
     listAssistPipelines(this.hass.callWS).then((pipelines) => {
       this._pipelines = pipelines.pipelines;
       this._preferred = pipelines.preferred_pipeline;
+      if (pipelines.pipelines.some(isConversationEntityPipeline)) {
+        // A conversation entity shows the name of its integration
+        this.hass.loadBackendTranslation("title");
+      }
     });
     this._pipelineEntitiesCount = Object.values(this.hass.entities).filter(
       (entity) =>
@@ -139,7 +149,11 @@ export class AssistPref extends LitElement {
                   }
                 </span>
                 <span slot="supporting-text">
-                  ${formatLanguageCode(pipeline.language, this.hass.locale)}
+                  ${
+                    isConversationEntityPipeline(pipeline)
+                      ? this._integrationName(pipeline.id)
+                      : formatLanguageCode(pipeline.language, this.hass.locale)
+                  }
                 </span>
                 <ha-dropdown
                   slot="end"
@@ -164,38 +178,55 @@ export class AssistPref extends LitElement {
                       .path=${mdiCommentProcessingOutline}
                     ></ha-svg-icon>
                   </ha-dropdown-item>
-                  <ha-dropdown-item
-                    value="set-preferred"
-                    .data=${pipeline.id}
-                    .disabled=${this._preferred === pipeline.id}
-                  >
-                    ${this.hass.localize(
-                      "ui.panel.config.voice_assistants.assistants.pipeline.detail.set_as_preferred"
-                    )}
-                    <ha-svg-icon slot="icon" .path=${mdiStar}></ha-svg-icon>
-                  </ha-dropdown-item>
+                  ${
+                    isConversationEntityPipeline(pipeline)
+                      ? nothing
+                      : html`<ha-dropdown-item
+                          value="set-preferred"
+                          .data=${pipeline.id}
+                          .disabled=${this._preferred === pipeline.id}
+                        >
+                          ${this.hass.localize(
+                            "ui.panel.config.voice_assistants.assistants.pipeline.detail.set_as_preferred"
+                          )}
+                          <ha-svg-icon
+                            slot="icon"
+                            .path=${mdiStar}
+                          ></ha-svg-icon>
+                        </ha-dropdown-item>`
+                  }
                   <ha-dropdown-item value="debug" .data=${pipeline.id}>
                     ${this.hass.localize(
                       "ui.panel.config.voice_assistants.assistants.pipeline.detail.debug"
                     )}
                     <ha-svg-icon slot="icon" .path=${mdiBug}></ha-svg-icon>
                   </ha-dropdown-item>
-                  <ha-dropdown-item value="duplicate" .data=${pipeline.id}>
-                    ${this.hass.localize("ui.common.duplicate")}
-                    <ha-svg-icon
-                      slot="icon"
-                      .path=${mdiContentDuplicate}
-                    ></ha-svg-icon>
-                  </ha-dropdown-item>
-                  <wa-divider></wa-divider>
-                  <ha-dropdown-item
-                    variant="danger"
-                    value="delete"
-                    .data=${pipeline.id}
-                  >
-                    ${this.hass.localize("ui.common.delete")}
-                    <ha-svg-icon slot="icon" .path=${mdiTrashCan}></ha-svg-icon>
-                  </ha-dropdown-item>
+                  ${
+                    isConversationEntityPipeline(pipeline)
+                      ? nothing
+                      : html`<ha-dropdown-item
+                            value="duplicate"
+                            .data=${pipeline.id}
+                          >
+                            ${this.hass.localize("ui.common.duplicate")}
+                            <ha-svg-icon
+                              slot="icon"
+                              .path=${mdiContentDuplicate}
+                            ></ha-svg-icon>
+                          </ha-dropdown-item>
+                          <wa-divider></wa-divider>
+                          <ha-dropdown-item
+                            variant="danger"
+                            value="delete"
+                            .data=${pipeline.id}
+                          >
+                            ${this.hass.localize("ui.common.delete")}
+                            <ha-svg-icon
+                              slot="icon"
+                              .path=${mdiTrashCan}
+                            ></ha-svg-icon>
+                          </ha-dropdown-item>`
+                  }
                 </ha-dropdown>
               </ha-list-item-button>
             `
@@ -367,11 +398,28 @@ export class AssistPref extends LitElement {
     this._pipelines = this._pipelines!.filter((res) => res !== pipeline);
   }
 
-  private _editPipeline(ev) {
+  private async _editPipeline(ev) {
     const id = ev.currentTarget.id as string;
 
     const pipeline = this._pipelines.find((res) => res.id === id);
+    if (pipeline && isConversationEntityPipeline(pipeline)) {
+      // The integration of the entity holds its settings
+      const configFlow = await fetchEntityConfigFlow(
+        this.hass,
+        this.hass.entities,
+        pipeline.id
+      );
+      if (configFlow) {
+        showEntityConfigFlow(this, this.hass, configFlow);
+      }
+      return;
+    }
     this._openDialog(pipeline);
+  }
+
+  private _integrationName(entityId: string) {
+    const integration = this.hass.entities[entityId]?.platform;
+    return integration ? domainToName(this.hass.localize, integration) : "";
   }
 
   private _addPipeline() {

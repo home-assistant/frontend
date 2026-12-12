@@ -6,7 +6,10 @@ import { consume } from "../common/decorators/consume";
 import { fireEvent } from "../common/dom/fire_event";
 import { formatLanguageCode } from "../common/language/format_language";
 import type { AssistPipeline } from "../data/assist_pipeline";
-import { listAssistPipelines } from "../data/assist_pipeline";
+import {
+  isConversationEntityPipeline,
+  listAssistPipelines,
+} from "../data/assist_pipeline";
 import { apiContext, internationalizationContext } from "../data/context";
 import type { HomeAssistantInternationalization } from "../types";
 import type { HaSelectOption, HaSelectSelectEvent } from "./ha-select";
@@ -68,7 +71,10 @@ export class HaAssistPipelinePicker extends LitElement {
     options.push(
       ...this._pipelines.map((pipeline) => ({
         value: pipeline.id,
-        label: `${pipeline.name} (${formatLanguageCode(pipeline.language, this._i18n.locale)})`,
+        // A conversation entity that handles audio has its own language settings
+        label: isConversationEntityPipeline(pipeline)
+          ? pipeline.name
+          : `${pipeline.name} (${formatLanguageCode(pipeline.language, this._i18n.locale)})`,
       }))
     );
 

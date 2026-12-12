@@ -59,6 +59,7 @@ A `LitElement` that renders `ha-select` with the Assist pipelines.
 
 - `content.1` The preferred option names the preferred pipeline.
 - `content.2` Each pipeline shows its name and its language.
+- `content.3` `[open]` A pipeline of a conversation entity that handles audio itself shows only its name.
 
 **Accessibility**
 
