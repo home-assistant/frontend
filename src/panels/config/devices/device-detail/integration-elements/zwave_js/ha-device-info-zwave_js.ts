@@ -7,31 +7,12 @@ import { getConfigEntries } from "../../../../../../data/config_entries";
 import type { DeviceRegistryEntry } from "../../../../../../data/device/device_registry";
 import type { ZWaveJSNodeStatus } from "../../../../../../data/zwave_js";
 import {
-  fetchZwaveNetworkStatus,
   fetchZwaveNodeStatus,
-  RFRegion,
   SecurityClass,
 } from "../../../../../../data/zwave_js";
 import { SubscribeMixin } from "../../../../../../mixins/subscribe-mixin";
 import { haStyle } from "../../../../../../resources/styles";
 import type { HomeAssistant } from "../../../../../../types";
-
-const RF_REGION_TRANSLATION_KEYS = {
-  [RFRegion.Europe]: "europe",
-  [RFRegion.USA]: "usa",
-  [RFRegion["Australia/New Zealand"]]: "australia_new_zealand",
-  [RFRegion["Hong Kong"]]: "hong_kong",
-  [RFRegion.India]: "india",
-  [RFRegion.Israel]: "israel",
-  [RFRegion.Russia]: "russia",
-  [RFRegion.China]: "china",
-  [RFRegion["USA (Long Range)"]]: "usa_long_range",
-  [RFRegion["Europe (Long Range)"]]: "europe_long_range",
-  [RFRegion.Japan]: "japan",
-  [RFRegion.Korea]: "korea",
-  [RFRegion.Unknown]: "unknown",
-  [RFRegion["Default (EU)"]]: "default_eu",
-} as const satisfies Record<RFRegion, string>;
 
 @customElement("ha-device-info-zwave_js")
 export class HaDeviceInfoZWaveJS extends SubscribeMixin(LitElement) {
@@ -45,8 +26,6 @@ export class HaDeviceInfoZWaveJS extends SubscribeMixin(LitElement) {
 
   @state() private _node?: ZWaveJSNodeStatus;
 
-  @state() private _rfRegion?: RFRegion | null;
-
   public willUpdate(changedProperties: PropertyValues<this>) {
     super.willUpdate(changedProperties);
     if (changedProperties.has("device")) {
@@ -58,10 +37,6 @@ export class HaDeviceInfoZWaveJS extends SubscribeMixin(LitElement) {
     if (!this.device) {
       return;
     }
-
-    // This element is reused across devices, so drop results that arrive
-    // after the page has moved to another device
-    const deviceId = this.device.id;
 
     const configEntries = await getConfigEntries(this.hass, {
       domain: "zwave_js",
@@ -79,24 +54,7 @@ export class HaDeviceInfoZWaveJS extends SubscribeMixin(LitElement) {
 
     this._configEntry = configEntry;
 
-    const node = await fetchZwaveNodeStatus(this.hass, deviceId);
-    if (this.device.id !== deviceId) {
-      return;
-    }
-    this._node = node;
-    this._rfRegion = undefined;
-
-    // The RF region belongs to the adapter, so only its device shows it
-    if (!node.is_controller_node) {
-      return;
-    }
-
-    const network = await fetchZwaveNetworkStatus(this.hass.connection, {
-      device_id: deviceId,
-    });
-    if (this.device.id === deviceId) {
-      this._rfRegion = network.controller.rf_region;
-    }
+    this._node = await fetchZwaveNodeStatus(this.hass, this.device.id);
   }
 
   protected render() {
@@ -128,18 +86,6 @@ export class HaDeviceInfoZWaveJS extends SubscribeMixin(LitElement) {
             )}:
             ${this._node.node_id}
           </div>
-          ${
-            this._rfRegion !== undefined
-              ? html`
-                  <div>
-                    ${this.hass.localize(
-                      "ui.panel.config.zwave_js.device_info.rf_region"
-                    )}:
-                    ${this._localizeRFRegion(this._rfRegion)}
-                  </div>
-                `
-              : nothing
-          }
           ${
             !this._node.is_controller_node
               ? html`
@@ -192,20 +138,6 @@ export class HaDeviceInfoZWaveJS extends SubscribeMixin(LitElement) {
         </div>
       </ha-expansion-panel>
     `;
-  }
-
-  private _localizeRFRegion(rfRegion: RFRegion | null): string {
-    // Core sends null before the adapter reports a region, and zwave-js may
-    // add regions this list doesn't know yet
-    const key =
-      rfRegion === null
-        ? undefined
-        : RF_REGION_TRANSLATION_KEYS[
-            rfRegion as keyof typeof RF_REGION_TRANSLATION_KEYS
-          ];
-    return key
-      ? this.hass.localize(`ui.panel.config.zwave_js.rf_regions.${key}`)
-      : this.hass.localize("ui.panel.config.zwave_js.device_info.unknown");
   }
 
   static get styles(): CSSResultGroup {
