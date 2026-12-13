@@ -1667,7 +1667,8 @@
           "summary": "Summary",
           "description": "Description",
           "location": "Location",
-          "tentative": "Tentative"
+          "tentative": "Tentative",
+          "untitled": "Untitled event"
         },
         "views": {
           "dayGridMonth": "[%key:ui::panel::lovelace::editor::card::calendar::views::dayGridMonth%]",

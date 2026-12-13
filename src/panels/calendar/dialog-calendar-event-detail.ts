@@ -18,6 +18,7 @@ import type { CalendarEventMutableParams } from "../../data/calendar";
 import { deleteCalendarEvent } from "../../data/calendar";
 import { haStyleDialog } from "../../resources/styles";
 import type { HomeAssistant } from "../../types";
+import { getCalendarEventTitle } from "./event-title";
 import { renderRRuleAsText } from "./recurrence";
 import { showConfirmEventDialog } from "./show-confirm-event-dialog-box";
 import type { CalendarEventDetailDialogParams } from "./show-dialog-calendar-event-detail";
@@ -64,7 +65,10 @@ class DialogCalendarEventDetail extends LitElement {
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${this._data!.summary}
+        header-title=${getCalendarEventTitle(
+          this._data.summary,
+          this.hass.localize("ui.components.calendar.event.untitled")
+        )}
         @closed=${this._dialogClosed}
       >
         <div class="content">
