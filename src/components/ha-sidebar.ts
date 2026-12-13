@@ -560,6 +560,22 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
     return "info";
   }
 
+  private get _configBadgeLabel(): string {
+    const title = this.hass.localize("panel.config");
+    if (this._configBadgeCount === 0) {
+      return title;
+    }
+    const count = this._configBadgeCount;
+    const severity = this._configBadgeSeverity;
+    const description =
+      severity === "error"
+        ? this.hass.localize("ui.sidebar.badge.error", { count })
+        : severity === "update"
+          ? this.hass.localize("ui.sidebar.badge.update", { count })
+          : this.hass.localize("ui.sidebar.badge.info", { count });
+    return `${title}, ${description}`;
+  }
+
   private _renderConfiguration(selectedPanel: string) {
     if (!this.hass.user?.is_admin) {
       return nothing;
@@ -570,12 +586,17 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
         class="configuration ${classMap({ selected: isSelected })}"
         href="/config"
         id="sidebar-config"
+        aria-label=${this._configBadgeLabel}
       >
         <ha-svg-icon slot="start" .path=${mdiCog}></ha-svg-icon>
         ${
           this._configBadgeCount > 0
             ? html`
-                <span class="badge ${this._configBadgeSeverity}" slot="start">
+                <span
+                  class="badge ${this._configBadgeSeverity}"
+                  slot="start"
+                  aria-hidden="true"
+                >
                   ${this._configBadgeCount}
                 </span>
               `
@@ -587,7 +608,10 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
         ${
           this._configBadgeCount > 0
             ? html`
-                <span class="badge ${this._configBadgeSeverity}" slot="end"
+                <span
+                  class="badge ${this._configBadgeSeverity}"
+                  slot="end"
+                  aria-hidden="true"
                   >${this._configBadgeCount}</span
                 >
               `
@@ -596,10 +620,7 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
       </ha-list-item-button>
       ${
         !this.alwaysExpand
-          ? this._renderToolTip(
-              "sidebar-config",
-              this.hass.localize("panel.config")
-            )
+          ? this._renderToolTip("sidebar-config", this._configBadgeLabel)
           : nothing
       }
     `;
@@ -954,16 +975,16 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
         }
 
         .badge.error {
-          background-color: var(--error-color);
-          color: var(--text-primary-color);
+          background-color: var(--ha-color-fill-danger-quiet-resting);
+          color: var(--ha-color-on-danger-normal);
         }
         .badge.update {
-          background-color: var(--warning-color);
-          color: var(--text-primary-color);
+          background-color: var(--ha-color-fill-warning-quiet-resting);
+          color: var(--ha-color-on-warning-normal);
         }
         .badge.info {
-          background-color: var(--info-color);
-          color: var(--text-primary-color);
+          background-color: var(--ha-color-fill-primary-quiet-resting);
+          color: var(--ha-color-on-primary-normal);
         }
 
         ha-svg-icon + .badge {
