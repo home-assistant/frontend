@@ -12,7 +12,7 @@ import {
 } from "@mdi/js";
 import type { CSSResultGroup, TemplateResult, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, query, state } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../common/decorators/consume";
 import { consumeEntityState } from "../../../common/decorators/consume-context-entry";
@@ -37,10 +37,7 @@ import "../../../components/trace/ha-trace-logbook";
 import "../../../components/trace/ha-trace-path-details";
 import "../../../components/trace/ha-trace-timeline";
 import "../../../components/trace/hat-script-graph";
-import type {
-  HatScriptGraph,
-  NodeInfo,
-} from "../../../components/trace/hat-script-graph";
+import type { NodeInfo } from "../../../components/trace/hat-script-graph";
 import type { AutomationEntity } from "../../../data/automation";
 import {
   configContext,
@@ -61,6 +58,7 @@ import type {
 } from "../../../data/trace";
 import { getTracePath, loadTrace, loadTraces } from "../../../data/trace";
 import { TraceRunController } from "../../../data/trace-run-controller";
+import { TraceTree } from "../../../data/trace-tree";
 import { showAlertDialog } from "../../../dialogs/generic/show-dialog-box";
 import "../../../layouts/hass-subpage";
 import { haStyle } from "../../../resources/styles";
@@ -133,7 +131,9 @@ export class HaAutomationTrace extends LitElement {
 
   @state() private _splitPosition = DEFAULT_SPLIT_POSITION;
 
-  @query("hat-script-graph") private _graph?: HatScriptGraph;
+  private _traceTree = memoizeOne(
+    (trace: AutomationTraceExtended) => new TraceTree(trace)
+  );
 
   private _runNavigation = new TraceRunController(this, {
     tracePath: () => getTracePath("automation", this.automationId),
@@ -346,9 +346,7 @@ export class HaAutomationTrace extends LitElement {
   }
 
   private _renderPanes(): TemplateResult {
-    const graph = this._graph;
-    const trackedNodes = graph?.trackedNodes;
-    const renderedNodes = graph?.renderedNodes;
+    const { trackedNodes, renderedNodes } = this._traceTree(this._trace!);
 
     return html`
       <div class="graph" slot="start">
@@ -407,9 +405,7 @@ export class HaAutomationTrace extends LitElement {
           }
         </ha-tab-group>
         ${
-          this._selected === undefined ||
-          this._logbookEntries === undefined ||
-          trackedNodes === undefined
+          this._selected === undefined || this._logbookEntries === undefined
             ? nothing
             : this._view === "details"
               ? html`
@@ -419,7 +415,7 @@ export class HaAutomationTrace extends LitElement {
                     .selected=${this._selected}
                     .logbookEntries=${this._logbookEntries}
                     .trackedNodes=${trackedNodes}
-                    .renderedNodes=${renderedNodes!}
+                    .renderedNodes=${renderedNodes}
                   ></ha-trace-path-details>
                 `
               : this._view === "automation_config"
@@ -582,9 +578,13 @@ export class HaAutomationTrace extends LitElement {
     false
   );
 
-  private _refreshTraces() {
+  private async _refreshTraces() {
+    const runId = this._runId;
     // Keep the run of a link that is still loading.
-    this._loadTraces(this._runNavigation.requestedRunId);
+    await this._loadTraces(this._runNavigation.requestedRunId);
+    if (runId && runId === this._runId && this._trace?.state === "running") {
+      this._loadTrace();
+    }
   }
 
   private async _loadTraces(runId?: string) {
@@ -710,7 +710,7 @@ export class HaAutomationTrace extends LitElement {
 
   private _timelinePathPicked(ev: CustomEvent) {
     const path = ev.detail.value;
-    const nodes = this._graph!.trackedNodes;
+    const nodes = this._traceTree(this._trace!).trackedNodes;
     if (nodes[path]) {
       this._selected = nodes[path];
     }
