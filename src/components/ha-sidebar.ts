@@ -30,6 +30,7 @@ import {
 } from "../data/panel";
 import type { PersistentNotification } from "../data/persistent_notification";
 import { subscribeNotifications } from "../data/persistent_notification";
+import type { RepairsIssue } from "../data/repairs";
 import { subscribeRepairsIssueRegistry } from "../data/repairs";
 import { subscribeSystemState } from "../data/system_state";
 import { countInstallableUpdates } from "../data/update";
@@ -184,6 +185,8 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
 
   @state() private _warningsCount = 0;
 
+  @state() private _restartIssuesCount = 0;
+
   @state() private _restartRequired = false;
 
   @state() private _panelOrder?: string[];
@@ -222,10 +225,14 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
         ? [
             subscribeRepairsIssueRegistry(this.hass.connection!, (repairs) => {
               const active = repairs.issues.filter((issue) => !issue.ignored);
+              const isRestart = (issue: RepairsIssue) =>
+                issue.translation_key === "restart_required";
+              this._restartIssuesCount = active.filter(isRestart).length;
               this._warningsCount = active.filter(
-                (issue) => issue.severity === "warning"
+                (issue) => !isRestart(issue) && issue.severity === "warning"
               ).length;
-              this._issuesCount = active.length - this._warningsCount;
+              this._issuesCount =
+                active.length - this._restartIssuesCount - this._warningsCount;
             }),
             subscribeSystemState(this.hass.connection!, (systemState) => {
               this._restartRequired =
@@ -316,6 +323,7 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
       changedProps.has("_updatesCount") ||
       changedProps.has("_issuesCount") ||
       changedProps.has("_warningsCount") ||
+      changedProps.has("_restartIssuesCount") ||
       changedProps.has("_restartRequired") ||
       changedProps.has("_notifications") ||
       changedProps.has("_hiddenPanels") ||
@@ -546,6 +554,7 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
       this._updatesCount +
       this._issuesCount +
       this._warningsCount +
+      this._restartIssuesCount +
       (this._restartRequired ? 1 : 0)
     );
   }
@@ -560,19 +569,15 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
     return "info";
   }
 
-  private get _configBadgeDescription(): string {
-    const count = this._configBadgeCount;
-    if (count === 0) {
-      return "";
-    }
-    const severity = this._configBadgeSeverity;
-    return this.hass.localize(`ui.sidebar.badge.${severity}`, { count });
-  }
-
   private get _configBadgeLabel(): string {
     const title = this.hass.localize("panel.config");
-    const description = this._configBadgeDescription;
-    return description ? `${title}, ${description}` : title;
+    if (this._configBadgeCount === 0) {
+      return title;
+    }
+    return this.hass.localize(`ui.sidebar.badge.${this._configBadgeSeverity}`, {
+      title,
+      count: this._configBadgeCount,
+    });
   }
 
   private _renderConfiguration(selectedPanel: string) {
@@ -585,7 +590,6 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
         class="configuration ${classMap({ selected: isSelected })}"
         href="/config"
         id="sidebar-config"
-        aria-label=${this._configBadgeLabel}
       >
         <ha-svg-icon slot="start" .path=${mdiCog}></ha-svg-icon>
         ${
@@ -602,7 +606,15 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
             : nothing
         }
         <span class="item-text" slot="headline"
-          >${this.hass.localize("panel.config")}</span
+          >${
+            this._configBadgeCount > 0
+              ? html`<span aria-hidden="true"
+                    >${this.hass.localize("panel.config")}</span
+                  ><span class="visually-hidden"
+                    >${this._configBadgeLabel}</span
+                  >`
+              : this.hass.localize("panel.config")
+          }</span
         >
         ${
           this._configBadgeCount > 0
@@ -974,16 +986,33 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
         }
 
         .badge.error {
-          background-color: var(--ha-color-fill-danger-quiet-resting);
-          color: var(--ha-color-on-danger-normal);
+          --badge-color: var(--error-color);
         }
         .badge.warning {
-          background-color: var(--ha-color-fill-warning-quiet-resting);
-          color: var(--ha-color-on-warning-normal);
+          --badge-color: var(--warning-color);
         }
         .badge.info {
-          background-color: var(--ha-color-fill-primary-quiet-resting);
-          color: var(--ha-color-text-primary);
+          --badge-color: var(--info-color);
+        }
+        .badge.error,
+        .badge.warning,
+        .badge.info {
+          background-color: color-mix(
+            in srgb,
+            var(--badge-color) 20%,
+            var(--sidebar-background-color)
+          );
+          color: var(--sidebar-text-color);
+          box-shadow: inset 0 0 0 1px var(--badge-color);
+        }
+
+        .visually-hidden {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          overflow: hidden;
+          clip-path: inset(50%);
+          white-space: nowrap;
         }
 
         ha-svg-icon + .badge {
