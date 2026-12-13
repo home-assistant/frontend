@@ -553,6 +553,7 @@ export class HaScriptTrace extends LitElement {
   // Drop the missing run first, so the newest run is shown without the dialog
   // repeating what the alert already said.
   private _refreshAfterMissingTrace() {
+    this._traces = undefined;
     this._runId = undefined;
     this._selected = undefined;
     this._loadTraces();
