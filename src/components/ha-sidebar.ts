@@ -550,30 +550,29 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
     );
   }
 
-  private get _configBadgeSeverity(): "error" | "update" | "info" {
+  private get _configBadgeSeverity(): "error" | "warning" | "info" {
     if (this._issuesCount > 0) {
       return "error";
     }
-    if (this._updatesCount > 0) {
-      return "update";
+    if (this._warningsCount > 0) {
+      return "warning";
     }
     return "info";
   }
 
+  private get _configBadgeDescription(): string {
+    const count = this._configBadgeCount;
+    if (count === 0) {
+      return "";
+    }
+    const severity = this._configBadgeSeverity;
+    return this.hass.localize(`ui.sidebar.badge.${severity}`, { count });
+  }
+
   private get _configBadgeLabel(): string {
     const title = this.hass.localize("panel.config");
-    if (this._configBadgeCount === 0) {
-      return title;
-    }
-    const count = this._configBadgeCount;
-    const severity = this._configBadgeSeverity;
-    const description =
-      severity === "error"
-        ? this.hass.localize("ui.sidebar.badge.error", { count })
-        : severity === "update"
-          ? this.hass.localize("ui.sidebar.badge.update", { count })
-          : this.hass.localize("ui.sidebar.badge.info", { count });
-    return `${title}, ${description}`;
+    const description = this._configBadgeDescription;
+    return description ? `${title}, ${description}` : title;
   }
 
   private _renderConfiguration(selectedPanel: string) {
@@ -978,13 +977,13 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
           background-color: var(--ha-color-fill-danger-quiet-resting);
           color: var(--ha-color-on-danger-normal);
         }
-        .badge.update {
+        .badge.warning {
           background-color: var(--ha-color-fill-warning-quiet-resting);
           color: var(--ha-color-on-warning-normal);
         }
         .badge.info {
           background-color: var(--ha-color-fill-primary-quiet-resting);
-          color: var(--ha-color-on-primary-normal);
+          color: var(--ha-color-text-primary);
         }
 
         ha-svg-icon + .badge {

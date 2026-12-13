@@ -49,7 +49,8 @@ Built on `LitElement` with `SubscribeMixin` and `ScrollableFadeMixin`. The app's
 - `function.1` Shows the panels in the user's order, without hidden panels. The default panel always shows.
 - `function.2` Holding the header opens the dialog to edit the sidebar.
 - `function.3` The toggle button fires `hass-toggle-menu`. Notifications fires `hass-show-notifications`.
-- `function.4` Admins get settings with a badge for updates, repairs and a pending restart or reboot, which counts as one. The badge colour follows the highest severity present: error or critical repair (red), update (yellow), warning repair or restart or reboot required (blue). The count is always the total. Others get the companion app settings when the app has them.
+- `function.4` Admins get settings with a badge for updates, repairs and a pending restart or reboot, which counts as one. Others get the companion app settings when the app has them.
+- `function.5` The badge colour follows the highest severity present: error or critical repair (red), warning repair (yellow), update or restart or reboot required (blue). The count is always the total. Others get the companion app settings when the app has them.
 
 **Variants** `[review]`
 
@@ -76,7 +77,7 @@ Built on `LitElement` with `SubscribeMixin` and `ScrollableFadeMixin`. The app's
 **Accessibility** `[review]`
 
 - `accessibility.1` The toggle button has a localised label.
-- `accessibility.2` The settings item has a localised label with the count and the highest severity.
+- `accessibility.2` The settings item has a visually hidden description with the count and the highest severity.
 
 **Integration** `[review]`
 
