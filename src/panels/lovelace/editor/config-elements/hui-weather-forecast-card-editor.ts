@@ -71,7 +71,8 @@ export class HuiWeatherForecastCardEditor
   protected updated(changedProps: PropertyValues): void {
     if (
       this._config &&
-      (changedProps.has("_config") || changedProps.has("_stateObj"))
+      (changedProps.has("_config") ||
+        (changedProps.has("_stateObj") && !changedProps.get("_stateObj")))
     ) {
       this._resetUnsupportedForecast(this._config);
     }
