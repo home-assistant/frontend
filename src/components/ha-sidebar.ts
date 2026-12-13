@@ -226,13 +226,17 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
             subscribeRepairsIssueRegistry(this.hass.connection!, (repairs) => {
               const active = repairs.issues.filter((issue) => !issue.ignored);
               const isRestart = (issue: RepairsIssue) =>
-                issue.translation_key === "restart_required";
+                issue.translation_key === "restart_required" &&
+                issue.severity !== "error" &&
+                issue.severity !== "critical";
               this._restartIssuesCount = active.filter(isRestart).length;
               this._warningsCount = active.filter(
                 (issue) => !isRestart(issue) && issue.severity === "warning"
               ).length;
-              this._issuesCount =
-                active.length - this._restartIssuesCount - this._warningsCount;
+              this._issuesCount = active.filter(
+                (issue) =>
+                  issue.severity === "error" || issue.severity === "critical"
+              ).length;
             }),
             subscribeSystemState(this.hass.connection!, (systemState) => {
               this._restartRequired =
