@@ -512,18 +512,14 @@ export class TraceTree {
 
   // Reaching the last step does not mean it completed or allowed continuation.
   // The prefix includes the trailing slash, e.g. "sequence/0/then/".
-  // `since` ignores a last step recorded before the current invocation.
-  private _branchFinished(pathPrefix: string, steps: Action[], since?: string) {
+  private _branchFinished(pathPrefix: string, steps: Action[]) {
     if (steps.length === 0) {
       return true;
     }
 
     const lastPath = `${pathPrefix}${steps.length - 1}`;
     const lastTrace = this.trace.trace[lastPath];
-    if (
-      !lastTrace?.length ||
-      (since !== undefined && lastTrace[lastTrace.length - 1].timestamp < since)
-    ) {
+    if (!lastTrace?.length) {
       return false;
     }
 
@@ -616,17 +612,18 @@ export class TraceTree {
       if (result?.enabled === false) {
         return true;
       }
-      if (result?.wait) {
-        if (!("wait_for_trigger" in action)) {
-          return true;
-        }
-        // A wait whose taken slot has actions is finished once that slot is.
-        const slot = result.wait.trigger ? "on_complete" : "on_timeout";
-        return this._branchFinished(
-          `${lastRecord.path}/${slot}/`,
-          ensureArray<Action>(action[slot] ?? []),
-          lastRecord.timestamp
-        );
+      // A wait whose taken branch has actions is only finished once that
+      // branch is, which the caller checks like other blocks.
+      if (
+        result?.wait &&
+        !(
+          "wait_for_trigger" in action &&
+          ensureArray(
+            (result.wait.trigger ? action.on_complete : action.on_timeout) ?? []
+          ).length
+        )
+      ) {
+        return true;
       }
     }
 

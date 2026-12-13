@@ -296,6 +296,93 @@ describe("TraceTree wait_for_trigger branches", () => {
     expect(branch.finished).toBe(false);
   });
 
+  // The wait is the last action of `sequence/0/then`, so that branch finishes
+  // when the wait does. `sequence/1` runs after it, as evidence of rejoining.
+  describe("finishing the branch that holds it", () => {
+    const t = (second: number) =>
+      `2026-09-17T00:00:${String(second).padStart(2, "0")}Z`;
+    const slotPath = `${lastPath}/on_complete/0`;
+    const triggered = { wait: { completed: true, remaining: 5, trigger: {} } };
+    const continued = (second: number): ActionTraceStep => ({
+      path: "sequence/1",
+      timestamp: t(second),
+      result: { delay: 9, done: true },
+    });
+    const finished = (
+      waitAction: Action,
+      records: ActionTraceStep[]
+    ): boolean =>
+      new TraceTree(
+        createTrace([{ if: [], then: [waitAction] }, { delay: 9 }], records, {
+          state: "running",
+          script_execution: null,
+        })
+      ).sequence[0].branches[0].finished;
+
+    it("finishes when a condition ends the slot and the run continues", () => {
+      // A false condition only ends the slot, not the run.
+      expect(
+        finished(
+          {
+            wait_for_trigger: [],
+            on_complete: [
+              { condition: "template", value_template: "{{ false }}" },
+            ],
+          },
+          [
+            { path: lastPath, timestamp: t(0), result: triggered },
+            { path: slotPath, timestamp: t(1), result: { result: false } },
+            continued(2),
+          ]
+        )
+      ).toBe(true);
+    });
+
+    it("finishes when an earlier invocation failed but the latest succeeded", () => {
+      // As in a repeat: the first run failed in the slot and continue_on_error
+      // carried on, the second ran cleanly.
+      expect(
+        finished(
+          {
+            wait_for_trigger: [],
+            on_complete: [{ delay: 1 }],
+            continue_on_error: true,
+          },
+          [
+            {
+              path: lastPath,
+              timestamp: t(0),
+              result: triggered,
+              error: "failed",
+            },
+            { path: slotPath, timestamp: t(1), error: "failed" },
+            continued(2),
+            { path: lastPath, timestamp: t(3), result: triggered },
+            {
+              path: slotPath,
+              timestamp: t(4),
+              result: { delay: 1, done: true },
+            },
+            continued(5),
+          ]
+        )
+      ).toBe(true);
+    });
+
+    it("does not finish when only an earlier invocation ran the slot", () => {
+      // As in a repeat: the latest run has triggered but not reached its slot,
+      // so the finished slot record belongs to the previous one.
+      expect(
+        finished({ wait_for_trigger: [], on_complete: [{ delay: 1 }] }, [
+          { path: lastPath, timestamp: t(0), result: triggered },
+          { path: slotPath, timestamp: t(1), result: { delay: 1, done: true } },
+          continued(2),
+          { path: lastPath, timestamp: t(3), result: triggered },
+        ])
+      ).toBe(false);
+    });
+  });
+
   it("has no branches without on_complete or on_timeout actions", () => {
     expect(
       new TraceTree(createTrace([{ wait_for_trigger: [] }])).sequence[0]
@@ -398,27 +485,14 @@ describe("TraceTree branch completion", () => {
     (taken, other, wait) => {
       // A parallel sibling may still be running, so the wait must stand on
       // its own: an empty taken slot finishes it even if the other has actions.
-      const finishedWith = (slot: string, records: ActionTraceStep[] = []) =>
+      const finishedWith = (slot: string) =>
         thenBranchOf(
           [{ wait_for_trigger: [], [slot]: [{ delay: 1 }] } as Action],
-          [{ ...step, result: { wait } }, ...records],
+          [{ ...step, result: { wait } }],
           { state: "running" }
         ).finished;
-      const slotDelay = (slotTimestamp: string): ActionTraceStep => ({
-        path: `${lastPath}/${taken}/0`,
-        timestamp: slotTimestamp,
-        result: { delay: 1, done: true },
-      });
       expect(finishedWith(other)).toBe(true);
       expect(finishedWith(taken)).toBe(false);
-      // The taken slot finishing finishes the wait, without waiting on the run.
-      expect(finishedWith(taken, [slotDelay("2026-09-17T00:00:01Z")])).toBe(
-        true
-      );
-      // A slot that finished in an earlier invocation says nothing about this one.
-      expect(finishedWith(taken, [slotDelay("2026-09-16T23:59:59Z")])).toBe(
-        false
-      );
     }
   );
 
