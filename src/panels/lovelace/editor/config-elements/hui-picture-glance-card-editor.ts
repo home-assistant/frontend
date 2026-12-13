@@ -226,7 +226,7 @@ export class HuiPictureGlanceCardEditor
   }
 
   protected render() {
-    if (!this._config) {
+    if (!this.hass || !this._config) {
       return nothing;
     }
 
