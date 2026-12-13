@@ -702,8 +702,8 @@ importers:
         specifier: 3.10.2
         version: 3.10.2
       rspack-manifest-plugin:
-        specifier: 5.2.2
-        version: 5.2.2(@rspack/core@2.3.7(@swc/helpers@0.5.24))
+        specifier: 5.2.3
+        version: 5.2.3(@rspack/core@2.3.7(@swc/helpers@0.5.24))
       serve:
         specifier: 14.2.8
         version: 14.2.8(supports-color@8.1.1)
@@ -8074,8 +8074,8 @@ packages:
     resolution: {integrity: sha512-g2wW/ermwzGTLlzGdJBDRc4YKz2/yPBjf57w9g5CvhtpZ91Xq95OaWku0oNHYi+XsuV6v8QrCo2oJJR/pCUR8g==}
     engines: {node: ^20.19.0 || >=22.12.0}
 
-  rspack-manifest-plugin@5.2.2:
-    resolution: {integrity: sha512-vynki1FQjdRaPYHKuiu5vxa/CT6v6pa601Q1nXWOHgdJ1HGID7/bShwuD1c6K4GWboJYl590iD0i6hoUi4AAhA==}
+  rspack-manifest-plugin@5.2.3:
+    resolution: {integrity: sha512-x9tD1orFONrvko629wdiKdVlGxb1Yft1pQLuSoDdc8gP4wTUkxSUqELoAUfOeURBneUMkr1wmRHc6c6qtTbQJg==}
     peerDependencies:
       '@rspack/core': ^1.0.0 || ^2.0.0
     peerDependenciesMeta:
@@ -17191,7 +17191,7 @@ snapshots:
 
   rslog@2.3.0: {}
 
-  rspack-manifest-plugin@5.2.2(@rspack/core@2.3.7(@swc/helpers@0.5.24)):
+  rspack-manifest-plugin@5.2.3(@rspack/core@2.3.7(@swc/helpers@0.5.24)):
     dependencies:
       '@rspack/lite-tapable': 1.1.5
     optionalDependencies:
