@@ -310,7 +310,7 @@ class LightRgbColorPicker extends LitElement {
         );
         this._applyColor(
           { rgb_color: ajustedRgbColor },
-          { brightness_pct: brightnessPercentage }
+          { brightness_pct: Math.max(1, brightnessPercentage) }
         );
       } else {
         this._applyColor({ rgb_color });
