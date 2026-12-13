@@ -133,51 +133,16 @@ export class HuiPowerTotalBadge extends LitElement implements LovelaceBadge {
       this._i18n.localize("ui.panel.lovelace.cards.energy.power_total_title");
 
     return html`
-      <ha-badge>
+      <ha-badge .label=${name}>
         <ha-svg-icon slot="icon" .path=${mdiHomeLightningBolt}></ha-svg-icon>
-        <span class="readout">
-          <span class="label">${name}</span>
-          <span class="value">${displayValue}</span>
-        </span>
+        ${displayValue}
       </ha-badge>
     `;
   }
 
   static styles = css`
-    :host {
-      max-inline-size: 100%;
-      --power-badge-size: var(--ha-badge-size, 36px);
-    }
-
     ha-badge {
       --badge-color: var(--primary-color);
-      --ha-badge-size: auto;
-    }
-
-    ha-svg-icon {
-      flex-shrink: 0;
-    }
-
-    .readout {
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      box-sizing: border-box;
-      min-block-size: calc(
-        var(--power-badge-size) - 2 * var(--ha-card-border-width, 1px)
-      );
-      padding-block: 1px;
-      overflow-wrap: anywhere;
-      text-align: start;
-    }
-
-    .label {
-      color: var(--secondary-text-color);
-      font-size: var(--ha-font-size-s);
-    }
-
-    .value {
-      font-size: var(--ha-badge-font-size, var(--ha-font-size-m));
     }
   `;
 }
