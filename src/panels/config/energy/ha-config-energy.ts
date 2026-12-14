@@ -166,7 +166,6 @@ class HaConfigEnergy extends LitElement {
   protected render(): TemplateResult | typeof nothing {
     if (!this._preferences && !this._error) {
       return html`<hass-loading-screen
-        .hass=${this.hass}
         .narrow=${this.narrow}
       ></hass-loading-screen>`;
     }
@@ -185,7 +184,6 @@ class HaConfigEnergy extends LitElement {
       return this._statsMetadata
         ? this._renderEditorPage(kind, decodeURIComponent(key.join("/")))
         : html`<hass-loading-screen
-            .hass=${this.hass}
             .narrow=${this.narrow}
           ></hass-loading-screen>`;
     }

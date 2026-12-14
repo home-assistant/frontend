@@ -152,7 +152,7 @@ export class HaDeviceEntitiesCard extends LitElement {
       )})`;
     }
     return html`<div role="listitem" @keydown=${stopPropagation}>
-      ${entityRowElement(entry.entity_id, name, this.hass)}
+      ${entityRowElement(entry.entity_id, name)}
     </div>`;
   }
 

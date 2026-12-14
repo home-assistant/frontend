@@ -222,7 +222,6 @@ class HaPanelMarketplace extends SubscribeMixin(LitElement) {
     if (!this._repositories || !this._info) {
       return html`
         <hass-loading-screen
-          .hass=${this.hass}
           .narrow=${this.narrow}
           .message=${
             this._entry?.state === "setup_retry"
