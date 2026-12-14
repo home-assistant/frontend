@@ -1,17 +1,20 @@
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
-
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-dialog-footer";
 import "../../../components/ha-form/ha-form";
 import type { SchemaUnion } from "../../../components/ha-form/types";
 import "../../../components/ha-button";
 import "../../../components/ha-dialog";
 import { adminChangePassword } from "../../../data/auth";
+import { apiContext } from "../../../data/context";
 import { DirtyStateProviderMixin } from "../../../mixins/dirty-state-provider-mixin";
 import { haStyleDialog } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
+import type { HomeAssistantApi } from "../../../types";
 import { showToast } from "../../../util/toast";
 import type { AdminChangePasswordDialogParams } from "./show-dialog-admin-change-password";
 
@@ -47,7 +50,10 @@ interface FormData {
 class DialogAdminChangePassword extends DirtyStateProviderMixin<FormData>()(
   LitElement
 ) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @state() private _params?: AdminChangePasswordDialogParams;
 
@@ -89,12 +95,11 @@ class DialogAdminChangePassword extends DirtyStateProviderMixin<FormData>()(
   }
 
   private _computeLabel = (schema: SchemaUnion<typeof SCHEMA>) =>
-    this.hass.localize(`ui.panel.config.users.change_password.${schema.name}`);
+    this._localize(`ui.panel.config.users.change_password.${schema.name}`);
 
   private _computeError = (error: string) =>
-    this.hass.localize(
-      `ui.panel.config.users.change_password.${error}` as any
-    ) || error;
+    this._localize(`ui.panel.config.users.change_password.${error}` as any) ||
+    error;
 
   private _validate() {
     if (
@@ -124,7 +129,7 @@ class DialogAdminChangePassword extends DirtyStateProviderMixin<FormData>()(
       <ha-dialog
         .open=${this._open}
         .preventScrimClose=${this.isDirtyState}
-        header-title=${this.hass.localize(
+        header-title=${this._localize(
           "ui.panel.config.users.change_password.caption"
         )}
         @closed=${this._dialogClosed}
@@ -133,20 +138,19 @@ class DialogAdminChangePassword extends DirtyStateProviderMixin<FormData>()(
           this._success
             ? html`
                 <p>
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.users.change_password.password_changed"
                   )}
                 </p>
                 <ha-dialog-footer slot="footer">
                   <ha-button slot="primaryAction" @click=${this.closeDialog}>
-                    ${this.hass.localize("ui.common.ok")}
+                    ${this._localize("ui.common.ok")}
                   </ha-button>
                 </ha-dialog-footer>
               `
             : html`
                 <ha-form
                   autofocus
-                  .hass=${this.hass}
                   .data=${this._data}
                   .error=${this._error}
                   .schema=${SCHEMA}
@@ -161,14 +165,14 @@ class DialogAdminChangePassword extends DirtyStateProviderMixin<FormData>()(
                     appearance="plain"
                     @click=${this.closeDialog}
                   >
-                    ${this.hass.localize("ui.common.cancel")}
+                    ${this._localize("ui.common.cancel")}
                   </ha-button>
                   <ha-button
                     slot="primaryAction"
                     @click=${this._changePassword}
                     .disabled=${this._submitting || !canSubmit}
                   >
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.users.change_password.change"
                     )}
                   </ha-button>
@@ -190,7 +194,7 @@ class DialogAdminChangePassword extends DirtyStateProviderMixin<FormData>()(
     try {
       this._submitting = true;
       await adminChangePassword(
-        this.hass,
+        this._api.callWS,
         this._userId!,
         this._data.new_password
       );
