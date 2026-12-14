@@ -383,7 +383,6 @@ export class HaConfigDevicePage extends LitElement {
     if (!device) {
       return html`
         <hass-error-screen
-          .hass=${this.hass}
           .error=${this.hass.localize(
             "ui.panel.config.devices.device_not_found"
           )}
@@ -717,7 +716,7 @@ export class HaConfigDevicePage extends LitElement {
             `
           : ""
       }
-      <ha-device-info-card .hass=${this.hass} .device=${device}>
+      <ha-device-info-card .device=${device}>
         ${deviceInfo}
         ${
           firstDeviceAction || actions.length
@@ -831,11 +830,9 @@ export class HaConfigDevicePage extends LitElement {
       </ha-device-info-card>
       ${this._esphomeSetup?.renderReminder() ?? nothing}
       <ha-device-child-devices-card
-        .hass=${this.hass}
         .deviceId=${this.deviceId}
       ></ha-device-child-devices-card>
       <ha-device-linked-devices-card
-        .hass=${this.hass}
         .deviceId=${this.deviceId}
         .entries=${this.entries}
       ></ha-device-linked-devices-card>
@@ -861,7 +858,6 @@ export class HaConfigDevicePage extends LitElement {
           : ""
       )}
       <ha-device-via-devices-card
-        .hass=${this.hass}
         .deviceId=${this.deviceId}
       ></ha-device-via-devices-card>
     `;
@@ -909,7 +905,6 @@ export class HaConfigDevicePage extends LitElement {
           : [[infoColumn, entitiesColumn, relatedCard, logbookColumn]];
 
     return html`<hass-subpage
-      .hass=${this.hass}
       .narrow=${this.narrow}
       back-path="/config/devices/dashboard"
       .header=${deviceName}

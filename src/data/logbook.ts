@@ -101,10 +101,16 @@ export const getLogbookDataForContext = async (
   startDate: string,
   contextId?: string
 ): Promise<LogbookEntry[]> =>
-  getLogbookDataFromServer(hass, startDate, undefined, undefined, contextId);
+  getLogbookDataFromServer(
+    hass.callWS,
+    startDate,
+    undefined,
+    undefined,
+    contextId
+  );
 
 export const getLogbookDataFromServer = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   startDate: string,
   endDate?: string,
   entityIds?: string[],
@@ -136,7 +142,7 @@ export const getLogbookDataFromServer = (
   if (contextId) {
     params.context_id = contextId;
   }
-  return hass.callWS<LogbookEntry[]>(params);
+  return callWS<LogbookEntry[]>(params);
 };
 
 export const getLogbookActionCalls = (
@@ -297,7 +303,8 @@ type LogbookActionMessage =
   | "spoke"
   | "responded"
   | "ran"
-  | "command_sent";
+  | "command_sent"
+  | "command_received";
 
 const STATE_ACTION_MESSAGES: Record<
   Exclude<TimestampStateDomain, "datetime" | "event">,
@@ -349,8 +356,16 @@ export const localizeStateMessage = (
     }
     return localize(`${LOGBOOK_LOCALIZE_PATH}.detected_event_no_type`);
   }
-  const actionKey: LogbookActionMessage | undefined =
+  let actionKey: LogbookActionMessage | undefined =
     STATE_ACTION_MESSAGES[domain as keyof typeof STATE_ACTION_MESSAGES];
+  // Infrared and radio frequency receivers share their domain with the
+  // emitters and transmitters; their timestamp marks a received command.
+  if (
+    actionKey === "command_sent" &&
+    stateObj.attributes.device_class === "receiver"
+  ) {
+    actionKey = "command_received";
+  }
   const stateTimestamp = Date.parse(state);
   const matchesEntryTime =
     entry === undefined ||

@@ -103,6 +103,8 @@ A `LitElement` with a card-styled pill, an `ha-ripple` and slots.
 
 - A `LitElement` that renders `ha-ripple` and slots. It reads the card theme variables.
 - Theme-facing custom properties are public API.
+- The container uses the configured badge size as its minimum height and grows when the label and content need more room.
+- The label uses a relative line height so the space it occupies grows with its font size instead of overlapping the content below it.
 
 ## 4. Usage
 

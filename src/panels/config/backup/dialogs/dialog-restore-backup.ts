@@ -126,7 +126,7 @@ class DialogRestoreBackup
 
   private async _fetchEncryptionKey() {
     try {
-      const { config } = await fetchBackupConfig(this.hass);
+      const { config } = await fetchBackupConfig(this.hass.callWS);
       return config.create_backup.password || undefined;
     } catch (e) {
       // eslint-disable-next-line no-console

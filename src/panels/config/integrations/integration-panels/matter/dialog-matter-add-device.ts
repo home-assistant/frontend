@@ -217,7 +217,7 @@ class DialogMatterAddDevice extends LitElement {
     this._mainEntityFetched = true;
 
     const entries = await getExtendedEntityRegistryEntries(
-      this.hass,
+      this.hass.callWS,
       entityIds
     );
 

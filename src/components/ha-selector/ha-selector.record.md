@@ -87,6 +87,7 @@ Built on `LitElement`. The dispatcher: it loads and renders the `ha-selector-<ty
 - `behaviour.5` Validity comes from the selector element when it has a check. Otherwise a required field is valid only with a value.
 - `behaviour.6` Focus is passed to the selector element.
 - `behaviour.7` When people change the value, the selector reports the new value. Its shape depends on the type.
+- `behaviour.8` Focus that reaches the selector from outside, such as a form focusing its first field, is passed on to the selector element.
 
 **Content**
 
@@ -112,7 +113,7 @@ Built on `LitElement`. The dispatcher: it loads and renders the `ha-selector-<ty
 
 `[review]`
 
-A `LitElement` with a map from selector type to a lazy import. It renders the element with a dynamic element directive. No custom properties of its own.
+A `LitElement` with a map from selector type to a lazy import. It renders the element with a dynamic element directive. Its shadow root delegates focus. No custom properties of its own.
 
 ## 4. Usage
 

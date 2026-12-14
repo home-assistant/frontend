@@ -512,8 +512,16 @@ export class HaConfigEntities extends LitElement {
               `
             : "—",
       },
-      created_at: getCreatedAtTableColumn(localize, this.hass),
-      modified_at: getModifiedAtTableColumn(localize, this.hass),
+      created_at: getCreatedAtTableColumn(
+        localize,
+        this.hass.locale,
+        this.hass.config
+      ),
+      modified_at: getModifiedAtTableColumn(
+        localize,
+        this.hass.locale,
+        this.hass.config
+      ),
       available: {
         title: localize("ui.panel.config.entities.picker.headers.availability"),
         sortable: true,
@@ -893,7 +901,6 @@ export class HaConfigEntities extends LitElement {
 
     return html`
       <hass-tabs-subpage-data-table
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config"
         .route=${this.route}
@@ -1582,7 +1589,7 @@ ${rejected
 
     const manifestsProm = this._manifests
       ? undefined
-      : fetchIntegrationManifests(this.hass);
+      : fetchIntegrationManifests(this.hass.callWS);
     const helperDomains = [
       ...new Set(this._selected.map((s) => computeDomain(s))),
     ].filter((d) => isHelperDomain(d));

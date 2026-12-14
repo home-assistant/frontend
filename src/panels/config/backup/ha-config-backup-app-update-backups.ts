@@ -40,7 +40,6 @@ class HaConfigBackupAppUpdateBackups extends LitElement {
     return html`
       <hass-subpage
         back-path="/config/backup/overview"
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .header=${this.hass.localize(
           "ui.panel.config.backup.app_update_backups.header"
@@ -65,7 +64,6 @@ class HaConfigBackupAppUpdateBackups extends LitElement {
                   : nothing
               }
               <ha-backup-config-addon
-                .hass=${this.hass}
                 .supervisorUpdateConfig=${this._supervisorUpdateConfig}
                 @update-config-changed=${this._supervisorUpdateConfigChanged}
               ></ha-backup-config-addon>
@@ -78,7 +76,9 @@ class HaConfigBackupAppUpdateBackups extends LitElement {
 
   private async _getSupervisorUpdateConfig() {
     try {
-      this._supervisorUpdateConfig = await getSupervisorUpdateConfig(this.hass);
+      this._supervisorUpdateConfig = await getSupervisorUpdateConfig(
+        this.hass.callWS
+      );
       this._error = undefined;
     } catch (err: any) {
       // eslint-disable-next-line no-console

@@ -96,7 +96,6 @@ class HaConfigHardwareAll extends LitElement {
   protected render() {
     return html`
       <hass-tabs-subpage-data-table
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config/system"
         .route=${this.route}

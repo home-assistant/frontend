@@ -484,7 +484,7 @@ export class DialogCloudOnboarding extends LitElement {
       return;
     }
     try {
-      const result = await fetchBackupConfig(this.hass);
+      const result = await fetchBackupConfig(this.hass.callWS);
       this._backupConfig = result.config;
     } catch {
       // Best effort; keep the last known config.

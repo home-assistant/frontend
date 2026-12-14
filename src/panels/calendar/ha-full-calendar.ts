@@ -3,12 +3,14 @@ import type {
   CalendarOptions,
   DateClickInfo,
   EventClickInfo,
+  EventDisplayInfo,
 } from "fullcalendar";
 import { Calendar, joinClassNames } from "fullcalendar";
 import allLocales from "fullcalendar/locales-all";
 import dayGridPlugin from "fullcalendar/daygrid";
 import interactionPlugin from "fullcalendar/interaction";
 import listPlugin from "fullcalendar/list";
+import { Fragment, h } from "fullcalendar/preact";
 import type { ContextType } from "@lit/context";
 import type {
   HassEntityState,
@@ -63,6 +65,7 @@ import type {
   ToggleButton,
 } from "../../types";
 import "../lovelace/components/hui-warning";
+import { getCalendarEventTitle } from "./event-title";
 import { showCalendarEventDetailDialog } from "./show-dialog-calendar-event-detail";
 import { showCalendarEventEditDialog } from "./show-dialog-calendar-event-editor";
 
@@ -107,6 +110,22 @@ const weekTitleFormat: CalendarOptions["titleFormat"] = {
   month: "short",
   day: "numeric",
 };
+
+const eventContent =
+  (fallback: string) =>
+  ({ event, timeText, timeClass, titleClass }: EventDisplayInfo) => {
+    const title = getCalendarEventTitle(event.title, fallback);
+    if (title === event.title) {
+      return true; // Keep FullCalendar's default rendering for named events.
+    }
+    // Keep the focusable event node and the original title used for sorting.
+    return h(
+      Fragment,
+      null,
+      timeText ? h("div", { class: timeClass }, timeText) : null,
+      h("div", { class: titleClass }, title)
+    );
+  };
 
 const defaultFullCalendarConfig: CalendarOptions = {
   headerToolbar: false,
@@ -453,6 +472,15 @@ export class HAFullCalendar extends LitElement {
       );
     }
 
+    if (oldI18n && !this.options?.eventContent) {
+      const fallback = this._untitledEventLabel;
+      if (
+        oldI18n.localize("ui.components.calendar.event.untitled") !== fallback
+      ) {
+        this.calendar.setOption("eventContent", eventContent(fallback));
+      }
+    }
+
     if (changedProps.has("_i18n") || changedProps.has("_serverTimeZone")) {
       const timeZone = this._fullCalendarTimeZone();
       const firstDay = firstWeekdayIndex(this._i18n.locale);
@@ -483,6 +511,7 @@ export class HAFullCalendar extends LitElement {
       // Rows grow to fit all events when the height is automatic
       dayMaxEventRows: !this.autoHeight,
       eventDisplay: this.eventDisplay,
+      eventContent: eventContent(this._untitledEventLabel),
       eventTimeFormat: this._formatEventTime,
       ...this._eventOrderOptions(initialView),
       ...this.options,
@@ -497,6 +526,10 @@ export class HAFullCalendar extends LitElement {
     );
     this.calendar!.render();
     this._fireViewChanged();
+  }
+
+  private get _untitledEventLabel(): string {
+    return this._i18n.localize("ui.components.calendar.event.untitled");
   }
 
   private _fullCalendarTimeZone(): string {

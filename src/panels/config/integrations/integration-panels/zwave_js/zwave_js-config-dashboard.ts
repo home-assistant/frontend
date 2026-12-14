@@ -158,7 +158,6 @@ class ZWaveJSConfigDashboard extends LitElement {
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .header=${this.hass.localize(
           "ui.panel.config.zwave_js.navigation.general"
@@ -693,7 +692,7 @@ class ZWaveJSConfigDashboard extends LitElement {
 
     try {
       const status = await fetchZwaveDataCollectionStatus(
-        this.hass,
+        this.hass.callWS,
         this.configEntryId
       );
       this._dataCollectionOptIn =

@@ -129,7 +129,6 @@ class AssistDevicesPage extends LitElement {
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config/voice-assistants/assistants"
         .header=${this.hass.localize(

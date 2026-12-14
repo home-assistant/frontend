@@ -4,6 +4,7 @@ import {
   mdiHomeCircleOutline,
   mdiCancel,
 } from "@mdi/js";
+import type { LocalizeFunc } from "../common/translations/localize";
 import type { HomeAssistant, TranslationDict } from "../types";
 import type { Credential } from "./auth";
 
@@ -38,13 +39,13 @@ export const fetchUsers = async (callWS: HomeAssistant["callWS"]) =>
   });
 
 export const createUser = async (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   name: string,
   // eslint-disable-next-line: variable-name
   group_ids?: User["group_ids"],
   local_only?: boolean
 ) =>
-  hass.callWS<{ user: User }>({
+  callWS<{ user: User }>({
     type: "config/auth/create",
     name,
     group_ids,
@@ -52,18 +53,21 @@ export const createUser = async (
   });
 
 export const updateUser = async (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   userId: string,
   params: UpdateUserParams
 ) =>
-  hass.callWS<{ user: User }>({
+  callWS<{ user: User }>({
     ...params,
     type: "config/auth/update",
     user_id: userId,
   });
 
-export const deleteUser = async (hass: HomeAssistant, userId: string) =>
-  hass.callWS<undefined>({
+export const deleteUser = async (
+  callWS: HomeAssistant["callWS"],
+  userId: string
+) =>
+  callWS<undefined>({
     type: "config/auth/delete",
     user_id: userId,
   });
@@ -90,7 +94,7 @@ const LOCAL_ICON = mdiHomeCircleOutline;
 const DISABLED_ICON = mdiCancel;
 
 export const computeUserBadges = (
-  hass: HomeAssistant,
+  localize: LocalizeFunc,
   user: User,
   includeSystem: boolean
 ) => {
@@ -100,7 +104,7 @@ export const computeUserBadges = (
       keyof TranslationDict["ui"]["panel"]["config"]["users"],
       `is_${string}`
     >
-  ) => hass.localize(`ui.panel.config.users.${key}`);
+  ) => localize(`ui.panel.config.users.${key}`);
 
   if (user.is_owner) {
     labels.push([OWNER_ICON, translate("is_owner")]);

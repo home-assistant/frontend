@@ -14,12 +14,12 @@ import {
   string,
   union,
 } from "superstruct";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-expansion-panel";
 import "../../../../components/ha-form/ha-form";
 import type { HaFormSchema } from "../../../../components/ha-form/types";
-import type { HomeAssistant } from "../../../../types";
 import type { VisibilityCondition } from "../../common/validate-condition";
 import type { EntityHeadingBadgeConfig } from "../../heading-badges/types";
 import type { LovelaceGenericElementEditor } from "../../types";
@@ -153,11 +153,11 @@ export class HuiHeadingEntityEditor
   extends LitElement
   implements LovelaceGenericElementEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property({ type: Boolean }) public preview = false;
 
   @state() private _config?: EntityHeadingBadgeConfig;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   private _contextProvider = new ContextProvider(this, {
     context: conditionsEntityContext,
@@ -199,11 +199,11 @@ export class HuiHeadingEntityEditor
   );
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
-    const translations = this._translations(this.hass.localize);
+    const translations = this._translations(this._localize);
 
     const data: FormData = {
       ...this._config,
@@ -213,7 +213,6 @@ export class HuiHeadingEntityEditor
     const conditions = this._config.visibility ?? [];
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
         .schema=${SCHEMA}
         .computeLabel=${translations.computeLabel}
@@ -224,13 +223,13 @@ export class HuiHeadingEntityEditor
       <ha-expansion-panel outlined>
         <ha-svg-icon slot="leading-icon" .path=${mdiEye}></ha-svg-icon>
         <h3 slot="header">
-          ${this.hass!.localize(
+          ${this._localize(
             "ui.panel.lovelace.editor.card.heading.entity_config.visibility"
           )}
         </h3>
         <div class="content">
           <p class="intro">
-            ${this.hass.localize(
+            ${this._localize(
               "ui.panel.lovelace.editor.card.heading.entity_config.visibility_explanation"
             )}
           </p>
@@ -246,7 +245,7 @@ export class HuiHeadingEntityEditor
 
   private _valueChanged(ev: CustomEvent): void {
     ev.stopPropagation();
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return;
     }
 
@@ -263,7 +262,7 @@ export class HuiHeadingEntityEditor
 
   private _conditionChanged(ev: CustomEvent): void {
     ev.stopPropagation();
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return;
     }
 

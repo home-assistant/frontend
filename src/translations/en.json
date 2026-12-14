@@ -851,7 +851,8 @@
           "spoke": "Spoke",
           "responded": "Responded",
           "ran": "Ran",
-          "command_sent": "Command sent"
+          "command_sent": "Command sent",
+          "command_received": "Command received"
         }
       },
       "entity_details": {
@@ -898,6 +899,38 @@
         "entity-state-picker": {
           "state": "State",
           "add_custom_state": "Add custom state"
+        },
+        "entity-content-picker": {
+          "groups": {
+            "name": "Names",
+            "state": "State",
+            "attribute": "Attributes",
+            "other": "Other"
+          },
+          "parts": {
+            "name": {
+              "entity": "Entity name",
+              "device": "Device name",
+              "parent_device": "Parent device name",
+              "area": "Area name",
+              "floor": "Floor name"
+            },
+            "state": {
+              "state": "State",
+              "last_changed": "Last changed",
+              "last_updated": "Last updated",
+              "remaining_time": "Remaining time",
+              "install_status": "Install status"
+            },
+            "entity_id": "Entity ID"
+          },
+          "text": "Text",
+          "text_secondary": "Type your own",
+          "text_placeholder": "Your text",
+          "add_text": "Add text",
+          "search": "Search",
+          "nothing_left": "Nothing left to add",
+          "restore": "Restore default"
         },
         "entity-state-content-picker": {
           "add": "Add",
@@ -994,6 +1027,8 @@
         "no_device_class": "No device class",
         "no_voice_assistant": "No voice assistant",
         "no_blueprint": "No blueprint",
+        "match_pattern": "Match {pattern}",
+        "pattern_helper": "Pick from the list, or match any text. * matches anything.",
         "exit_selection_mode": "Exit selection mode",
         "enter_selection_mode": "Enter selection mode",
         "sort_by": "Sort by {sortColumn}",
@@ -1477,7 +1512,7 @@
         "not_shown": "{count} {count, plural,\n  one {item}\n  other {items}\n} incompatible with the currently selected player {count, plural,\n  one {is}\n  other {are}\n} hidden",
         "choose_player": "Choose player",
         "media-player-browser": "Media",
-        "web-browser": "Web browser",
+        "this_device": "This device",
         "media_player": "Media player",
         "audio_not_supported": "Your browser does not support the audio element.",
         "video_not_supported": "Your browser does not support the video element.",
@@ -1667,7 +1702,8 @@
           "summary": "Summary",
           "description": "Description",
           "location": "Location",
-          "tentative": "Tentative"
+          "tentative": "Tentative",
+          "untitled": "Untitled event"
         },
         "views": {
           "dayGridMonth": "[%key:ui::panel::lovelace::editor::card::calendar::views::dayGridMonth%]",
@@ -3001,6 +3037,7 @@
         "configuration_error": "Configuration error",
         "configuration_warning": "Configuration warning",
         "configuration_error_reason": "The configuration is not valid. Check the logs for more information.",
+        "entity_required": "Specify an entity",
         "no_type_provided": "No type provided.",
         "editor_not_supported": "Visual editor is not supported for this configuration",
         "key_missing": "Required key ''{key}'' is missing.",
@@ -3156,6 +3193,13 @@
           },
           "load_failed": "Failed to load security and safety page configuration",
           "save_failed": "Failed to save security and safety page configuration"
+        }
+      },
+      "climate": {
+        "editor": {
+          "title": "Edit visible entities",
+          "load_failed": "Failed to load climate page configuration",
+          "save_failed": "Failed to save climate page configuration"
         }
       },
       "maintenance": {
@@ -3371,7 +3415,6 @@
           "leave_beta": "Leave beta channel",
           "skipped": "Skipped",
           "update_in_progress": "Update in progress",
-          "no_area": "No area",
           "backup_in_progress": {
             "title": {
               "create_backup": "[%key:ui::panel::config::backup::overview::progress::heading::create_backup%]",
@@ -4609,25 +4652,16 @@
               "search": "Search entities, states and attributes",
               "no_matches": "No entities match",
               "attribute": "Attribute",
-              "attribute_filter_hint": "An attribute name, or name:value. * matches anything.",
-              "view": "View",
-              "show_both": "Translated and raw",
-              "show_translated": "Translated",
-              "show_raw": "Raw",
+              "attribute_filter_hint": "An attribute name or value, or name:value. * matches anything.",
+              "raw_state": "Raw state",
+              "copy_entity_id": "Copy entity ID",
               "visual": "Visual",
               "yaml": "YAML",
               "history": "History",
               "more_info": "[%key:ui::common::more_info%]",
               "last_updated": "[%key:ui::dialogs::more_info_control::last_updated%]",
               "last_changed": "[%key:ui::dialogs::more_info_control::last_changed%]",
-              "attributes": "Attributes",
-              "current_entities": "Current entity states",
-              "filter_entities": "Filter entities",
-              "filter_states": "Filter states",
-              "filter_attributes": "Filter attributes",
-              "no_entities": "No entities",
-              "alert_entity_field": "Entity is a mandatory field",
-              "copy_id": "Copy ID to clipboard"
+              "attributes": "Attributes"
             },
             "templates": {
               "title": "Template",
@@ -9320,7 +9354,7 @@
             "options_title": "Options",
             "options_description": "Manage network routes and remove devices",
             "network_info_title": "Network information",
-            "network_info_description": "View driver, server, and home ID details",
+            "network_info_description": "View driver, server, home ID, and RF region details",
             "visualization_description": "Visualize the network topology and device connections",
             "statistics_description": "View adapter and network communication statistics",
             "logs_description": "View and download Z-Wave logs",
@@ -9331,6 +9365,7 @@
             "driver_version": "Driver version",
             "server_version": "Server version",
             "home_id": "Home ID",
+            "rf_region": "RF region",
             "server_url": "Server URL",
             "devices": "{count} {count, plural,\n  one {device}\n  other {devices}\n}",
             "device_count": "{count} {count, plural,\n  one {device}\n  other {devices}\n}",
@@ -9414,6 +9449,7 @@
             "node_ready": "Ready",
             "device_config": "Configure",
             "reinterview_device": "Re-interview",
+            "refresh_values": "Refresh values",
             "rebuild_routes": "Rebuild routes",
             "update_firmware": "Update",
             "highest_security": "Highest security",
@@ -9423,6 +9459,22 @@
             "zwave_plus_version": "Version {version}",
             "node_statistics": "Statistics",
             "custom_device_config": "This device is using a custom device config file not provided by Z-Wave JS. If you want to use the default device config provided by Z-Wave JS, you must remove the custom device config file from the folder that Z-Wave JS is reading from."
+          },
+          "rf_regions": {
+            "europe": "Europe",
+            "usa": "USA",
+            "australia_new_zealand": "Australia/New Zealand",
+            "hong_kong": "Hong Kong",
+            "india": "India",
+            "israel": "Israel",
+            "russia": "Russia",
+            "china": "China",
+            "usa_long_range": "USA (Long Range)",
+            "europe_long_range": "Europe (Long Range)",
+            "japan": "Japan",
+            "korea": "Korea",
+            "unknown": "Unknown",
+            "default_eu": "Default (Europe)"
           },
           "hard_reset_controller": {
             "NotStarted": {
@@ -9751,6 +9803,18 @@
             "in_progress": "{device} routes rebuild is in progress.",
             "routes_rebuild_in_progress": "A Z-Wave routes rebuild is already in progress. Please wait for it to finish before rebuilding routes for an individual device."
           },
+          "refresh_node_values": {
+            "title": "Refresh device values",
+            "introduction": "Ask {device} to report its current values. Use this if values in Home Assistant are out of date. This is quicker than a re-interview, which also rediscovers what the device supports.",
+            "values_to_refresh": "Values to refresh",
+            "all_values": "All values",
+            "battery_device_warning": "Battery-powered devices only respond when they are awake. Refer to your device's manual for instructions on how to wake the device.",
+            "start_refresh": "Refresh values",
+            "capabilities_failed": "The command classes of this device could not be loaded, so you can only refresh all values: {error}",
+            "sending": "Asking {device} to refresh its values.",
+            "refresh_failed": "The values of {device} could not be refreshed.",
+            "refresh_requested": "{device} has been asked to report its current values. They will update in Home Assistant as the device reports them."
+          },
           "update_firmware": {
             "title": "Update device firmware",
             "warning": "WARNING: Firmware updates can brick your device if you do not correctly follow the manufacturer's guidance. The Home Assistant and Z-Wave JS teams do not take any responsibility for any damages to your device as a result of the firmware update and will not be able to help you if you brick your device. Would you still like to continue?",
@@ -9941,7 +10005,7 @@
             "set_wifi_credentials_description": "Set the Wi-Fi credentials for Matter devices",
             "set_wifi_credentials_action": "Set",
             "set_thread_credentials": "Set Thread credentials",
-            "set_thread_credentials_description": "Set the Thread operation dataset for Matter devices",
+            "set_thread_credentials_description": "Set the Active Operational Dataset for Matter devices",
             "set_thread_credentials_action": "Set",
             "prompts": {
               "network_name": {
@@ -9965,8 +10029,8 @@
                 "confirm": "Accept device"
               },
               "set_thread": {
-                "title": "Set Thread operation",
-                "input_label": "Dataset",
+                "title": "Set Thread credentials",
+                "input_label": "Active Operational Dataset (TLV)",
                 "confirm": "Set Thread"
               }
             }
@@ -10900,10 +10964,12 @@
               "total_produced": "Total produced {num} kWh"
             },
             "energy_gas_graph": {
-              "total_consumed": "Total {num} {unit}"
+              "total_consumed": "Total {num} {unit}",
+              "total_cost": "Total cost {cost}"
             },
             "energy_water_graph": {
-              "total_consumed": "[%key:ui::panel::lovelace::cards::energy::energy_gas_graph::total_consumed%]"
+              "total_consumed": "[%key:ui::panel::lovelace::cards::energy::energy_gas_graph::total_consumed%]",
+              "total_cost": "[%key:ui::panel::lovelace::cards::energy::energy_gas_graph::total_cost%]"
             },
             "solar_consumed_gauge": {
               "card_indicates_solar_energy_used": "This card indicates how much of the solar energy you produced was used by your home instead of being exported to the grid.",
@@ -10981,7 +11047,8 @@
             "water_total_title": "[%key:ui::panel::config::energy::water::dialog::water_flow_rate%]",
             "gas_total_title": "[%key:ui::panel::config::energy::gas::dialog::gas_flow_rate%]",
             "energy_heat_graph": {
-              "total_consumed": "[%key:ui::panel::lovelace::cards::energy::energy_gas_graph::total_consumed%]"
+              "total_consumed": "[%key:ui::panel::lovelace::cards::energy::energy_gas_graph::total_consumed%]",
+              "total_cost": "[%key:ui::panel::lovelace::cards::energy::energy_gas_graph::total_cost%]"
             }
           },
           "distribution": {
@@ -13549,6 +13616,8 @@
               "show_entity_picture": "Show entity picture",
               "hide_state": "Hide state",
               "state_content": "State content",
+              "primary": "Primary information",
+              "secondary": "Secondary information",
               "features_position": "Features position",
               "features_position_options": {
                 "bottom": "Bottom",
@@ -13575,12 +13644,11 @@
               },
               "data": {
                 "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
-                "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
                 "icon": "[%key:ui::panel::lovelace::editor::card::generic::icon%]",
                 "color": "[%key:ui::panel::lovelace::editor::card::tile::color%]",
                 "show_entity_picture": "[%key:ui::panel::lovelace::editor::card::tile::show_entity_picture%]",
-                "hide_state": "[%key:ui::panel::lovelace::editor::card::tile::hide_state%]",
-                "state_content": "[%key:ui::panel::lovelace::editor::card::tile::state_content%]",
+                "primary": "[%key:ui::panel::lovelace::editor::card::tile::primary%]",
+                "secondary": "[%key:ui::panel::lovelace::editor::card::tile::secondary%]",
                 "time_format": "[%key:ui::panel::lovelace::editor::card::generic::time_format%]",
                 "content_layout": "[%key:ui::panel::lovelace::editor::card::tile::content_layout%]",
                 "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
@@ -13594,8 +13662,7 @@
               },
               "data_description": {
                 "color": "[%key:ui::panel::lovelace::editor::card::tile::color_helper%]",
-                "show_entity_picture": "Replaces the icon when the entity has a picture",
-                "hide_state": "Shows only the name, without the state under it"
+                "show_entity_picture": "Replaces the icon when the entity has a picture"
               },
               "selector": {
                 "content_layout": {
@@ -15064,8 +15131,12 @@
             "system": "Use system locale",
             "DMY": "Day-Month-Year",
             "MDY": "Month-Day-Year",
-            "YMD": "Year-Month-Day"
-          }
+            "YMD": "Year-Month-Day",
+            "custom": "Custom"
+          },
+          "custom_label": "Custom date format",
+          "custom_preview": "Preview: {date}",
+          "custom_invalid": "Use YYYY or YY, MM or M, and DD or D once each. Separate them with -, /, ., or a space."
         },
         "first_weekday": {
           "header": "First day of the week",

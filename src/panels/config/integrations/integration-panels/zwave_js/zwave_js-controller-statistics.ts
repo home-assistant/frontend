@@ -49,7 +49,6 @@ class ZWaveJSControllerStatistics extends SubscribeMixin(LitElement) {
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .header=${this.hass.localize(
           "ui.panel.config.zwave_js.navigation.statistics"

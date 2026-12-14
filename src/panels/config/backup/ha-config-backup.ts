@@ -109,7 +109,7 @@ class HaConfigBackup extends SubscribeMixin(HassRouterPage) {
   }
 
   private async _fetchBackupConfig() {
-    const { config } = await fetchBackupConfig(this.hass);
+    const { config } = await fetchBackupConfig(this.hass.callWS);
     this._config = config;
   }
 

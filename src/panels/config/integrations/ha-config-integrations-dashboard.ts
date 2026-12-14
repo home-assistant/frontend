@@ -496,7 +496,6 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
   protected render() {
     if (!this.configEntries || !this.configEntriesInProgress) {
       return html`<hass-loading-screen
-        .hass=${this.hass}
         .narrow=${this.narrow}
       ></hass-loading-screen>`;
     }
@@ -578,7 +577,6 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
 
     return html`
       <hass-tabs-subpage
-        .hass=${this.hass}
         back-path="/config"
         .route=${this.route}
         .tabs=${configSections.devices}
@@ -907,7 +905,10 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
   }
 
   private async _fetchManifests(integrations?: string[]) {
-    const fetched = await fetchIntegrationManifests(this.hass, integrations);
+    const fetched = await fetchIntegrationManifests(
+      this.hass.callWS,
+      integrations
+    );
     // Make a copy so we can keep track of previously loaded manifests
     // for discovered flows (which are not part of these results)
     const manifests = { ...this._manifests };

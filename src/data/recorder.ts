@@ -1,7 +1,7 @@
 import type { Connection } from "home-assistant-js-websocket";
 import { DEFAULT_ENTITY_NAME } from "../common/entity/entity_name_config";
 import type { HaDurationData } from "../components/ha-duration-input";
-import type { HomeAssistant, HomeAssistantApi } from "../types";
+import type { HomeAssistant } from "../types";
 import { firstWeekday } from "../common/datetime/first_weekday";
 
 export interface RecorderInfo {
@@ -201,10 +201,10 @@ export interface RecorderDatabaseUsage {
 
 // Without refresh this returns the last report of the past hour, or null.
 export const fetchRecorderDatabaseUsage = (
-  api: Pick<HomeAssistantApi, "callWS">,
+  callWS: HomeAssistant["callWS"],
   refresh = false
 ) =>
-  api.callWS<RecorderDatabaseUsage | null>({
+  callWS<RecorderDatabaseUsage | null>({
     type: "recorder/database_usage",
     refresh,
   });
@@ -442,5 +442,5 @@ export const getDisplayUnit = (
 export const isExternalStatistic = (statisticsId: string): boolean =>
   statisticsId.includes(":");
 
-export const updateStatisticsIssues = (hass: Pick<HomeAssistant, "callWS">) =>
-  hass.callWS<undefined>({ type: "recorder/update_statistics_issues" });
+export const updateStatisticsIssues = (callWS: HomeAssistant["callWS"]) =>
+  callWS<undefined>({ type: "recorder/update_statistics_issues" });

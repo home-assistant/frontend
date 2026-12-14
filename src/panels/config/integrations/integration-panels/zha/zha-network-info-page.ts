@@ -42,7 +42,6 @@ class ZHANetworkInfoPage extends LitElement {
   protected render(): TemplateResult {
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .header=${this.hass.localize(
           "ui.panel.config.zha.configuration_page.network_info_title"

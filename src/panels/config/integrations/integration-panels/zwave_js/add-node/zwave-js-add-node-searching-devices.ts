@@ -2,10 +2,11 @@ import "@home-assistant/webawesome/dist/components/animation/animation";
 import { mdiRestart } from "@mdi/js";
 
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../../../common/translations/localize";
 import { InclusionStrategy } from "../../../../../../data/zwave_js";
-import type { HomeAssistant } from "../../../../../../types";
 
 import "../../../../../../components/ha-alert";
 import "../../../../../../components/ha-button";
@@ -14,7 +15,7 @@ import { WakeLockMixin } from "../../../../../../mixins/wakelock-mixin";
 
 @customElement("zwave-js-add-node-searching-devices")
 export class ZWaveJsAddNodeSearchingDevices extends WakeLockMixin(LitElement) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ type: Boolean, attribute: "smart-start" })
   public smartStart = false;
@@ -55,23 +56,23 @@ export class ZWaveJsAddNodeSearchingDevices extends WakeLockMixin(LitElement) {
         ${
           this.smartStart
             ? html`<ha-alert
-                  .title=${this.hass.localize(
+                  .title=${this._localize(
                     "ui.panel.config.zwave_js.add_node.specific_device.turn_on_device"
                   )}
                 >
                   <ha-svg-icon slot="icon" .path=${mdiRestart}></ha-svg-icon>
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.zwave_js.add_node.specific_device.turn_on_device_description"
                   )}
                 </ha-alert>
                 <p class="note">
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.zwave_js.add_node.specific_device.close_description"
                   )}
                 </p>`
             : html`
                 <p>
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.zwave_js.add_node.follow_device_instructions"
                   )}
                 </p>
@@ -80,16 +81,16 @@ export class ZWaveJsAddNodeSearchingDevices extends WakeLockMixin(LitElement) {
         ${
           this.showSecurityOptions && !inclusionStrategyTranslationKey
             ? html`<ha-button @click=${this._handleSecurityOptions}>
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.zwave_js.add_node.security_options"
                 )}
               </ha-button>`
             : inclusionStrategyTranslationKey
               ? html`<span class="note">
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.zwave_js.add_node.select_strategy.inclusion_strategy",
                     {
-                      strategy: this.hass.localize(
+                      strategy: this._localize(
                         `ui.panel.config.zwave_js.add_node.select_strategy.${inclusionStrategyTranslationKey}_label`
                       ),
                     }
@@ -100,7 +101,7 @@ export class ZWaveJsAddNodeSearchingDevices extends WakeLockMixin(LitElement) {
         ${
           this.showAddAnotherDevice
             ? html`<ha-button @click=${this._handleAddAnotherDevice}>
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.zwave_js.add_node.specific_device.add_another_z_wave_device"
                 )}
               </ha-button>`

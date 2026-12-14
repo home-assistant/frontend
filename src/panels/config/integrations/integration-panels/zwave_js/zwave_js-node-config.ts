@@ -133,7 +133,6 @@ class ZWaveJSNodeConfig extends LitElement {
   protected render(): TemplateResult {
     if (this._error) {
       return html`<hass-error-screen
-        .hass=${this.hass}
         .error=${this.hass.localize(
           `ui.panel.config.zwave_js.node_config.error_${this._error}`
         )}
@@ -152,7 +151,6 @@ class ZWaveJSNodeConfig extends LitElement {
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .header=${this.hass.localize(
           "ui.panel.config.zwave_js.node_config.header"
@@ -749,7 +747,7 @@ class ZWaveJSNodeConfig extends LitElement {
     const [nodeMetadata, config, capabilities] = await Promise.all([
       fetchZwaveNodeMetadata(this.hass, device.id),
       fetchZwaveNodeConfigParameters(this.hass, device.id),
-      fetchZwaveNodeCapabilities(this.hass, device.id),
+      fetchZwaveNodeCapabilities(this.hass.connection, device.id),
     ]);
     if (device.id !== this.deviceId) {
       // The user navigated to another node while the data was loading

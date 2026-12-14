@@ -98,7 +98,12 @@ const generateNavigationConfigSectionCommands = (
 ): BaseNavigationCommand[] => {
   const items: NavigationInfo[] = [];
   const allPages = Object.values(configSections).flat();
-  const visiblePages = filterNavigationPages(hass, allPages, filterOptions);
+  const visiblePages = filterNavigationPages(
+    hass,
+    hass.entities,
+    allPages,
+    filterOptions
+  );
 
   for (const page of visiblePages) {
     const info = getNavigationInfoFromConfig(hass.localize, page);

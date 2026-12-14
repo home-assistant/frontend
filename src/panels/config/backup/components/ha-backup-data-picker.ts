@@ -312,7 +312,6 @@ export class HaBackupDataPicker extends LitElement {
                   </ha-backup-formfield-label>
                 </ha-checkbox>
                 <ha-backup-addons-picker
-                  .hass=${this.hass}
                   .value=${selectedItems.addons}
                   @value-changed=${this._addonsChanged}
                   .addons=${addonsItems}

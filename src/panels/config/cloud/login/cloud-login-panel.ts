@@ -32,7 +32,6 @@ export class CloudLoginPanel extends LitElement {
   protected render(): TemplateResult {
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config/cloud/start"
         .header=${this.hass.localize("ui.panel.config.cloud.login.sign_in")}

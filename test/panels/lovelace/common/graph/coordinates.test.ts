@@ -48,8 +48,14 @@ describe("scaleCoordinates", () => {
   });
 });
 
-const states = (readings: [number, number | string][]): EntityHistoryState[] =>
-  readings.map(([x, value]) => ({ lu: x / 1000, s: String(value), a: {} }));
+const states = (
+  readings: [number, number | string | null][]
+): EntityHistoryState[] =>
+  readings.map(([x, value]) => ({
+    lu: x / 1000,
+    s: (value === null ? null : String(value)) as string,
+    a: {},
+  }));
 
 const every = (from: number, to: number, value: (x: number) => number) =>
   Array.from(
@@ -64,7 +70,7 @@ const every = (from: number, to: number, value: (x: number) => number) =>
 // pads by 10%, so a reading at x is drawn at x / 10 and a value v at 110 - v
 const LIMITS = { minX: 0, maxX: 1000, minY: 0, maxY: 100 };
 const draw = (
-  readings: [number, number | string][],
+  readings: [number, number | string | null][],
   maxDetails = 50,
   useMean = false
 ) =>
@@ -254,6 +260,54 @@ describe("coordinatesMinimalResponseCompressedState", () => {
     );
 
     expect(draw(readings)).toEqual(
+      plainCoordinates(numbers, 100, 120, 50, LIMITS).points
+    );
+  });
+
+  // Number(null), Number("") and Number(" ") evaluate to 0 in JS, and
+  // Infinity passes Number.isNaN. Treat them as non-numeric instead of
+  // plotting a spike to 0 or holding the prior state across them.
+  it("ignores null, empty, whitespace and non-finite states", () => {
+    const valid: [number, number][] = [
+      [0, 128],
+      [400, 128],
+      [600, 129],
+      [1000, 125],
+    ];
+    const withInvalid: [number, number | string | null][] = [
+      [0, 128],
+      [200, null],
+      [300, ""],
+      [350, " "],
+      [400, 128],
+      [500, "Infinity"],
+      [600, 129],
+      [1000, 125],
+    ];
+    const limits = { minX: 0, maxX: 1000 };
+
+    expect(
+      coordinatesMinimalResponseCompressedState(
+        states(withInvalid),
+        100,
+        120,
+        50,
+        limits
+      ).points
+    ).toEqual(plainCoordinates(valid, 100, 120, 50, limits).points);
+
+    const acrossNull: [number, number | string | null][] = [
+      ...every(0, 300, () => 50),
+      [300, 20],
+      [310, null],
+      [800, 50],
+      ...every(810, 1000, () => 50),
+    ];
+    const numbers = acrossNull.filter(
+      (reading): reading is [number, number] => typeof reading[1] === "number"
+    );
+
+    expect(draw(acrossNull)).toEqual(
       plainCoordinates(numbers, 100, 120, 50, LIMITS).points
     );
   });
