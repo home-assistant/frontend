@@ -101,10 +101,16 @@ export const getLogbookDataForContext = async (
   startDate: string,
   contextId?: string
 ): Promise<LogbookEntry[]> =>
-  getLogbookDataFromServer(hass, startDate, undefined, undefined, contextId);
+  getLogbookDataFromServer(
+    hass.callWS,
+    startDate,
+    undefined,
+    undefined,
+    contextId
+  );
 
 export const getLogbookDataFromServer = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   startDate: string,
   endDate?: string,
   entityIds?: string[],
@@ -136,7 +142,7 @@ export const getLogbookDataFromServer = (
   if (contextId) {
     params.context_id = contextId;
   }
-  return hass.callWS<LogbookEntry[]>(params);
+  return callWS<LogbookEntry[]>(params);
 };
 
 export const getLogbookActionCalls = (
