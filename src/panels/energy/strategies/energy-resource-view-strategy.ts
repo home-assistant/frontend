@@ -7,10 +7,7 @@ import {
   getEnergyDataCollection,
   hasCombinableEnergySources,
 } from "../../../data/energy";
-import {
-  ENERGY_RESOURCE_MAP,
-  getResourceDevices,
-} from "../../../data/energy-resources";
+import { getResourceDevices } from "../../../data/energy-resources";
 import type { LovelaceSectionConfig } from "../../../data/lovelace/config/section";
 import type { LovelaceViewConfig } from "../../../data/lovelace/config/view";
 import type { HomeAssistant } from "../../../types";
@@ -72,9 +69,7 @@ export class EnergyResourceViewStrategy extends ReactiveElement {
       return view;
     }
 
-    const definition = ENERGY_RESOURCE_MAP[resource];
-
-    if (hasCombinableEnergySources(prefs, definition.sourceTypes)) {
+    if (hasCombinableEnergySources(prefs, [resource])) {
       view.footer!.card!.show_combine_sources = true;
       energyCollection.setDefaultCombineSources(false);
     }
@@ -112,7 +107,7 @@ export class EnergyResourceViewStrategy extends ReactiveElement {
         ),
         type: "energy-sources-table",
         collection_key: collectionKey,
-        types: definition.sourceTypes,
+        types: [resource],
         grid_options: {
           columns: 12,
         },

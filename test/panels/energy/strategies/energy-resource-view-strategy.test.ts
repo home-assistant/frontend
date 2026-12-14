@@ -30,7 +30,8 @@ const prefsFor = (
   sources: number
 ): EnergyPreferences => ({
   sources: Array.from({ length: sources }, (_, i) => ({
-    type: resource,
+    resource,
+    type: "meter",
     stat_energy_from: `sensor.${resource}_${i}`,
   })) as EnergyPreferences["sources"],
   devices: [{ resource, stat_consumption: `sensor.${resource}_device` }],

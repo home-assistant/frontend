@@ -419,8 +419,16 @@ describe("generateEnergyResourceGraphData", () => {
   describe("resources", () => {
     const waterPrefs: EnergyPreferences = {
       sources: [
-        { type: "water", stat_energy_from: "sensor.water_0" },
-        { type: "water", stat_energy_from: "sensor.water_1" },
+        {
+          resource: "water",
+          type: "meter",
+          stat_energy_from: "sensor.water_0",
+        },
+        {
+          resource: "water",
+          type: "meter",
+          stat_energy_from: "sensor.water_1",
+        },
       ],
       devices: [],
       fixed_costs: [],
@@ -528,13 +536,19 @@ describe("generateEnergyResourceGraphData", () => {
       const prefs: EnergyPreferences = {
         sources: [
           {
-            type: "water",
+            resource: "water",
+            type: "meter",
             stat_energy_from: "sensor.water_0",
             stat_cost: "sensor.water_0_cost",
           },
-          { type: "water", stat_energy_from: "sensor.water_1" },
           {
-            type: "gas",
+            resource: "water",
+            type: "meter",
+            stat_energy_from: "sensor.water_1",
+          },
+          {
+            resource: "gas",
+            type: "meter",
             stat_energy_from: "sensor.gas_0",
             stat_cost: "sensor.gas_0_cost",
             entity_energy_price: null,
