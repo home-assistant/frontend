@@ -109,6 +109,11 @@ class DialogSystemInformation extends LitElement {
     this._open = false;
   }
 
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._unsubscribe();
+  }
+
   private _dialogClosed(): void {
     this._open = false;
     fireEvent(this, "dialog-closed", { dialog: this.localName });
