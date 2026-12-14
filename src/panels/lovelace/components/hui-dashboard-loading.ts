@@ -103,7 +103,11 @@ export class HuiDashboardLoading extends LitElement {
   protected updated(changedProperties: PropertyValues<this>) {
     super.updated(changedProperties);
 
-    if (this._drawnAt === undefined && this._layout) {
+    // The spinner in its place, as at a width with no layout, starts the wait
+    // again for the next layout drawn
+    if (!this._layout) {
+      this._drawnAt = undefined;
+    } else if (this._drawnAt === undefined) {
       this._drawnAt = performance.now();
     }
   }
