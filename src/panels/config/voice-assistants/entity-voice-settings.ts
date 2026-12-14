@@ -58,12 +58,22 @@ import { documentationUrl } from "../../../util/documentation-url";
 import type { EntityRegistrySettings } from "../entities/entity-registry-settings";
 import { appleHomeErrorMessage } from "../smart-home-platforms/apple-home/apple-home-helpers";
 
-const appleHomeStatus = (info: HomeKitEntityInfo | null) => {
+const appleHomeStatus = (
+  info: HomeKitEntityInfo | null,
+  overview: HomeKitOverview | undefined
+) => {
   if (info === null) {
     return "not_shared";
   }
   if (info.kind === "bridge" && info.show_as) {
     return "bridge_show_as";
+  }
+  if (info.kind === "accessory") {
+    return overview?.accessories.some(
+      (accessory) => accessory.entry_id === info.entry_id && accessory.paired
+    )
+      ? "accessory_paired"
+      : "accessory";
   }
   return info.kind;
 };
@@ -94,12 +104,14 @@ export class EntityVoiceSettings extends SubscribeMixin(LitElement) {
   @state() private _homekitError?: string;
 
   // For what is paired, which turning sharing off removes
-  private _homekitOverview?: HomeKitOverview;
+  @state() private _homekitOverview?: HomeKitOverview;
 
   protected hassSubscribe() {
     if (!isComponentLoaded(this.hass.config, "homekit")) {
       return [];
     }
+    // Names of what an entity is shown as
+    this.hass.loadBackendTranslation("selector", "homekit");
     return [
       subscribeHomeKit(this.hass.connection, (data) => {
         this._homekitOverview = data.overview;
@@ -363,6 +375,10 @@ export class EntityVoiceSettings extends SubscribeMixin(LitElement) {
             this.hass.localize(
               "ui.dialogs.voice-settings.aliases_description_assist"
             ),
+          this._homekit &&
+            this.hass.localize(
+              "ui.dialogs.voice-settings.aliases_description_apple_home"
+            ),
         ]
           .filter(Boolean)
           .join(" ")}
@@ -426,7 +442,21 @@ export class EntityVoiceSettings extends SubscribeMixin(LitElement) {
         <span slot="headline">${sharingPlatforms.homekit.name}</span>
         <a slot="supporting-text" href=${link}>
           ${this.hass.localize(
-            `ui.dialogs.voice-settings.apple_home.${appleHomeStatus(info)}`
+            `ui.dialogs.voice-settings.apple_home.${appleHomeStatus(
+              info,
+              this._homekitOverview
+            )}`,
+            {
+              bridge:
+                this._homekitOverview?.bridges.find(
+                  (bridge) => bridge.entry_id === info?.entry_id
+                )?.title ?? "",
+              type: info?.show_as
+                ? this.hass.localize(
+                    `component.homekit.selector.type.options.${info.show_as}` as any
+                  ) || info.show_as
+                : "",
+            }
           )}
         </a>
         <ha-switch
