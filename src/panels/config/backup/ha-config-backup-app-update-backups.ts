@@ -64,7 +64,6 @@ class HaConfigBackupAppUpdateBackups extends LitElement {
                   : nothing
               }
               <ha-backup-config-addon
-                .hass=${this.hass}
                 .supervisorUpdateConfig=${this._supervisorUpdateConfig}
                 @update-config-changed=${this._supervisorUpdateConfigChanged}
               ></ha-backup-config-addon>

@@ -268,7 +268,6 @@ class HaConfigBackupOverview extends LitElement {
             backupInProgress
               ? html`
                   <ha-backup-overview-progress
-                    .hass=${this.hass}
                     .manager=${this.manager}
                     .agents=${this.agents}
                     .uploadProgress=${this.uploadProgress}
@@ -278,7 +277,6 @@ class HaConfigBackupOverview extends LitElement {
               : this._needsOnboarding
                 ? html`
                     <ha-backup-overview-onboarding
-                      .hass=${this.hass}
                       @button-click=${this._handleOnboardingButtonClick}
                     >
                     </ha-backup-overview-onboarding>
@@ -286,7 +284,6 @@ class HaConfigBackupOverview extends LitElement {
                 : this.config
                   ? html`
                       <ha-backup-overview-summary
-                        .hass=${this.hass}
                         .backups=${this.backups}
                         .config=${this.config}
                         .fetching=${this.fetching}
@@ -297,7 +294,6 @@ class HaConfigBackupOverview extends LitElement {
           }
 
           <ha-backup-overview-backups
-            .hass=${this.hass}
             .backups=${this.backups}
           ></ha-backup-overview-backups>
 
@@ -325,7 +321,6 @@ class HaConfigBackupOverview extends LitElement {
                   </ha-card>
 
                   <ha-backup-overview-settings
-                    .hass=${this.hass}
                     .config=${this._config}
                     .agents=${this.agents}
                   ></ha-backup-overview-settings>
@@ -333,9 +328,7 @@ class HaConfigBackupOverview extends LitElement {
                   ${
                     this.hass.config.components.includes("hassio")
                       ? html`
-                          <ha-backup-overview-app-update-backup
-                            .hass=${this.hass}
-                          ></ha-backup-overview-app-update-backup>
+                          <ha-backup-overview-app-update-backup></ha-backup-overview-app-update-backup>
                         `
                       : nothing
                   }

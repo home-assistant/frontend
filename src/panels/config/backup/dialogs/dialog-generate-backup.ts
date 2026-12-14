@@ -376,7 +376,6 @@ class DialogGenerateBackup
                 expanded
               >
                 <ha-backup-agents-picker
-                  .hass=${this.hass}
                   .value=${this._formData.agent_ids}
                   @value-changed=${this._agentsChanged}
                   .agents=${this._agents}

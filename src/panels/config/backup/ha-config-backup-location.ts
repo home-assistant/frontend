@@ -138,7 +138,6 @@ class HaConfigBackupDetails extends LitElement {
                                   `ui.panel.config.backup.location.retention_for_${isLocalAgent(this.agentId) ? "this_system" : "location"}`,
                                   { location: agentName }
                                 )}
-                                .hass=${this.hass}
                                 .retention=${
                                   !this.config
                                     ? undefined

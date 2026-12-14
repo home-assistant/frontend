@@ -418,7 +418,6 @@ class HaBackupConfigData extends LitElement {
                 expanded
               >
                 <ha-backup-addons-picker
-                  .hass=${this.hass}
                   .value=${data.addons}
                   @value-changed=${this._addonsChanged}
                   .addons=${this._addons}

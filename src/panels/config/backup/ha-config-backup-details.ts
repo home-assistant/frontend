@@ -158,7 +158,6 @@ class HaConfigBackupDetails extends LitElement {
                 : html`
                     <ha-backup-details-summary
                       .backup=${this._backup}
-                      .hass=${this.hass}
                       .isHassio=${isHassio}
                     ></ha-backup-details-summary>
                     <ha-backup-details-restore
