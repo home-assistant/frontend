@@ -1541,16 +1541,14 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
       window.innerHeight * 2
     );
 
-    if (!blocks.length) {
-      return;
-    }
-
     const keys = [`${urlPath}/${this.route?.path.split("/")[1] ?? ""}`];
 
     if (this._curView === this.config.views.findIndex(this._isVisible)) {
       keys.push(`${urlPath}/`);
     }
 
+    // A view with nothing showing is remembered too, so it loads with the
+    // spinner rather than cards it no longer shows
     rememberViewLayout(keys, rect.width, blocks);
   }
 
