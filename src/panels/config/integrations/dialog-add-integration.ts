@@ -77,6 +77,7 @@ import {
   filterIntegrationsByDomains,
   findIntegration,
   getIntegrationDescriptions,
+  mergeCustomIntegrations,
 } from "../../../data/integrations";
 import { showConfigFlowDialog } from "../../../dialogs/config-flow/show-dialog-config-flow";
 import { DialogHistoryMixin } from "../../../dialogs/dialog-history-mixin";
@@ -1825,10 +1826,10 @@ class AddIntegrationDialog extends DialogHistoryMixin<
       }
       descriptions.custom.integration[integration].is_built_in = false;
     }
-    this._integrations = {
-      ...descriptions.core.integration,
-      ...descriptions.custom.integration,
-    };
+    this._integrations = mergeCustomIntegrations(
+      descriptions.core.integration,
+      descriptions.custom.integration
+    );
     for (const integration in descriptions.custom.helper) {
       if (
         !Object.prototype.hasOwnProperty.call(

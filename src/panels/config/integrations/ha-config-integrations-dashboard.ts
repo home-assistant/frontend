@@ -52,6 +52,7 @@ import {
 import {
   findIntegration,
   getIntegrationDescriptions,
+  mergeCustomIntegrations,
 } from "../../../data/integrations";
 import { scanUSBDevices } from "../../../data/usb";
 import { showConfigFlowDialog } from "../../../dialogs/config-flow/show-dialog-config-flow";
@@ -1099,10 +1100,10 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
     }
 
     const descriptions = await getIntegrationDescriptions(this.hass.callWS);
-    const integrations = {
-      ...descriptions.core.integration,
-      ...descriptions.custom.integration,
-    };
+    const integrations = mergeCustomIntegrations(
+      descriptions.core.integration,
+      descriptions.custom.integration
+    );
 
     const integration = findIntegration(integrations, domain);
 

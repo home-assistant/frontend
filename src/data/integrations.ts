@@ -52,6 +52,40 @@ export const getIntegrationDescriptions = (
     type: "integration/descriptions",
   });
 
+/**
+ * Merge custom integrations into the core integrations and brands.
+ *
+ * A custom integration whose domain matches a core brand is added to that
+ * brand as a member, instead of replacing the brand and hiding its other
+ * integrations.
+ */
+export const mergeCustomIntegrations = (
+  core: Brands,
+  custom: Brands
+): Brands => {
+  const merged: Brands = { ...core };
+  for (const [domain, customIntegration] of Object.entries(custom)) {
+    const coreEntry = merged[domain];
+    if (
+      coreEntry &&
+      !("integration_type" in coreEntry) &&
+      coreEntry.integrations &&
+      "integration_type" in customIntegration
+    ) {
+      merged[domain] = {
+        ...coreEntry,
+        integrations: {
+          ...coreEntry.integrations,
+          [domain]: customIntegration,
+        },
+      };
+    } else {
+      merged[domain] = customIntegration;
+    }
+  }
+  return merged;
+};
+
 export const filterIntegrationsByDomains = <T extends Brands>(
   integrations: T,
   domains: string[]
