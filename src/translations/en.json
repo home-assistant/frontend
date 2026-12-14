@@ -3415,7 +3415,6 @@
           "leave_beta": "Leave beta channel",
           "skipped": "Skipped",
           "update_in_progress": "Update in progress",
-          "no_area": "No area",
           "backup_in_progress": {
             "title": {
               "create_backup": "[%key:ui::panel::config::backup::overview::progress::heading::create_backup%]",
