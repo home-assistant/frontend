@@ -6,6 +6,7 @@ code:
 figma: "[open]"
 related:
   - src/components/ha-floor-area-tree.record.md
+  - src/components/ha-filter-list.record.md
 lifecycle: built
 status:
   requirements: stub
@@ -75,7 +76,7 @@ A filter for the filter pane, built on `LitElement`. It lists floors with their 
 - `behaviour.6` The clear button removes the whole selection and clears the list.
 - `behaviour.7` `[open]` The search box's text is the floor and area tree's filter. See its `behaviour.6`.
 - `behaviour.8` `[review]` With `no-lookup`, it fires the filter change without looking anything up, for a page that matches the items itself. Off by default.
-- `behaviour.9` `[open]` With `allow-patterns`, the search always shows with the helper, and the match option and the pattern options show above the tree, like in `ha-filter-list`. The tree then matches the search text as a pattern, so it shows what the match option would match. Ticking the match option adds the trimmed search text to the value's patterns and clears the search; the page matches area names against them. Off by default, and only with `no-lookup`. When a focused match or pattern option goes away on a tick or untick, focus moves to the new pattern's option, or else to the option that takes its place, or the search when none is left.
+- `behaviour.9` `[open]` With `allow-patterns`, the search, the helper, the match option and the pattern options are an `ha-filter-list` above the tree, so they behave as in the other filters. See its record. The tree then matches the search text as a pattern, so it shows what the match option would match. The page matches area names against the picked patterns. Off by default, and only with `no-lookup`.
 
 **Content** `[review]`
 
@@ -104,7 +105,7 @@ A filter for the filter pane, built on `LitElement`. It lists floors with their 
 
 `[review]`
 
-A `LitElement` that uses `FilterPanelController` and `filterPanelStyles` for the expand and collapse animation. It reads the area, floor, device and entity registries, states and the API from context. The list of floors and areas is an `ha-floor-area-tree` in its no area variant. See its record.
+A `LitElement` that uses `FilterPanelController` and `filterPanelStyles` for the expand and collapse animation. It reads the area, floor, device and entity registries, states and the API from context. The list of floors and areas is an `ha-floor-area-tree` in its no area variant. See its record. With `allow-patterns`, the search and pattern options are an `ha-filter-list` with no items, given only the value's patterns.
 
 ## 4. Usage
 
