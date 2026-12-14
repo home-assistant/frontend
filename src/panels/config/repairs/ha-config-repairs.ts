@@ -75,6 +75,20 @@ class HaConfigRepairs extends LitElement {
   @consume({ context: apiContext, subscribe: true })
   private _api!: HomeAssistantApi;
 
+  private _interval?: number;
+
+  public connectedCallback(): void {
+    super.connectedCallback();
+    window.clearInterval(this._interval);
+    this._interval = window.setInterval(() => this.requestUpdate(), 60000);
+  }
+
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
+    window.clearInterval(this._interval);
+    this._interval = undefined;
+  }
+
   protected render() {
     if (!this.repairsIssues?.length) {
       return nothing;
