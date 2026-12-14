@@ -1,8 +1,10 @@
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { computeDeviceNameDisplay } from "../../../../common/entity/compute_device_name";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-adaptive-dialog";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-area-picker";
@@ -15,7 +17,6 @@ import type { HaInput } from "../../../../components/input/ha-input";
 import type { DeviceRegistryEntry } from "../../../../data/device/device_registry";
 import { DirtyStateProviderMixin } from "../../../../mixins/dirty-state-provider-mixin";
 import { haStyle, haStyleDialog } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
 import type { DeviceRegistryDetailDialogParams } from "./show-dialog-device-registry-detail";
 
 interface DeviceFormState {
@@ -29,7 +30,7 @@ interface DeviceFormState {
 class DialogDeviceRegistryDetail extends DirtyStateProviderMixin<DeviceFormState>()(
   LitElement
 ) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _open = false;
 
@@ -88,7 +89,7 @@ class DialogDeviceRegistryDetail extends DirtyStateProviderMixin<DeviceFormState
     return html`
       <ha-adaptive-dialog
         .open=${this._open}
-        header-title=${computeDeviceNameDisplay(device, this.hass.localize)}
+        header-title=${computeDeviceNameDisplay(device, this._localize)}
         .preventScrimClose=${this.isDirtyState}
         @closed=${this._dialogClosed}
       >
@@ -103,9 +104,7 @@ class DialogDeviceRegistryDetail extends DirtyStateProviderMixin<DeviceFormState
               autofocus
               .value=${this._nameByUser}
               @input=${this._nameChanged}
-              .label=${this.hass.localize(
-                "ui.dialogs.device-registry-detail.name"
-              )}
+              .label=${this._localize("ui.dialogs.device-registry-detail.name")}
               .placeholder=${device.name || ""}
               .disabled=${this._submitting}
             ></ha-input>
@@ -127,10 +126,10 @@ class DialogDeviceRegistryDetail extends DirtyStateProviderMixin<DeviceFormState
                 @change=${this._disabledByChanged}
               >
                 <div>
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.dialogs.device-registry-detail.enabled_label",
                     {
-                      type: this.hass.localize(
+                      type: this._localize(
                         `ui.dialogs.device-registry-detail.type.${
                           device.entry_type || "device"
                         }`
@@ -141,22 +140,22 @@ class DialogDeviceRegistryDetail extends DirtyStateProviderMixin<DeviceFormState
                 <div class="secondary">
                   ${
                     this._disabledBy && this._disabledBy !== "user"
-                      ? this.hass.localize(
+                      ? this._localize(
                           "ui.dialogs.device-registry-detail.enabled_cause",
                           {
-                            type: this.hass.localize(
+                            type: this._localize(
                               `ui.dialogs.device-registry-detail.type.${
                                 device.entry_type || "device"
                               }`
                             ),
-                            cause: this.hass.localize(
+                            cause: this._localize(
                               `config_entry.disabled_by.${this._disabledBy}`
                             ),
                           }
                         )
                       : ""
                   }
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.dialogs.device-registry-detail.enabled_description"
                   )}
                 </div>
@@ -172,14 +171,14 @@ class DialogDeviceRegistryDetail extends DirtyStateProviderMixin<DeviceFormState
             .disabled=${this._submitting}
             appearance="plain"
           >
-            ${this.hass.localize("ui.common.cancel")}
+            ${this._localize("ui.common.cancel")}
           </ha-button>
           <ha-button
             slot="primaryAction"
             @click=${this._updateEntry}
             .disabled=${this._submitting || !this.isDirtyState}
           >
-            ${this.hass.localize("ui.dialogs.device-registry-detail.update")}
+            ${this._localize("ui.dialogs.device-registry-detail.update")}
           </ha-button>
         </ha-dialog-footer>
       </ha-adaptive-dialog>
@@ -221,7 +220,7 @@ class DialogDeviceRegistryDetail extends DirtyStateProviderMixin<DeviceFormState
     } catch (err: any) {
       this._error =
         err.message ||
-        this.hass.localize("ui.dialogs.device-registry-detail.unknown_error");
+        this._localize("ui.dialogs.device-registry-detail.unknown_error");
     } finally {
       this._submitting = false;
     }

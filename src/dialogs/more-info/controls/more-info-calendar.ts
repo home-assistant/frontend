@@ -1,28 +1,39 @@
 import { TZDate } from "@date-fns/tz";
+import type { ContextType } from "@lit/context";
 import type { CalendarOptions } from "fullcalendar";
 import { addDays, isSameDay } from "date-fns";
 import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import memoizeOne from "memoize-one";
 import { formatDateWeekdayDay } from "../../../common/datetime/format_date";
 import { resolveTimeZone } from "../../../common/datetime/resolve-time-zone";
+import { consume } from "../../../common/decorators/consume";
+import { transform } from "../../../common/decorators/transform";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-spinner";
 import type { Calendar } from "../../../data/calendar";
 import { getCalendarColors } from "../../../data/calendar";
 import { CalendarEventsController } from "../../../data/calendar-events-controller";
+import {
+  configContext,
+  connectionContext,
+  internationalizationContext,
+  uiContext,
+} from "../../../data/context";
 import type { ExtEntityRegistryEntry } from "../../../data/entity/entity_registry";
 import type { FrontendLocaleData } from "../../../data/translation";
+import type { Themes } from "../../../data/ws-themes";
 import "../../../panels/calendar/ha-full-calendar";
 import { haStyle } from "../../../resources/styles";
 import type {
   CalendarViewChanged,
   FullCalendarView,
-  HomeAssistant,
+  HomeAssistantConfig,
+  HomeAssistantUI,
 } from "../../../types";
 
 // A fixed list of the next 7 days, the calendar panel has the other views
@@ -30,11 +41,28 @@ const VIEWS: FullCalendarView[] = ["listWeek"];
 
 @customElement("more-info-calendar")
 class MoreInfoCalendar extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public stateObj?: HassEntityState;
 
   @property({ attribute: false }) public entry?: ExtEntityRegistryEntry | null;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig>({
+    transformer: (value) => value?.config,
+  })
+  private _hassConfig!: HassConfig;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, Themes>({ transformer: ({ themes }) => themes })
+  private _themes?: Themes;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
 
   private _events = new CalendarEventsController(this);
 
@@ -52,8 +80,8 @@ class MoreInfoCalendar extends LitElement {
     const calendars = this._computeCalendars(
       this.stateObj.entity_id,
       this.entry?.options?.calendar?.color,
-      this.hass.themes?.theme,
-      this.hass.themes?.darkMode
+      this._themes?.theme,
+      this._themes?.darkMode
     );
     if (calendars !== this._calendars) {
       this._calendars = calendars;
@@ -76,12 +104,12 @@ class MoreInfoCalendar extends LitElement {
     return html`
       <div class="header">
         <h2>
-          ${this.hass.localize(
+          ${this._i18n.localize(
             "ui.dialogs.more_info_control.calendar.upcoming_events"
           )}
         </h2>
         <a href="/calendar"
-          >${this.hass.localize("ui.dialogs.more_info_control.show_more")}</a
+          >${this._i18n.localize("ui.dialogs.more_info_control.show_more")}</a
         >
       </div>
       <div class="content">
@@ -95,9 +123,9 @@ class MoreInfoCalendar extends LitElement {
           .views=${VIEWS}
           .initialView=${VIEWS[0]}
           .options=${this._calendarOptions(
-            this.hass.localize,
-            this.hass.locale,
-            this.hass.config,
+            this._i18n.localize,
+            this._i18n.locale,
+            this._hassConfig,
             this._events.errorCalendars.length > 0
           )}
           @view-changed=${this._handleViewChanged}
@@ -174,7 +202,7 @@ class MoreInfoCalendar extends LitElement {
       return;
     }
     this._events.subscribe(
-      this.hass.connection,
+      this._connection.connection,
       this._calendars,
       this._start,
       this._end

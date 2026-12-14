@@ -216,7 +216,6 @@ export class HaVoiceAssistantSetupDialog extends LitElement {
           ${
             this._step === STEP.UPDATE
               ? html`<ha-voice-assistant-setup-step-update
-                  .hass=${this.hass}
                   .updateEntityId=${this._findDomainEntityId(
                     this._params.deviceId,
                     this.hass.entities,
@@ -233,12 +232,10 @@ export class HaVoiceAssistantSetupDialog extends LitElement {
                     >`
                   : this._step === STEP.CHECK
                     ? html`<ha-voice-assistant-setup-step-check
-                        .hass=${this.hass}
                         .assistEntityId=${assistSatelliteEntityId}
                       ></ha-voice-assistant-setup-step-check>`
                     : this._step === STEP.WAKEWORD
                       ? html`<ha-voice-assistant-setup-step-wake-word
-                          .hass=${this.hass}
                           .assistConfiguration=${this._assistConfiguration}
                           .assistEntityId=${assistSatelliteEntityId}
                           .deviceEntities=${this._deviceEntities(
@@ -249,7 +246,6 @@ export class HaVoiceAssistantSetupDialog extends LitElement {
                       : this._step === STEP.CHANGE_WAKEWORD
                         ? html`
                             <ha-voice-assistant-setup-step-change-wake-word
-                              .hass=${this.hass}
                               .assistConfiguration=${this._assistConfiguration}
                               .assistEntityId=${assistSatelliteEntityId}
                             ></ha-voice-assistant-setup-step-change-wake-word>
@@ -257,13 +253,11 @@ export class HaVoiceAssistantSetupDialog extends LitElement {
                         : this._step === STEP.AREA
                           ? html`
                               <ha-voice-assistant-setup-step-area
-                                .hass=${this.hass}
                                 .deviceId=${this._params.deviceId}
                               ></ha-voice-assistant-setup-step-area>
                             `
                           : this._step === STEP.PIPELINE
                             ? html`<ha-voice-assistant-setup-step-pipeline
-                                .hass=${this.hass}
                                 .languages=${this._languages}
                                 .language=${this._language}
                                 .assistConfiguration=${this._assistConfiguration}
@@ -276,7 +270,6 @@ export class HaVoiceAssistantSetupDialog extends LitElement {
                                 ></ha-voice-assistant-setup-step-cloud>`
                               : this._step === STEP.LOCAL
                                 ? html`<ha-voice-assistant-setup-step-local
-                                    .hass=${this.hass}
                                     .language=${this._language}
                                     .localOption=${this._localOption}
                                     .assistConfiguration=${
@@ -285,7 +278,6 @@ export class HaVoiceAssistantSetupDialog extends LitElement {
                                   ></ha-voice-assistant-setup-step-local>`
                                 : this._step === STEP.SUCCESS
                                   ? html`<ha-voice-assistant-setup-step-success
-                                      .hass=${this.hass}
                                       .assistConfiguration=${
                                         this._assistConfiguration
                                       }
@@ -304,7 +296,7 @@ export class HaVoiceAssistantSetupDialog extends LitElement {
       return;
     }
 
-    const scores = await getLanguageScores(this.hass);
+    const scores = await getLanguageScores(this.hass.callWS);
 
     this._languages = Object.entries(scores.languages)
       .filter(
@@ -323,7 +315,7 @@ export class HaVoiceAssistantSetupDialog extends LitElement {
   private async _fetchAssistConfiguration() {
     try {
       this._assistConfiguration = await fetchAssistSatelliteConfiguration(
-        this.hass,
+        this.hass.callWS,
         this._findDomainEntityId(
           this._params!.deviceId,
           this.hass.entities,

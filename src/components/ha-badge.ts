@@ -66,7 +66,7 @@ export class HaBadge extends LitElement {
       align-items: center;
       justify-content: center;
       gap: var(--ha-space-2);
-      height: var(--ha-badge-size, 36px);
+      min-height: var(--ha-badge-size, 36px);
       min-width: var(--ha-badge-size, 36px);
       padding: 0px 12px;
       box-sizing: border-box;
@@ -108,7 +108,7 @@ export class HaBadge extends LitElement {
       font-size: var(--ha-font-size-xs);
       font-style: normal;
       font-weight: var(--ha-font-weight-medium);
-      line-height: 10px;
+      line-height: var(--ha-line-height-condensed);
       letter-spacing: 0.1px;
       color: var(--secondary-text-color);
     }

@@ -1,10 +1,12 @@
+import type { ContextType } from "@lit/context";
 import type { PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
 import type { Blueprints } from "../../../data/blueprint";
 import { fetchBlueprints } from "../../../data/blueprint";
+import { apiContext } from "../../../data/context";
 import type { RouterOptions } from "../../../layouts/hass-router-page";
 import { HassRouterPage } from "../../../layouts/hass-router-page";
-import type { HomeAssistant } from "../../../types";
 import "./ha-blueprint-overview";
 
 declare global {
@@ -16,14 +18,15 @@ declare global {
 
 @customElement("ha-config-blueprint")
 class HaConfigBlueprint extends HassRouterPage {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean }) public narrow = false;
 
   @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
 
   @property({ attribute: false })
   public blueprints: Record<string, Blueprints> = {};
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   protected routerOptions: RouterOptions = {
     defaultPage: "dashboard",
@@ -40,8 +43,8 @@ class HaConfigBlueprint extends HassRouterPage {
 
   private async _getBlueprints() {
     const [automation, script] = await Promise.all([
-      fetchBlueprints(this.hass.callWS, "automation"),
-      fetchBlueprints(this.hass.callWS, "script"),
+      fetchBlueprints(this._api.callWS, "automation"),
+      fetchBlueprints(this._api.callWS, "script"),
     ]);
     this.blueprints = { automation, script };
   }
@@ -55,7 +58,6 @@ class HaConfigBlueprint extends HassRouterPage {
   }
 
   protected updatePageEl(pageEl, changedProps: PropertyValues) {
-    pageEl.hass = this.hass;
     pageEl.narrow = this.narrow;
     pageEl.isWide = this.isWide;
     pageEl.route = this.routeTail;

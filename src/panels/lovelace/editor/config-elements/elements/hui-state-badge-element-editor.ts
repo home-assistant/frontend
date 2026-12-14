@@ -1,11 +1,11 @@
 import { html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { any, assert, literal, object, optional, string } from "superstruct";
 import { mdiGestureTap } from "@mdi/js";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
-import type { HomeAssistant } from "../../../../../types";
 import "../../../../../components/ha-form/ha-form";
 import { ACTION_RELATED_CONTEXT } from "../../../components/hui-action-editor";
 import type { LovelacePictureElementEditor } from "../../../types";
@@ -78,9 +78,9 @@ export class HuiStateBadgeElementEditor
   extends LitElement
   implements LovelacePictureElementEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @state() private _config?: StateBadgeElementConfig;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   public setConfig(config: StateBadgeElementConfig): void {
     assert(config, stateBadgeElementConfigStruct);
@@ -95,15 +95,14 @@ export class HuiStateBadgeElementEditor
   );
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
-    const translations = this._translations(this.hass.localize);
+    const translations = this._translations(this._localize);
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${this._config}
         .schema=${SCHEMA}
         .computeLabel=${translations.computeLabel}

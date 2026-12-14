@@ -3,12 +3,12 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { any, array, assert, object, optional, string } from "superstruct";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import "../../../../components/ha-expansion-panel";
 import "../../../../components/ha-form/ha-form";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import type { HaFormSchema } from "../../../../components/ha-form/types";
-import type { HomeAssistant } from "../../../../types";
 import type { VisibilityCondition } from "../../common/validate-condition";
 import type { ButtonHeadingBadgeConfig } from "../../heading-badges/types";
 import type { LovelaceGenericElementEditor } from "../../types";
@@ -100,11 +100,11 @@ export class HuiButtonHeadingBadgeEditor
   extends LitElement
   implements LovelaceGenericElementEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property({ type: Boolean }) public preview = false;
 
   @state() private _config?: ButtonHeadingBadgeConfig;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   public setConfig(config: ButtonHeadingBadgeConfig): void {
     assert(config, buttonConfigStruct);
@@ -119,17 +119,16 @@ export class HuiButtonHeadingBadgeEditor
   );
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
-    const translations = this._translations(this.hass.localize);
+    const translations = this._translations(this._localize);
 
     const conditions = this._config.visibility ?? [];
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${this._config}
         .schema=${SCHEMA}
         .computeLabel=${translations.computeLabel}
@@ -140,13 +139,13 @@ export class HuiButtonHeadingBadgeEditor
       <ha-expansion-panel outlined>
         <ha-svg-icon slot="leading-icon" .path=${mdiEye}></ha-svg-icon>
         <h3 slot="header">
-          ${this.hass!.localize(
+          ${this._localize(
             "ui.panel.lovelace.editor.card.heading.button_config.visibility"
           )}
         </h3>
         <div class="content">
           <p class="intro">
-            ${this.hass.localize(
+            ${this._localize(
               "ui.panel.lovelace.editor.card.heading.button_config.visibility_explanation"
             )}
           </p>
@@ -162,7 +161,7 @@ export class HuiButtonHeadingBadgeEditor
 
   private _valueChanged(ev: CustomEvent): void {
     ev.stopPropagation();
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return;
     }
 
@@ -173,7 +172,7 @@ export class HuiButtonHeadingBadgeEditor
 
   private _conditionChanged(ev: CustomEvent): void {
     ev.stopPropagation();
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return;
     }
 

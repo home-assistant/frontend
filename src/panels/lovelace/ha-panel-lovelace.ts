@@ -137,7 +137,6 @@ export class LovelacePanel extends LitElement {
     if (panelState === "error") {
       return html`
         <hass-error-screen
-          .hass=${this.hass}
           title=${domainToName(this.hass!.localize, "lovelace")}
           .error=${this._errorMsg}
         >
@@ -159,11 +158,7 @@ export class LovelacePanel extends LitElement {
     }
 
     return html`
-      <hass-loading-screen
-        rootnav
-        .hass=${this.hass}
-        .narrow=${this.narrow}
-      ></hass-loading-screen>
+      <hass-loading-screen rootnav .narrow=${this.narrow}></hass-loading-screen>
     `;
   }
 

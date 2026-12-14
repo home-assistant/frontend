@@ -16,7 +16,6 @@ export class CloudCompanionPref extends LitElement {
   protected render() {
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .header=${this.hass.localize(
           "ui.panel.config.cloud.account.companion.title"

@@ -178,7 +178,7 @@ export class HaMoreInfoUpdateBackup extends LitElement {
         isComponentLoaded(this._config, "hassio") &&
         ["addon", "home_assistant", "home_assistant_os"].includes(type)
       ) {
-        const config = await getSupervisorUpdateConfig(this._api);
+        const config = await getSupervisorUpdateConfig(this._api.callWS);
 
         // for home assistant and OS updates
         if (this._isHaOrOsUpdate(type)) {
@@ -203,7 +203,7 @@ export class HaMoreInfoUpdateBackup extends LitElement {
   private async _fetchBackupConfig(type: UpdateType): Promise<void> {
     try {
       if (this._isHaOrOsUpdate(type)) {
-        const { config } = await fetchBackupConfig(this._api);
+        const { config } = await fetchBackupConfig(this._api.callWS);
         this._backupConfig = config;
       }
     } catch (err) {

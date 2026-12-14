@@ -725,11 +725,11 @@ const describeLegacyTrigger = (
 
     if (Array.isArray(trigger.entity_id)) {
       for (const entity of trigger.entity_id.values()) {
-        if (states[entity]) {
-          entityNames.push(
-            formatters.formatEntityName(states[entity]) || entity
-          );
-        }
+        entityNames.push(
+          states[entity]
+            ? formatters.formatEntityName(states[entity]) || entity
+            : entity
+        );
       }
     } else {
       entityNames.push(
@@ -741,9 +741,11 @@ const describeLegacyTrigger = (
 
     if (Array.isArray(trigger.zone)) {
       for (const zone of trigger.zone.values()) {
-        if (states[zone]) {
-          zones.push(formatters.formatEntityName(states[zone]) || zone);
-        }
+        zones.push(
+          states[zone]
+            ? formatters.formatEntityName(states[zone]) || zone
+            : zone
+        );
       }
     } else {
       zones.push(
@@ -755,7 +757,7 @@ const describeLegacyTrigger = (
 
     return localize(`${triggerTranslationBaseKey}.zone.description.full`, {
       entity: formatListWithOrs(locale, entityNames),
-      event: trigger.event.toString(),
+      event: trigger.event ?? "enter",
       zone: formatListWithOrs(locale, zones),
       numberOfZones: zones.length,
     });
@@ -776,9 +778,11 @@ const describeLegacyTrigger = (
 
     if (Array.isArray(trigger.zone)) {
       for (const zone of trigger.zone.values()) {
-        if (states[zone]) {
-          zones.push(formatters.formatEntityName(states[zone]) || zone);
-        }
+        zones.push(
+          states[zone]
+            ? formatters.formatEntityName(states[zone]) || zone
+            : zone
+        );
       }
     } else {
       zones.push(
@@ -792,7 +796,7 @@ const describeLegacyTrigger = (
       `${triggerTranslationBaseKey}.geo_location.description.full`,
       {
         source: formatListWithOrs(locale, sources),
-        event: trigger.event.toString(),
+        event: trigger.event ?? "enter",
         zone: formatListWithOrs(locale, zones),
         numberOfZones: zones.length,
       }
@@ -1306,11 +1310,11 @@ const describeLegacyCondition = (
 
     if (Array.isArray(condition.entity_id)) {
       for (const entity of condition.entity_id.values()) {
-        if (states[entity]) {
-          entityNames.push(
-            formatters.formatEntityName(states[entity]) || entity
-          );
-        }
+        entityNames.push(
+          states[entity]
+            ? formatters.formatEntityName(states[entity]) || entity
+            : entity
+        );
       }
     } else {
       entityNames.push(
@@ -1322,9 +1326,11 @@ const describeLegacyCondition = (
 
     if (Array.isArray(condition.zone)) {
       for (const zone of condition.zone.values()) {
-        if (states[zone]) {
-          zones.push(formatters.formatEntityName(states[zone]) || zone);
-        }
+        zones.push(
+          states[zone]
+            ? formatters.formatEntityName(states[zone]) || zone
+            : zone
+        );
       }
     } else {
       zones.push(

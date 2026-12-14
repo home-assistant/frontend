@@ -1,5 +1,6 @@
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import {
   array,
@@ -12,11 +13,15 @@ import {
   string,
   union,
 } from "superstruct";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
 import type { HaFormSchema } from "../../../../components/ha-form/types";
-import type { HomeAssistant, ValueChangedEvent } from "../../../../types";
+import type { ValueChangedEvent } from "../../../../types";
 import {
   DEFAULT_CONFIG,
   DISPLAY_TYPES,
@@ -67,9 +72,13 @@ export class HuiEntityBadgeEditor
   extends LitElement
   implements LovelaceBadgeEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @state() private _config?: EntityBadgeConfig;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["_config", "entity"] })
+  private _stateObj?: HassEntityState;
 
   public setConfig(config: EntityBadgeConfig): void {
     assert(config, badgeConfigStruct);
@@ -95,7 +104,7 @@ export class HuiEntityBadgeEditor
   private _formData = memoizeOne(badgeContentFormData<EntityBadgeConfig>);
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
@@ -105,29 +114,24 @@ export class HuiEntityBadgeEditor
       !!entityId &&
       stateContentHasTimestamp(
         entityId,
-        this.hass.states[entityId],
+        this._stateObj,
         this._config.state_content
       );
     const hasDate =
       !!entityId &&
-      stateContentHasDate(
-        entityId,
-        this.hass.states[entityId],
-        this._config.state_content
-      );
+      stateContentHasDate(entityId, this._stateObj, this._config.state_content);
 
     const schema = this._schema(
       showTimeFormat || hasDate,
       hasDate && !showTimeFormat
     );
 
-    const translations = this._translations(this.hass.localize);
+    const translations = this._translations(this._localize);
 
     const data = this._formData(this._config);
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
         .schema=${schema}
         .computeLabel=${translations.computeLabel}
@@ -140,7 +144,7 @@ export class HuiEntityBadgeEditor
 
   private _valueChanged(ev: ValueChangedEvent<EntityBadgeConfig>): void {
     ev.stopPropagation();
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return;
     }
 

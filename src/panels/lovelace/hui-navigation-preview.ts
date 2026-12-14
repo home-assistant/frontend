@@ -2,9 +2,18 @@ import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
+import { consume } from "../../common/decorators/consume";
+import { consumeLocalize } from "../../common/decorators/consume-context-entry";
+import { transform } from "../../common/decorators/transform";
+import type { LocalizeFunc } from "../../common/translations/localize";
+import { configContext } from "../../data/context";
 import type { NavigationSettings } from "../../data/lovelace/config/navigation-settings";
 import type { LovelaceViewConfig } from "../../data/lovelace/config/view";
-import type { HomeAssistant, PanelInfo } from "../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantConfig,
+  PanelInfo,
+} from "../../types";
 import "./hui-root";
 import type { ExtraActionItem } from "./hui-root";
 import { renderConfirmation } from "./navigation-confirmation";
@@ -21,6 +30,7 @@ export interface NavigationSource {
   panel?: PanelInfo;
   resourceMode: "yaml" | "storage";
   extraActions?: ExtraActionItem[];
+  getHass: () => HomeAssistant;
   narrow: () => boolean;
   views: LovelaceViewConfig[];
   selected: number;
@@ -65,7 +75,17 @@ function tabGeometry(group: Group) {
 
 @customElement("hui-navigation-preview")
 export class HuiNavigationPreview extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, string | undefined>({
+    transformer: ({ user }) => user?.id,
+  })
+  private _userId?: string;
+
   @property({ attribute: false }) public source?: NavigationSource;
   @property({ attribute: false }) public settings!: NavigationSettings;
   @property({ type: Boolean, reflect: true }) public full = false;
@@ -103,12 +123,8 @@ export class HuiNavigationPreview extends LitElement {
     this._held = false;
   }
 
-  protected willUpdate(changed: PropertyValues<this>) {
-    if (
-      changed.has("source") ||
-      (changed.has("hass") &&
-        changed.get("hass")?.user?.id !== this.hass.user?.id)
-    ) {
+  protected willUpdate(changed: PropertyValues) {
+    if (changed.has("source") || changed.has("_userId")) {
       this._observer.disconnect();
       this._probe = undefined;
       const source = this.source;
@@ -122,7 +138,7 @@ export class HuiNavigationPreview extends LitElement {
           (view.visible === undefined ||
             view.visible === true ||
             (Array.isArray(view.visible) &&
-              view.visible.some((entry) => entry.user === this.hass.user?.id)))
+              view.visible.some((entry) => entry.user === this._userId)))
       );
       this._selected = Math.max(
         0,
@@ -202,7 +218,7 @@ export class HuiNavigationPreview extends LitElement {
     clearTimeout(this._dismiss);
     const title =
       view.title?.trim() ||
-      this.hass.localize("ui.panel.lovelace.views.unnamed_view");
+      this._localize("ui.panel.lovelace.views.unnamed_view");
     if (!this._held || !hold) {
       this._example = {
         title,
@@ -241,7 +257,7 @@ export class HuiNavigationPreview extends LitElement {
       rendered: mode === "measure" ? this._measured : this._rendered,
     };
     return html`<hui-root
-      .hass=${this.hass}
+      .hass=${source.getHass()}
       .navigationSample=${sample}
       .panel=${source.panel}
       .extraActionItems=${source.extraActions}
@@ -262,7 +278,7 @@ export class HuiNavigationPreview extends LitElement {
       this.source.views.filter((v) => !v.subview).length < 2
     ) {
       return html`<p>
-        ${this.hass.localize(`${key}.${this._views.length ? "preview_single" : "preview_empty"}`)}
+        ${this._localize(`${key}.${this._views.length ? "preview_single" : "preview_empty"}`)}
       </p>`;
     }
     const width = `${this._width}px`;
@@ -277,7 +293,7 @@ export class HuiNavigationPreview extends LitElement {
     const geometry = this._geometry;
     return html`
       <div class="preview-title">
-        ${this.hass.localize(`${key}.preview_caption`)}
+        ${this._localize(`${key}.preview_caption`)}
       </div>
       <div
         class="measure"
@@ -290,7 +306,7 @@ export class HuiNavigationPreview extends LitElement {
       <div
         class="strip"
         role="group"
-        aria-label=${this.hass.localize(`${key}.preview_caption`)}
+        aria-label=${this._localize(`${key}.preview_caption`)}
       >
         ${this._bar("strip")} ${example}
       </div>
@@ -305,7 +321,7 @@ export class HuiNavigationPreview extends LitElement {
         <span role="status"
           >${
             geometry
-              ? this.hass.localize(
+              ? this._localize(
                   `${key}.${this._expanded ? "preview_expanded" : "preview_visible"}`,
                   { visible: geometry.visible, total: this._views.length }
                 )

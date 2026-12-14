@@ -132,7 +132,6 @@ export class HaConfigLovelaceResources extends LitElement {
     if (this.hass.config.safe_mode) {
       return html`
         <hass-subpage
-          .hass=${this.hass}
           .narrow=${this.narrow}
           back-path="/config"
           .header=${this.hass.localize(
@@ -163,7 +162,6 @@ export class HaConfigLovelaceResources extends LitElement {
 
     return html`
       <hass-tabs-subpage-data-table
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .route=${this.route}
         back-path="/config/lovelace/dashboards"

@@ -681,6 +681,15 @@ const SCHEMAS: {
         selector: { ui_clock_date_format: {} },
       },
       ui_color: { name: "UI color", selector: { ui_color: {} } },
+      ui_entity_content: {
+        name: "Entity content",
+        selector: {
+          ui_entity_content: {
+            entity_id: "light.bedroom",
+            default_content: "state",
+          },
+        },
+      },
       ui_state_content: {
         name: "State content",
         selector: { ui_state_content: { entity_id: "light.bedroom" } },

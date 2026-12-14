@@ -62,6 +62,10 @@ export class HuiErrorCard extends LitElement implements LovelaceCard {
       this._hassConfig.user?.is_admin ||
       this.preview;
     const showMessage = this.preview;
+    const message =
+      (this._config?.message_translation_key &&
+        this._localize?.(this._config.message_translation_key)) ||
+      this._config?.message;
 
     return html`
       <ha-card class="${this.severity} ${showTitle ? "" : "no-title"}">
@@ -78,8 +82,8 @@ export class HuiErrorCard extends LitElement implements LovelaceCard {
           }
         </div>
         ${
-          showMessage && this._config?.message
-            ? html`<div class="message">${this._config.message}</div>`
+          showMessage && message
+            ? html`<div class="message">${message}</div>`
             : nothing
         }
       </ha-card>

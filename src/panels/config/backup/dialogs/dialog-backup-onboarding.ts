@@ -473,7 +473,6 @@ class DialogBackupOnboarding
             )}
           </p>
           <ha-backup-config-agents
-            .hass=${this.hass}
             .value=${this._config.create_backup.agent_ids}
             .cloudStatus=${this._params!.cloudStatus}
             @value-changed=${this._agentsConfigChanged}

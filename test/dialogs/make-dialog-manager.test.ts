@@ -244,6 +244,9 @@ describe("dialog manager history wait", () => {
       });
       element.shadowRoot!.querySelector("test-manager-history-dialog")!.close();
     } finally {
+      // jsdom runs animation frames from a setTimeout, one left pending would
+      // block all later frames
+      await vi.runOnlyPendingTimersAsync();
       vi.useRealTimers();
       window.history.replaceState(null, "");
     }

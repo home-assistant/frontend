@@ -7,6 +7,7 @@ import {
   mdiHospitalBox,
   mdiInformationOutline,
   mdiPlus,
+  mdiRefresh,
   mdiUpload,
 } from "@mdi/js";
 import { getConfigEntries } from "../../../../../../data/config_entries";
@@ -26,6 +27,7 @@ import { showZWaveJSAddNodeDialog } from "../../../../integrations/integration-p
 import { showZWaveJSHardResetControllerDialog } from "../../../../integrations/integration-panels/zwave_js/show-dialog-zwave_js-hard-reset-controller";
 import { showZWaveJSNodeStatisticsDialog } from "../../../../integrations/integration-panels/zwave_js/show-dialog-zwave_js-node-statistics";
 import { showZWaveJSRebuildNodeRoutesDialog } from "../../../../integrations/integration-panels/zwave_js/show-dialog-zwave_js-rebuild-node-routes";
+import { showZWaveJSRefreshNodeValuesDialog } from "../../../../integrations/integration-panels/zwave_js/show-dialog-zwave_js-refresh-node-values";
 import { showZWaveJSReinterviewNodeDialog } from "../../../../integrations/integration-panels/zwave_js/show-dialog-zwave_js-reinterview-node";
 import { showZWaveJSRemoveNodeDialog } from "../../../../integrations/integration-panels/zwave_js/show-dialog-zwave_js-remove-node";
 import { showZWaveJSUpdateFirmwareNodeDialog } from "../../../../integrations/integration-panels/zwave_js/show-dialog-zwave_js-update-firmware-node";
@@ -113,6 +115,16 @@ export const getZwaveDeviceActions = async (
         action: () =>
           showZWaveJSReinterviewNodeDialog(el, {
             device_id: device.id,
+          }),
+      },
+      {
+        label: hass.localize(
+          "ui.panel.config.zwave_js.device_info.refresh_values"
+        ),
+        icon: mdiRefresh,
+        action: () =>
+          showZWaveJSRefreshNodeValuesDialog(el, {
+            device,
           }),
       },
       {

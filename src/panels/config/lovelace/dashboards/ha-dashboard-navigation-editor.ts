@@ -1,6 +1,7 @@
 import { mdiPlayOutline } from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, query } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
+import { consume } from "../../../../common/decorators/consume";
 import {
   fireEvent,
   type HASSDomCurrentTargetEvent,
@@ -15,12 +16,13 @@ import type { HaSwitch } from "../../../../components/ha-switch";
 import "../../../../components/radio/ha-radio-group";
 import type { HaRadioGroup } from "../../../../components/radio/ha-radio-group";
 import "../../../../components/radio/ha-radio-option";
+import { internationalizationContext } from "../../../../data/context";
 import {
   confirmationOpacityRange,
   navigationSizes,
   type NavigationSettings,
 } from "../../../../data/lovelace/config/navigation-settings";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistantInternationalization } from "../../../../types";
 import "../../../lovelace/hui-navigation-preview";
 import type { NavigationSource } from "../../../lovelace/hui-navigation-preview";
 
@@ -30,7 +32,9 @@ const [minimum, maximum] = confirmationOpacityRange.map((value) => value * 100);
 
 @customElement("ha-dashboard-navigation-editor")
 class HaDashboardNavigationEditor extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
 
   @property({ attribute: false }) public source?: NavigationSource;
 
@@ -43,7 +47,7 @@ class HaDashboardNavigationEditor extends LitElement {
   private _sample?: HTMLElementTagNameMap["hui-navigation-preview"];
 
   protected render() {
-    const { localize } = this.hass;
+    const { localize } = this._i18n;
     const { size, expand_on_tap, show_tab_confirmation, confirmation_opacity } =
       this.settings;
     return html`
@@ -70,7 +74,6 @@ class HaDashboardNavigationEditor extends LitElement {
 
           <hui-navigation-preview
             class="mini"
-            .hass=${this.hass}
             .source=${this.source}
             .settings=${this.settings}
             ><slot name="action" slot="action"></slot
@@ -119,7 +122,6 @@ class HaDashboardNavigationEditor extends LitElement {
                     class="sample"
                     .overlayOnly=${true}
                     .source=${this.source}
-                    .hass=${this.hass}
                     .settings=${this.settings}
                   ></hui-navigation-preview>
                   <ha-slider
@@ -167,7 +169,7 @@ class HaDashboardNavigationEditor extends LitElement {
   }
 
   private _percentage = (value: number) =>
-    formatNumber(value / 100, this.hass.locale, {
+    formatNumber(value / 100, this._i18n.locale, {
       style: "percent",
       maximumFractionDigits: 0,
     });

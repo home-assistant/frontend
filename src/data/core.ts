@@ -23,10 +23,10 @@ export interface CheckConfigResult {
 }
 
 export const saveCoreConfig = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   values: Partial<ConfigUpdateValues>
 ) =>
-  hass.callWS<undefined>({
+  callWS<undefined>({
     type: "config/core/update",
     ...values,
   });

@@ -127,7 +127,8 @@ export interface GeoLocationTrigger extends BaseTrigger {
   trigger: "geo_location";
   source: string;
   zone: string;
-  event: "enter" | "leave";
+  // Home Assistant defaults to "enter"
+  event?: "enter" | "leave";
 }
 
 export interface MqttTrigger extends BaseTrigger {
@@ -186,7 +187,8 @@ export interface ZoneTrigger extends BaseTrigger {
   trigger: "zone";
   entity_id: string | string[];
   zone: string;
-  event: "enter" | "leave";
+  // Home Assistant defaults to "enter"
+  event?: "enter" | "leave";
 }
 
 export interface TagTrigger extends BaseTrigger {
