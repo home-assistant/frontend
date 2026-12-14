@@ -55,6 +55,20 @@ class HaBackupOverviewBackups extends LitElement {
 
   @property({ type: Boolean }) public fetching = false;
 
+  private _interval?: number;
+
+  public connectedCallback(): void {
+    super.connectedCallback();
+    // Relative times, day labels and the overdue state depend on the current time
+    this._interval = window.setInterval(() => this.requestUpdate(), 60000);
+  }
+
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
+    window.clearInterval(this._interval);
+    this._interval = undefined;
+  }
+
   private _sortedBackups = memoizeOne((backups: BackupContent[]) =>
     backups
       .filter((backup) => backup.with_automatic_settings)
