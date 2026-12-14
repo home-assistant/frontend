@@ -3,6 +3,10 @@ import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../common/decorators/consume";
+import { consumeLocalize } from "../../common/decorators/consume-context-entry";
+import { transform } from "../../common/decorators/transform";
+import type { LocalizeFunc } from "../../common/translations/localize";
 import "../../components/ha-dropdown-item";
 import "../../components/ha-icon";
 import "../../components/ha-select";
@@ -10,18 +14,48 @@ import type { HaSelectSelectEvent } from "../../components/ha-select";
 import "../../components/ha-settings-row";
 import "../../components/ha-spinner";
 import "../../components/ha-svg-icon";
+import {
+  apiContext,
+  configContext,
+  connectionContext,
+  uiContext,
+} from "../../data/context";
 import { saveFrontendUserData } from "../../data/frontend";
 import type { LovelaceDashboard } from "../../data/lovelace/dashboard";
 import { fetchDashboards } from "../../data/lovelace/dashboard";
 import { getPanelIcon, getPanelTitle } from "../../data/panel";
-import type { HomeAssistant, PanelInfo } from "../../types";
+import type {
+  HomeAssistantApi,
+  HomeAssistantConfig,
+  HomeAssistantConnection,
+  HomeAssistantUI,
+  PanelInfo,
+  Panels,
+} from "../../types";
 import { PANEL_DASHBOARDS } from "../config/lovelace/dashboards/ha-config-lovelace-dashboards";
 
 const USE_SYSTEM_VALUE = "___use_system___";
 
 @customElement("ha-pick-dashboard-row")
 class HaPickDashboardRow extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, Panels>({
+    transformer: ({ panels }) => panels,
+  })
+  private _panels?: Panels;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: HomeAssistantConfig;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: HomeAssistantConnection;
 
   @property({ type: Boolean }) public narrow = false;
 
@@ -33,34 +67,39 @@ class HaPickDashboardRow extends LitElement {
   }
 
   protected render(): TemplateResult {
-    const value = this.hass.userData?.default_panel || USE_SYSTEM_VALUE;
+    const value = this._hassConfig.userData?.default_panel || USE_SYSTEM_VALUE;
     return html`
       <ha-settings-row .narrow=${this.narrow}>
         <span slot="heading">
-          ${this.hass.localize("ui.panel.profile.dashboard.header")}
+          ${this._localize("ui.panel.profile.dashboard.header")}
         </span>
         <span slot="description">
-          ${this.hass.localize("ui.panel.profile.dashboard.description")}
+          ${this._localize("ui.panel.profile.dashboard.description")}
         </span>
         ${
           this._dashboards
             ? html`
                 <ha-select
-                  .label=${this.hass.localize(
+                  .label=${this._localize(
                     "ui.panel.profile.dashboard.dropdown_label"
                   )}
-                  .value=${this._valueLabel(value)}
+                  .value=${this._valueLabel(
+                    value,
+                    this._localize,
+                    this._panels,
+                    this._dashboards
+                  )}
                   @selected=${this._dashboardChanged}
                 >
                   <ha-dropdown-item
                     .value=${USE_SYSTEM_VALUE}
                     .selected=${value === USE_SYSTEM_VALUE}
                   >
-                    ${this.hass.localize("ui.panel.profile.dashboard.system")}
+                    ${this._localize("ui.panel.profile.dashboard.system")}
                   </ha-dropdown-item>
                   <wa-divider></wa-divider>
                   ${PANEL_DASHBOARDS.map((panel) => {
-                    const panelInfo = this.hass.panels[panel] as
+                    const panelInfo = this._panels?.[panel] as
                       PanelInfo | undefined;
                     if (!panelInfo) {
                       return nothing;
@@ -74,7 +113,7 @@ class HaPickDashboardRow extends LitElement {
                           slot="icon"
                           .icon=${getPanelIcon(panelInfo)}
                         ></ha-icon>
-                        ${getPanelTitle(this.hass.localize, panelInfo)}
+                        ${getPanelTitle(this._localize, panelInfo)}
                       </ha-dropdown-item>
                     `;
                   })}
@@ -84,7 +123,7 @@ class HaPickDashboardRow extends LitElement {
                           <wa-divider></wa-divider>
                           ${this._dashboards.map((dashboard) => {
                             if (
-                              !this.hass.user!.is_admin &&
+                              !this._hassConfig.user?.is_admin &&
                               dashboard.require_admin
                             ) {
                               return "";
@@ -116,7 +155,7 @@ class HaPickDashboardRow extends LitElement {
   }
 
   private async _getDashboards() {
-    this._dashboards = await fetchDashboards(this.hass.callWS);
+    this._dashboards = await fetchDashboards(this._api.callWS);
   }
 
   private _dashboardChanged(ev: HaSelectSelectEvent): void {
@@ -125,32 +164,39 @@ class HaPickDashboardRow extends LitElement {
       return;
     }
     const urlPath = value === USE_SYSTEM_VALUE ? undefined : value;
-    if (urlPath === this.hass.userData?.default_panel) {
+    if (urlPath === this._hassConfig.userData?.default_panel) {
       return;
     }
-    saveFrontendUserData(this.hass.connection, "core", {
-      ...this.hass.userData,
+    saveFrontendUserData(this._connection.connection, "core", {
+      ...this._hassConfig.userData,
       default_panel: urlPath,
     });
   }
 
-  private _valueLabel = memoizeOne((value: string) => {
-    if (value === USE_SYSTEM_VALUE) {
-      return this.hass.localize("ui.panel.profile.dashboard.system");
+  private _valueLabel = memoizeOne(
+    (
+      value: string,
+      localize: LocalizeFunc,
+      panels: Panels | undefined,
+      dashboards: LovelaceDashboard[] | undefined
+    ) => {
+      if (value === USE_SYSTEM_VALUE) {
+        return localize("ui.panel.profile.dashboard.system");
+      }
+      if (value === "lovelace") {
+        return localize("ui.panel.profile.dashboard.lovelace");
+      }
+      const panelInfo = panels?.[value] as PanelInfo | undefined;
+      if (panelInfo) {
+        return getPanelTitle(localize, panelInfo);
+      }
+      const dashboard = dashboards?.find((dash) => dash.url_path === value);
+      if (dashboard) {
+        return dashboard.title;
+      }
+      return value;
     }
-    if (value === "lovelace") {
-      return this.hass.localize("ui.panel.profile.dashboard.lovelace");
-    }
-    const panelInfo = this.hass.panels[value] as PanelInfo | undefined;
-    if (panelInfo) {
-      return getPanelTitle(this.hass.localize, panelInfo);
-    }
-    const dashboard = this._dashboards?.find((dash) => dash.url_path === value);
-    if (dashboard) {
-      return dashboard.title;
-    }
-    return value;
-  });
+  );
 
   static get styles(): CSSResultGroup {
     return [
