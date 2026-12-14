@@ -160,11 +160,7 @@ class HaPanelMarketplace extends SubscribeMixin(LitElement) {
   // Only the user can fix the entry, the integration page is where they do it
   private _renderEntryProblem(error: string) {
     return html`
-      <hass-error-screen
-        .hass=${this.hass}
-        .narrow=${this.narrow}
-        .error=${error}
-      >
+      <hass-error-screen .narrow=${this.narrow} .error=${error}>
         <ha-button
           appearance="filled"
           size="s"
@@ -180,7 +176,6 @@ class HaPanelMarketplace extends SubscribeMixin(LitElement) {
     if (!this._isLoaded || this._entryRemoved) {
       return html`
         <hass-error-screen
-          .hass=${this.hass}
           .narrow=${this.narrow}
           .error=${this.hass.localize("ui.panel.marketplace.not_loaded")}
         ></hass-error-screen>
@@ -206,7 +201,6 @@ class HaPanelMarketplace extends SubscribeMixin(LitElement) {
     if ((!this._repositories || !this._info) && this._loadError) {
       return html`
         <hass-error-screen
-          .hass=${this.hass}
           .narrow=${this.narrow}
           .error=${this.hass.localize("ui.panel.marketplace.load_failed", {
             error: this._loadError,

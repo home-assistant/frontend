@@ -98,7 +98,6 @@ export class SSDPConfigPanel extends SubscribeMixin(LitElement) {
   protected render(): TemplateResult {
     return html`
       <hass-tabs-subpage-data-table
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .route=${this.route}
         back-path="/config/integrations/integration/ssdp"

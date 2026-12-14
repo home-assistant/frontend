@@ -21,7 +21,6 @@ class HaPanelIframe extends LitElement {
     if (sanitizeUrl(this.panel.config.url) === "about:blank") {
       return html`
         <hass-error-screen
-          .hass=${this.hass}
           .narrow=${this.narrow}
           error="Unable to load iframes with this URL."
           rootnav
@@ -35,7 +34,6 @@ class HaPanelIframe extends LitElement {
     ) {
       return html`
         <hass-error-screen
-          .hass=${this.hass}
           .narrow=${this.narrow}
           error="Unable to load iframes that load websites over http:// if Home Assistant is served over https://."
           rootnav

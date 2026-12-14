@@ -928,10 +928,7 @@ class HaPanelMy extends LitElement {
         default:
           error = this.hass.localize("ui.panel.my.error") || "Unknown error";
       }
-      return html`<hass-error-screen
-        .error=${error}
-        .hass=${this.hass}
-      ></hass-error-screen>`;
+      return html`<hass-error-screen .error=${error}></hass-error-screen>`;
     }
     return nothing;
   }

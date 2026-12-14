@@ -59,7 +59,6 @@ export class HaConfigPerson extends LitElement {
     const hass = this.hass;
     return html`
       <hass-tabs-subpage
-        .hass=${this.hass}
         .route=${this.route}
         back-path="/config"
         .tabs=${configSections.persons}

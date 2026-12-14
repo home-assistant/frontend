@@ -98,10 +98,7 @@ export class HaConfigAppsInstalled extends LitElement {
   protected render(): TemplateResult {
     if (this._error) {
       return html`
-        <hass-error-screen
-          .hass=${this.hass}
-          .error=${this._error}
-        ></hass-error-screen>
+        <hass-error-screen .error=${this._error}></hass-error-screen>
       `;
     }
 

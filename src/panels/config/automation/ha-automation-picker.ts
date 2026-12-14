@@ -517,7 +517,6 @@ class HaAutomationPicker extends SubscribeMixin(LitElement) {
     );
     return html`
       <hass-tabs-subpage-data-table
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config"
         id="entity_id"
