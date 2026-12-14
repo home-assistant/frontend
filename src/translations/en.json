@@ -2536,7 +2536,11 @@
           "bridge_show_as": "On a bridge, shown differently. Change in Apple Home",
           "accessory": "Accessory. Options on the accessory page",
           "waiting": "Waiting for room on a bridge. Open Apple Home",
-          "not_added": "The bridge could not add it. Check the logs"
+          "not_added": "The bridge could not add it. Check the logs",
+          "unshare_title": "Stop sharing {name}?",
+          "unshare_bridge_text": "It leaves {bridges}, so the Apple Home app removes it there, with its room, scenes and automations.",
+          "unshare_accessory_text": "Removes {name} from the Apple Home app. Its room, scenes and automations there are lost, and sharing it again means adding it again.",
+          "unshare_confirm": "Stop sharing"
         }
       },
       "restart": {

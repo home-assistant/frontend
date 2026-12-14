@@ -4,6 +4,7 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
+import { formatListWithAnds } from "../../../common/string/format-list";
 import { fireEvent } from "../../../common/dom/fire_event";
 import {
   computeEntityEntryNameParts,
@@ -43,11 +44,13 @@ import {
 } from "../../../data/expose";
 import type { GoogleEntity } from "../../../data/google_assistant";
 import { fetchCloudGoogleEntity } from "../../../data/google_assistant";
-import type { HomeKitEntityInfo } from "../../../data/homekit";
+import type { HomeKitEntityInfo, HomeKitOverview } from "../../../data/homekit";
 import {
   fetchHomeKitEntities,
   shareHomeKitEntity,
+  subscribeHomeKit,
 } from "../../../data/homekit";
+import { showConfirmationDialog } from "../../../dialogs/generic/show-dialog-box";
 import { SubscribeMixin } from "../../../mixins/subscribe-mixin";
 import { haStyle } from "../../../resources/styles";
 import type { HomeAssistant } from "../../../types";
@@ -86,6 +89,22 @@ export class EntityVoiceSettings extends SubscribeMixin(LitElement) {
 
   /** `null` when Apple Home does not share the entity */
   @state() private _homekit?: HomeKitEntityInfo | null;
+
+  @state() private _homekitError?: string;
+
+  // For what is paired, which turning sharing off removes
+  private _homekitOverview?: HomeKitOverview;
+
+  protected hassSubscribe() {
+    if (!isComponentLoaded(this.hass.config, "homekit")) {
+      return [];
+    }
+    return [
+      subscribeHomeKit(this.hass.connection, (data) => {
+        this._homekitOverview = data.overview;
+      }),
+    ];
+  }
 
   protected willUpdate(changedProps: PropertyValues<this>) {
     if (
@@ -394,7 +413,7 @@ export class EntityVoiceSettings extends SubscribeMixin(LitElement) {
       return nothing;
     }
     const info = this._homekit;
-    const shared = info !== null && info.kind !== "waiting";
+    const shared = info !== null;
     const link =
       shared && info.entry_id
         ? `/config/apple-home/${info.kind === "accessory" ? "accessory" : "bridge"}/${info.entry_id}`
@@ -416,15 +435,83 @@ export class EntityVoiceSettings extends SubscribeMixin(LitElement) {
           @change=${this._toggleAppleHome}
         ></ha-switch>
       </ha-row-item>
+      ${
+        this._homekitError
+          ? html`<ha-alert alert-type="error">${this._homekitError}</ha-alert>`
+          : nothing
+      }
     `;
+  }
+
+  /** Confirms when turning sharing off removes it from the Apple Home app */
+  private async _confirmUnshare(info: HomeKitEntityInfo): Promise<boolean> {
+    const overview = this._homekitOverview;
+    const localize = this.hass.localize;
+    const stateObj = this.hass.states[this.entityId];
+    const name = stateObj
+      ? this.hass.formatEntityName(stateObj)
+      : this.entityId;
+    let text: string | undefined;
+    if (info.kind === "accessory") {
+      if (
+        overview?.accessories.some(
+          (accessory) =>
+            accessory.entry_id === info.entry_id && accessory.paired
+        )
+      ) {
+        text = localize(
+          "ui.dialogs.voice-settings.apple_home.unshare_accessory_text",
+          { name }
+        );
+      }
+    } else if (info.kind === "bridge") {
+      const paired = (overview?.bridges ?? []).filter(
+        (bridge) => info.entry_ids.includes(bridge.entry_id) && bridge.paired
+      );
+      if (paired.length) {
+        text = localize(
+          "ui.dialogs.voice-settings.apple_home.unshare_bridge_text",
+          {
+            name,
+            bridges: formatListWithAnds(
+              this.hass.locale,
+              paired.map((bridge) => bridge.title)
+            ),
+          }
+        );
+      }
+    }
+    if (!text) {
+      return true;
+    }
+    return showConfirmationDialog(this, {
+      title: localize("ui.dialogs.voice-settings.apple_home.unshare_title", {
+        name,
+      }),
+      text,
+      confirmText: localize(
+        "ui.dialogs.voice-settings.apple_home.unshare_confirm"
+      ),
+      destructive: true,
+    });
   }
 
   private async _toggleAppleHome(ev) {
     const share: boolean = ev.target.checked;
+    this._homekitError = undefined;
+    if (
+      !share &&
+      this._homekit &&
+      !(await this._confirmUnshare(this._homekit))
+    ) {
+      ev.target.checked = true;
+      return;
+    }
     try {
       this._homekit = await shareHomeKitEntity(this.hass, this.entityId, share);
-    } catch (_err) {
+    } catch (err: any) {
       ev.target.checked = !share;
+      this._homekitError = err.message;
       return;
     }
     if (!share) {
