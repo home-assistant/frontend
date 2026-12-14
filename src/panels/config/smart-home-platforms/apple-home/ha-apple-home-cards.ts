@@ -1,8 +1,10 @@
 import {
+  mdiCctv,
   mdiEyeOff,
   mdiGestureTapButton,
   mdiHomeOutline,
   mdiInformationOutline,
+  mdiLock,
   mdiShapeOutline,
   mdiSwapHorizontal,
 } from "@mdi/js";
@@ -11,6 +13,8 @@ import type { ContextType } from "@lit/context";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { computeDomain } from "../../../../common/entity/compute_domain";
+import { domainToName } from "../../../../data/integration";
+import { entitiesFilterQueryString } from "../../../../common/url/entities-query-params";
 import { consume } from "../../../../common/decorators/consume";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import "../../../../components/ha-button";
@@ -34,6 +38,7 @@ import {
   updateHomeKitEntry,
 } from "../../../../data/homekit";
 import {
+  showAlertDialog,
   showConfirmationDialog,
   showPromptDialog,
 } from "../../../../dialogs/generic/show-dialog-box";
@@ -50,6 +55,7 @@ import {
   describeTypes,
   describeWhere,
   entityName,
+  runAppleHomeAction,
   showAsChangedIds,
   DOMAIN_ICONS,
 } from "./apple-home-helpers";
@@ -74,6 +80,11 @@ const footnoteStyles = css`
   }
 `;
 
+const OTHER_DOMAIN_ICONS: Record<string, string> = {
+  camera: mdiCctv,
+  lock: mdiLock,
+};
+
 /** One row per type, like My backups. */
 @customElement("ha-apple-home-shared-card")
 export class HaAppleHomeSharedCard extends LitElement {
@@ -89,6 +100,9 @@ export class HaAppleHomeSharedCard extends LitElement {
   >;
 
   @property({ attribute: false }) public catalog?: HomeKitCatalog;
+
+  /** With more than one bridge, the entities table shows all of them */
+  @property({ type: Boolean, attribute: false }) public several = false;
 
   private _byDomain = memoizeOne(
     (
@@ -132,7 +146,13 @@ export class HaAppleHomeSharedCard extends LitElement {
       this.bridge.entry_id
     );
     const order = this.catalog?.domains.map((domain) => domain.id) ?? [];
-    const rows = order.filter((domain) => counts[domain]);
+    // Locks and cameras from before Apple Home, or shared as exceptions
+    const rows = [
+      ...order.filter((domain) => counts[domain]),
+      ...Object.keys(counts)
+        .filter((domain) => !order.includes(domain))
+        .sort(),
+    ];
     const unsupported = this._unsupported(
       this.catalog,
       this.rules,
@@ -152,16 +172,30 @@ export class HaAppleHomeSharedCard extends LitElement {
                 <ha-list-nav>
                   ${rows.map(
                     (domain) => html`
-                      <ha-list-item-button href=${APPLE_HOME_ENTITIES_PATH}>
+                      <ha-list-item-button href=${this._domainLink(domain)}>
                         <ha-svg-icon
                           slot="start"
-                          .path=${DOMAIN_ICONS[domain]}
+                          .path=${
+                            DOMAIN_ICONS[domain] ??
+                            OTHER_DOMAIN_ICONS[domain] ??
+                            mdiShapeOutline
+                          }
                         ></ha-svg-icon>
                         <div slot="headline">
-                          ${localize(
-                            `ui.panel.config.apple_home.types.${domain}.count` as any,
-                            { count: counts[domain] }
-                          )}
+                          ${
+                            order.includes(domain)
+                              ? localize(
+                                  `ui.panel.config.apple_home.types.${domain}.count` as any,
+                                  { count: counts[domain] }
+                                )
+                              : localize(
+                                  "ui.panel.config.apple_home.shared.other_count",
+                                  {
+                                    name: domainToName(localize, domain),
+                                    count: counts[domain],
+                                  }
+                                )
+                          }
                         </div>
                         <ha-icon-next slot="end"></ha-icon-next>
                       </ha-list-item-button>
@@ -224,15 +258,28 @@ export class HaAppleHomeSharedCard extends LitElement {
           total
             ? html`<div class="card-actions">
                 <ha-button appearance="filled" href=${APPLE_HOME_ENTITIES_PATH}>
-                  ${localize("ui.panel.config.apple_home.shared.show_all", {
-                    count: total,
-                  })}
+                  ${
+                    this.several
+                      ? localize(
+                          "ui.panel.config.apple_home.shared.show_all_bridges"
+                        )
+                      : localize("ui.panel.config.apple_home.shared.show_all", {
+                          count: total,
+                        })
+                  }
                 </ha-button>
               </div>`
             : nothing
         }
       </ha-card>
     `;
+  }
+
+  private _domainLink(domain: string) {
+    return `/config/entities?${entitiesFilterQueryString({
+      "ha-filter-voice-assistants": ["homekit"],
+      "ha-filter-domains": [domain],
+    })}`;
   }
 
   private _showUnsupported(ev) {
@@ -355,7 +402,6 @@ export class HaAppleHomeShareCard extends LitElement {
 /**
  * Settings of a bridge or an accessory: Main bridge, Pairing, Name, Network
  * and Delete. The pairing code itself sits in the top card of the page.
- * An accessory puts its linked sensors in the default slot.
  */
 @customElement("ha-apple-home-entry-settings")
 export class HaAppleHomeEntrySettings extends LitElement {
@@ -420,7 +466,6 @@ export class HaAppleHomeEntrySettings extends LitElement {
               : nothing
           }
           ${
-            // Until it is paired, the code at the top is all there is to do
             entry.paired
               ? html`<ha-row-item wrap-supporting-text>
                   <span slot="headline"
@@ -442,41 +487,51 @@ export class HaAppleHomeEntrySettings extends LitElement {
                     ${localize("ui.panel.config.apple_home.settings.unpair")}
                   </ha-button>
                 </ha-row-item>`
-              : nothing
-          }
-          ${
-            // Home Assistant names the bridges it manages
-            bridge && manual
-              ? html`<ha-row-item>
+              : html`<ha-row-item wrap-supporting-text>
                   <span slot="headline"
-                    >${localize("ui.panel.config.apple_home.settings.name")}</span
+                    >${localize(
+                      "ui.panel.config.apple_home.settings.pairing"
+                    )}</span
                   >
-                  <span slot="supporting-text">${bridge.name}</span>
-                  <ha-button
-                    slot="end"
-                    appearance="plain"
-                    size="s"
-                    @click=${this._rename}
+                  <span slot="supporting-text"
+                    >${localize(
+                      "ui.panel.config.apple_home.settings.pairing_not_paired"
+                    )}</span
                   >
-                    ${localize("ui.panel.config.apple_home.settings.rename")}
-                  </ha-button>
                 </ha-row-item>`
-              : nothing
           }
-          <slot></slot>
-          <ha-list-item-button
-            href=${`${APPLE_HOME_PATH}/network/${entry.entry_id}`}
-          >
+          <ha-row-item>
             <span slot="headline"
-              >${localize("ui.panel.config.apple_home.settings.network")}</span
+              >${localize("ui.panel.config.apple_home.settings.name")}</span
             >
-            <span slot="supporting-text"
-              >${localize("ui.panel.config.apple_home.settings.network_text", {
-                port: entry.port,
-              })}</span
+            <span slot="supporting-text">${entry.name}</span>
+            <ha-button
+              slot="end"
+              appearance="plain"
+              size="s"
+              @click=${this._rename}
             >
-            <ha-icon-next slot="end"></ha-icon-next>
-          </ha-list-item-button>
+              ${localize("ui.panel.config.apple_home.settings.rename")}
+            </ha-button>
+          </ha-row-item>
+          <ha-list-nav>
+            <ha-list-item-button
+              href=${`${APPLE_HOME_PATH}/network/${entry.entry_id}`}
+            >
+              <span slot="headline"
+                >${localize("ui.panel.config.apple_home.settings.network")}</span
+              >
+              <span slot="supporting-text"
+                >${localize(
+                  "ui.panel.config.apple_home.settings.network_text",
+                  {
+                    port: entry.port,
+                  }
+                )}</span
+              >
+              <ha-icon-next slot="end"></ha-icon-next>
+            </ha-list-item-button>
+          </ha-list-nav>
           ${
             // Home Assistant removes the bridges it manages
             !bridge || manual
@@ -523,25 +578,38 @@ export class HaAppleHomeEntrySettings extends LitElement {
       confirmText: localize("ui.panel.config.apple_home.settings.make_main"),
     });
     if (confirmed) {
-      await updateHomeKitEntry(this.hass, bridge.entry_id, { main: true });
+      await runAppleHomeAction(this, this.hass, () =>
+        updateHomeKitEntry(this.hass, bridge.entry_id, { main: true })
+      );
     }
   }
 
-  private async _rename() {
-    const bridge = this._bridge!;
-    const name = await showPromptDialog(this, {
-      title: this.hass.localize("ui.panel.config.apple_home.settings.name"),
-      inputLabel: this.hass.localize(
-        "ui.panel.config.apple_home.settings.name"
-      ),
-      defaultValue: bridge.name,
-      confirmText: this.hass.localize(
-        "ui.panel.config.apple_home.settings.rename"
-      ),
-    });
-    if (name) {
-      await updateHomeKitEntry(this.hass, bridge.entry_id, { name });
+  private async _rename(_ev?: Event, defaultValue = this.entry.name) {
+    const localize = this.hass.localize;
+    const entryId = this.entry.entry_id;
+    const name = (
+      await showPromptDialog(this, {
+        title: localize("ui.panel.config.apple_home.settings.name"),
+        inputLabel: localize("ui.panel.config.apple_home.settings.name"),
+        defaultValue,
+        confirmText: localize("ui.panel.config.apple_home.settings.rename"),
+      })
+    )?.trim();
+    if (!name || name === this.entry.name) {
+      return;
     }
+    // As the Apple Home app needs it
+    if (name.length < 3 || name.length > 25) {
+      await showAlertDialog(this, {
+        title: localize("ui.panel.config.apple_home.settings.name"),
+        text: localize("ui.panel.config.apple_home.settings.name_length"),
+      });
+      await this._rename(undefined, name);
+      return;
+    }
+    await runAppleHomeAction(this, this.hass, () =>
+      updateHomeKitEntry(this.hass, entryId, { name })
+    );
   }
 
   private _unpair() {

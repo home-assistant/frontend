@@ -152,6 +152,7 @@ class HaAppleHomeBridge extends LitElement {
             .rules=${rulesTarget(overview, bridge.entry_id).rules}
             .entities=${this.entities}
             .catalog=${this.catalog}
+            .several=${this.overview!.bridges.length > 1}
           ></ha-apple-home-shared-card>
 
           ${

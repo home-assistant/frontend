@@ -169,24 +169,29 @@ class HaAppleHomeAccessory extends LitElement {
                 </ha-card>`
               : nothing
           }
+          ${
+            entityId
+              ? html`<ha-card
+                  .header=${localize("ui.panel.config.apple_home.options.linked")}
+                >
+                  <div class="card-content list">
+                    <ha-apple-home-option-rows
+                      .hass=${this.hass}
+                      .entityId=${entityId}
+                      .options=${this._options}
+                      .groups=${["linked"]}
+                      @apple-home-options-changed=${this._optionsChanged}
+                    ></ha-apple-home-option-rows>
+                  </div>
+                </ha-card>`
+              : nothing
+          }
 
           <ha-apple-home-entry-settings
             .hass=${this.hass}
             .overview=${this.overview}
             .entry=${accessory}
-          >
-            ${
-              entityId
-                ? html`<ha-apple-home-option-rows
-                    .hass=${this.hass}
-                    .entityId=${entityId}
-                    .options=${this._options}
-                    .groups=${["linked"]}
-                    @apple-home-options-changed=${this._optionsChanged}
-                  ></ha-apple-home-option-rows>`
-                : nothing
-            }
-          </ha-apple-home-entry-settings>
+          ></ha-apple-home-entry-settings>
         </div>
       </hass-subpage>
     `;

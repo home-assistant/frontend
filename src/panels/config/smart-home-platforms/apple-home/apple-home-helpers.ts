@@ -52,7 +52,10 @@ import {
   unpairHomeKitEntry,
   updateHomeKitRules,
 } from "../../../../data/homekit";
-import { showConfirmationDialog } from "../../../../dialogs/generic/show-dialog-box";
+import {
+  showAlertDialog,
+  showConfirmationDialog,
+} from "../../../../dialogs/generic/show-dialog-box";
 import type { HomeAssistant } from "../../../../types";
 import { showAppleHomeAffectedDialog } from "./dialogs/show-dialog-apple-home-affected";
 
@@ -422,6 +425,61 @@ export const saveRulesWithPreview = async (
   return true;
 };
 
+// Codes Apple Home's commands, and the flows they start, answer with
+const ERROR_CODES = new Set([
+  "already_set_up",
+  "bridge_full",
+  "name_in_use",
+  "not_created",
+  "not_found",
+  "not_set_up",
+  "not_supported",
+  "option_conflict",
+  "paused",
+  "port_in_use",
+  "preview_outdated",
+]);
+
+/**
+ * What went wrong, translated where Apple Home answered with a code. Takes
+ * websocket errors and the rejections of REST calls, which carry the
+ * answer in their body.
+ */
+export const appleHomeErrorMessage = (
+  hass: HomeAssistant,
+  err: any
+): string => {
+  const code = err?.code;
+  if (typeof code === "string" && ERROR_CODES.has(code)) {
+    return hass.localize(`ui.panel.config.apple_home.errors.${code}` as any);
+  }
+  return (
+    err?.message ||
+    err?.body?.message ||
+    err?.error ||
+    hass.localize("ui.panel.config.apple_home.errors.unknown")
+  );
+};
+
+/** Runs an action, telling what went wrong; returns whether it worked. */
+export const runAppleHomeAction = async (
+  element: HTMLElement,
+  hass: HomeAssistant,
+  action: () => Promise<unknown>
+): Promise<boolean> => {
+  try {
+    await action();
+    return true;
+  } catch (err: unknown) {
+    await showAlertDialog(element, {
+      title: hass.localize("ui.panel.config.apple_home.errors.title"),
+      text: appleHomeErrorMessage(hass, err),
+      warning: true,
+    });
+    return false;
+  }
+};
+
 export const confirmUnpair = async (
   element: HTMLElement,
   hass: HomeAssistant,
@@ -435,7 +493,9 @@ export const confirmUnpair = async (
     destructive: true,
   });
   if (confirmed) {
-    await unpairHomeKitEntry(hass, entryId);
+    await runAppleHomeAction(element, hass, () =>
+      unpairHomeKitEntry(hass, entryId)
+    );
   }
 };
 
@@ -452,8 +512,12 @@ export const confirmDeleteEntry = async (
     confirmText: localize("ui.common.delete"),
     destructive: true,
   });
-  if (confirmed) {
-    await deleteConfigEntry(hass, entryId);
+  if (
+    confirmed &&
+    (await runAppleHomeAction(element, hass, () =>
+      deleteConfigEntry(hass, entryId)
+    ))
+  ) {
     navigate(APPLE_HOME_PATH, { replace: true });
   }
 };

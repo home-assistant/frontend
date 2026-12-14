@@ -28,6 +28,7 @@ import type {
   HomeKitCatalog,
   HomeKitEntityInfo,
   HomeKitOverview,
+  HomeKitPreview,
   HomeKitSuggestion,
 } from "../../../../data/homekit";
 import {
@@ -50,6 +51,7 @@ import {
   describeBridge,
   entityName,
   pairingStatus,
+  runAppleHomeAction,
 } from "./apple-home-helpers";
 import {
   showAppleHomeAddBridgeDialog,
@@ -65,6 +67,9 @@ class HaAppleHomeOverview extends LitElement {
   @property({ attribute: false }) public overview?: HomeKitOverview;
 
   @property({ type: Boolean }) public narrow = false;
+
+  // Suggestions being added, which waits for the accessory to start
+  @state() private _adding = new Set<string>();
 
   @state()
   @consume({ context: labelsContext, subscribe: true })
@@ -118,6 +123,7 @@ class HaAppleHomeOverview extends LitElement {
                                 .rules=${overview.rules}
                                 .entities=${this.entities}
                                 .catalog=${this.catalog}
+                                .several=${this.overview!.bridges.length > 1}
                               ></ha-apple-home-shared-card>
                             `
                           )}
@@ -443,14 +449,16 @@ class HaAppleHomeOverview extends LitElement {
   private _renderSuggestion(suggestion: HomeKitSuggestion) {
     const localize = this.hass.localize;
     const domain = computeDomain(suggestion.entity_id);
+    const kind =
+      domain === "camera" || domain === "lock" || domain === "remote"
+        ? domain
+        : "tv";
     const why =
       suggestion.reason === "on_bridge"
-        ? localize("ui.panel.config.apple_home.accessories.why_on_bridge")
-        : domain === "camera"
-          ? localize("ui.panel.config.apple_home.accessories.why_camera")
-          : domain === "lock"
-            ? localize("ui.panel.config.apple_home.accessories.why_lock")
-            : localize("ui.panel.config.apple_home.accessories.why_tv");
+        ? localize(
+            `ui.panel.config.apple_home.accessories.why_on_bridge_${kind}`
+          )
+        : localize(`ui.panel.config.apple_home.accessories.why_${kind}`);
     return html`
       <ha-list-item-base wrap-supporting-text>
         <ha-svg-icon
@@ -466,6 +474,7 @@ class HaAppleHomeOverview extends LitElement {
           appearance="plain"
           .entityId=${suggestion.entity_id}
           .reason=${suggestion.reason}
+          .disabled=${this._adding.has(suggestion.entity_id)}
           @click=${this._addAccessory}
         >
           ${localize("ui.panel.config.apple_home.accessories.add")}
@@ -479,7 +488,15 @@ class HaAppleHomeOverview extends LitElement {
   }
 
   private async _toggleEnabled(ev) {
-    await setHomeKitEnabled(this.hass, ev.target.checked);
+    const target = ev.target;
+    const enabled: boolean = target.checked;
+    if (
+      !(await runAppleHomeAction(this, this.hass, () =>
+        setHomeKitEnabled(this.hass, enabled)
+      ))
+    ) {
+      target.checked = !enabled;
+    }
   }
 
   private async _addBridge() {
@@ -503,7 +520,15 @@ class HaAppleHomeOverview extends LitElement {
 
   private async _letHaManage() {
     const localize = this.hass.localize;
-    const preview = await previewHomeKitManagement(this.hass, "auto");
+    let preview: HomeKitPreview | undefined;
+    if (
+      !(await runAppleHomeAction(this, this.hass, async () => {
+        preview = await previewHomeKitManagement(this.hass, "auto");
+      })) ||
+      !preview
+    ) {
+      return;
+    }
     const bridgeTitle = (entryId: string) =>
       this.overview?.bridges.find((b) => b.entry_id === entryId)?.title ??
       entryId;
@@ -555,15 +580,21 @@ class HaAppleHomeOverview extends LitElement {
     if (!confirmed) {
       return;
     }
-    try {
-      await setHomeKitManagement(this.hass, "auto", preview.token);
-    } catch (err: unknown) {
-      // Something changed since the preview, so ask again with the new one
-      if (isHomeKitPreviewOutdated(err)) {
-        await this._letHaManage();
-        return;
+    const token = preview.token;
+    let outdated = false;
+    await runAppleHomeAction(this, this.hass, async () => {
+      try {
+        await setHomeKitManagement(this.hass, "auto", token);
+      } catch (err: unknown) {
+        if (!isHomeKitPreviewOutdated(err)) {
+          throw err;
+        }
+        outdated = true;
       }
-      throw err;
+    });
+    // Something changed since the preview, so ask again with the new one
+    if (outdated) {
+      await this._letHaManage();
     }
   }
 
@@ -575,9 +606,22 @@ class HaAppleHomeOverview extends LitElement {
     ) {
       return;
     }
-    const result = await createHomeKitAccessory(this.hass, entityId);
-    if (result.entry_id) {
-      navigate(`${APPLE_HOME_PATH}/accessory/${result.entry_id}`);
+    // Waits for the accessory to start, which can take a while
+    this._adding = new Set([...this._adding, entityId]);
+    let entryId: string | undefined;
+    try {
+      await runAppleHomeAction(this, this.hass, async () => {
+        entryId =
+          (await createHomeKitAccessory(this.hass, entityId)).entry_id ??
+          undefined;
+      });
+    } finally {
+      this._adding = new Set(
+        [...this._adding].filter((adding) => adding !== entityId)
+      );
+    }
+    if (entryId) {
+      navigate(`${APPLE_HOME_PATH}/accessory/${entryId}`);
     }
   }
 
