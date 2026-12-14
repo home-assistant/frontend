@@ -113,8 +113,16 @@ export class EntityVoiceSettings extends SubscribeMixin(LitElement) {
   // For what is paired, which turning sharing off removes
   @state() private _homekitOverview?: HomeKitOverview;
 
+  // Apple Home's commands are for admins only
+  private get _appleHomeAvailable(): boolean {
+    return (
+      Boolean(this.hass.user?.is_admin) &&
+      isComponentLoaded(this.hass.config, "homekit")
+    );
+  }
+
   protected hassSubscribe() {
-    if (!isComponentLoaded(this.hass.config, "homekit")) {
+    if (!this._appleHomeAvailable) {
       return [];
     }
     // Names of what an entity is shown as
@@ -130,7 +138,7 @@ export class EntityVoiceSettings extends SubscribeMixin(LitElement) {
     if (
       changedProps.has("entityId") &&
       this.entityId &&
-      isComponentLoaded(this.hass.config, "homekit")
+      this._appleHomeAvailable
     ) {
       this._fetchHomeKit();
     }
