@@ -836,7 +836,6 @@ export class HaConfigDeviceDashboard extends LitElement {
 
     return html`
       <hass-tabs-subpage-data-table
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config"
         .tabs=${configSections.devices}

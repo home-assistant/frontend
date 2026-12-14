@@ -133,7 +133,6 @@ class ZWaveJSNodeConfig extends LitElement {
   protected render(): TemplateResult {
     if (this._error) {
       return html`<hass-error-screen
-        .hass=${this.hass}
         .error=${this.hass.localize(
           `ui.panel.config.zwave_js.node_config.error_${this._error}`
         )}

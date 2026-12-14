@@ -200,7 +200,6 @@ export class HaConfigTags extends SubscribeMixin(LitElement) {
   protected render() {
     return html`
       <hass-tabs-subpage-data-table
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config/connectivity"
         .route=${this.route}

@@ -137,7 +137,6 @@ export class LovelacePanel extends LitElement {
     if (panelState === "error") {
       return html`
         <hass-error-screen
-          .hass=${this.hass}
           title=${domainToName(this.hass!.localize, "lovelace")}
           .error=${this._errorMsg}
         >

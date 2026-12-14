@@ -121,7 +121,6 @@ class ZHADevicePage extends LitElement {
     if (!this._device || this._error) {
       return html`
         <hass-error-screen
-          .hass=${this.hass}
           .error=${
             this._error ||
             this.hass.localize("ui.panel.config.zha.device_page.not_found")
@@ -134,7 +133,6 @@ class ZHADevicePage extends LitElement {
 
     return html`
       <hass-tabs-subpage
-        .hass=${this.hass}
         .route=${this.route}
         .tabs=${tabNavigation}
         .backPath=${this._backPath}

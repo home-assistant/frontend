@@ -91,7 +91,6 @@ class HaConfigAppDashboard extends LitElement {
   protected render(): TemplateResult {
     if (this._error) {
       return html`<hass-error-screen
-        .hass=${this.hass}
         .error=${this._error}
       ></hass-error-screen>`;
     }
@@ -137,7 +136,6 @@ class HaConfigAppDashboard extends LitElement {
 
     return html`
       <hass-tabs-subpage
-        .hass=${this.hass}
         .route=${route}
         .tabs=${addonTabs}
         back-path=${this._fromStore ? "/config/apps/available" : "/config/apps"}

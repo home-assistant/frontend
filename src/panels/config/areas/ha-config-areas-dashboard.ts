@@ -164,7 +164,6 @@ export class HaConfigAreasDashboard extends LitElement {
 
     return html`
       <hass-tabs-subpage
-        .hass=${this.hass}
         .isWide=${this.isWide}
         back-path="/config"
         .tabs=${configSections.areas}

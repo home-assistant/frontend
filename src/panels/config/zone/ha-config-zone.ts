@@ -360,7 +360,6 @@ export class HaConfigZone extends SubscribeMixin(LitElement) {
 
     return html`
       <hass-tabs-subpage
-        .hass=${this.hass}
         .route=${this.route}
         back-path="/config"
         .tabs=${configSections.areas}

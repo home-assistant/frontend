@@ -172,7 +172,6 @@ class HaConfigEnergy extends LitElement {
 
     if (this._error) {
       return html`<hass-error-screen
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .error=${this._error}
       ></hass-error-screen>`;
@@ -190,7 +189,6 @@ class HaConfigEnergy extends LitElement {
 
     return html`
       <hass-tabs-subpage
-        .hass=${this.hass}
         back-path="/config/lovelace/dashboards"
         .route=${this.route}
         .tabs=${TABS}
