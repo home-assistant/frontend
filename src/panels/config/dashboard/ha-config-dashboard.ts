@@ -326,7 +326,6 @@ class HaConfigDashboard extends SubscribeMixin(LitElement) {
                               </a>
                             </div>
                             <ha-config-repairs
-                              .hass=${this.hass}
                               .narrow=${this.narrow}
                               .repairsIssues=${repairsIssues}
                             ></ha-config-repairs>

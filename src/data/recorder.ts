@@ -442,5 +442,5 @@ export const getDisplayUnit = (
 export const isExternalStatistic = (statisticsId: string): boolean =>
   statisticsId.includes(":");
 
-export const updateStatisticsIssues = (hass: Pick<HomeAssistant, "callWS">) =>
-  hass.callWS<undefined>({ type: "recorder/update_statistics_issues" });
+export const updateStatisticsIssues = (callWS: HomeAssistant["callWS"]) =>
+  callWS<undefined>({ type: "recorder/update_statistics_issues" });
