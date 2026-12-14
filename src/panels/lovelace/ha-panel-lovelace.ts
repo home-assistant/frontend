@@ -322,7 +322,7 @@ export class LovelacePanel extends LitElement {
         preloadWindow.llResProm?.catch(fetchDashboardResources) ??
         fetchDashboardResources();
       resourcesProm.then((resources) =>
-        loadLovelaceResources(resources, this.hass!)
+        loadLovelaceResources(resources, this.hass!.hassUrl)
       );
     }
     // Refreshing a YAML config can trigger an update event. We will ignore

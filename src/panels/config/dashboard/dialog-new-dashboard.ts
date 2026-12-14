@@ -339,7 +339,7 @@ class DialogNewDashboard extends LitElement implements HassDialog {
 
     try {
       const resources = await preloadWindow.llResProm;
-      await loadLovelaceResourcesAndWait(resources, this.hass);
+      await loadLovelaceResourcesAndWait(resources, this.hass.hassUrl);
     } catch (_err: unknown) {
       preloadWindow.llResProm = undefined;
       this._customStrategies = getCustomStrategiesForType("dashboard");
