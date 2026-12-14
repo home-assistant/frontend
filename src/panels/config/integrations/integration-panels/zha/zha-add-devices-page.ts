@@ -71,10 +71,12 @@ class ZHAAddDevicesPage extends LitElement {
 
   protected updated(changedProps: PropertyValues<this>) {
     super.updated(changedProps);
+    // The device registry can load after hass, and the search waits for it.
     if (
       changedProps.has("hass") &&
       !this._active &&
-      !changedProps.get("hass")
+      this.hass?.devices &&
+      !changedProps.get("hass")?.devices
     ) {
       this._subscribe();
     }
@@ -229,7 +231,9 @@ class ZHAAddDevicesPage extends LitElement {
   }
 
   private _subscribe(): void {
-    if (!this.hass) {
+    // Devices registered before the search starts are re-pairs, whose entity
+    // IDs the pairing card leaves alone.
+    if (!this.hass?.devices) {
       return;
     }
     this._deviceIdsAtOpen ??= new Set(Object.keys(this.hass.devices));
