@@ -755,7 +755,7 @@ const describeLegacyTrigger = (
 
     return localize(`${triggerTranslationBaseKey}.zone.description.full`, {
       entity: formatListWithOrs(locale, entityNames),
-      event: trigger.event.toString(),
+      event: trigger.event ?? "enter",
       zone: formatListWithOrs(locale, zones),
       numberOfZones: zones.length,
     });
@@ -792,7 +792,7 @@ const describeLegacyTrigger = (
       `${triggerTranslationBaseKey}.geo_location.description.full`,
       {
         source: formatListWithOrs(locale, sources),
-        event: trigger.event.toString(),
+        event: trigger.event ?? "enter",
         zone: formatListWithOrs(locale, zones),
         numberOfZones: zones.length,
       }
