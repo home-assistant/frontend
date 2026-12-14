@@ -323,8 +323,8 @@ importers:
         specifier: 4.0.4
         version: 4.0.4
       '@vvo/tzdb':
-        specifier: 6.211.0
-        version: 6.211.0
+        specifier: 6.212.0
+        version: 6.212.0
       '@webcomponents/scoped-custom-element-registry':
         specifier: 0.0.11
         version: 0.0.11
@@ -4535,8 +4535,8 @@ packages:
   '@vscode/web-custom-data@0.4.13':
     resolution: {integrity: sha512-2ZUIRfhofZ/npLlf872EBnPmn27Kt4M2UssmQIfnJvgGgMYZJ5fvtHEDnttBBf2hnVtBgNCqZMVHJA+wsFVqTA==}
 
-  '@vvo/tzdb@6.211.0':
-    resolution: {integrity: sha512-3nB5/0NhcAUB82lIGjQ3KjK7jCCVBr+48NwJ0/1zsTstIVvHuvU1/WZWUGkPfS0FvRaR/6t6c16CiLMdiZDKuA==}
+  '@vvo/tzdb@6.212.0':
+    resolution: {integrity: sha512-qlDbksedLnOe9oszYIBM6ot7Rycb5xQ+aRhMVIlR2i37JRscSa3dFcldVtCScwaKFCxaYoZw3V7lAd6ERI7KhQ==}
 
   '@wc-toolkit/cem-generator-lit@0.1.27':
     resolution: {integrity: sha512-Nf8fZjy7lXXM3UkpIkDgCUksvcAnE1/plagl1UW5sj/Gq2K9S4kebdd405hMuQSLZGhoTJBAZr6IKsXOOJKbsA==}
@@ -13136,7 +13136,7 @@ snapshots:
 
   '@vscode/web-custom-data@0.4.13': {}
 
-  '@vvo/tzdb@6.211.0': {}
+  '@vvo/tzdb@6.212.0': {}
 
   '@wc-toolkit/cem-generator-lit@0.1.27':
     dependencies:
