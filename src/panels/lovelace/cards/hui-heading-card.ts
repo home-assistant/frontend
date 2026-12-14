@@ -53,7 +53,19 @@ export class HuiHeadingCard extends LitElement implements LovelaceCard {
     };
   }
 
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  private _hass?: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant | undefined {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant | undefined) {
+    this._hass = hass;
+    this._badges?.forEach((badge) => {
+      badge.hass = hass;
+    });
+  }
 
   @property({ type: Boolean }) public preview = false;
 
@@ -76,15 +88,6 @@ export class HuiHeadingCard extends LitElement implements LovelaceCard {
       },
       ...migrateHeadingCardConfig(config),
     };
-  }
-
-  protected shouldUpdate(changedProps: PropertyValues<this>): boolean {
-    if (changedProps.has("hass")) {
-      this._badges?.forEach((badge) => {
-        badge.hass = this.hass;
-      });
-    }
-    return changedProps.size > 1 || !changedProps.has("hass");
   }
 
   protected willUpdate(changedProperties: PropertyValues<this>): void {

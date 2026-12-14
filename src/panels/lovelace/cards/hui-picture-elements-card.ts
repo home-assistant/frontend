@@ -55,7 +55,25 @@ class HuiPictureElementsCard extends LitElement implements LovelaceCard {
     return document.createElement("hui-picture-elements-card-editor");
   }
 
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  private _hass?: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant | undefined {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant | undefined) {
+    const oldHass = this._hass;
+    this._hass = hass;
+    if (hass && this._elements) {
+      for (const element of this._elements) {
+        element.hass = hass;
+      }
+    }
+    if (Boolean(oldHass) !== Boolean(hass)) {
+      this.requestUpdate();
+    }
+  }
 
   @property({ type: Boolean }) public preview = false;
 
@@ -143,18 +161,6 @@ class HuiPictureElementsCard extends LitElement implements LovelaceCard {
       const cardElement = this._createElement(element);
       return cardElement;
     });
-  }
-
-  protected shouldUpdate(changedProps: PropertyValues<this>): boolean {
-    if (!changedProps.has("hass")) {
-      return true;
-    }
-    if (this._elements && this.hass) {
-      for (const element of this._elements) {
-        element.hass = this.hass;
-      }
-    }
-    return changedProps.size > 1 || !changedProps.get("hass");
   }
 
   protected updated(changedProps: PropertyValues): void {

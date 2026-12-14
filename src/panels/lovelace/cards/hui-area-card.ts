@@ -110,7 +110,19 @@ export interface AreaCardFeatureContext extends LovelaceCardFeatureContext {
 
 @customElement("hui-area-card")
 export class HuiAreaCard extends LitElement implements LovelaceCard {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  private _hass!: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant) {
+    this._hass = hass;
+    this._cardFeatures?.forEach((features) => {
+      features.hass = hass;
+    });
+  }
 
   @property({ attribute: false }) public layout?: string;
 
@@ -610,15 +622,6 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
   private _featureRows = memoizeOne((config: AreaCardConfig) =>
     computeCardFeatureRows(config.features, this._featurePosition(config))
   );
-
-  protected shouldUpdate(changedProps: PropertyValues<this>): boolean {
-    if (changedProps.has("hass")) {
-      this._cardFeatures?.forEach((features) => {
-        features.hass = this.hass;
-      });
-    }
-    return changedProps.size > 1 || !changedProps.has("hass");
-  }
 
   public willUpdate(changedProps: PropertyValues) {
     if (changedProps.has("_config") || this._ratio === null) {
