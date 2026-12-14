@@ -10812,7 +10812,6 @@
             "make_main": "Make main bridge",
             "pairing": "Pairing",
             "pairing_paired": "Paired with the Apple Home app. Unpair removes it from the Apple Home app and shows a new code here to add it again.",
-            "pairing_not_paired": "Not paired yet. Scan the code at the top with the Apple Home app. Unpair shows up once it is paired.",
             "unpair": "Unpair",
             "unpair_confirm": "Removes it from the Apple Home app and shows a new code to add it again. Its rooms, scenes and automations there are lost.",
             "name": "Name",

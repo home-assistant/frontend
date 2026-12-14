@@ -467,6 +467,7 @@ export class HaAppleHomeEntrySettings extends LitElement {
               : nothing
           }
           ${
+            // Until it is paired, the code at the top is all there is to do
             entry.paired
               ? html`<ha-row-item wrap-supporting-text>
                   <span slot="headline"
@@ -488,18 +489,7 @@ export class HaAppleHomeEntrySettings extends LitElement {
                     ${localize("ui.panel.config.apple_home.settings.unpair")}
                   </ha-button>
                 </ha-row-item>`
-              : html`<ha-row-item wrap-supporting-text>
-                  <span slot="headline"
-                    >${localize(
-                      "ui.panel.config.apple_home.settings.pairing"
-                    )}</span
-                  >
-                  <span slot="supporting-text"
-                    >${localize(
-                      "ui.panel.config.apple_home.settings.pairing_not_paired"
-                    )}</span
-                  >
-                </ha-row-item>`
+              : nothing
           }
           ${
             // Home Assistant names the bridges it manages
