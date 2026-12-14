@@ -757,8 +757,8 @@ importers:
         specifier: 1.1.2
         version: 1.1.2(core-js@3.51.0)(typescript@6.0.3)
       '@storybook/addon-a11y':
-        specifier: 11.0.4
-        version: 11.0.4(storybook@11.0.5(prettier@3.10.2)(react@19.3.1))
+        specifier: 11.0.5
+        version: 11.0.5(storybook@11.0.5(prettier@3.10.2)(react@19.3.1))
       '@storybook/addon-docs':
         specifier: 11.0.5
         version: 11.0.5(storybook@11.0.5(prettier@3.10.2)(react@19.3.1))
@@ -3692,10 +3692,10 @@ packages:
   '@socket.io/component-emitter@3.1.2':
     resolution: {integrity: sha512-9BCxFwvbGg/RsZK9tjXd8s4UcwR0MWeFQ1XEKIQVVvAGJyINdrqKMcTRyLoK8Rse1GjzLV9cwjWV1olXRWEXVA==}
 
-  '@storybook/addon-a11y@11.0.4':
-    resolution: {integrity: sha512-8xfQd7OPnVwWCCWOaGKn3vkIHttHJZ9Y+5Vbq16yxNcQ6IV9jhiAmvnni6kMSki+EfvDSA8q3GdeibmhplpFWA==}
+  '@storybook/addon-a11y@11.0.5':
+    resolution: {integrity: sha512-8jO/Y4x1JMP+gEIFRFx+dus85Iq1Jf/bPrdK8YvO3a1Hk/bhDBd2fR8cQX78kG3KeHMKNdaWCSA5Mw8n4KaMqQ==}
     peerDependencies:
-      storybook: ^11.0.4
+      storybook: ^11.0.5
 
   '@storybook/addon-docs@11.0.5':
     resolution: {integrity: sha512-MANvB0OXJ2sqKGcdX9nDe9Q1rmjSrhg+iQAysaydPDSiKQrs0M0u6xS5hdwcgzBHZcmomlqy+EtrfC4riGKvZw==}
@@ -12356,7 +12356,7 @@ snapshots:
 
   '@socket.io/component-emitter@3.1.2': {}
 
-  '@storybook/addon-a11y@11.0.4(storybook@11.0.5(prettier@3.10.2)(react@19.3.1))':
+  '@storybook/addon-a11y@11.0.5(storybook@11.0.5(prettier@3.10.2)(react@19.3.1))':
     dependencies:
       axe-core: 4.13.0
       storybook: 11.0.5(prettier@3.10.2)(react@19.3.1)
