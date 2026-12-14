@@ -67,7 +67,6 @@ export class HuiDashboardLoading extends LitElement {
       return html`
         <hass-loading-screen
           rootnav
-          .hass=${this.hass}
           .narrow=${this.narrow}
         ></hass-loading-screen>
       `;
