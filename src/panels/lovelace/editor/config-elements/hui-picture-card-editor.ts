@@ -1,17 +1,18 @@
 import { mdiGestureTap } from "@mdi/js";
 import { html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import { assert, assign, object, optional, string, union } from "superstruct";
 import memoizeOne from "memoize-one";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
-import type { SchemaUnion } from "../../../../components/ha-form/types";
-import type { HomeAssistant } from "../../../../types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import type { PictureCardConfig } from "../../cards/types";
 import type { LovelaceCardEditor } from "../../types";
 import { ACTION_RELATED_CONTEXT } from "../../components/hui-action-editor";
 import { actionConfigStruct } from "../structs/action-struct";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
+import { editorTranslations } from "../editor-translations";
 
 const cardConfigStruct = assign(
   baseLovelaceCardConfig,
@@ -31,12 +32,12 @@ export class HuiPictureCardEditor
   extends LitElement
   implements LovelaceCardEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _config?: PictureCardConfig;
 
   private _schema = memoizeOne(
-    (localize: LocalizeFunc) =>
+    (contentIdHelper: string) =>
       [
         {
           name: "image",
@@ -45,9 +46,7 @@ export class HuiPictureCardEditor
               accept: ["image/*"] as string[],
               image_upload: true,
               hide_content_type: true,
-              content_id_helper: localize(
-                "ui.panel.lovelace.editor.card.picture.content_id_helper"
-              ),
+              content_id_helper: contentIdHelper,
             },
           },
         },
@@ -88,7 +87,11 @@ export class HuiPictureCardEditor
             },
           ],
         },
-      ] as const
+      ] as const satisfies readonly HaFormSchema[]
+  );
+
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(localize, "ui.panel.lovelace.editor.card.picture")
   );
 
   public setConfig(config: PictureCardConfig): void {
@@ -97,16 +100,23 @@ export class HuiPictureCardEditor
   }
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
+    const translations = this._translations(this._localize);
+
+    const schema = this._schema(
+      this._localize("ui.panel.lovelace.editor.card.picture.content_id_helper")
+    );
+
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${this._processData(this._config)}
-        .schema=${this._schema(this.hass.localize)}
-        .computeLabel=${this._computeLabelCallback}
+        .schema=${schema}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -122,28 +132,6 @@ export class HuiPictureCardEditor
   private _valueChanged(ev: CustomEvent): void {
     fireEvent(this, "config-changed", { config: ev.detail.value });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    switch (schema.name) {
-      case "theme":
-        return `${this.hass!.localize(
-          "ui.panel.lovelace.editor.card.generic.theme"
-        )} (${this.hass!.localize(
-          "ui.panel.lovelace.editor.card.config.optional"
-        )})`;
-      default:
-        return (
-          this.hass!.localize(
-            `ui.panel.lovelace.editor.card.picture-card.${schema.name}`
-          ) ||
-          this.hass!.localize(
-            `ui.panel.lovelace.editor.card.generic.${schema.name}`
-          )
-        );
-    }
-  };
 }
 
 declare global {

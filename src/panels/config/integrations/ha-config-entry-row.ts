@@ -728,7 +728,7 @@ export class HaConfigEntryRow extends LitElement {
     if (newName === null) {
       return;
     }
-    await updateConfigEntry(this.hass, this.data.entry.entry_id, {
+    await updateConfigEntry(this.hass.callWS, this.data.entry.entry_id, {
       title: newName,
     });
   };
@@ -737,7 +737,7 @@ export class HaConfigEntryRow extends LitElement {
     const anchor = ev.currentTarget;
     ev.preventDefault();
     const signedUrl = await getSignedPath(
-      this.hass,
+      this.hass.callWS,
       anchor.getAttribute("href")
     );
     fileDownload(signedUrl.path);
@@ -788,7 +788,7 @@ export class HaConfigEntryRow extends LitElement {
 
     let result: DisableConfigEntryResult;
     try {
-      result = await enableConfigEntry(this.hass, entryId);
+      result = await enableConfigEntry(this.hass.callWS, entryId);
     } catch (err: any) {
       showAlertDialog(this, {
         title: this.hass.localize(

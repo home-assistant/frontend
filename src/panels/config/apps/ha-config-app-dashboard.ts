@@ -91,14 +91,12 @@ class HaConfigAppDashboard extends LitElement {
   protected render(): TemplateResult {
     if (this._error) {
       return html`<hass-error-screen
-        .hass=${this.hass}
         .error=${this._error}
       ></hass-error-screen>`;
     }
 
     if (!this._addon) {
       return html`<hass-loading-screen
-        .hass=${this.hass}
         .narrow=${this.narrow}
       ></hass-loading-screen>`;
     }
@@ -138,7 +136,6 @@ class HaConfigAppDashboard extends LitElement {
 
     return html`
       <hass-tabs-subpage
-        .hass=${this.hass}
         .route=${route}
         .tabs=${addonTabs}
         back-path=${this._fromStore ? "/config/apps/available" : "/config/apps"}
@@ -190,7 +187,7 @@ class HaConfigAppDashboard extends LitElement {
     slug: string,
     repositoryUrl: string
   ): Promise<void> {
-    const storeInfo = await fetchSupervisorStore(this.hass);
+    const storeInfo = await fetchSupervisorStore(this.hass.callWS);
     if (storeInfo.repositories.some((repo) => repo.source === repositoryUrl)) {
       // Repository is already installed, addon just doesn't exist
       return;

@@ -6,7 +6,10 @@ import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../../common/decorators/consume";
 import { transform } from "../../../../common/decorators/transform";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
-import type { LocalizeFunc } from "../../../../common/translations/localize";
+import type {
+  LocalizeFunc,
+  LocalizeKeys,
+} from "../../../../common/translations/localize";
 import "../../../../components/entity/ha-statistic-picker";
 import "../../../../components/ha-alert";
 import "../../../../components/input/ha-input";
@@ -141,6 +144,16 @@ export class HaEnergyDeviceEditor extends EnergyEditorMixin(
     this._loadUnits();
   }
 
+  private _t(key: string, params?: Record<string, string>): string {
+    const prefix = this.params.resource
+      ? `device_consumption_${this.params.resource}`
+      : "device_consumption";
+    return this._localize(
+      `ui.panel.config.energy.${prefix}.dialog.${key}` as LocalizeKeys,
+      params
+    );
+  }
+
   private async _loadUnits() {
     const [energy, power] = await Promise.all([
       getSensorDeviceClassConvertibleUnits(this._api.callWS, "energy"),
@@ -245,21 +258,16 @@ export class HaEnergyDeviceEditor extends EnergyEditorMixin(
           .helpMissingEntityUrl=${energyStatisticHelpUrl}
           .includeUnitClass=${energyUnitClasses}
           .value=${this._device?.stat_consumption}
-          .label=${this._localize(
-            "ui.panel.config.energy.device_consumption.dialog.device_consumption_energy"
-          )}
+          .label=${this._t("device_consumption_energy")}
           .excludeStatistics=${this._excludeList}
           @value-changed=${this._statisticChanged}
           .disabled=${this._saving}
-          .helper=${this._localize(
-            "ui.panel.config.energy.device_consumption.dialog.selected_stat_intro",
-            { unit: this._energy_units?.join(", ") || "" }
-          )}
+          .helper=${this._t("selected_stat_intro", {
+            unit: this._energy_units?.join(", ") || "",
+          })}
         ></ha-statistic-picker>
         <ha-input
-          .label=${this._localize(
-            "ui.panel.config.energy.device_consumption.dialog.display_name"
-          )}
+          .label=${this._t("display_name")}
           .disabled=${!this._device || this._saving}
           .value=${this._device?.name || ""}
           .placeholder=${this._namePlaceholder()}
@@ -273,34 +281,25 @@ export class HaEnergyDeviceEditor extends EnergyEditorMixin(
       <ha-statistic-picker
         .includeUnitClass=${powerUnitClasses}
         .value=${this._device?.stat_rate}
-        .label=${this._localize(
-          "ui.panel.config.energy.device_consumption.dialog.device_consumption_power"
-        )}
+        .label=${this._t("device_consumption_power")}
         .excludeStatistics=${this._excludeListPower}
         @value-changed=${this._powerStatisticChanged}
         .disabled=${this._saving}
-        .helper=${this._localize(
-          "ui.panel.config.energy.device_consumption.dialog.selected_stat_intro",
-          { unit: this._power_units?.join(", ") || "" }
-        )}
+        .helper=${this._t("selected_stat_intro", {
+          unit: this._power_units?.join(", ") || "",
+        })}
       ></ha-statistic-picker>
 
       <wa-divider></wa-divider>
 
       <ha-energy-upstream-device-picker
-        .label=${this._localize(
-          "ui.panel.config.energy.device_consumption.dialog.included_in_device"
-        )}
-        .helper=${this._localize(
-          "ui.panel.config.energy.device_consumption.dialog.included_in_device_helper"
-        )}
+        .label=${this._t("included_in_device")}
+        .helper=${this._t("included_in_device_helper")}
         .value=${this._device?.included_in_stat}
         .possibleParents=${this._possibleParents}
         .devices=${this.params.device_consumptions}
         .statsMetadata=${this.params.statsMetadata}
-        .emptyLabel=${this._localize(
-          "ui.panel.config.energy.device_consumption.dialog.no_upstream_devices"
-        )}
+        .emptyLabel=${this._t("no_upstream_devices")}
         .disabled=${!this._device || this._saving}
         @value-changed=${this._parentChanged}
       ></ha-energy-upstream-device-picker>
@@ -459,9 +458,7 @@ export class HaEnergyDeviceEditor extends EnergyEditorMixin(
           ),
         },
       ],
-      intro: this._localize(
-        "ui.panel.config.energy.device_consumption.dialog.energy_sensor_needed"
-      ),
+      intro: this._t("energy_sensor_needed"),
       exclude: this._excludeList,
       statsMetadata: this.params.statsMetadata,
     });

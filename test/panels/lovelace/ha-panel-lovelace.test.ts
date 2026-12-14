@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { subscribeLovelaceUpdates } from "../../../src/data/lovelace";
+import type { LovelaceRawConfig } from "../../../src/data/lovelace/config/types";
 import { fetchConfig } from "../../../src/data/lovelace/config/types";
+import type { WindowWithPreloads } from "../../../src/data/preloads";
 import "../../../src/panels/lovelace/ha-panel-lovelace";
 
 type LovelacePanel = HTMLElement & {
@@ -63,9 +65,54 @@ const openPanel = async (urlPath: string) => {
   return { panel, unsub, notifyUpdated: () => notifyUpdated() };
 };
 
+const preloadWindow = window as WindowWithPreloads;
+
+const preloadConfig = (
+  urlPath: string,
+  confProm: Promise<LovelaceRawConfig>
+) => {
+  confProm.catch(() => undefined);
+  preloadWindow.llConfUrlPath = urlPath;
+  preloadWindow.llConfProm = confProm;
+};
+
 afterEach(() => {
   document.body.replaceChildren();
   vi.clearAllMocks();
+  delete preloadWindow.llConfProm;
+  delete preloadWindow.llConfUrlPath;
+});
+
+describe("ha-panel-lovelace config preload", () => {
+  it("uses the preloaded config of its own dashboard", async () => {
+    preloadConfig("dashboard-test", Promise.resolve({ views: [] }));
+    await openPanel("dashboard-test");
+    expect(fetchConfig).not.toHaveBeenCalled();
+    expect(preloadWindow.llConfProm).toBeUndefined();
+  });
+
+  it("ignores the preloaded config of another dashboard", async () => {
+    preloadConfig("dashboard-other", Promise.resolve({ views: [] }));
+    await openPanel("dashboard-test");
+    expect(fetchConfig).toHaveBeenCalledTimes(1);
+    expect(fetchConfig).toHaveBeenCalledWith(
+      expect.anything(),
+      "dashboard-test",
+      false
+    );
+    expect(preloadWindow.llConfProm).toBeUndefined();
+  });
+
+  it("fetches the config again when its preload failed", async () => {
+    preloadConfig("dashboard-test", Promise.reject(new Error("closed")));
+    await openPanel("dashboard-test");
+    expect(fetchConfig).toHaveBeenCalledTimes(1);
+    expect(fetchConfig).toHaveBeenCalledWith(
+      expect.anything(),
+      "dashboard-test",
+      false
+    );
+  });
 });
 
 describe("ha-panel-lovelace config updates", () => {

@@ -1,5 +1,5 @@
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import { fireEvent } from "../../common/dom/fire_event";
 import "../../components/ha-bottom-sheet";
 import "../../components/ha-dialog";
@@ -7,7 +7,6 @@ import "../../components/ha-icon";
 import "../../components/ha-svg-icon";
 import "../../components/item/ha-list-item-button";
 import "../../components/list/ha-list-base";
-import type { HomeAssistant } from "../../types";
 import type { HassDialog } from "../make-dialog-manager";
 import type { ListItemsDialogParams } from "./show-list-items-dialog";
 
@@ -16,8 +15,6 @@ export class ListItemsDialog
   extends LitElement
   implements HassDialog<ListItemsDialogParams>
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @state() private _params?: ListItemsDialogParams;
 
   @state() private _open = false;
@@ -45,7 +42,7 @@ export class ListItemsDialog
   }
 
   protected render() {
-    if (!this._params || !this.hass) {
+    if (!this._params) {
       return nothing;
     }
 

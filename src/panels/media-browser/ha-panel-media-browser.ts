@@ -290,7 +290,10 @@ class PanelMediaBrowser extends LitElement {
     this._player.showResolvingNewMediaPicked();
     let resolvedUrl: ResolvedMediaSource;
     try {
-      resolvedUrl = await resolveMediaSource(this.hass, item.media_content_id);
+      resolvedUrl = await resolveMediaSource(
+        this.hass.callWS,
+        item.media_content_id
+      );
     } catch (err: any) {
       showAlertDialog(this, {
         title: this.hass.localize(

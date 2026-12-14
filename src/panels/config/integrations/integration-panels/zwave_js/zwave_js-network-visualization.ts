@@ -140,7 +140,6 @@ export class ZWaveJSNetworkVisualization extends SubscribeMixin(LitElement) {
   protected render() {
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .header=${this.hass.localize(
           "ui.panel.config.zwave_js.navigation.visualization"

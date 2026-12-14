@@ -1,8 +1,19 @@
+import type { ContextType } from "@lit/context";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { css, LitElement, nothing } from "lit";
 import type { PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators";
-import type { HomeAssistant } from "../../../types";
+import { consume } from "../../../common/decorators/consume";
+import { consumeEntityState } from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
+import {
+  apiContext,
+  connectionContext,
+  uiContext,
+} from "../../../data/context";
 import type { LovelaceViewBackgroundConfig } from "../../../data/lovelace/config/view";
+import type { Themes } from "../../../data/ws-themes";
+import type { HomeAssistantConnection, HomeAssistantUI } from "../../../types";
 import {
   getImageEntityIdFromMediaSourceContentId,
   isMediaSourceContentId,
@@ -12,14 +23,34 @@ import { computeImageUrl } from "../../../data/image";
 
 @customElement("hui-view-background")
 export class HUIViewBackground extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) background?:
     string | LovelaceViewBackgroundConfig | undefined;
 
   @state({ attribute: false }) resolvedImage?: string;
 
-  private _entityId: string | undefined = undefined;
+  @state() private _entityId?: string;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["_entityId"] })
+  private _stateObj?: HassEntityState;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, Themes>({
+    transformer: ({ themes }) => themes,
+  })
+  // @ts-ignore re-applies the theme background only, its value is never read
+  private _themes?: Themes;
+
+  @state()
+  @consume({ context: connectionContext, subscribe: true })
+  @transform<HomeAssistantConnection, HomeAssistantConnection["hassUrl"]>({
+    transformer: ({ hassUrl }) => hassUrl,
+  })
+  private _hassUrl!: HomeAssistantConnection["hassUrl"];
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   protected render() {
     return nothing;
@@ -41,25 +72,23 @@ export class HUIViewBackground extends LitElement {
     const backgroundImage = this._getBackgroundImage(this.background);
 
     if (!backgroundImage || !isMediaSourceContentId(backgroundImage)) {
-      this._entityId = undefined;
       this.resolvedImage = undefined;
       return;
     }
 
     let resolvedUrl: string | undefined;
-    this._entityId = getImageEntityIdFromMediaSourceContentId(backgroundImage);
     if (this._entityId) {
-      const stateObj = this.hass.states[this._entityId];
+      const stateObj = this._stateObj;
       if (stateObj) {
         const url = computeImageUrl(stateObj);
         if (url) {
           const image = new Image();
-          image.src = this.hass.hassUrl(url);
+          image.src = this._hassUrl(url);
           try {
             await image.decode();
-            const newStateObj = this.hass.states[this._entityId];
+            const newStateObj = this._stateObj;
             // Discard if stale
-            if (url !== computeImageUrl(newStateObj)) {
+            if (!newStateObj || url !== computeImageUrl(newStateObj)) {
               return;
             }
             resolvedUrl = url;
@@ -71,7 +100,7 @@ export class HUIViewBackground extends LitElement {
     } else {
       try {
         resolvedUrl = (
-          await resolveMediaSourceWithCache(this.hass, backgroundImage)
+          await resolveMediaSourceWithCache(this._api.callWS, backgroundImage)
         ).url;
       } catch {
         resolvedUrl = undefined;
@@ -124,7 +153,7 @@ export class HUIViewBackground extends LitElement {
       const alignment = background.alignment ?? "center";
       const size = background.size ?? "cover";
       const repeat = background.repeat ?? "no-repeat";
-      return `${alignment} / ${size} ${repeat} url('${this.hass.hassUrl(this.resolvedImage || image)}')`;
+      return `${alignment} / ${size} ${repeat} url('${this._hassUrl(this.resolvedImage || image)}')`;
     }
     if (typeof background === "string") {
       if (isMediaSourceContentId(background) && !this.resolvedImage) {
@@ -146,36 +175,31 @@ export class HUIViewBackground extends LitElement {
     return null;
   }
 
-  protected willUpdate(changedProperties: PropertyValues<this>) {
+  protected willUpdate(changedProperties: PropertyValues) {
     super.willUpdate(changedProperties);
-    let applyTheme = false;
-    if (changedProperties.has("hass") && this.hass) {
-      const oldHass = changedProperties.get("hass");
-      if (
-        !oldHass ||
-        this.hass.themes !== oldHass.themes ||
-        this.hass.selectedTheme !== oldHass.selectedTheme
-      ) {
-        applyTheme = true;
-      }
-      if (
-        this._entityId &&
-        this.hass.states[this._entityId] !== oldHass?.states[this._entityId]
-      ) {
-        this._fetchMedia();
-        applyTheme = true;
-      }
-    }
-
     if (changedProperties.has("background")) {
-      applyTheme = true;
-      this._fetchMedia();
+      const backgroundImage = this._getBackgroundImage(this.background);
+      this._entityId =
+        backgroundImage && isMediaSourceContentId(backgroundImage)
+          ? getImageEntityIdFromMediaSourceContentId(backgroundImage)
+          : undefined;
     }
-    if (changedProperties.has("resolvedImage")) {
-      applyTheme = true;
-    }
-    if (applyTheme) {
+    if (
+      changedProperties.has("background") ||
+      changedProperties.has("resolvedImage") ||
+      changedProperties.has("_themes")
+    ) {
       this._applyTheme();
+    }
+  }
+
+  protected updated(changedProperties: PropertyValues) {
+    super.updated(changedProperties);
+    if (
+      changedProperties.has("background") ||
+      (this._entityId && changedProperties.has("_stateObj"))
+    ) {
+      this._fetchMedia();
     }
   }
 

@@ -194,7 +194,7 @@ class HuiEnergySelfSufficiencyGaugeCard
       color: var(--secondary-text-color);
     }
 
-    ha-tooltip::part(base__popup) {
+    ha-tooltip::part(tooltip__popup) {
       margin-top: 4px;
     }
   `;

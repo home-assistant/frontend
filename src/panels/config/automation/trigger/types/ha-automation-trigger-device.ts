@@ -1,3 +1,4 @@
+import type { ContextType } from "@lit/context";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -9,7 +10,13 @@ import "../../../../../components/device/ha-device-picker";
 import "../../../../../components/device/ha-device-trigger-picker";
 import { computeInitialHaFormData } from "../../../../../components/ha-form/compute-initial-ha-form-data";
 import "../../../../../components/ha-form/ha-form";
-import { fullEntitiesContext } from "../../../../../data/context";
+import {
+  apiContext,
+  connectionContext,
+  devicesContext,
+  fullEntitiesContext,
+  internationalizationContext,
+} from "../../../../../data/context";
 import type {
   DeviceCapabilities,
   DeviceTrigger,
@@ -28,7 +35,6 @@ import {
   type DeviceCompositeSplits,
 } from "../../../../../data/device/device_registry";
 import type { EntityRegistryEntry } from "../../../../../data/entity/entity_registry";
-import type { HomeAssistant } from "../../../../../types";
 import {
   deviceAutomationErrorText,
   deviceErrorText,
@@ -41,7 +47,19 @@ export class HaDeviceTrigger extends LitElement {
     inlineFields: ["device_id", "domain"],
   });
 
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: devicesContext, subscribe: true })
+  private _devices!: ContextType<typeof devicesContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
 
   @property({ type: Object }) public trigger!: DeviceTrigger;
 
@@ -88,7 +106,7 @@ export class HaDeviceTrigger extends LitElement {
 
   public shouldUpdate(_changedProperties: PropertyValues<this>) {
     const mode = deviceAutomationEditorMode(
-      this.hass,
+      this._devices,
       this.trigger.device_id,
       this._compositeSplits
     );
@@ -103,7 +121,7 @@ export class HaDeviceTrigger extends LitElement {
         this,
         "ui-mode-not-available",
         Error(
-          this.hass.localize(
+          this._i18n.localize(
             "ui.panel.config.automation.editor.edit_unknown_device"
           )
         )
@@ -115,7 +133,7 @@ export class HaDeviceTrigger extends LitElement {
 
   private async _resolveReplacements(compositeSplits: DeviceCompositeSplits) {
     this._replacementDeviceIds = await fetchReplacementDevices(
-      this.hass,
+      { devices: this._devices, callWS: this._api.callWS },
       this._entityReg,
       this.trigger,
       compositeSplits,
@@ -132,8 +150,8 @@ export class HaDeviceTrigger extends LitElement {
       // Resolve the candidates before exposing the split map, so the picker
       // never offers one that cannot host the automation.
       const compositeSplits = await fetchDeviceCompositeSplits(
-        this.hass.connection,
-        this.hass.callWS
+        this._connection.connection,
+        this._api.callWS
       );
       await this._resolveReplacements(compositeSplits);
       this._compositeSplits = compositeSplits;
@@ -156,12 +174,12 @@ export class HaDeviceTrigger extends LitElement {
         .invalid=${!!deviceError}
         .errorMessage=${
           deviceError
-            ? deviceErrorText(this.hass.localize, deviceError)
+            ? deviceErrorText(this._i18n.localize, deviceError)
             : undefined
         }
         @value-changed=${this._devicePicked}
         .disabled=${this.disabled}
-        .label=${this.hass.localize(
+        .label=${this._i18n.localize(
           "ui.panel.config.automation.editor.triggers.type.device.label"
         )}
       ></ha-device-picker>
@@ -170,7 +188,7 @@ export class HaDeviceTrigger extends LitElement {
         .errorMessage=${
           automationError
             ? deviceAutomationErrorText(
-                this.hass.localize,
+                this._i18n.localize,
                 "triggers",
                 automationError
               )
@@ -180,7 +198,7 @@ export class HaDeviceTrigger extends LitElement {
         .deviceId=${deviceId}
         @value-changed=${this._deviceTriggerPicked}
         .disabled=${this.disabled}
-        .label=${this.hass.localize(
+        .label=${this._i18n.localize(
           "ui.panel.config.automation.editor.triggers.type.device.trigger"
         )}
       ></ha-device-trigger-picker>
@@ -188,16 +206,15 @@ export class HaDeviceTrigger extends LitElement {
         this._capabilities?.extra_fields
           ? html`
               <ha-form
-                .hass=${this.hass}
                 .data=${this._extraFieldsData(this.trigger, this._capabilities)}
                 .schema=${this._capabilities.extra_fields}
                 .disabled=${this.disabled}
                 .computeLabel=${localizeExtraFieldsComputeLabelCallback(
-                  this.hass.localize,
+                  this._i18n.localize,
                   this.trigger
                 )}
                 .computeHelper=${localizeExtraFieldsComputeHelperCallback(
-                  this.hass.localize,
+                  this._i18n.localize,
                   this.trigger
                 )}
                 @value-changed=${this._extraFieldsChanged}
@@ -222,7 +239,7 @@ export class HaDeviceTrigger extends LitElement {
   }
 
   protected firstUpdated() {
-    this.hass.loadBackendTranslation("device_automation");
+    this._i18n.loadBackendTranslation("device_automation");
     if (!this._capabilities) {
       this._getCapabilities();
     }
@@ -248,7 +265,7 @@ export class HaDeviceTrigger extends LitElement {
     const trigger = this.trigger;
 
     this._capabilities = trigger.domain
-      ? await fetchDeviceTriggerCapabilities(this.hass.callWS, trigger)
+      ? await fetchDeviceTriggerCapabilities(this._api.callWS, trigger)
       : undefined;
 
     if (this._capabilities) {

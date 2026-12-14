@@ -152,19 +152,13 @@ export class HaConfigAppsRepositories extends LitElement {
   protected render() {
     if (this._error) {
       return html`
-        <hass-error-screen
-          .hass=${this.hass}
-          .error=${this._error}
-        ></hass-error-screen>
+        <hass-error-screen .error=${this._error}></hass-error-screen>
       `;
     }
 
     if (!this._repositories || !this._addon) {
       return html`
-        <hass-loading-screen
-          .hass=${this.hass}
-          .narrow=${this.narrow}
-        ></hass-loading-screen>
+        <hass-loading-screen .narrow=${this.narrow}></hass-loading-screen>
       `;
     }
 
@@ -176,7 +170,6 @@ export class HaConfigAppsRepositories extends LitElement {
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .route=${this.route}
         back-path="/config/apps/available"

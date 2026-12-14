@@ -47,7 +47,6 @@ export class CloudStart extends LitElement {
   protected render(): TemplateResult {
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config"
         header="Home Assistant Link"

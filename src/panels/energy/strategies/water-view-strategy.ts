@@ -102,6 +102,34 @@ export class WaterViewStrategy extends ReactiveElement {
       });
     }
 
+    if (
+      isEnergyCardVisible("water", "water-devices-detail-graph", prefs, hidden)
+    ) {
+      section.cards!.push({
+        title: hass.localize(
+          "ui.panel.energy.cards.energy_devices_detail_graph_title"
+        ),
+        type: "water-devices-detail-graph",
+        collection_key: collectionKey,
+        grid_options: {
+          columns: 36,
+        },
+      });
+    }
+
+    if (isEnergyCardVisible("water", "water-devices-graph", prefs, hidden)) {
+      section.cards!.push({
+        title: hass.localize(
+          "ui.panel.energy.cards.energy_devices_graph_title"
+        ),
+        type: "water-devices-graph",
+        collection_key: collectionKey,
+        grid_options: {
+          columns: 12,
+        },
+      });
+    }
+
     // Only include if we have at least 1 water device in the config.
     if (isEnergyCardVisible("water", "water-sankey", prefs, hidden)) {
       const showFloorsAndAreas = shouldShowFloorsAndAreas(

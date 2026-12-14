@@ -116,7 +116,7 @@ class DialogGenerateBackup
   }
 
   private async _fetchBackupConfig() {
-    const { config } = await fetchBackupConfig(this.hass);
+    const { config } = await fetchBackupConfig(this.hass.callWS);
     this._backupConfig = config;
   }
 
@@ -376,7 +376,6 @@ class DialogGenerateBackup
                 expanded
               >
                 <ha-backup-agents-picker
-                  .hass=${this.hass}
                   .value=${this._formData.agent_ids}
                   @value-changed=${this._agentsChanged}
                   .agents=${this._agents}

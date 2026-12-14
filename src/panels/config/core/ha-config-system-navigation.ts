@@ -125,7 +125,6 @@ class HaConfigSystemNavigation extends LitElement {
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         back-path="/config"
         .header=${this.hass.localize("ui.panel.config.dashboard.system.main")}
         .narrow=${this.narrow}
@@ -197,7 +196,9 @@ class HaConfigSystemNavigation extends LitElement {
         hardwareInfo?.hardware.find((hw) => hw.board !== null)?.name ??
         undefined;
     } else if (isHassioLoaded) {
-      const osData: HassioHassOSInfo = await fetchHassioHassOsInfo(this.hass);
+      const osData: HassioHassOSInfo = await fetchHassioHassOsInfo(
+        this.hass.callWS
+      );
       if (osData.board) {
         this._boardName = BOARD_NAMES[osData.board];
       }
@@ -205,7 +206,9 @@ class HaConfigSystemNavigation extends LitElement {
   }
 
   private async _fetchStorageInfo() {
-    const hostInfo: HassioHostInfo = await fetchHassioHostInfo(this.hass);
+    const hostInfo: HassioHostInfo = await fetchHassioHostInfo(
+      this.hass.callWS
+    );
     this._storageInfo = {
       used: hostInfo.disk_used,
       free: hostInfo.disk_free,

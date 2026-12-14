@@ -4,7 +4,13 @@ import {
   getBackupState,
   type BackupManagerState,
 } from "../../data/backup_manager";
+import {
+  extractApiErrorMessage,
+  ignoreSupervisorError,
+} from "../../data/hassio/common";
+import { rebootHost, shutdownHost } from "../../data/hassio/host";
 import type { HomeAssistant } from "../../types";
+import { HOST_ACTION_TOAST_ID, showToast } from "../../util/toast";
 import {
   showAlertDialog,
   showConfirmationDialog,
@@ -91,6 +97,41 @@ export function showRestartConfirmation(
         title: hass.localize(`ui.dialogs.restart.${action}.failed`),
         text: err.message,
       });
+    }
+  });
+}
+
+export function showHostActionConfirmation(
+  element: HTMLElement,
+  hass: HomeAssistant,
+  action: "reboot" | "shutdown"
+) {
+  return confirmRestartAction(element, hass, action, async () => {
+    showToast(element, {
+      id: HOST_ACTION_TOAST_ID,
+      message: hass.localize(`ui.dialogs.restart.${action}.action_toast`),
+      duration: -1,
+    });
+
+    try {
+      if (action === "reboot") {
+        await rebootHost(hass);
+      } else {
+        await shutdownHost(hass);
+      }
+    } catch (err: any) {
+      // Ignore connection errors, these are all expected
+      if (hass.connection.connected && !ignoreSupervisorError(err)) {
+        showToast(element, {
+          id: HOST_ACTION_TOAST_ID,
+          message: "",
+          duration: 0,
+        });
+        showAlertDialog(element, {
+          title: hass.localize(`ui.dialogs.restart.${action}.failed`),
+          text: extractApiErrorMessage(err),
+        });
+      }
     }
   });
 }

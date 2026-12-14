@@ -289,16 +289,9 @@ class HuiHistoryChartCardFeature
     }
 
     const hourToShow = this._config.hours_to_show ?? DEFAULT_HOURS_TO_SHOW;
-    // Read live so a resubscribe after a reconnect sees current states.
-    const currentStates = () => this._states ?? {};
-
     this._subscribed = subscribeHistoryStatesTimeWindow(
-      {
-        connection: this._connection,
-        get states() {
-          return currentStates();
-        },
-      },
+      this._connection,
+      () => this._states ?? {},
       (historyStates) => {
         const entityId = this.context!.entity_id!;
         let history = historyStates[entityId];

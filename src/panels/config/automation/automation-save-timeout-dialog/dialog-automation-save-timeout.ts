@@ -1,82 +1,71 @@
 import type { CSSResultGroup } from "lit";
-import { LitElement, css, html } from "lit";
-import { customElement, property, state } from "lit/decorators";
-import { fireEvent } from "../../../../common/dom/fire_event";
+import { LitElement, css, html, nothing } from "lit";
+import { customElement, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-dialog";
 import "../../../../components/ha-spinner";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-button";
 import "../../../../components/ha-dialog-footer";
+import { DialogMixin } from "../../../../dialogs/dialog-mixin";
 import { haStyle, haStyleDialog } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
 import type { AutomationSaveTimeoutDialogParams } from "./show-dialog-automation-save-timeout";
 
 @customElement("ha-dialog-automation-save-timeout")
-class DialogAutomationSaveTimeout extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
-  @state() private _opened = false;
+class DialogAutomationSaveTimeout extends DialogMixin<AutomationSaveTimeoutDialogParams>(
+  LitElement
+) {
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _saveComplete = false;
 
-  private _params!: AutomationSaveTimeoutDialogParams;
-
-  public showDialog(params: AutomationSaveTimeoutDialogParams): void {
-    this._opened = true;
-    this._params = params;
-    this._saveComplete = false;
-
-    this._params.savedPromise.then(() => {
+  public connectedCallback(): void {
+    super.connectedCallback();
+    this.params?.savedPromise.then(() => {
       this._saveComplete = true;
     });
   }
 
-  public closeDialog(): void {
-    this._opened = false;
-  }
-
-  private _dialogClosed() {
-    this._params.onClose?.();
-
-    fireEvent(this, "dialog-closed", { dialog: this.localName });
-    this._opened = false;
-    return true;
+  public disconnectedCallback(): void {
+    this.params?.onClose?.();
+    super.disconnectedCallback();
   }
 
   protected render() {
-    const title = this.hass.localize(
+    if (!this.params) {
+      return nothing;
+    }
+
+    const title = this._localize(
       "ui.panel.config.automation.editor.new_automation_setup_failed_title",
       {
-        type: this.hass.localize(
-          `ui.panel.config.automation.editor.type_${this._params.type}`
+        type: this._localize(
+          `ui.panel.config.automation.editor.type_${this.params.type}`
         ),
       }
     );
 
     return html`
-      <ha-dialog
-        .open=${this._opened}
-        header-title=${title}
-        @closed=${this._dialogClosed}
-      >
+      <ha-dialog open header-title=${title}>
         <div class="content">
-          ${this.hass.localize(
+          ${this._localize(
             "ui.panel.config.automation.editor.new_automation_setup_failed_text",
             {
-              type: this.hass.localize(
-                `ui.panel.config.automation.editor.type_${this._params.type}`
+              type: this._localize(
+                `ui.panel.config.automation.editor.type_${this.params.type}`
               ),
-              types: this.hass.localize(
-                `ui.panel.config.automation.editor.type_${this._params.type}_plural`
+              types: this._localize(
+                `ui.panel.config.automation.editor.type_${this.params.type}_plural`
               ),
             }
           )}
           <p></p>
-          ${this.hass.localize(
+          ${this._localize(
             "ui.panel.config.automation.editor.new_automation_setup_keep_waiting",
             {
-              type: this.hass.localize(
-                `ui.panel.config.automation.editor.type_${this._params.type}`
+              type: this._localize(
+                `ui.panel.config.automation.editor.type_${this.params.type}`
               ),
             }
           )}
@@ -84,7 +73,7 @@ class DialogAutomationSaveTimeout extends LitElement {
             this._saveComplete
               ? html`<p></p>
                   <ha-alert alert-type="success"
-                    >${this.hass.localize(
+                    >${this._localize(
                       "ui.panel.config.automation.editor.new_automation_setup_timedout_success"
                     )}</ha-alert
                   >`
@@ -96,10 +85,10 @@ class DialogAutomationSaveTimeout extends LitElement {
         <ha-dialog-footer slot="footer">
           <ha-button
             slot="primaryAction"
-            @click=${this._dialogClosed}
+            @click=${this.closeDialog}
             variant=${this._saveComplete ? "brand" : "danger"}
           >
-            ${this.hass.localize(
+            ${this._localize(
               `ui.common.${this._saveComplete ? "ok" : "cancel"}`
             )}
           </ha-button>

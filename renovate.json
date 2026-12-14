@@ -104,6 +104,12 @@
       "rangeStrategy": "widen"
     },
     {
+      "description": "Keep semver ranges for dependencies of the published components package, so consumers can share one copy with other libraries",
+      "matchFileNames": ["packages/components/package.json"],
+      "matchDepTypes": ["dependencies"],
+      "rangeStrategy": "bump"
+    },
+    {
       "description": "Group all Python version updates from home-assistant/core",
       "matchDepNames": ["python"],
       "matchDatasources": ["custom.ha-core-python"],

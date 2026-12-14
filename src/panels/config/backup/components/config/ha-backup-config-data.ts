@@ -125,7 +125,11 @@ class HaBackupConfigData extends LitElement {
 
   private async _fetchStorageInfo() {
     try {
-      this._storageInfo = await fetchHostDisksUsage(this.hass, "default", 3);
+      this._storageInfo = await fetchHostDisksUsage(
+        this.hass.callWS,
+        "default",
+        3
+      );
     } catch (_err: any) {
       this._storageInfo = null;
     }
@@ -418,7 +422,6 @@ class HaBackupConfigData extends LitElement {
                 expanded
               >
                 <ha-backup-addons-picker
-                  .hass=${this.hass}
                   .value=${data.addons}
                   @value-changed=${this._addonsChanged}
                   .addons=${this._addons}

@@ -80,7 +80,6 @@ import {
   duplicateAutomation,
   fetchAutomationFileConfig,
   getAutomationStateConfig,
-  showAutomationEditor,
   triggerAutomationActions,
 } from "../../../data/automation";
 import type { CategoryRegistryEntry } from "../../../data/category_registry";
@@ -518,7 +517,6 @@ class HaAutomationPicker extends SubscribeMixin(LitElement) {
     );
     return html`
       <hass-tabs-subpage-data-table
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config"
         id="entity_id"
@@ -1234,7 +1232,7 @@ class HaAutomationPicker extends SubscribeMixin(LitElement) {
           this.hass,
           automation.entity_id
         );
-        showAutomationEditor({ ...response.config, id: undefined });
+        duplicateAutomation(response.config);
         return;
       }
       await showAlertDialog(this, {

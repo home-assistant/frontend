@@ -31,7 +31,6 @@ export class CloudRegister extends LitElement {
   protected render(): TemplateResult {
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path=${BACK_PATH}
         .backCallback=${this._confirming ? this._handleConfirmBack : undefined}

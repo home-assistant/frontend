@@ -512,8 +512,16 @@ export class HaConfigEntities extends LitElement {
               `
             : "—",
       },
-      created_at: getCreatedAtTableColumn(localize, this.hass),
-      modified_at: getModifiedAtTableColumn(localize, this.hass),
+      created_at: getCreatedAtTableColumn(
+        localize,
+        this.hass.locale,
+        this.hass.config
+      ),
+      modified_at: getModifiedAtTableColumn(
+        localize,
+        this.hass.locale,
+        this.hass.config
+      ),
       available: {
         title: localize("ui.panel.config.entities.picker.headers.availability"),
         sortable: true,
@@ -734,14 +742,15 @@ export class HaConfigEntities extends LitElement {
         const hidden = !!entry.hidden_by;
         const disabled = !!entry.disabled_by;
         const readonly = entry.readonly;
-        // Entities without a state (disabled ones) count as unavailable too,
-        // so the Available and Unavailable filters are exact opposites. An
-        // empty state, like that of a cleared text helper, is a valid one.
+        // An empty state, like that of a cleared text helper, is a valid one.
+        // Entities without a state (disabled ones) are neither available nor
+        // unavailable, so the Unavailable filter only lists entities that are
+        // enabled but not working, matching the Status column.
         const available = !!entity && entity.state !== UNAVAILABLE;
 
         if (!(
           (showAvailable && available) ||
-          (showUnavailable && !available) ||
+          (showUnavailable && unavailable) ||
           (showRestored && restored) ||
           (showVisible && !hidden) ||
           (showHidden && hidden) ||
@@ -892,7 +901,6 @@ export class HaConfigEntities extends LitElement {
 
     return html`
       <hass-tabs-subpage-data-table
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config"
         .route=${this.route}
@@ -1581,7 +1589,7 @@ ${rejected
 
     const manifestsProm = this._manifests
       ? undefined
-      : fetchIntegrationManifests(this.hass);
+      : fetchIntegrationManifests(this.hass.callWS);
     const helperDomains = [
       ...new Set(this._selected.map((s) => computeDomain(s))),
     ].filter((d) => isHelperDomain(d));

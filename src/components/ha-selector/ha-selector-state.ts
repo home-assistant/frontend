@@ -1,23 +1,22 @@
+import type { ContextType } from "@lit/context";
 import type { HassServiceTarget } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../common/decorators/consume";
+import { registriesContext, statesContext } from "../../data/context";
 import {
   resolveEntityIDs,
   type StateSelector,
   type TargetSelector,
 } from "../../data/selector";
-import { SubscribeMixin } from "../../mixins/subscribe-mixin";
-import type { HomeAssistant } from "../../types";
 import "../entity/ha-entity-state-picker";
 import "../entity/ha-entity-states-picker";
 import type { PickerComboBoxItem } from "../ha-picker-combo-box";
 
 @customElement("ha-selector-state")
-export class HaSelectorState extends SubscribeMixin(LitElement) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
+export class HaSelectorState extends LitElement {
   @property({ attribute: false }) public selector!: StateSelector;
 
   @property() public value?: any;
@@ -38,6 +37,12 @@ export class HaSelectorState extends SubscribeMixin(LitElement) {
   };
 
   @state() private _entityIds?: string | string[];
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states?: ContextType<typeof statesContext>;
+
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries?: ContextType<typeof registriesContext>;
 
   private _convertExtraOptions = memoizeOne(
     (
@@ -121,12 +126,16 @@ export class HaSelectorState extends SubscribeMixin(LitElement) {
       return contextFilterEntity;
     }
     if (contextFilterTarget !== undefined) {
+      const { entities, devices, areas } = this._registries ?? {};
+      if (!this._states || !entities || !devices || !areas) {
+        return undefined;
+      }
       return resolveEntityIDs(
-        this.hass,
+        this._states,
         contextFilterTarget,
-        this.hass.entities,
-        this.hass.devices,
-        this.hass.areas,
+        entities,
+        devices,
+        areas,
         contextTargetSelector
       );
     }

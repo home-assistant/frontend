@@ -1,7 +1,12 @@
+import type { ContextType } from "@lit/context";
 import { mdiClose, mdiDragHorizontalVariant, mdiPencil } from "@mdi/js";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { repeat } from "lit/directives/repeat";
+import { consume } from "../../../common/decorators/consume";
+import { preserveUnchangedEntityStatesRecord } from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { computeEntityPickerDisplay } from "../../../common/entity/compute_entity_name_display";
 import "../../../components/entity/ha-entity-picker";
@@ -10,14 +15,16 @@ import "../../../components/ha-icon-button";
 import "../../../components/ha-sortable";
 import "../../../components/item/ha-list-item-base";
 import "../../../components/list/ha-list-base";
+import {
+  internationalizationContext,
+  registriesContext,
+  statesContext,
+} from "../../../data/context";
 import type { HaEntityPickerEntityFilterFunc } from "../../../data/entity/entity";
-import type { HomeAssistant } from "../../../types";
 import type { EntityConfig } from "../entity-rows/types";
 
 @customElement("hui-entity-editor")
 export class HuiEntityEditor extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public entities?: EntityConfig[];
 
   @property({ attribute: false })
@@ -28,6 +35,30 @@ export class HuiEntityEditor extends LitElement {
   @property({ type: Boolean }) public required = true;
 
   @property({ attribute: "can-edit", type: Boolean }) public canEdit?;
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  @transform<HassEntityStates, HassEntityStates>({
+    transformer: function (this: HuiEntityEditor, states) {
+      const picked: HassEntityStates = {};
+      for (const item of this.entities ?? []) {
+        if (item?.entity && states?.[item.entity]) {
+          picked[item.entity] = states[item.entity];
+        }
+      }
+      return preserveUnchangedEntityStatesRecord(this._stateObjs, picked);
+    },
+    watch: ["entities"],
+  })
+  private _stateObjs: HassEntityStates = {};
+
+  @state()
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries!: ContextType<typeof registriesContext>;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
 
   private _entityKeys = new WeakMap<EntityConfig, string>();
 
@@ -40,17 +71,17 @@ export class HuiEntityEditor extends LitElement {
   }
 
   private _renderItem(item: EntityConfig, index: number) {
-    const stateObj = this.hass.states[item.entity];
+    const stateObj = this._stateObjs[item.entity];
 
     const { primary, secondary } = stateObj
       ? computeEntityPickerDisplay(
           {
-            entities: this.hass.entities,
-            devices: this.hass.devices,
-            areas: this.hass.areas,
-            floors: this.hass.floors,
-            language: this.hass.language,
-            translationMetadata: this.hass.translationMetadata,
+            entities: this._registries.entities,
+            devices: this._registries.devices,
+            areas: this._registries.areas,
+            floors: this._registries.floors,
+            language: this._i18n.language,
+            translationMetadata: this._i18n.translationMetadata,
           },
           stateObj
         )
@@ -76,14 +107,14 @@ export class HuiEntityEditor extends LitElement {
           slot="end"
           .item=${item}
           .index=${index}
-          .label=${this.hass.localize("ui.common.edit")}
+          .label=${this._i18n.localize("ui.common.edit")}
           .path=${mdiPencil}
           @click=${this._editItem}
         ></ha-icon-button>
         <ha-icon-button
           slot="end"
           .index=${index}
-          .label=${this.hass.localize("ui.common.delete")}
+          .label=${this._i18n.localize("ui.common.delete")}
           .path=${mdiClose}
           @click=${this._deleteItem}
         ></ha-icon-button>
@@ -119,9 +150,9 @@ export class HuiEntityEditor extends LitElement {
       <h3>
         ${
           this.label ||
-          `${this.hass.localize("ui.panel.lovelace.editor.card.generic.entities")}${
+          `${this._i18n.localize("ui.panel.lovelace.editor.card.generic.entities")}${
             this.required
-              ? ` (${this.hass.localize("ui.panel.lovelace.editor.card.config.required")})`
+              ? ` (${this._i18n.localize("ui.panel.lovelace.editor.card.config.required")})`
               : ""
           }`
         }

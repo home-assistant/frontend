@@ -449,7 +449,6 @@ class HaScriptPicker extends SubscribeMixin(LitElement) {
     );
     return html`
       <hass-tabs-subpage-data-table
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config"
         .route=${this.route}
@@ -1082,7 +1081,7 @@ ${rejected
           this.hass,
           script.entity_id
         );
-        showScriptEditor(response.config);
+        showScriptEditor({ ...response.config, alias: undefined });
         return;
       }
       await showAlertDialog(this, {

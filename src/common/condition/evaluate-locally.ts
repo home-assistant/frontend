@@ -120,13 +120,11 @@ export const evaluateConditionsLocally = (
       if (condition.condition === "or") {
         return orOf(values);
       }
-      const all = andOf(values);
-      // Lovelace `not` is NOT(AND of children).
-      return condition.condition === "not"
-        ? all === undefined
-          ? undefined
-          : !all
-        : all;
+      if (condition.condition === "not") {
+        const any = orOf(values);
+        return any === undefined ? undefined : !any;
+      }
+      return andOf(values);
     }
     if (
       isClientCondition(condition) ||

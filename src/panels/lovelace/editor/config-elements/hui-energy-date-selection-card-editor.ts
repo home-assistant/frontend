@@ -18,6 +18,7 @@ import "../../../../components/ha-form/ha-form";
 import type { HaFormSchema } from "../../../../components/ha-form/types";
 import type { EnergyDateSelectorCardConfig } from "../../cards/types";
 import type { LovelaceCardEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
 import {
   collectionKeyFromFormData,
@@ -45,8 +46,45 @@ const cardConfigStruct = assign(
   })
 );
 
-const verticalOpeningDirections = ["auto", "up", "down"] as const;
-const openingDirections = ["auto", "right", "left", "center"] as const;
+const SCHEMA = [
+  {
+    name: "",
+    type: "grid",
+    schema: [
+      {
+        name: "vertical_opening_direction",
+        required: false,
+        selector: {
+          select: {
+            translation_key: "vertical_opening_direction",
+            options: ["auto", "up", "down"],
+          },
+        },
+      },
+      {
+        name: "opening_direction",
+        required: false,
+        selector: {
+          select: {
+            translation_key: "opening_direction",
+            options: ["auto", "right", "left", "center"],
+          },
+        },
+      },
+      {
+        name: "disable_compare",
+        required: false,
+        selector: { boolean: {} },
+      },
+      {
+        name: "show_combine_sources",
+        required: false,
+        selector: { boolean: {} },
+      },
+      energyCollectionKeySchema,
+    ],
+  },
+] as const satisfies readonly HaFormSchema[];
 
 @customElement("hui-energy-date-selection-card-editor")
 export class HuiEnergyDateSelectionCardEditor
@@ -63,56 +101,12 @@ export class HuiEnergyDateSelectionCardEditor
     this._config = config;
   }
 
-  private _schema = memoizeOne((localize: LocalizeFunc) => {
-    const schema: HaFormSchema[] = [
-      {
-        name: "",
-        type: "grid",
-        schema: [
-          {
-            name: "vertical_opening_direction",
-            required: false,
-            selector: {
-              select: {
-                options: verticalOpeningDirections.map((direction) => ({
-                  value: direction,
-                  label: localize(
-                    `ui.panel.lovelace.editor.card.energy-date-selection.vertical_opening_directions.${direction}`
-                  ),
-                })),
-              },
-            },
-          },
-          {
-            name: "opening_direction",
-            required: false,
-            selector: {
-              select: {
-                options: openingDirections.map((direction) => ({
-                  value: direction,
-                  label: localize(
-                    `ui.panel.lovelace.editor.card.energy-date-selection.opening_directions.${direction}`
-                  ),
-                })),
-              },
-            },
-          },
-          {
-            name: "disable_compare",
-            required: false,
-            selector: { boolean: {} },
-          },
-          {
-            name: "show_combine_sources",
-            required: false,
-            selector: { boolean: {} },
-          },
-          energyCollectionKeySchema,
-        ],
-      },
-    ];
-    return schema;
-  });
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(
+      localize,
+      "ui.panel.lovelace.editor.card.energy-date-selection"
+    )
+  );
 
   protected render() {
     if (!this._config) {
@@ -121,13 +115,14 @@ export class HuiEnergyDateSelectionCardEditor
 
     const data = collectionKeyToFormData(this._config);
 
-    const schema = this._schema(this._localize);
+    const translations = this._translations(this._localize);
 
     return html` <ha-form
       .data=${data}
-      .schema=${schema}
-      .computeLabel=${this._computeLabelCallback}
-      .computeHelper=${this._computeHelperCallback}
+      .schema=${SCHEMA}
+      .computeLabel=${translations.computeLabel}
+      .computeHelper=${translations.computeHelper}
+      .localizeValue=${translations.localizeValue}
       @value-changed=${this._valueChanged}
     ></ha-form>`;
   }
@@ -137,33 +132,6 @@ export class HuiEnergyDateSelectionCardEditor
       config: collectionKeyFromFormData(ev.detail.value),
     });
   }
-
-  private _computeHelperCallback = (schema) => {
-    switch (schema.name) {
-      case "collection_key":
-        return this._localize(
-          `ui.panel.lovelace.editor.card.generic.collection_key_description`
-        );
-      default:
-        return undefined;
-    }
-  };
-
-  private _computeLabelCallback = (schema) => {
-    switch (schema.name) {
-      case "vertical_opening_direction":
-      case "opening_direction":
-      case "disable_compare":
-      case "show_combine_sources":
-        return this._localize(
-          `ui.panel.lovelace.editor.card.energy-date-selection.${schema.name}`
-        );
-      default:
-        return this._localize(
-          `ui.panel.lovelace.editor.card.generic.${schema.name}`
-        );
-    }
-  };
 }
 
 declare global {

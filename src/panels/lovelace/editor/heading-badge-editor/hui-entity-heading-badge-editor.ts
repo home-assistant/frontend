@@ -14,15 +14,12 @@ import {
   string,
   union,
 } from "superstruct";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-expansion-panel";
 import "../../../../components/ha-form/ha-form";
-import type {
-  HaFormSchema,
-  SchemaUnion,
-} from "../../../../components/ha-form/types";
-import type { HomeAssistant } from "../../../../types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import type { VisibilityCondition } from "../../common/validate-condition";
 import type { EntityHeadingBadgeConfig } from "../../heading-badges/types";
 import type { LovelaceGenericElementEditor } from "../../types";
@@ -30,6 +27,7 @@ import { ACTION_RELATED_CONTEXT } from "../../components/hui-action-editor";
 import { conditionsEntityContext } from "../conditions/context";
 import "../conditions/ha-card-conditions-editor";
 import { configElementStyle } from "../config-elements/config-elements-style";
+import { editorTranslations } from "../editor-translations";
 import { actionConfigStruct } from "../structs/action-struct";
 import { entityNameStruct } from "../structs/entity-name-struct";
 
@@ -58,16 +56,108 @@ type FormData = EntityHeadingBadgeConfig & {
   displayed_elements?: string[];
 };
 
+const SCHEMA = [
+  {
+    name: "entity",
+    selector: { entity: {} },
+  },
+  {
+    name: "content",
+    type: "expandable",
+    flatten: true,
+    iconPath: mdiTextShort,
+    schema: [
+      {
+        name: "name",
+        selector: {
+          entity_name: {},
+        },
+        context: { entity: "entity" },
+      },
+      {
+        name: "",
+        type: "grid",
+        schema: [
+          {
+            name: "icon",
+            selector: { icon: {} },
+            context: { icon_entity: "entity" },
+          },
+          {
+            name: "color",
+            selector: {
+              ui_color: {
+                default_color: "none",
+                include_state: true,
+                include_none: true,
+              },
+            },
+          },
+        ],
+      },
+      {
+        name: "displayed_elements",
+        selector: {
+          select: {
+            mode: "list",
+            multiple: true,
+            translation_key: "displayed_elements",
+            options: ["state", "icon"],
+          },
+        },
+      },
+      {
+        name: "state_content",
+        selector: { ui_state_content: { allow_name: true } },
+        context: { filter_entity: "entity" },
+      },
+    ],
+  },
+  {
+    name: "interactions",
+    type: "expandable",
+    flatten: true,
+    iconPath: mdiGestureTap,
+    schema: [
+      {
+        name: "tap_action",
+        selector: {
+          ui_action: {
+            default_action: "none",
+          },
+        },
+        context: ACTION_RELATED_CONTEXT,
+      },
+      {
+        name: "",
+        type: "optional_actions",
+        flatten: true,
+        schema: (["hold_action", "double_tap_action"] as const).map(
+          (action) => ({
+            name: action,
+            selector: {
+              ui_action: {
+                default_action: "none" as const,
+              },
+            },
+            context: ACTION_RELATED_CONTEXT,
+          })
+        ),
+      },
+    ],
+  },
+] as const satisfies readonly HaFormSchema[];
+
 @customElement("hui-heading-entity-editor")
 export class HuiHeadingEntityEditor
   extends LitElement
   implements LovelaceGenericElementEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property({ type: Boolean }) public preview = false;
 
   @state() private _config?: EntityHeadingBadgeConfig;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   private _contextProvider = new ContextProvider(this, {
     context: conditionsEntityContext,
@@ -92,111 +182,11 @@ export class HuiHeadingEntityEditor
     }
   }
 
-  private _schema = memoizeOne(
-    (localize: LocalizeFunc) =>
-      [
-        {
-          name: "entity",
-          selector: { entity: {} },
-        },
-        {
-          name: "content",
-          type: "expandable",
-          flatten: true,
-          iconPath: mdiTextShort,
-          schema: [
-            {
-              name: "name",
-              selector: {
-                entity_name: {},
-              },
-              context: { entity: "entity" },
-            },
-            {
-              name: "",
-              type: "grid",
-              schema: [
-                {
-                  name: "icon",
-                  selector: { icon: {} },
-                  context: { icon_entity: "entity" },
-                },
-                {
-                  name: "color",
-                  selector: {
-                    ui_color: {
-                      default_color: "none",
-                      include_state: true,
-                      include_none: true,
-                    },
-                  },
-                },
-              ],
-            },
-            {
-              name: "displayed_elements",
-              selector: {
-                select: {
-                  mode: "list",
-                  multiple: true,
-                  options: [
-                    {
-                      value: "state",
-                      label: localize(
-                        `ui.panel.lovelace.editor.card.heading.entity_config.displayed_elements_options.state`
-                      ),
-                    },
-                    {
-                      value: "icon",
-                      label: localize(
-                        `ui.panel.lovelace.editor.card.heading.entity_config.displayed_elements_options.icon`
-                      ),
-                    },
-                  ],
-                },
-              },
-            },
-            {
-              name: "state_content",
-              selector: { ui_state_content: { allow_name: true } },
-              context: { filter_entity: "entity" },
-            },
-          ],
-        },
-        {
-          name: "interactions",
-          type: "expandable",
-          flatten: true,
-          iconPath: mdiGestureTap,
-          schema: [
-            {
-              name: "tap_action",
-              selector: {
-                ui_action: {
-                  default_action: "none",
-                },
-              },
-              context: ACTION_RELATED_CONTEXT,
-            },
-            {
-              name: "",
-              type: "optional_actions",
-              flatten: true,
-              schema: (["hold_action", "double_tap_action"] as const).map(
-                (action) => ({
-                  name: action,
-                  selector: {
-                    ui_action: {
-                      default_action: "none" as const,
-                    },
-                  },
-                  context: ACTION_RELATED_CONTEXT,
-                })
-              ),
-            },
-          ],
-        },
-      ] as const satisfies readonly HaFormSchema[]
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(
+      localize,
+      "ui.panel.lovelace.editor.card.heading.entity_config"
+    )
   );
 
   private _displayedElements = memoizeOne(
@@ -209,11 +199,11 @@ export class HuiHeadingEntityEditor
   );
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
-    const schema = this._schema(this.hass.localize);
+    const translations = this._translations(this._localize);
 
     const data: FormData = {
       ...this._config,
@@ -223,28 +213,27 @@ export class HuiHeadingEntityEditor
     const conditions = this._config.visibility ?? [];
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
-        .schema=${schema}
-        .computeLabel=${this._computeLabelCallback}
-        .computeHelper=${this._computeHelperCallback}
+        .schema=${SCHEMA}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
       <ha-expansion-panel outlined>
         <ha-svg-icon slot="leading-icon" .path=${mdiEye}></ha-svg-icon>
         <h3 slot="header">
-          ${this.hass!.localize(
+          ${this._localize(
             "ui.panel.lovelace.editor.card.heading.entity_config.visibility"
           )}
         </h3>
         <div class="content">
           <p class="intro">
-            ${this.hass.localize(
+            ${this._localize(
               "ui.panel.lovelace.editor.card.heading.entity_config.visibility_explanation"
             )}
           </p>
           <ha-card-conditions-editor
-            .hass=${this.hass}
             .conditions=${conditions}
             @value-changed=${this._conditionChanged}
           >
@@ -256,7 +245,7 @@ export class HuiHeadingEntityEditor
 
   private _valueChanged(ev: CustomEvent): void {
     ev.stopPropagation();
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return;
     }
 
@@ -273,7 +262,7 @@ export class HuiHeadingEntityEditor
 
   private _conditionChanged(ev: CustomEvent): void {
     ev.stopPropagation();
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return;
     }
 
@@ -289,40 +278,6 @@ export class HuiHeadingEntityEditor
 
     fireEvent(this, "config-changed", { config: newConfig });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    switch (schema.name) {
-      case "state_content":
-      case "displayed_elements":
-      case "color":
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.heading.entity_config.${schema.name}`
-        );
-      default:
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.generic.${schema.name}`
-        );
-    }
-  };
-
-  private _computeHelperCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    switch (schema.name) {
-      case "color":
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.heading.entity_config.${schema.name}_helper`
-        );
-      case "name":
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.heading.entity_config.name_helper`
-        );
-      default:
-        return undefined;
-    }
-  };
 
   static get styles() {
     return [

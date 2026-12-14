@@ -87,7 +87,6 @@ export class MatterConfigDashboard extends LitElement {
     return html`
       <hass-subpage
         .narrow=${this.narrow}
-        .hass=${this.hass}
         header="Matter"
         back-path="/config/connectivity"
         has-fab

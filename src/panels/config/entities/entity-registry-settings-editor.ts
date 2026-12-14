@@ -1722,7 +1722,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
 
   private async _fetchCameraPrefs() {
     const capabilities = await fetchCameraCapabilities(
-      this.hass,
+      this.hass.callWS,
       this.entry.entity_id
     );
 

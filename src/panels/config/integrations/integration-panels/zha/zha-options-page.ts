@@ -103,7 +103,6 @@ class ZHAOptionsPage extends LitElement {
   protected render(): TemplateResult {
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .header=${this.hass.localize(
           "ui.panel.config.zha.configuration_page.options_title"

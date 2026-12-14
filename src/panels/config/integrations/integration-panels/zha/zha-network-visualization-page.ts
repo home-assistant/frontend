@@ -68,7 +68,6 @@ export class ZHANetworkVisualizationPage extends MobileAwareMixin(LitElement) {
   protected render() {
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config/zha/dashboard"
         .header=${this.hass.localize(

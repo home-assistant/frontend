@@ -186,7 +186,6 @@ export class BluetoothAdapterInfoPage extends LitElement {
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .header=${this.hass.localize(
           "ui.panel.config.bluetooth.adapter_info_title"
@@ -478,7 +477,7 @@ export class BluetoothAdapterInfoPage extends LitElement {
     const button = ev.currentTarget as HTMLElement & { entry: ConfigEntry };
     const entryId = button.entry.entry_id;
     try {
-      const result = await enableConfigEntry(this.hass, entryId);
+      const result = await enableConfigEntry(this.hass.callWS, entryId);
       if (result.require_restart) {
         showAlertDialog(this, {
           text: this.hass.localize(

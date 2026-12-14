@@ -9,11 +9,14 @@ import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { repeat } from "lit/directives/repeat";
 import memoizeOne from "memoize-one";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import type { ContextType } from "@lit/context";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { stopPropagation } from "../../../../common/dom/stop_propagation";
-import { computeAreaName } from "../../../../common/entity/compute_area_name";
-import { getEntityAreaId } from "../../../../common/entity/context/get_entity_context";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/automation/ha-automation-row";
 import "../../../../components/ha-card";
 import "../../../../components/ha-button";
@@ -29,6 +32,7 @@ import type {
 } from "../../../../data/energy";
 import {
   computeEnergyDeviceLabels,
+  computeEnergyStatisticArea,
   saveEnergyPreferences,
 } from "../../../../data/energy";
 import type { StatisticsMetaData } from "../../../../data/recorder";
@@ -36,9 +40,21 @@ import {
   showAlertDialog,
   showConfirmationDialog,
 } from "../../../../dialogs/generic/show-dialog-box";
+import {
+  apiContext,
+  configContext,
+  connectionContext,
+  formattersContext,
+  registriesContext,
+  statesContext,
+  uiContext,
+} from "../../../../data/context";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
-import { documentationUrl } from "../../../../util/documentation-url";
+import type {
+  HomeAssistantConfig,
+  HomeAssistantFormatters,
+} from "../../../../types";
+import { documentationUrlForVersion } from "../../../../util/documentation-url";
 import { showEnergySettingsDialog } from "../dialogs/show-dialogs-energy";
 import type { EnergyEditorConfig } from "../editors/energy-editor";
 import "../ha-energy-editor-page";
@@ -48,8 +64,6 @@ import { energyCardStyles } from "./styles";
 
 @customElement("ha-energy-device-settings")
 export class EnergyDeviceSettings extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false })
   public preferences!: EnergyPreferences;
 
@@ -67,10 +81,45 @@ export class EnergyDeviceSettings extends LitElement {
 
   @property({ type: Boolean }) public narrow = false;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: ContextType<typeof statesContext>;
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  @transform<
+    HomeAssistantFormatters,
+    HomeAssistantFormatters["formatEntityName"]
+  >({
+    transformer: ({ formatEntityName }) => formatEntityName,
+  })
+  private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
+
+  @state()
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries!: ContextType<typeof registriesContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, string | undefined>({
+    transformer: (value) => value?.config?.version,
+  })
+  private _haVersion?: string;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
+
+  @consume({ context: uiContext, subscribe: true })
+  private _ui!: ContextType<typeof uiContext>;
+
   protected render(): TemplateResult {
     if (this.listPath && this.editKey !== undefined) {
       return html`<ha-energy-editor-page
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .backPath=${this.listPath}
         .config=${this._editorPage(this.editKey)}
@@ -81,24 +130,20 @@ export class EnergyDeviceSettings extends LitElement {
       <ha-card>
         <h1 class="card-header">
           <ha-svg-icon .path=${mdiDevices}></ha-svg-icon>
-          ${this.hass.localize(
-            "ui.panel.config.energy.device_consumption.title"
-          )}
+          ${this._localize("ui.panel.config.energy.device_consumption.title")}
         </h1>
 
         <div class="card-content">
           <p>
-            ${this.hass.localize(
-              "ui.panel.config.energy.device_consumption.sub"
-            )}
+            ${this._localize("ui.panel.config.energy.device_consumption.sub")}
             <a
               target="_blank"
               rel="noopener noreferrer"
-              href=${documentationUrl(
-                this.hass,
+              href=${documentationUrlForVersion(
+                this._haVersion ?? "",
                 "/docs/energy/individual-devices/"
               )}
-              >${this.hass.localize(
+              >${this._localize(
                 "ui.panel.config.energy.device_consumption.learn_more"
               )}</a
             >
@@ -106,7 +151,6 @@ export class EnergyDeviceSettings extends LitElement {
           ${this.validationResult?.device_consumption.map(
             (result) => html`
               <ha-energy-validation-result
-                .hass=${this.hass}
                 .issues=${result}
               ></ha-energy-validation-result>
             `
@@ -136,7 +180,7 @@ export class EnergyDeviceSettings extends LitElement {
             size="s"
           >
             <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
-            ${this.hass.localize(
+            ${this._localize(
               "ui.panel.config.energy.device_consumption.add_device"
             )}
           </ha-button>
@@ -149,14 +193,11 @@ export class EnergyDeviceSettings extends LitElement {
     device: DeviceConsumptionEnergyPreference,
     index: number
   ) {
-    const entityState = this.hass.states[device.stat_consumption];
-    const areaId = getEntityAreaId(
-      device.stat_consumption,
-      this.hass.entities,
-      this.hass.devices
+    const entityState = this._states[device.stat_consumption];
+    const areaName = computeEnergyStatisticArea(
+      this._registries,
+      device.stat_consumption
     );
-    const area = areaId ? this.hass.areas[areaId] : undefined;
-    const areaName = area ? computeAreaName(area) : undefined;
     return html`
       <ha-card outlined>
         <ha-automation-row
@@ -189,7 +230,7 @@ export class EnergyDeviceSettings extends LitElement {
           )}
           <ha-icon-button
             slot="icons"
-            .label=${this.hass.localize("ui.common.delete")}
+            .label=${this._localize("ui.common.delete")}
             .path=${mdiDelete}
             .device=${device}
             @click=${this._deleteDeviceClicked}
@@ -207,8 +248,8 @@ export class EnergyDeviceSettings extends LitElement {
 
   private _deviceName(device: DeviceConsumptionEnergyPreference) {
     return this._deviceLabels(
-      this.hass.states,
-      this.hass.formatEntityName,
+      this._states,
+      this._formatEntityName,
       this.preferences.device_consumption,
       this.statsMetadata
     )[device.stat_consumption];
@@ -223,7 +264,7 @@ export class EnergyDeviceSettings extends LitElement {
     }
     const titles = issues.map(
       (issue) =>
-        this.hass.localize(`component.energy.issues.${issue.type}.title`) ||
+        this._localize(`component.energy.issues.${issue.type}.title`) ||
         issue.type
     );
     const label = titles.join("\n");
@@ -325,7 +366,7 @@ export class EnergyDeviceSettings extends LitElement {
     if (!device) {
       return {
         editor,
-        title: this.hass.localize(
+        title: this._localize(
           "ui.panel.config.energy.device_consumption.add_device"
         ),
       };
@@ -334,7 +375,7 @@ export class EnergyDeviceSettings extends LitElement {
       editor,
       title: this._deviceName(device),
       delete: {
-        label: this.hass.localize("ui.common.delete"),
+        label: this._localize("ui.common.delete"),
         action: () => this._deleteDevice(device),
       },
     };
@@ -375,7 +416,7 @@ export class EnergyDeviceSettings extends LitElement {
   ): Promise<boolean> {
     if (
       !(await showConfirmationDialog(this, {
-        title: this.hass.localize("ui.panel.config.energy.delete_source"),
+        title: this._localize("ui.panel.config.energy.delete_source"),
       }))
     ) {
       return false;
@@ -396,7 +437,7 @@ export class EnergyDeviceSettings extends LitElement {
       await this._savePreferences(newPrefs);
     } catch (err: any) {
       showAlertDialog(this, {
-        title: this.hass.localize("ui.panel.config.energy.save_config_failed", {
+        title: this._localize("ui.panel.config.energy.save_config_failed", {
           error: err.message,
         }),
       });
@@ -406,7 +447,12 @@ export class EnergyDeviceSettings extends LitElement {
   }
 
   private async _savePreferences(preferences: EnergyPreferences) {
-    const result = await saveEnergyPreferences(this.hass, preferences);
+    const result = await saveEnergyPreferences(
+      this._api.callWS,
+      this._connection.connection,
+      this._ui.panelUrl,
+      preferences
+    );
     fireEvent(this, "value-changed", { value: result });
     return result;
   }

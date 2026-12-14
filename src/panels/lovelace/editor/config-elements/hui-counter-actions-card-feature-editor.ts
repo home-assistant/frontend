@@ -4,7 +4,6 @@ import memoizeOne from "memoize-one";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
-import type { SchemaUnion } from "../../../../components/ha-form/types";
 import "../../../../components/ha-form/ha-form";
 import type {
   CounterActionsCardFeatureConfig,
@@ -12,11 +11,18 @@ import type {
 } from "../../card-features/types";
 import { COUNTER_ACTIONS } from "../../card-features/types";
 import type { LovelaceCardFeatureEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import {
   customizableListData,
   customizableListSchema,
   processCustomizableListValue,
 } from "./customizable-list-feature";
+
+const SCHEMA = customizableListSchema({
+  field: "actions",
+  translationKey: "actions",
+  options: COUNTER_ACTIONS,
+});
 
 @customElement("hui-counter-actions-card-feature-editor")
 export class HuiCounterActionsCardFeatureEditor
@@ -35,16 +41,11 @@ export class HuiCounterActionsCardFeatureEditor
     this._config = config;
   }
 
-  private _schema = memoizeOne((localize: LocalizeFunc) =>
-    customizableListSchema({
-      field: "actions",
-      options: COUNTER_ACTIONS.map((action) => ({
-        value: action,
-        label: localize(
-          `ui.panel.lovelace.editor.features.types.counter-actions.actions_list.${action}`
-        ),
-      })),
-    })
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(
+      localize,
+      "ui.panel.lovelace.editor.features.types.counter-actions"
+    )
   );
 
   protected render() {
@@ -53,13 +54,16 @@ export class HuiCounterActionsCardFeatureEditor
     }
 
     const data = customizableListData(this._config, "actions");
-    const schema = this._schema(this._localize);
+
+    const translations = this._translations(this._localize);
 
     return html`
       <ha-form
         .data=${data}
-        .schema=${schema}
-        .computeLabel=${this._computeLabelCallback}
+        .schema=${SCHEMA}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -74,13 +78,6 @@ export class HuiCounterActionsCardFeatureEditor
       );
     fireEvent(this, "config-changed", { config });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) =>
-    this._localize(
-      `ui.panel.lovelace.editor.features.types.counter-actions.${schema.name}`
-    );
 }
 
 declare global {

@@ -44,13 +44,14 @@ function computeActionTooltip(
       )}`;
       break;
     case "call-service":
-      tooltip += `${localize(
+    case "perform-action":
+      tooltip += ` ${localize(
         "ui.panel.lovelace.cards.picture-elements.perform_action",
-        { name: config.service }
+        { name: config.perform_action || config.service }
       )}`;
       break;
     case "more-info":
-      tooltip += `${localize(
+      tooltip += ` ${localize(
         "ui.panel.lovelace.cards.picture-elements.more_info",
         { name: state }
       )}`;

@@ -210,8 +210,8 @@ export const localizeBackupAgentError = (
 
 export type CloudBackupHealth = "success" | "failed" | "old" | "none";
 
-export const fetchBackupConfig = (hass: Pick<HomeAssistant, "callWS">) =>
-  hass.callWS<{ config: BackupConfig }>({ type: "backup/config/info" });
+export const fetchBackupConfig = (callWS: HomeAssistant["callWS"]) =>
+  callWS<{ config: BackupConfig }>({ type: "backup/config/info" });
 
 export const updateBackupConfig = (
   hass: HomeAssistant,

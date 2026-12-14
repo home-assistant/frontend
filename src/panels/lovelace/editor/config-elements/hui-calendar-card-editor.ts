@@ -17,12 +17,10 @@ import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/entity/ha-entities-picker";
 import "../../../../components/ha-form/ha-form";
-import type {
-  HaFormSchema,
-  SchemaUnion,
-} from "../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import type { CalendarCardConfig } from "../../cards/types";
 import type { LovelaceCardEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
 
 const cardConfigStruct = assign(
@@ -44,6 +42,67 @@ const cardConfigStruct = assign(
 
 const views = ["dayGridMonth", "dayGridDay", "listWeek"] as const;
 
+const SCHEMA = [
+  {
+    name: "",
+    type: "grid",
+    schema: [
+      { name: "title", required: false, selector: { text: {} } },
+      {
+        name: "initial_view",
+        required: false,
+        selector: {
+          select: {
+            translation_key: "initial_view",
+            options: [...views],
+          },
+        },
+      },
+    ],
+  },
+  { name: "theme", required: false, selector: { theme: {} } },
+  { name: "show_add_event", required: false, selector: { boolean: {} } },
+  {
+    name: "",
+    type: "grid",
+    schema: [
+      {
+        name: "add_event_style",
+        default: "below",
+        visible: { field: "show_add_event", operator: "eq", value: true },
+        required: false,
+        selector: {
+          select: {
+            translation_key: "add_event_style",
+            options: ["below", "on_top", "header"],
+            mode: "dropdown",
+          },
+        },
+      },
+      {
+        name: "add_event_size",
+        default: "small",
+        visible: [
+          { field: "show_add_event", operator: "eq", value: true },
+          {
+            field: "add_event_style",
+            operator: "not_eq",
+            value: "header",
+          },
+        ],
+        required: false,
+        selector: {
+          select: {
+            translation_key: "add_event_size",
+            options: ["small", "medium", "large"],
+            mode: "dropdown",
+          },
+        },
+      },
+    ],
+  },
+] as const satisfies readonly HaFormSchema[];
+
 @customElement("hui-calendar-card-editor")
 export class HuiCalendarCardEditor
   extends LitElement
@@ -59,108 +118,8 @@ export class HuiCalendarCardEditor
     this._config = config;
   }
 
-  private _schema = memoizeOne(
-    (localize: LocalizeFunc) =>
-      [
-        {
-          name: "",
-          type: "grid",
-          schema: [
-            { name: "title", required: false, selector: { text: {} } },
-            {
-              name: "initial_view",
-              required: false,
-              selector: {
-                select: {
-                  options: views.map((view) => ({
-                    value: view,
-                    label: localize(
-                      `ui.panel.lovelace.editor.card.calendar.views.${view}`
-                    ),
-                  })),
-                },
-              },
-            },
-          ],
-        },
-        { name: "theme", required: false, selector: { theme: {} } },
-        { name: "show_add_event", required: false, selector: { boolean: {} } },
-        {
-          name: "",
-          type: "grid",
-          schema: [
-            {
-              name: "add_event_style",
-              default: "below",
-              visible: { field: "show_add_event", operator: "eq", value: true },
-              required: false,
-              selector: {
-                select: {
-                  options: [
-                    {
-                      value: "below",
-                      label: localize(
-                        "ui.panel.lovelace.editor.card.calendar.add_event.style.below"
-                      ),
-                    },
-                    {
-                      value: "on_top",
-                      label: localize(
-                        "ui.panel.lovelace.editor.card.calendar.add_event.style.on_top"
-                      ),
-                    },
-                    {
-                      value: "header",
-                      label: localize(
-                        "ui.panel.lovelace.editor.card.calendar.add_event.style.header"
-                      ),
-                    },
-                  ],
-                  mode: "dropdown",
-                },
-              },
-            },
-            {
-              name: "add_event_size",
-              default: "small",
-              visible: [
-                { field: "show_add_event", operator: "eq", value: true },
-                {
-                  field: "add_event_style",
-                  operator: "not_eq",
-                  value: "header",
-                },
-              ],
-              required: false,
-              selector: {
-                select: {
-                  options: [
-                    {
-                      value: "small",
-                      label: localize(
-                        "ui.panel.lovelace.editor.card.calendar.add_event.size.s"
-                      ),
-                    },
-                    {
-                      value: "medium",
-                      label: localize(
-                        "ui.panel.lovelace.editor.card.calendar.add_event.size.m"
-                      ),
-                    },
-                    {
-                      value: "large",
-                      label: localize(
-                        "ui.panel.lovelace.editor.card.calendar.add_event.size.l"
-                      ),
-                    },
-                  ],
-                  mode: "dropdown",
-                },
-              },
-            },
-          ],
-        },
-      ] as const satisfies readonly HaFormSchema[]
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(localize, "ui.panel.lovelace.editor.card.calendar")
   );
 
   protected render() {
@@ -168,14 +127,16 @@ export class HuiCalendarCardEditor
       return nothing;
     }
 
-    const schema = this._schema(this._localize);
     const data = { initial_view: "dayGridMonth", ...this._config };
+    const translations = this._translations(this._localize);
 
     return html`
       <ha-form
         .data=${data}
-        .schema=${schema}
-        .computeLabel=${this._computeLabelCallback}
+        .schema=${SCHEMA}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
       <h3>
@@ -206,24 +167,6 @@ export class HuiCalendarCardEditor
     const config = { ...this._config!, entities: ev.detail.value };
     fireEvent(this, "config-changed", { config });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    if (schema.name === "title") {
-      return this._localize("ui.panel.lovelace.editor.card.generic.title");
-    }
-
-    if (schema.name === "theme") {
-      return `${this._localize(
-        "ui.panel.lovelace.editor.card.generic.theme"
-      )} (${this._localize("ui.panel.lovelace.editor.card.config.optional")})`;
-    }
-
-    return this._localize(
-      `ui.panel.lovelace.editor.card.calendar.${schema.name}`
-    );
-  };
 
   static styles = css`
     ha-form {

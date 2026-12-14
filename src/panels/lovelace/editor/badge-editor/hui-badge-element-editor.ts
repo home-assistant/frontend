@@ -61,7 +61,6 @@ export class HuiBadgeElementEditor extends HuiTypedElementEditor<LovelaceBadgeCo
       case "visibility":
         content = html`
           <hui-badge-visibility-editor
-            .hass=${this.hass}
             .config=${this.value}
             .entityId=${this.value ? getConfigEntityId(this.value) : undefined}
             @value-changed=${this._configChanged}
@@ -78,7 +77,7 @@ export class HuiBadgeElementEditor extends HuiTypedElementEditor<LovelaceBadgeCo
               .panel=${tab}
               .active=${this._currTab === tab}
             >
-              ${this.hass!.localize(
+              ${this._localize(
                 `ui.panel.lovelace.editor.edit_badge.tab_${tab}`
               )}
             </ha-tab-group-tab>

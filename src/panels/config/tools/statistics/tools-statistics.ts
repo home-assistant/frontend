@@ -861,7 +861,7 @@ class HaPanelDevStatistics extends KeyboardShortcutMixin(LitElement) {
         validateStatistics(this._api),
       ]);
 
-      updateStatisticsIssues(this._api);
+      updateStatisticsIssues(this._api.callWS);
 
       const statsIds = new Set();
 

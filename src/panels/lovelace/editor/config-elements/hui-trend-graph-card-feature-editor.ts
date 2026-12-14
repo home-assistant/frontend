@@ -1,19 +1,18 @@
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import memoizeOne from "memoize-one";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
-import type {
-  HaFormSchema,
-  SchemaUnion,
-} from "../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import { DEFAULT_HOURS_TO_SHOW } from "../../card-features/hui-trend-graph-card-feature";
 import type {
   LovelaceCardFeatureContext,
   TrendGraphCardFeatureConfig,
 } from "../../card-features/types";
 import type { LovelaceCardFeatureEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 
 const SCHEMA = [
   {
@@ -44,6 +43,13 @@ export class HuiTrendGraphCardFeatureEditor
     this._config = config;
   }
 
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(
+      localize,
+      "ui.panel.lovelace.editor.features.types.trend-graph"
+    )
+  );
+
   protected render() {
     if (!this._config) {
       return nothing;
@@ -59,11 +65,15 @@ export class HuiTrendGraphCardFeatureEditor
       data.detail = true;
     }
 
+    const translations = this._translations(this._localize);
+
     return html`
       <ha-form
         .data=${data}
         .schema=${SCHEMA}
-        .computeLabel=${this._computeLabelCallback}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -72,21 +82,6 @@ export class HuiTrendGraphCardFeatureEditor
   private _valueChanged(ev: CustomEvent): void {
     fireEvent(this, "config-changed", { config: ev.detail.value });
   }
-
-  private _computeLabelCallback = (schema: SchemaUnion<typeof SCHEMA>) => {
-    switch (schema.name) {
-      case "hours_to_show":
-        return this._localize(
-          `ui.panel.lovelace.editor.card.generic.${schema.name}`
-        );
-      case "detail":
-        return this._localize(
-          "ui.panel.lovelace.editor.features.types.trend-graph.detail"
-        );
-      default:
-        return "";
-    }
-  };
 }
 
 declare global {

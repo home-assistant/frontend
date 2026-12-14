@@ -41,4 +41,11 @@ describe("slugify", () => {
     assert.strictEqual(slugify("Жёлтая чашка"), "zheltaia_chashka");
     assert.strictEqual(slugify("щи"), "shchi");
   });
+
+  it("transliterates Ukrainian characters", () => {
+    assert.strictEqual(slugify("Їдальня"), "idalnia");
+    assert.strictEqual(slugify("Світло"), "svitlo");
+    assert.strictEqual(slugify("своє"), "svoie");
+    assert.strictEqual(slugify("Ґаджет"), "gadzhet");
+  });
 });

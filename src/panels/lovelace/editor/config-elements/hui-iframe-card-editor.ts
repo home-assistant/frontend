@@ -6,9 +6,10 @@ import { consumeLocalize } from "../../../../common/decorators/consume-context-e
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
-import type { SchemaUnion } from "../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import type { IframeCardConfig } from "../../cards/types";
 import type { LovelaceCardEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
 
 const cardConfigStruct = assign(
@@ -33,7 +34,7 @@ const SCHEMA = [
     ],
   },
   { name: "hide_background", selector: { boolean: {} } },
-] as const;
+] as const satisfies readonly HaFormSchema[];
 
 @customElement("hui-iframe-card-editor")
 export class HuiIframeCardEditor
@@ -50,17 +51,24 @@ export class HuiIframeCardEditor
     this._config = config;
   }
 
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(localize, "ui.panel.lovelace.editor.card.iframe")
+  );
+
   protected render() {
     if (!this._config) {
       return nothing;
     }
 
+    const translations = this._translations(this._localize);
+
     return html`
       <ha-form
         .data=${this._config}
         .schema=${SCHEMA}
-        .computeLabel=${this._computeLabelCallback(this._localize)}
-        .computeHelper=${this._computeHelperCallback(this._localize)}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -69,34 +77,6 @@ export class HuiIframeCardEditor
   private _valueChanged(ev: CustomEvent): void {
     fireEvent(this, "config-changed", { config: ev.detail.value });
   }
-
-  private _computeLabelCallback = memoizeOne(
-    (localize: LocalizeFunc) => (schema: SchemaUnion<typeof SCHEMA>) => {
-      switch (schema.name) {
-        case "hide_background":
-          return localize(
-            "ui.panel.lovelace.editor.card.iframe.hide_background"
-          );
-        default:
-          return localize(
-            `ui.panel.lovelace.editor.card.generic.${schema.name}`
-          );
-      }
-    }
-  );
-
-  private _computeHelperCallback = memoizeOne(
-    (localize: LocalizeFunc) => (schema: SchemaUnion<typeof SCHEMA>) => {
-      switch (schema.name) {
-        case "hide_background":
-          return localize(
-            "ui.panel.lovelace.editor.card.iframe.hide_background_helper"
-          );
-        default:
-          return "";
-      }
-    }
-  );
 }
 
 declare global {

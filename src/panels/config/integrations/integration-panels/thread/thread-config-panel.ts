@@ -84,7 +84,6 @@ export class ThreadConfigPanel extends SubscribeMixin(LitElement) {
     return html`
       <hass-subpage
         .narrow=${this.narrow}
-        .hass=${this.hass}
         header="Thread"
         back-path="/config/connectivity"
       >
@@ -562,7 +561,7 @@ export class ThreadConfigPanel extends SubscribeMixin(LitElement) {
     const anchor = ev.target.closest("a");
     ev.preventDefault();
     const signedUrl = await getSignedPath(
-      this.hass,
+      this.hass.callWS,
       anchor.getAttribute("href")
     );
     fileDownload(signedUrl.path);

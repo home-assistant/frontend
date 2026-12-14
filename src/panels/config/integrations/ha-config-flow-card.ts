@@ -24,7 +24,7 @@ import {
 import { deleteConfigEntry } from "../../../data/config_entries";
 import {
   ATTENTION_SOURCES,
-  DISCOVERY_SOURCES,
+  canIgnoreConfigFlow,
   ignoreConfigFlow,
   localizeConfigFlowTitle,
 } from "../../../data/config_flow";
@@ -70,8 +70,7 @@ export class HaConfigFlowCard extends LitElement {
         .label=${this.flow.localized_title ?? ""}
       >
         ${
-          DISCOVERY_SOURCES.includes(this.flow.context.source) &&
-          this.flow.context.unique_id
+          canIgnoreConfigFlow(this.flow)
             ? html`<ha-button appearance="plain" @click=${this._ignoreFlow}
                 >${this.hass.localize(
                   "ui.panel.config.integrations.ignore.ignore"

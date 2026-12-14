@@ -5,21 +5,83 @@ import { consumeLocalize } from "../../../../common/decorators/consume-context-e
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
-import type {
-  HaFormSchema,
-  SchemaUnion,
-} from "../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import type {
   BarGaugeCardFeatureConfig,
   LovelaceCardFeatureContext,
 } from "../../card-features/types";
 import type { LovelaceCardFeatureEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 
 type BarGaugeColorMode = "color" | "severity" | "segments";
 
 type BarGaugeSegment = NonNullable<
   BarGaugeCardFeatureConfig["segments"]
 >[number];
+
+const SCHEMA = [
+  {
+    name: "min",
+    default: 0,
+    selector: { number: { mode: "box", step: "any" } },
+  },
+  {
+    name: "max",
+    default: 100,
+    selector: { number: { mode: "box", step: "any" } },
+  },
+  {
+    name: "color_mode",
+    required: true,
+    selector: {
+      select: {
+        mode: "dropdown",
+        translation_key: "color_mode",
+        options: ["color", "severity", "segments"],
+      },
+    },
+  },
+  {
+    name: "segments",
+    visible: { field: "color_mode", value: "segments" },
+    selector: {
+      object: {
+        multiple: true,
+        reorder: false,
+        translation_key: "segments",
+        fields: {
+          from: {
+            required: true,
+            selector: { number: { mode: "box", step: "any" } },
+          },
+          color: {
+            required: true,
+            selector: { ui_color: {} },
+          },
+        },
+      },
+    },
+  },
+  {
+    name: "severity",
+    type: "grid",
+    visible: { field: "color_mode", value: "severity" },
+    schema: [
+      {
+        name: "green",
+        selector: { number: { mode: "box", step: "any" } },
+      },
+      {
+        name: "yellow",
+        selector: { number: { mode: "box", step: "any" } },
+      },
+      {
+        name: "red",
+        selector: { number: { mode: "box", step: "any" } },
+      },
+    ],
+  },
+] as const satisfies readonly HaFormSchema[];
 
 @customElement("hui-bar-gauge-card-feature-editor")
 export class HuiBarGaugeCardFeatureEditor
@@ -38,82 +100,11 @@ export class HuiBarGaugeCardFeatureEditor
     this._config = config;
   }
 
-  private _schema = memoizeOne(
-    (localize: LocalizeFunc) =>
-      [
-        {
-          name: "min",
-          default: 0,
-          selector: { number: { mode: "box", step: "any" } },
-        },
-        {
-          name: "max",
-          default: 100,
-          selector: { number: { mode: "box", step: "any" } },
-        },
-        {
-          name: "color_mode",
-          required: true,
-          selector: {
-            select: {
-              mode: "dropdown",
-              options: (["color", "severity", "segments"] as const).map(
-                (mode) => ({
-                  value: mode,
-                  label: localize(
-                    `ui.panel.lovelace.editor.card.gauge.color_mode_options.${mode}`
-                  ),
-                })
-              ),
-            },
-          },
-        },
-        {
-          name: "segments",
-          visible: { field: "color_mode", value: "segments" },
-          selector: {
-            object: {
-              multiple: true,
-              reorder: false,
-              fields: {
-                from: {
-                  label: localize(
-                    "ui.panel.lovelace.editor.card.gauge.segment.from"
-                  ),
-                  required: true,
-                  selector: { number: { mode: "box", step: "any" } },
-                },
-                color: {
-                  label: localize(
-                    "ui.panel.lovelace.editor.card.generic.color"
-                  ),
-                  required: true,
-                  selector: { ui_color: {} },
-                },
-              },
-            },
-          },
-        },
-        {
-          name: "severity",
-          type: "grid",
-          visible: { field: "color_mode", value: "severity" },
-          schema: [
-            {
-              name: "green",
-              selector: { number: { mode: "box", step: "any" } },
-            },
-            {
-              name: "yellow",
-              selector: { number: { mode: "box", step: "any" } },
-            },
-            {
-              name: "red",
-              selector: { number: { mode: "box", step: "any" } },
-            },
-          ],
-        },
-      ] as const satisfies readonly HaFormSchema[]
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(
+      localize,
+      "ui.panel.lovelace.editor.features.types.bar-gauge"
+    )
   );
 
   protected render() {
@@ -127,11 +118,15 @@ export class HuiBarGaugeCardFeatureEditor
       segments: this._sortSegments(this._config.segments),
     };
 
+    const translations = this._translations(this._localize);
+
     return html`
       <ha-form
         .data=${data}
-        .schema=${this._schema(this._localize)}
-        .computeLabel=${this._computeLabelCallback}
+        .schema=${SCHEMA}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -170,13 +165,6 @@ export class HuiBarGaugeCardFeatureEditor
 
     fireEvent(this, "config-changed", { config });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) =>
-    this._localize(
-      `ui.panel.lovelace.editor.features.types.bar-gauge.${schema.name}`
-    );
 }
 
 declare global {

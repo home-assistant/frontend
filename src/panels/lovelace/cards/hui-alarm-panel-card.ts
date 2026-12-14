@@ -440,6 +440,14 @@ class HuiAlarmPanelCard extends LitElement implements LovelaceCard {
       animation: pulse 1s infinite;
     }
 
+    @media (prefers-reduced-motion: reduce) {
+      .triggered,
+      .arming,
+      .pending {
+        animation: none;
+      }
+    }
+
     @keyframes pulse {
       0% {
         opacity: 1;

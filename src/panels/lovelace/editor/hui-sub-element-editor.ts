@@ -2,8 +2,10 @@ import { mdiCodeBraces, mdiListBoxOutline } from "@mdi/js";
 import type { TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
 import { fireEvent } from "../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-icon-button";
 import "../../../components/ha-icon-button-prev";
 import type { HomeAssistant } from "../../../types";
@@ -31,6 +33,8 @@ export class HuiSubElementEditor extends LitElement {
 
   @property({ attribute: false }) public form?: LovelaceConfigForm;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
   @state() private _guiModeAvailable = true;
 
   @state() private _guiMode = true;
@@ -47,22 +51,22 @@ export class HuiSubElementEditor extends LitElement {
       <div class="header">
         <div class="back-title">
           <ha-icon-button-prev
-            .label=${this.hass!.localize("ui.common.back")}
+            .label=${this._localize("ui.common.back")}
             @click=${this._goBack}
           ></ha-icon-button-prev>
           <span slot="title">
             ${
               this.config?.type === "element"
-                ? this.hass.localize(
+                ? this._localize(
                     `ui.panel.lovelace.editor.sub-element-editor.types.element_type`,
                     {
                       type:
-                        this.hass.localize(
+                        this._localize(
                           `ui.panel.lovelace.editor.card.picture-elements.element_types.${elementType}`
                         ) || elementType,
                     }
                   )
-                : this.hass.localize(
+                : this._localize(
                     `ui.panel.lovelace.editor.sub-element-editor.types.${this.config?.type}`
                   )
             }
@@ -72,7 +76,7 @@ export class HuiSubElementEditor extends LitElement {
           class="gui-mode-button"
           @click=${this._toggleMode}
           .disabled=${!this._guiModeAvailable}
-          .label=${this.hass!.localize(
+          .label=${this._localize(
             this._guiMode
               ? "ui.panel.lovelace.editor.edit_card.show_code_editor"
               : "ui.panel.lovelace.editor.edit_card.show_visual_editor"

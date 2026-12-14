@@ -1,7 +1,7 @@
 import type { SVGTemplateResult } from "lit";
 import { svg } from "lit";
 import type { CoverShape } from "./shared";
-import { FRAME, ghost, headrail, horizontalLine, valueAxis } from "./shared";
+import { FRAME, headrail, horizontalLine, valueAxis } from "./shared";
 
 const HEADRAIL = 10.4;
 const ROLL = 10;
@@ -17,16 +17,12 @@ const handleY = (value: number) => coverBottom.coordAt(value) - HANDLE_INSET;
 
 export const rollingGeometry: Pick<
   CoverShape,
-  "opens" | "handleAt" | "valueAt" | "targetLine" | "targetShape"
+  "opens" | "handleAt" | "valueAt" | "targetLine"
 > = {
   opens: "up",
   handleAt: (value) => [FRAME.centerX, handleY(value)],
   valueAt: (_x, y) => coverBottom.valueAt(y + HANDLE_INSET),
   targetLine: (value) => horizontalLine(handleY(value)),
-  targetShape: (value) =>
-    ghost(
-      svg`<rect x=${FRAME.left} y=${FRAME.top} width=${FRAME.width} height=${(coverBottom.coordAt(value) - FRAME.top).toFixed(1)}></rect>`
-    ),
 };
 
 const fabric = (bottom: number) =>

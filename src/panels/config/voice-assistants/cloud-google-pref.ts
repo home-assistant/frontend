@@ -318,7 +318,7 @@ export class CloudGooglePref extends LitElement {
       await updateCloudPref(this.hass, {
         [input.id]: input.value || null,
       });
-      showSaveSuccessToast(this, this.hass);
+      showSaveSuccessToast(this, this.hass.localize);
       fireEvent(this, "ha-refresh-cloud-status");
     } catch (err: any) {
       alert(

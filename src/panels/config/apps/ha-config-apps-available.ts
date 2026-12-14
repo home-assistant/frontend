@@ -104,19 +104,13 @@ export class HaConfigAppsAvailable extends LitElement {
   protected render() {
     if (this._error) {
       return html`
-        <hass-error-screen
-          .hass=${this.hass}
-          .error=${this._error}
-        ></hass-error-screen>
+        <hass-error-screen .error=${this._error}></hass-error-screen>
       `;
     }
 
     if (!this._store || !this._addon) {
       return html`
-        <hass-loading-screen
-          .hass=${this.hass}
-          .narrow=${this.narrow}
-        ></hass-loading-screen>
+        <hass-loading-screen .narrow=${this.narrow}></hass-loading-screen>
       `;
     }
 
@@ -132,7 +126,6 @@ export class HaConfigAppsAvailable extends LitElement {
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .route=${this.route}
         back-path="/config/apps"
@@ -281,7 +274,7 @@ export class HaConfigAppsAvailable extends LitElement {
     try {
       const [addonInfo, store] = await Promise.all([
         addon ?? fetchHassioAddonsInfo(this.hass),
-        fetchSupervisorStore(this.hass),
+        fetchSupervisorStore(this.hass.callWS),
       ]);
 
       this._addon = addonInfo;
@@ -304,7 +297,7 @@ export class HaConfigAppsAvailable extends LitElement {
       if (collection === "addon") {
         this._addon = await fetchHassioAddonsInfo(this.hass);
       } else if (collection === "store") {
-        this._store = await fetchSupervisorStore(this.hass);
+        this._store = await fetchSupervisorStore(this.hass.callWS);
       }
     } catch (_err: any) {
       // Silently fail on refresh errors

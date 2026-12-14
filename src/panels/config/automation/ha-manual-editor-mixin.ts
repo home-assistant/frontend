@@ -1,4 +1,4 @@
-import { provide } from "@lit/context";
+import { type ContextType, provide } from "@lit/context";
 import { mdiContentSave } from "@mdi/js";
 import {
   html,
@@ -10,6 +10,7 @@ import {
 import { property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { styleMap } from "lit/directives/style-map";
+import { internationalizationContext } from "../../../data/context";
 import { consume } from "../../../common/decorators/consume";
 import { storage } from "../../../common/decorators/storage";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
@@ -30,11 +31,7 @@ import {
   dirtyStateContext,
   type DirtyStateContext,
 } from "../../../data/context/dirty-state";
-import type {
-  Constructor,
-  HomeAssistant,
-  ValueChangedEvent,
-} from "../../../types";
+import type { Constructor, ValueChangedEvent } from "../../../types";
 import { showToast } from "../../../util/toast";
 import {
   automationErrorsContext,
@@ -61,8 +58,6 @@ export const ManualEditorMixin = <TConfig>(
   superClass: Constructor<LitElement>
 ) => {
   class ManualEditorClass extends superClass {
-    @property({ attribute: false }) public hass!: HomeAssistant;
-
     @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
 
     @property({ type: Boolean }) public narrow = false;
@@ -77,6 +72,10 @@ export const ManualEditorMixin = <TConfig>(
     @state()
     private _dirtyState?: DirtyStateContext;
 
+    @state()
+    @consume({ context: internationalizationContext, subscribe: true })
+    protected _i18n!: ContextType<typeof internationalizationContext>;
+
     protected get dirty(): boolean {
       return this._dirtyState?.isDirty ?? false;
     }
@@ -86,6 +85,8 @@ export const ManualEditorMixin = <TConfig>(
     @state() protected sidebarConfig?: SidebarConfig;
 
     @state() protected sidebarKey = 0;
+
+    @state() private _sidebarRefreshKey = 0;
 
     @state() private _bottomSheetHeight?: number;
 
@@ -194,7 +195,7 @@ export const ManualEditorMixin = <TConfig>(
         return nothing;
       }
       return renderErrorsAlert(
-        this.hass.localize,
+        this._i18n.localize,
         this._shownErrors.filter(
           (error) => !errorOwner(this.rowRegistry, error)
         )
@@ -227,7 +228,7 @@ export const ManualEditorMixin = <TConfig>(
                   : `${this._bottomSheetHeight}px`,
             })}
           >
-            <div class="content">
+            <div class="content" @refresh-sidebar=${this.refreshSidebar}>
               <slot name="alerts"></slot>
               ${this._renderUnownedErrors()} ${this.renderContent()}
             </div>
@@ -240,7 +241,7 @@ export const ManualEditorMixin = <TConfig>(
                 @click=${this.saveConfig}
               >
                 <ha-svg-icon slot="start" .path=${mdiContentSave}></ha-svg-icon>
-                ${this.hass.localize("ui.common.save")}
+                ${this._i18n.localize("ui.common.save")}
               </ha-button>
             </div>
           </div>
@@ -249,11 +250,11 @@ export const ManualEditorMixin = <TConfig>(
               tabindex="-1"
               class=${classMap({ hidden: !this.sidebarConfig })}
               .isWide=${this.isWide}
-              .hass=${this.hass}
               .narrow=${this.narrow}
               .config=${this.sidebarConfig}
               .disabled=${this.disabled}
               .sidebarKey=${this.sidebarKey}
+              .refreshKey=${this._sidebarRefreshKey}
               @value-changed=${this.sidebarConfigChanged}
               @sidebar-resized=${this.resizeSidebar}
               @sidebar-resizing-stopped=${this.stopResizeSidebar}
@@ -306,6 +307,29 @@ export const ManualEditorMixin = <TConfig>(
 
       await this.sidebarElement?.updateComplete;
       this.sidebarElement?.focus();
+    }
+
+    protected refreshSidebar(ev: HASSDomEvent<SidebarConfig>) {
+      ev.stopPropagation();
+      if (!this.sidebarConfig) {
+        return;
+      }
+      this.sidebarConfig = ev.detail;
+      this.dispatchEvent(
+        new CustomEvent("sidebar-config-changed", {
+          detail: { value: this.sidebarConfig },
+          bubbles: true,
+          composed: true,
+        })
+      );
+
+      // The YAML editor only reads its value when created, so recreate it in YAML mode
+      if (
+        ("yamlMode" in this.sidebarConfig && this.sidebarConfig.yamlMode) ||
+        ("uiSupported" in this.sidebarConfig && !this.sidebarConfig.uiSupported)
+      ) {
+        this._sidebarRefreshKey++;
+      }
     }
 
     protected sidebarConfigChanged(ev: ValueChangedEvent<SidebarConfig>) {

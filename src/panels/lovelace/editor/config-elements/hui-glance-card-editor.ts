@@ -1,3 +1,4 @@
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import {
@@ -12,20 +13,23 @@ import {
   union,
 } from "superstruct";
 import memoizeOne from "memoize-one";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../../common/decorators/consume-context-entry";
 import { computeDomain } from "../../../../common/entity/compute_domain";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import "../../../../components/ha-form/ha-form";
-import type {
-  SchemaUnion,
-  HaFormSchema,
-} from "../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import type { HomeAssistant } from "../../../../types";
 import { migrateGlanceCardConfig } from "../../cards/hui-glance-card";
 import type { ConfigEntity, GlanceCardConfig } from "../../cards/types";
 import "../../components/hui-entity-editor";
 import type { EntityConfig } from "../../entity-rows/types";
 import type { LovelaceCardEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import { ACTION_RELATED_CONTEXT } from "../../components/hui-action-editor";
 import "../hui-sub-element-editor";
 import { processEditorEntities } from "../process-editor-entities";
@@ -34,6 +38,7 @@ import { entitiesConfigStruct } from "../structs/entities-struct";
 import type { EditDetailElementEvent, SubElementEditorConfig } from "../types";
 import { TIMESTAMP_STATE_DOMAINS } from "../../../../common/const";
 import { SENSOR_TIMESTAMP_DEVICE_CLASSES } from "../../../../data/sensor";
+import { stateContentHasDate } from "../../../../state-display/state-display";
 
 const cardConfigStruct = assign(
   baseLovelaceCardConfig,
@@ -79,7 +84,7 @@ const SCHEMA = [
       },
     },
   },
-] as const;
+] as const satisfies readonly HaFormSchema[];
 
 @customElement("hui-glance-card-editor")
 export class HuiGlanceCardEditor
@@ -94,6 +99,14 @@ export class HuiGlanceCardEditor
 
   @state() private _configEntities?: ConfigEntity[];
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consumeEntityState({
+    entityIdPath: ["_subElementEditorConfig", "elementConfig", "entity"],
+  })
+  private _subElementStateObj?: HassEntityState;
+
   public setConfig(config: GlanceCardConfig): void {
     const migratedConfig = migrateGlanceCardConfig(config);
     assert(migratedConfig, cardConfigStruct);
@@ -101,7 +114,11 @@ export class HuiGlanceCardEditor
     this._configEntities = processEditorEntities(migratedConfig.entities);
   }
 
-  private _subForm = memoizeOne((showTimeFormat?: boolean) => ({
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(localize, "ui.panel.lovelace.editor.card.glance")
+  );
+
+  private _subForm = memoizeOne((showTimeFormat?: boolean, date = false) => ({
     schema: [
       { name: "entity", selector: { entity: {} }, required: true },
       {
@@ -142,7 +159,7 @@ export class HuiGlanceCardEditor
             {
               name: "time_format",
               selector: {
-                ui_time_format: {},
+                ui_time_format: { date_only: date },
               },
             },
           ] as const satisfies readonly HaFormSchema[])
@@ -184,17 +201,19 @@ export class HuiGlanceCardEditor
       const entity =
         this._configEntities![this._subElementEditorConfig.index!]?.entity;
       const domain = entity ? computeDomain(entity) : "";
+      const dateOnly = stateContentHasDate(entity, this._subElementStateObj);
       const showTimeFormat =
+        dateOnly ||
         TIMESTAMP_STATE_DOMAINS.has(domain) ||
         (domain === "sensor" &&
           SENSOR_TIMESTAMP_DEVICE_CLASSES.includes(
-            this.hass.states[entity]?.attributes.device_class
+            this._subElementStateObj?.attributes.device_class
           ));
       return html`
         <hui-sub-element-editor
           .hass=${this.hass}
           .config=${this._subElementEditorConfig}
-          .form=${this._subForm(showTimeFormat)}
+          .form=${this._subForm(showTimeFormat, dateOnly)}
           @go-back=${this._goBack}
           @config-changed=${this._handleSubEntityChanged}
         >
@@ -209,16 +228,18 @@ export class HuiGlanceCardEditor
       ...this._config,
     };
 
+    const translations = this._translations(this._localize);
+
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
         .schema=${SCHEMA}
-        .computeLabel=${this._computeLabelCallback}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
       <hui-entity-editor
-        .hass=${this.hass}
         can-edit
         .entities=${this._configEntities}
         @entities-changed=${this._entitiesChanged}
@@ -267,25 +288,6 @@ export class HuiGlanceCardEditor
     this._configEntities = processEditorEntities(this._config!.entities);
     fireEvent(this, "config-changed", { config });
   }
-
-  private _computeLabelCallback = (schema: SchemaUnion<typeof SCHEMA>) => {
-    switch (schema.name) {
-      case "theme":
-        return `${this.hass!.localize(
-          "ui.panel.lovelace.editor.card.generic.theme"
-        )} (${this.hass!.localize(
-          "ui.panel.lovelace.editor.card.config.optional"
-        )})`;
-      case "columns":
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.glance.${schema.name}`
-        );
-      default:
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.generic.${schema.name}`
-        );
-    }
-  };
 }
 
 declare global {

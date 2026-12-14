@@ -285,7 +285,7 @@ export const AutomationScriptEditorMixin = <TConfig extends BaseEditorConfig>(
       let errors: ConfigValidationError[];
       try {
         errors = await validateConfigErrors(
-          this.hass,
+          this.hass.callWS,
           sections,
           this.domainHooks.validationSectionKeys
         );
@@ -403,7 +403,7 @@ export const AutomationScriptEditorMixin = <TConfig extends BaseEditorConfig>(
       let sectionErrors: ConfigValidationError[];
       try {
         sectionErrors = await validateConfigErrors(
-          this.hass,
+          this.hass.callWS,
           sections,
           sectionKeys
         );

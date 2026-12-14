@@ -1,0 +1,119 @@
+# Builds the Storybook of @home-assistant/components (packages/components) and
+# deploys it to Netlify, when the package or the app theme it uses changes:
+# - a pull request gets a preview at deploy-preview-<number>--<site>.netlify.app
+# - a push to dev updates dev--<site>.netlify.app
+# The main site shows the version on npm, so it is deployed when publishing,
+# not here. Pull requests from forks, and runs without the
+# NETLIFY_COMPONENTS_SITE_ID secret, only build Storybook, which still catches
+# broken stories.
+name: Components Storybook
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - dev
+    paths:
+      - "packages/components/**"
+      - "src/resources/theme/**"
+      - "src/resources/roboto.ts"
+      - "src/common/style/derived-css-vars.ts"
+      - ".github/workflows/components_storybook.yaml"
+  pull_request:
+    branches:
+      - dev
+    paths:
+      - "packages/components/**"
+      - "src/resources/theme/**"
+      - "src/resources/roboto.ts"
+      - "src/common/style/derived-css-vars.ts"
+      - ".github/workflows/components_storybook.yaml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_OPTIONS: --max_old_space_size=6144
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    if: github.repository == 'home-assistant/frontend'
+    steps:
+      - name: Check out files from GitHub
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node and install
+        uses: $/.github/actions/setup
+
+      - name: Build Storybook
+        run: pnpm --filter @home-assistant/components build-storybook
+
+      - name: Upload Storybook
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: components-storybook
+          path: packages/components/storybook-static/
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    name: Deploy
+    needs: build
+    runs-on: ubuntu-latest
+    # Pull requests from forks get no secrets, so they can't deploy
+    if: >-
+      (github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository) ||
+      (github.event_name != 'pull_request' && github.ref == 'refs/heads/dev')
+    environment:
+      name: ${{ github.event_name == 'pull_request' && 'Components Storybook preview' || 'Components Storybook dev' }}
+      url: ${{ steps.deploy.outputs.netlify_url }}
+    steps:
+      # The Netlify CLI needs the workspace to find the site's project
+      - name: Check out files from GitHub
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download Storybook
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: components-storybook
+          path: packages/components/storybook-static
+
+      - name: Check for the Netlify site
+        id: site
+        env:
+          SITE_ID: ${{ secrets.NETLIFY_COMPONENTS_SITE_ID }}
+        run: |
+          if [ -n "$SITE_ID" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::NETLIFY_COMPONENTS_SITE_ID is not set, so Storybook is built but not deployed"
+          fi
+
+      - name: Deploy to Netlify
+        id: deploy
+        if: steps.site.outputs.configured == 'true'
+        uses: $/.github/actions/netlify-deploy
+        with:
+          dir: packages/components/storybook-static
+          # A preview per pull request, and the unreleased state of dev
+          alias: ${{ github.event_name == 'pull_request' && format('deploy-preview-{0}', github.event.number) || 'dev' }}
+          auth-token: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          site-id: ${{ secrets.NETLIFY_COMPONENTS_SITE_ID }}
+
+      - name: Generate summary
+        if: steps.deploy.outputs.netlify_url
+        env:
+          URL: ${{ steps.deploy.outputs.netlify_url }}
+        run: |
+          echo "Storybook: $URL" >> "$GITHUB_STEP_SUMMARY"

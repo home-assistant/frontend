@@ -56,7 +56,6 @@ export class CloudRemotePref extends LitElement {
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .header=${this.hass.localize(
           "ui.panel.config.cloud.account.remote.title"

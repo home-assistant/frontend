@@ -55,7 +55,25 @@ class HuiPictureElementsCard extends LitElement implements LovelaceCard {
     return document.createElement("hui-picture-elements-card-editor");
   }
 
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  private _hass?: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant | undefined {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant | undefined) {
+    const oldHass = this._hass;
+    this._hass = hass;
+    if (hass && this._elements) {
+      for (const element of this._elements) {
+        element.hass = hass;
+      }
+    }
+    if (Boolean(oldHass) !== Boolean(hass)) {
+      this.requestUpdate();
+    }
+  }
 
   @property({ type: Boolean }) public preview = false;
 
@@ -150,12 +168,6 @@ class HuiPictureElementsCard extends LitElement implements LovelaceCard {
 
     if (!this._config) {
       return;
-    }
-
-    if (this._elements && this.hass && changedProps.has("hass")) {
-      for (const element of this._elements) {
-        element.hass = this.hass;
-      }
     }
 
     if (this._elements && changedProps.has("preview")) {
@@ -322,7 +334,6 @@ class HuiPictureElementsCard extends LitElement implements LovelaceCard {
           @touchend=${this._editorPreview.blockTouch}
         >
           <hui-image
-            .hass=${this.hass}
             .image=${image}
             .stateImage=${this._config.state_image}
             .stateFilter=${this._config.state_filter}

@@ -32,7 +32,6 @@ import {
 } from "../../../data/integration";
 import type { Brand, Brands, Integration } from "../../../data/integrations";
 import { findIntegration } from "../../../data/integrations";
-import { showConfigFlowDialog } from "../../../dialogs/config-flow/show-dialog-config-flow";
 import { haStyle } from "../../../resources/styles";
 import type {
   HomeAssistantApi,
@@ -88,9 +87,6 @@ export class HaDomainIntegrations extends LitElement {
   public flowsInProgress?: DataEntryFlowProgress[];
 
   @property({ attribute: false })
-  public navigateToResult = false;
-
-  @property({ attribute: false })
   public showManageLink = false;
 
   @property({ type: Boolean, reflect: true }) public boxed = false;
@@ -100,9 +96,6 @@ export class HaDomainIntegrations extends LitElement {
 
   /** Names integrations that have no translated title, like most that aren't set up. */
   @property({ attribute: false }) public brands?: Brands;
-
-  /** Opens the config flow, which keeps it to open dialogs after the add dialog has closed. */
-  @property({ attribute: false }) public dialogParent?: HTMLElement;
 
   @queryAll("ha-list-item-button.flow-group")
   private _flowGroups!: NodeListOf<HaListItemButton & { domain: string }>;
@@ -461,22 +454,15 @@ export class HaDomainIntegrations extends LitElement {
       return;
     }
 
-    showConfigFlowDialog(this.dialogParent ?? this, {
-      startFlowHandler: domain,
-      navigateToResult: this.navigateToResult,
-      manifest: await fetchIntegrationManifest(this._api, domain),
-    });
-    fireEvent(this, "close-dialog");
+    fireEvent(this, "config-flow-picked", { domain });
   }
 
-  private async _flowInProgressPicked(ev: Event) {
+  private _flowInProgressPicked(ev: Event) {
     const flow: DataEntryFlowProgress = (ev.currentTarget as any).flow;
-    showConfigFlowDialog(this.dialogParent ?? this, {
-      continueFlowId: flow.flow_id,
-      navigateToResult: this.navigateToResult,
-      manifest: await fetchIntegrationManifest(this._api, flow.handler),
+    fireEvent(this, "config-flow-picked", {
+      domain: flow.handler,
+      flowId: flow.flow_id,
     });
-    fireEvent(this, "close-dialog");
   }
 
   private _manageDiscovered() {
@@ -609,6 +595,8 @@ declare global {
   }
 
   interface HASSDomEvents {
+    // The add dialog starts it, so it can close first
+    "config-flow-picked": { domain: string; flowId?: string };
     "discovered-group-picked": { domain: string };
     "protocol-picked": { domain: string; brand?: string };
   }

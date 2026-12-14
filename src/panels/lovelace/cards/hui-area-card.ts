@@ -12,7 +12,7 @@ import {
   type PropertyValues,
   type TemplateResult,
 } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, queryAll, state } from "lit/decorators";
 import { ifDefined } from "lit/directives/if-defined";
 import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
@@ -55,6 +55,7 @@ import type {
   HomeAssistantRegistries,
 } from "../../../types";
 import "../card-features/hui-card-features";
+import type { HuiCardFeatures } from "../card-features/hui-card-features";
 import {
   computeCardFeatureLayout,
   computeCardFeatureRows,
@@ -109,7 +110,19 @@ export interface AreaCardFeatureContext extends LovelaceCardFeatureContext {
 
 @customElement("hui-area-card")
 export class HuiAreaCard extends LitElement implements LovelaceCard {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  private _hass!: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant) {
+    this._hass = hass;
+    this._cardFeatures?.forEach((features) => {
+      features.hass = hass;
+    });
+  }
 
   @property({ attribute: false }) public layout?: string;
 
@@ -139,6 +152,9 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
     transformer: ({ config }) => config,
   })
   private _hassConfig?: HassConfig;
+
+  @queryAll("hui-card-features")
+  private _cardFeatures?: NodeListOf<HuiCardFeatures>;
 
   private _ratio: {
     w: number;
@@ -696,7 +712,6 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
                               .cameraImage=${cameraEntityId}
                               .cameraView=${this._config.camera_view}
                               .image=${area.picture ? area.picture : undefined}
-                              .hass=${this.hass}
                               fit-mode="cover"
                               .aspectRatio=${
                                 ignoreAspectRatio
