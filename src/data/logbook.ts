@@ -343,9 +343,18 @@ export const localizeStateMessage = (
   if (state === UNKNOWN || state === UNAVAILABLE) {
     return formatters.formatEntityState(stateObj, state);
   }
+  const stateTimestamp = Date.parse(state);
+  const matchesEntryTime =
+    entry === undefined ||
+    (Number.isFinite(stateTimestamp) &&
+      Math.abs(stateTimestamp - entry.when * 1000) < 1000);
   // Events show the triggered event type, falling back to a generic label when
   // the type is unknown (the timestamp state is meaningless on its own).
   if (domain === "event") {
+    // A restored event keeps the timestamp and type of its last trigger.
+    if (Number.isFinite(stateTimestamp) && !matchesEntryTime) {
+      return formatters.formatEntityState(stateObj, state);
+    }
     const eventType = entry?.attributes?.event_type;
     if (eventType != null) {
       return formatters.formatEntityAttributeValue(
@@ -366,11 +375,6 @@ export const localizeStateMessage = (
   ) {
     actionKey = "command_received";
   }
-  const stateTimestamp = Date.parse(state);
-  const matchesEntryTime =
-    entry === undefined ||
-    (Number.isFinite(stateTimestamp) &&
-      Math.abs(stateTimestamp - entry.when * 1000) < 1000);
   if (
     actionKey &&
     (!RESTORABLE_BUTTON_DOMAINS.has(domain) || matchesEntryTime)

@@ -10,6 +10,11 @@ import type { LogbookStateFormatters } from "../../src/data/logbook";
 const fakeLocalize = ((key: string) => `<${key}>`) as any;
 
 const fakeFormatters = {
+  formatEntityAttributeValue: (
+    _stateObj: HassEntityState,
+    _attribute: string,
+    value: string
+  ) => `<event:${value}>`,
   formatEntityState: (_stateObj, state: string) => `<state:${state}>`,
 } as unknown as LogbookStateFormatters;
 
@@ -69,6 +74,32 @@ describe("localizeStateMessage", () => {
       )
     ).toBe(`<state:${restoredState}>`);
   });
+
+  it.each([
+    [0, "entered", "<event:entered>"],
+    [0, undefined, "<ui.components.logbook.messages.detected_event_no_type>"],
+    [3600, "entered", "<state:2026-12-12T01:09:40.878+00:00>"],
+    [3600, undefined, "<state:2026-12-12T01:09:40.878+00:00>"],
+  ] as const)(
+    "formats an event logged %s seconds later with type %s",
+    (delay, eventType, expected) => {
+      const state = "2026-12-12T01:09:40.878+00:00";
+      expect(
+        localizeStateMessage(
+          fakeLocalize,
+          fakeFormatters,
+          state,
+          { ...fakeStateObj, entity_id: "event.motion", state },
+          "event",
+          {
+            name: "Motion",
+            when: Date.parse(state) / 1000 + delay,
+            attributes: { event_type: eventType },
+          }
+        )
+      ).toBe(expected);
+    }
+  );
 
   it("keeps the action label for a producer timestamp", () => {
     expect(
