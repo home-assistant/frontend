@@ -16,6 +16,7 @@ import { createHomeKitBridge } from "../../../../../data/homekit";
 import { DialogMixin } from "../../../../../dialogs/dialog-mixin";
 import { haStyleDialog } from "../../../../../resources/styles";
 import type { AppleHomeAddBridgeDialogParams } from "./show-dialog-apple-home-onboarding";
+import { appleHomeErrorMessage } from "../apple-home-helpers";
 
 /** Add a bridge, which means the user manages the bridges from now on. */
 @customElement("dialog-apple-home-add-bridge")
@@ -81,6 +82,7 @@ class DialogAppleHomeAddBridge extends DialogMixin<AppleHomeAddBridgeDialogParam
           <ha-button
             slot="secondaryAction"
             appearance="plain"
+            .disabled=${this._busy}
             @click=${this.closeDialog}
           >
             ${localize("ui.common.cancel")}
@@ -119,7 +121,7 @@ class DialogAppleHomeAddBridge extends DialogMixin<AppleHomeAddBridgeDialogParam
       }
       this.closeDialog();
     } catch (err: any) {
-      this._error = err.message;
+      this._error = appleHomeErrorMessage(this._i18n.localize, err);
     } finally {
       this._busy = false;
     }

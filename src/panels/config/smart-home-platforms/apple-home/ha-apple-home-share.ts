@@ -13,6 +13,7 @@ import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../common/decorators/consume";
 import { computeDeviceNameDisplay } from "../../../../common/entity/compute_device_name";
+import { domainToName } from "../../../../data/integration";
 import { computeDomain } from "../../../../common/entity/compute_domain";
 import { navigate } from "../../../../common/navigate";
 import { escapeRegExp } from "../../../../common/string/escape_regexp";
@@ -24,6 +25,7 @@ import "../../../../components/entity/ha-entity-picker";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-button";
 import "../../../../components/ha-card";
+import "../../../../components/ha-spinner";
 import "../../../../components/ha-floor-area-tree";
 import "../../../../components/ha-icon";
 import "../../../../components/ha-icon-button";
@@ -69,14 +71,15 @@ import { haStyle } from "../../../../resources/styles";
 import type { HomeAssistant } from "../../../../types";
 import {
   APPLE_HOME_PATH,
+  appleHomeErrorMessage,
   confirmDiscardChanges,
+  DOMAIN_GROUPS,
+  DOMAIN_ICONS,
   entityName,
   leavePage,
   rulesTarget,
   saveRulesWithPreview,
   showAsChangedIds,
-  DOMAIN_GROUPS,
-  DOMAIN_ICONS,
 } from "./apple-home-helpers";
 import { appleHomePageStyles } from "./apple-home-styles";
 
@@ -157,6 +160,15 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
 
   @state() private _triggerDevices?: Set<string>;
 
+  @state() private _triggerDevicesError?: string;
+
+  /** Buttons and doorbells saved or being saved, until the overview has them */
+  @state() private _pendingDevices?: string[];
+
+  private _savedDevices?: string[];
+
+  private _devicesSaving: Promise<unknown> = Promise.resolve();
+
   @state() private _error?: string;
 
   protected willUpdate(changedProps: PropertyValues<this>) {
@@ -167,10 +179,18 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
       }
       this._saved = undefined;
     }
+    if (changedProps.has("overview") && this._savedDevices) {
+      if (this._pendingDevices === this._savedDevices) {
+        this._pendingDevices = undefined;
+      }
+      this._savedDevices = undefined;
+    }
     if (changedProps.has("itemId")) {
       this._bridgeId = extractSearchParam("bridge");
       this._pending = undefined;
       this._saved = undefined;
+      this._pendingDevices = undefined;
+      this._savedDevices = undefined;
       this._adding = undefined;
       this._whereDraft = undefined;
       this._initDirtyTracking({ type: "deep" }, {});
@@ -182,10 +202,23 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
     if (this._section !== "triggers") {
       return;
     }
-    const triggerDevices = await fetchHomeKitTriggerDevices(this.hass);
-    this._triggerDevices = new Set(
-      triggerDevices.map((device) => device.device_id)
-    );
+    this._triggerDevices = undefined;
+    this._triggerDevicesError = undefined;
+    try {
+      const triggerDevices = await fetchHomeKitTriggerDevices(this.hass);
+      this._triggerDevices = new Set(
+        triggerDevices.map((device) => device.device_id)
+      );
+    } catch (err: any) {
+      this._triggerDevicesError = appleHomeErrorMessage(
+        this.hass.localize,
+        err
+      );
+    }
+  }
+
+  private get _devices(): string[] {
+    return this._pendingDevices ?? this._triggersBridge?.devices ?? [];
   }
 
   private get _section(): Section {
@@ -597,7 +630,7 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
                         <span slot="supporting-text"
                           >${[
                             this._entityPlace(entityId),
-                            computeDomain(entityId),
+                            domainToName(localize, computeDomain(entityId)),
                           ]
                             .filter(Boolean)
                             .join(" · ")}</span
@@ -721,7 +754,10 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
                               shown: this._typeLabel(
                                 this.entities![entityId].show_as!
                               ),
-                              domain: computeDomain(entityId),
+                              domain: domainToName(
+                                localize,
+                                computeDomain(entityId)
+                              ),
                             }
                           )}
                         </div>
@@ -747,7 +783,7 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
 
   private _renderTriggers() {
     const localize = this.hass.localize;
-    const devices = this._triggersBridge?.devices ?? [];
+    const devices = this._devices;
     return html`
       <ha-card>
         ${this._renderAddHeader(
@@ -758,12 +794,22 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
         ${
           this._adding === "triggers"
             ? html`<div class="card-content">
-                <ha-device-picker
-                  autofocus
-                  .excludeDevices=${devices}
-                  .deviceFilter=${this._deviceFilter}
-                  @value-changed=${this._addTriggerDevice}
-                ></ha-device-picker>
+                ${
+                  this._triggerDevicesError
+                    ? html`<ha-alert alert-type="error"
+                        >${this._triggerDevicesError}</ha-alert
+                      >`
+                    : !this._triggerDevices
+                      ? html`<div class="loading">
+                          <ha-spinner size="small"></ha-spinner>
+                        </div>`
+                      : html`<ha-device-picker
+                          autofocus
+                          .excludeDevices=${devices}
+                          .deviceFilter=${this._deviceFilter}
+                          @value-changed=${this._addTriggerDevice}
+                        ></ha-device-picker>`
+                }
               </div>`
             : nothing
         }
@@ -829,7 +875,7 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
     }
     this._adding = undefined;
     await this._updateTriggerDevices(bridge.entry_id, [
-      ...bridge.devices,
+      ...this._devices,
       deviceId,
     ]);
   }
@@ -840,19 +886,59 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
     if (!bridge) {
       return;
     }
+    if (bridge.paired) {
+      const localize = this.hass.localize;
+      const device = this.hass.devices[deviceId];
+      const name = device
+        ? computeDeviceNameDisplay(device, localize)
+        : deviceId;
+      const confirmed = await showConfirmationDialog(this, {
+        title: localize("ui.panel.config.apple_home.triggers.remove_title", {
+          name,
+        }),
+        text: localize("ui.panel.config.apple_home.triggers.remove_text", {
+          name,
+          bridge: bridge.title,
+        }),
+        confirmText: localize("ui.common.remove"),
+        destructive: true,
+      });
+      if (!confirmed) {
+        return;
+      }
+    }
     await this._updateTriggerDevices(
       bridge.entry_id,
-      bridge.devices.filter((id) => id !== deviceId)
+      this._devices.filter((id) => id !== deviceId)
     );
   }
 
-  private async _updateTriggerDevices(entryId: string, devices: string[]) {
+  private _updateTriggerDevices(
+    entryId: string,
+    devices: string[]
+  ): Promise<void> {
+    this._pendingDevices = devices;
     this._error = undefined;
-    try {
-      await updateHomeKitEntry(this.hass, entryId, { devices });
-    } catch (err: any) {
-      this._error = err.message;
-    }
+    const save = async () => {
+      // A later change builds on this one and saves both
+      if (this._pendingDevices !== devices) {
+        return;
+      }
+      try {
+        await updateHomeKitEntry(this.hass, entryId, { devices });
+        if (this._pendingDevices === devices) {
+          this._savedDevices = devices;
+        }
+      } catch (err: any) {
+        if (this._pendingDevices === devices) {
+          this._pendingDevices = undefined;
+        }
+        this._error = appleHomeErrorMessage(this.hass.localize, err);
+      }
+    };
+    const result = this._devicesSaving.then(save);
+    this._devicesSaving = result;
+    return result;
   }
 
   private _typeLabel(type: string) {
@@ -891,7 +977,7 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
         if (this._pending === rules) {
           this._pending = undefined;
         }
-        this._error = err.message;
+        this._error = appleHomeErrorMessage(this.hass.localize, err);
         return false;
       }
     };
@@ -1110,6 +1196,10 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
       haStyle,
       appleHomePageStyles,
       css`
+        .loading {
+          display: flex;
+          justify-content: center;
+        }
         .header-row {
           display: flex;
           justify-content: space-between;

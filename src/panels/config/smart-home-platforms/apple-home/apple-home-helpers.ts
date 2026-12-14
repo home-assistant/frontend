@@ -56,6 +56,7 @@ import {
   showAlertDialog,
   showConfirmationDialog,
 } from "../../../../dialogs/generic/show-dialog-box";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import type { HomeAssistant } from "../../../../types";
 import { showAppleHomeAffectedDialog } from "./dialogs/show-dialog-apple-home-affected";
 
@@ -446,18 +447,18 @@ const ERROR_CODES = new Set([
  * answer in their body.
  */
 export const appleHomeErrorMessage = (
-  hass: HomeAssistant,
+  localize: LocalizeFunc,
   err: any
 ): string => {
   const code = err?.code;
   if (typeof code === "string" && ERROR_CODES.has(code)) {
-    return hass.localize(`ui.panel.config.apple_home.errors.${code}` as any);
+    return localize(`ui.panel.config.apple_home.errors.${code}` as any);
   }
   return (
     err?.message ||
     err?.body?.message ||
     err?.error ||
-    hass.localize("ui.panel.config.apple_home.errors.unknown")
+    localize("ui.panel.config.apple_home.errors.unknown")
   );
 };
 
@@ -473,7 +474,7 @@ export const runAppleHomeAction = async (
   } catch (err: unknown) {
     await showAlertDialog(element, {
       title: hass.localize("ui.panel.config.apple_home.errors.title"),
-      text: appleHomeErrorMessage(hass, err),
+      text: appleHomeErrorMessage(hass.localize, err),
       warning: true,
     });
     return false;

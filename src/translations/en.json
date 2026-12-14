@@ -10841,6 +10841,8 @@
             "title": "Buttons and doorbells",
             "count": "{count} {count, plural,\n  one {button or doorbell}\n  other {buttons and doorbells}\n}",
             "description": "Each device becomes a programmable switch in the Apple Home app, so its button presses and doorbell rings can run Apple Home scenes and automations.",
+            "remove_title": "Remove {name}?",
+            "remove_text": "It leaves {bridge}, so the Apple Home app removes its button and the automations on it.",
             "empty": "No buttons or doorbells yet."
           },
           "options": {

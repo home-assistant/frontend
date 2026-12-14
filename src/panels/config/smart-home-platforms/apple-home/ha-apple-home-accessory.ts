@@ -22,6 +22,7 @@ import {
   accessoryIcon,
   accessoryName,
   APPLE_HOME_PATH,
+  appleHomeErrorMessage,
   pairingStatus,
 } from "./apple-home-helpers";
 import { appleHomePageStyles } from "./apple-home-styles";
@@ -75,7 +76,7 @@ class HaAppleHomeAccessory extends LitElement {
     try {
       this._options = await fetchHomeKitEntityOptions(this.hass, entityId);
     } catch (err: any) {
-      this._error = err.message;
+      this._error = appleHomeErrorMessage(this.hass.localize, err);
     }
   }
 

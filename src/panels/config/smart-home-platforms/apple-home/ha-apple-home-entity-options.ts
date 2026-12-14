@@ -15,6 +15,7 @@ import { haStyle } from "../../../../resources/styles";
 import type { HomeAssistant } from "../../../../types";
 import {
   APPLE_HOME_PATH,
+  appleHomeErrorMessage,
   confirmDiscardChanges,
   entityName,
   leavePage,
@@ -61,7 +62,7 @@ class HaAppleHomeEntityOptions extends PreventUnsavedMixin(
     try {
       this._options = await fetchHomeKitEntityOptions(this.hass, this.itemId);
     } catch (err: any) {
-      this._error = err.message;
+      this._error = appleHomeErrorMessage(this.hass.localize, err);
     }
   }
 

@@ -56,6 +56,7 @@ import { haStyle } from "../../../resources/styles";
 import type { HomeAssistant } from "../../../types";
 import { documentationUrl } from "../../../util/documentation-url";
 import type { EntityRegistrySettings } from "../entities/entity-registry-settings";
+import { appleHomeErrorMessage } from "../smart-home-platforms/apple-home/apple-home-helpers";
 
 const appleHomeStatus = (info: HomeKitEntityInfo | null) => {
   if (info === null) {
@@ -511,7 +512,7 @@ export class EntityVoiceSettings extends SubscribeMixin(LitElement) {
       this._homekit = await shareHomeKitEntity(this.hass, this.entityId, share);
     } catch (err: any) {
       ev.target.checked = !share;
-      this._homekitError = err.message;
+      this._homekitError = appleHomeErrorMessage(this.hass.localize, err);
       return;
     }
     if (!share) {

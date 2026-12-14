@@ -15,6 +15,7 @@ import { haStyle } from "../../../../resources/styles";
 import type { HomeAssistant } from "../../../../types";
 import {
   APPLE_HOME_PATH,
+  appleHomeErrorMessage,
   confirmDiscardChanges,
   leavePage,
 } from "./apple-home-helpers";
@@ -204,7 +205,7 @@ class HaAppleHomeNetwork extends PreventUnsavedMixin(
       await updateHomeKitEntry(this.hass, this.itemId, this._values(data));
       this._markDirtyStateClean();
     } catch (err: any) {
-      this._error = err.message;
+      this._error = appleHomeErrorMessage(this.hass.localize, err);
     } finally {
       this._saving = false;
     }

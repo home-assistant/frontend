@@ -24,6 +24,7 @@ import {
   updateHomeKitEntityOptions,
 } from "../../../../data/homekit";
 import type { HomeAssistant } from "../../../../types";
+import { appleHomeErrorMessage } from "./apple-home-helpers";
 
 // The camera card shows these as switches, as the Apple Home page designs do
 const CAMERA_SWITCHES = ["video_codec", "support_audio", "camera_mode"];
@@ -275,7 +276,7 @@ export class HaAppleHomeOptionRows extends LitElement {
     try {
       await updateHomeKitEntityOptions(this.hass, this.entityId, values);
     } catch (err: any) {
-      this._error = err.message;
+      this._error = appleHomeErrorMessage(this.hass.localize, err);
       saved = false;
     }
     // Also after an error, so the rows show what is saved
@@ -284,7 +285,7 @@ export class HaAppleHomeOptionRows extends LitElement {
         options: await fetchHomeKitEntityOptions(this.hass, this.entityId),
       });
     } catch (err: any) {
-      this._error = err.message;
+      this._error = appleHomeErrorMessage(this.hass.localize, err);
     }
     return saved;
   }
