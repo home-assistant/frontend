@@ -492,13 +492,14 @@ export class HaAppleHomeEntrySettings extends LitElement {
               : nothing
           }
           ${
-            // Home Assistant names the bridges it manages
-            !bridge || manual
+            // Home Assistant names the bridges it manages; accessories go by
+            // their entity
+            bridge && manual
               ? html`<ha-row-item>
                   <span slot="headline"
                     >${localize("ui.panel.config.apple_home.settings.name")}</span
                   >
-                  <span slot="supporting-text">${entry.name}</span>
+                  <span slot="supporting-text">${bridge.name}</span>
                   <ha-button
                     slot="end"
                     appearance="plain"

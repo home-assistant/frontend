@@ -10824,7 +10824,7 @@
             "delete_bridge": "Delete bridge",
             "delete_bridge_text": "Removes this bridge and its accessories from Apple Home.",
             "delete_accessory": "Delete accessory",
-            "delete_accessory_text": "Removes it from the Apple Home app, with its room, scenes and automations. It shows up under Suggested again, to add it back.",
+            "delete_accessory_text": "Removes accessory from Apple Home.",
             "title_bridge": "{bridge} settings",
             "make_main_title": "Make {bridge} the main bridge?",
             "make_main_text": "Turning on sharing in an entity's settings then adds it to {bridge}, and {bridge} takes everything that no other bridge picks. If Home Assistant manages your bridges later, the rules of {bridge} apply to everything. Nothing that is already paired moves."
