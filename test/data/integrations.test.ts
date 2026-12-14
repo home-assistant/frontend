@@ -65,6 +65,26 @@ describe("mergeCustomIntegrations", () => {
     expect(findIntegration(merged, "nad_infrared")?.name).toBe("NAD Infrared");
   });
 
+  it("replaces every overridden member of a brand", () => {
+    const custom: Brands = {
+      nad: { integration_type: "hub", name: "Custom NAD", is_built_in: false },
+      nad_infrared: {
+        integration_type: "device",
+        name: "Custom NAD Infrared",
+        config_flow: false,
+        is_built_in: false,
+      },
+    };
+
+    const merged = mergeCustomIntegrations(core, custom);
+
+    expect(merged.nad).toEqual({
+      name: "NAD",
+      integrations: { nad: custom.nad, nad_infrared: custom.nad_infrared },
+    });
+    expect(findIntegration(merged, "nad_infrared")).toBe(custom.nad_infrared);
+  });
+
   it("keeps a brand when a custom integration uses the brand's domain", () => {
     const custom: Brands = {
       apple: { integration_type: "hub", name: "Apple", is_built_in: false },
