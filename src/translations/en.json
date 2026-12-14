@@ -1450,7 +1450,16 @@
         "retry": "[%key:ui::panel::app::retry%]",
         "select_all": "[%key:ui::components::subpage-data-table::select_all%]",
         "select_row": "Select {name}",
-        "select_row_generic": "Select row"
+        "select_row_generic": "Select row",
+        "resize": {
+          "column": "Resize {name} column",
+          "column_generic": "Resize column",
+          "wider": "Wider",
+          "narrower": "Narrower",
+          "fit": "Fit to content",
+          "reset": "Reset width",
+          "reset_all": "Reset all widths"
+        }
       },
       "camera-player": {
         "play": "Play",
