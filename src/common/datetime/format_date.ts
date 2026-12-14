@@ -90,20 +90,24 @@ export const parseCustomDateFormat = (format: string): string[] | undefined => {
   return parts;
 };
 
+// Each token gets its own formatter. Formatting the fields together lets
+// Intl apply the locale's pattern, which can change the requested widths.
 const formatDateCustomMem = memoizeOne(
   (format: string | undefined, language: string, timeZone: string) => {
     const parts = format ? parseCustomDateFormat(format) : undefined;
-    if (!parts) {
-      return undefined;
-    }
-    const options: Intl.DateTimeFormatOptions = { timeZone };
-    for (const part of parts) {
-      if (part in CUSTOM_DATE_TOKENS) {
-        const [field, style] = CUSTOM_DATE_TOKENS[part];
-        options[field] = style;
+    return parts?.map((part) => {
+      if (!(part in CUSTOM_DATE_TOKENS)) {
+        return part;
       }
-    }
-    return { parts, formatter: new Intl.DateTimeFormat(language, options) };
+      const [field, style] = CUSTOM_DATE_TOKENS[part];
+      return {
+        field,
+        formatter: new Intl.DateTimeFormat(language, {
+          [field]: style,
+          timeZone,
+        }),
+      };
+    });
   }
 );
 
@@ -120,13 +124,13 @@ export const formatDateNumeric = (
       resolveTimeZone(locale.time_zone, config.time_zone)
     );
     if (custom) {
-      const values = custom.formatter.formatToParts(dateObj);
-      return custom.parts
+      return custom
         .map((part) =>
-          part in CUSTOM_DATE_TOKENS
-            ? values.find(({ type }) => type === CUSTOM_DATE_TOKENS[part][0])
-                ?.value
-            : part
+          typeof part === "string"
+            ? part
+            : part.formatter
+                .formatToParts(dateObj)
+                .find(({ type }) => type === part.field)?.value
         )
         .join("");
     }

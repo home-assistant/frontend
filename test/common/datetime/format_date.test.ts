@@ -228,6 +228,17 @@ describe("formatDate", () => {
         ).toBe(expected);
       });
 
+      // en-GB pads day and month when they are formatted together
+      it("Keeps the token widths in English (GB)", () => {
+        expect(
+          formatDateNumeric(
+            earlyDate,
+            { ...customLocale("D.M.YY"), language: "en-GB" },
+            demoConfig
+          )
+        ).toBe("5.1.17");
+      });
+
       it.each([undefined, "", "YYYY-MM", "YYYY-MM-DD-DD", "YYY-MM-DD"])(
         "Falls back to the language format for %j",
         (format) => {
