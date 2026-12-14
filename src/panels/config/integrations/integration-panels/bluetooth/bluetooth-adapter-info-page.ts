@@ -186,7 +186,6 @@ export class BluetoothAdapterInfoPage extends LitElement {
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .header=${this.hass.localize(
           "ui.panel.config.bluetooth.adapter_info_title"

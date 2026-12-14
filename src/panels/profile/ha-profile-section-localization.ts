@@ -23,7 +23,6 @@ class HaProfileSectionLocalization extends LitElement {
   protected render(): TemplateResult {
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/profile"
         .header=${this.hass.localize("ui.panel.profile.localization_header")}

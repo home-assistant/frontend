@@ -67,7 +67,6 @@ export class HaEnergyEditorPage extends PreventUnsavedMixin(LitElement) {
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .header=${this.config.title}
         .backPath=${this.backPath}

@@ -32,7 +32,6 @@ class HaProfileSectionSecurity extends LitElement {
   protected render(): TemplateResult {
     return html`
       <hass-subpage
-        .hass=${this.hass}
         back-path="/profile"
         .header=${this.hass.localize("ui.panel.profile.tabs.security")}
       >

@@ -74,7 +74,6 @@ class HaConfigBackupDetails extends LitElement {
     return html`
       <hass-subpage
         back-path="/config/backup/settings"
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .header=${agentName}
       >

@@ -19,7 +19,6 @@ export class CloudForgotPassword extends LitElement {
   protected render(): TemplateResult {
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config/cloud/login"
         .header=${this.hass.localize(

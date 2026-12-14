@@ -160,7 +160,6 @@ export class HaScriptTrace extends LitElement {
     return html`
       ${devButtons}
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config/script/dashboard"
         .header=${title}

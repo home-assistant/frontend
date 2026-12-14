@@ -108,7 +108,6 @@ class HaConfigInfo extends LitElement {
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config"
         .header=${this.hass.localize("ui.panel.config.info.caption")}

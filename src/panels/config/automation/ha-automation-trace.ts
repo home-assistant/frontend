@@ -187,7 +187,6 @@ export class HaAutomationTrace extends LitElement {
     return html`
       ${devButtons}
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config/automation/dashboard"
         .header=${title}
