@@ -84,8 +84,8 @@ export const stripHttpConfigMeta = (config: HttpConfig): HttpConfig => {
   return stripped as HttpConfig;
 };
 
-export const fetchHttpConfig = (hass: HomeAssistant) =>
-  hass.callWS<HttpConfigState>({ type: "http/config" });
+export const fetchHttpConfig = (callWS: HomeAssistant["callWS"]) =>
+  callWS<HttpConfigState>({ type: "http/config" });
 
 export const saveHttpConfig = (
   callWS: HomeAssistant["callWS"],

@@ -64,7 +64,7 @@ class DialogRestart extends LitElement {
   private async _loadHostInfo() {
     this._loadingHostInfo = true;
     try {
-      this._hostInfo = await fetchHassioHostInfo(this.hass);
+      this._hostInfo = await fetchHassioHostInfo(this.hass.callWS);
     } catch (_err) {
       // Do nothing
     } finally {

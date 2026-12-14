@@ -306,7 +306,7 @@ export class HomeAssistantAppEl extends QuickBarMixin(HassElement) {
     }
     let httpConfig: HttpConfigState;
     try {
-      httpConfig = await fetchHttpConfig(this.hass);
+      httpConfig = await fetchHttpConfig(this.hass.callWS);
     } catch (_err) {
       // The check re-runs on the next reconnect; ignore transient failures.
       return;

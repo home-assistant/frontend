@@ -408,7 +408,7 @@ class HaConfigSectionStorage extends LitElement {
   private async _load() {
     this._loadStorageInfo();
     try {
-      this._hostInfo = await fetchHassioHostInfo(this.hass);
+      this._hostInfo = await fetchHassioHostInfo(this.hass.callWS);
     } catch (err: any) {
       this._error = err.message || err;
     }

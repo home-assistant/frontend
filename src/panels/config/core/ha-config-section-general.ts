@@ -369,7 +369,7 @@ class HaConfigSectionGeneral extends LitElement {
     this._error = undefined;
 
     try {
-      await saveCoreConfig(this.hass, {
+      await saveCoreConfig(this.hass.callWS, {
         location_name: this._name,
       });
       button.actionSuccess();
@@ -422,7 +422,7 @@ class HaConfigSectionGeneral extends LitElement {
     this._error = undefined;
 
     try {
-      await saveCoreConfig(this.hass, {
+      await saveCoreConfig(this.hass.callWS, {
         time_zone: this._timeZone,
         elevation: Number(this._elevation),
         unit_system: this._unitSystem,

@@ -180,7 +180,7 @@ class OnboardingCoreConfig extends LitElement {
     ev.preventDefault();
     this._working = true;
     try {
-      await saveCoreConfig(this.hass, {
+      await saveCoreConfig(this.hass.callWS, {
         location_name: this._localize(
           "ui.panel.page-onboarding.core-config.location_name_default"
         ),

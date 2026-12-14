@@ -204,7 +204,9 @@ class HaConfigSystemNavigation extends LitElement {
   }
 
   private async _fetchStorageInfo() {
-    const hostInfo: HassioHostInfo = await fetchHassioHostInfo(this.hass);
+    const hostInfo: HassioHostInfo = await fetchHassioHostInfo(
+      this.hass.callWS
+    );
     this._storageInfo = {
       used: hostInfo.disk_used,
       free: hostInfo.disk_free,
