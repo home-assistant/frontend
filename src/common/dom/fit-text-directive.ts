@@ -28,8 +28,7 @@ class FitTextDirective extends AsyncDirective {
   }
 
   public update(part: ElementPart) {
-    if (part.element !== this._element) {
-      this._unobserve();
+    if (!this._element) {
       this._element = part.element as HTMLElement;
       if (this.isConnected) {
         this._observe();
@@ -50,12 +49,7 @@ class FitTextDirective extends AsyncDirective {
     const element = this._element;
     queueMicrotask(() => {
       const parent = element?.parentElement;
-      if (
-        !this.isConnected ||
-        !element ||
-        element !== this._element ||
-        !parent
-      ) {
+      if (!this.isConnected || !element || !parent) {
         return;
       }
       this._resizeObserver ??= new ResizeObserver(this._fit);
