@@ -76,7 +76,9 @@ class HaConfigBackupAppUpdateBackups extends LitElement {
 
   private async _getSupervisorUpdateConfig() {
     try {
-      this._supervisorUpdateConfig = await getSupervisorUpdateConfig(this.hass);
+      this._supervisorUpdateConfig = await getSupervisorUpdateConfig(
+        this.hass.callWS
+      );
       this._error = undefined;
     } catch (err: any) {
       // eslint-disable-next-line no-console

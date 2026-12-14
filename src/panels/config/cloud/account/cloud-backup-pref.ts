@@ -266,7 +266,7 @@ export class CloudBackupPref extends LitElement {
     }
     try {
       const [configResult, info] = await Promise.all([
-        fetchBackupConfig(this.hass),
+        fetchBackupConfig(this.hass.callWS),
         fetchBackupInfo(this.hass),
       ]);
       this._backupConfig = configResult.config;

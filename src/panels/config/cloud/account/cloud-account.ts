@@ -244,7 +244,7 @@ export class CloudAccount extends SubscribeMixin(LitElement) {
       return;
     }
     try {
-      const result = await fetchBackupConfig(this.hass);
+      const result = await fetchBackupConfig(this.hass.callWS);
       this._backupConfig = result.config;
     } catch {
       // Best effort; leave the backup status unknown.

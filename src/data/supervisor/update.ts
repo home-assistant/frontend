@@ -7,9 +7,9 @@ export interface SupervisorUpdateConfig {
 }
 
 export const getSupervisorUpdateConfig = async (
-  hass: Pick<HomeAssistant, "callWS">
+  callWS: HomeAssistant["callWS"]
 ) =>
-  hass.callWS<SupervisorUpdateConfig>({
+  callWS<SupervisorUpdateConfig>({
     type: "hassio/update/config/info",
   });
 
