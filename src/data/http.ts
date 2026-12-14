@@ -88,13 +88,13 @@ export const fetchHttpConfig = (hass: HomeAssistant) =>
   hass.callWS<HttpConfigState>({ type: "http/config" });
 
 export const saveHttpConfig = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   config: HttpConfig | null
 ) =>
-  hass.callWS<SaveHttpConfigResult>({
+  callWS<SaveHttpConfigResult>({
     type: "http/config/configure",
     config: config ? stripHttpConfigMeta(config) : null,
   });
 
-export const promoteHttpConfig = (hass: HomeAssistant) =>
-  hass.callWS<undefined>({ type: "http/config/promote" });
+export const promoteHttpConfig = (callWS: HomeAssistant["callWS"]) =>
+  callWS<undefined>({ type: "http/config/promote" });
