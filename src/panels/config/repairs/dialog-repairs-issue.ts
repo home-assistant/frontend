@@ -80,7 +80,6 @@ class DialogRepairsIssue extends LitElement {
       >
         <dialog-repairs-issue-subtitle
           slot="headerSubtitle"
-          .hass=${this.hass}
           .issue=${this._issue}
         ></dialog-repairs-issue-subtitle>
         <div class="dialog-content">
