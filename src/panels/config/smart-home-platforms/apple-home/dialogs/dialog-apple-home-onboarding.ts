@@ -8,7 +8,6 @@ import { consume } from "../../../../../common/decorators/consume";
 import { consumeEntityState } from "../../../../../common/decorators/consume-context-entry";
 import { computeDomain } from "../../../../../common/entity/compute_domain";
 import { computeStateName } from "../../../../../common/entity/compute_state_name";
-import { navigate } from "../../../../../common/navigate";
 import "../../../../../components/ha-alert";
 import "../../../../../components/ha-button";
 import "../../../../../components/ha-dialog";
@@ -34,7 +33,7 @@ import {
 } from "../../../../../data/homekit";
 import { DialogMixin } from "../../../../../dialogs/dialog-mixin";
 import { haStyleDialog } from "../../../../../resources/styles";
-import { APPLE_HOME_PATH, appleHomeErrorMessage } from "../apple-home-helpers";
+import { appleHomeErrorMessage } from "../apple-home-helpers";
 import "../ha-apple-home-pairing";
 import type { AppleHomeOnboardingDialogParams } from "./show-dialog-apple-home-onboarding";
 
@@ -42,8 +41,7 @@ type Step =
   | { step: "choose" }
   | { step: "creating" }
   | { step: "bridge" }
-  | { step: "accessory"; index: number }
-  | { step: "done" };
+  | { step: "accessory"; index: number };
 
 /** Set up Apple Home: one bridge, then one step per TV, camera or lock. */
 @customElement("dialog-apple-home-onboarding")
@@ -83,6 +81,9 @@ class DialogAppleHomeOnboarding extends DialogMixin<AppleHomeOnboardingDialogPar
 
   // Closed while it set things up, which then stops and cleans up
   private _gone = false;
+
+  // Closed with Done on the last step, which keeps what is not paired yet
+  private _finished = false;
 
   public disconnectedCallback() {
     super.disconnectedCallback();
@@ -230,26 +231,6 @@ class DialogAppleHomeOnboarding extends DialogMixin<AppleHomeOnboardingDialogPar
           }
         `;
       }
-      case "done": {
-        if (this._share === "empty") {
-          return html`<p>
-            ${localize("ui.panel.config.apple_home.onboarding.done_empty")}
-          </p>`;
-        }
-        const bridge = this._overview?.bridges.find(
-          (b) => b.entry_id === this._bridgeId
-        );
-        const bridged = bridge?.entity_count ?? 0;
-        const accessories = this._accessoryIds.length;
-        return html`<p>
-          ${localize("ui.panel.config.apple_home.onboarding.done_text", {
-            total: bridged + accessories,
-            bridged,
-            bridge: bridge?.title ?? "",
-            accessories,
-          })}
-        </p>`;
-      }
     }
     return nothing;
   }
@@ -271,14 +252,16 @@ class DialogAppleHomeOnboarding extends DialogMixin<AppleHomeOnboardingDialogPar
           >
             ${localize("ui.panel.config.apple_home.onboarding.skip")}
           </ha-button>
-          <ha-button slot="primaryAction" @click=${this._next}>
-            ${localize("ui.common.next")}
-          </ha-button>
+          ${
+            this._isLastStep()
+              ? html`<ha-button slot="primaryAction" @click=${this._finish}>
+                  ${localize("ui.panel.config.apple_home.onboarding.done")}
+                </ha-button>`
+              : html`<ha-button slot="primaryAction" @click=${this._next}>
+                  ${localize("ui.common.next")}
+                </ha-button>`
+          }
         `;
-      case "done":
-        return html`<ha-button slot="primaryAction" @click=${this._finish}>
-          ${localize("ui.panel.config.apple_home.onboarding.open")}
-        </ha-button>`;
     }
     return nothing;
   }
@@ -297,6 +280,7 @@ class DialogAppleHomeOnboarding extends DialogMixin<AppleHomeOnboardingDialogPar
     this._step = { step: "creating" };
     this._error = undefined;
     this._gone = false;
+    this._finished = false;
     let flow: DataEntryFlowStep;
     try {
       flow = await createConfigFlow(this._api.callApi, "homekit");
@@ -377,13 +361,17 @@ class DialogAppleHomeOnboarding extends DialogMixin<AppleHomeOnboardingDialogPar
     });
   }
 
-  private _next() {
+  private _nextIndex(): number {
     const step = this._step;
-    const index = step.step === "accessory" ? step.index + 1 : 0;
-    this._step =
-      index < this._accessoryIds.length
-        ? { step: "accessory", index }
-        : { step: "done" };
+    return step.step === "accessory" ? step.index + 1 : 0;
+  }
+
+  private _isLastStep(): boolean {
+    return this._nextIndex() >= this._accessoryIds.length;
+  }
+
+  private _next() {
+    this._step = { step: "accessory", index: this._nextIndex() };
   }
 
   private _back() {
@@ -428,7 +416,7 @@ class DialogAppleHomeOnboarding extends DialogMixin<AppleHomeOnboardingDialogPar
    */
   private _closed() {
     const step = this._step.step;
-    if (step === "done" || step === "choose") {
+    if (this._finished || step === "choose") {
       return;
     }
     this._gone = true;
@@ -446,8 +434,8 @@ class DialogAppleHomeOnboarding extends DialogMixin<AppleHomeOnboardingDialogPar
   }
 
   private _finish() {
+    this._finished = true;
     this.closeDialog();
-    navigate(APPLE_HOME_PATH);
   }
 
   static styles = [

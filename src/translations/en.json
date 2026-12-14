@@ -11057,10 +11057,7 @@
             "accessory_text_camera": "Apple Home needs a camera as its own accessory for live video. Scan this code with the Apple Home app.",
             "accessory_text_remote": "Apple Home needs a remote as its own accessory to control it. Scan this code with the Apple Home app.",
             "skip": "Skip for now",
-            "done_title": "Apple Home is set up",
-            "done_text": "{total} {total, plural,\n  one {entity is}\n  other {entities are}\n} shared: {bridged} through {bridge} and {accessories} added as accessories. New lights, switches and other recommended types are shared automatically. Change what is shared any time on the Apple Home page.",
-            "done_empty": "Nothing is shared yet. Pick types, places or entities on the Apple Home page.",
-            "open": "Open Apple Home"
+            "done": "Done"
           },
           "errors": {
             "title": "Something went wrong",
