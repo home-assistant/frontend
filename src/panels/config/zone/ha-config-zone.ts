@@ -301,7 +301,7 @@ export class HaConfigZone extends SubscribeMixin(LitElement) {
     }
   );
 
-  public hassSubscribe(): UnsubscribeFunc[] {
+  public hassSubscribe(): (UnsubscribeFunc | Promise<UnsubscribeFunc>)[] {
     return [
       subscribeMapEntityRegistry(this.hass.connection!, (entities) => {
         this._entityReg = entities;

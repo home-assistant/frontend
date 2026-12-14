@@ -342,13 +342,14 @@ export const subscribeEntityRegistry = (
   );
 
 /**
- * Follows the registry entries of a few entities without loading the whole
- * registry. Core sends every requested entry first, then only the ones that
- * change. An entity missing from the registry is `null`.
+ * Follows registry entries without loading the whole registry: the entries of
+ * some entities, or of every entity in some domains. Core sends every matching
+ * entry first, then only the ones that change. An entity without an entry is
+ * `null`.
  */
 export const subscribeEntityRegistryEntries = (
   conn: Connection,
-  entityIds: string[],
+  target: { entityIds: string[] } | { domains: string[] },
   onChange: (entries: Record<string, ExtEntityRegistryEntry | null>) => void
 ): Promise<UnsubscribeFunc> => {
   let entries: Record<string, ExtEntityRegistryEntry | null> = {};
@@ -360,59 +361,31 @@ export const subscribeEntityRegistryEntries = (
       },
       {
         type: "config/entity_registry/subscribe_entries",
-        entity_ids: entityIds,
+        ...("entityIds" in target ? { entity_ids: target.entityIds } : target),
       }
     )
     .catch(() => {
-      // Core answered with an error, such as a Core without the command: the
-      // entities read as having no entries, so cards stop waiting for them.
-      onChange(Object.fromEntries(entityIds.map((id) => [id, null])));
+      // Core answered with an error, such as a Core without the command: there
+      // are no entries, so nothing waits for them.
+      onChange(
+        "entityIds" in target
+          ? Object.fromEntries(target.entityIds.map((id) => [id, null]))
+          : {}
+      );
       return () => undefined;
     });
 };
 
-// The part of core's `entity_registry_updated` event data read here.
-interface EntityRegistryUpdatedEvent {
-  data: { entity_id: string };
-}
-
-// Map colors come from the order of these entries, disabled ones included
+// Map colors come from the entries of these domains, disabled ones included
 const MAP_DOMAINS = ["zone", "person", "device_tracker"];
-
-const fetchMapEntityRegistry = (conn: Connection) =>
-  conn.sendMessagePromise<EntityRegistryEntry[]>({
-    type: "config/entity_registry/list",
-    include: { domains: MAP_DOMAINS },
-  });
 
 /** The registry entries of zones, persons and device trackers, for map colors */
 export const subscribeMapEntityRegistry = (
   conn: Connection,
   onChange: (entities: EntityRegistryEntry[]) => void
 ) =>
-  createCollection<EntityRegistryEntry[]>(
-    "_mapEntityRegistry",
-    fetchMapEntityRegistry,
-    (conn2, store) => {
-      const refetch = debounce(
-        () =>
-          fetchMapEntityRegistry(conn2).then((entities) =>
-            store.setState(entities, true)
-          ),
-        500,
-        true
-      );
-      // A rename keeps the domain, so the entity ID tells if the list changed.
-      // The demo's mock events carry no data, so refetch on those too.
-      return conn2.subscribeEvents<EntityRegistryUpdatedEvent>((ev) => {
-        const entityId = ev.data?.entity_id;
-        if (!entityId || MAP_DOMAINS.includes(computeDomain(entityId))) {
-          refetch();
-        }
-      }, "entity_registry_updated");
-    },
-    conn,
-    onChange
+  subscribeEntityRegistryEntries(conn, { domains: MAP_DOMAINS }, (entries) =>
+    onChange(Object.values(entries).filter((entry) => entry !== null))
   );
 
 export const sortEntityRegistryByName = (

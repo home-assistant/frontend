@@ -134,7 +134,7 @@ export abstract class HuiNumericFavoriteCardFeatureBase<
         const entityId = this.context!.entity_id!;
         return subscribeEntityRegistryEntries(
           connection,
-          [entityId],
+          { entityIds: [entityId] },
           (entries) => {
             this._entry = entries[entityId];
           }

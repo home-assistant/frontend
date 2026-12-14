@@ -25,7 +25,11 @@ import {
 } from "../stubs/calendar";
 import type { DemoDevice } from "../stubs/device_registry";
 import { toDeviceRegistryEntry } from "../stubs/device_registry";
-import { extEntry, newEntry } from "../stubs/entity_registry";
+import {
+  extEntry,
+  newEntry,
+  subscribedEntityIds,
+} from "../stubs/entity_registry";
 import { mockHistory } from "../stubs/history";
 import { mockIcons } from "../stubs/icons";
 import { mockLogbook } from "../stubs/logbook";
@@ -204,14 +208,14 @@ export class HaEmbedProvider extends LitElement {
     hass.mockWS(
       "config/entity_registry/subscribe_entries",
       (
-        msg: { entity_ids: string[] },
+        msg: { entity_ids?: string[]; domains?: string[] },
         currentHass: MockHomeAssistant,
         onChange?: (event: Record<string, unknown>) => void
       ) => {
         const entries = registryEntries(currentHass);
         onChange!(
           Object.fromEntries(
-            msg.entity_ids.map((entityId) => {
+            subscribedEntityIds(msg, entries).map((entityId) => {
               const entry = entries.find((item) => item.entity_id === entityId);
               return [entityId, entry ? extEntry(entry) : null];
             })

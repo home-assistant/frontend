@@ -110,7 +110,7 @@ export class HuiCalendarCard extends LitElement implements LovelaceCard {
       subscribe: (connection) =>
         subscribeEntityRegistryEntries(
           connection,
-          this._config!.entities,
+          { entityIds: this._config!.entities },
           (entries) => {
             this._registryEntries = entries;
           }

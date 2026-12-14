@@ -156,7 +156,7 @@ class HuiAlarmPanelCard extends LitElement implements LovelaceCard {
         const entityId = this._config!.entity;
         return subscribeEntityRegistryEntries(
           connection,
-          [entityId],
+          { entityIds: [entityId] },
           (entries) => {
             this._entry = entries[entityId];
           }

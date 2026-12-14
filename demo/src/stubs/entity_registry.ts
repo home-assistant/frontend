@@ -1,3 +1,4 @@
+import { computeDomain } from "../../../src/common/entity/compute_domain";
 import type {
   EntityRegistryDisplayEntryResponse,
   EntityRegistryEntry,
@@ -51,6 +52,17 @@ export const extEntry = (
   aliases: [],
 });
 
+// The entities a subscribe_entries request names: the ones it lists, or every
+// entry of the domains it lists
+export const subscribedEntityIds = (
+  msg: { entity_ids?: string[]; domains?: string[] },
+  registryEntries: EntityRegistryEntry[]
+): string[] =>
+  msg.entity_ids ??
+  registryEntries
+    .filter((entry) => msg.domains!.includes(computeDomain(entry.entity_id)))
+    .map((entry) => entry.entity_id);
+
 export const mockEntityRegistry = (
   hass: MockHomeAssistant,
   data: EntityRegistryEntry[] = []
@@ -84,19 +96,24 @@ export const mockEntityRegistry = (
   hass.mockWS(
     "config/entity_registry/subscribe_entries",
     (
-      msg: { entity_ids: string[] },
+      msg: { entity_ids?: string[]; domains?: string[] },
       currentHass: MockHomeAssistant,
       onChange?: (event: Record<string, ExtEntityRegistryEntry | null>) => void
     ) => {
-      const send = () =>
+      let sent: string[] = [];
+      const send = () => {
+        // An entity sent before reads null once its entry is gone, like the
+        // removal event of core
+        sent = [...new Set([...sent, ...subscribedEntityIds(msg, entries)])];
         onChange!(
           Object.fromEntries(
-            msg.entity_ids.map((entityId) => {
+            sent.map((entityId) => {
               const entry = entries.find((e) => e.entity_id === entityId);
               return [entityId, entry ? extEntry(entry) : null];
             })
           )
         );
+      };
       send();
       // The demo's registry events don't name the entity, so send all again
       return currentHass.connection.subscribeEvents(
