@@ -5,6 +5,9 @@ import { extractSearchParam } from "../../../../common/url/search-params";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-button";
 import "../../../../components/ha-card";
+import "../../../../components/list/ha-list-nav";
+import "../../../../components/item/ha-list-item-button";
+import "../../../../components/ha-icon-next";
 import type { HomeKitEntityOptions } from "../../../../data/homekit";
 import { fetchHomeKitEntityOptions } from "../../../../data/homekit";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
@@ -127,6 +130,30 @@ class HaAppleHomeEntityOptions extends PreventUnsavedMixin(
                         .groups=${["options"]}
                         @apple-home-options-changed=${this._optionsChanged}
                       ></ha-apple-home-option-rows>
+                      ${
+                        // A camera on a bridge has them too
+                        this._options?.fields.some(
+                          (field) => field.group === "video_stream"
+                        )
+                          ? html`<ha-list-nav>
+                              <ha-list-item-button
+                                href=${`${APPLE_HOME_PATH}/entity/${this.itemId}?group=video_stream`}
+                              >
+                                <span slot="headline"
+                                  >${localize(
+                                    "ui.panel.config.apple_home.options.video_stream"
+                                  )}</span
+                                >
+                                <span slot="supporting-text"
+                                  >${localize(
+                                    "ui.panel.config.apple_home.options.video_stream_text"
+                                  )}</span
+                                >
+                                <ha-icon-next slot="end"></ha-icon-next>
+                              </ha-list-item-button>
+                            </ha-list-nav>`
+                          : nothing
+                      }
                     </div>
                   </ha-card>
                   <ha-card>
