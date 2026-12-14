@@ -1,8 +1,12 @@
 import { mdiContentCopy } from "@mdi/js";
 import type { CSSResultGroup } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import { copyToClipboard } from "../../../common/util/copy-clipboard";
 import { generateUuidV4 } from "../../../common/util/uuid";
 import "../../../components/ha-alert";
@@ -14,12 +18,13 @@ import "../../../components/ha-icon-button";
 import "../../../components/ha-qr-code";
 import "../../../components/input/ha-input";
 import type { HaInput } from "../../../components/input/ha-input";
+import { configContext } from "../../../data/context";
 import type { Tag, UpdateTagParams } from "../../../data/tag";
 import type { HassDialog } from "../../../dialogs/make-dialog-manager";
 import { DirtyStateProviderMixin } from "../../../mixins/dirty-state-provider-mixin";
 import { haStyleDialog } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
-import { documentationUrl } from "../../../util/documentation-url";
+import type { HomeAssistantConfig } from "../../../types";
+import { documentationUrlForVersion } from "../../../util/documentation-url";
 import { showToast } from "../../../util/toast";
 import type { TagDetailDialogParams } from "./show-dialog-tag-detail";
 
@@ -34,7 +39,14 @@ class DialogTagDetail
   extends DirtyStateProviderMixin<TagFormState>()(LitElement)
   implements HassDialog<TagDetailDialogParams>
 {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, string | undefined>({
+    transformer: (value) => value?.config?.version,
+  })
+  private _haVersion?: string;
 
   @state() private _id?: string;
 
@@ -100,8 +112,8 @@ class DialogTagDetail
         .open=${this._open}
         header-title=${
           this._params.entry
-            ? this.hass!.localize("ui.panel.config.tag.detail.tag_details")
-            : this.hass!.localize("ui.panel.config.tag.detail.new_tag")
+            ? this._localize("ui.panel.config.tag.detail.tag_details")
+            : this._localize("ui.panel.config.tag.detail.new_tag")
         }
         .preventScrimClose=${this.isDirtyState}
         @closed=${this._dialogClosed}
@@ -118,8 +130,8 @@ class DialogTagDetail
               .value=${this._name}
               .configValue=${"name"}
               @input=${this._valueChanged}
-              .label=${this.hass!.localize("ui.panel.config.tag.detail.name")}
-              .validationMessage=${this.hass!.localize(
+              .label=${this._localize("ui.panel.config.tag.detail.name")}
+              .validationMessage=${this._localize(
                 "ui.panel.config.tag.detail.required_error_msg"
               )}
               required
@@ -130,7 +142,7 @@ class DialogTagDetail
                 : html`
                     <ha-expansion-panel
                       outlined
-                      .header=${this.hass!.localize(
+                      .header=${this._localize(
                         "ui.panel.config.tag.detail.use_custom_id"
                       )}
                       .expanded=${this._useCustomId}
@@ -140,15 +152,15 @@ class DialogTagDetail
                         .value=${this._id || ""}
                         .configValue=${"id"}
                         @input=${this._valueChanged}
-                        .label=${this.hass!.localize(
+                        .label=${this._localize(
                           "ui.panel.config.tag.detail.tag_id"
                         )}
-                        .placeholder=${this.hass!.localize(
+                        .placeholder=${this._localize(
                           "ui.panel.config.tag.detail.tag_id_placeholder"
                         )}
                       ></ha-input>
                       <ha-alert alert-type="info">
-                        ${this.hass!.localize(
+                        ${this._localize(
                           "ui.panel.config.tag.detail.custom_id_warning"
                         )}
                       </ha-alert>
@@ -161,19 +173,16 @@ class DialogTagDetail
               ? html`
                   <div>
                     <p>
-                      ${this.hass!.localize(
-                        "ui.panel.config.tag.detail.usage",
-                        {
-                          companion_link: html`<a
-                            href="https://companion.home-assistant.io/"
-                            target="_blank"
-                            rel="noreferrer"
-                            >${this.hass!.localize(
-                              "ui.panel.config.tag.detail.companion_apps"
-                            )}</a
-                          >`,
-                        }
-                      )}
+                      ${this._localize("ui.panel.config.tag.detail.usage", {
+                        companion_link: html`<a
+                          href="https://companion.home-assistant.io/"
+                          target="_blank"
+                          rel="noreferrer"
+                          >${this._localize(
+                            "ui.panel.config.tag.detail.companion_apps"
+                          )}</a
+                        >`,
+                      })}
                     </p>
                   </div>
                   <div id="qr">
@@ -181,7 +190,7 @@ class DialogTagDetail
                       this._qrReady
                         ? html`
                             <ha-qr-code
-                              .data=${`${documentationUrl(this.hass, "/tag/")}${this._params!.entry!.id}`}
+                              .data=${`${documentationUrlForVersion(this._haVersion ?? "", "/tag/")}${this._params!.entry!.id}`}
                               center-image="/static/icons/favicon-192x192.png"
                               error-correction-level="quartile"
                               scale="5"
@@ -193,12 +202,12 @@ class DialogTagDetail
                   </div>
                   <div class="tag-id">
                     <span class="tag-id-label">
-                      ${this.hass!.localize("ui.panel.config.tag.detail.tag_id")}:
+                      ${this._localize("ui.panel.config.tag.detail.tag_id")}:
                     </span>
                     <span class="tag-id-value">${this._params.entry.id}</span>
                     <ha-icon-button
                       .path=${mdiContentCopy}
-                      .label=${this.hass!.localize("ui.common.copy")}
+                      .label=${this._localize("ui.common.copy")}
                       @click=${this._copyId}
                     ></ha-icon-button>
                   </div>
@@ -217,7 +226,7 @@ class DialogTagDetail
                     @click=${this._deleteEntry}
                     .disabled=${this._submitting}
                   >
-                    ${this.hass!.localize("ui.panel.config.tag.detail.delete")}
+                    ${this._localize("ui.panel.config.tag.detail.delete")}
                   </ha-button>
                 `
               : nothing
@@ -233,8 +242,8 @@ class DialogTagDetail
           >
             ${
               this._params.entry
-                ? this.hass!.localize("ui.panel.config.tag.detail.update")
-                : this.hass!.localize("ui.panel.config.tag.detail.create")
+                ? this._localize("ui.panel.config.tag.detail.update")
+                : this._localize("ui.panel.config.tag.detail.create")
             }
           </ha-button>
           ${
@@ -244,7 +253,7 @@ class DialogTagDetail
                   @click=${this._updateWriteEntry}
                   .disabled=${this._submitting || !this._name}
                 >
-                  ${this.hass!.localize(
+                  ${this._localize(
                     "ui.panel.config.tag.detail.create_and_write"
                   )}
                 </ha-button>`
@@ -282,7 +291,7 @@ class DialogTagDetail
     }
     await copyToClipboard(this._params.entry.id);
     showToast(this, {
-      message: this.hass.localize("ui.common.copied_clipboard"),
+      message: this._localize("ui.common.copied_clipboard"),
     });
   }
 
