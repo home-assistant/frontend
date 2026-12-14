@@ -1,14 +1,17 @@
 import "@home-assistant/webawesome/dist/components/divider/divider";
 import type { ContextType } from "@lit/context";
+import type { HassConfig } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
-import type { HassConfig } from "home-assistant-js-websocket";
 import { consume } from "../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
-import type { LocalizeFunc } from "../../../../common/translations/localize";
 import { transform } from "../../../../common/decorators/transform";
 import type { HASSDomCurrentTargetEvent } from "../../../../common/dom/fire_event";
+import type {
+  LocalizeFunc,
+  LocalizeKeys,
+} from "../../../../common/translations/localize";
 import "../../../../components/entity/ha-entity-picker";
 import "../../../../components/entity/ha-statistic-picker";
 import "../../../../components/ha-alert";
@@ -27,12 +30,20 @@ import {
   formattersContext,
   statesContext,
 } from "../../../../data/context";
-import type { GasSourceTypeEnergyPreference } from "../../../../data/energy";
+import type { MeterSourceTypeEnergyPreference } from "../../../../data/energy";
 import {
   computeEnergyLabel,
-  emptyGasEnergyPreference,
+  emptyMeterEnergyPreference,
   energyStatisticHelpUrl,
 } from "../../../../data/energy";
+import type {
+  EnergyResourceDefinition,
+  EnergyUsageUnitClass,
+} from "../../../../data/energy-resources";
+import {
+  ENERGY_RESOURCE_MAP,
+  getUnitClassDeviceClass,
+} from "../../../../data/energy-resources";
 import {
   getDisplayUnit,
   getStatisticLabel,
@@ -47,7 +58,10 @@ import type {
   HomeAssistantFormatters,
   ValueChangedEvent,
 } from "../../../../types";
-import type { IntegralUnits } from "../dialogs/energy-integral";
+import type {
+  IntegralDeviceClass,
+  IntegralUnits,
+} from "../dialogs/energy-integral";
 import {
   confirmIntegrals,
   findIntegral,
@@ -56,7 +70,7 @@ import {
 } from "../dialogs/energy-integral";
 import type {
   EnergyEditorStatus,
-  EnergyGasSourceEditorParams,
+  EnergyResourceSourceEditorParams,
 } from "./energy-editor";
 import {
   EnergyEditorMixin,
@@ -66,20 +80,24 @@ import {
 
 type CostType = "no-costs" | "number" | "entity" | "statistic";
 
-interface GasFormState {
-  source: GasSourceTypeEnergyPreference;
+interface SourceFormState {
+  source: MeterSourceTypeEnergyPreference;
   costs: CostType;
 }
 
-const gasDeviceClasses = ["gas", "energy"];
-const gasUnitClasses = ["volume", "energy"];
-const flowRateUnitClasses = ["volume_flow_rate"];
+// Units a price entity can be in, as examples for the helper
+const PRICE_EXAMPLE_UNITS: Record<EnergyUsageUnitClass, [string, string]> = {
+  energy: ["kWh", "Wh"],
+  volume: ["m³", "ft³"],
+  mass: ["kg", "lb"],
+};
 
-@customElement("ha-energy-gas-source-editor")
-export class HaEnergyGasSourceEditor extends EnergyEditorMixin(
-  DirtyStateProviderMixin<GasFormState>()(LitElement)
+@customElement("ha-energy-resource-source-editor")
+export class HaEnergyResourceSourceEditor extends EnergyEditorMixin(
+  DirtyStateProviderMixin<SourceFormState>()(LitElement)
 ) {
-  @property({ attribute: false }) public params!: EnergyGasSourceEditorParams;
+  @property({ attribute: false })
+  public params!: EnergyResourceSourceEditorParams;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
@@ -113,7 +131,7 @@ export class HaEnergyGasSourceEditor extends EnergyEditorMixin(
   @state()
   @consume({ context: statesContext, subscribe: true })
   @transform<ContextType<typeof statesContext>, string>({
-    transformer: function (this: HaEnergyGasSourceEditor, states) {
+    transformer: function (this: HaEnergyResourceSourceEditor, states) {
       const statRate = this._source?.stat_rate;
       return statRate
         ? states?.[statRate]?.attributes.unit_of_measurement
@@ -123,7 +141,7 @@ export class HaEnergyGasSourceEditor extends EnergyEditorMixin(
   })
   private _rateUnit?: string;
 
-  @state() private _source?: GasSourceTypeEnergyPreference;
+  @state() private _source?: MeterSourceTypeEnergyPreference;
 
   @state() private _costs: CostType = "no-costs";
 
@@ -131,11 +149,9 @@ export class HaEnergyGasSourceEditor extends EnergyEditorMixin(
 
   @state() private _pickedDisplayUnit?: string | null;
 
-  @state() private _energy_units?: string[];
+  @state() private _units?: Partial<Record<EnergyUsageUnitClass, string[]>>;
 
-  @state() private _gas_units?: string[];
-
-  @state() private _flow_rate_units?: string[];
+  @state() private _rateUnits?: string[];
 
   @state() private _error?: string;
 
@@ -143,7 +159,24 @@ export class HaEnergyGasSourceEditor extends EnergyEditorMixin(
 
   private _excludeList?: string[];
 
-  private _excludeListFlowRate?: string[];
+  private _excludeListRate?: string[];
+
+  private get _definition(): EnergyResourceDefinition {
+    return ENERGY_RESOURCE_MAP[this.params.resource];
+  }
+
+  private get _unitClasses(): EnergyUsageUnitClass[] {
+    return this.params.allowedUnitClass
+      ? [this.params.allowedUnitClass]
+      : this._definition.usageUnitClasses;
+  }
+
+  private _t(key: string, params?: Record<string, string>): string {
+    return this._localize(
+      `ui.panel.config.energy.${this.params.resource}.dialog.${key}` as LocalizeKeys,
+      params
+    );
+  }
 
   protected willUpdate(changedProps: PropertyValues<this>) {
     super.willUpdate(changedProps);
@@ -158,7 +191,7 @@ export class HaEnergyGasSourceEditor extends EnergyEditorMixin(
     this._saving = false;
     this._source = params.source
       ? { ...params.source }
-      : emptyGasEnergyPreference();
+      : emptyMeterEnergyPreference(params.resource);
     this._pickedDisplayUnit = getDisplayUnit(
       this._states,
       params.source?.stat_energy_from,
@@ -166,23 +199,23 @@ export class HaEnergyGasSourceEditor extends EnergyEditorMixin(
         ? params.statsMetadata?.[params.source.stat_energy_from]
         : undefined
     );
-    this._costs = this._source.entity_energy_price
-      ? "entity"
-      : typeof this._source.number_energy_price === "number"
-        ? "number"
-        : this._source.stat_cost
-          ? "statistic"
+    this._costs = this._source.stat_cost
+      ? "statistic"
+      : this._source.entity_energy_price
+        ? "entity"
+        : typeof this._source.number_energy_price === "number"
+          ? "number"
           : "no-costs";
     this._numberPriceText =
       typeof this._source.number_energy_price === "number"
         ? String(this._source.number_energy_price)
         : "";
-    this._excludeList = params.gas_sources
+    this._excludeList = params.sources
       .map((entry) => entry.stat_energy_from)
       .filter((id) => id !== this._source?.stat_energy_from);
-    this._excludeListFlowRate = params.gas_sources
+    this._excludeListRate = params.sources
       .map((entry) => entry.stat_rate)
-      .filter((id) => id && id !== this._source?.stat_rate) as string[];
+      .filter((id): id is string => !!id && id !== this._source?.stat_rate);
     this._initDirtyTracking(
       { type: "deep" },
       { source: this._source, costs: this._costs }
@@ -203,26 +236,49 @@ export class HaEnergyGasSourceEditor extends EnergyEditorMixin(
   }
 
   private async _loadUnits() {
-    const [energy, gas, flowRate] = await Promise.all([
-      getSensorDeviceClassConvertibleUnits(this._api.callWS, "energy"),
-      getSensorDeviceClassConvertibleUnits(this._api.callWS, "gas"),
-      getSensorDeviceClassConvertibleUnits(
-        this._api.callWS,
-        "volume_flow_rate"
-      ),
-    ]);
-    this._energy_units = energy.units;
-    this._gas_units = gas.units;
-    this._flow_rate_units = flowRate.units;
+    const resource = this.params.resource;
+    const definition = this._definition;
+    try {
+      const [rateUnits, ...usageUnits] = await Promise.all([
+        definition.rateUnitClass
+          ? getSensorDeviceClassConvertibleUnits(
+              this._api.callWS,
+              definition.rateUnitClass
+            )
+          : { units: [] },
+        ...definition.usageUnitClasses.map((unitClass) =>
+          getSensorDeviceClassConvertibleUnits(
+            this._api.callWS,
+            getUnitClassDeviceClass(resource, unitClass)
+          )
+        ),
+      ]);
+      if (this.params.resource !== resource) {
+        return;
+      }
+      this._rateUnits = rateUnits.units;
+      this._units = Object.fromEntries(
+        definition.usageUnitClasses.map((unitClass, index) => [
+          unitClass,
+          usageUnits[index].units,
+        ])
+      );
+    } catch (err: unknown) {
+      this._error = err instanceof Error ? err.message : String(err);
+    }
   }
 
   protected get editorStatus(): EnergyEditorStatus {
+    const source = this._source;
     return {
       dirty: this.isDirtyState,
       valid:
-        !!(this._source?.stat_energy_from || this._integralUnits()) &&
+        !!(source?.stat_energy_from || this._integralUnits()) &&
         (this._costs !== "number" ||
-          typeof this._source?.number_energy_price === "number"),
+          (typeof source?.number_energy_price === "number" &&
+            Number.isFinite(source.number_energy_price))) &&
+        (this._costs !== "entity" || !!source?.entity_energy_price) &&
+        (this._costs !== "statistic" || !!source?.stat_cost),
       saving: this._saving,
     };
   }
@@ -232,12 +288,17 @@ export class HaEnergyGasSourceEditor extends EnergyEditorMixin(
       return nothing;
     }
 
-    const pickableUnit =
-      this.params.allowedGasUnitClass === undefined
-        ? [...(this._gas_units || []), ...(this._energy_units || [])].join(", ")
-        : this.params.allowedGasUnitClass === "energy"
-          ? this._energy_units?.join(", ") || ""
-          : this._gas_units?.join(", ") || "";
+    const resource = this.params.resource;
+    const definition = this._definition;
+    const unitClasses = this._unitClasses;
+    const pickableUnit = unitClasses
+      .flatMap((unitClass) => this._units?.[unitClass] ?? [])
+      .join(", ");
+    const deviceClasses = unitClasses.flatMap(
+      (unitClass) => definition.deviceClasses[unitClass] ?? []
+    );
+    const rateKey =
+      definition.rateUnitClass === "power" ? "power" : "flow_rate";
 
     const labelStatistic =
       this._source.stat_energy_from || this._source.stat_rate;
@@ -250,33 +311,27 @@ export class HaEnergyGasSourceEditor extends EnergyEditorMixin(
       }
       <div class="group">
         <div class="group-header">
-          <p>
-            ${this._localize("ui.panel.config.energy.gas.dialog.paragraph")}
-          </p>
-          <p>
-            ${this._localize("ui.panel.config.energy.gas.dialog.note_para")}
-          </p>
+          <p>${this._t("paragraph")}</p>
+          ${
+            definition.usageUnitClasses.length > 1
+              ? html`<p>${this._t("note_para")}</p>`
+              : nothing
+          }
         </div>
         <ha-statistic-picker
           .helpMissingEntityUrl=${energyStatisticHelpUrl}
-          .includeUnitClass=${this.params.allowedGasUnitClass || gasUnitClasses}
-          .includeDeviceClass=${gasDeviceClasses}
+          statistic-types="sum"
+          .includeUnitClass=${unitClasses}
+          .includeDeviceClass=${deviceClasses}
           .value=${this._source.stat_energy_from}
-          .label=${this._localize(
-            "ui.panel.config.energy.gas.dialog.gas_usage"
-          )}
+          .label=${this._t(`${resource}_usage`)}
           .excludeStatistics=${this._excludeList}
           @value-changed=${this._statisticChanged}
           .disabled=${this._saving}
-          .helper=${this._localize(
-            "ui.panel.config.energy.gas.dialog.entity_para",
-            { unit: pickableUnit }
-          )}
+          .helper=${this._t("entity_para", { unit: pickableUnit })}
         ></ha-statistic-picker>
         <ha-input
-          .label=${this._localize(
-            "ui.panel.config.energy.gas.dialog.display_name"
-          )}
+          .label=${this._t("display_name")}
           type="text"
           .disabled=${!labelStatistic || this._saving}
           .value=${this._source.name || ""}
@@ -295,35 +350,33 @@ export class HaEnergyGasSourceEditor extends EnergyEditorMixin(
         </ha-input>
       </div>
 
-      <wa-divider></wa-divider>
+      ${
+        definition.rateUnitClass
+          ? html`<wa-divider></wa-divider>
 
-      <ha-statistic-picker
-        .includeUnitClass=${flowRateUnitClasses}
-        .value=${this._source.stat_rate}
-        .label=${this._localize(
-          "ui.panel.config.energy.gas.dialog.gas_flow_rate"
-        )}
-        .excludeStatistics=${this._excludeListFlowRate}
-        @value-changed=${this._flowRateStatisticChanged}
-        .disabled=${this._saving}
-        .invalid=${!!this._flowRateError()}
-        .errorMessage=${this._flowRateError()}
-        .helper=${this._localize(
-          "ui.panel.config.energy.gas.dialog.flow_rate_para",
-          { unit: this._flow_rate_units?.join(", ") || "" }
-        )}
-      ></ha-statistic-picker>
+              <ha-statistic-picker
+                statistic-types="mean"
+                .includeUnitClass=${[definition.rateUnitClass]}
+                .value=${this._source.stat_rate}
+                .label=${this._t(`${resource}_${rateKey}`)}
+                .excludeStatistics=${this._excludeListRate}
+                @value-changed=${this._rateStatisticChanged}
+                .disabled=${this._saving}
+                .invalid=${!!this._rateError()}
+                .errorMessage=${this._rateError()}
+                .helper=${this._t(`${rateKey}_para`, {
+                  unit: this._rateUnits?.join(", ") || "",
+                })}
+              ></ha-statistic-picker>`
+          : nothing
+      }
 
       <wa-divider></wa-divider>
 
       <div class="group">
         <ha-select
-          .label=${this._localize(
-            "ui.panel.config.energy.gas.dialog.cost_tracking"
-          )}
-          .helper=${this._localize(
-            "ui.panel.config.energy.gas.dialog.cost_para"
-          )}
+          .label=${this._t("cost_tracking")}
+          .helper=${this._t("cost_para")}
           .value=${this._costs}
           .options=${this._costOptions()}
           .disabled=${this._saving}
@@ -340,94 +393,86 @@ export class HaEnergyGasSourceEditor extends EnergyEditorMixin(
       !!this._source?.stat_energy_from &&
       isExternalStatistic(this._source.stat_energy_from);
     return [
-      {
-        value: "no-costs",
-        label: this._localize("ui.panel.config.energy.gas.dialog.no_cost"),
-      },
-      {
-        value: "statistic",
-        label: this._localize("ui.panel.config.energy.gas.dialog.cost_stat"),
-      },
+      { value: "no-costs", label: this._t("no_cost") },
+      { value: "statistic", label: this._t("cost_stat") },
       {
         value: "entity",
-        label: this._localize("ui.panel.config.energy.gas.dialog.cost_entity"),
+        label: this._t("cost_entity"),
         disabled: externalSource,
       },
       {
         value: "number",
-        label: this._localize("ui.panel.config.energy.gas.dialog.cost_number"),
+        label: this._t("cost_number"),
         disabled: externalSource,
       },
     ];
   }
 
-  private _renderCost() {
-    const displayUnit = this._source!.stat_energy_from
-      ? this._pickedDisplayUnit
-      : this._integralTotalUnit();
-    const unitPrice = displayUnit
-      ? `${this._hassConfig.currency}/${displayUnit}`
+  private _pickedUnitClass(
+    displayUnit: string | null | undefined
+  ): EnergyUsageUnitClass | undefined {
+    const usageUnitClasses = this._definition.usageUnitClasses;
+    if (usageUnitClasses.length === 1) {
+      return usageUnitClasses[0];
+    }
+    return displayUnit
+      ? usageUnitClasses.find((unitClass) =>
+          this._units?.[unitClass]?.includes(displayUnit)
+        )
       : undefined;
-    const pickedUnitClass =
-      displayUnit && this._energy_units?.includes(displayUnit)
-        ? "energy"
-        : displayUnit && this._gas_units?.includes(displayUnit)
-          ? "volume"
-          : undefined;
+  }
+
+  private _renderCost() {
+    const definition = this._definition;
+    const currency = this._hassConfig.currency;
+    const displayUnit = definition.priceUnit
+      ? definition.priceUnit(this._hassConfig)
+      : this._source!.stat_energy_from
+        ? this._pickedDisplayUnit
+        : this._integralTotalUnit();
+    const unitPrice = displayUnit ? `${currency}/${displayUnit}` : undefined;
 
     switch (this._costs) {
       case "statistic":
         return html`<ha-statistic-picker
           .disabled=${this._saving}
           statistic-types="sum"
-          .value=${this._source!.stat_cost}
-          .label=${`${this._localize(
-            "ui.panel.config.energy.gas.dialog.cost_stat_input"
-          )} (${this._hassConfig.currency})`}
+          .value=${this._source!.stat_cost ?? undefined}
+          .label=${`${this._t("cost_stat_input")} (${currency})`}
           @value-changed=${this._priceStatChanged}
         ></ha-statistic-picker>`;
-      case "entity":
+      case "entity": {
+        const unitClass = this._pickedUnitClass(this._pickedDisplayUnit);
         return html`<ha-entity-picker
           .disabled=${this._saving}
-          include-domains='["sensor", "input_number"]'
-          .value=${this._source!.entity_energy_price}
-          .label=${this._localize(
-            "ui.panel.config.energy.gas.dialog.cost_entity_input"
-          )}
+          .includeDomains=${["sensor", "input_number"]}
+          .value=${this._source!.entity_energy_price ?? undefined}
+          .label=${this._t("cost_entity_input")}
           .helper=${
-            pickedUnitClass
+            unitClass
               ? html`<ha-markdown
-                  .content=${this._localize(
-                    "ui.panel.config.energy.gas.dialog.cost_entity_helper",
-                    pickedUnitClass === "energy"
+                  .content=${this._t("cost_entity_helper", {
+                    currency,
+                    ...(definition.usageUnitClasses.length > 1
                       ? {
-                          currency: this._hassConfig.currency,
-                          class: this._localize(
-                            "ui.panel.config.energy.gas.dialog.cost_entity_helper_energy"
-                          ),
-                          unit1: "kWh",
-                          unit2: "Wh",
+                          class: this._t(`cost_entity_helper_${unitClass}`),
+                          unit1: PRICE_EXAMPLE_UNITS[unitClass][0],
+                          unit2: PRICE_EXAMPLE_UNITS[unitClass][1],
                         }
-                      : {
-                          currency: this._hassConfig.currency,
-                          class: this._localize(
-                            "ui.panel.config.energy.gas.dialog.cost_entity_helper_volume"
-                          ),
-                          unit1: "m³",
-                          unit2: "ft³",
-                        }
-                  )}
+                      : {}),
+                  })}
                 ></ha-markdown>`
               : nothing
           }
           @value-changed=${this._priceEntityChanged}
         ></ha-entity-picker>`;
+      }
       case "number":
         return html`<ha-input
           .disabled=${this._saving}
-          .label=${`${this._localize(
-            "ui.panel.config.energy.gas.dialog.cost_number_input"
-          )} ${unitPrice ? ` (${unitPrice})` : ""}`}
+          .label=${`${this._t("cost_number_input")}${
+            unitPrice ? ` (${unitPrice})` : ""
+          }`}
           step="any"
           type="number"
           required
@@ -461,7 +506,7 @@ export class HaEnergyGasSourceEditor extends EnergyEditorMixin(
     this._updateFormDirtyState();
   }
 
-  private _priceStatChanged(ev: CustomEvent) {
+  private _priceStatChanged(ev: ValueChangedEvent<string>) {
     this._numberPriceText = "";
     this._source = {
       ...this._source!,
@@ -472,7 +517,7 @@ export class HaEnergyGasSourceEditor extends EnergyEditorMixin(
     this._updateFormDirtyState();
   }
 
-  private _priceEntityChanged(ev: CustomEvent) {
+  private _priceEntityChanged(ev: ValueChangedEvent<string>) {
     this._numberPriceText = "";
     this._source = {
       ...this._source!,
@@ -483,7 +528,7 @@ export class HaEnergyGasSourceEditor extends EnergyEditorMixin(
     this._updateFormDirtyState();
   }
 
-  private _flowRateStatisticChanged(ev: ValueChangedEvent<string>) {
+  private _rateStatisticChanged(ev: ValueChangedEvent<string>) {
     this._source = {
       ...this._source!,
       stat_rate: ev.detail.value || undefined,
@@ -492,40 +537,49 @@ export class HaEnergyGasSourceEditor extends EnergyEditorMixin(
   }
 
   private async _statisticChanged(ev: ValueChangedEvent<string>) {
-    if (ev.detail.value) {
-      const [metadata] = await getStatisticMetadata(this._api.callWS, [
-        ev.detail.value,
-      ]);
-      if (
-        metadata &&
-        isExternalStatistic(ev.detail.value) &&
-        this.params.statsMetadata &&
-        !(ev.detail.value in this.params.statsMetadata)
-      ) {
-        this.params.statsMetadata[ev.detail.value] = metadata;
-      }
-      this._pickedDisplayUnit = getDisplayUnit(
-        this._states,
-        ev.detail.value,
-        metadata
-      );
-      if (isExternalStatistic(ev.detail.value) && this._costs !== "statistic") {
-        this._costs = "no-costs";
-      }
-    } else {
-      this._pickedDisplayUnit = undefined;
+    const statisticId = ev.detail.value;
+    this._source = { ...this._source!, stat_energy_from: statisticId };
+    if (
+      statisticId &&
+      isExternalStatistic(statisticId) &&
+      this._costs !== "statistic"
+    ) {
+      this._costs = "no-costs";
     }
-    this._source = {
-      ...this._source!,
-      stat_energy_from: ev.detail.value,
-    };
     this._updateFormDirtyState();
+    if (!statisticId) {
+      this._pickedDisplayUnit = undefined;
+      return;
+    }
+    const params = this.params;
+    const [metadata] = await getStatisticMetadata(this._api.callWS, [
+      statisticId,
+    ]);
+    if (
+      this.params !== params ||
+      this._source?.stat_energy_from !== statisticId
+    ) {
+      return;
+    }
+    if (
+      metadata &&
+      isExternalStatistic(statisticId) &&
+      params.statsMetadata &&
+      !(statisticId in params.statsMetadata)
+    ) {
+      params.statsMetadata[statisticId] = metadata;
+    }
+    this._pickedDisplayUnit = getDisplayUnit(
+      this._states,
+      statisticId,
+      metadata
+    );
   }
 
-  private _nameChanged(ev: InputEvent) {
+  private _nameChanged(ev: HASSDomCurrentTargetEvent<HaInput>) {
     this._source = {
       ...this._source!,
-      name: (ev.target as HaInput).value,
+      name: ev.currentTarget.value,
     };
     if (!this._source.name) {
       delete this._source.name;
@@ -537,32 +591,35 @@ export class HaEnergyGasSourceEditor extends EnergyEditorMixin(
     this._updateDirtyState({ source: this._source!, costs: this._costs });
   }
 
+  // A volume can be calculated from a flow rate, as long as the meters of the
+  // resource don't measure another unit class
   private _integralUnits(): IntegralUnits | undefined {
-    const statRate = this._source?.stat_rate;
-    // Gas sources can't mix volume and energy units
+    const volumeUnits = this._units?.volume;
     if (
-      !statRate ||
-      !this._gas_units ||
-      this.params.allowedGasUnitClass === "energy"
+      !this._source?.stat_rate ||
+      this._definition.rateUnitClass !== "volume_flow_rate" ||
+      !volumeUnits ||
+      !this._unitClasses.includes("volume")
     ) {
       return undefined;
     }
-    return integralUnits(this._rateUnit, this._gas_units);
+    return integralUnits(this._rateUnit, volumeUnits);
   }
 
-  private _flowRateError(): string | undefined {
+  private _rateError(): string | undefined {
     if (
+      this._definition.rateUnitClass !== "volume_flow_rate" ||
       this._source?.stat_energy_from ||
       !this._source?.stat_rate ||
-      !this._gas_units ||
+      !this._units ||
       this._integralUnits()
     ) {
       return undefined;
     }
-    return this._localize(
-      this.params.allowedGasUnitClass === "energy"
-        ? "ui.panel.config.energy.gas.dialog.flow_rate_energy_sources"
-        : "ui.panel.config.energy.gas.dialog.flow_rate_no_volume"
+    return this._t(
+      this._unitClasses.includes("volume")
+        ? "flow_rate_no_volume"
+        : "flow_rate_energy_sources"
     );
   }
 
@@ -577,7 +634,10 @@ export class HaEnergyGasSourceEditor extends EnergyEditorMixin(
       this._states,
       this._entities,
       statRate,
-      "gas",
+      getUnitClassDeviceClass(
+        this.params.resource,
+        "volume"
+      ) as IntegralDeviceClass,
       this._excludeList
     );
     return existing
@@ -589,6 +649,9 @@ export class HaEnergyGasSourceEditor extends EnergyEditorMixin(
     // The editor can be replaced while saving, but a created helper must still
     // be saved with the submitted source
     const params = this.params;
+    if (!this.editorStatus.valid || this._saving) {
+      return false;
+    }
     const costs = this._costs;
     let source = this._source!;
     const isCurrent = () => this.params === params && this.isConnected;
@@ -596,7 +659,7 @@ export class HaEnergyGasSourceEditor extends EnergyEditorMixin(
     this._saving = true;
     try {
       if (!source.stat_energy_from) {
-        const statEnergyFrom = await this._gasFromFlowRate(source);
+        const statEnergyFrom = await this._usageFromRate(source);
         if (!statEnergyFrom) {
           return false;
         }
@@ -608,22 +671,22 @@ export class HaEnergyGasSourceEditor extends EnergyEditorMixin(
           this._updateFormDirtyState();
         }
       }
-      if (costs === "no-costs") {
-        source = {
-          ...source,
-          entity_energy_price: null,
-          number_energy_price: null,
-          stat_cost: null,
-        };
-      }
+      source = {
+        ...source,
+        entity_energy_price:
+          costs === "entity" ? source.entity_energy_price : null,
+        number_energy_price:
+          costs === "number" ? source.number_energy_price : null,
+        stat_cost: costs === "statistic" ? source.stat_cost : null,
+      };
       await params.saveCallback(source);
       if (isCurrent()) {
         this._markDirtyStateClean();
       }
       return true;
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (isCurrent()) {
-        this._error = err.message;
+        this._error = err instanceof Error ? err.message : String(err);
       }
       return false;
     } finally {
@@ -633,19 +696,24 @@ export class HaEnergyGasSourceEditor extends EnergyEditorMixin(
     }
   }
 
-  private async _gasFromFlowRate(
-    draft: GasSourceTypeEnergyPreference
+  private async _usageFromRate(
+    draft: MeterSourceTypeEnergyPreference
   ): Promise<string | undefined> {
     const statRate = draft.stat_rate!;
     const units = this._integralUnits();
     if (!units) {
       return undefined;
     }
+    const resource = this.params.resource;
+    const deviceClass = getUnitClassDeviceClass(
+      resource,
+      "volume"
+    ) as IntegralDeviceClass;
     const sensors = await confirmIntegrals(this, {
       api: this._api,
       localize: this._localize,
       formatEntityName: this._formatEntityName,
-      deviceClass: "gas",
+      deviceClass,
       states: this._states,
       entities: this._entities,
       requests: [
@@ -653,7 +721,7 @@ export class HaEnergyGasSourceEditor extends EnergyEditorMixin(
           rate: statRate,
           units,
           name: this._localize(
-            "ui.panel.config.energy.integral.gas.sensor_name",
+            `ui.panel.config.energy.integral.${deviceClass}.sensor_name` as LocalizeKeys,
             {
               name: computeEnergyLabel(
                 this._states,
@@ -666,9 +734,7 @@ export class HaEnergyGasSourceEditor extends EnergyEditorMixin(
           ),
         },
       ],
-      intro: this._localize(
-        "ui.panel.config.energy.gas.dialog.gas_sensor_needed"
-      ),
+      intro: this._t(`${resource}_sensor_needed`),
       exclude: this._excludeList,
       statsMetadata: this.params.statsMetadata,
     });
@@ -682,6 +748,6 @@ export class HaEnergyGasSourceEditor extends EnergyEditorMixin(
 
 declare global {
   interface HTMLElementTagNameMap {
-    "ha-energy-gas-source-editor": HaEnergyGasSourceEditor;
+    "ha-energy-resource-source-editor": HaEnergyResourceSourceEditor;
   }
 }

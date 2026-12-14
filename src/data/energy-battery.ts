@@ -36,7 +36,7 @@ export const getHomeBatteryStateOfChargeEntities = (
   prefs: EnergyPreferences | undefined
 ): Set<string> => {
   const entityIds = new Set<string>();
-  for (const source of prefs?.energy_sources ?? []) {
+  for (const source of prefs?.sources ?? []) {
     if (source.type === "battery" && source.stat_soc) {
       entityIds.add(source.stat_soc);
     }

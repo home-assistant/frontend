@@ -7,7 +7,7 @@ import { computeYAxisFractionDigits } from "../../../../components/chart/y-axis-
 import type { CustomLegendOption } from "../../../../components/chart/ha-chart-base";
 import type {
   DeviceConsumptionEnergyPreference,
-  DeviceConsumptionResource,
+  EnergyResourceType,
   EnergyData,
 } from "../../../../data/energy";
 import {
@@ -16,7 +16,6 @@ import {
   energySourcesByType,
   getSuggestedPeriod,
   getSummedData,
-  getWaterGasHeatDevices,
 } from "../../../../data/energy";
 import type { Statistics } from "../../../../data/recorder";
 import {
@@ -37,11 +36,12 @@ import {
 } from "./common/energy-chart-options";
 import { getEnergyColor } from "./common/color";
 import type { FrontendLocaleData } from "../../../../data/translation";
+import { getResourceDevices } from "../../../../data/energy-resources";
 
 const UNIT = "kWh";
 export interface EnergyDevicesDetailGraphDataParams {
   /** Which devices to show and what to measure them against. */
-  resource?: DeviceConsumptionResource;
+  resource?: EnergyResourceType;
   localize: LocalizeFunc;
   locale: FrontendLocaleData;
   states: HassEntityStates;
@@ -401,15 +401,8 @@ export function generateEnergyDevicesDetailGraphData(
   const compareData = energyData.statsCompare;
 
   const isElectricity = resource === "electricity";
-  const devices = isElectricity
-    ? energyData.prefs.device_consumption
-    : getWaterGasHeatDevices(energyData.prefs, resource);
-  const unit =
-    resource === "water"
-      ? energyData.waterUnit
-      : resource === "gas"
-        ? energyData.gasUnit
-        : UNIT;
+  const devices = getResourceDevices(energyData.prefs, resource);
+  const unit = energyData.units[resource] ?? UNIT;
 
   const ctx: ProcessContext = {
     localize,

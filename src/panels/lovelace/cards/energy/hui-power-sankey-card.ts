@@ -63,6 +63,7 @@ import {
   fireSankeyNodeMoreInfo,
   MIN_SANKEY_THRESHOLD_FACTOR,
 } from "./common/sankey";
+import { getResourceDevices } from "../../../../data/energy-resources";
 
 const DEFAULT_CONFIG: Partial<PowerSankeyCardConfig> = {
   group_by_floor: true,
@@ -131,7 +132,7 @@ class HuiPowerSankeyCard
       const prefs = this._data?.prefs;
       if (states && prefs) {
         [
-          ...prefs.energy_sources.flatMap((source) => {
+          ...prefs.sources.flatMap((source) => {
             if (source.type === "gas" || source.type === "water") {
               return [];
             }
@@ -147,7 +148,9 @@ class HuiPowerSankeyCard
             }
             return [source.stat_rate];
           }),
-          ...prefs.device_consumption.map((device) => device.stat_rate),
+          ...getResourceDevices(prefs, "electricity").map(
+            (device) => device.stat_rate
+          ),
         ].forEach((entityId) => {
           if (entityId && states[entityId]) {
             tracked[entityId] = states[entityId];
@@ -404,7 +407,7 @@ class HuiPowerSankeyCard
     const deviceLabels = computeEnergyDeviceLabels(
       this._states,
       this._formatEntityName,
-      prefs.device_consumption,
+      getResourceDevices(prefs, "electricity"),
       this._data.statsMetadata,
       "stat_rate"
     );
@@ -415,7 +418,7 @@ class HuiPowerSankeyCard
       links: deviceLinks,
       untrackedConsumption,
     } = buildSankeyDeviceNodes({
-      devices: prefs.device_consumption,
+      devices: getResourceDevices(prefs, "electricity"),
       computedStyle,
       localize: this._i18n.localize,
       rootNodeId: "home",
@@ -726,7 +729,7 @@ class HuiPowerSankeyCard
     let to_battery = 0;
 
     // Collect solar power
-    prefs.energy_sources
+    prefs.sources
       .filter((source) => source.type === "solar")
       .forEach((source) => {
         if (source.type === "solar" && source.stat_rate) {
@@ -738,7 +741,7 @@ class HuiPowerSankeyCard
       });
 
     // Collect grid power (positive = import, negative = export)
-    const gridValues = prefs.energy_sources.flatMap((source) =>
+    const gridValues = prefs.sources.flatMap((source) =>
       source.type === "grid" && source.stat_rate
         ? [this._getCurrentPower(source.stat_rate)]
         : []
@@ -763,7 +766,7 @@ class HuiPowerSankeyCard
       battery_to_home: 0,
       battery_to_grid: 0,
     };
-    prefs.energy_sources.forEach((source) => {
+    prefs.sources.forEach((source) => {
       if (source.type !== "battery") {
         return;
       }
@@ -794,7 +797,7 @@ class HuiPowerSankeyCard
       : undefined;
 
     const hasGridPower = gridValues.length > 0;
-    const hasSolarPower = prefs.energy_sources.some(
+    const hasSolarPower = prefs.sources.some(
       (source) => source.type === "solar" && source.stat_rate
     );
     const flows = computeConsumptionSingle(

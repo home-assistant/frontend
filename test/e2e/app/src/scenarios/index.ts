@@ -516,11 +516,11 @@ const systemLogReportingScenario: Scenario = async (hass) => {
 // Heat-only preferences exercise the dashboard without electricity sources.
 const energyHeatScenario = (
   hass: MockHomeAssistant,
-  sources?: EnergyPreferences["energy_sources"]
+  sources?: EnergyPreferences["sources"]
 ): void => {
   let prefs: EnergyPreferences = {
     ...EMPTY_PREFERENCES,
-    energy_sources: sources ?? [
+    sources: sources ?? [
       {
         type: "heat",
         stat_energy_from: "sensor.district_heat",
@@ -584,7 +584,7 @@ const energyHeatScenario = (
   });
   hass.mockWS("energy/get_prefs", () => prefs);
   hass.mockWS("energy/save_prefs", (msg) => {
-    prefs = { ...prefs, energy_sources: msg.energy_sources };
+    prefs = { ...prefs, sources: msg.sources };
     return prefs;
   });
   hass.mockWS("energy/info", () => ({
@@ -593,11 +593,8 @@ const energyHeatScenario = (
     solar_forecast_domains: [],
   }));
   hass.mockWS("energy/validate", () => ({
-    energy_sources: prefs.energy_sources.map(() => []),
-    device_consumption: [],
-    device_consumption_water: [],
-    device_consumption_gas: [],
-    device_consumption_heat: [],
+    sources: prefs.sources.map(() => []),
+    devices: [],
     fixed_costs: [],
   }));
   hass.mockWS("recorder/list_statistic_ids", () => metadata);

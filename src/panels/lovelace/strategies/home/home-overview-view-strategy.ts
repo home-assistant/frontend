@@ -411,7 +411,7 @@ export class HomeOverviewViewStrategy extends ReactiveElement {
 
     const hasEnergy =
       hass.panels.energy &&
-      (energyPrefs?.energy_sources.some(
+      (energyPrefs?.sources.some(
         (source) => source.type === "grid" && !!source.stat_energy_from
       ) ??
         false);

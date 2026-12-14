@@ -26,7 +26,7 @@ export class HuiPowerTotalBadge extends LitElement implements LovelaceBadge {
   @transform<HassEntityStates, HassEntityStates>({
     transformer: function (this: HuiPowerTotalBadge, states) {
       const tracked: HassEntityStates = {};
-      this._data?.prefs.energy_sources.forEach((source) => {
+      this._data?.prefs.sources.forEach((source) => {
         if (
           (source.type === "solar" ||
             source.type === "home" ||
@@ -71,7 +71,7 @@ export class HuiPowerTotalBadge extends LitElement implements LovelaceBadge {
   }
 
   private _computeTotalPower(prefs: EnergyPreferences): number {
-    const homeSource = prefs.energy_sources.find(
+    const homeSource = prefs.sources.find(
       (source) => source.type === "home" && source.stat_rate
     );
     if (homeSource?.type === "home" && homeSource.stat_rate) {
@@ -86,7 +86,7 @@ export class HuiPowerTotalBadge extends LitElement implements LovelaceBadge {
     let fromBattery = 0;
     let toBattery = 0;
 
-    prefs.energy_sources.forEach((source) => {
+    prefs.sources.forEach((source) => {
       if (source.type === "solar" && source.stat_rate) {
         const value = this._getCurrentPower(source.stat_rate);
         if (value > 0) solar += value;

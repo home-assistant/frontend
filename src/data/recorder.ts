@@ -115,6 +115,17 @@ export interface StatisticsValidationResultMeanTypeChanged {
 
 export const VOLUME_UNITS = ["L", "gal", "ft³", "m³", "CCF", "MCF"] as const;
 
+export const MASS_UNITS = [
+  "g",
+  "kg",
+  "lb",
+  "mg",
+  "oz",
+  "st",
+  "t",
+  "µg",
+] as const;
+
 export const ENERGY_UNITS = [
   "J",
   "kJ",
@@ -140,6 +151,7 @@ export interface StatisticsUnitConfiguration {
     "Pa" | "hPa" | "kPa" | "bar" | "cbar" | "mbar" | "inHg" | "psi" | "mmHg";
   temperature?: "°C" | "°F" | "K";
   volume?: (typeof VOLUME_UNITS)[number];
+  mass?: (typeof MASS_UNITS)[number];
 }
 
 const _statisticTypes = [

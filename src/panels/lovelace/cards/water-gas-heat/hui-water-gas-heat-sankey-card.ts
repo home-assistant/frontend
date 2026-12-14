@@ -13,10 +13,9 @@ import {
   registriesContext,
   statesContext,
 } from "../../../../data/context";
-import type { DeviceResource, EnergyData } from "../../../../data/energy";
+import type { MeteredResourceType, EnergyData } from "../../../../data/energy";
 import {
   computeEnergyDeviceLabels,
-  getWaterGasHeatDevices,
   validateEnergyCollectionKey,
 } from "../../../../data/energy";
 import { EnergyCollectionController } from "../../../../data/energy-collection-controller";
@@ -51,6 +50,7 @@ import {
   resolveSankeyParents,
 } from "../energy/common/sankey";
 import type { LocalizeKeys } from "../../../../common/translations/localize";
+import { getResourceDevices } from "../../../../data/energy-resources";
 
 const DEFAULT_CONFIG = {
   group_by_floor: true,
@@ -61,7 +61,7 @@ abstract class HuiWaterGasHeatSankeyCard
   extends MobileAwareMixin(LitElement)
   implements LovelaceCard
 {
-  protected abstract readonly resource: DeviceResource;
+  protected abstract readonly resource: MeteredResourceType;
 
   public static async getConfigElement() {
     await import("../../editor/config-elements/hui-energy-sankey-card-editor");
@@ -145,10 +145,8 @@ abstract class HuiWaterGasHeatSankeyCard
     const data = this._data;
     const resource = this.resource;
     const prefs = data.prefs;
-    const sources = prefs.energy_sources.filter(
-      (source) => source.type === resource
-    );
-    const prefDevices = getWaterGasHeatDevices(prefs, resource);
+    const sources = prefs.sources.filter((source) => source.type === resource);
+    const prefDevices = getResourceDevices(prefs, resource);
 
     const computedStyle = getComputedStyle(this);
 
@@ -348,11 +346,7 @@ abstract class HuiWaterGasHeatSankeyCard
       value < 0.1 ? { maximumFractionDigits: 3 } : undefined;
     return formatNumberWithUnit(
       value,
-      this.resource === "heat"
-        ? "kWh"
-        : this.resource === "gas"
-          ? this._data!.gasUnit
-          : this._data!.waterUnit,
+      this._data!.units[this.resource],
       this._i18n.locale,
       formatOptions
     );

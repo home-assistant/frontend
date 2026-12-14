@@ -2,7 +2,7 @@
  * Deterministic fixtures for energy dashboard data processing
  * (getSummedData / computeConsumptionData in src/data/energy.ts).
  *
- * Only the fields those functions read (`prefs.energy_sources`, `stats`,
+ * Only the fields those functions read (`prefs.sources`, `stats`,
  * `statsCompare`) are populated with meaningful data.
  */
 import type {
@@ -93,11 +93,8 @@ export const generateEnergyPreferences = (
     sources.push({ type: "heat", stat_energy_from: "sensor.heat_consumption" });
   }
   return {
-    energy_sources: sources,
-    device_consumption: [],
-    device_consumption_water: [],
-    device_consumption_gas: [],
-    device_consumption_heat: [],
+    sources: sources,
+    devices: [],
     fixed_costs: [],
   };
 };
@@ -113,7 +110,7 @@ export interface EnergyDataOptions {
 
 const statisticIdsForPrefs = (prefs: EnergyPreferences): string[] => {
   const ids: string[] = [];
-  for (const source of prefs.energy_sources) {
+  for (const source of prefs.sources) {
     if (source.type === "grid") {
       if (source.stat_energy_from) ids.push(source.stat_energy_from);
       if (source.stat_energy_to) ids.push(source.stat_energy_to);
@@ -173,7 +170,6 @@ export const generateEnergyData = (
     stats,
     statsMetadata: {},
     statsCompare,
-    waterUnit: "L",
-    gasUnit: "m³",
+    units: { electricity: "kWh", gas: "m³", water: "L", heat: "kWh" },
   } as EnergyData;
 };

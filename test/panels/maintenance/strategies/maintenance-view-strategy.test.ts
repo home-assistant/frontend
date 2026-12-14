@@ -315,7 +315,7 @@ describe("MaintenanceViewStrategy.generate", () => {
 
     // Set one of them as the home battery's state of charge in the energy settings
     mockEnergyPreferences(hass, {
-      energy_sources: [
+      sources: [
         {
           type: "battery",
           stat_energy_from: "sensor.home_battery_out",
@@ -323,8 +323,7 @@ describe("MaintenanceViewStrategy.generate", () => {
           stat_soc: "sensor.home_battery_soc",
         },
       ],
-      device_consumption: [],
-      device_consumption_water: [],
+      devices: [],
     } as unknown as EnergyPreferences);
 
     const view = await MaintenanceViewStrategy.generate(

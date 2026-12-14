@@ -238,7 +238,7 @@ export class HuiEnergySolarGraphCard
   private async _fetchForecasts(energyData: EnergyData): Promise<void> {
     const request = ++this._forecastsRequest;
     const solarSources: SolarSourceTypeEnergyPreference[] =
-      energyData.prefs.energy_sources.filter(
+      energyData.prefs.sources.filter(
         (source) => source.type === "solar"
       ) as SolarSourceTypeEnergyPreference[];
 

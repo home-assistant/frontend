@@ -59,7 +59,7 @@ const buildEnergyData = (seed: number, o: BuildOptions): EnergyData => {
     water: false,
   });
   const ids: string[] = [];
-  for (const source of prefs.energy_sources) {
+  for (const source of prefs.sources) {
     if (source.type === "grid") {
       source.stat_rate = RATE_IDS.grid;
       ids.push(RATE_IDS.grid);
@@ -361,7 +361,7 @@ const buildHomeEnergyData = (
       gas: false,
       water: false,
     }),
-    energy_sources: sources,
+    sources: sources,
   };
   const base = generateEnergyData(7, { days: 1, period: "hour", prefs });
   return {

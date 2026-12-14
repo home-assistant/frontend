@@ -25,7 +25,7 @@ import {
 } from "../../../../data/context";
 import type { EnergyData } from "../../../../data/energy";
 import {
-  calculateSourceTypeCost,
+  calculateResourceCost,
   energySourcesByType,
   validateEnergyCollectionKey,
 } from "../../../../data/energy";
@@ -350,7 +350,7 @@ export class HuiEnergyGasGraphCard extends LitElement implements LovelaceCard {
     this._yAxisFractionDigits = result.yAxisFractionDigits;
     this._chartData = result.chartData;
     this._total = result.total;
-    this._totalCost = calculateSourceTypeCost(
+    this._totalCost = calculateResourceCost(
       "gas",
       energyData.prefs,
       energyData.info,

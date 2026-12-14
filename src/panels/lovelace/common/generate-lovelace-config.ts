@@ -614,7 +614,7 @@ export const generateDefaultViewConfig = (
 
   if (energyPrefs && !hideEnergy) {
     // Distribution card requires the grid to be configured
-    const grid = energyPrefs.energy_sources.find(
+    const grid = energyPrefs.sources.find(
       (source) => source.type === "grid"
     ) as GridSourceTypeEnergyPreference | undefined;
 

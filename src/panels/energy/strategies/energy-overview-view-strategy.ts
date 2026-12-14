@@ -14,6 +14,7 @@ import {
   hasWaterSource,
   isEnergyCardVisible,
 } from "./energy-cards";
+import { getResourceDevices } from "../../../data/energy-resources";
 
 @customElement("energy-overview-view-strategy")
 export class EnergyOverviewViewStrategy extends ReactiveElement {
@@ -59,8 +60,8 @@ export class EnergyOverviewViewStrategy extends ReactiveElement {
     // No energy sources available
     if (
       !prefs ||
-      (prefs.device_consumption.length === 0 &&
-        prefs.energy_sources.length === 0 &&
+      (getResourceDevices(prefs, "electricity").length === 0 &&
+        prefs.sources.length === 0 &&
         !hasGasDevices(prefs))
     ) {
       return view;

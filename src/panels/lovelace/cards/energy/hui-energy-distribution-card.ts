@@ -229,7 +229,7 @@ class HuiEnergyDistrubutionCard extends LitElement implements LovelaceCard {
     const hasBattery = types.battery !== undefined;
     const hasGas = types.gas !== undefined;
     const hasWater = types.water !== undefined;
-    const gasUnit = this._data.gasUnit;
+    const gasUnit = this._data.units.gas;
     const gasDisplayPrecisions = types.gas
       ?.filter(
         (source) => this._gasUnits?.[source.stat_energy_from] === gasUnit
@@ -522,7 +522,7 @@ class HuiEnergyDistrubutionCard extends LitElement implements LovelaceCard {
                             ${formatConsumptionShort(
                               this._i18n.locale,
                               gasUsage,
-                              this._data.gasUnit,
+                              this._data.units.gas,
                               undefined,
                               gasDisplayPrecision
                             )}
@@ -553,7 +553,7 @@ class HuiEnergyDistrubutionCard extends LitElement implements LovelaceCard {
                               ${formatConsumptionShort(
                                 this._i18n.locale,
                                 waterUsage,
-                                this._data.waterUnit
+                                this._data.units.water
                               )}
                             </div>
                             <div class="flow">
@@ -794,7 +794,7 @@ class HuiEnergyDistrubutionCard extends LitElement implements LovelaceCard {
                             ${formatConsumptionShort(
                               this._i18n.locale,
                               waterUsage,
-                              this._data.waterUnit
+                              this._data.units.water
                             )}
                           </div>
                           <span class="label"

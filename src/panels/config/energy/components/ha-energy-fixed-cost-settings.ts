@@ -31,7 +31,7 @@ import type {
   EnergyPreferencesValidation,
   EnergyValidationIssue,
   FixedCostEnergyPreference,
-  FixedCostType,
+  EnergyResourceType,
 } from "../../../../data/energy";
 import { saveEnergyPreferences } from "../../../../data/energy";
 import { getStatisticLabel } from "../../../../data/recorder";
@@ -55,7 +55,7 @@ type CostElement = HTMLElement & { cost: FixedCostEnergyPreference };
 
 @customElement("ha-energy-fixed-cost-settings")
 export class EnergyFixedCostSettings extends LitElement {
-  @property({ attribute: false }) public type!: FixedCostType;
+  @property({ attribute: false }) public resource!: EnergyResourceType;
 
   @property({ attribute: false })
   public preferences!: EnergyPreferences;
@@ -118,7 +118,7 @@ export class EnergyFixedCostSettings extends LitElement {
         amountStates
       );
     },
-    watch: ["preferences", "type"],
+    watch: ["preferences", "resource"],
   })
   private _amountStates?: HassEntityStates;
 
@@ -127,7 +127,7 @@ export class EnergyFixedCostSettings extends LitElement {
       return html`<ha-energy-editor-page
         .narrow=${this.narrow}
         .backPath=${this.listPath}
-        .config=${this._editorPage(this.editKey, this.type)}
+        .config=${this._editorPage(this.editKey, this.resource)}
       ></ha-energy-editor-page>`;
     }
 
@@ -135,7 +135,7 @@ export class EnergyFixedCostSettings extends LitElement {
     const validation: EnergyValidationIssue[][] = [];
 
     this.preferences.fixed_costs.forEach((cost, idx) => {
-      if (cost.type !== this.type) {
+      if (cost.resource !== this.resource) {
         return;
       }
       costs.push(cost);
@@ -222,7 +222,7 @@ export class EnergyFixedCostSettings extends LitElement {
 
   private _costs(): FixedCostEnergyPreference[] {
     return (this.preferences?.fixed_costs ?? []).filter(
-      (cost) => cost.type === this.type
+      (cost) => cost.resource === this.resource
     );
   }
 
@@ -254,7 +254,7 @@ export class EnergyFixedCostSettings extends LitElement {
 
   private _openEditor(cost?: FixedCostEnergyPreference) {
     showEnergySettingsDialog(this, {
-      editor: this._editorConfig(this.type, cost),
+      editor: this._editorConfig(this.resource, cost),
     });
   }
 
@@ -265,14 +265,14 @@ export class EnergyFixedCostSettings extends LitElement {
   }
 
   private _editorConfig(
-    type: FixedCostType,
+    resource: EnergyResourceType,
     cost?: FixedCostEnergyPreference
   ): EnergyEditorConfig {
     return {
       kind: "fixed_cost",
       params: {
         cost: cost ? { ...cost } : undefined,
-        type,
+        resource,
         saveCallback: (newCost) => this._saveCost(newCost),
       },
     };
@@ -286,12 +286,15 @@ export class EnergyFixedCostSettings extends LitElement {
 
   // Kept per item: a save replaces the preferences right before the page leaves
   private _editorPage = memoizeOne(
-    (key: string, type: FixedCostType): EnergyEditorPageConfig | undefined => {
+    (
+      key: string,
+      resource: EnergyResourceType
+    ): EnergyEditorPageConfig | undefined => {
       if (key === "new") {
-        return this._pageConfig(this._editorConfig(type));
+        return this._pageConfig(this._editorConfig(resource));
       }
       const cost = this._costs().find((item) => item.id === key);
-      return cost && this._pageConfig(this._editorConfig(type, cost), cost);
+      return cost && this._pageConfig(this._editorConfig(resource, cost), cost);
     }
   );
 

@@ -19,6 +19,7 @@ import { shouldShowFloorsAndAreas } from "./show-floors-and-areas";
 import type { LovelaceSectionConfig } from "../../../data/lovelace/config/section";
 import type { LovelaceBadgeConfig } from "../../../data/lovelace/config/badge";
 import type { LovelaceStrategyDependency } from "../../lovelace/strategies/types";
+import { getResourceDevices } from "../../../data/energy-resources";
 
 @customElement("power-view-strategy")
 export class PowerViewStrategy extends ReactiveElement {
@@ -100,7 +101,7 @@ export class PowerViewStrategy extends ReactiveElement {
       });
     }
 
-    const batterySources = prefs.energy_sources.filter(
+    const batterySources = prefs.sources.filter(
       (s): s is BatterySourceTypeEnergyPreference =>
         s.type === "battery" && !!s.stat_soc
     );
@@ -117,7 +118,7 @@ export class PowerViewStrategy extends ReactiveElement {
 
     if (isEnergyCardVisible("now", "power-sankey", prefs, hidden)) {
       const showFloorsAndAreas = shouldShowFloorsAndAreas(
-        prefs.device_consumption,
+        getResourceDevices(prefs, "electricity"),
         hass,
         (d) => d.stat_rate
       );
@@ -135,7 +136,7 @@ export class PowerViewStrategy extends ReactiveElement {
 
     if (isEnergyCardVisible("now", "water-flow-sankey", prefs, hidden)) {
       const showFloorsAndAreas = shouldShowFloorsAndAreas(
-        prefs.device_consumption_water,
+        getResourceDevices(prefs, "water"),
         hass,
         (d) => d.stat_rate
       );
@@ -153,7 +154,7 @@ export class PowerViewStrategy extends ReactiveElement {
 
     if (isEnergyCardVisible("now", "gas-flow-sankey", prefs, hidden)) {
       const showFloorsAndAreas = shouldShowFloorsAndAreas(
-        prefs.device_consumption_gas,
+        getResourceDevices(prefs, "gas"),
         hass,
         (d) => d.stat_rate
       );

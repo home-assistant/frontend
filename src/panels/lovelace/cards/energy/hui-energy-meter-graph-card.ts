@@ -26,7 +26,7 @@ import type {
   HeatSourceTypeEnergyPreference,
 } from "../../../../data/energy";
 import {
-  calculateSourceTypeCost,
+  calculateResourceCost,
   getSuggestedPeriod,
   validateEnergyCollectionKey,
 } from "../../../../data/energy";
@@ -278,7 +278,7 @@ export abstract class EnergyMeterGraphCard
     this._compareStart = energyData.startCompare;
     this._compareEnd = energyData.endCompare;
 
-    const sources = energyData.prefs.energy_sources.filter(
+    const sources = energyData.prefs.sources.filter(
       (
         source
       ): source is
@@ -305,7 +305,7 @@ export abstract class EnergyMeterGraphCard
         ? { [this._resource]: sumEnergyStatistics(statistics, statIds) }
         : statistics;
 
-    this._unit = this._resource === "heat" ? "kWh" : energyData.waterUnit;
+    this._unit = energyData.units[this._resource];
 
     const datasets: BarSeriesOption[] = [];
 
@@ -364,7 +364,7 @@ export abstract class EnergyMeterGraphCard
     this._yAxisFractionDigits = computeYAxisFractionDigits(yMin, yMax, true);
     this._chartData = datasets;
     this._total = this._processTotal(energyData.stats, sources);
-    this._totalCost = calculateSourceTypeCost(
+    this._totalCost = calculateResourceCost(
       this._resource,
       energyData.prefs,
       energyData.info,

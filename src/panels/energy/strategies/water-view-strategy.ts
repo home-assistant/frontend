@@ -16,6 +16,7 @@ import {
   isEnergyCardVisible,
 } from "./energy-cards";
 import { shouldShowFloorsAndAreas } from "./show-floors-and-areas";
+import { getResourceDevices } from "../../../data/energy-resources";
 
 @customElement("water-view-strategy")
 export class WaterViewStrategy extends ReactiveElement {
@@ -133,7 +134,7 @@ export class WaterViewStrategy extends ReactiveElement {
     // Only include if we have at least 1 water device in the config.
     if (isEnergyCardVisible("water", "water-sankey", prefs, hidden)) {
       const showFloorsAndAreas = shouldShowFloorsAndAreas(
-        prefs.device_consumption_water,
+        getResourceDevices(prefs, "water"),
         hass,
         (d) => d.stat_consumption
       );

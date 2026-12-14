@@ -26,7 +26,7 @@ export class HuiWaterTotalBadge extends LitElement implements LovelaceBadge {
   @transform<HassEntityStates, HassEntityStates>({
     transformer: function (this: HuiWaterTotalBadge, states) {
       const tracked: HassEntityStates = {};
-      this._data?.prefs.energy_sources.forEach((source) => {
+      this._data?.prefs.sources.forEach((source) => {
         if (
           source.type === "water" &&
           source.stat_rate &&

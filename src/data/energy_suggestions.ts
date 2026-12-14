@@ -1,6 +1,12 @@
 import type { HassEntityStates } from "home-assistant-js-websocket";
-import type { EnergyPreferences } from "./energy";
-import { getEnergyGasUnitClass } from "./energy";
+import type {
+  EnergyPreferences,
+  EnergyResourceType,
+  MeteredResourceType,
+} from "./energy";
+import { getResourceUnitClass } from "./energy";
+import type { EnergyUsageUnitClass } from "./energy-resources";
+import { ENERGY_RESOURCES } from "./energy-resources";
 import type { StatisticsMetaData } from "./recorder";
 
 export type EnergySuggestionSlot =
@@ -11,12 +17,10 @@ export type EnergySuggestionSlot =
   | "battery_discharge"
   | "home"
   | "device"
-  | "gas"
-  | "device_gas"
-  | "water"
-  | "device_water";
+  | MeteredResourceType
+  | `device_${MeteredResourceType}`;
 
-export type EnergySuggestionTab = "electricity" | "gas" | "water";
+export type EnergySuggestionTab = EnergyResourceType;
 
 export interface EnergyMeterSuggestion {
   statisticId: string;
@@ -34,14 +38,13 @@ export interface EnergySuggestionInput {
 
 export interface EnergySuggestionEditor {
   /** The editor page under the tab that adds the meter */
-  kind: "grid" | "solar" | "battery" | "home" | "device" | "gas" | "water";
+  kind: "grid" | "solar" | "battery" | "home" | "device" | MeteredResourceType;
   /** The field of the new item the meter is preselected in */
   stat: "stat_energy_from" | "stat_energy_to" | "stat_consumption";
 }
 
-export const ENERGY_SUGGESTION_EDITORS: Record<
-  EnergySuggestionSlot,
-  EnergySuggestionEditor
+const ELECTRICITY_SUGGESTION_EDITORS: Partial<
+  Record<EnergySuggestionSlot, EnergySuggestionEditor>
 > = {
   grid_import: { kind: "grid", stat: "stat_energy_from" },
   grid_export: { kind: "grid", stat: "stat_energy_to" },
@@ -49,12 +52,15 @@ export const ENERGY_SUGGESTION_EDITORS: Record<
   battery_charge: { kind: "battery", stat: "stat_energy_to" },
   battery_discharge: { kind: "battery", stat: "stat_energy_from" },
   home: { kind: "home", stat: "stat_energy_to" },
-  device: { kind: "device", stat: "stat_consumption" },
-  gas: { kind: "gas", stat: "stat_energy_from" },
-  device_gas: { kind: "device", stat: "stat_consumption" },
-  water: { kind: "water", stat: "stat_energy_from" },
-  device_water: { kind: "device", stat: "stat_consumption" },
 };
+
+export const getSuggestionEditor = (
+  slot: EnergySuggestionSlot
+): EnergySuggestionEditor =>
+  ELECTRICITY_SUGGESTION_EDITORS[slot] ??
+  (slot === "device" || slot.startsWith("device_")
+    ? { kind: "device", stat: "stat_consumption" }
+    : { kind: slot as MeteredResourceType, stat: "stat_energy_from" });
 
 // The dashboard has one whole-home meter at most.
 const electricitySlots = (hasHome: boolean): EnergySuggestionSlot[] => [
@@ -67,9 +73,35 @@ const electricitySlots = (hasHome: boolean): EnergySuggestionSlot[] => [
   "device",
 ];
 
-const GAS_SLOTS: EnergySuggestionSlot[] = ["gas", "device_gas"];
+const resourceSlots = (
+  resource: EnergyResourceType,
+  hasHome: boolean
+): EnergySuggestionSlot[] =>
+  resource === "electricity"
+    ? electricitySlots(hasHome)
+    : [resource, `device_${resource}`];
 
-const WATER_SLOTS: EnergySuggestionSlot[] = ["water", "device_water"];
+/**
+ * The resource a sensor of a device and unit class is suggested for. A device
+ * class that more resources measure, like energy, goes to the first of them.
+ */
+const SUGGESTION_RESOURCES = new Map<string, EnergyResourceType>();
+for (const resource of ENERGY_RESOURCES) {
+  for (const [unitClass, deviceClasses] of Object.entries(
+    resource.deviceClasses
+  )) {
+    for (const deviceClass of deviceClasses) {
+      const key = `${deviceClass}/${unitClass}`;
+      if (!SUGGESTION_RESOURCES.has(key)) {
+        SUGGESTION_RESOURCES.set(key, resource.key);
+      }
+    }
+  }
+}
+
+/** Whether the suggestions can offer meters for a resource */
+export const hasEnergySuggestions = (resource: EnergyResourceType) =>
+  [...SUGGESTION_RESOURCES.values()].includes(resource);
 
 const collectStatisticIds = (value: unknown, ids: Set<string>) => {
   if (Array.isArray(value)) {
@@ -107,17 +139,18 @@ export const computeEnergySuggestions = (
   const dismissed = new Set(input.dismissed);
   const sourceOf = (id: string) => input.states[id]?.attributes.source;
   const configuredSources = new Set([...configured].map(sourceOf));
-  // All gas meters of the dashboard share one unit class.
-  const gasUnitClass = getEnergyGasUnitClass(
-    input.preferences,
-    undefined,
-    Object.fromEntries(
-      input.statistics.map((meta) => [meta.statistic_id, meta])
-    )
+  const metadata = Object.fromEntries(
+    input.statistics.map((meta) => [meta.statistic_id, meta])
   );
-
-  const electricity = electricitySlots(
-    input.preferences.energy_sources.some((source) => source.type === "home")
+  // All meters of a resource share one unit class.
+  const unitClasses = Object.fromEntries(
+    ENERGY_RESOURCES.map((resource) => [
+      resource.key,
+      getResourceUnitClass(resource.key, input.preferences, metadata),
+    ])
+  ) as Record<EnergyResourceType, EnergyUsageUnitClass | undefined>;
+  const hasHome = input.preferences.sources.some(
+    (source) => source.type === "home"
   );
 
   const suggestions: EnergyMeterSuggestion[] = [];
@@ -133,20 +166,18 @@ export const computeEnergySuggestions = (
       continue;
     }
     const deviceClass = input.states[statisticId]?.attributes.device_class;
-    if (deviceClass === "energy" && meta.unit_class === "energy") {
+    const resource = SUGGESTION_RESOURCES.get(
+      `${deviceClass}/${meta.unit_class}`
+    );
+    if (
+      resource &&
+      (!unitClasses[resource] || unitClasses[resource] === meta.unit_class)
+    ) {
       suggestions.push({
         statisticId,
-        tab: "electricity",
-        slots: electricity,
+        tab: resource,
+        slots: resourceSlots(resource, hasHome),
       });
-    } else if (
-      deviceClass === "gas" &&
-      meta.unit_class === "volume" &&
-      gasUnitClass !== "energy"
-    ) {
-      suggestions.push({ statisticId, tab: "gas", slots: GAS_SLOTS });
-    } else if (deviceClass === "water" && meta.unit_class === "volume") {
-      suggestions.push({ statisticId, tab: "water", slots: WATER_SLOTS });
     }
   }
   return suggestions;

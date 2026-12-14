@@ -30,11 +30,8 @@ const solarPrefs = (sources: number, forecast: boolean): EnergyPreferences => {
     } as SolarSourceTypeEnergyPreference);
   }
   return {
-    energy_sources: energySources,
-    device_consumption: [],
-    device_consumption_water: [],
-    device_consumption_gas: [],
-    device_consumption_heat: [],
+    sources: energySources,
+    devices: [],
     fixed_costs: [],
   };
 };

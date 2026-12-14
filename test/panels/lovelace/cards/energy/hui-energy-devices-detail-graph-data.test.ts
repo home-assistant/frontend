@@ -34,22 +34,31 @@ const { localize, locale, states, formatEntityName } = createMockHass();
 const now = new Date("2024-02-01T00:00:00Z");
 const untrackedOrder = now.getTime();
 
-// device_consumption referencing real energy-source stat ids so they appear in
+// Devices referencing real energy-source stat ids so they appear in
 // generateEnergyData's stats. `included_in_stat` exercises the childMap path.
 const buildPrefs = (withChildren: boolean): EnergyPreferences => {
   const prefs = generateEnergyPreferences();
   const devices: DeviceConsumptionEnergyPreference[] = [
-    { stat_consumption: "sensor.grid_consumption", name: "Grid device" },
-    { stat_consumption: "sensor.solar_production", name: "Solar device" },
-    { stat_consumption: "sensor.battery_discharge" },
+    {
+      resource: "electricity",
+      stat_consumption: "sensor.grid_consumption",
+      name: "Grid device",
+    },
+    {
+      resource: "electricity",
+      stat_consumption: "sensor.solar_production",
+      name: "Solar device",
+    },
+    { resource: "electricity", stat_consumption: "sensor.battery_discharge" },
   ];
   if (withChildren) {
     devices.push({
+      resource: "electricity",
       stat_consumption: "sensor.battery_charge",
       included_in_stat: "sensor.grid_consumption",
     });
   }
-  return { ...prefs, device_consumption: devices };
+  return { ...prefs, devices };
 };
 
 const config: EnergyDevicesDetailGraphCardConfig = {
@@ -236,11 +245,15 @@ describe("generateEnergyDevicesDetailGraphData", () => {
       const gridPrefs = generateEnergyPreferences({ grid: true });
       const prefs: EnergyPreferences = {
         ...gridPrefs,
-        energy_sources: gridPrefs.energy_sources.map((s) =>
+        sources: gridPrefs.sources.map((s) =>
           s.type === "grid" ? { ...s, stat_energy_to: null } : s
         ),
-        device_consumption: [
-          { stat_consumption: "sensor.device_without_stats", name: "Phantom" },
+        devices: [
+          {
+            resource: "electricity",
+            stat_consumption: "sensor.device_without_stats",
+            name: "Phantom",
+          },
         ],
       };
       const energyData = generateEnergyData(9, {
@@ -332,12 +345,16 @@ describe("generateEnergyDevicesDetailGraphData", () => {
       end: new Date(start.getTime() + 30 * dayMs),
       prefs: {
         ...gridPrefs,
-        energy_sources: gridPrefs.energy_sources.map((s) =>
+        sources: gridPrefs.sources.map((s) =>
           s.type === "grid" ? { ...s, stat_energy_to: null } : s
         ),
-        device_consumption: [
-          { stat_consumption: "sensor.server_rack" },
+        devices: [
           {
+            resource: "electricity" as const,
+            stat_consumption: "sensor.server_rack",
+          },
+          {
+            resource: "electricity" as const,
             stat_consumption: "sensor.server",
             included_in_stat: "sensor.server_rack",
           },
@@ -387,9 +404,13 @@ describe("generateEnergyDevicesDetailGraphData", () => {
     });
     const prefs = {
       ...generateEnergyPreferences({ grid: true, gas: true }),
-      device_consumption: buildPrefs(false).device_consumption,
-      device_consumption_gas: [
-        { stat_consumption: "sensor.stove", name: "Stove" },
+      devices: [
+        ...buildPrefs(false).devices,
+        {
+          resource: "gas" as const,
+          stat_consumption: "sensor.stove",
+          name: "Stove",
+        },
       ],
     };
     const energyData = {
@@ -408,7 +429,7 @@ describe("generateEnergyDevicesDetailGraphData", () => {
       resource: "gas",
       energyData,
     });
-    assert.equal(result.unit, energyData.gasUnit);
+    assert.equal(result.unit, energyData.units.gas);
     // Untracked is the gas sources minus the stove: (10 - 4) + (12 - 5)
     assert.deepEqual(
       result.legendData?.map((l) => [l.name, l.value]),
@@ -435,15 +456,21 @@ describe("generateEnergyDevicesDetailGraphData", () => {
     const basePrefs = generateEnergyPreferences({ gas: true, water: true });
     const prefs = {
       ...basePrefs,
-      device_consumption: buildPrefs(false).device_consumption,
-      device_consumption_gas: [
-        { stat_consumption: "sensor.stove", name: "Stove" },
-      ],
-      device_consumption_water: [
-        { stat_consumption: "sensor.shower", name: "Shower" },
+      devices: [
+        ...buildPrefs(false).devices,
+        {
+          resource: "gas" as const,
+          stat_consumption: "sensor.stove",
+          name: "Stove",
+        },
+        {
+          resource: "water" as const,
+          stat_consumption: "sensor.shower",
+          name: "Shower",
+        },
       ],
     };
-    const waterSource = prefs.energy_sources.find((s) => s.type === "water");
+    const waterSource = prefs.sources.find((s) => s.type === "water");
     assert.exists(waterSource);
     const waterStatId = (waterSource as { stat_energy_from: string })
       .stat_energy_from;
@@ -451,8 +478,7 @@ describe("generateEnergyDevicesDetailGraphData", () => {
       ...generateEnergyData(1, { days: 1, prefs }),
       start,
       end: new Date(day2 + dayMs),
-      waterUnit: "L",
-      gasUnit: "m³",
+      units: { electricity: "kWh", gas: "m³", water: "L", heat: "kWh" },
       stats: {
         "sensor.gas_consumption": [bucket(day1, 100), bucket(day2, 100)],
         "sensor.stove": [bucket(day1, 40), bucket(day2, 50)],
@@ -491,19 +517,25 @@ describe("generateEnergyDevicesDetailGraphData", () => {
     });
     const prefs = {
       ...generateEnergyPreferences({ gas: true, heat: true }),
-      device_consumption: buildPrefs(false).device_consumption,
-      device_consumption_gas: [
-        { stat_consumption: "sensor.stove", name: "Stove" },
-      ],
-      device_consumption_heat: [
-        { stat_consumption: "sensor.radiator", name: "Radiator" },
+      devices: [
+        ...buildPrefs(false).devices,
+        {
+          resource: "gas" as const,
+          stat_consumption: "sensor.stove",
+          name: "Stove",
+        },
+        {
+          resource: "heat" as const,
+          stat_consumption: "sensor.radiator",
+          name: "Radiator",
+        },
       ],
     };
     const energyData = {
       ...generateEnergyData(1, { days: 1, prefs }),
       start,
       end: new Date(day2 + dayMs),
-      gasUnit: "m³",
+      units: { electricity: "kWh", gas: "m³", water: "L", heat: "kWh" },
       stats: {
         "sensor.gas_consumption": [bucket(day1, 100), bucket(day2, 100)],
         "sensor.stove": [bucket(day1, 40), bucket(day2, 50)],

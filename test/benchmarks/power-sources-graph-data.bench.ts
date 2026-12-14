@@ -38,7 +38,7 @@ const buildEnergyData = (
     water: false,
   });
   const ids: string[] = [];
-  for (const source of prefs.energy_sources) {
+  for (const source of prefs.sources) {
     if (source.type === "grid") {
       source.stat_rate = RATE_IDS.grid;
       ids.push(RATE_IDS.grid);
@@ -80,9 +80,9 @@ const buildManySeriesEnergyData = (
     gas: false,
     water: false,
   });
-  const sources: EnergyData["prefs"]["energy_sources"] = [];
+  const sources: EnergyData["prefs"]["sources"] = [];
   const ids: string[] = [];
-  for (const source of prefs.energy_sources) {
+  for (const source of prefs.sources) {
     const type =
       source.type === "grid"
         ? "grid"
@@ -95,7 +95,7 @@ const buildManySeriesEnergyData = (
       sources.push({ ...source, stat_rate: id });
     }
   }
-  prefs.energy_sources = sources;
+  prefs.sources = sources;
   const base = generateEnergyData(seed, { days, period, prefs });
   const meanStats = generateStatistics(seed + 100, {
     ids,

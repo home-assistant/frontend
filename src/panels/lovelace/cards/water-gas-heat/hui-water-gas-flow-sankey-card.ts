@@ -13,14 +13,13 @@ import {
   registriesContext,
   statesContext,
 } from "../../../../data/context";
-import type { EnergyData, WaterGasResource } from "../../../../data/energy";
+import type { EnergyData, MeteredResourceType } from "../../../../data/energy";
 import {
   computeEnergyDeviceLabels,
   formatFlowRateShort,
   getFlowRateFromState,
   getFlowRateInUnit,
   getFlowRateUnit,
-  getWaterGasHeatDevices,
   validateEnergyCollectionKey,
 } from "../../../../data/energy";
 import { EnergyCollectionController } from "../../../../data/energy-collection-controller";
@@ -49,6 +48,10 @@ import {
   resolveSankeyParents,
 } from "../energy/common/sankey";
 import type { LocalizeKeys } from "../../../../common/translations/localize";
+import {
+  ENERGY_RESOURCE_MAP,
+  getResourceDevices,
+} from "../../../../data/energy-resources";
 
 const DEFAULT_CONFIG = {
   group_by_floor: true,
@@ -59,7 +62,7 @@ abstract class HuiWaterGasFlowSankeyCard
   extends MobileAwareMixin(LitElement)
   implements LovelaceCard
 {
-  protected abstract readonly resource: WaterGasResource;
+  protected abstract readonly resource: MeteredResourceType;
 
   public static async getConfigElement() {
     await import("../../editor/config-elements/hui-energy-sankey-card-editor");
@@ -80,10 +83,10 @@ abstract class HuiWaterGasFlowSankeyCard
       const prefs = this._data?.prefs;
       if (states && prefs) {
         [
-          ...prefs.energy_sources.map((source) =>
+          ...prefs.sources.map((source) =>
             source.type === this.resource ? source.stat_rate : undefined
           ),
-          ...getWaterGasHeatDevices(prefs, this.resource).map(
+          ...getResourceDevices(prefs, this.resource).map(
             (device) => device.stat_rate
           ),
         ].forEach((entityId) => {
@@ -154,7 +157,7 @@ abstract class HuiWaterGasFlowSankeyCard
   }
 
   private _getRateUnit(): string | undefined {
-    return this.resource === "water" || !this._data
+    return ENERGY_RESOURCE_MAP[this.resource].fixedRateUnit || !this._data
       ? undefined
       : getFlowRateUnit(this.resource, this._data.prefs, this._states);
   }
@@ -176,10 +179,10 @@ abstract class HuiWaterGasFlowSankeyCard
     const rateUnit = this._getRateUnit();
     const computedStyle = getComputedStyle(this);
 
-    const prefDevices = getWaterGasHeatDevices(prefs, resource);
+    const prefDevices = getResourceDevices(prefs, resource);
 
     // Collect sources with a live stat_rate
-    const sources = prefs.energy_sources.filter(
+    const sources = prefs.sources.filter(
       (source) =>
         source.type === resource &&
         source.stat_rate &&

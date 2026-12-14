@@ -39,7 +39,7 @@ import "./ha-energy-validation-result";
 import { energyCardStyles } from "./styles";
 
 const isHomeSource = (
-  source: EnergyPreferences["energy_sources"][number]
+  source: EnergyPreferences["sources"][number]
 ): source is HomeSourceTypeEnergyPreference => source.type === "home";
 
 @customElement("ha-energy-home-settings")
@@ -91,14 +91,14 @@ export class EnergyHomeSettings extends LitElement {
     const homeSources: HomeSourceTypeEnergyPreference[] = [];
     const homeValidation: EnergyValidationIssue[][] = [];
 
-    this.preferences.energy_sources.forEach((source, idx) => {
+    this.preferences.sources.forEach((source, idx) => {
       if (!isHomeSource(source)) {
         return;
       }
       homeSources.push(source);
 
       if (this.validationResult) {
-        homeValidation.push(this.validationResult.energy_sources[idx]);
+        homeValidation.push(this.validationResult.sources[idx]);
       }
     });
 
@@ -222,7 +222,7 @@ export class EnergyHomeSettings extends LitElement {
   }
 
   private _sourceIndex(source: HomeSourceTypeEnergyPreference) {
-    const sources = this.preferences.energy_sources;
+    const sources = this.preferences.sources;
     const index = sources.indexOf(source);
     if (index !== -1) {
       return index;
@@ -239,7 +239,7 @@ export class EnergyHomeSettings extends LitElement {
       if (key === "new") {
         return this._pageConfig(this._editorConfig());
       }
-      const source = this.preferences.energy_sources.find(
+      const source = this.preferences.sources.find(
         (src): src is HomeSourceTypeEnergyPreference =>
           isHomeSource(src) && src.stat_energy_to === key
       );
@@ -275,7 +275,7 @@ export class EnergyHomeSettings extends LitElement {
     source: HomeSourceTypeEnergyPreference,
     original?: HomeSourceTypeEnergyPreference
   ) {
-    const sources = [...this.preferences.energy_sources];
+    const sources = [...this.preferences.sources];
     const index = original ? this._sourceIndex(original) : -1;
     if (index === -1) {
       sources.push(source);
@@ -284,7 +284,7 @@ export class EnergyHomeSettings extends LitElement {
     }
     await this._savePreferences({
       ...this.preferences,
-      energy_sources: sources,
+      sources: sources,
     });
   }
 
@@ -311,9 +311,7 @@ export class EnergyHomeSettings extends LitElement {
     try {
       await this._savePreferences({
         ...this.preferences,
-        energy_sources: this.preferences.energy_sources.filter(
-          (_src, idx) => idx !== index
-        ),
+        sources: this.preferences.sources.filter((_src, idx) => idx !== index),
       });
     } catch (err: any) {
       showAlertDialog(this, {

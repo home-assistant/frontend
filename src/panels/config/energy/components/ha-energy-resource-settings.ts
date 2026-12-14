@@ -1,17 +1,18 @@
-import { mdiDelete, mdiRadiator, mdiPlus } from "@mdi/js";
+import { mdiDelete, mdiPlus } from "@mdi/js";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { html, LitElement, nothing } from "lit";
-import { ifDefined } from "lit/directives/if-defined";
 import memoizeOne from "memoize-one";
 import { customElement, property, state } from "lit/decorators";
 import type { ContextType } from "@lit/context";
-import type { HASSDomCurrentTargetEvent } from "../../../../common/dom/fire_event";
 import { consume } from "../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { stopPropagation } from "../../../../common/dom/stop_propagation";
-import type { LocalizeFunc } from "../../../../common/translations/localize";
+import type {
+  LocalizeFunc,
+  LocalizeKeys,
+} from "../../../../common/translations/localize";
 import "../../../../components/automation/ha-automation-row";
 import "../../../../components/ha-button";
 import "../../../../components/ha-card";
@@ -21,9 +22,17 @@ import type {
   EnergyPreferences,
   EnergyPreferencesValidation,
   EnergyValidationIssue,
-  HeatSourceTypeEnergyPreference,
+  MeteredResourceType,
+  MeterSourceTypeEnergyPreference,
 } from "../../../../data/energy";
-import { saveEnergyPreferences } from "../../../../data/energy";
+import {
+  getResourceUnitClass,
+  saveEnergyPreferences,
+} from "../../../../data/energy";
+import {
+  ENERGY_RESOURCE_MAP,
+  getResourceSources,
+} from "../../../../data/energy-resources";
 import type { StatisticsMetaData } from "../../../../data/recorder";
 import { getStatisticLabel } from "../../../../data/recorder";
 import {
@@ -51,12 +60,10 @@ import type { EnergyEditorPageConfig } from "../ha-energy-editor-page";
 import "./ha-energy-validation-result";
 import { energyCardStyles } from "./styles";
 
-const isHeatSource = (
-  source: EnergyPreferences["energy_sources"][number]
-): source is HeatSourceTypeEnergyPreference => source.type === "heat";
+@customElement("ha-energy-resource-settings")
+export class EnergyResourceSettings extends LitElement {
+  @property({ attribute: false }) public resource!: MeteredResourceType;
 
-@customElement("ha-energy-heat-settings")
-export class EnergyHeatSettings extends LitElement {
   @property({ attribute: false })
   public preferences!: EnergyPreferences;
 
@@ -111,42 +118,46 @@ export class EnergyHeatSettings extends LitElement {
       return html`<ha-energy-editor-page
         .narrow=${this.narrow}
         .backPath=${this.listPath}
-        .config=${this._editorPage(this.editKey)}
+        .config=${this._editorPage(this.editKey, this.resource)}
       ></ha-energy-editor-page>`;
     }
 
-    const heatSources: HeatSourceTypeEnergyPreference[] = [];
-    const heatValidation: EnergyValidationIssue[][] = [];
+    const definition = ENERGY_RESOURCE_MAP[this.resource];
+    const sources: MeterSourceTypeEnergyPreference[] = [];
+    const validation: EnergyValidationIssue[][] = [];
 
-    this.preferences.energy_sources.forEach((source, idx) => {
-      if (!isHeatSource(source)) {
+    this.preferences.sources.forEach((source, idx) => {
+      if (source.type !== this.resource) {
         return;
       }
-      heatSources.push(source);
+      sources.push(source as MeterSourceTypeEnergyPreference);
 
       if (this.validationResult) {
-        heatValidation.push(this.validationResult.energy_sources[idx]);
+        validation.push(this.validationResult.sources[idx]);
       }
     });
 
     return html`
       <ha-card>
         <h1 class="card-header">
-          <ha-svg-icon .path=${mdiRadiator}></ha-svg-icon>
-          ${this._localize("ui.panel.config.energy.heat.title")}
+          <ha-svg-icon .path=${definition.icon}></ha-svg-icon>
+          ${this._t("title")}
         </h1>
 
         <div class="card-content">
           <p>
-            ${this._localize("ui.panel.config.energy.heat.sub")}
+            ${this._t("sub")}
             <a
               target="_blank"
               rel="noopener noreferrer"
-              href=${documentationUrlForVersion(this._haVersion ?? "", "/docs/energy/heat/")}
-              >${this._localize("ui.panel.config.energy.heat.learn_more")}</a
+              href=${documentationUrlForVersion(
+                this._haVersion ?? "",
+                definition.docsPath
+              )}
+              >${this._t("learn_more")}</a
             >
           </p>
-          ${heatValidation.map(
+          ${validation.map(
             (result) => html`
               <ha-energy-validation-result
                 .issues=${result}
@@ -154,17 +165,17 @@ export class EnergyHeatSettings extends LitElement {
             `
           )}
           ${
-            heatSources.length > 0
+            sources.length > 0
               ? html`
                   <div class="items">
-                    ${heatSources.map((source) => {
+                    ${sources.map((source) => {
                       const entityState = this._states[source.stat_energy_from];
                       return html`
                         <ha-card outlined>
                           <ha-automation-row
+                            .source=${source}
                             .href=${this._editorHref(source)}
                             @click=${this.listPath ? nothing : this._editSource}
-                            data-source=${source.stat_energy_from}
                           >
                             ${
                               entityState?.attributes.icon
@@ -174,7 +185,7 @@ export class EnergyHeatSettings extends LitElement {
                                   ></ha-icon>`
                                 : html`<ha-svg-icon
                                     slot="leading-icon"
-                                    .path=${mdiRadiator}
+                                    .path=${definition.icon}
                                   ></ha-svg-icon>`
                             }
                             <div slot="header" class="row-header">
@@ -184,12 +195,12 @@ export class EnergyHeatSettings extends LitElement {
                             </div>
                             <ha-icon-button
                               slot="icons"
-                              .label=${this._localize(
-                                "ui.panel.config.energy.heat.delete_heat_source"
+                              .label=${this._t(
+                                `delete_${this.resource}_source`
                               )}
                               .path=${mdiDelete}
+                              .source=${source}
                               @click=${this._deleteSourceClicked}
-                              data-source=${source.stat_energy_from}
                               @keydown=${stopPropagation}
                             ></ha-icon-button>
                           </ha-automation-row>
@@ -201,20 +212,26 @@ export class EnergyHeatSettings extends LitElement {
               : nothing
           }
           <ha-button
-            href=${ifDefined(this._editorHref())}
+            .href=${this._editorHref()}
             @click=${this.listPath ? nothing : this._addSource}
             appearance="filled"
             size="s"
           >
             <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
-            ${this._localize("ui.panel.config.energy.heat.add_heat_source")}
+            ${this._t(`add_${this.resource}_source`)}
           </ha-button>
         </div>
       </ha-card>
     `;
   }
 
-  private _sourceName(source: HeatSourceTypeEnergyPreference) {
+  private _t(key: string): string {
+    return this._localize(
+      `ui.panel.config.energy.${this.resource}.${key}` as LocalizeKeys
+    );
+  }
+
+  private _sourceName(source: MeterSourceTypeEnergyPreference) {
     return (
       source.name ||
       getStatisticLabel(
@@ -230,35 +247,46 @@ export class EnergyHeatSettings extends LitElement {
     this._openEditor();
   }
 
-  private _openEditor(source?: HeatSourceTypeEnergyPreference) {
+  private _editSource(ev) {
+    this._openEditor(ev.currentTarget.source);
+  }
+
+  private _openEditor(source?: MeterSourceTypeEnergyPreference) {
     showEnergySettingsDialog(this, {
       editor: this._editorConfig(this.preferences, source),
     });
   }
 
-  private _editorHref(source?: HeatSourceTypeEnergyPreference) {
+  private _editorHref(source?: MeterSourceTypeEnergyPreference) {
     return this.listPath
-      ? `${this.listPath}/heat/${source ? encodeURIComponent(source.stat_energy_from) : "new"}`
+      ? `${this.listPath}/${this.resource}/${source ? encodeURIComponent(source.stat_energy_from) : "new"}`
       : undefined;
   }
 
   private _editorConfig(
     preferences: EnergyPreferences,
-    source?: HeatSourceTypeEnergyPreference
+    source?: MeterSourceTypeEnergyPreference
   ): EnergyEditorConfig {
     return {
-      kind: "heat",
+      kind: "resource",
       params: {
+        resource: this.resource,
         source: source ? { ...source } : undefined,
         statsMetadata: this.statsMetadata,
-        heat_sources: preferences.energy_sources.filter(isHeatSource),
+        allowedUnitClass: getResourceUnitClass(
+          this.resource,
+          preferences,
+          this.statsMetadata,
+          { statId: source?.stat_energy_from, from: "source" }
+        ),
+        sources: getResourceSources(preferences, this.resource),
         saveCallback: (newSource) => this._saveSource(newSource, source),
       },
     };
   }
 
-  private _sourceIndex(source: HeatSourceTypeEnergyPreference) {
-    const sources = this.preferences.energy_sources;
+  private _sourceIndex(source: MeterSourceTypeEnergyPreference) {
+    const sources = this.preferences.sources;
     const index = sources.indexOf(source);
     if (index !== -1) {
       return index;
@@ -266,19 +294,22 @@ export class EnergyHeatSettings extends LitElement {
     // Saving replaces the preferences, after which only the statistic matches
     return sources.findIndex(
       (src) =>
-        isHeatSource(src) && src.stat_energy_from === source.stat_energy_from
+        src.type === this.resource &&
+        src.stat_energy_from === source.stat_energy_from
     );
   }
 
   // Kept per item: a save replaces the preferences right before the page leaves
   private _editorPage = memoizeOne(
-    (key: string): EnergyEditorPageConfig | undefined => {
+    (
+      key: string,
+      resource: MeteredResourceType
+    ): EnergyEditorPageConfig | undefined => {
       if (key === "new") {
         return this._pageConfig(this._editorConfig(this.preferences));
       }
-      const source = this.preferences.energy_sources.find(
-        (src): src is HeatSourceTypeEnergyPreference =>
-          isHeatSource(src) && src.stat_energy_from === key
+      const source = getResourceSources(this.preferences, resource).find(
+        (src) => src.stat_energy_from === key
       );
       return (
         source &&
@@ -289,62 +320,49 @@ export class EnergyHeatSettings extends LitElement {
 
   private _pageConfig(
     editor: EnergyEditorConfig,
-    source?: HeatSourceTypeEnergyPreference
+    source?: MeterSourceTypeEnergyPreference
   ): EnergyEditorPageConfig {
     if (!source) {
       return {
         editor,
-        title: this._localize("ui.panel.config.energy.heat.add_heat_source"),
+        title: this._t(`add_${this.resource}_source`),
       };
     }
     return {
       editor,
       title: this._sourceName(source),
       delete: {
-        label: this._localize("ui.panel.config.energy.heat.delete_heat_source"),
+        label: this._t(`delete_${this.resource}_source`),
         action: () => this._deleteSource(source),
       },
     };
   }
 
   private async _saveSource(
-    source: HeatSourceTypeEnergyPreference,
-    original?: HeatSourceTypeEnergyPreference
+    source: MeterSourceTypeEnergyPreference,
+    original?: MeterSourceTypeEnergyPreference
   ) {
-    const sources = [...this.preferences.energy_sources];
+    const sources = [...this.preferences.sources];
     const index = original ? this._sourceIndex(original) : -1;
     if (index === -1) {
+      delete source.unit_of_measurement;
       sources.push(source);
     } else {
       sources[index] = source;
     }
     await this._savePreferences({
       ...this.preferences,
-      energy_sources: sources,
+      sources: sources,
     });
   }
 
-  private _sourceFromEvent(ev: HASSDomCurrentTargetEvent<HTMLElement>) {
-    return this.preferences.energy_sources.find(
-      (source): source is HeatSourceTypeEnergyPreference =>
-        isHeatSource(source) &&
-        source.stat_energy_from === ev.currentTarget.dataset.source
-    );
-  }
-
-  private _editSource(ev: HASSDomCurrentTargetEvent<HTMLElement>) {
-    const source = this._sourceFromEvent(ev);
-    if (source) this._openEditor(source);
-  }
-
-  private _deleteSourceClicked(ev: HASSDomCurrentTargetEvent<HTMLElement>) {
+  private _deleteSourceClicked(ev) {
     ev.stopPropagation();
-    const source = this._sourceFromEvent(ev);
-    if (source) this._deleteSource(source);
+    this._deleteSource(ev.currentTarget.source);
   }
 
   private async _deleteSource(
-    source: HeatSourceTypeEnergyPreference
+    source: MeterSourceTypeEnergyPreference
   ): Promise<boolean> {
     if (
       !(await showConfirmationDialog(this, {
@@ -361,14 +379,12 @@ export class EnergyHeatSettings extends LitElement {
     try {
       await this._savePreferences({
         ...this.preferences,
-        energy_sources: this.preferences.energy_sources.filter(
-          (_src, idx) => idx !== index
-        ),
+        sources: this.preferences.sources.filter((_src, idx) => idx !== index),
       });
-    } catch (err: unknown) {
+    } catch (err: any) {
       showAlertDialog(this, {
         title: this._localize("ui.panel.config.energy.save_config_failed", {
-          error: err instanceof Error ? err.message : String(err),
+          error: err.message,
         }),
       });
       return false;
@@ -394,6 +410,6 @@ export class EnergyHeatSettings extends LitElement {
 
 declare global {
   interface HTMLElementTagNameMap {
-    "ha-energy-heat-settings": EnergyHeatSettings;
+    "ha-energy-resource-settings": EnergyResourceSettings;
   }
 }

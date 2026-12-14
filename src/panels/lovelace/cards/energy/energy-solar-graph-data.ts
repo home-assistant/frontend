@@ -67,7 +67,7 @@ export function generateEnergySolarGraphData(
   const compareEnd = energyData.endCompare;
 
   const configuredSources: SolarSourceTypeEnergyPreference[] =
-    energyData.prefs.energy_sources.filter(
+    energyData.prefs.sources.filter(
       (source) => source.type === "solar"
     ) as SolarSourceTypeEnergyPreference[];
 

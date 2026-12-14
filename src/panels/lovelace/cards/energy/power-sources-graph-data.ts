@@ -89,7 +89,7 @@ const getSplitTypes = (
     return split;
   }
   const seen = new Set<PowerSourceType>();
-  for (const source of energyData.prefs.energy_sources) {
+  for (const source of energyData.prefs.sources) {
     if (
       (source.type === "solar" ||
         source.type === "grid" ||
@@ -114,7 +114,7 @@ export function getPowerLegendValues(
   const splitTypes = getSplitTypes(energyData, combineSources);
   const watts: Record<string, number> = {};
   let homeWatts: number | undefined;
-  for (const source of energyData.prefs.energy_sources) {
+  for (const source of energyData.prefs.sources) {
     if (source.type === "home") {
       if (source.stat_rate) {
         const w = getPowerFromState(states[source.stat_rate]);
@@ -220,7 +220,7 @@ export function generatePowerSourcesGraphData(
     battery: 0,
   };
 
-  for (const source of energyData.prefs.energy_sources) {
+  for (const source of energyData.prefs.sources) {
     if (source.type === "home") {
       homeStatId = source.stat_rate;
       continue;

@@ -121,7 +121,7 @@ export class HuiPowerSourcesGraphCard
 
   private _statRateIds = memoizeOne(
     (energyData?: EnergyData) =>
-      energyData?.prefs.energy_sources.flatMap((s) =>
+      energyData?.prefs.sources.flatMap((s) =>
         (s.type === "solar" ||
           s.type === "home" ||
           s.type === "grid" ||

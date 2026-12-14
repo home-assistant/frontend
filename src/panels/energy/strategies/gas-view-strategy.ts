@@ -16,6 +16,7 @@ import {
 import type { LovelaceSectionConfig } from "../../../data/lovelace/config/section";
 import type { LovelaceStrategyDependency } from "../../lovelace/strategies/types";
 import { shouldShowFloorsAndAreas } from "./show-floors-and-areas";
+import { getResourceDevices } from "../../../data/energy-resources";
 
 @customElement("gas-view-strategy")
 export class GasViewStrategy extends ReactiveElement {
@@ -130,7 +131,7 @@ export class GasViewStrategy extends ReactiveElement {
 
     if (isEnergyCardVisible("gas", "gas-sankey", prefs, hidden)) {
       const showFloorsAndAreas = shouldShowFloorsAndAreas(
-        prefs.device_consumption_gas,
+        getResourceDevices(prefs, "gas"),
         hass,
         (d) => d.stat_consumption
       );

@@ -30,7 +30,7 @@ import type {
   GridSourceTypeEnergyPreference,
 } from "../../../../data/energy";
 import {
-  calculateSourceTypeCost,
+  calculateResourceCost,
   computeConsumptionData,
   energySourcesByType,
   getBatteryEnergyStatIds,
@@ -356,9 +356,8 @@ export class HuiEnergyUsageGraphCard
       (["grid", "battery"] as const).filter(
         (type) =>
           combine &&
-          energyData.prefs.energy_sources.filter(
-            (source) => source.type === type
-          ).length > 1
+          energyData.prefs.sources.filter((source) => source.type === type)
+            .length > 1
       )
     );
     const datasets: BarSeriesOption[] = [];
@@ -395,7 +394,7 @@ export class HuiEnergyUsageGraphCard
       combined: { to_battery: [], from_battery: [] },
     };
 
-    for (const source of energyData.prefs.energy_sources) {
+    for (const source of energyData.prefs.sources) {
       if (source.type === "solar") {
         if (statIds.solar) {
           statIds.solar.push(source.stat_energy_from);
@@ -630,8 +629,8 @@ export class HuiEnergyUsageGraphCard
     this._chartData = datasets;
     this._legendData = this._getLegendData(datasets);
     this._total = this._processTotal(consumption);
-    this._totalCost = calculateSourceTypeCost(
-      "grid",
+    this._totalCost = calculateResourceCost(
+      "electricity",
       energyData.prefs,
       energyData.info,
       energyData.stats

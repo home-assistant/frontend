@@ -1,4 +1,4 @@
-import { mdiFire, mdiFlash, mdiLightbulbOnOutline, mdiWater } from "@mdi/js";
+import { mdiLightbulbOnOutline } from "@mdi/js";
 import type { ContextType } from "@lit/context";
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
@@ -28,7 +28,9 @@ import {
   formattersContext,
   internationalizationContext,
 } from "../../../../data/context";
+import type { LocalizeKeys } from "../../../../common/translations/localize";
 import type { EnergyPreferences } from "../../../../data/energy";
+import { ENERGY_RESOURCE_MAP } from "../../../../data/energy-resources";
 import type {
   EnergyMeterSuggestion,
   EnergySuggestionSlot,
@@ -36,7 +38,7 @@ import type {
 } from "../../../../data/energy_suggestions";
 import {
   computeEnergySuggestions,
-  ENERGY_SUGGESTION_EDITORS,
+  getSuggestionEditor,
   restoreDismissedSuggestion,
   updateDismissedSuggestions,
 } from "../../../../data/energy_suggestions";
@@ -51,12 +53,6 @@ import { showAlertDialog } from "../../../../dialogs/generic/show-dialog-box";
 import { haStyle } from "../../../../resources/styles";
 import type { HomeAssistant } from "../../../../types";
 import { energyCardStyles } from "./styles";
-
-const TAB_ICONS: Record<EnergySuggestionTab, string> = {
-  electricity: mdiFlash,
-  gas: mdiFire,
-  water: mdiWater,
-};
 
 const DISMISS_ALL_THRESHOLD = 3;
 
@@ -379,7 +375,9 @@ export class EnergySuggestions extends LitElement {
 
     return html`
       <div class="suggestion" role="group" aria-label=${label}>
-        <ha-svg-icon .path=${TAB_ICONS[suggestion.tab]}></ha-svg-icon>
+        <ha-svg-icon
+          .path=${ENERGY_RESOURCE_MAP[suggestion.tab].icon}
+        ></ha-svg-icon>
         <div class="content">
           <button
             class="link label"
@@ -407,7 +405,7 @@ export class EnergySuggestions extends LitElement {
                   .options=${suggestion.slots.map((value) => ({
                     value,
                     label: this._i18n.localize(
-                      `ui.panel.config.energy.suggestions.slots.${value}`
+                      `ui.panel.config.energy.suggestions.slots.${value}` as LocalizeKeys
                     ),
                   }))}
                   .suggestion=${suggestion}
@@ -460,7 +458,7 @@ export class EnergySuggestions extends LitElement {
     suggestion: EnergyMeterSuggestion,
     slot: EnergySuggestionSlot
   ) {
-    const { kind, stat } = ENERGY_SUGGESTION_EDITORS[slot];
+    const { kind, stat } = getSuggestionEditor(slot);
     return `${this.listPath}/${kind}/new?${createEnergyEditorQueryString({
       [stat]: suggestion.statisticId,
     })}`;

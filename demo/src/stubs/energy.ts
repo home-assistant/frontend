@@ -9,7 +9,7 @@ import type { MockHomeAssistant } from "../../../src/fake_data/provide_hass";
 
 export const mockEnergy = (hass: MockHomeAssistant) => {
   const prefs: EnergyPreferences = {
-    energy_sources: [
+    sources: [
       {
         type: "grid",
         stat_energy_from: "sensor.energy_consumption_tarif_1",
@@ -78,49 +78,54 @@ export const mockEnergy = (hass: MockHomeAssistant) => {
         number_energy_price: null,
       },
     ],
-    device_consumption: [
+    devices: [
       {
+        resource: "electricity",
         stat_consumption: "sensor.energy_car",
         stat_rate: "sensor.power_car",
       },
       {
+        resource: "electricity",
         stat_consumption: "sensor.energy_ac",
         stat_rate: "sensor.power_ac",
       },
       {
+        resource: "electricity",
         stat_consumption: "sensor.energy_washing_machine",
         stat_rate: "sensor.power_washing_machine",
       },
       {
+        resource: "electricity",
         stat_consumption: "sensor.energy_dryer",
         stat_rate: "sensor.power_dryer",
       },
       {
+        resource: "electricity",
         stat_consumption: "sensor.energy_heat_pump",
         stat_rate: "sensor.power_heat_pump",
       },
       {
+        resource: "electricity",
         stat_consumption: "sensor.energy_boiler",
         stat_rate: "sensor.power_boiler",
       },
-    ],
-    device_consumption_water: [
       {
+        resource: "water",
         stat_consumption: "sensor.water_kitchen",
       },
       {
+        resource: "water",
         stat_consumption: "sensor.water_garden",
       },
-    ],
-    device_consumption_gas: [
       {
+        resource: "gas",
         stat_consumption: "sensor.gas_kitchen",
       },
       {
+        resource: "gas",
         stat_consumption: "sensor.gas_heat_pump",
       },
     ],
-    device_consumption_heat: [],
     fixed_costs: [],
   };
   hass.mockWS("energy/get_prefs", (): EnergyPreferences => prefs);
@@ -130,11 +135,8 @@ export const mockEnergy = (hass: MockHomeAssistant) => {
     solar_forecast_domains: [],
   }));
   hass.mockWS("energy/validate", () => ({
-    energy_sources: prefs.energy_sources.map(() => []),
-    device_consumption: prefs.device_consumption.map(() => []),
-    device_consumption_water: prefs.device_consumption_water.map(() => []),
-    device_consumption_gas: prefs.device_consumption_gas.map(() => []),
-    device_consumption_heat: prefs.device_consumption_heat.map(() => []),
+    sources: prefs.sources.map(() => []),
+    devices: prefs.devices.map(() => []),
     fixed_costs: prefs.fixed_costs.map(() => []),
   }));
   hass.mockWS(

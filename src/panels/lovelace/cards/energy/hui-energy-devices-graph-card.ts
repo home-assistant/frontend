@@ -21,17 +21,13 @@ import {
   statesContext,
   uiContext,
 } from "../../../../data/context";
-import type {
-  DeviceConsumptionResource,
-  EnergyData,
-} from "../../../../data/energy";
+import type { EnergyResourceType, EnergyData } from "../../../../data/energy";
 import {
   computeConsumptionData,
   computeEnergyDeviceLabels,
   computeEnergyStatisticArea,
   energySourcesByType,
   getSummedData,
-  getWaterGasHeatDevices,
   validateEnergyCollectionKey,
 } from "../../../../data/energy";
 import { EnergyCollectionController } from "../../../../data/energy-collection-controller";
@@ -61,6 +57,7 @@ import "../../../../components/ha-icon-button";
 import { storage } from "../../../../common/decorators/storage";
 import { getEnergyColor } from "./common/color";
 import type { CustomLegendOption } from "../../../../components/chart/ha-chart-base";
+import { getResourceDevices } from "../../../../data/energy-resources";
 
 @customElement("hui-energy-devices-graph-card")
 export class HuiEnergyDevicesGraphCard
@@ -72,7 +69,7 @@ export class HuiEnergyDevicesGraphCard
     return document.createElement("hui-energy-devices-card-editor");
   }
 
-  protected readonly resource: DeviceConsumptionResource = "electricity";
+  protected readonly resource: EnergyResourceType = "electricity";
 
   @state() private _config?: EnergyCardDevicesGraphConfig;
 
@@ -151,14 +148,7 @@ export class HuiEnergyDevicesGraphCard
   }
 
   private _getUnit(): string {
-    if (this.resource === "electricity" || this.resource === "heat") {
-      return "kWh";
-    }
-    return (
-      (this.resource === "water"
-        ? this._data?.waterUnit
-        : this._data?.gasUnit) ?? ""
-    );
+    return this._data?.units[this.resource] ?? "";
   }
 
   private _getAllowedModes(): ("bar" | "pie")[] {
@@ -430,8 +420,8 @@ export class HuiEnergyDevicesGraphCard
 
     const devices =
       this.resource === "electricity"
-        ? energyData.prefs.device_consumption
-        : getWaterGasHeatDevices(energyData.prefs, this.resource);
+        ? getResourceDevices(energyData.prefs, "electricity")
+        : getResourceDevices(energyData.prefs, this.resource);
 
     this._compoundStats = devices
       .map((d) => d.included_in_stat)

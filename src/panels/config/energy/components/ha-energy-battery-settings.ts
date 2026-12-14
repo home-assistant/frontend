@@ -56,7 +56,7 @@ import "./ha-energy-validation-result";
 import { energyCardStyles } from "./styles";
 
 const isBatterySource = (
-  source: EnergyPreferences["energy_sources"][number]
+  source: EnergyPreferences["sources"][number]
 ): source is BatterySourceTypeEnergyPreference => source.type === "battery";
 
 @customElement("ha-energy-battery-settings")
@@ -122,14 +122,14 @@ export class EnergyBatterySettings extends LitElement {
     const batterySources: BatterySourceTypeEnergyPreference[] = [];
     const batteryValidation: EnergyValidationIssue[][] = [];
 
-    this.preferences.energy_sources.forEach((source, idx) => {
+    this.preferences.sources.forEach((source, idx) => {
       if (!isBatterySource(source)) {
         return;
       }
       batterySources.push(source);
 
       if (this.validationResult) {
-        batteryValidation.push(this.validationResult.energy_sources[idx]);
+        batteryValidation.push(this.validationResult.sources[idx]);
       }
     });
 
@@ -310,7 +310,7 @@ export class EnergyBatterySettings extends LitElement {
     preferences: EnergyPreferences,
     source?: BatterySourceTypeEnergyPreference
   ): EnergyEditorConfig {
-    const sources = preferences.energy_sources;
+    const sources = preferences.sources;
     return {
       kind: "battery",
       params: {
@@ -330,7 +330,7 @@ export class EnergyBatterySettings extends LitElement {
   }
 
   private _sourceIndex(source: BatterySourceTypeEnergyPreference) {
-    const sources = this.preferences.energy_sources;
+    const sources = this.preferences.sources;
     const index = sources.indexOf(source);
     if (index !== -1) {
       return index;
@@ -348,7 +348,7 @@ export class EnergyBatterySettings extends LitElement {
       if (key === "new") {
         return this._pageConfig(this._editorConfig(this.preferences));
       }
-      const source = this.preferences.energy_sources.find(
+      const source = this.preferences.sources.find(
         (src): src is BatterySourceTypeEnergyPreference =>
           isBatterySource(src) && getBatteryPrimaryStat(src) === key
       );
@@ -387,7 +387,7 @@ export class EnergyBatterySettings extends LitElement {
     source: BatterySourceTypeEnergyPreference,
     original?: BatterySourceTypeEnergyPreference
   ) {
-    const sources = [...this.preferences.energy_sources];
+    const sources = [...this.preferences.sources];
     const index = original ? this._sourceIndex(original) : -1;
     if (index === -1) {
       sources.push(source);
@@ -396,7 +396,7 @@ export class EnergyBatterySettings extends LitElement {
     }
     await this._savePreferences({
       ...this.preferences,
-      energy_sources: sources,
+      sources: sources,
     });
   }
 
@@ -423,9 +423,7 @@ export class EnergyBatterySettings extends LitElement {
     try {
       await this._savePreferences({
         ...this.preferences,
-        energy_sources: this.preferences.energy_sources.filter(
-          (_src, idx) => idx !== index
-        ),
+        sources: this.preferences.sources.filter((_src, idx) => idx !== index),
       });
     } catch (err: any) {
       showAlertDialog(this, {
