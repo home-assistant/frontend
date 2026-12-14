@@ -15119,8 +15119,12 @@
             "system": "Use system locale",
             "DMY": "Day-Month-Year",
             "MDY": "Month-Day-Year",
-            "YMD": "Year-Month-Day"
-          }
+            "YMD": "Year-Month-Day",
+            "custom": "Custom"
+          },
+          "custom_label": "Custom date format",
+          "custom_preview": "Preview: {date}",
+          "custom_invalid": "Use YYYY or YY, MM or M, and DD or D once each. Separate them with -, /, ., or a space."
         },
         "first_weekday": {
           "header": "First day of the week",
