@@ -3185,7 +3185,7 @@
             "area": "Area",
             "floor": "Floor",
             "category": "Category",
-            "assistants": "Shared with",
+            "assistants": "Assistants",
             "editable": "Editable",
             "modified_at": "Modified",
             "created_at": "Created",
@@ -8153,7 +8153,8 @@
               "domain": "Domain",
               "availability": "Availability",
               "visibility": "Visibility",
-              "enabled": "Enabled"
+              "enabled": "Enabled",
+              "shared_with": "Shared with"
             },
             "selected": "{number} selected",
             "enable_selected": {

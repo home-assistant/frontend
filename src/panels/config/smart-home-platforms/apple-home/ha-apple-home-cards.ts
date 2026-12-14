@@ -112,7 +112,8 @@ export class HaAppleHomeSharedCard extends LitElement {
       const counts: Record<string, number> = {};
       let total = 0;
       Object.entries(entities ?? {}).forEach(([entityId, info]) => {
-        if (info.kind === "bridge" && info.entry_id === entryId) {
+        // Bridges from before Apple Home can share it more than once
+        if (info.kind === "bridge" && info.entry_ids.includes(entryId)) {
           total++;
           const domain = computeDomain(entityId);
           counts[domain] = (counts[domain] ?? 0) + 1;

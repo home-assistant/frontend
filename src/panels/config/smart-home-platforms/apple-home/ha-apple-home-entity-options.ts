@@ -62,10 +62,17 @@ class HaAppleHomeEntityOptions extends PreventUnsavedMixin(
   private async _fetchOptions() {
     this._options = undefined;
     this._error = undefined;
+    const entityId = this.itemId;
     try {
-      this._options = await fetchHomeKitEntityOptions(this.hass, this.itemId);
+      const options = await fetchHomeKitEntityOptions(this.hass, entityId);
+      // Another entity may be shown by now
+      if (this.itemId === entityId) {
+        this._options = options;
+      }
     } catch (err: any) {
-      this._error = appleHomeErrorMessage(this.hass.localize, err);
+      if (this.itemId === entityId) {
+        this._error = appleHomeErrorMessage(this.hass.localize, err);
+      }
     }
   }
 

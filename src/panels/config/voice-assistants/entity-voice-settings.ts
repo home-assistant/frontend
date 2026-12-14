@@ -148,8 +148,14 @@ export class EntityVoiceSettings extends SubscribeMixin(LitElement) {
   }
 
   private async _fetchHomeKit() {
-    const entities = await fetchHomeKitEntities(this.hass, [this.entityId]);
-    this._homekit = entities[this.entityId] ?? null;
+    const entityId = this.entityId;
+    this._homekit = undefined;
+    this._homekitError = undefined;
+    const entities = await fetchHomeKitEntities(this.hass, [entityId]);
+    // The dialog may show another entity by now
+    if (this.entityId === entityId) {
+      this._homekit = entities[entityId] ?? null;
+    }
   }
 
   private async _fetchEntities() {

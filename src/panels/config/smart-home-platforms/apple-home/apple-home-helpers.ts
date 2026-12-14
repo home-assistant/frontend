@@ -235,7 +235,8 @@ export const showAsChangedIds = (
         info.show_as &&
         // A switch, fan or valve kept as its own type is not shown differently
         info.show_as !== computeDomain(entityId) &&
-        (!bridgeId || info.entry_id === bridgeId)
+        // Bridges from before Apple Home can share it more than once
+        (!bridgeId || info.entry_ids.includes(bridgeId))
     )
     .map(([entityId]) => entityId);
 

@@ -583,7 +583,9 @@ export class HaConfigEntities extends LitElement {
         this._availableAssistants,
         entitiesToCheck,
         undefined,
-        showAssistants
+        showAssistants,
+        // It lists Apple Home too, which the other tables do not
+        localize("ui.panel.config.entities.picker.headers.shared_with")
       ),
     })
   );

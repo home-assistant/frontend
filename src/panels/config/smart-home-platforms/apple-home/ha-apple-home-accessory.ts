@@ -75,9 +75,15 @@ class HaAppleHomeAccessory extends LitElement {
     this._options = undefined;
     this._error = undefined;
     try {
-      this._options = await fetchHomeKitEntityOptions(this.hass, entityId);
+      const options = await fetchHomeKitEntityOptions(this.hass, entityId);
+      // Another accessory may be shown by now
+      if (this._optionsEntityId === entityId) {
+        this._options = options;
+      }
     } catch (err: any) {
-      this._error = appleHomeErrorMessage(this.hass.localize, err);
+      if (this._optionsEntityId === entityId) {
+        this._error = appleHomeErrorMessage(this.hass.localize, err);
+      }
     }
   }
 
