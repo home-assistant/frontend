@@ -33,6 +33,7 @@ import type {
   HomeAssistantUI,
 } from "../../../types";
 import "../card-features/hui-card-features";
+import type { HuiCardFeatures } from "../card-features/hui-card-features";
 import type { LovelaceCardFeatureContext } from "../card-features/types";
 import { findEntities } from "../common/find-entities";
 import { createEntityNotFoundWarning } from "../components/hui-warning";
@@ -46,6 +47,8 @@ import type { ThermostatCardConfig } from "./types";
 @customElement("hui-thermostat-card")
 export class HuiThermostatCard extends LitElement implements LovelaceCard {
   @query(".container") private _container?: HTMLElement;
+
+  @query("hui-card-features") private _cardFeatures?: HuiCardFeatures;
 
   // Observe .container, not the host: in a sections view the host keeps its
   // size when the entity appears and the warning is replaced by the control.
@@ -131,6 +134,13 @@ export class HuiThermostatCard extends LitElement implements LovelaceCard {
     fireEvent(this, "hass-more-info", {
       entityId: this._config!.entity,
     });
+  }
+
+  protected shouldUpdate(changedProps: PropertyValues<this>): boolean {
+    if (changedProps.has("hass") && this._cardFeatures) {
+      this._cardFeatures.hass = this.hass!;
+    }
+    return changedProps.size > 1 || !changedProps.has("hass");
   }
 
   protected updated(changedProps: PropertyValues): void {

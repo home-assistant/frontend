@@ -1,6 +1,6 @@
 import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, queryAll, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { ifDefined } from "lit/directives/if-defined";
 import { DragScrollController } from "../../../common/controllers/drag-scroll-controller";
@@ -19,6 +19,7 @@ import type { HomeAssistant } from "../../../types";
 import { actionHandler } from "../common/directives/action-handler-directive";
 import { hasAction } from "../common/has-action";
 import "../heading-badges/hui-heading-badge";
+import type { HuiHeadingBadge } from "../heading-badges/hui-heading-badge";
 import type {
   LovelaceCard,
   LovelaceCardEditor,
@@ -58,6 +59,9 @@ export class HuiHeadingCard extends LitElement implements LovelaceCard {
 
   @state() private _config?: HeadingCardConfig;
 
+  @queryAll("hui-heading-badge")
+  private _badges?: NodeListOf<HuiHeadingBadge>;
+
   private _dragScrollController = new DragScrollController(this, {
     selector: ".badges",
     enabled: false,
@@ -72,6 +76,15 @@ export class HuiHeadingCard extends LitElement implements LovelaceCard {
       },
       ...migrateHeadingCardConfig(config),
     };
+  }
+
+  protected shouldUpdate(changedProps: PropertyValues<this>): boolean {
+    if (changedProps.has("hass")) {
+      this._badges?.forEach((badge) => {
+        badge.hass = this.hass;
+      });
+    }
+    return changedProps.size > 1 || !changedProps.has("hass");
   }
 
   protected willUpdate(changedProperties: PropertyValues<this>): void {

@@ -145,17 +145,23 @@ class HuiPictureElementsCard extends LitElement implements LovelaceCard {
     });
   }
 
+  protected shouldUpdate(changedProps: PropertyValues<this>): boolean {
+    if (!changedProps.has("hass")) {
+      return true;
+    }
+    if (this._elements && this.hass) {
+      for (const element of this._elements) {
+        element.hass = this.hass;
+      }
+    }
+    return changedProps.size > 1 || !changedProps.get("hass");
+  }
+
   protected updated(changedProps: PropertyValues): void {
     super.updated(changedProps);
 
     if (!this._config) {
       return;
-    }
-
-    if (this._elements && this.hass && changedProps.has("hass")) {
-      for (const element of this._elements) {
-        element.hass = this.hass;
-      }
     }
 
     if (this._elements && changedProps.has("preview")) {

@@ -12,7 +12,7 @@ import {
   type PropertyValues,
   type TemplateResult,
 } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, queryAll, state } from "lit/decorators";
 import { ifDefined } from "lit/directives/if-defined";
 import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
@@ -55,6 +55,7 @@ import type {
   HomeAssistantRegistries,
 } from "../../../types";
 import "../card-features/hui-card-features";
+import type { HuiCardFeatures } from "../card-features/hui-card-features";
 import {
   computeCardFeatureLayout,
   computeCardFeatureRows,
@@ -139,6 +140,9 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
     transformer: ({ config }) => config,
   })
   private _hassConfig?: HassConfig;
+
+  @queryAll("hui-card-features")
+  private _cardFeatures?: NodeListOf<HuiCardFeatures>;
 
   private _ratio: {
     w: number;
@@ -606,6 +610,15 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
   private _featureRows = memoizeOne((config: AreaCardConfig) =>
     computeCardFeatureRows(config.features, this._featurePosition(config))
   );
+
+  protected shouldUpdate(changedProps: PropertyValues<this>): boolean {
+    if (changedProps.has("hass")) {
+      this._cardFeatures?.forEach((features) => {
+        features.hass = this.hass;
+      });
+    }
+    return changedProps.size > 1 || !changedProps.has("hass");
+  }
 
   public willUpdate(changedProps: PropertyValues) {
     if (changedProps.has("_config") || this._ratio === null) {
