@@ -85,10 +85,15 @@ class DialogPersonDetail
   @state()
   @consume({ context: statesContext, subscribe: true })
   @transform<HassEntityStates, boolean>({
-    transformer: (states) =>
-      Object.keys(states ?? {}).some(
+    transformer: function (this: DialogPersonDetail, states) {
+      if (!this._open) {
+        return this._deviceTrackersAvailable;
+      }
+      return Object.keys(states ?? {}).some(
         (entityId) => computeDomain(entityId) === "device_tracker"
-      ),
+      );
+    },
+    watch: ["_open"],
   })
   private _deviceTrackersAvailable?: boolean;
 
