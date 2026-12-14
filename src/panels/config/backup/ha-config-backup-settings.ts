@@ -219,7 +219,6 @@ class HaConfigBackupSettings extends LitElement {
                 )}
               </p>
               <ha-backup-config-agents
-                .hass=${this.hass}
                 .value=${this._config.create_backup.agent_ids}
                 .agentsConfig=${this._config.agents}
                 .cloudStatus=${this.cloudStatus}

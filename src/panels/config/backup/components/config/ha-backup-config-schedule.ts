@@ -305,7 +305,6 @@ class HaBackupConfigSchedule extends LitElement {
         }
 
         <ha-backup-config-retention
-          .hass=${this.hass}
           .retention=${data.retention}
           @value-changed=${this._retentionChanged}
         ></ha-backup-config-retention>
