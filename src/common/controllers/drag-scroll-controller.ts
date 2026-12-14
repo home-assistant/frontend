@@ -58,6 +58,13 @@ export class DragScrollController implements ReactiveController {
     host.addController(this);
   }
 
+  hostConnected() {
+    if (!this.enabled || this._scrollContainer) {
+      return;
+    }
+    this._attach();
+  }
+
   hostUpdated() {
     if (!this.enabled || this._scrollContainer) {
       return;
