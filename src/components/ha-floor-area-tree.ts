@@ -69,8 +69,9 @@ export class HaFloorAreaTree extends LitElement {
   @property() public filter = "";
 
   /**
-   * Matches the filter as an area pattern does: `*` matches anything and only
-   * area names are matched, so the tree shows what the pattern would match.
+   * Matches the filter as a pattern, where `*` matches anything, so the tree
+   * shows the areas a typed area pattern would match. Floor names still
+   * match, so a floor can be found by its name.
    */
   @property({ type: Boolean, attribute: "pattern-filter" })
   public patternFilter = false;
@@ -249,8 +250,7 @@ export class HaFloorAreaTree extends LitElement {
     ) => getFloorsWithAreas(Object.values(areaReg), Object.values(floorReg))
   );
 
-  // A floor whose name matches keeps all its areas, except with a pattern,
-  // which only matches area names
+  // A floor whose name matches keeps all its areas
   private _shownFloorsWithAreas = memoizeOne(
     (
       floorsWithAreas: ReturnType<typeof getFloorsWithAreas>,
@@ -263,25 +263,22 @@ export class HaFloorAreaTree extends LitElement {
 
       const regExp = patternFilter ? wildcardRegExp(filter.trim()) : undefined;
 
-      const matchesArea = (name: string) =>
+      const matches = (name: string) =>
         regExp ? regExp.test(name) : name.toLowerCase().includes(filter);
-
-      const matchesFloor = (name: string) =>
-        !regExp && name.toLowerCase().includes(filter);
 
       return {
         floors: floorsWithAreas.floors
           .map((floor) =>
-            matchesFloor(floor.name)
+            matches(floor.name)
               ? floor
               : {
                   ...floor,
-                  areas: floor.areas.filter((area) => matchesArea(area.name)),
+                  areas: floor.areas.filter((area) => matches(area.name)),
                 }
           )
-          .filter((floor) => matchesFloor(floor.name) || floor.areas.length),
+          .filter((floor) => matches(floor.name) || floor.areas.length),
         unassignedAreas: floorsWithAreas.unassignedAreas.filter((area) =>
-          matchesArea(area.name)
+          matches(area.name)
         ),
       };
     }
