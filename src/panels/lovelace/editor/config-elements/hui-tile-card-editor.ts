@@ -12,10 +12,8 @@ import {
 } from "superstruct";
 import { computeDomain } from "../../../../common/entity/compute_domain";
 import {
+  entityContentToParts,
   getDefaultStateContentParts,
-  removeEmptyEntityContentParts,
-  type EntityContent,
-  type EntityContentPart,
 } from "../../../../common/entity/entity_content";
 import {
   entityContentHasDate,
@@ -63,19 +61,6 @@ const cardConfigStruct = assign(
     time_format: optional(timeFormatConfigStruct),
   })
 );
-
-const getLineParts = (
-  content: EntityContent | undefined,
-  defaultParts: EntityContentPart[]
-): EntityContentPart[] => {
-  if (content === undefined) {
-    return defaultParts;
-  }
-  if (!Array.isArray(content)) {
-    return [];
-  }
-  return removeEmptyEntityContentParts(content);
-};
 
 interface TileCardFormData extends TileCardConfig {
   content_layout: "horizontal" | "vertical";
@@ -144,8 +129,8 @@ export class TileCardEditor implements LovelaceConfigEditor<
       ? getDefaultStateContentParts(computeDomain(entityId))
       : [];
     const lines = [
-      getLineParts(data.primary, []),
-      getLineParts(data.secondary, defaultStateParts),
+      entityContentToParts(data.primary, []),
+      entityContentToParts(data.secondary, defaultStateParts),
     ];
 
     const hasTimestamp = lines.some((parts) =>

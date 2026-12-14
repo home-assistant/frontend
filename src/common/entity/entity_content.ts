@@ -176,6 +176,19 @@ export const removeEmptyEntityContentParts = (
   return filledParts;
 };
 
+export const entityContentToParts = (
+  content: EntityContent | undefined,
+  defaultParts: EntityContentPart[]
+): EntityContentPart[] => {
+  if (content === undefined) {
+    return defaultParts;
+  }
+  if (!Array.isArray(content)) {
+    return [];
+  }
+  return removeEmptyEntityContentParts(content);
+};
+
 export const entityNameItemToContentPart = (
   item: EntityNameItem
 ): EntityContentPart => {
