@@ -1,9 +1,9 @@
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { css, html, LitElement } from "lit";
 import memoizeOne from "memoize-one";
 
+import { consumeLocalize } from "../../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../../common/dom/fire_event";
-import type { HomeAssistant } from "../../../../../../types";
 import { InclusionStrategy } from "../../../../../../data/zwave_js";
 import type { LocalizeFunc } from "../../../../../../common/translations/localize";
 import type { HaFormSchema } from "../../../../../../components/ha-form/types";
@@ -12,7 +12,7 @@ import "../../../../../../components/ha-form/ha-form";
 
 @customElement("zwave-js-add-node-select-security-strategy")
 export class ZWaveJsAddNodeSelectMethod extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public inclusionStrategy?: InclusionStrategy;
 
@@ -61,7 +61,7 @@ export class ZWaveJsAddNodeSelectMethod extends LitElement {
   render() {
     return html`
       <ha-form
-        .schema=${this._getSchema(this.hass.localize)}
+        .schema=${this._getSchema(this._localize)}
         .data=${{ strategy: this.inclusionStrategy?.toString() }}
         @value-changed=${this._selectStrategy}
         .computeLabel=${this._computeLabel}
@@ -71,9 +71,7 @@ export class ZWaveJsAddNodeSelectMethod extends LitElement {
   }
 
   private _computeLabel = () =>
-    this.hass.localize(
-      "ui.panel.config.zwave_js.add_node.select_strategy.title"
-    );
+    this._localize("ui.panel.config.zwave_js.add_node.select_strategy.title");
 
   private _selectStrategy(event: any) {
     const selectedStrategy = Number(

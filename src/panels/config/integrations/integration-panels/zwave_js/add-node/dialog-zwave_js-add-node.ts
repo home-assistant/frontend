@@ -251,7 +251,6 @@ class DialogZWaveJSAddNode extends LitElement {
   private _renderStepContent() {
     if (["select_method", "select_other_method"].includes(this._step!)) {
       return html`<zwave-js-add-node-select-method
-        .hass=${this.hass}
         .hideQrWebcam=${this._step === "select_other_method"}
         @z-wave-method-selected=${this._methodSelected}
       ></zwave-js-add-node-select-method>`;
@@ -293,7 +292,6 @@ class DialogZWaveJSAddNode extends LitElement {
     ) {
       return html`
         <zwave-js-add-node-searching-devices
-          .hass=${this.hass}
           .smartStart=${this._step === "search_smart_start_device"}
           .showAddAnotherDevice=${this._step === "search_smart_start_device"}
           .showSecurityOptions=${this._step === "search_devices"}
@@ -308,7 +306,6 @@ class DialogZWaveJSAddNode extends LitElement {
 
     if (this._step === "choose_security_strategy") {
       return html`<zwave-js-add-node-select-security-strategy
-        .hass=${this.hass}
         .inclusionStrategy=${this._inclusionStrategy}
         @z-wave-strategy-selected=${this._setSecurityStrategy}
       ></zwave-js-add-node-select-security-strategy>`;
@@ -353,7 +350,6 @@ class DialogZWaveJSAddNode extends LitElement {
     ) {
       return html`
         <zwave-js-add-node-loading
-          .hass=${this.hass}
           .progress=${
             this._step === "interviewing" ? this._interviewProgress : undefined
           }
@@ -367,7 +363,6 @@ class DialogZWaveJSAddNode extends LitElement {
     if (this._step === "added_insecure") {
       return html`
         <zwave-js-add-node-added-insecure
-          .hass=${this.hass}
           .deviceName=${this._device?.name}
           .reason=${this._lowSecurityReason?.toString()}
         ></zwave-js-add-node-added-insecure>
@@ -377,7 +372,6 @@ class DialogZWaveJSAddNode extends LitElement {
     if (this._step === "grant_security_classes") {
       return html`
         <zwave-js-add-node-grant-security-classes
-          .hass=${this.hass}
           .error=${this._error}
           .securityClassOptions=${this._requestedGrant!.securityClasses}
           .selectedSecurityClasses=${this._securityClasses}
@@ -390,14 +384,12 @@ class DialogZWaveJSAddNode extends LitElement {
       return html`
         <zwave-js-add-node-failed
           .error=${this._error}
-          .hass=${this.hass}
           .device=${this._device}
         ></zwave-js-add-node-failed>
       `;
     }
 
     return html`<zwave-js-add-node-loading
-      .hass=${this.hass}
       .delay=${1000}
     ></zwave-js-add-node-loading>`;
   }
