@@ -241,7 +241,10 @@ class HaAppleHomeOverview extends LitElement {
                       accessories: overview.accessories.length,
                     })}
                   </p>`
-                : nothing
+                : html`<p class="secondary">
+                    <span class="dot off"></span>
+                    ${localize("ui.panel.config.apple_home.disabled")}
+                  </p>`
             }
           </div>
           <ha-switch

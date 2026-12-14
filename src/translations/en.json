@@ -10660,6 +10660,7 @@
         "apple_home": {
           "title": "Apple Home",
           "not_set_up": "Not set up",
+          "disabled": "Disabled",
           "intro": "Share devices from Home Assistant with the Apple Home app and Siri. Works locally on your network.",
           "not_loaded": "Apple Home is set up, but its bridges and accessories are all disabled. Enable them on the integration page.",
           "open_integration": "Open integration",
