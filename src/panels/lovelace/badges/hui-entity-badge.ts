@@ -41,7 +41,7 @@ import {
 import { actionHandler } from "../common/directives/action-handler-directive";
 import { findEntities } from "../common/find-entities";
 import { hasAction } from "../common/has-action";
-import type { LovelaceBadge, LovelaceBadgeEditor } from "../types";
+import type { LovelaceBadge, LovelaceConfigEditor } from "../types";
 import { migrateEntityBadgeConfig } from "./entity-badge-helpers";
 import type { EntityBadgeConfig } from "./types";
 
@@ -56,9 +56,10 @@ export const DEFAULT_CONFIG: EntityBadgeConfig = {
 
 @customElement("hui-entity-badge")
 export class HuiEntityBadge extends LitElement implements LovelaceBadge {
-  public static async getConfigElement(): Promise<LovelaceBadgeEditor> {
-    await import("../editor/config-elements/hui-entity-badge-editor");
-    return document.createElement("hui-entity-badge-editor");
+  public static async getConfigEditor(): Promise<LovelaceConfigEditor> {
+    const editor =
+      await import("../editor/config-elements/hui-entity-badge-editor");
+    return new editor.EntityBadgeEditor();
   }
 
   public static getStubConfig(

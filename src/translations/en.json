@@ -11384,7 +11384,10 @@
             "replaced": "Badge replaced",
             "duplicate": "[%key:ui::panel::lovelace::editor::edit_card::duplicate%]",
             "tab_config": "[%key:ui::panel::lovelace::editor::edit_card::tab_config%]",
-            "tab_visibility": "[%key:ui::panel::lovelace::editor::edit_card::tab_visibility%]"
+            "tab_visibility": "[%key:ui::panel::lovelace::editor::edit_card::tab_visibility%]",
+            "tab_essentials": "[%key:ui::panel::lovelace::editor::edit_card::tab_essentials%]",
+            "tab_appearance": "[%key:ui::panel::lovelace::editor::edit_card::tab_appearance%]",
+            "tab_extras": "[%key:ui::panel::lovelace::editor::edit_card::tab_extras%]"
           },
           "suggest_badge": {
             "header": "[%key:ui::panel::lovelace::editor::suggest_card::header%]",
@@ -13938,9 +13941,6 @@
                 },
                 "more": {
                   "name": "[%key:ui::panel::lovelace::editor::card::tile::sections::more::name%]"
-                },
-                "interactions": {
-                  "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
                 }
               },
               "data": {
