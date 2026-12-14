@@ -3,6 +3,7 @@ import type {
   BatterySourceTypeEnergyPreference,
   EnergyPreferences,
 } from "./energy";
+import { isBatterySource } from "./energy";
 
 const capacityUnitFactors: Record<string, number> = {
   Wh: 0.001,
@@ -37,7 +38,7 @@ export const getHomeBatteryStateOfChargeEntities = (
 ): Set<string> => {
   const entityIds = new Set<string>();
   for (const source of prefs?.sources ?? []) {
-    if (source.type === "battery" && source.stat_soc) {
+    if (isBatterySource(source) && source.stat_soc) {
       entityIds.add(source.stat_soc);
     }
   }

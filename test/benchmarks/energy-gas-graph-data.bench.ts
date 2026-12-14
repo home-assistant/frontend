@@ -19,7 +19,8 @@ const now = new Date("2024-02-15T00:00:00Z");
 // Gas-only preferences with several sources to exercise the per-source loop.
 const gasPrefs = (sources: number): EnergyPreferences => ({
   sources: Array.from({ length: sources }, (_, i) => ({
-    type: "gas" as const,
+    resource: "gas" as const,
+    type: "meter" as const,
     stat_energy_from: `sensor.gas_consumption_${i}`,
     stat_cost: null,
     entity_energy_price: null,

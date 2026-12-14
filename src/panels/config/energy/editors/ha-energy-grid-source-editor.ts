@@ -25,7 +25,7 @@ import "../../../../components/input/ha-input";
 import type { HaInput } from "../../../../components/input/ha-input";
 import type {
   GridSourceTypeEnergyPreference,
-  PowerConfig,
+  RateConfig,
 } from "../../../../data/energy";
 import {
   computeEnergyLabel,
@@ -86,7 +86,7 @@ type CostType = "no_cost" | "stat" | "entity" | "number";
 interface GridFormState {
   source: GridSourceTypeEnergyPreference;
   powerType: PowerType;
-  powerConfig: PowerConfig;
+  powerConfig: RateConfig;
   importCostType: CostType;
   exportCostType: CostType;
 }
@@ -145,7 +145,7 @@ export class HaEnergyGridSourceEditor extends EnergyEditorMixin(
               isPowerChanged(
                 this._powerType,
                 this._powerConfig,
-                this.params.source?.power_config,
+                this.params.source?.rate_config,
                 this.params.source?.stat_rate
               ) || isEnergyChanged(this._source, this.params.source)
             )
@@ -160,7 +160,7 @@ export class HaEnergyGridSourceEditor extends EnergyEditorMixin(
 
   @state() private _powerType: PowerType = "none";
 
-  @state() private _powerConfig: PowerConfig = {};
+  @state() private _powerConfig: RateConfig = {};
 
   @state() private _importCostType: CostType = "no_cost";
 
@@ -192,11 +192,11 @@ export class HaEnergyGridSourceEditor extends EnergyEditorMixin(
       : emptyGridSourceEnergyPreference();
 
     this._powerType = getPowerTypeFromConfig(
-      params.source?.power_config,
+      params.source?.rate_config,
       params.source?.stat_rate
     );
     this._powerConfig = getInitialPowerConfig(
-      params.source?.power_config,
+      params.source?.rate_config,
       params.source?.stat_rate
     );
 
@@ -782,7 +782,8 @@ export class HaEnergyGridSourceEditor extends EnergyEditorMixin(
       }
 
       const source: GridSourceTypeEnergyPreference = {
-        type: "grid",
+        resource: "electricity",
+        type: "meter",
         stat_energy_from: draft.stat_energy_from,
         stat_energy_to: draft.stat_energy_to,
         stat_cost: draft.stat_cost,
@@ -804,7 +805,7 @@ export class HaEnergyGridSourceEditor extends EnergyEditorMixin(
       }
 
       if (powerType !== "none") {
-        source.power_config = { ...powerConfig };
+        source.rate_config = { ...powerConfig };
       }
 
       await params.saveCallback(source);

@@ -5,8 +5,14 @@ import { hex2rgb } from "../../../../common/color/convert-color";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import type { CustomLegendOption } from "../../../../components/chart/ha-chart-base";
 import { computeYAxisFractionDigits } from "../../../../components/chart/y-axis-fraction-digits";
-import type { EnergyData } from "../../../../data/energy";
-import { getPowerFromState } from "../../../../data/energy";
+import type { EnergyData, EnergySource } from "../../../../data/energy";
+import {
+  getPowerFromState,
+  getSourceKind,
+  isBatterySource,
+  isGridSource,
+  isHomeSource,
+} from "../../../../data/energy";
 import type { StatisticValue } from "../../../../data/recorder";
 import { getStatisticLabel } from "../../../../data/recorder";
 import { LinearGradient } from "../../../../resources/echarts/echarts";
@@ -80,6 +86,15 @@ function processData(
 const sourceSeriesId = (type: PowerSourceType, statRate: string) =>
   `${type}-${statRate}`;
 
+const getPowerSourceType = (
+  source: EnergySource
+): PowerSourceType | undefined => {
+  const kind = getSourceKind(source);
+  return kind === "solar" || kind === "grid" || kind === "battery"
+    ? kind
+    : undefined;
+};
+
 const getSplitTypes = (
   energyData: EnergyData,
   combineSources: boolean
@@ -90,16 +105,12 @@ const getSplitTypes = (
   }
   const seen = new Set<PowerSourceType>();
   for (const source of energyData.prefs.sources) {
-    if (
-      (source.type === "solar" ||
-        source.type === "grid" ||
-        source.type === "battery") &&
-      source.stat_rate
-    ) {
-      if (seen.has(source.type)) {
-        split.add(source.type);
+    const type = getPowerSourceType(source);
+    if (type && source.stat_rate) {
+      if (seen.has(type)) {
+        split.add(type);
       }
-      seen.add(source.type);
+      seen.add(type);
     }
   }
   return split;
@@ -115,7 +126,7 @@ export function getPowerLegendValues(
   const watts: Record<string, number> = {};
   let homeWatts: number | undefined;
   for (const source of energyData.prefs.sources) {
-    if (source.type === "home") {
+    if (isHomeSource(source)) {
       if (source.stat_rate) {
         const w = getPowerFromState(states[source.stat_rate]);
         if (w !== undefined) {
@@ -124,17 +135,13 @@ export function getPowerLegendValues(
       }
       continue;
     }
-    if (
-      (source.type === "solar" ||
-        source.type === "grid" ||
-        source.type === "battery") &&
-      source.stat_rate
-    ) {
+    const type = getPowerSourceType(source);
+    if (type && source.stat_rate) {
       const w = getPowerFromState(states[source.stat_rate]);
       if (w !== undefined) {
-        const key = splitTypes.has(source.type)
-          ? sourceSeriesId(source.type, source.stat_rate)
-          : source.type;
+        const key = splitTypes.has(type)
+          ? sourceSeriesId(type, source.stat_rate)
+          : type;
         watts[key] = (watts[key] ?? 0) + w;
       }
     }
@@ -221,27 +228,24 @@ export function generatePowerSourcesGraphData(
   };
 
   for (const source of energyData.prefs.sources) {
-    if (source.type === "home") {
+    if (isHomeSource(source)) {
       homeStatId = source.stat_rate;
       continue;
     }
-    if (
-      source.type !== "solar" &&
-      source.type !== "grid" &&
-      source.type !== "battery"
-    ) {
+    const type = getPowerSourceType(source);
+    if (!type) {
       continue;
     }
-    const idx = typeIdx[source.type]++;
+    const idx = typeIdx[type]++;
     if (!source.stat_rate) {
       continue;
     }
-    if (!splitTypes.has(source.type)) {
-      const meta = typeMeta[source.type];
-      if (!groups[source.type].length) {
-        groups[source.type].push({
-          id: source.type,
-          type: source.type,
+    if (!splitTypes.has(type)) {
+      const meta = typeMeta[type];
+      if (!groups[type].length) {
+        groups[type].push({
+          id: type,
+          type: type,
           stats: [],
           name: meta.name,
           positiveName: meta.name,
@@ -249,7 +253,7 @@ export function generatePowerSourcesGraphData(
           colorHex: computedStyles.getPropertyValue(meta.color),
         });
       }
-      groups[source.type][0].stats.push(source.stat_rate);
+      groups[type][0].stats.push(source.stat_rate);
       continue;
     }
     const name =
@@ -264,7 +268,7 @@ export function generatePowerSourcesGraphData(
         : source.stat_rate);
     let positiveName = name;
     let negativeName = name;
-    if (source.name && source.type === "battery") {
+    if (source.name && isBatterySource(source)) {
       positiveName = localize(
         "ui.panel.lovelace.cards.energy.energy_sources_table.named_battery_discharged",
         { name: source.name }
@@ -275,7 +279,7 @@ export function generatePowerSourcesGraphData(
       );
     } else if (
       source.name &&
-      source.type === "grid" &&
+      isGridSource(source) &&
       source.stat_energy_from &&
       source.stat_energy_to
     ) {
@@ -288,9 +292,9 @@ export function generatePowerSourcesGraphData(
         { name: source.name }
       );
     }
-    groups[source.type].push({
-      id: sourceSeriesId(source.type, source.stat_rate),
-      type: source.type,
+    groups[type].push({
+      id: sourceSeriesId(type, source.stat_rate),
+      type: type,
       stats: [source.stat_rate],
       name,
       positiveName,
@@ -300,7 +304,7 @@ export function generatePowerSourcesGraphData(
         params.darkMode ?? false,
         false,
         false,
-        typeMeta[source.type].color,
+        typeMeta[type].color,
         idx
       ),
     });

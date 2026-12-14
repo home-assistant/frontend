@@ -25,7 +25,7 @@ import type {
   EnergyValidationIssue,
   HomeSourceTypeEnergyPreference,
 } from "../../../../data/energy";
-import { saveEnergyPreferences } from "../../../../data/energy";
+import { isHomeSource, saveEnergyPreferences } from "../../../../data/energy";
 import {
   showConfirmationDialog,
   showAlertDialog,
@@ -37,10 +37,6 @@ import "../ha-energy-editor-page";
 import type { EnergyEditorPageConfig } from "../ha-energy-editor-page";
 import "./ha-energy-validation-result";
 import { energyCardStyles } from "./styles";
-
-const isHomeSource = (
-  source: EnergyPreferences["sources"][number]
-): source is HomeSourceTypeEnergyPreference => source.type === "home";
 
 @customElement("ha-energy-home-settings")
 export class EnergyHomeSettings extends LitElement {

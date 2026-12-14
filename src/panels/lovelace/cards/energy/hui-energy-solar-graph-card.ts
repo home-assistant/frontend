@@ -29,6 +29,7 @@ import type {
 } from "../../../../data/energy";
 import {
   getEnergySolarForecasts,
+  isSolarSource,
   validateEnergyCollectionKey,
 } from "../../../../data/energy";
 import { EnergyCollectionController } from "../../../../data/energy-collection-controller";
@@ -239,7 +240,7 @@ export class HuiEnergySolarGraphCard
     const request = ++this._forecastsRequest;
     const solarSources: SolarSourceTypeEnergyPreference[] =
       energyData.prefs.sources.filter(
-        (source) => source.type === "solar"
+        isSolarSource
       ) as SolarSourceTypeEnergyPreference[];
 
     // A settings-only re-publish keeps the same statistics and forecasts

@@ -28,7 +28,7 @@ export class HuiGasTotalBadge extends LitElement implements LovelaceBadge {
       const tracked: HassEntityStates = {};
       this._data?.prefs.sources.forEach((source) => {
         if (
-          source.type === "gas" &&
+          source.resource === "gas" &&
           source.stat_rate &&
           states?.[source.stat_rate]
         ) {

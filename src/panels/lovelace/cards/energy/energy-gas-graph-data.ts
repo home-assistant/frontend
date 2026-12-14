@@ -66,7 +66,7 @@ export function generateEnergyGasGraphData(
 
   const gasSources: GasSourceTypeEnergyPreference[] =
     energyData.prefs.sources.filter(
-      (source) => source.type === "gas"
+      (source) => source.resource === "gas"
     ) as GasSourceTypeEnergyPreference[];
 
   const combine = combinedName !== undefined && gasSources.length > 1;

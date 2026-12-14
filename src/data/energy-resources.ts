@@ -17,7 +17,11 @@ import type {
   MeteredResourceType,
   MeterSourceTypeEnergyPreference,
 } from "./energy";
-import { getBatteryEnergyStatIds, getFossilEnergyConsumption } from "./energy";
+import {
+  getBatteryEnergyStatIds,
+  getFossilEnergyConsumption,
+  isGridSource,
+} from "./energy";
 
 export type EnergyUsageUnitClass = "energy" | "volume" | "mass";
 
@@ -45,7 +49,6 @@ export type EnergyExtraData = Pick<
 
 export interface EnergyResourceDefinition {
   key: EnergyResourceType;
-  sourceTypes: EnergySource["type"][];
   usageUnitClasses: EnergyUsageUnitClass[];
   /** Sensor device classes per usage unit class, the first one lists its units */
   deviceClasses: Partial<Record<EnergyUsageUnitClass, string[]>>;
@@ -78,22 +81,24 @@ const meterStatIds = (source: EnergySource) =>
     : [];
 
 const electricityStatIds = (source: EnergySource): string[] => {
+  if (source.resource !== "electricity") {
+    return [];
+  }
   switch (source.type) {
-    case "grid":
+    case "meter":
       return [source.stat_energy_from, source.stat_energy_to].filter(
         (id): id is string => !!id
       );
-    case "solar":
+    case "production":
       return [source.stat_energy_from];
     case "home":
       return [source.stat_energy_to];
-    case "battery": {
+    case "storage": {
       const { charge, discharge } = getBatteryEnergyStatIds(source);
       return [...discharge, ...charge];
     }
-    default:
-      return [];
   }
+  return [];
 };
 
 const findCo2SignalEntity = (
@@ -129,7 +134,7 @@ const fetchFossilEnergyConsumption = async ({
     return {};
   }
   const consumptionStatIds = prefs.sources.flatMap((source) =>
-    source.type === "grid" && source.stat_energy_from
+    isGridSource(source) && source.stat_energy_from
       ? [source.stat_energy_from]
       : []
   );
@@ -164,7 +169,6 @@ const fetchFossilEnergyConsumption = async ({
 export const ENERGY_RESOURCES: readonly EnergyResourceDefinition[] = [
   {
     key: "electricity",
-    sourceTypes: ["grid", "solar", "battery", "home"],
     usageUnitClasses: ["energy"],
     deviceClasses: { energy: ["energy"] },
     rateUnitClass: "power",
@@ -182,7 +186,6 @@ export const ENERGY_RESOURCES: readonly EnergyResourceDefinition[] = [
   },
   {
     key: "gas",
-    sourceTypes: ["gas"],
     usageUnitClasses: ["volume", "energy"],
     deviceClasses: { volume: ["gas"], energy: ["energy"] },
     rateUnitClass: "volume_flow_rate",
@@ -197,7 +200,6 @@ export const ENERGY_RESOURCES: readonly EnergyResourceDefinition[] = [
   },
   {
     key: "water",
-    sourceTypes: ["water"],
     usageUnitClasses: ["volume"],
     deviceClasses: { volume: ["water"] },
     rateUnitClass: "volume_flow_rate",
@@ -213,7 +215,6 @@ export const ENERGY_RESOURCES: readonly EnergyResourceDefinition[] = [
   },
   {
     key: "heat",
-    sourceTypes: ["heat"],
     usageUnitClasses: ["energy"],
     deviceClasses: { energy: ["energy"] },
     rateUnitClass: "power",
@@ -249,13 +250,8 @@ export const isMeteredResource = (
 
 export const isMeterSource = (
   source: EnergySource
-): source is MeterSourceTypeEnergyPreference => isMeteredResource(source.type);
-
-/** The resource a source type measures */
-export const getSourceResource = (
-  type: EnergySource["type"]
-): EnergyResourceType =>
-  ENERGY_RESOURCES.find((resource) => resource.sourceTypes.includes(type))!.key;
+): source is MeterSourceTypeEnergyPreference =>
+  source.type === "meter" && isMeteredResource(source.resource);
 
 export function getResourceSources<T extends MeteredResourceType>(
   prefs: EnergyPreferences,
@@ -269,8 +265,7 @@ export function getResourceSources(
   prefs: EnergyPreferences,
   resource: EnergyResourceType
 ): EnergySource[] {
-  const { sourceTypes } = ENERGY_RESOURCE_MAP[resource];
-  return prefs.sources.filter((source) => sourceTypes.includes(source.type));
+  return prefs.sources.filter((source) => source.resource === resource);
 }
 
 export const getResourceDevices = (

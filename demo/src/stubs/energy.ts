@@ -11,7 +11,8 @@ export const mockEnergy = (hass: MockHomeAssistant) => {
   const prefs: EnergyPreferences = {
     sources: [
       {
-        type: "grid",
+        resource: "electricity",
+        type: "meter",
         stat_energy_from: "sensor.energy_consumption_tarif_1",
         stat_energy_to: "sensor.energy_production_tarif_1",
         stat_cost: "sensor.energy_consumption_tarif_1_cost",
@@ -23,7 +24,8 @@ export const mockEnergy = (hass: MockHomeAssistant) => {
         stat_rate: "sensor.power_grid",
       },
       {
-        type: "grid",
+        resource: "electricity",
+        type: "meter",
         stat_energy_from: "sensor.energy_consumption_tarif_2",
         stat_energy_to: "sensor.energy_production_tarif_2",
         stat_cost: "sensor.energy_consumption_tarif_2_cost",
@@ -35,26 +37,29 @@ export const mockEnergy = (hass: MockHomeAssistant) => {
         stat_rate: "sensor.power_grid_return",
       },
       {
-        type: "solar",
+        resource: "electricity",
+        type: "production",
         stat_energy_from: "sensor.solar_production",
         stat_rate: "sensor.power_solar",
         config_entry_solar_forecast: ["solar_forecast"],
       },
       {
-        type: "battery",
+        resource: "electricity",
+        type: "storage",
         stat_energy_from: "sensor.battery_output",
         stat_energy_to: "sensor.battery_input",
         stat_rate: "sensor.power_battery",
       },
       {
-        type: "battery",
+        resource: "electricity",
+        type: "storage",
         name: "Powerwall",
         stat_energy_from_grid: "sensor.powerwall_from_grid",
         stat_energy_from_solar: "sensor.powerwall_from_solar",
         stat_energy_to_home: "sensor.powerwall_to_home",
         stat_energy_to_grid: "sensor.powerwall_to_grid",
         stat_rate: "sensor.powerwall_power",
-        power_config: {
+        rate_config: {
           stat_rate_from_grid: "sensor.powerwall_power_from_grid",
           stat_rate_from_solar: "sensor.powerwall_power_from_solar",
           stat_rate_to_home: "sensor.powerwall_power_to_home",
@@ -64,14 +69,16 @@ export const mockEnergy = (hass: MockHomeAssistant) => {
         capacity: 13.5,
       },
       {
-        type: "gas",
+        resource: "gas",
+        type: "meter",
         stat_energy_from: "sensor.energy_gas",
         stat_cost: "sensor.energy_gas_cost",
         entity_energy_price: null,
         number_energy_price: null,
       },
       {
-        type: "water",
+        resource: "water",
+        type: "meter",
         stat_energy_from: "sensor.energy_water",
         stat_cost: "sensor.energy_water_cost",
         entity_energy_price: null,

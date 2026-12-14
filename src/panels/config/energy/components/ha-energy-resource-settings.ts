@@ -127,7 +127,7 @@ export class EnergyResourceSettings extends LitElement {
     const validation: EnergyValidationIssue[][] = [];
 
     this.preferences.sources.forEach((source, idx) => {
-      if (source.type !== this.resource) {
+      if (source.resource !== this.resource) {
         return;
       }
       sources.push(source as MeterSourceTypeEnergyPreference);
@@ -294,7 +294,7 @@ export class EnergyResourceSettings extends LitElement {
     // Saving replaces the preferences, after which only the statistic matches
     return sources.findIndex(
       (src) =>
-        src.type === this.resource &&
+        src.resource === this.resource &&
         src.stat_energy_from === source.stat_energy_from
     );
   }

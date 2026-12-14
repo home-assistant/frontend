@@ -11,13 +11,13 @@ import {
   getEnergyStatisticsBatches,
   getResourceUnit,
   getResourceUnitClass,
+  getSourceKind,
+  hasCombinableEnergySources,
 } from "../../src/data/energy";
 import {
-  ENERGY_RESOURCES,
   getResourceDevices,
   getResourceSources,
   getResourceUsageStatIds,
-  getSourceResource,
   setResourceDevices,
 } from "../../src/data/energy-resources";
 import type { StatisticsMetaData } from "../../src/data/recorder";
@@ -61,7 +61,8 @@ const PREFS: EnergyPreferences = {
   ...EMPTY_PREFERENCES,
   sources: [
     {
-      type: "grid",
+      resource: "electricity",
+      type: "meter",
       stat_energy_from: "sensor.grid_in",
       stat_energy_to: "sensor.grid_out",
       stat_cost: null,
@@ -83,13 +84,20 @@ const PREFS: EnergyPreferences = {
 };
 
 describe("energy resources", () => {
-  it("maps every source type to exactly one resource", () => {
-    const sourceTypes = ENERGY_RESOURCES.flatMap(
-      (resource) => resource.sourceTypes
+  it("tells sources of the same type apart by their resource", () => {
+    assert.deepEqual(PREFS.sources.map(getSourceKind), [
+      "grid",
+      "gas",
+      "water",
+      "heat",
+    ]);
+    assert.isFalse(hasCombinableEnergySources(PREFS));
+    assert.isTrue(
+      hasCombinableEnergySources({
+        ...PREFS,
+        sources: [...PREFS.sources, meter("gas", "sensor.gas_2")],
+      })
     );
-    assert.equal(new Set(sourceTypes).size, sourceTypes.length);
-    assert.equal(getSourceResource("battery"), "electricity");
-    assert.equal(getSourceResource("heat"), "heat");
   });
 
   it("collects the sources, devices and usage statistics of a resource", () => {

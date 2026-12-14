@@ -22,7 +22,7 @@ import type {
   EnergyValidationIssue,
   SolarSourceTypeEnergyPreference,
 } from "../../../../data/energy";
-import { saveEnergyPreferences } from "../../../../data/energy";
+import { isSolarSource, saveEnergyPreferences } from "../../../../data/energy";
 import type { StatisticsMetaData } from "../../../../data/recorder";
 import { getStatisticLabel } from "../../../../data/recorder";
 import {
@@ -49,10 +49,6 @@ import "../ha-energy-editor-page";
 import type { EnergyEditorPageConfig } from "../ha-energy-editor-page";
 import "./ha-energy-validation-result";
 import { energyCardStyles } from "./styles";
-
-const isSolarSource = (
-  source: EnergyPreferences["sources"][number]
-): source is SolarSourceTypeEnergyPreference => source.type === "solar";
 
 @customElement("ha-energy-solar-settings")
 export class EnergySolarSettings extends LitElement {

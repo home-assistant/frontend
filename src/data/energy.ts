@@ -60,7 +60,6 @@ import {
   getResourceRateStatIds,
   getResourceSources,
   getResourceUsageStatIds,
-  getSourceResource,
   isMeterSource,
   METERED_RESOURCES,
 } from "./energy-resources";
@@ -87,7 +86,8 @@ export function validateEnergyCollectionKey(key: string | undefined) {
 
 export const emptyGridSourceEnergyPreference =
   (): GridSourceTypeEnergyPreference => ({
-    type: "grid",
+    resource: "electricity",
+    type: "meter",
     stat_energy_from: null,
     stat_energy_to: null,
     stat_cost: null,
@@ -100,21 +100,24 @@ export const emptyGridSourceEnergyPreference =
 
 export const emptySolarEnergyPreference =
   (): SolarSourceTypeEnergyPreference => ({
-    type: "solar",
+    resource: "electricity",
+    type: "production",
     stat_energy_from: "",
     config_entry_solar_forecast: null,
   });
 
 export const emptyHomeEnergyPreference =
   (): HomeSourceTypeEnergyPreference => ({
+    resource: "electricity",
     type: "home",
     stat_energy_to: "",
   });
 
 export const emptyMeterEnergyPreference = <T extends MeteredResourceType>(
-  type: T
+  resource: T
 ): MeterSourceTypeEnergyPreference<T> => ({
-  type,
+  resource,
+  type: "meter",
   stat_energy_from: "",
   stat_cost: null,
   entity_energy_price: null,
@@ -128,7 +131,7 @@ export type EnergySolarForecasts = Record<string, EnergySolarForecast>;
 
 export type EnergyResourceType = "electricity" | "gas" | "water" | "heat";
 
-/** Resources measured by a single meter type, each a source type of its own */
+/** Resources measured by meters only */
 export type MeteredResourceType = Exclude<EnergyResourceType, "electricity">;
 
 export interface DeviceConsumptionEnergyPreference {
@@ -140,7 +143,7 @@ export interface DeviceConsumptionEnergyPreference {
   included_in_stat?: string;
 }
 
-export interface PowerConfig {
+export interface RateConfig {
   stat_rate?: string; // Standard single sensor
   stat_rate_inverted?: string; // Inverted single sensor
   stat_rate_from?: string; // Battery: discharge / Grid: consumption
@@ -153,7 +156,8 @@ export interface PowerConfig {
  * Multiple grid sources are allowed.
  */
 export interface GridSourceTypeEnergyPreference {
-  type: "grid";
+  resource: "electricity";
+  type: "meter";
 
   // Import meter
   stat_energy_from: string | null;
@@ -172,14 +176,15 @@ export interface GridSourceTypeEnergyPreference {
   number_energy_price_export: number | null;
 
   // Power measurement
-  stat_rate?: string; // always available if power_config is set
-  power_config?: PowerConfig;
+  stat_rate?: string; // always available if rate_config is set
+  rate_config?: RateConfig;
 
   name?: string;
 }
 
 export interface SolarSourceTypeEnergyPreference {
-  type: "solar";
+  resource: "electricity";
+  type: "production";
 
   stat_energy_from: string;
   stat_rate?: string;
@@ -188,6 +193,7 @@ export interface SolarSourceTypeEnergyPreference {
 }
 
 export interface HomeSourceTypeEnergyPreference {
+  resource: "electricity";
   type: "home";
 
   stat_energy_to: string;
@@ -196,11 +202,12 @@ export interface HomeSourceTypeEnergyPreference {
 }
 
 export interface BatteryTotalsSourceTypeEnergyPreference {
-  type: "battery";
+  resource: "electricity";
+  type: "storage";
   stat_energy_from: string; // out of the battery
   stat_energy_to: string; // into the battery
-  stat_rate?: string; // always available if power_config is set
-  power_config?: PowerConfig;
+  stat_rate?: string; // always available if rate_config is set
+  rate_config?: RateConfig;
   stat_soc?: string;
   capacity?: number; // usable capacity in kWh, used to weight the combined SOC
   entity_capacity?: string; // sensor reporting usable capacity in an energy unit
@@ -208,7 +215,7 @@ export interface BatteryTotalsSourceTypeEnergyPreference {
 }
 
 // Non-negative power sensors, any subset
-export interface BatteryDirectionsPowerConfig {
+export interface BatteryDirectionsRateConfig {
   stat_rate_from_grid?: string; // grid → battery
   stat_rate_from_solar?: string; // solar → battery
   stat_rate_to_home?: string; // battery → home
@@ -218,16 +225,17 @@ export interface BatteryDirectionsPowerConfig {
 // A missing direction is 0. At least one charge and one discharge direction is
 // required, so getBatteryEnergyStatIds never returns an empty list.
 export interface BatteryDirectionsSourceTypeEnergyPreference {
-  type: "battery";
+  resource: "electricity";
+  type: "storage";
   stat_energy_from?: undefined;
   stat_energy_to?: undefined;
   stat_energy_from_grid?: string; // grid → battery
   stat_energy_from_solar?: string; // solar → battery
   stat_energy_to_home?: string; // battery → home
   stat_energy_to_grid?: string; // battery → grid
-  // Net power generated from power_config, + discharge and − charge
+  // Net power generated from rate_config, + discharge and − charge
   stat_rate?: string;
-  power_config?: BatteryDirectionsPowerConfig;
+  rate_config?: BatteryDirectionsRateConfig;
   stat_soc?: string;
   capacity?: number;
   entity_capacity?: string;
@@ -283,11 +291,10 @@ export const getBatteryFlowPowerIds = (
 ): BatteryFlowStatIds | undefined =>
   isBatteryDirections(source)
     ? {
-        grid_to_battery: source.power_config?.stat_rate_from_grid || undefined,
-        solar_to_battery:
-          source.power_config?.stat_rate_from_solar || undefined,
-        battery_to_home: source.power_config?.stat_rate_to_home || undefined,
-        battery_to_grid: source.power_config?.stat_rate_to_grid || undefined,
+        grid_to_battery: source.rate_config?.stat_rate_from_grid || undefined,
+        solar_to_battery: source.rate_config?.stat_rate_from_solar || undefined,
+        battery_to_home: source.rate_config?.stat_rate_to_home || undefined,
+        battery_to_grid: source.rate_config?.stat_rate_to_grid || undefined,
       }
     : undefined;
 
@@ -319,7 +326,8 @@ export const getBatteryPrimaryStat = (
 export interface MeterSourceTypeEnergyPreference<
   T extends MeteredResourceType = MeteredResourceType,
 > {
-  type: T;
+  resource: T;
+  type: "meter";
 
   // Usage meter, in a unit of one of the resource's unit classes
   stat_energy_from: string;
@@ -487,8 +495,40 @@ export interface EnergySourceByType {
   heat?: HeatSourceTypeEnergyPreference[];
 }
 
+export const isGridSource = (
+  source: EnergySource
+): source is GridSourceTypeEnergyPreference =>
+  source.resource === "electricity" && source.type === "meter";
+
+export const isSolarSource = (
+  source: EnergySource
+): source is SolarSourceTypeEnergyPreference => source.type === "production";
+
+export const isBatterySource = (
+  source: EnergySource
+): source is BatterySourceTypeEnergyPreference => source.type === "storage";
+
+export const isHomeSource = (
+  source: EnergySource
+): source is HomeSourceTypeEnergyPreference => source.type === "home";
+
+/** The source kinds of the v1 preferences, still used in card configs and editor routes */
+export type EnergySourceKind = keyof EnergySourceByType;
+
+const ELECTRICITY_SOURCE_KINDS = {
+  meter: "grid",
+  production: "solar",
+  storage: "battery",
+  home: "home",
+} as const satisfies Record<EnergySource["type"], EnergySourceKind>;
+
+export const getSourceKind = (source: EnergySource): EnergySourceKind =>
+  source.resource === "electricity"
+    ? ELECTRICITY_SOURCE_KINDS[source.type]
+    : source.resource;
+
 export const energySourcesByType = (prefs: EnergyPreferences) =>
-  groupBy(prefs.sources, (item) => item.type) as EnergySourceByType;
+  groupBy(prefs.sources, getSourceKind) as EnergySourceByType;
 
 export type FixedCostsByResource = Partial<
   Record<EnergyResourceType, FixedCostEnergyPreference[]>
@@ -835,10 +875,10 @@ export const getReferencedStatisticIds = (
   };
 
   for (const source of prefs.sources) {
-    if (!included(getSourceResource(source.type))) {
+    if (!included(source.resource)) {
       continue;
     }
-    if (source.type === "grid") {
+    if (isGridSource(source)) {
       if (source.stat_energy_from) {
         pushWithCost(source.stat_energy_from, source.stat_cost);
       }
@@ -873,7 +913,7 @@ export const getReferencedStatisticIdsPower = (
     ENERGY_RESOURCE_MAP[resource].fetchRates;
   return [
     ...prefs.sources
-      .filter((source) => fetched(getSourceResource(source.type)))
+      .filter((source) => fetched(source.resource))
       .map((source) => source.stat_rate),
     ...prefs.devices
       .filter((device) => fetched(device.resource))
@@ -1344,12 +1384,13 @@ export const getEnergyCombineSourcesStorageKey = (
 
 export const hasCombinableEnergySources = (
   prefs: EnergyPreferences,
-  types?: EnergySource["type"][]
+  kinds?: EnergySourceKind[]
 ): boolean => {
-  const sources = types
-    ? prefs.sources.filter((source) => types.includes(source.type))
-    : prefs.sources;
-  return new Set(sources.map((source) => source.type)).size < sources.length;
+  const sourceKinds = prefs.sources.map(getSourceKind);
+  const included = kinds
+    ? sourceKinds.filter((kind) => kinds.includes(kind))
+    : sourceKinds;
+  return new Set(included).size < included.length;
 };
 
 // When today's first hourly statistic becomes available (01:00 in the
@@ -1923,7 +1964,7 @@ const getSummedDataPartial = (
   const batteries: BatterySourceTypeEnergyPreference[] = [];
 
   for (const source of data.prefs.sources) {
-    if (source.type === "solar") {
+    if (isSolarSource(source)) {
       if (statIds.solar) {
         statIds.solar.push(source.stat_energy_from);
       } else {
@@ -1932,12 +1973,12 @@ const getSummedDataPartial = (
       continue;
     }
 
-    if (source.type === "home") {
+    if (isHomeSource(source)) {
       statIds.home = [source.stat_energy_to];
       continue;
     }
 
-    if (source.type === "battery") {
+    if (isBatterySource(source)) {
       batteries.push(source);
       const { charge, discharge } = getBatteryEnergyStatIds(source);
       if (statIds.to_battery) {
@@ -1950,7 +1991,7 @@ const getSummedDataPartial = (
       continue;
     }
 
-    if (source.type !== "grid") {
+    if (!isGridSource(source)) {
       continue;
     }
 
@@ -2717,29 +2758,26 @@ export const downloadEnergyData = (
   const grid_productions: string[] = [];
   const grid_consumptions_cost: string[] = [];
   const grid_productions_cost: string[] = [];
-  sources
-    .filter((s) => s.type === "grid")
-    .forEach((source) => {
-      const gridSource = source as GridSourceTypeEnergyPreference;
-      if (gridSource.stat_energy_from) {
-        grid_consumptions.push(gridSource.stat_energy_from);
-        const importCostId =
-          gridSource.stat_cost ||
-          state.info.cost_sensors[gridSource.stat_energy_from];
-        if (importCostId) {
-          grid_consumptions_cost.push(importCostId);
-        }
+  sources.filter(isGridSource).forEach((gridSource) => {
+    if (gridSource.stat_energy_from) {
+      grid_consumptions.push(gridSource.stat_energy_from);
+      const importCostId =
+        gridSource.stat_cost ||
+        state.info.cost_sensors[gridSource.stat_energy_from];
+      if (importCostId) {
+        grid_consumptions_cost.push(importCostId);
       }
-      if (gridSource.stat_energy_to) {
-        grid_productions.push(gridSource.stat_energy_to);
-        const exportCostId =
-          gridSource.stat_compensation ||
-          state.info.cost_sensors[gridSource.stat_energy_to];
-        if (exportCostId) {
-          grid_productions_cost.push(exportCostId);
-        }
+    }
+    if (gridSource.stat_energy_to) {
+      grid_productions.push(gridSource.stat_energy_to);
+      const exportCostId =
+        gridSource.stat_compensation ||
+        state.info.cost_sensors[gridSource.stat_energy_to];
+      if (exportCostId) {
+        grid_productions_cost.push(exportCostId);
       }
-    });
+    }
+  });
 
   printCategory(
     "grid_consumption",
@@ -2756,9 +2794,7 @@ export const downloadEnergyData = (
     grid_productions_cost
   );
 
-  const batteries = sources.filter(
-    (s): s is BatterySourceTypeEnergyPreference => s.type === "battery"
-  );
+  const batteries = sources.filter(isBatterySource);
   const battery_ins: string[] = [];
   const battery_outs: string[] = [];
   const battery_flows: Record<keyof BatteryFlowStatIds, string[]> = {
@@ -2806,22 +2842,16 @@ export const downloadEnergyData = (
   );
 
   const solar_productions: string[] = [];
-  sources
-    .filter((s) => s.type === "solar")
-    .forEach((source) => {
-      source = source as SolarSourceTypeEnergyPreference;
-      solar_productions.push(source.stat_energy_from);
-    });
+  sources.filter(isSolarSource).forEach((source) => {
+    solar_productions.push(source.stat_energy_from);
+  });
 
   printCategory("solar_production", solar_productions, electricUnit);
 
   const home_consumptions: string[] = [];
-  sources
-    .filter((s) => s.type === "home")
-    .forEach((source) => {
-      source = source as HomeSourceTypeEnergyPreference;
-      home_consumptions.push(source.stat_energy_to);
-    });
+  sources.filter(isHomeSource).forEach((source) => {
+    home_consumptions.push(source.stat_energy_to);
+  });
 
   printCategory("home_consumption", home_consumptions, electricUnit);
 

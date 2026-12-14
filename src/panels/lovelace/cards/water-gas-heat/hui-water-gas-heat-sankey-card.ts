@@ -145,7 +145,9 @@ abstract class HuiWaterGasHeatSankeyCard
     const data = this._data;
     const resource = this.resource;
     const prefs = data.prefs;
-    const sources = prefs.sources.filter((source) => source.type === resource);
+    const sources = prefs.sources.filter(
+      (source) => source.resource === resource
+    );
     const prefDevices = getResourceDevices(prefs, resource);
 
     const computedStyle = getComputedStyle(this);
@@ -174,7 +176,7 @@ abstract class HuiWaterGasHeatSankeyCard
     );
     const totalSourceSupply = sources.reduce(
       (total, source) =>
-        source.type === resource
+        source.resource === resource
           ? total + statValue(source.stat_energy_from)
           : total,
       0
@@ -220,7 +222,7 @@ abstract class HuiWaterGasHeatSankeyCard
       });
     }
     sources.forEach((source) => {
-      if (combineSources || source.type !== resource) {
+      if (combineSources || source.resource !== resource) {
         return;
       }
       const value = statValue(source.stat_energy_from);

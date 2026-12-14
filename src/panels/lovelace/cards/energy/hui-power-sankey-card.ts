@@ -32,6 +32,9 @@ import {
   getBatteryName,
   getBatteryPrimaryStat,
   getPowerFromState,
+  isBatterySource,
+  isGridSource,
+  isSolarSource,
   validateEnergyCollectionKey,
 } from "../../../../data/energy";
 import { EnergyCollectionController } from "../../../../data/energy-collection-controller";
@@ -133,10 +136,10 @@ class HuiPowerSankeyCard
       if (states && prefs) {
         [
           ...prefs.sources.flatMap((source) => {
-            if (source.type === "gas" || source.type === "water") {
+            if (source.resource === "gas" || source.resource === "water") {
               return [];
             }
-            if (source.type === "battery") {
+            if (isBatterySource(source)) {
               const rates = getBatteryFlowPowerIds(source);
               if (rates) {
                 return [
@@ -729,20 +732,18 @@ class HuiPowerSankeyCard
     let to_battery = 0;
 
     // Collect solar power
-    prefs.sources
-      .filter((source) => source.type === "solar")
-      .forEach((source) => {
-        if (source.type === "solar" && source.stat_rate) {
-          const value = this._getCurrentPower(source.stat_rate);
-          if (value > 0) {
-            solar += value;
-          }
+    prefs.sources.filter(isSolarSource).forEach((source) => {
+      if (isSolarSource(source) && source.stat_rate) {
+        const value = this._getCurrentPower(source.stat_rate);
+        if (value > 0) {
+          solar += value;
         }
-      });
+      }
+    });
 
     // Collect grid power (positive = import, negative = export)
     const gridValues = prefs.sources.flatMap((source) =>
-      source.type === "grid" && source.stat_rate
+      isGridSource(source) && source.stat_rate
         ? [this._getCurrentPower(source.stat_rate)]
         : []
     );
@@ -767,7 +768,7 @@ class HuiPowerSankeyCard
       battery_to_grid: 0,
     };
     prefs.sources.forEach((source) => {
-      if (source.type !== "battery") {
+      if (!isBatterySource(source)) {
         return;
       }
       const rates = getBatteryFlowPowerIds(source);
@@ -798,7 +799,7 @@ class HuiPowerSankeyCard
 
     const hasGridPower = gridValues.length > 0;
     const hasSolarPower = prefs.sources.some(
-      (source) => source.type === "solar" && source.stat_rate
+      (source) => isSolarSource(source) && source.stat_rate
     );
     const flows = computeConsumptionSingle(
       {

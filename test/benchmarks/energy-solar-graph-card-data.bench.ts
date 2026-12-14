@@ -23,7 +23,8 @@ const solarPrefs = (sources: number, forecast: boolean): EnergyPreferences => {
   const energySources: SolarSourceTypeEnergyPreference[] = [];
   for (let i = 0; i < sources; i++) {
     energySources.push({
-      type: "solar",
+      resource: "electricity",
+      type: "production",
       stat_energy_from:
         i === 0 ? "sensor.solar_production" : `sensor.solar_production_${i}`,
       config_entry_solar_forecast: forecast ? [`entry_${i}`] : null,

@@ -317,7 +317,8 @@ describe("MaintenanceViewStrategy.generate", () => {
     mockEnergyPreferences(hass, {
       sources: [
         {
-          type: "battery",
+          resource: "electricity",
+          type: "storage",
           stat_energy_from: "sensor.home_battery_out",
           stat_energy_to: "sensor.home_battery_in",
           stat_soc: "sensor.home_battery_soc",

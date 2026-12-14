@@ -4,7 +4,8 @@ import { getBatteryCapacity } from "../../src/data/energy-battery";
 import { createMockEntityState } from "../fixtures/hass";
 
 const battery: BatterySourceTypeEnergyPreference = {
-  type: "battery",
+  resource: "electricity",
+  type: "storage",
   stat_energy_from: "sensor.discharged",
   stat_energy_to: "sensor.charged",
 };

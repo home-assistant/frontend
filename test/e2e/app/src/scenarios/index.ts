@@ -522,7 +522,8 @@ const energyHeatScenario = (
     ...EMPTY_PREFERENCES,
     sources: sources ?? [
       {
-        type: "heat",
+        resource: "heat",
+        type: "meter",
         stat_energy_from: "sensor.district_heat",
         number_energy_price: 0.12,
         entity_energy_price: null,
@@ -647,7 +648,8 @@ export const scenarios: Record<string, Scenario> = {
   "energy-heat-external": (hass) =>
     energyHeatScenario(hass, [
       {
-        type: "heat",
+        resource: "heat",
+        type: "meter",
         stat_energy_from: "district:heat",
         stat_cost: "district:cost",
         entity_energy_price: "sensor.heat_price",

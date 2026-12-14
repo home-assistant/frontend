@@ -26,7 +26,7 @@ import type {
   EnergyValidationIssue,
   GridSourceTypeEnergyPreference,
 } from "../../../../data/energy";
-import { saveEnergyPreferences } from "../../../../data/energy";
+import { isGridSource, saveEnergyPreferences } from "../../../../data/energy";
 import type { StatisticsMetaData } from "../../../../data/recorder";
 import { getStatisticLabel } from "../../../../data/recorder";
 import { showConfigFlowDialog } from "../../../../dialogs/config-flow/show-dialog-config-flow";
@@ -56,10 +56,6 @@ import "../ha-energy-editor-page";
 import type { EnergyEditorPageConfig } from "../ha-energy-editor-page";
 import "./ha-energy-validation-result";
 import { energyCardStyles } from "./styles";
-
-const isGridSource = (
-  source: EnergyPreferences["sources"][number]
-): source is GridSourceTypeEnergyPreference => source.type === "grid";
 
 // At least one of import/export/power must exist (enforced by validation)
 const primaryStat = (source: GridSourceTypeEnergyPreference) =>

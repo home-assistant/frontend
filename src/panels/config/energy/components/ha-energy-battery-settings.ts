@@ -26,6 +26,9 @@ import {
   getBatteryFlowStatIds,
   getBatteryName,
   getBatteryPrimaryStat,
+  isBatterySource,
+  isGridSource,
+  isSolarSource,
   saveEnergyPreferences,
 } from "../../../../data/energy";
 import type { StatisticsMetaData } from "../../../../data/recorder";
@@ -54,10 +57,6 @@ import "../ha-energy-editor-page";
 import type { EnergyEditorPageConfig } from "../ha-energy-editor-page";
 import "./ha-energy-validation-result";
 import { energyCardStyles } from "./styles";
-
-const isBatterySource = (
-  source: EnergyPreferences["sources"][number]
-): source is BatterySourceTypeEnergyPreference => source.type === "battery";
 
 @customElement("ha-energy-battery-settings")
 export class EnergyBatterySettings extends LitElement {
@@ -318,12 +317,12 @@ export class EnergyBatterySettings extends LitElement {
         source: source ? { ...source } : undefined,
         battery_sources: sources.filter(isBatterySource),
         has_grid_import: sources.some(
-          (src) => src.type === "grid" && !!src.stat_energy_from
+          (src) => isGridSource(src) && !!src.stat_energy_from
         ),
         has_grid_export: sources.some(
-          (src) => src.type === "grid" && !!src.stat_energy_to
+          (src) => isGridSource(src) && !!src.stat_energy_to
         ),
-        has_solar: sources.some((src) => src.type === "solar"),
+        has_solar: sources.some(isSolarSource),
         saveCallback: (newSource) => this._saveSource(newSource, source),
       },
     };

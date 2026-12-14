@@ -33,20 +33,35 @@ const makePrefs = (
 });
 
 const GRID_RETURN = source({
-  type: "grid",
+  resource: "electricity",
+  type: "meter",
   stat_energy_from: "sensor.grid_in",
   stat_energy_to: "sensor.grid_out",
 });
-const SOLAR = source({ type: "solar", stat_energy_from: "sensor.solar" });
-const GAS = source({ type: "gas", stat_energy_from: "sensor.gas" });
-const WATER = source({ type: "water", stat_energy_from: "sensor.water" });
+const SOLAR = source({
+  resource: "electricity",
+  type: "production",
+  stat_energy_from: "sensor.solar",
+});
+const GAS = source({
+  resource: "gas",
+  type: "meter",
+  stat_energy_from: "sensor.gas",
+});
+const WATER = source({
+  resource: "water",
+  type: "meter",
+  stat_energy_from: "sensor.water",
+});
 const GAS_RATE = source({
-  type: "gas",
+  resource: "gas",
+  type: "meter",
   stat_energy_from: "sensor.gas",
   stat_rate: "sensor.gas_rate",
 });
 const WATER_RATE = source({
-  type: "water",
+  resource: "water",
+  type: "meter",
   stat_energy_from: "sensor.water",
   stat_rate: "sensor.water_rate",
 });
@@ -204,7 +219,8 @@ describe("source predicates", () => {
         makePrefs({
           sources: [
             source({
-              type: "solar",
+              resource: "electricity",
+              type: "production",
               stat_energy_from: "sensor.solar",
               stat_rate: "sensor.solar_power",
             }),
@@ -336,7 +352,9 @@ describe("gas devices", () => {
 describe("heat sources", () => {
   it("provides independent heat cards without adding electricity content", () => {
     const prefs = makePrefs({
-      sources: [{ type: "heat", stat_energy_from: "sensor.heat" }],
+      sources: [
+        { resource: "heat", type: "meter", stat_energy_from: "sensor.heat" },
+      ],
     });
     expect(hasHeatSource(prefs)).toBe(true);
     expect(hasEnergySource(prefs)).toBe(false);

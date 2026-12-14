@@ -84,7 +84,7 @@ abstract class HuiWaterGasFlowSankeyCard
       if (states && prefs) {
         [
           ...prefs.sources.map((source) =>
-            source.type === this.resource ? source.stat_rate : undefined
+            source.resource === this.resource ? source.stat_rate : undefined
           ),
           ...getResourceDevices(prefs, this.resource).map(
             (device) => device.stat_rate
@@ -184,7 +184,7 @@ abstract class HuiWaterGasFlowSankeyCard
     // Collect sources with a live stat_rate
     const sources = prefs.sources.filter(
       (source) =>
-        source.type === resource &&
+        source.resource === resource &&
         source.stat_rate &&
         getFlowRateFromState(this._states[source.stat_rate]) !== undefined
     );
@@ -198,7 +198,7 @@ abstract class HuiWaterGasFlowSankeyCard
 
     let totalInflow = 0;
     sources.forEach((source) => {
-      if (source.type === resource && source.stat_rate) {
+      if (source.resource === resource && source.stat_rate) {
         const value = this._getCurrentFlowRate(source.stat_rate, rateUnit);
         if (value > 0) totalInflow += value;
       }
@@ -257,7 +257,7 @@ abstract class HuiWaterGasFlowSankeyCard
     if (showHomeNode) {
       // Add source nodes and link to home
       sources.forEach((source) => {
-        if (source.type !== resource || !source.stat_rate) return;
+        if (source.resource !== resource || !source.stat_rate) return;
         const value = this._getCurrentFlowRate(source.stat_rate, rateUnit);
         if (value <= 0) return;
         const sourceNodeId = `${resource}_source_${source.stat_rate}`;
@@ -292,7 +292,7 @@ abstract class HuiWaterGasFlowSankeyCard
       rootNodeId = `${resource}_source`;
     } else {
       const source = sources[0];
-      if (source.type === resource && source.stat_rate) {
+      if (source.resource === resource && source.stat_rate) {
         const value = this._getCurrentFlowRate(source.stat_rate, rateUnit);
         nodes.push({
           id: source.stat_rate,

@@ -13,6 +13,7 @@ import type {
   EnergyPreferences,
   GridSourceTypeEnergyPreference,
 } from "../../../data/energy";
+import { isGridSource } from "../../../data/energy";
 import { domainToName } from "../../../data/integration";
 import type { LovelaceCardConfig } from "../../../data/lovelace/config/card";
 import type { LovelaceSectionConfig } from "../../../data/lovelace/config/section";
@@ -614,9 +615,8 @@ export const generateDefaultViewConfig = (
 
   if (energyPrefs && !hideEnergy) {
     // Distribution card requires the grid to be configured
-    const grid = energyPrefs.sources.find(
-      (source) => source.type === "grid"
-    ) as GridSourceTypeEnergyPreference | undefined;
+    const grid = energyPrefs.sources.find(isGridSource) as
+      GridSourceTypeEnergyPreference | undefined;
 
     if (grid && grid.stat_energy_from) {
       energyCard = {

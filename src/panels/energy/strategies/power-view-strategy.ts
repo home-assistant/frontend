@@ -3,6 +3,7 @@ import { customElement } from "lit/decorators";
 import {
   DEFAULT_ENERGY_COLLECTION_KEY,
   getEnergyDataCollection,
+  isBatterySource,
 } from "../../../data/energy";
 import type { BatterySourceTypeEnergyPreference } from "../../../data/energy";
 import type { LovelaceViewConfig } from "../../../data/lovelace/config/view";
@@ -103,7 +104,7 @@ export class PowerViewStrategy extends ReactiveElement {
 
     const batterySources = prefs.sources.filter(
       (s): s is BatterySourceTypeEnergyPreference =>
-        s.type === "battery" && !!s.stat_soc
+        isBatterySource(s) && !!s.stat_soc
     );
     batterySources.forEach((source) => {
       badges.push({

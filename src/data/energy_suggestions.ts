@@ -4,7 +4,7 @@ import type {
   EnergyResourceType,
   MeteredResourceType,
 } from "./energy";
-import { getResourceUnitClass } from "./energy";
+import { getResourceUnitClass, isHomeSource } from "./energy";
 import type { EnergyUsageUnitClass } from "./energy-resources";
 import { ENERGY_RESOURCES } from "./energy-resources";
 import type { StatisticsMetaData } from "./recorder";
@@ -149,9 +149,7 @@ export const computeEnergySuggestions = (
       getResourceUnitClass(resource.key, input.preferences, metadata),
     ])
   ) as Record<EnergyResourceType, EnergyUsageUnitClass | undefined>;
-  const hasHome = input.preferences.sources.some(
-    (source) => source.type === "home"
-  );
+  const hasHome = input.preferences.sources.some(isHomeSource);
 
   const suggestions: EnergyMeterSuggestion[] = [];
   for (const meta of input.statistics) {

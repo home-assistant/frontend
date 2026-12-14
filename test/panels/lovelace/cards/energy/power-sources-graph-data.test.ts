@@ -6,7 +6,12 @@
 import { describe, expect, it } from "vitest";
 import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { EnergyData, EnergySource } from "../../../../../src/data/energy";
-import { backfillPowerStatsFromHourly } from "../../../../../src/data/energy";
+import {
+  backfillPowerStatsFromHourly,
+  isBatterySource,
+  isGridSource,
+  isSolarSource,
+} from "../../../../../src/data/energy";
 import {
   generatePowerSourcesGraphData,
   getPowerLegendValues,
@@ -60,13 +65,13 @@ const buildEnergyData = (seed: number, o: BuildOptions): EnergyData => {
   });
   const ids: string[] = [];
   for (const source of prefs.sources) {
-    if (source.type === "grid") {
+    if (isGridSource(source)) {
       source.stat_rate = RATE_IDS.grid;
       ids.push(RATE_IDS.grid);
-    } else if (source.type === "solar") {
+    } else if (isSolarSource(source)) {
       source.stat_rate = RATE_IDS.solar;
       ids.push(RATE_IDS.solar);
-    } else if (source.type === "battery") {
+    } else if (isBatterySource(source)) {
       source.stat_rate = RATE_IDS.battery;
       ids.push(RATE_IDS.battery);
     }
@@ -323,13 +328,15 @@ describe("getPowerLegendValues", () => {
 const HOME_RATE_ID = "sensor.home_power";
 
 const homeSource = {
+  resource: "electricity",
   type: "home",
   stat_energy_to: "sensor.home_energy",
   stat_rate: HOME_RATE_ID,
 } as EnergySource;
 
 const solarSource = {
-  type: "solar",
+  resource: "electricity",
+  type: "production",
   stat_energy_from: "sensor.solar_energy",
   stat_rate: RATE_IDS.solar,
   config_entry_solar_forecast: null,
@@ -452,7 +459,8 @@ describe("generatePowerSourcesGraphData with separate sources", () => {
       [
         solarSource,
         {
-          type: "battery",
+          resource: "electricity",
+          type: "storage",
           stat_energy_from: "sensor.battery_out",
           stat_energy_to: "sensor.battery_in",
           stat_rate: RATE_IDS.battery,
@@ -582,7 +590,8 @@ describe("generatePowerSourcesGraphData with hourly power backfill", () => {
     const energyData = buildHomeEnergyData(
       [
         {
-          type: "grid",
+          resource: "electricity",
+          type: "meter",
           stat_energy_from: "sensor.grid_in",
           stat_energy_to: null,
           stat_cost: null,
@@ -595,7 +604,8 @@ describe("generatePowerSourcesGraphData with hourly power backfill", () => {
           stat_rate: RATE_IDS.grid,
         } as EnergySource,
         {
-          type: "battery",
+          resource: "electricity",
+          type: "storage",
           stat_energy_from: "sensor.battery_out",
           stat_energy_to: "sensor.battery_in",
           stat_rate: RATE_IDS.battery,

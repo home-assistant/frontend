@@ -38,6 +38,10 @@ import {
   getBatteryName,
   getSuggestedPeriod,
   getSummedData,
+  getSourceKind,
+  isBatterySource,
+  isGridSource,
+  isSolarSource,
   validateEnergyCollectionKey,
 } from "../../../../data/energy";
 import { EnergyCollectionController } from "../../../../data/energy-collection-controller";
@@ -356,8 +360,9 @@ export class HuiEnergyUsageGraphCard
       (["grid", "battery"] as const).filter(
         (type) =>
           combine &&
-          energyData.prefs.sources.filter((source) => source.type === type)
-            .length > 1
+          energyData.prefs.sources.filter(
+            (source) => getSourceKind(source) === type
+          ).length > 1
       )
     );
     const datasets: BarSeriesOption[] = [];
@@ -395,7 +400,7 @@ export class HuiEnergyUsageGraphCard
     };
 
     for (const source of energyData.prefs.sources) {
-      if (source.type === "solar") {
+      if (isSolarSource(source)) {
         if (statIds.solar) {
           statIds.solar.push(source.stat_energy_from);
         } else {
@@ -404,7 +409,7 @@ export class HuiEnergyUsageGraphCard
         continue;
       }
 
-      if (source.type === "battery") {
+      if (isBatterySource(source)) {
         const { charge, discharge } = getBatteryEnergyStatIds(source);
         const chargeKey = charge[0];
         const dischargeKey = discharge[0];
@@ -443,7 +448,7 @@ export class HuiEnergyUsageGraphCard
         continue;
       }
 
-      if (source.type !== "grid") {
+      if (!isGridSource(source)) {
         continue;
       }
 

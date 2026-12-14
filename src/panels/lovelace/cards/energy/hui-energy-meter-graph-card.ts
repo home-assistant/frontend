@@ -283,7 +283,7 @@ export abstract class EnergyMeterGraphCard
         source
       ): source is
         WaterSourceTypeEnergyPreference | HeatSourceTypeEnergyPreference =>
-        source.type === this._resource
+        source.resource === this._resource
     );
 
     const combine =

@@ -1034,7 +1034,8 @@ test.describe("Heat energy", () => {
     expect(prefs).toMatchObject({
       sources: [
         {
-          type: "heat",
+          resource: "heat",
+          type: "meter",
           name: "City heat",
           number_energy_price: 0,
           entity_energy_price: null,
@@ -1116,7 +1117,8 @@ test.describe("Heat energy", () => {
     expect(prefs).toMatchObject({
       sources: [
         {
-          type: "heat",
+          resource: "heat",
+          type: "meter",
           stat_energy_from: "district:heat",
           stat_cost: "district:cost",
           entity_energy_price: null,

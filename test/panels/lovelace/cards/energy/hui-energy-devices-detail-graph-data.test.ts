@@ -9,6 +9,7 @@ import type {
   DeviceConsumptionEnergyPreference,
   EnergyPreferences,
 } from "../../../../../src/data/energy";
+import { isGridSource } from "../../../../../src/data/energy";
 import type { EnergyDevicesDetailGraphCardConfig } from "../../../../../src/panels/lovelace/cards/types";
 import {
   generateEnergyDevicesDetailGraphData,
@@ -246,7 +247,7 @@ describe("generateEnergyDevicesDetailGraphData", () => {
       const prefs: EnergyPreferences = {
         ...gridPrefs,
         sources: gridPrefs.sources.map((s) =>
-          s.type === "grid" ? { ...s, stat_energy_to: null } : s
+          isGridSource(s) ? { ...s, stat_energy_to: null } : s
         ),
         devices: [
           {
@@ -346,7 +347,7 @@ describe("generateEnergyDevicesDetailGraphData", () => {
       prefs: {
         ...gridPrefs,
         sources: gridPrefs.sources.map((s) =>
-          s.type === "grid" ? { ...s, stat_energy_to: null } : s
+          isGridSource(s) ? { ...s, stat_energy_to: null } : s
         ),
         devices: [
           {
@@ -470,7 +471,7 @@ describe("generateEnergyDevicesDetailGraphData", () => {
         },
       ],
     };
-    const waterSource = prefs.sources.find((s) => s.type === "water");
+    const waterSource = prefs.sources.find((s) => s.resource === "water");
     assert.exists(waterSource);
     const waterStatId = (waterSource as { stat_energy_from: string })
       .stat_energy_from;

@@ -1679,7 +1679,11 @@ describe("getEnergyDataCollection overlapping refreshes", () => {
 
   it("re-publishes combineSources without refetching and remembers only explicit choices", async () => {
     vi.useFakeTimers();
-    const solar = { type: "solar", stat_energy_from: "sensor.solar" };
+    const solar = {
+      resource: "electricity",
+      type: "production",
+      stat_energy_from: "sensor.solar",
+    };
     const prefs = {
       ...EMPTY_PREFERENCES,
       sources: [solar, { ...solar, stat_energy_from: "sensor.solar_2" }],
@@ -2221,7 +2225,8 @@ describe("getEnergyDataCollection statistics range", () => {
         ...EMPTY_PREFERENCES,
         sources: [
           {
-            type: "solar",
+            resource: "electricity",
+            type: "production",
             stat_energy_from: "sensor.solar_energy",
             config_entry_solar_forecast: null,
           },
@@ -2329,7 +2334,8 @@ describe("getEnergyDataCollection gas energy unit", () => {
         })),
         sources: [
           ...statisticIds.map((id) => ({
-            type: "gas" as const,
+            resource: "gas" as const,
+            type: "meter" as const,
             stat_energy_from: id,
             stat_cost: null,
             entity_energy_price: null,
@@ -2428,9 +2434,14 @@ describe("getEnergyDataCollection gas energy unit", () => {
   });
 
   const sharedSources: Record<string, EnergySource> = {
-    heat: { type: "heat", stat_energy_from: "integration:gas" },
+    heat: {
+      resource: "heat",
+      type: "meter",
+      stat_energy_from: "integration:gas",
+    },
     grid: {
-      type: "grid",
+      resource: "electricity",
+      type: "meter",
       stat_energy_from: "integration:gas",
       stat_energy_to: null,
       stat_cost: null,
@@ -2441,12 +2452,14 @@ describe("getEnergyDataCollection gas energy unit", () => {
       number_energy_price_export: null,
     },
     solar: {
-      type: "solar",
+      resource: "electricity",
+      type: "production",
       stat_energy_from: "integration:gas",
       config_entry_solar_forecast: null,
     },
     battery: {
-      type: "battery",
+      resource: "electricity",
+      type: "storage",
       stat_energy_from: "integration:gas",
       stat_energy_to: "integration:other",
     },
@@ -3104,12 +3117,14 @@ describe("heat statistics", () => {
       ...EMPTY_PREFERENCES,
       sources: [
         {
-          type: "heat",
+          resource: "heat",
+          type: "meter",
           stat_energy_from: "sensor.heat",
           stat_rate: "sensor.heat_power",
         },
         {
-          type: "gas",
+          resource: "gas",
+          type: "meter",
           stat_energy_from: "sensor.gas",
           stat_rate: "sensor.gas_flow",
           stat_cost: null,
@@ -3117,7 +3132,8 @@ describe("heat statistics", () => {
           number_energy_price: null,
         },
         {
-          type: "water",
+          resource: "water",
+          type: "meter",
           stat_energy_from: "sensor.water",
           stat_rate: "sensor.water_flow",
           stat_cost: null,
@@ -3125,7 +3141,8 @@ describe("heat statistics", () => {
           number_energy_price: null,
         },
         {
-          type: "solar",
+          resource: "electricity",
+          type: "production",
           stat_energy_from: "sensor.solar",
           stat_rate: "sensor.solar_power",
           config_entry_solar_forecast: null,
@@ -3152,17 +3169,20 @@ describe("heat statistics", () => {
       ...EMPTY_PREFERENCES,
       sources: [
         {
-          type: "heat",
+          resource: "heat",
+          type: "meter",
           stat_energy_from: "sensor.heat",
           number_energy_price: 0.5,
         },
         {
-          type: "heat",
+          resource: "heat",
+          type: "meter",
           stat_energy_from: "district:heat",
           stat_cost: "district:cost",
         },
         {
-          type: "solar",
+          resource: "electricity",
+          type: "production",
           stat_energy_from: "sensor.solar",
           config_entry_solar_forecast: null,
         },
@@ -3236,7 +3256,8 @@ describe("heat statistics", () => {
         ...EMPTY_PREFERENCES,
         sources: [
           {
-            type: "heat",
+            resource: "heat",
+            type: "meter",
             stat_energy_from: "sensor.heat",
             number_energy_price: 0.5,
           },
@@ -3266,7 +3287,8 @@ describe("calculateGridNetCost", () => {
   const grid = (
     overrides: Partial<GridSourceTypeEnergyPreference>
   ): GridSourceTypeEnergyPreference => ({
-    type: "grid",
+    resource: "electricity",
+    type: "meter",
     stat_energy_from: "sensor.import",
     stat_energy_to: "sensor.export",
     stat_cost: null,
@@ -3338,7 +3360,8 @@ describe("calculateResourceCost", () => {
   const series = (...changes: (number | null)[]) =>
     changes.map((change, i) => ({ start: i, end: i + 1, change }));
   const gas = (stat_energy_from: string, stat_cost: string | null = null) => ({
-    type: "gas" as const,
+    resource: "gas" as const,
+    type: "meter" as const,
     stat_energy_from,
     stat_cost,
     entity_energy_price: null,

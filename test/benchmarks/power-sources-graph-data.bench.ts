@@ -1,5 +1,10 @@
 import { describe, test } from "vitest";
 import type { EnergyData } from "../../src/data/energy";
+import {
+  isGridSource,
+  isSolarSource,
+  isBatterySource,
+} from "../../src/data/energy";
 import { generatePowerSourcesGraphData } from "../../src/panels/lovelace/cards/energy/power-sources-graph-data";
 import { createMockComputedStyle } from "../fixtures/computed-style";
 import { mockLocalize } from "../fixtures/hass";
@@ -39,13 +44,13 @@ const buildEnergyData = (
   });
   const ids: string[] = [];
   for (const source of prefs.sources) {
-    if (source.type === "grid") {
+    if (isGridSource(source)) {
       source.stat_rate = RATE_IDS.grid;
       ids.push(RATE_IDS.grid);
-    } else if (source.type === "solar") {
+    } else if (isSolarSource(source)) {
       source.stat_rate = RATE_IDS.solar;
       ids.push(RATE_IDS.solar);
-    } else if (source.type === "battery") {
+    } else if (isBatterySource(source)) {
       source.stat_rate = RATE_IDS.battery;
       ids.push(RATE_IDS.battery);
     }
@@ -83,12 +88,11 @@ const buildManySeriesEnergyData = (
   const sources: EnergyData["prefs"]["sources"] = [];
   const ids: string[] = [];
   for (const source of prefs.sources) {
-    const type =
-      source.type === "grid"
-        ? "grid"
-        : source.type === "solar"
-          ? "solar"
-          : "battery";
+    const type = isGridSource(source)
+      ? "grid"
+      : isSolarSource(source)
+        ? "solar"
+        : "battery";
     for (let i = 0; i < seriesPerType; i++) {
       const id = `sensor.${type}_power_${i}`;
       ids.push(id);

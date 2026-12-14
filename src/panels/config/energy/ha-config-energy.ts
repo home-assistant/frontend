@@ -27,6 +27,7 @@ import {
   getEnergyPreferences,
   getEnergyPreferenceValidation,
   getReferencedStatisticIds,
+  isGridSource,
 } from "../../../data/energy";
 import {
   apiContext,
@@ -76,7 +77,13 @@ const TABS: PageNavigation[] = ENERGY_RESOURCES.map((resource) => ({
 const EDITOR_KINDS: Record<string, string[]> = Object.fromEntries(
   ENERGY_RESOURCES.map((resource) => [
     resource.key,
-    [...resource.sourceTypes, "device", "fixed_cost"],
+    [
+      ...(resource.key === "electricity"
+        ? ["grid", "solar", "battery", "home"]
+        : [resource.key]),
+      "device",
+      "fixed_cost",
+    ],
   ])
 );
 
@@ -328,7 +335,7 @@ class HaConfigEnergy extends LitElement {
     // costs show next to the grid.
     const costSources =
       resource === "electricity"
-        ? prefs.sources.filter((source) => source.type === "grid")
+        ? prefs.sources.filter(isGridSource)
         : getResourceSources(prefs, resource);
     if (
       !costSources.length &&

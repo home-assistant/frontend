@@ -30,7 +30,8 @@ const baseParams = { states, formatEntityName, darkMode: false };
 // Energy preferences with only gas sources (the card filters to type "gas").
 const gasOnlyPrefs = (sources: number): EnergyPreferences => ({
   sources: Array.from({ length: sources }, (_, i) => ({
-    type: "gas" as const,
+    resource: "gas" as const,
+    type: "meter" as const,
     stat_energy_from: `sensor.gas_consumption_${i}`,
     stat_cost: null,
     entity_energy_price: null,
@@ -114,7 +115,8 @@ describe("generateEnergyGasGraphData", () => {
     const prefs: EnergyPreferences = {
       sources: [
         {
-          type: "gas",
+          resource: "gas",
+          type: "meter",
           stat_energy_from: "sensor.gas_named",
           name: "My gas meter",
           stat_cost: null,
@@ -122,7 +124,8 @@ describe("generateEnergyGasGraphData", () => {
           number_energy_price: null,
         },
         {
-          type: "gas",
+          resource: "gas",
+          type: "meter",
           stat_energy_from: "sensor.gas_from_state",
           stat_cost: null,
           entity_energy_price: null,

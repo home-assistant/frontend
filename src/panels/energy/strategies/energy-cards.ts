@@ -3,6 +3,12 @@ import type {
   EnergyPreferences,
   GridSourceTypeEnergyPreference,
 } from "../../../data/energy";
+import {
+  isGridSource,
+  isSolarSource,
+  isBatterySource,
+  isHomeSource,
+} from "../../../data/energy";
 import type { LovelaceStrategyConfig } from "../../../data/lovelace/config/strategy";
 import { getResourceDevices } from "../../../data/energy-resources";
 
@@ -25,23 +31,23 @@ export type EnergyViewPath =
 export const hasGridSource = (prefs: EnergyPreferences): boolean =>
   prefs.sources.some(
     (source): source is GridSourceTypeEnergyPreference =>
-      source.type === "grid" &&
+      isGridSource(source) &&
       (!!source.stat_energy_from || !!source.stat_energy_to)
   );
 
 export const hasReturn = (prefs: EnergyPreferences): boolean =>
   prefs.sources.some(
-    (source) => source.type === "grid" && !!source.stat_energy_to
+    (source) => isGridSource(source) && !!source.stat_energy_to
   );
 
 export const hasSolar = (prefs: EnergyPreferences): boolean =>
-  prefs.sources.some((source) => source.type === "solar");
+  prefs.sources.some(isSolarSource);
 
 export const hasHomeSource = (prefs: EnergyPreferences): boolean =>
-  prefs.sources.some((source) => source.type === "home");
+  prefs.sources.some(isHomeSource);
 
 export const hasBattery = (prefs: EnergyPreferences): boolean =>
-  prefs.sources.some((source) => source.type === "battery");
+  prefs.sources.some(isBatterySource);
 
 /** Any electricity-relevant source: grid, solar, or battery. */
 export const hasEnergySource = (prefs: EnergyPreferences): boolean =>
@@ -51,13 +57,13 @@ export const hasEnergySource = (prefs: EnergyPreferences): boolean =>
   hasHomeSource(prefs);
 
 export const hasGasSource = (prefs: EnergyPreferences): boolean =>
-  prefs.sources.some((source) => source.type === "gas");
+  prefs.sources.some((source) => source.resource === "gas");
 
 export const hasHeatSource = (prefs: EnergyPreferences): boolean =>
-  prefs.sources.some((source) => source.type === "heat");
+  prefs.sources.some((source) => source.resource === "heat");
 
 export const hasWaterSource = (prefs: EnergyPreferences): boolean =>
-  prefs.sources.some((source) => source.type === "water");
+  prefs.sources.some((source) => source.resource === "water");
 
 export const hasWaterDevices = (prefs: EnergyPreferences): boolean =>
   getResourceDevices(prefs, "water").length > 0;
@@ -73,11 +79,11 @@ export const hasDeviceConsumption = (prefs: EnergyPreferences): boolean =>
 
 export const hasPowerSources = (prefs: EnergyPreferences): boolean =>
   prefs.sources.some((source) => {
-    if (source.type === "home" && !!source.stat_rate) return true;
-    if (source.type === "solar" && source.stat_rate) return true;
-    if (source.type === "battery" && source.stat_rate) return true;
-    if (source.type === "grid") {
-      return !!source.stat_rate || !!source.power_config;
+    if (isHomeSource(source) && !!source.stat_rate) return true;
+    if (isSolarSource(source) && source.stat_rate) return true;
+    if (isBatterySource(source) && source.stat_rate) return true;
+    if (isGridSource(source)) {
+      return !!source.stat_rate || !!source.rate_config;
     }
     return false;
   });
@@ -93,11 +99,15 @@ export const hasGasRateDevices = (prefs: EnergyPreferences): boolean =>
 
 /** A water source exposing a live flow-rate statistic. */
 export const hasWaterRateSource = (prefs: EnergyPreferences): boolean =>
-  prefs.sources.some((source) => source.type === "water" && !!source.stat_rate);
+  prefs.sources.some(
+    (source) => source.resource === "water" && !!source.stat_rate
+  );
 
 /** A gas source exposing a live flow-rate statistic. */
 export const hasGasRateSource = (prefs: EnergyPreferences): boolean =>
-  prefs.sources.some((source) => source.type === "gas" && !!source.stat_rate);
+  prefs.sources.some(
+    (source) => source.resource === "gas" && !!source.stat_rate
+  );
 
 /** Whether the Now view has any live power or flow-rate content to show. */
 export const hasNowViewContent = (prefs: EnergyPreferences): boolean =>
