@@ -37,29 +37,21 @@ class HaProfileSectionLocalization extends LitElement {
             <div class="card-content">
               ${this.hass.localize("ui.panel.profile.localization_detail")}
             </div>
-            <ha-pick-language-row
-              .narrow=${this.narrow}
-              .hass=${this.hass}
-            ></ha-pick-language-row>
+            <ha-pick-language-row .narrow=${this.narrow}></ha-pick-language-row>
             <ha-pick-time-zone-row
               .narrow=${this.narrow}
-              .hass=${this.hass}
             ></ha-pick-time-zone-row>
             <ha-pick-number-format-row
               .narrow=${this.narrow}
-              .hass=${this.hass}
             ></ha-pick-number-format-row>
             <ha-pick-time-format-row
               .narrow=${this.narrow}
-              .hass=${this.hass}
             ></ha-pick-time-format-row>
             <ha-pick-date-format-row
               .narrow=${this.narrow}
-              .hass=${this.hass}
             ></ha-pick-date-format-row>
             <ha-pick-first-weekday-row
               .narrow=${this.narrow}
-              .hass=${this.hass}
             ></ha-pick-first-weekday-row>
           </ha-card>
         </div>

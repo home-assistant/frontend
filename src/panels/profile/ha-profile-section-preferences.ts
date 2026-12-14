@@ -78,7 +78,6 @@ class HaProfileSectionPreferences extends LitElement {
             </div>
             <ha-pick-dashboard-row
               .narrow=${this.narrow}
-              .hass=${this.hass}
             ></ha-pick-dashboard-row>
             <ha-row-item>
               <span slot="headline"
@@ -106,7 +105,6 @@ class HaProfileSectionPreferences extends LitElement {
               this.hass.user!.is_admin
                 ? html`
                     <ha-entity-id-picker-row
-                      .hass=${this.hass}
                       .coreUserData=${this._coreUserData}
                     ></ha-entity-id-picker-row>
                   `
