@@ -45,24 +45,20 @@ class HaProfileSectionSecurity extends LitElement {
                   <ha-change-password-card
                     .refreshTokens=${this._refreshTokens}
                     @hass-refresh-tokens=${this._refreshRefreshTokens}
-                    .hass=${this.hass}
                   ></ha-change-password-card>
                 `
               : ""
           }
           <ha-mfa-modules-card
-            .hass=${this.hass}
             .mfaModules=${this.hass.user!.mfa_modules}
           ></ha-mfa-modules-card>
 
           <ha-refresh-tokens-card
-            .hass=${this.hass}
             .refreshTokens=${this._refreshTokens}
             @hass-refresh-tokens=${this._refreshRefreshTokens}
           ></ha-refresh-tokens-card>
 
           <ha-long-lived-access-tokens-card
-            .hass=${this.hass}
             .refreshTokens=${this._refreshTokens}
             @hass-refresh-tokens=${this._refreshRefreshTokens}
           ></ha-long-lived-access-tokens-card>

@@ -125,11 +125,11 @@ export const createAuthForUser = async (
   });
 
 export const changePassword = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   current_password: string,
   new_password: string
 ) =>
-  hass.callWS({
+  callWS({
     type: "config/auth_provider/homeassistant/change_password",
     current_password,
     new_password,
@@ -158,11 +158,11 @@ export const adminChangeUsername = (
   });
 
 export const deleteAllRefreshTokens = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   token_type?: RefreshTokenType,
   delete_current_token?: boolean
 ) =>
-  hass.callWS({
+  callWS({
     type: "auth/delete_all_refresh_tokens",
     token_type,
     delete_current_token,
