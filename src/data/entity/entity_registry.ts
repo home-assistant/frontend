@@ -280,10 +280,10 @@ export const getExtendedEntityRegistryEntry = (
   });
 
 export const getExtendedEntityRegistryEntries = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entityIds: string[]
 ): Promise<Record<string, ExtEntityRegistryEntry | null>> =>
-  hass.callWS({
+  callWS({
     type: "config/entity_registry/get_entries",
     entity_ids: entityIds,
   });

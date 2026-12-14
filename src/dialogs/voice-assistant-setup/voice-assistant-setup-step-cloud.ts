@@ -31,7 +31,6 @@ export class HaVoiceAssistantSetupStepCloud extends LitElement {
       ></cloud-step-signin>`;
     }
     return html`<cloud-step-intro
-      .hass=${this.hass}
       @cloud-step=${this._cloudStep}
     ></cloud-step-intro>`;
   }

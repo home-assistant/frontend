@@ -422,20 +422,20 @@ export const getAssistPipeline = (
   });
 
 export const createAssistPipeline = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   pipeline: AssistPipelineMutableParams
 ) =>
-  hass.callWS<AssistPipeline>({
+  callWS<AssistPipeline>({
     type: "assist_pipeline/pipeline/create",
     ...pipeline,
   });
 
 export const updateAssistPipeline = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   pipeline_id: string,
   pipeline: AssistPipelineMutableParams
 ) =>
-  hass.callWS<AssistPipeline>({
+  callWS<AssistPipeline>({
     type: "assist_pipeline/pipeline/update",
     pipeline_id,
     ...pipeline,

@@ -417,7 +417,7 @@ export class VoiceAssistantsExpose extends LitElement {
 
   private async _fetchEntities() {
     const entries = await getExtendedEntityRegistryEntries(
-      this.hass,
+      this.hass.callWS,
       Object.keys(this._entities)
     );
     this._extEntities = Object.fromEntries(
