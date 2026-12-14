@@ -9,16 +9,15 @@ import {
   ENERGY_CARD_CATALOG,
   energyCardKey,
   hasEnergySource,
-  hasGasDevices,
-  hasHeatDevices,
-  hasHeatSource,
-  hasGasRateSource,
   hasNowViewContent,
-  hasWaterRateSource,
+  hasResourceDevices,
+  hasResourceRateSource,
+  hasResourceSources,
   isEnergyCardHidden,
   isEnergyCardVisible,
   isEnergyViewEmpty,
 } from "../../../../src/panels/energy/strategies/energy-cards";
+import { METERED_RESOURCES } from "../../../../src/data/energy-resources";
 
 const source = (s: Partial<EnergySource> & { type: string }): EnergySource =>
   s as unknown as EnergySource;
@@ -177,11 +176,22 @@ describe("source predicates", () => {
     expect(hasEnergySource(makePrefs({ sources: [GAS, WATER] }))).toBe(false);
   });
 
-  it("hasWaterRateSource / hasGasRateSource require a rate statistic", () => {
-    expect(hasWaterRateSource(makePrefs({ sources: [WATER] }))).toBe(false);
-    expect(hasWaterRateSource(makePrefs({ sources: [WATER_RATE] }))).toBe(true);
-    expect(hasGasRateSource(makePrefs({ sources: [GAS] }))).toBe(false);
-    expect(hasGasRateSource(makePrefs({ sources: [GAS_RATE] }))).toBe(true);
+  it("hasResourceRateSource requires a rate statistic of the resource", () => {
+    expect(
+      hasResourceRateSource(makePrefs({ sources: [WATER] }), "water")
+    ).toBe(false);
+    expect(
+      hasResourceRateSource(makePrefs({ sources: [WATER_RATE] }), "water")
+    ).toBe(true);
+    expect(
+      hasResourceRateSource(makePrefs({ sources: [WATER_RATE] }), "gas")
+    ).toBe(false);
+    expect(hasResourceRateSource(makePrefs({ sources: [GAS] }), "gas")).toBe(
+      false
+    );
+    expect(
+      hasResourceRateSource(makePrefs({ sources: [GAS_RATE] }), "gas")
+    ).toBe(true);
   });
 
   it("hasNowViewContent is true for any live power or flow-rate content", () => {
@@ -290,9 +300,14 @@ describe("isEnergyCardVisible", () => {
 });
 
 describe("gas devices", () => {
-  it("hasGasDevices is true only with gas devices", () => {
-    expect(hasGasDevices(makePrefs())).toBe(false);
-    expect(hasGasDevices(makePrefs({ devices: [GAS_DEVICE] }))).toBe(true);
+  it("hasResourceDevices is true only with devices of the resource", () => {
+    expect(hasResourceDevices(makePrefs(), "gas")).toBe(false);
+    expect(
+      hasResourceDevices(makePrefs({ devices: [GAS_DEVICE] }), "gas")
+    ).toBe(true);
+    expect(
+      hasResourceDevices(makePrefs({ devices: [GAS_DEVICE] }), "water")
+    ).toBe(false);
   });
 
   it("shows the gas sankey with gas devices only", () => {
@@ -356,7 +371,7 @@ describe("heat sources", () => {
         { resource: "heat", type: "meter", stat_energy_from: "sensor.heat" },
       ],
     });
-    expect(hasHeatSource(prefs)).toBe(true);
+    expect(hasResourceSources(prefs, "heat")).toBe(true);
     expect(hasEnergySource(prefs)).toBe(false);
     expect(applicableEnergyCardKeys("electricity", prefs)).toEqual([]);
     expect(applicableEnergyCardKeys("heat", prefs)).toEqual([
@@ -390,13 +405,64 @@ describe("heat sources", () => {
         },
       ],
     });
-    expect(hasHeatDevices(prefs)).toBe(true);
-    expect(hasHeatDevices(makePrefs())).toBe(false);
+    expect(hasResourceDevices(prefs, "heat")).toBe(true);
+    expect(hasResourceDevices(makePrefs(), "heat")).toBe(false);
     expect(applicableEnergyCardKeys("heat", prefs)).toEqual([
       "heat.heat-devices-detail-graph",
       "heat.heat-devices-graph",
       "heat.heat-sankey",
     ]);
     expect(hasNowViewContent(prefs)).toBe(false);
+  });
+});
+
+describe("catalog generated from the metered resources", () => {
+  it("lists the cards of every metered resource with their saved keys", () => {
+    for (const { key } of METERED_RESOURCES) {
+      expect(
+        ENERGY_CARD_CATALOG.filter((card) => card.view === key).map(
+          (card) => card.key
+        )
+      ).toEqual([
+        `${key}.energy-${key}-graph`,
+        `${key}.energy-sources-table`,
+        `${key}.${key}-devices-detail-graph`,
+        `${key}.${key}-devices-graph`,
+        `${key}.${key}-sankey`,
+      ]);
+      expect(
+        ENERGY_CARD_CATALOG.some(
+          (card) => card.key === `overview.energy-${key}-graph`
+        )
+      ).toBe(true);
+    }
+  });
+
+  it("lists a Now view flow sankey only for resources with live rates", () => {
+    const nowKeys = ENERGY_CARD_CATALOG.filter(
+      (card) => card.view === "now"
+    ).map((card) => card.key);
+    for (const resource of METERED_RESOURCES) {
+      expect(nowKeys.includes(`now.${resource.key}-flow-sankey`)).toBe(
+        !!resource.rateUnitClass && resource.fetchRates
+      );
+    }
+    expect(nowKeys).toContain("now.gas-flow-sankey");
+    expect(nowKeys).toContain("now.water-flow-sankey");
+    expect(nowKeys).not.toContain("now.heat-flow-sankey");
+  });
+
+  it("gates each overview row on sources or devices of its resource", () => {
+    const waterDevices = makePrefs({
+      devices: [{ resource: "water", stat_consumption: "sensor.water_device" }],
+    });
+    expect(applicableEnergyCardKeys("overview", waterDevices)).toEqual([
+      "overview.energy-water-graph",
+    ]);
+    expect(applicableEnergyCardKeys("water", waterDevices)).toEqual([
+      "water.water-devices-detail-graph",
+      "water.water-devices-graph",
+      "water.water-sankey",
+    ]);
   });
 });

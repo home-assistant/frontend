@@ -10,8 +10,13 @@ import {
   formatNumber,
   formatNumberWithUnit,
 } from "../../../../common/number/format_number";
+import type { LocalizeKeys } from "../../../../common/translations/localize";
 import { shallowEqual } from "../../../../common/util/shallow-equal";
 import { getEnergyColor } from "./common/color";
+import {
+  getStatsDisplayPrecision,
+  precisionFormatOptions,
+} from "./common/display-precision";
 import "../../../../components/ha-card";
 import {
   configContext,
@@ -36,6 +41,11 @@ import {
 } from "../../../../data/energy";
 import { EnergyCollectionController } from "../../../../data/energy-collection-controller";
 import {
+  isMeteredResource,
+  isMeterSource,
+  METERED_RESOURCES,
+} from "../../../../data/energy-resources";
+import {
   calculateStatisticSumGrowth,
   getStatisticLabel,
   isExternalStatistic,
@@ -58,11 +68,16 @@ const colorPropertyMap = {
   battery_in: "--energy-battery-in-color",
   battery_out: "--energy-battery-out-color",
   solar: "--energy-solar-color",
-  gas: "--energy-gas-color",
-  heat: "--energy-heat-color",
-  water: "--energy-water-color",
   home: "--primary-color",
+  ...(Object.fromEntries(
+    METERED_RESOURCES.map(({ key, colorVar }) => [key, colorVar])
+  ) as Record<MeteredResourceType, string>),
 };
+
+const resourceRecord = <T>(value: () => T) =>
+  Object.fromEntries(
+    METERED_RESOURCES.map(({ key }) => [key, value()])
+  ) as Record<MeteredResourceType, T>;
 
 @customElement("hui-energy-sources-table-card")
 export class HuiEnergySourcesTableCard
@@ -128,16 +143,16 @@ export class HuiEnergySourcesTableCard
     transformer: function (this: HuiEnergySourcesTableCard, states) {
       const next: Record<string, string | undefined> = {};
       if (this._data) {
-        for (const source of energySourcesByType(this._data.prefs).gas ?? []) {
+        for (const source of this._data.prefs.sources.filter(isMeterSource)) {
           next[source.stat_energy_from] =
             states?.[source.stat_energy_from]?.attributes.unit_of_measurement;
         }
       }
-      return shallowEqual(this._gasUnits, next) ? this._gasUnits : next;
+      return shallowEqual(this._meterUnits, next) ? this._meterUnits : next;
     },
     watch: ["_data"],
   })
-  private _gasUnits?: Record<string, string | undefined>;
+  private _meterUnits?: Record<string, string | undefined>;
 
   @state()
   @consume({ context: entitiesContext, subscribe: true })
@@ -145,18 +160,18 @@ export class HuiEnergySourcesTableCard
     transformer: function (this: HuiEnergySourcesTableCard, entities) {
       const next: Record<string, number | undefined> = {};
       if (this._data) {
-        for (const source of energySourcesByType(this._data.prefs).gas ?? []) {
+        for (const source of this._data.prefs.sources.filter(isMeterSource)) {
           next[source.stat_energy_from] =
             entities?.[source.stat_energy_from]?.display_precision;
         }
       }
-      return shallowEqual(this._gasDisplayPrecisions, next)
-        ? this._gasDisplayPrecisions
+      return shallowEqual(this._meterDisplayPrecisions, next)
+        ? this._meterDisplayPrecisions
         : next;
     },
     watch: ["_data"],
   })
-  private _gasDisplayPrecisions?: Record<string, number | undefined>;
+  private _meterDisplayPrecisions?: Record<string, number | undefined>;
 
   constructor() {
     super();
@@ -194,18 +209,16 @@ export class HuiEnergySourcesTableCard
     name?: string,
     moreInfo = true
   ) {
-    const displayPrecision =
-      type === "gas" && this._gasUnits?.[statId] === energyUnit
-        ? this._gasDisplayPrecisions?.[statId]
-        : undefined;
-
-    const formatOptions =
-      displayPrecision !== undefined
-        ? {
-            minimumFractionDigits: displayPrecision,
-            maximumFractionDigits: displayPrecision,
-          }
-        : undefined;
+    const formatOptions = isMeteredResource(type)
+      ? precisionFormatOptions(
+          getStatsDisplayPrecision(
+            [statId],
+            energyUnit,
+            this._meterUnits,
+            this._meterDisplayPrecisions
+          )
+        )
+      : undefined;
 
     const formattedEnergy =
       energy === null
@@ -382,33 +395,11 @@ export class HuiEnergySourcesTableCard
     let totalGridCompare = 0;
     let totalBatteryCompare = 0;
 
-    const totals = {
-      gas: 0,
-      heat: 0,
-      water: 0,
-      solar: 0,
-    };
-    const totalsCompare = {
-      gas: 0,
-      heat: 0,
-      water: 0,
-      solar: 0,
-    };
-    const totalCosts = {
-      gas: 0,
-      heat: 0,
-      water: 0,
-    };
-    const totalCostsCompare = {
-      gas: 0,
-      heat: 0,
-      water: 0,
-    };
-    const hasCosts = {
-      gas: false,
-      heat: false,
-      water: false,
-    };
+    const totals = { ...resourceRecord(() => 0), solar: 0 };
+    const totalsCompare = { ...resourceRecord(() => 0), solar: 0 };
+    const totalCosts = resourceRecord(() => 0);
+    const totalCostsCompare = resourceRecord(() => 0);
+    const hasCosts = resourceRecord(() => false);
 
     const allTypes = energySourcesByType(this._data.prefs);
     const pickedTypes = this._config?.types;
@@ -454,19 +445,13 @@ export class HuiEnergySourcesTableCard
 
     const showCosts = !!(
       gridHasCosts ||
-      types.gas?.some(
-        (flow) =>
-          flow.stat_cost || flow.entity_energy_price || flow.number_energy_price
-      ) ||
-      types.heat?.some(
-        (flow) =>
-          flow.stat_cost ||
-          flow.entity_energy_price ||
-          flow.number_energy_price != null
-      ) ||
-      types.water?.some(
-        (flow) =>
-          flow.stat_cost || flow.entity_energy_price || flow.number_energy_price
+      METERED_RESOURCES.some(({ key }) =>
+        types[key]?.some(
+          (flow) =>
+            flow.stat_cost ||
+            flow.entity_energy_price ||
+            flow.number_energy_price != null
+        )
       ) ||
       this._data.prefs.fixed_costs.some(
         (fixedCost) =>
@@ -476,31 +461,17 @@ export class HuiEnergySourcesTableCard
       )
     );
 
-    const units = {
-      solar: "kWh",
-      heat: this._data.units.heat,
-      gas: this._data.units.gas,
-      water: this._data.units.water,
-    };
+    const units = { ...this._data.units, solar: "kWh" };
 
-    const gasDisplayPrecisions = types.gas
-      ?.filter(
-        (source) => this._gasUnits?.[source.stat_energy_from] === units.gas
-      )
-      .map((source) => this._gasDisplayPrecisions?.[source.stat_energy_from])
-      .filter((precision): precision is number => precision !== undefined);
-
-    const gasDisplayPrecision = gasDisplayPrecisions?.length
-      ? Math.max(...gasDisplayPrecisions)
-      : undefined;
-
-    const gasFormatOptions =
-      gasDisplayPrecision !== undefined
-        ? {
-            minimumFractionDigits: gasDisplayPrecision,
-            maximumFractionDigits: gasDisplayPrecision,
-          }
-        : undefined;
+    const totalFormatOptions = (type: MeteredResourceType) =>
+      precisionFormatOptions(
+        getStatsDisplayPrecision(
+          types[type]?.map((source) => source.stat_energy_from) ?? [],
+          units[type],
+          this._meterUnits,
+          this._meterDisplayPrecisions
+        )
+      );
 
     const compare = this._data.statsCompare !== undefined;
 
@@ -707,10 +678,10 @@ export class HuiEnergySourcesTableCard
       );
     };
 
-    const _renderSimpleCategory = (type: "solar" | "gas" | "water" | "heat") =>
+    const _renderSimpleCategory = (type: "solar" | MeteredResourceType) =>
       html` ${types[type]?.map((source, idx) => {
         const cost_stat =
-          type in hasCosts &&
+          type !== "solar" &&
           (source.stat_cost ||
             this._data!.info.cost_sensors[source.stat_energy_from]);
 
@@ -753,20 +724,22 @@ export class HuiEnergySourcesTableCard
         types[type]
           ? this._renderTotalRow(
               this._i18n.localize(
-                `ui.panel.lovelace.cards.energy.energy_sources_table.${type}_total`
+                `ui.panel.lovelace.cards.energy.energy_sources_table.${type}_total` as LocalizeKeys
               ),
               totals[type],
               totalsCompare[type],
               units[type],
-              hasCosts[type] ? totalCosts[type] : null,
-              hasCosts[type] ? totalCostsCompare[type] : null,
+              type !== "solar" && hasCosts[type] ? totalCosts[type] : null,
+              type !== "solar" && hasCosts[type]
+                ? totalCostsCompare[type]
+                : null,
               showCosts,
               compare,
               showOnlyTotals || combineType(type)
                 ? typeBulletColor(type)
                 : undefined,
               false,
-              type === "gas" ? gasFormatOptions : undefined
+              type === "solar" ? undefined : totalFormatOptions(type)
             )
           : ""
       }`;
@@ -1128,15 +1101,10 @@ export class HuiEnergySourcesTableCard
                     )
                   : ""
               }
-              ${_renderSimpleCategory("gas")} ${_renderSimpleCategory("water")}
-              ${_renderSimpleCategory("heat")}
+              ${METERED_RESOURCES.map(({ key }) => _renderSimpleCategory(key))}
               ${
-                [
-                  hasCosts.gas,
-                  hasCosts.water,
-                  hasCosts.heat,
-                  hasGridCost,
-                ].filter(Boolean).length > 1
+                [...Object.values(hasCosts), hasGridCost].filter(Boolean)
+                  .length > 1
                   ? this._renderTotalRow(
                       this._i18n.localize(
                         "ui.panel.lovelace.cards.energy.energy_sources_table.total_costs"
@@ -1144,14 +1112,14 @@ export class HuiEnergySourcesTableCard
                       null,
                       null,
                       "",
-                      totalCosts.gas +
-                        totalGridCost +
-                        totalCosts.water +
-                        totalCosts.heat,
-                      totalCostsCompare.gas +
-                        totalGridCostCompare +
-                        totalCostsCompare.water +
-                        totalCostsCompare.heat,
+                      Object.values(totalCosts).reduce(
+                        (sum, cost) => sum + cost,
+                        totalGridCost
+                      ),
+                      Object.values(totalCostsCompare).reduce(
+                        (sum, cost) => sum + cost,
+                        totalGridCostCompare
+                      ),
                       showCosts,
                       compare,
                       undefined,

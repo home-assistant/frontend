@@ -5,7 +5,11 @@ import type { MapStyleConfig } from "../../../common/map/map-styles";
 import type { LocalizeKeys } from "../../../common/translations/localize";
 import type { HaDurationData } from "../../../components/ha-duration-input";
 import type { MapCardMarkerLabelMode } from "../../../components/map/ha-map";
-import type { EnergySourceByType } from "../../../data/energy";
+import type {
+  EnergyResourceType,
+  EnergySourceByType,
+  MeteredResourceType,
+} from "../../../data/energy";
 import type { SecurityAlertEntityConfig } from "../../../data/frontend";
 import type { ActionConfig } from "../../../data/lovelace/config/action";
 import type { LovelaceCardConfig } from "../../../data/lovelace/config/card";
@@ -218,34 +222,76 @@ export interface EnergySolarGraphCardConfig extends EnergyCardConfig {
   combine_sources?: boolean;
 }
 
-export interface EnergyGasGraphCardConfig extends EnergyCardConfig {
-  type: "energy-gas-graph";
+interface EnergyCardResourceGraphConfig extends EnergyCardConfig {
   combine_sources?: boolean;
+}
+
+export interface EnergyResourceGraphCardConfig extends EnergyCardResourceGraphConfig {
+  type: "energy-resource-graph";
+  resource: MeteredResourceType;
+}
+
+export interface EnergyGasGraphCardConfig extends EnergyCardResourceGraphConfig {
+  type: "energy-gas-graph";
+}
+
+export interface EnergyHeatGraphCardConfig extends EnergyCardResourceGraphConfig {
+  type: "energy-heat-graph";
+}
+
+export interface EnergyWaterGraphCardConfig extends EnergyCardResourceGraphConfig {
+  type: "energy-water-graph";
+}
+
+export type ResourceGraphCardConfig =
+  | EnergyResourceGraphCardConfig
+  | EnergyGasGraphCardConfig
+  | EnergyHeatGraphCardConfig
+  | EnergyWaterGraphCardConfig;
+
+export interface EnergyResourceSankeyCardConfig extends EnergyCardSankeyConfig {
+  type: "energy-resource-sankey";
+  resource: MeteredResourceType;
 }
 
 export interface GasSankeyCardConfig extends EnergyCardSankeyConfig {
   type: "gas-sankey";
 }
 
-export interface GasFlowSankeyCardConfig extends EnergyCardSankeyConfig {
-  type: "gas-flow-sankey";
-}
-
 export interface HeatSankeyCardConfig extends EnergyCardSankeyConfig {
   type: "heat-sankey";
 }
 
-export interface EnergyHeatGraphCardConfig extends EnergyCardConfig {
-  type: "energy-heat-graph";
-  combine_sources?: boolean;
+export interface WaterSankeyCardConfig extends EnergyCardSankeyConfig {
+  type: "water-sankey";
 }
 
-export interface EnergyWaterGraphCardConfig extends EnergyCardConfig {
-  type: "energy-water-graph";
-  combine_sources?: boolean;
+export type ResourceSankeyCardConfig =
+  | EnergyResourceSankeyCardConfig
+  | GasSankeyCardConfig
+  | HeatSankeyCardConfig
+  | WaterSankeyCardConfig;
+
+export interface EnergyResourceFlowSankeyCardConfig extends EnergyCardSankeyConfig {
+  type: "energy-resource-flow-sankey";
+  resource: MeteredResourceType;
 }
+
+export interface GasFlowSankeyCardConfig extends EnergyCardSankeyConfig {
+  type: "gas-flow-sankey";
+}
+
+export interface WaterFlowSankeyCardConfig extends EnergyCardSankeyConfig {
+  type: "water-flow-sankey";
+}
+
+export type ResourceFlowSankeyCardConfig =
+  | EnergyResourceFlowSankeyCardConfig
+  | GasFlowSankeyCardConfig
+  | WaterFlowSankeyCardConfig;
 
 export interface EnergyCardDevicesGraphConfig extends EnergyCardConfig {
+  resource?: EnergyResourceType;
   max_devices?: number;
   hide_compound_stats?: boolean;
   modes?: ("bar" | "pie")[];
@@ -275,6 +321,7 @@ export interface WaterDevicesGraphCardConfig extends EnergyCardDevicesGraphConfi
 }
 
 export interface EnergyCardDevicesDetailGraphConfig extends EnergyCardConfig {
+  resource?: EnergyResourceType;
   max_devices?: number;
   expand_legend?: boolean;
 }
@@ -337,22 +384,11 @@ export interface PowerSankeyCardConfig extends EnergyCardSankeyConfig {
   type: "power-sankey";
 }
 
-export interface WaterSankeyCardConfig extends EnergyCardSankeyConfig {
-  type: "water-sankey";
-}
-
-export interface WaterFlowSankeyCardConfig extends EnergyCardSankeyConfig {
-  type: "water-flow-sankey";
-}
-
 export type SankeyCardConfig =
   | EnergySankeyCardConfig
   | PowerSankeyCardConfig
-  | WaterSankeyCardConfig
-  | WaterFlowSankeyCardConfig
-  | GasSankeyCardConfig
-  | GasFlowSankeyCardConfig
-  | HeatSankeyCardConfig;
+  | ResourceSankeyCardConfig
+  | ResourceFlowSankeyCardConfig;
 
 export interface EntityFilterCardConfig extends LovelaceCardConfig {
   type: "entity-filter";

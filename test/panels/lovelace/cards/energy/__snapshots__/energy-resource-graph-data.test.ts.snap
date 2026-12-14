@@ -1,27 +1,31 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`generateEnergyGasGraphData > handles no gas sources (empty placeholder dataset) 1`] = `
+exports[`generateEnergyResourceGraphData > handles no gas sources (empty placeholder dataset) 1`] = `
 {
   "chartData": [],
   "compareEnd": undefined,
   "compareStart": undefined,
+  "displayPrecision": undefined,
   "end": 2024-01-03T00:00:00.000Z,
   "start": 2024-01-01T00:00:00.000Z,
   "total": 0,
+  "totalCost": undefined,
   "unit": "m³",
   "yAxisFractionDigits": 1,
 }
 `;
 
-exports[`generateEnergyGasGraphData > large 5-minute payload digest is stable (compare) 1`] = `
+exports[`generateEnergyResourceGraphData > large 5-minute payload digest is stable (compare) 1`] = `
 {
   "keys": [
     "chartData",
     "compareEnd",
     "compareStart",
+    "displayPrecision",
     "end",
     "start",
     "total",
+    "totalCost",
     "unit",
     "yAxisFractionDigits",
   ],
@@ -31,7 +35,7 @@ exports[`generateEnergyGasGraphData > large 5-minute payload digest is stable (c
 }
 `;
 
-exports[`generateEnergyGasGraphData > matches snapshot for a single gas source (no compare) 1`] = `
+exports[`generateEnergyResourceGraphData > matches snapshot for a single gas source (no compare) 1`] = `
 {
   "chartData": [
     {
@@ -778,15 +782,17 @@ exports[`generateEnergyGasGraphData > matches snapshot for a single gas source (
   ],
   "compareEnd": undefined,
   "compareStart": undefined,
+  "displayPrecision": undefined,
   "end": 2024-01-03T00:00:00.000Z,
   "start": 2024-01-01T00:00:00.000Z,
   "total": 45.768,
+  "totalCost": undefined,
   "unit": "m³",
   "yAxisFractionDigits": 1,
 }
 `;
 
-exports[`generateEnergyGasGraphData > matches snapshot for multiple gas sources (color brightening by idx) 1`] = `
+exports[`generateEnergyResourceGraphData > matches snapshot for multiple gas sources (color brightening by idx) 1`] = `
 {
   "chartData": [
     {
@@ -2081,15 +2087,17 @@ exports[`generateEnergyGasGraphData > matches snapshot for multiple gas sources 
   ],
   "compareEnd": undefined,
   "compareStart": undefined,
+  "displayPrecision": undefined,
   "end": 2024-01-03T00:00:00.000Z,
   "start": 2024-01-01T00:00:00.000Z,
   "total": 145.308,
+  "totalCost": undefined,
   "unit": "m³",
   "yAxisFractionDigits": 1,
 }
 `;
 
-exports[`generateEnergyGasGraphData > matches snapshot in dark mode 1`] = `
+exports[`generateEnergyResourceGraphData > matches snapshot in dark mode 1`] = `
 {
   "chartData": [
     {
@@ -3125,15 +3133,17 @@ exports[`generateEnergyGasGraphData > matches snapshot in dark mode 1`] = `
   ],
   "compareEnd": undefined,
   "compareStart": undefined,
+  "displayPrecision": undefined,
   "end": 2024-01-03T00:00:00.000Z,
   "start": 2024-01-01T00:00:00.000Z,
   "total": 97.555,
+  "totalCost": undefined,
   "unit": "m³",
   "yAxisFractionDigits": 1,
 }
 `;
 
-exports[`generateEnergyGasGraphData > matches snapshot with compare data 1`] = `
+exports[`generateEnergyResourceGraphData > matches snapshot with compare data 1`] = `
 {
   "chartData": [
     {
@@ -6855,15 +6865,17 @@ exports[`generateEnergyGasGraphData > matches snapshot with compare data 1`] = `
   ],
   "compareEnd": undefined,
   "compareStart": undefined,
+  "displayPrecision": undefined,
   "end": 2024-01-03T00:00:00.000Z,
   "start": 2024-01-01T00:00:00.000Z,
   "total": 97.71099999999998,
+  "totalCost": undefined,
   "unit": "m³",
   "yAxisFractionDigits": 1,
 }
 `;
 
-exports[`generateEnergyGasGraphData > uses the source name when provided, and the entity name from hass.states 1`] = `
+exports[`generateEnergyResourceGraphData > uses the source name when provided, and the entity name from hass.states 1`] = `
 {
   "chartData": [
     {
@@ -7891,9 +7903,11 @@ exports[`generateEnergyGasGraphData > uses the source name when provided, and th
   ],
   "compareEnd": undefined,
   "compareStart": undefined,
+  "displayPrecision": undefined,
   "end": 2024-01-03T00:00:00.000Z,
   "start": 2024-01-01T00:00:00.000Z,
   "total": 96.88,
+  "totalCost": undefined,
   "unit": "m³",
   "yAxisFractionDigits": 1,
 }

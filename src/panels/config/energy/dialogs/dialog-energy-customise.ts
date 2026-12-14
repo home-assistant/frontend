@@ -33,6 +33,7 @@ import type {
   EnergyViewPath,
 } from "../../../energy/strategies/energy-cards";
 import { ENERGY_CARD_CATALOG } from "../../../energy/strategies/energy-cards";
+import { ENERGY_RESOURCES } from "../../../../data/energy-resources";
 import type { EnergyCustomiseDialogParams } from "./show-dialog-energy-customise";
 
 const VIEW_GROUPS: { view: EnergyViewPath; labelKey: LocalizeKeys }[] = [
@@ -40,10 +41,10 @@ const VIEW_GROUPS: { view: EnergyViewPath; labelKey: LocalizeKeys }[] = [
     view: "overview",
     labelKey: "ui.panel.config.energy.customise.groups.overview",
   },
-  { view: "electricity", labelKey: "ui.panel.config.energy.tabs.electricity" },
-  { view: "gas", labelKey: "ui.panel.config.energy.tabs.gas" },
-  { view: "water", labelKey: "ui.panel.config.energy.tabs.water" },
-  { view: "heat", labelKey: "ui.panel.config.energy.tabs.heat" },
+  ...ENERGY_RESOURCES.map(({ key }) => ({
+    view: key,
+    labelKey: `ui.panel.config.energy.tabs.${key}` as const,
+  })),
   { view: "now", labelKey: "ui.panel.config.energy.customise.groups.now" },
 ];
 

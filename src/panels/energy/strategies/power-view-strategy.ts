@@ -10,12 +10,14 @@ import type { LovelaceViewConfig } from "../../../data/lovelace/config/view";
 import type { HomeAssistant } from "../../../types";
 import type { EnergyViewStrategyConfig } from "./energy-cards";
 import {
-  hasGasRateSource,
   hasNowViewContent,
   hasPowerSources,
-  hasWaterRateSource,
+  hasResourceRateSource,
   isEnergyCardVisible,
+  RATE_RESOURCES,
+  RESOURCE_CARD_IDS,
 } from "./energy-cards";
+import type { LocalizeKeys } from "../../../common/translations/localize";
 import { shouldShowFloorsAndAreas } from "./show-floors-and-areas";
 import type { LovelaceSectionConfig } from "../../../data/lovelace/config/section";
 import type { LovelaceBadgeConfig } from "../../../data/lovelace/config/badge";
@@ -62,8 +64,6 @@ export class PowerViewStrategy extends ReactiveElement {
     };
 
     const hasPowerSrc = !!prefs && hasPowerSources(prefs);
-    const hasWaterSrc = !!prefs && hasWaterRateSource(prefs);
-    const hasGasSrc = !!prefs && hasGasRateSource(prefs);
 
     // No live power or flow-rate sources configured
     if (!prefs || !hasNowViewContent(prefs)) {
@@ -88,18 +88,14 @@ export class PowerViewStrategy extends ReactiveElement {
       });
     }
 
-    if (hasGasSrc) {
-      badges.push({
-        type: "gas-total",
-        collection_key: collectionKey,
-      });
-    }
-
-    if (hasWaterSrc) {
-      badges.push({
-        type: "water-total",
-        collection_key: collectionKey,
-      });
+    for (const { key: resource } of RATE_RESOURCES) {
+      if (hasResourceRateSource(prefs, resource)) {
+        badges.push({
+          type: "energy-rate-total",
+          resource,
+          collection_key: collectionKey,
+        });
+      }
     }
 
     const batterySources = prefs.sources.filter(
@@ -135,33 +131,28 @@ export class PowerViewStrategy extends ReactiveElement {
       });
     }
 
-    if (isEnergyCardVisible("now", "water-flow-sankey", prefs, hidden)) {
+    for (const { key: resource } of RATE_RESOURCES) {
+      if (
+        !isEnergyCardVisible(
+          "now",
+          RESOURCE_CARD_IDS.flowSankey(resource),
+          prefs,
+          hidden
+        )
+      ) {
+        continue;
+      }
       const showFloorsAndAreas = shouldShowFloorsAndAreas(
-        getResourceDevices(prefs, "water"),
+        getResourceDevices(prefs, resource),
         hass,
         (d) => d.stat_rate
       );
       chartsSection.cards!.push({
-        title: hass.localize("ui.panel.energy.cards.water_flow_sankey_title"),
-        type: "water-flow-sankey",
-        collection_key: collectionKey,
-        group_by_floor: showFloorsAndAreas,
-        group_by_area: showFloorsAndAreas,
-        grid_options: {
-          columns: 36,
-        },
-      });
-    }
-
-    if (isEnergyCardVisible("now", "gas-flow-sankey", prefs, hidden)) {
-      const showFloorsAndAreas = shouldShowFloorsAndAreas(
-        getResourceDevices(prefs, "gas"),
-        hass,
-        (d) => d.stat_rate
-      );
-      chartsSection.cards!.push({
-        title: hass.localize("ui.panel.energy.cards.gas_flow_sankey_title"),
-        type: "gas-flow-sankey",
+        title: hass.localize(
+          `ui.panel.energy.cards.${resource}_flow_sankey_title` as LocalizeKeys
+        ),
+        type: "energy-resource-flow-sankey",
+        resource,
         collection_key: collectionKey,
         group_by_floor: showFloorsAndAreas,
         group_by_area: showFloorsAndAreas,

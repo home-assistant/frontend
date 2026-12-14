@@ -10957,13 +10957,9 @@
               "forecast": "Forecast {name}",
               "total_produced": "Total produced {num} kWh"
             },
-            "energy_gas_graph": {
+            "energy_resource_graph": {
               "total_consumed": "Total {num} {unit}",
               "total_cost": "Total cost {cost}"
-            },
-            "energy_water_graph": {
-              "total_consumed": "[%key:ui::panel::lovelace::cards::energy::energy_gas_graph::total_consumed%]",
-              "total_cost": "[%key:ui::panel::lovelace::cards::energy::energy_gas_graph::total_cost%]"
             },
             "solar_consumed_gauge": {
               "card_indicates_solar_energy_used": "This card indicates how much of the solar energy you produced was used by your home instead of being exported to the grid.",
@@ -11018,7 +11014,7 @@
               "untracked": "untracked",
               "other": "Other",
               "other_devices": "{count, plural, one {# other device} other {# other devices}}",
-              "total_consumed": "[%key:ui::panel::lovelace::cards::energy::energy_gas_graph::total_consumed%]"
+              "total_consumed": "[%key:ui::panel::lovelace::cards::energy::energy_resource_graph::total_consumed%]"
             },
             "carbon_consumed_gauge": {
               "card_indicates_energy_used": "This card indicates how much of the electricity consumed by your home was generated using non-fossil fuels like solar, wind, and nuclear. The higher, the better!",
@@ -11039,11 +11035,7 @@
             },
             "power_total_title": "Power usage",
             "water_total_title": "[%key:ui::panel::config::energy::water::dialog::water_flow_rate%]",
-            "gas_total_title": "[%key:ui::panel::config::energy::gas::dialog::gas_flow_rate%]",
-            "energy_heat_graph": {
-              "total_consumed": "[%key:ui::panel::lovelace::cards::energy::energy_gas_graph::total_consumed%]",
-              "total_cost": "[%key:ui::panel::lovelace::cards::energy::energy_gas_graph::total_cost%]"
-            }
+            "gas_total_title": "[%key:ui::panel::config::energy::gas::dialog::gas_flow_rate%]"
           },
           "distribution": {
             "no_entities": "No entities specified",

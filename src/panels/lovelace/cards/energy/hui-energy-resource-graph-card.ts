@@ -12,6 +12,7 @@ import {
   formatNumber,
   formatNumberWithUnit,
 } from "../../../../common/number/format_number";
+import type { LocalizeKeys } from "../../../../common/translations/localize";
 import { preserveUnchangedRecord } from "../../../../common/util/preserve-unchanged-record";
 import "../../../../components/chart/ha-chart-base";
 import "../../../../components/ha-card";
@@ -23,12 +24,9 @@ import {
   statesContext,
   uiContext,
 } from "../../../../data/context";
-import type { EnergyData } from "../../../../data/energy";
-import {
-  calculateResourceCost,
-  energySourcesByType,
-  validateEnergyCollectionKey,
-} from "../../../../data/energy";
+import type { EnergyData, MeteredResourceType } from "../../../../data/energy";
+import { validateEnergyCollectionKey } from "../../../../data/energy";
+import { getResourceSources } from "../../../../data/energy-resources";
 import { EnergyCollectionController } from "../../../../data/energy-collection-controller";
 import type { FrontendLocaleData } from "../../../../data/translation";
 import type {
@@ -39,29 +37,44 @@ import type {
   HomeAssistantUI,
 } from "../../../../types";
 import type { LovelaceCard } from "../../types";
-import type { EnergyGasGraphCardConfig } from "../types";
+import type {
+  EnergyGasGraphCardConfig,
+  EnergyHeatGraphCardConfig,
+  EnergyWaterGraphCardConfig,
+  ResourceGraphCardConfig,
+} from "../types";
+import { precisionFormatOptions } from "./common/display-precision";
 import { getCommonOptions } from "./common/energy-chart-options";
 import type { HaECOption } from "../../../../resources/echarts/echarts";
-import { generateEnergyGasGraphData } from "./energy-gas-graph-data";
+import { generateEnergyResourceGraphData } from "./energy-resource-graph-data";
 import "./common/hui-energy-graph-chip";
 import "../../../../components/ha-tooltip";
 
-@customElement("hui-energy-gas-graph-card")
-export class HuiEnergyGasGraphCard extends LitElement implements LovelaceCard {
+@customElement("hui-energy-resource-graph-card")
+export class HuiEnergyResourceGraphCard
+  extends LitElement
+  implements LovelaceCard
+{
   public static async getConfigElement() {
     await import("../../editor/config-elements/hui-energy-graph-card-editor");
     return document.createElement("hui-energy-graph-card-editor");
   }
 
-  @state() private _config?: EnergyGasGraphCardConfig;
+  /** The resource of the legacy card types, which have none in their config */
+  protected readonly defaultResource?: MeteredResourceType;
+
+  @state() private _config?: ResourceGraphCardConfig;
+
+  @state() private _resource!: MeteredResourceType;
 
   public static getStubConfig(
     _hass: HomeAssistant,
     _entities: string[],
     _entitiesFill: string[]
-  ): EnergyGasGraphCardConfig {
+  ): ResourceGraphCardConfig {
     return {
-      type: "energy-gas-graph",
+      type: "energy-resource-graph",
+      resource: "gas",
     };
   }
 
@@ -83,7 +96,9 @@ export class HuiEnergyGasGraphCard extends LitElement implements LovelaceCard {
 
   @state() private _totalCost?: number;
 
-  @state() private _gasStatIds?: string[];
+  @state() private _displayPrecision?: number;
+
+  @state() private _statIds?: string[];
 
   private _data?: EnergyData;
 
@@ -101,40 +116,40 @@ export class HuiEnergyGasGraphCard extends LitElement implements LovelaceCard {
   @state()
   @consume({ context: statesContext, subscribe: true })
   @transform<HassEntityStates, Record<string, string>>({
-    transformer: function (this: HuiEnergyGasGraphCard, states) {
+    transformer: function (this: HuiEnergyResourceGraphCard, states) {
       const units: Record<string, string> = {};
-      this._gasStatIds?.forEach((statId) => {
+      this._statIds?.forEach((statId) => {
         const unit = states[statId]?.attributes.unit_of_measurement;
         if (unit !== undefined) {
           units[statId] = unit;
         }
       });
-      return preserveUnchangedRecord(this._gasUnits, units, (a, b) => a === b);
+      return preserveUnchangedRecord(this._units, units, (a, b) => a === b);
     },
-    watch: ["_gasStatIds"],
+    watch: ["_statIds"],
   })
-  private _gasUnits?: Record<string, string>;
+  private _units?: Record<string, string>;
 
   @state()
   @consume({ context: entitiesContext, subscribe: true })
   @transform<HomeAssistant["entities"], Record<string, number>>({
-    transformer: function (this: HuiEnergyGasGraphCard, entities) {
+    transformer: function (this: HuiEnergyResourceGraphCard, entities) {
       const precisions: Record<string, number> = {};
-      this._gasStatIds?.forEach((statId) => {
+      this._statIds?.forEach((statId) => {
         const precision = entities[statId]?.display_precision;
         if (precision !== undefined) {
           precisions[statId] = precision;
         }
       });
       return preserveUnchangedRecord(
-        this._gasPrecisions,
+        this._precisions,
         precisions,
         (a, b) => a === b
       );
     },
-    watch: ["_gasStatIds"],
+    watch: ["_statIds"],
   })
-  private _gasPrecisions?: Record<string, number>;
+  private _precisions?: Record<string, number>;
 
   @consume({ context: statesContext, subscribe: true })
   private _states!: HassEntityStates;
@@ -160,39 +175,33 @@ export class HuiEnergyGasGraphCard extends LitElement implements LovelaceCard {
     return 3;
   }
 
-  public setConfig(config: EnergyGasGraphCardConfig): void {
+  public setConfig(config: ResourceGraphCardConfig): void {
+    const resource =
+      ("resource" in config ? config.resource : undefined) ??
+      this.defaultResource;
+    if (!resource) {
+      throw new Error("Missing resource");
+    }
     if (config.collection_key) {
       validateEnergyCollectionKey(config.collection_key);
     }
+    this._resource = resource;
     this._config = config;
   }
 
   protected willUpdate(changedProps: PropertyValues) {
-    if (changedProps.has("_config") && this._data) {
+    if (
+      this._data &&
+      (changedProps.has("_config") ||
+        changedProps.has("_units") ||
+        changedProps.has("_precisions"))
+    ) {
       this._getStatistics(this._data);
     }
   }
 
-  private get _displayPrecision(): number | undefined {
-    const gasDisplayPrecisions = this._gasStatIds
-      ?.filter((statId) => this._gasUnits?.[statId] === this._unit)
-      .map((statId) => this._gasPrecisions?.[statId])
-      .filter((precision): precision is number => precision !== undefined);
-
-    return gasDisplayPrecisions?.length
-      ? Math.max(...gasDisplayPrecisions)
-      : undefined;
-  }
-
-  private get _gasFormatOptions(): Intl.NumberFormatOptions | undefined {
-    const displayPrecision = this._displayPrecision;
-
-    return displayPrecision !== undefined
-      ? {
-          minimumFractionDigits: displayPrecision,
-          maximumFractionDigits: displayPrecision,
-        }
-      : undefined;
+  private get _formatOptions(): Intl.NumberFormatOptions | undefined {
+    return precisionFormatOptions(this._displayPrecision);
   }
 
   protected render() {
@@ -205,7 +214,7 @@ export class HuiEnergyGasGraphCard extends LitElement implements LovelaceCard {
           this._total,
           this._unit,
           this._i18n.locale,
-          this._gasFormatOptions
+          this._formatOptions
         )
       : undefined;
 
@@ -237,7 +246,7 @@ export class HuiEnergyGasGraphCard extends LitElement implements LovelaceCard {
                     totalCost
                       ? html`<hui-energy-graph-chip
                           .tooltip=${this._i18n.localize(
-                            "ui.panel.lovelace.cards.energy.energy_gas_graph.total_cost",
+                            "ui.panel.lovelace.cards.energy.energy_resource_graph.total_cost",
                             { cost: totalCost }
                           )}
                         >
@@ -290,9 +299,9 @@ export class HuiEnergyGasGraphCard extends LitElement implements LovelaceCard {
 
   private _formatTotal = (total: number) =>
     this._i18n.localize(
-      "ui.panel.lovelace.cards.energy.energy_gas_graph.total_consumed",
+      "ui.panel.lovelace.cards.energy.energy_resource_graph.total_consumed",
       {
-        num: formatNumber(total, this._i18n.locale, this._gasFormatOptions),
+        num: formatNumber(total, this._i18n.locale, this._formatOptions),
         unit: this._unit,
       }
     );
@@ -323,11 +332,20 @@ export class HuiEnergyGasGraphCard extends LitElement implements LovelaceCard {
   );
 
   private _getStatistics(energyData: EnergyData): void {
-    this._gasStatIds = energySourcesByType(energyData.prefs).gas?.map(
+    const resource = this._resource;
+    const statIds = getResourceSources(energyData.prefs, resource).map(
       (source) => source.stat_energy_from
     );
+    if (
+      !this._statIds ||
+      statIds.length !== this._statIds.length ||
+      statIds.some((statId, idx) => statId !== this._statIds![idx])
+    ) {
+      this._statIds = statIds;
+    }
 
-    const result = generateEnergyGasGraphData({
+    const result = generateEnergyResourceGraphData({
+      resource,
       states: this._states,
       formatEntityName: this._formatters.formatEntityName,
       darkMode: this._ui.themes.darkMode,
@@ -337,9 +355,11 @@ export class HuiEnergyGasGraphCard extends LitElement implements LovelaceCard {
       combinedName:
         (this._config!.combine_sources ?? energyData.combineSources)
           ? this._i18n.localize(
-              "ui.panel.lovelace.cards.energy.energy_distribution.gas"
+              `ui.panel.lovelace.cards.energy.energy_distribution.${resource}` as LocalizeKeys
             )
           : undefined,
+      entityUnits: this._units,
+      displayPrecisions: this._precisions,
     });
 
     this._start = result.start;
@@ -350,12 +370,8 @@ export class HuiEnergyGasGraphCard extends LitElement implements LovelaceCard {
     this._yAxisFractionDigits = result.yAxisFractionDigits;
     this._chartData = result.chartData;
     this._total = result.total;
-    this._totalCost = calculateResourceCost(
-      "gas",
-      energyData.prefs,
-      energyData.info,
-      energyData.stats
-    );
+    this._totalCost = result.totalCost;
+    this._displayPrecision = result.displayPrecision;
   }
 
   static styles = css`
@@ -375,7 +391,7 @@ export class HuiEnergyGasGraphCard extends LitElement implements LovelaceCard {
       gap: var(--ha-space-2);
     }
     .content {
-      padding: 16px;
+      padding: var(--ha-space-4);
     }
     .has-header {
       padding-top: 0;
@@ -384,22 +400,49 @@ export class HuiEnergyGasGraphCard extends LitElement implements LovelaceCard {
       position: absolute;
       height: 100%;
       top: 0;
-      left: 0;
-      right: 0;
+      inset-inline: 0;
       display: flex;
       justify-content: center;
       align-items: center;
       padding: 20%;
-      margin-left: 32px;
-      margin-inline-start: 32px;
-      margin-inline-end: initial;
+      margin-inline-start: var(--ha-space-8);
       box-sizing: border-box;
     }
   `;
 }
 
+@customElement("hui-energy-gas-graph-card")
+class HuiEnergyGasGraphCard extends HuiEnergyResourceGraphCard {
+  protected readonly defaultResource = "gas";
+
+  public static getStubConfig(): EnergyGasGraphCardConfig {
+    return { type: "energy-gas-graph" };
+  }
+}
+
+@customElement("hui-energy-water-graph-card")
+class HuiEnergyWaterGraphCard extends HuiEnergyResourceGraphCard {
+  protected readonly defaultResource = "water";
+
+  public static getStubConfig(): EnergyWaterGraphCardConfig {
+    return { type: "energy-water-graph" };
+  }
+}
+
+@customElement("hui-energy-heat-graph-card")
+class HuiEnergyHeatGraphCard extends HuiEnergyResourceGraphCard {
+  protected readonly defaultResource = "heat";
+
+  public static getStubConfig(): EnergyHeatGraphCardConfig {
+    return { type: "energy-heat-graph" };
+  }
+}
+
 declare global {
   interface HTMLElementTagNameMap {
+    "hui-energy-resource-graph-card": HuiEnergyResourceGraphCard;
     "hui-energy-gas-graph-card": HuiEnergyGasGraphCard;
+    "hui-energy-water-graph-card": HuiEnergyWaterGraphCard;
+    "hui-energy-heat-graph-card": HuiEnergyHeatGraphCard;
   }
 }

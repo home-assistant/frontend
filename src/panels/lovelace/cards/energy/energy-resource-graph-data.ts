@@ -4,13 +4,22 @@ import { computeYAxisFractionDigits } from "../../../../components/chart/y-axis-
 import { fillDataGapsAndRoundCaps } from "../../../../components/chart/round-caps";
 import type {
   EnergyData,
-  GasSourceTypeEnergyPreference,
+  MeteredResourceType,
+  MeterSourceTypeEnergyPreference,
 } from "../../../../data/energy";
-import { getSuggestedPeriod } from "../../../../data/energy";
+import {
+  calculateResourceCost,
+  getSuggestedPeriod,
+} from "../../../../data/energy";
+import {
+  ENERGY_RESOURCE_MAP,
+  getResourceSources,
+} from "../../../../data/energy-resources";
 import type { Statistics, StatisticsMetaData } from "../../../../data/recorder";
 import { getStatisticLabel } from "../../../../data/recorder";
 import type { HomeAssistant } from "../../../../types";
 import { getEnergyColor } from "./common/color";
+import { getStatsDisplayPrecision } from "./common/display-precision";
 import { sumEnergyStatistics } from "./common/sum-statistics";
 import {
   type EnergyDataPoint,
@@ -18,7 +27,8 @@ import {
   getCompareTransform,
 } from "./common/energy-chart-options";
 
-export interface EnergyGasGraphDataParams {
+export interface EnergyResourceGraphDataParams {
+  resource: MeteredResourceType;
   states: HassEntityStates;
   formatEntityName: HomeAssistant["formatEntityName"];
   darkMode: boolean;
@@ -26,16 +36,20 @@ export interface EnergyGasGraphDataParams {
   computedStyles: CSSStyleDeclaration;
   /** Current time, injected so the transform is deterministic. */
   now: Date;
-  /** Sums all gas sources into one series with this name. */
+  /** Sums all sources into one series with this name. */
   combinedName?: string;
+  /** Units of the source entities, by statistic id */
+  entityUnits?: Record<string, string | undefined>;
+  /** Display precisions of the source entities, by statistic id */
+  displayPrecisions?: Record<string, number | undefined>;
 }
 
-type GasChartSource = Pick<
-  GasSourceTypeEnergyPreference,
+type ResourceChartSource = Pick<
+  MeterSourceTypeEnergyPreference,
   "stat_energy_from" | "name"
 >;
 
-export interface EnergyGasGraphData {
+export interface EnergyResourceGraphData {
   chartData: BarSeriesOption[];
   start: Date;
   end: Date;
@@ -43,20 +57,23 @@ export interface EnergyGasGraphData {
   compareEnd?: Date;
   unit?: string;
   total?: number;
+  totalCost?: number;
+  /** Display precision of the sources shown in their own unit */
+  displayPrecision?: number;
   yAxisFractionDigits: number;
 }
 
 /**
  * Transforms an energy collection update (`EnergyData` + config + environment)
- * into the gas graph card's chart series and derived state. Pure data
+ * into the usage graph card's chart series and derived state. Pure data
  * processing: every environment read (current time, theme style, entity
  * states and names) is injected so the transform is deterministic and
  * benchmarkable.
  */
-export function generateEnergyGasGraphData(
-  params: EnergyGasGraphDataParams
-): EnergyGasGraphData {
-  const { energyData, computedStyles, now, combinedName } = params;
+export function generateEnergyResourceGraphData(
+  params: EnergyResourceGraphDataParams
+): EnergyResourceGraphData {
+  const { resource, energyData, computedStyles, now, combinedName } = params;
 
   const start = energyData.start;
   const end = energyData.end || now;
@@ -64,20 +81,19 @@ export function generateEnergyGasGraphData(
   const compareStart = energyData.startCompare;
   const compareEnd = energyData.endCompare;
 
-  const gasSources: GasSourceTypeEnergyPreference[] =
-    energyData.prefs.sources.filter(
-      (source) => source.resource === "gas"
-    ) as GasSourceTypeEnergyPreference[];
+  const sources = getResourceSources(energyData.prefs, resource);
 
-  const combine = combinedName !== undefined && gasSources.length > 1;
-  const statIds = gasSources.map((source) => source.stat_energy_from);
-  const chartSources: GasChartSource[] = combine
-    ? [{ stat_energy_from: "gas", name: combinedName }]
-    : gasSources;
+  const combine = combinedName !== undefined && sources.length > 1;
+  const statIds = sources.map((source) => source.stat_energy_from);
+  const chartSources: ResourceChartSource[] = combine
+    ? [{ stat_energy_from: resource, name: combinedName }]
+    : sources;
   const chartStats = (statistics: Statistics): Statistics =>
-    combine ? { gas: sumEnergyStatistics(statistics, statIds) } : statistics;
+    combine
+      ? { [resource]: sumEnergyStatistics(statistics, statIds) }
+      : statistics;
 
-  const unit = energyData.units.gas;
+  const unit = energyData.units[resource];
 
   const datasets: BarSeriesOption[] = [];
 
@@ -111,12 +127,12 @@ export function generateEnergyGasGraphData(
     );
   } else {
     // add empty dataset so compare bars are first
-    // `stack: gas` so it doesn't take up space yet
+    // Use the resource stack so it doesn't take up space yet
     const firstId = chartSources[0]?.stat_energy_from ?? "placeholder";
     datasets.push({
       id: "compare-" + firstId,
       type: "bar",
-      stack: "gas",
+      stack: resource,
       data: [],
     });
   }
@@ -141,7 +157,19 @@ export function generateEnergyGasGraphData(
   );
   const yAxisFractionDigits = computeYAxisFractionDigits(yMin, yMax, true);
   const chartData = datasets;
-  const total = processTotal(energyData.stats, gasSources);
+  const total = processTotal(energyData.stats, sources);
+  const totalCost = calculateResourceCost(
+    resource,
+    energyData.prefs,
+    energyData.info,
+    energyData.stats
+  );
+  const displayPrecision = getStatsDisplayPrecision(
+    statIds,
+    unit,
+    params.entityUnits,
+    params.displayPrecisions
+  );
 
   return {
     chartData,
@@ -151,15 +179,17 @@ export function generateEnergyGasGraphData(
     compareEnd,
     unit,
     total,
+    totalCost,
+    displayPrecision,
     yAxisFractionDigits,
   };
 }
 
 function processTotal(
   statistics: Statistics,
-  gasSources: GasSourceTypeEnergyPreference[]
+  sources: MeterSourceTypeEnergyPreference[]
 ) {
-  return gasSources.reduce(
+  return sources.reduce(
     (sum, source) =>
       sum +
       (source.stat_energy_from in statistics
@@ -173,12 +203,17 @@ function processTotal(
 }
 
 function processDataSet(
-  { states, formatEntityName, darkMode }: EnergyGasGraphDataParams,
+  {
+    resource,
+    states,
+    formatEntityName,
+    darkMode,
+  }: EnergyResourceGraphDataParams,
   compareTransform: (ts: Date) => Date,
   period: ReturnType<typeof getSuggestedPeriod>,
   statistics: Statistics,
   statisticsMetaData: Record<string, StatisticsMetaData>,
-  gasSources: GasChartSource[],
+  sources: ResourceChartSource[],
   computedStyles: CSSStyleDeclaration,
   trackY: (v: number) => void,
   compare = false
@@ -195,13 +230,14 @@ function processDataSet(
   const center = period === "hour" || period === "5minute";
   const transform = compare ? compareTransform : undefined;
 
-  gasSources.forEach((source, idx) => {
+  const { colorVar } = ENERGY_RESOURCE_MAP[resource];
+
+  sources.forEach((source, idx) => {
     const statId = source.stat_energy_from;
     let prevStart: number | null = null;
 
-    const gasConsumptionData: BarSeriesOption["data"] = [];
+    const consumptionData: BarSeriesOption["data"] = [];
 
-    // Process gas consumption data.
     if (statId in statistics) {
       const stats = statistics[statId];
       for (const point of stats) {
@@ -226,7 +262,7 @@ function processDataSet(
             : pointStart;
         }
         const dataPoint: EnergyDataPoint = [midpoint, change, pointStart];
-        gasConsumptionData.push(dataPoint);
+        consumptionData.push(dataPoint);
         trackY(change);
         prevStart = pointStart;
       }
@@ -251,7 +287,7 @@ function processDataSet(
           darkMode,
           false,
           compare,
-          "--energy-gas-color",
+          colorVar,
           idx
         ),
       },
@@ -260,11 +296,11 @@ function processDataSet(
         darkMode,
         true,
         compare,
-        "--energy-gas-color",
+        colorVar,
         idx
       ),
-      data: gasConsumptionData,
-      stack: compare ? "compare-gas" : "gas",
+      data: consumptionData,
+      stack: compare ? `compare-${resource}` : resource,
     });
   });
   return data;
