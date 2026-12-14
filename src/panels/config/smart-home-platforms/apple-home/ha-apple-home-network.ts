@@ -18,6 +18,7 @@ import {
   appleHomeErrorMessage,
   confirmDiscardChanges,
   leavePage,
+  leaveWhenGone,
 } from "./apple-home-helpers";
 import { appleHomePageStyles } from "./apple-home-styles";
 
@@ -96,6 +97,24 @@ class HaAppleHomeNetwork extends PreventUnsavedMixin(
 
   protected async promptDiscardChanges(): Promise<boolean> {
     return confirmDiscardChanges(this, this.hass, false);
+  }
+
+  private _leaving?: ReturnType<typeof setTimeout>;
+
+  protected updated(changedProps: PropertyValues<this>) {
+    super.updated(changedProps);
+    if (this.overview && !this._entry && !this._leaving) {
+      this._leaving = leaveWhenGone(this, () => {
+        this._leaving = undefined;
+        return Boolean(this.overview) && !this._entry;
+      });
+    }
+  }
+
+  public disconnectedCallback() {
+    super.disconnectedCallback();
+    clearTimeout(this._leaving);
+    this._leaving = undefined;
   }
 
   protected render() {

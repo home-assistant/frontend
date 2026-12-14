@@ -1,5 +1,5 @@
 import { mdiBridge, mdiHome } from "@mdi/js";
-import type { CSSResultGroup, TemplateResult } from "lit";
+import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property } from "lit/decorators";
 import { formatListWithAnds } from "../../../../common/string/format-list";
@@ -20,6 +20,7 @@ import type { HomeAssistant } from "../../../../types";
 import {
   APPLE_HOME_PATH,
   entityName,
+  leaveWhenGone,
   pairingStatus,
   rulesTarget,
 } from "./apple-home-helpers";
@@ -43,6 +44,31 @@ class HaAppleHomeBridge extends LitElement {
   >;
 
   @property({ attribute: false }) public catalog?: HomeKitCatalog;
+
+  private _leaving?: ReturnType<typeof setTimeout>;
+
+  protected updated(changedProps: PropertyValues<this>) {
+    super.updated(changedProps);
+    if (
+      this.overview &&
+      !this.overview?.bridges.some((b) => b.entry_id === this.itemId) &&
+      !this._leaving
+    ) {
+      this._leaving = leaveWhenGone(this, () => {
+        this._leaving = undefined;
+        return (
+          Boolean(this.overview) &&
+          !this.overview?.bridges.some((b) => b.entry_id === this.itemId)
+        );
+      });
+    }
+  }
+
+  public disconnectedCallback() {
+    super.disconnectedCallback();
+    clearTimeout(this._leaving);
+    this._leaving = undefined;
+  }
 
   protected render(): TemplateResult {
     const bridge = this.overview?.bridges.find(

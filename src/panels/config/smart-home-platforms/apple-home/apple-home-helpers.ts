@@ -369,9 +369,9 @@ export const describeBridge = (
       !isDefault &&
       catalog &&
       on.length === 0 &&
-      rules.always.length
+      rules.always.length + rules.always_globs.length
     ) {
-      parts.push(names(hass, rules.always));
+      parts.push(names(hass, rules.always, rules.always_globs));
     } else if (!isDefault && catalog) {
       parts.push(describeTypes(localize, rules, catalog));
     }
@@ -379,11 +379,14 @@ export const describeBridge = (
       parts.push(describeWhere(hass, rules, labels));
     }
   }
-  const description = parts.join(" · ");
-  if (rules.never.length) {
+  // Default types in the whole home, on a bridge that is not the main one
+  const description =
+    parts.join(" · ") ||
+    (catalog ? describeTypes(localize, rules, catalog) : "");
+  if (description && rules.never.length + rules.never_globs.length) {
     return localize("ui.panel.config.apple_home.bridges.except", {
       shares: description,
-      names: names(hass, rules.never),
+      names: names(hass, rules.never, rules.never_globs),
     });
   }
   return description || undefined;
@@ -522,6 +525,18 @@ export const confirmDeleteEntry = async (
     navigate(APPLE_HOME_PATH, { replace: true });
   }
 };
+
+/**
+ * Goes back to the Apple Home page when what a page shows is gone, like a
+ * bookmark to a bridge that was merged or deleted. Waits a moment first, as
+ * a new bridge or accessory shows up shortly after it is created.
+ */
+export const leaveWhenGone = (element: HTMLElement, isGone: () => boolean) =>
+  setTimeout(() => {
+    if (element.isConnected && isGone()) {
+      navigate(APPLE_HOME_PATH, { replace: true });
+    }
+  }, 3000);
 
 /** Asks before leaving a page with changes that are not saved. */
 export const confirmDiscardChanges = (

@@ -23,6 +23,7 @@ import {
   accessoryName,
   APPLE_HOME_PATH,
   appleHomeErrorMessage,
+  leaveWhenGone,
   pairingStatus,
 } from "./apple-home-helpers";
 import { appleHomePageStyles } from "./apple-home-styles";
@@ -82,6 +83,24 @@ class HaAppleHomeAccessory extends LitElement {
 
   private _optionsChanged(ev: HASSDomEvent<{ options: HomeKitEntityOptions }>) {
     this._options = ev.detail.options;
+  }
+
+  private _leaving?: ReturnType<typeof setTimeout>;
+
+  protected updated(changedProps: PropertyValues<this>) {
+    super.updated(changedProps);
+    if (this.overview && !this._accessory && !this._leaving) {
+      this._leaving = leaveWhenGone(this, () => {
+        this._leaving = undefined;
+        return Boolean(this.overview) && !this._accessory;
+      });
+    }
+  }
+
+  public disconnectedCallback() {
+    super.disconnectedCallback();
+    clearTimeout(this._leaving);
+    this._leaving = undefined;
   }
 
   protected render(): TemplateResult {
