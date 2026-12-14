@@ -64,6 +64,7 @@ export class HaPickThemeRow extends LitElement {
   })
   private _haVersion?: string;
 
+  @state()
   @consume({ context: connectionContext, subscribe: true })
   @transform<HomeAssistantConnection, Connection>({
     transformer: (value) => value?.connection,
