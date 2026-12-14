@@ -35,6 +35,8 @@ class ZHAAddDevicesPage extends LitElement {
 
   @state() private _showLogs = false;
 
+  private _deviceIdsAtOpen?: Set<string>;
+
   private _ieeeAddress?: string;
 
   private _addDevicesTimeoutHandle: any = undefined;
@@ -63,15 +65,18 @@ class ZHAAddDevicesPage extends LitElement {
     this._unsubscribe();
     this._error = undefined;
     this._discoveredDevices = {};
+    this._deviceIdsAtOpen = undefined;
     this._formattedEvents = "";
   }
 
   protected updated(changedProps: PropertyValues<this>) {
     super.updated(changedProps);
+    // The device registry can load after hass, and the search waits for it.
     if (
       changedProps.has("hass") &&
       !this._active &&
-      !changedProps.get("hass")
+      this.hass?.devices &&
+      !changedProps.get("hass")?.devices
     ) {
       this._subscribe();
     }
@@ -159,6 +164,7 @@ class ZHAAddDevicesPage extends LitElement {
                         class="card"
                         .hass=${this.hass}
                         .device=${device}
+                        .isNewDevice=${this._deviceIdsAtOpen?.has(device.device_reg_id) === false}
                         .narrow=${this.narrow}
                         .showHelp=${this._showHelp}
                       ></zha-device-pairing-status-card>
@@ -224,9 +230,12 @@ class ZHAAddDevicesPage extends LitElement {
   }
 
   private _subscribe(): void {
-    if (!this.hass) {
+    // Devices registered before the search starts are re-pairs, whose entity
+    // IDs the pairing card leaves alone.
+    if (!this.hass?.devices) {
       return;
     }
+    this._deviceIdsAtOpen ??= new Set(Object.keys(this.hass.devices));
     // "Try again" lands here with the previous subscription still open.
     // Only subscribe once it is closed, so the backend ends that debug logging
     // session before starting the next one
