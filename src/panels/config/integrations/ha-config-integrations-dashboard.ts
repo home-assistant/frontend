@@ -905,7 +905,10 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
   }
 
   private async _fetchManifests(integrations?: string[]) {
-    const fetched = await fetchIntegrationManifests(this.hass, integrations);
+    const fetched = await fetchIntegrationManifests(
+      this.hass.callWS,
+      integrations
+    );
     // Make a copy so we can keep track of previously loaded manifests
     // for discovered flows (which are not part of these results)
     const manifests = { ...this._manifests };

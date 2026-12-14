@@ -1195,7 +1195,7 @@ ${rejected
   private async _fetchEntitySources() {
     const [entitySources, fetchedManifests] = await Promise.all([
       fetchEntitySourcesWithCache(this.hass.callWS, this.hass.states),
-      fetchIntegrationManifests(this.hass),
+      fetchIntegrationManifests(this.hass.callWS),
     ]);
 
     const manifests: Record<string, IntegrationManifest> = {};

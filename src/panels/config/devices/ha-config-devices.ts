@@ -78,7 +78,7 @@ class HaConfigDevices extends HassRouterPage {
   private async _loadData() {
     await Promise.all([
       this._loadConfigEntries(),
-      fetchIntegrationManifests(this.hass)
+      fetchIntegrationManifests(this.hass.callWS)
         .then((manifests) => {
           this._manifests = manifests;
         })
