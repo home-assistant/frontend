@@ -1,6 +1,8 @@
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { keyed } from "lit/directives/keyed";
+import { live } from "lit/directives/live";
 import { consume } from "../../../../common/decorators/consume";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { computeDomain } from "../../../../common/entity/compute_domain";
@@ -36,7 +38,8 @@ const BATTERY_OPTIONS = [
 ];
 
 /**
- * HomeKit options of an entity as settings rows, saved on every change.
+ * HomeKit options of an entity as settings rows. Switches and lists save on
+ * every change, text and numbers once the field is left or Enter pressed.
  * These replace the entity options that only YAML had.
  *
  * The page fetches the options, since several cards show options of the same
@@ -65,8 +68,11 @@ export class HaAppleHomeOptionRows extends LitElement {
    */
   @property({ type: Boolean }) public form = false;
 
-  /** Changes not saved yet, in form mode */
+  /** Changes not saved yet: in form mode, or typed into a field */
   @state() private _draft: Record<string, unknown> = {};
+
+  // Bumped to set a field back to what is saved, after a rejected save
+  @state() private _resets: Record<string, number> = {};
 
   @consume({ context: dirtyStateContext, subscribe: true })
   @state()
@@ -155,7 +161,7 @@ export class HaAppleHomeOptionRows extends LitElement {
       ([name, checked, disabled]) => html`
         <ha-list-item-switch
           wrap-supporting-text
-          .checked=${checked}
+          .checked=${live(checked)}
           .disabled=${disabled}
           .option=${name}
           @change=${this._cameraSwitchChanged}
@@ -203,24 +209,45 @@ export class HaAppleHomeOptionRows extends LitElement {
             ? html`<span slot="supporting-text">${description}</span>`
             : nothing
         }
-        <ha-selector
-          slot="end"
-          .hass=${this.hass}
-          .selector=${field.selector as Selector}
-          .value=${this._value(field.name)}
-          .placeholder=${
-            secretSet
-              ? localize("ui.panel.config.apple_home.options.secret_set")
-              : undefined
-          }
-          .localizeValue=${this._localizeValue}
-          .disabled=${disabled}
-          .required=${false}
-          .option=${field.name}
-          @value-changed=${this._fieldChanged}
-        ></ha-selector>
+        ${keyed(
+          this._resets[field.name] ?? 0,
+          html`<ha-selector
+            slot="end"
+            .hass=${this.hass}
+            .selector=${this._selector(field)}
+            .value=${this._value(field.name)}
+            .placeholder=${
+              secretSet
+                ? localize("ui.panel.config.apple_home.options.secret_set")
+                : undefined
+            }
+            .localizeValue=${this._localizeValue}
+            .disabled=${disabled}
+            .required=${false}
+            .option=${field.name}
+            @value-changed=${this._fieldChanged}
+            @focusout=${this._commitField}
+            @keydown=${this._fieldKeydown}
+          ></ha-selector>`
+        )}
       </ha-row-item>
     `;
+  }
+
+  private _selector(field: HomeKitEntityOptionField): Selector {
+    // Keeps password managers from filling in a lock code
+    if (this._isSecret(field.name)) {
+      return { text: { ...field.selector.text, autocomplete: "off" } };
+    }
+    return field.selector as Selector;
+  }
+
+  /** Saved once the field is left, not on every key */
+  private _isTyped(name: string) {
+    const selector = this.options!.fields.find(
+      (option) => option.name === name
+    )?.selector;
+    return Boolean(selector?.text || selector?.number?.mode === "box");
   }
 
   private _localizeValue = (key: string) =>
@@ -248,11 +275,31 @@ export class HaAppleHomeOptionRows extends LitElement {
       this._setDraft({ ...this._draft, [name]: ev.detail.value });
       return;
     }
-    // Saved, but never sent back, so the field keeps what was typed
-    if (this._isSecret(name)) {
+    if (this._isTyped(name)) {
       this._draft = { ...this._draft, [name]: ev.detail.value };
+      return;
     }
     this._save(name, ev.detail.value);
+  }
+
+  private _fieldKeydown(ev: KeyboardEvent) {
+    if (ev.key === "Enter") {
+      this._commitField(ev);
+    }
+  }
+
+  private async _commitField(ev: Event) {
+    const name: string = (ev.currentTarget as any).option;
+    if (this.form || !(name in this._draft)) {
+      return;
+    }
+    const value = this._draft[name];
+    await this._save(name, value);
+    // Kept until the options are back, so the field does not flash
+    if (this._draft[name] === value) {
+      const { [name]: _saved, ...draft } = this._draft;
+      this._draft = draft;
+    }
   }
 
   private _isSecret(name: string) {
@@ -278,6 +325,13 @@ export class HaAppleHomeOptionRows extends LitElement {
     } catch (err: any) {
       this._error = appleHomeErrorMessage(this.hass.localize, err);
       saved = false;
+      if (!this.form) {
+        const resets = { ...this._resets };
+        Object.keys(changes).forEach((name) => {
+          resets[name] = (resets[name] ?? 0) + 1;
+        });
+        this._resets = resets;
+      }
     }
     // Also after an error, so the rows show what is saved
     try {
