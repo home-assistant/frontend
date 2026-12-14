@@ -272,11 +272,10 @@ class HaPanelDevState extends LitElement {
     }
   );
 
-  private _applySearch = debounce((search: string) => {
-    this._search = search;
-    this._storedSearch = search;
-    this._writeUrl(true);
-  }, SEARCH_DEBOUNCE);
+  private _applySearch = debounce(
+    (search: string) => this._setSearch(search),
+    SEARCH_DEBOUNCE
+  );
 
   // Untyped, as it also checks private state
   protected willUpdate(changedProps: PropertyValues): void {
@@ -956,7 +955,19 @@ class HaPanelDevState extends LitElement {
     this._applySearch(this._searchInput);
   }
 
+  private _setSearch(search: string) {
+    this._search = search;
+    this._storedSearch = search;
+    this._writeUrl(true);
+  }
+
+  // A search still waiting on the debounce goes in first, so the URL has it
   private _flushUrl() {
+    if (this._searchInput !== this._search) {
+      this._applySearch.cancel();
+      this._setSearch(this._searchInput);
+    }
+
     this._queryParams.flush();
   }
 
