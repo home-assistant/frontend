@@ -6,6 +6,7 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { consume } from "../../../../../common/decorators/consume";
 import { consumeEntityState } from "../../../../../common/decorators/consume-context-entry";
+import { computeDomain } from "../../../../../common/entity/compute_domain";
 import { computeStateName } from "../../../../../common/entity/compute_state_name";
 import { navigate } from "../../../../../common/navigate";
 import "../../../../../components/ha-alert";
@@ -25,6 +26,7 @@ import {
   createConfigFlow,
   handleConfigFlowStep,
 } from "../../../../../data/config_flow";
+import type { DataEntryFlowStep } from "../../../../../data/data_entry_flow";
 import type { HomeKitOverview } from "../../../../../data/homekit";
 import {
   createHomeKitAccessory,
@@ -32,7 +34,7 @@ import {
 } from "../../../../../data/homekit";
 import { DialogMixin } from "../../../../../dialogs/dialog-mixin";
 import { haStyleDialog } from "../../../../../resources/styles";
-import { APPLE_HOME_PATH } from "../apple-home-helpers";
+import { APPLE_HOME_PATH, appleHomeErrorMessage } from "../apple-home-helpers";
 import "../ha-apple-home-pairing";
 import type { AppleHomeOnboardingDialogParams } from "./show-dialog-apple-home-onboarding";
 
@@ -79,6 +81,9 @@ class DialogAppleHomeOnboarding extends DialogMixin<AppleHomeOnboardingDialogPar
 
   private _unsub?: UnsubscribeFunc;
 
+  // Closed while it set things up, which then stops and cleans up
+  private _gone = false;
+
   public disconnectedCallback() {
     super.disconnectedCallback();
     this._unsub?.();
@@ -107,9 +112,18 @@ class DialogAppleHomeOnboarding extends DialogMixin<AppleHomeOnboardingDialogPar
       <ha-dialog
         open
         width="medium"
-        .headerTitle=${localize(
-          `ui.panel.config.apple_home.onboarding.${step.step}_title`
-        )}
+        .headerTitle=${
+          step.step === "accessory"
+            ? localize(
+                "ui.panel.config.apple_home.onboarding.accessory_title",
+                {
+                  name: this._accessoryName(),
+                }
+              )
+            : localize(
+                `ui.panel.config.apple_home.onboarding.${step.step}_title`
+              )
+        }
         .headerSubtitle=${
           step.step === "accessory"
             ? localize(
@@ -194,14 +208,18 @@ class DialogAppleHomeOnboarding extends DialogMixin<AppleHomeOnboardingDialogPar
         const accessory = this._overview?.accessories.find(
           (a) => a.entry_id === this._accessoryIds[step.index]
         );
-        const stateObj = this._accessoryState;
+        const domain = accessory?.entity_id
+          ? computeDomain(accessory.entity_id)
+          : undefined;
+        const kind =
+          domain === "camera" || domain === "lock" || domain === "remote"
+            ? domain
+            : "tv";
         return html`
           <p>
-            ${localize("ui.panel.config.apple_home.onboarding.accessory_text", {
-              name: stateObj
-                ? computeStateName(stateObj)
-                : (accessory?.entity_id ?? ""),
-            })}
+            ${localize(
+              `ui.panel.config.apple_home.onboarding.accessory_text_${kind}`
+            )}
           </p>
           ${
             accessory
@@ -212,14 +230,26 @@ class DialogAppleHomeOnboarding extends DialogMixin<AppleHomeOnboardingDialogPar
           }
         `;
       }
-      case "done":
+      case "done": {
+        if (this._share === "empty") {
+          return html`<p>
+            ${localize("ui.panel.config.apple_home.onboarding.done_empty")}
+          </p>`;
+        }
+        const bridge = this._overview?.bridges.find(
+          (b) => b.entry_id === this._bridgeId
+        );
+        const bridged = bridge?.entity_count ?? 0;
+        const accessories = this._accessoryIds.length;
         return html`<p>
-          ${localize(
-            this._share === "empty"
-              ? "ui.panel.config.apple_home.onboarding.done_empty"
-              : "ui.panel.config.apple_home.onboarding.done_text"
-          )}
+          ${localize("ui.panel.config.apple_home.onboarding.done_text", {
+            total: bridged + accessories,
+            bridged,
+            bridge: bridge?.title ?? "",
+            accessories,
+          })}
         </p>`;
+      }
     }
     return nothing;
   }
@@ -263,37 +293,66 @@ class DialogAppleHomeOnboarding extends DialogMixin<AppleHomeOnboardingDialogPar
    * on their own right away, so their codes show without an extra click.
    */
   private async _create() {
+    const localize = this._i18n.localize;
     this._step = { step: "creating" };
     this._error = undefined;
+    this._gone = false;
+    let flow: DataEntryFlowStep;
     try {
-      const flow = await createConfigFlow(this._api.callApi, "homekit");
-      await handleConfigFlowStep(this._api.callApi, flow.flow_id, {
-        share: this._share,
+      flow = await createConfigFlow(this._api.callApi, "homekit");
+      if (flow.type === "form") {
+        flow = await handleConfigFlowStep(this._api.callApi, flow.flow_id, {
+          share: this._share,
+        });
+      }
+    } catch (err: any) {
+      this._error = appleHomeErrorMessage(localize, err);
+      this._step = { step: "choose" };
+      return;
+    }
+    if (flow.type !== "create_entry") {
+      const reason = flow.type === "abort" ? flow.reason : "not_created";
+      this._error = appleHomeErrorMessage(localize, {
+        code: reason,
+        message: localize(`component.homekit.config.abort.${reason}` as any),
       });
-      const overview = await this._subscribe();
-      this._bridgeId = overview.bridges[0]?.entry_id;
-      const accessoryIds: string[] = [];
-      if (this._share === "recommended") {
-        for (const suggestion of overview.suggestions) {
-          if (suggestion.reason !== "not_shared") {
-            continue;
-          }
+      this._step = { step: "choose" };
+      return;
+    }
+    const overview = await this._subscribe();
+    this._bridgeId = overview.bridges[0]?.entry_id;
+    if (this._share === "recommended") {
+      for (const suggestion of overview.suggestions) {
+        if (this._gone) {
+          break;
+        }
+        if (suggestion.reason !== "not_shared") {
+          continue;
+        }
+        let entryId: string | null;
+        try {
+          // One at a time, so closing the dialog stops before the next
           // eslint-disable-next-line no-await-in-loop
           const result = await createHomeKitAccessory(
             this._api,
             suggestion.entity_id
           );
-          if (result.entry_id) {
-            accessoryIds.push(result.entry_id);
-          }
+          entryId = result.entry_id;
+        } catch (err: any) {
+          // The bridge is there, so pair it and the accessories added so far
+          this._error = appleHomeErrorMessage(localize, err);
+          break;
+        }
+        if (entryId) {
+          this._accessoryIds = [...this._accessoryIds, entryId];
         }
       }
-      this._accessoryIds = accessoryIds;
-      this._step = { step: "bridge" };
-    } catch (err: any) {
-      this._error = err.message;
-      this._step = { step: "choose" };
     }
+    if (this._gone) {
+      this._removeUnpaired();
+      return;
+    }
+    this._step = { step: "bridge" };
   }
 
   /** Follow Apple Home, resolving once the first bridge shows up */
@@ -306,6 +365,11 @@ class DialogAppleHomeOnboarding extends DialogMixin<AppleHomeOnboardingDialogPar
           resolve(data.overview);
         }
       });
+      // Gone meanwhile, so nothing follows it any more
+      if (!this.isConnected) {
+        this._unsub();
+        this._unsub = undefined;
+      }
     });
   }
 
@@ -329,24 +393,49 @@ class DialogAppleHomeOnboarding extends DialogMixin<AppleHomeOnboardingDialogPar
         : { step: "accessory", index: step.index - 1 };
   }
 
+  private _accessoryName(): string {
+    const step = this._step;
+    if (step.step !== "accessory") {
+      return "";
+    }
+    const stateObj = this._accessoryState;
+    return stateObj
+      ? computeStateName(stateObj)
+      : (this._overview?.accessories.find(
+          (a) => a.entry_id === this._accessoryIds[step.index]
+        )?.title ?? "");
+  }
+
+  private _isPaired(entryId: string) {
+    return (
+      this._overview?.accessories.find((a) => a.entry_id === entryId)?.paired ??
+      false
+    );
+  }
+
   private _close() {
     this.closeDialog();
   }
 
   /**
    * Leaving before the end puts the accessories that are not paired yet back
-   * under Suggested, so they stop announcing themselves.
+   * under Suggested, so they stop announcing themselves; one still being
+   * added goes once it is there.
    */
   private _closed() {
     const step = this._step.step;
-    if (step !== "bridge" && step !== "accessory") {
+    if (step === "done" || step === "choose") {
       return;
     }
+    this._gone = true;
+    if (step !== "creating") {
+      this._removeUnpaired();
+    }
+  }
+
+  private _removeUnpaired() {
     for (const entryId of this._accessoryIds) {
-      const accessory = this._overview?.accessories.find(
-        (a) => a.entry_id === entryId
-      );
-      if (!accessory?.paired) {
+      if (!this._isPaired(entryId)) {
         deleteConfigEntry(this._api, entryId);
       }
     }

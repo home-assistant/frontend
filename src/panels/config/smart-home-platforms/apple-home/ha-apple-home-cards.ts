@@ -402,6 +402,7 @@ export class HaAppleHomeShareCard extends LitElement {
 /**
  * Settings of a bridge or an accessory: Main bridge, Pairing, Name, Network
  * and Delete. The pairing code itself sits in the top card of the page.
+ * An accessory puts its linked sensors in the default slot.
  */
 @customElement("ha-apple-home-entry-settings")
 export class HaAppleHomeEntrySettings extends LitElement {
@@ -500,20 +501,26 @@ export class HaAppleHomeEntrySettings extends LitElement {
                   >
                 </ha-row-item>`
           }
-          <ha-row-item>
-            <span slot="headline"
-              >${localize("ui.panel.config.apple_home.settings.name")}</span
-            >
-            <span slot="supporting-text">${entry.name}</span>
-            <ha-button
-              slot="end"
-              appearance="plain"
-              size="s"
-              @click=${this._rename}
-            >
-              ${localize("ui.panel.config.apple_home.settings.rename")}
-            </ha-button>
-          </ha-row-item>
+          ${
+            // Home Assistant names the bridges it manages
+            !bridge || manual
+              ? html`<ha-row-item>
+                  <span slot="headline"
+                    >${localize("ui.panel.config.apple_home.settings.name")}</span
+                  >
+                  <span slot="supporting-text">${entry.name}</span>
+                  <ha-button
+                    slot="end"
+                    appearance="plain"
+                    size="s"
+                    @click=${this._rename}
+                  >
+                    ${localize("ui.panel.config.apple_home.settings.rename")}
+                  </ha-button>
+                </ha-row-item>`
+              : nothing
+          }
+          <slot></slot>
           <ha-list-nav>
             <ha-list-item-button
               href=${`${APPLE_HOME_PATH}/network/${entry.entry_id}`}
