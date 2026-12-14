@@ -13918,6 +13918,9 @@
                 "icon_color": {
                   "name": "[%key:ui::panel::lovelace::editor::card::tile::sections::icon_color::name%]"
                 },
+                "more": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::tile::sections::more::name%]"
+                },
                 "interactions": {
                   "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
                 }
@@ -13938,6 +13941,7 @@
               "data_description": {
                 "label": "Small text shown above the content. It is not shown when the content is empty.",
                 "color": "[%key:ui::panel::lovelace::editor::card::tile::color_helper%]",
+                "show_icon": "When turned off, the badge only shows its text",
                 "show_entity_picture": "[%key:ui::panel::lovelace::editor::card::tile::data_description::show_entity_picture%]"
               }
             },

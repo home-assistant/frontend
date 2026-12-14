@@ -1,4 +1,4 @@
-import { mdiPalette } from "@mdi/js";
+import { mdiPalette, mdiTune } from "@mdi/js";
 import type { HassEntityState } from "home-assistant-js-websocket";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
@@ -138,6 +138,14 @@ export class HuiEntityBadgeEditor
                 colorSchema,
               ],
             },
+          ],
+        },
+        {
+          name: "more",
+          type: "expandable",
+          flatten: true,
+          iconPath: mdiTune,
+          schema: [
             { name: "show_icon", selector: { boolean: {} } },
             {
               name: "show_entity_picture",
