@@ -20,6 +20,7 @@ import {
 } from "../../../common/dom/fire_event";
 import { navigate, replaceCurrentUrl } from "../../../common/navigate";
 import { debounce } from "../../../common/util/debounce";
+import "../../../components/ha-alert";
 import "../../../components/ha-button";
 import "../../../components/ha-dropdown";
 import type { HaDropdownSelectEvent } from "../../../components/ha-dropdown";
@@ -105,6 +106,8 @@ export class HaScriptTrace extends LitElement {
   @state() private _trace?: ScriptTraceExtended;
 
   @state() private _logbookEntries?: LogbookEntry[];
+
+  @state() private _traceNotFound = false;
 
   @state() private _view: (typeof TABS)[number] | "blueprint" = "details";
 
@@ -271,7 +274,24 @@ export class HaScriptTrace extends LitElement {
                   )}
                 </div>`
               : this._trace === undefined
-                ? ""
+                ? this._traceNotFound
+                  ? html`<div class="container">
+                      <ha-alert alert-type="warning">
+                        ${this.hass.localize(
+                          "ui.panel.config.automation.trace.trace_no_longer_available"
+                        )}
+                        <ha-button
+                          slot="action"
+                          appearance="plain"
+                          @click=${this._refreshAfterMissingTrace}
+                        >
+                          ${this.hass.localize(
+                            "ui.panel.config.automation.trace.refresh"
+                          )}
+                        </ha-button>
+                      </ha-alert>
+                    </div>`
+                  : nothing
                 : html`
                     <div class="main">
                       ${
@@ -529,6 +549,15 @@ export class HaScriptTrace extends LitElement {
     }
   }
 
+  // Drop the missing run first, so the newest run is shown without the dialog
+  // repeating what the alert already said.
+  private _refreshAfterMissingTrace() {
+    this._traces = undefined;
+    this._runId = undefined;
+    this._selected = undefined;
+    this._loadTraces();
+  }
+
   private async _loadTraces(runId?: string) {
     const request = this._runNavigation.startListRequest(runId);
     const traces = await loadTraces(this.hass, "script", this.scriptId);
@@ -578,7 +607,22 @@ export class HaScriptTrace extends LitElement {
   private async _loadTrace() {
     const request = this._runNavigation.startTraceRequest();
     const runId = this._runId!;
-    const trace = await loadTrace(this.hass, "script", this.scriptId, runId);
+    this._traceNotFound = false;
+    let trace: ScriptTraceExtended;
+    try {
+      trace = await loadTrace(this.hass, "script", this.scriptId, runId);
+    } catch (err: unknown) {
+      if ((err as { code?: string }).code !== "not_found") {
+        throw err;
+      }
+      if (
+        this._runNavigation.isLatestTraceRequest(request) &&
+        runId === this._runId
+      ) {
+        this._traceNotFound = true;
+      }
+      return;
+    }
     const logbookEntries = isComponentLoaded(this.hass.config, "logbook")
       ? await getLogbookDataForContext(
           this.hass,
@@ -720,6 +764,12 @@ export class HaScriptTrace extends LitElement {
 
         .container {
           padding: 16px;
+        }
+
+        .container ha-alert {
+          display: block;
+          max-width: var(--ha-content-width-narrow);
+          margin: 0 auto;
         }
 
         ha-split-panel.split {
