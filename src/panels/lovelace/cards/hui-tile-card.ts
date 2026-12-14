@@ -46,7 +46,7 @@ import {
 } from "./tile/tile-card-helpers";
 import { tileCardStyle } from "./tile/tile-card-style";
 import type { TileCardConfig } from "./types";
-import { LovelaceConfigError } from "./hui-error-card";
+import { LovelaceConfigError } from "../common/lovelace-config-error";
 
 @customElement("hui-tile-card")
 export class HuiTileCard extends LitElement implements LovelaceCard {

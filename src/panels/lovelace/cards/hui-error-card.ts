@@ -4,28 +4,12 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
 import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
-import type {
-  LocalizeFunc,
-  LocalizeKeys,
-} from "../../../common/translations/localize";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-card";
 import "../../../components/ha-svg-icon";
 import { configContext } from "../../../data/context";
 import type { LovelaceCard, LovelaceGridOptions } from "../types";
 import type { ErrorCardConfig } from "./types";
-
-/**
- * Configuration error with a translation key. `setConfig` runs before the
- * element has `hass`, so the error card translates it when it renders.
- */
-export class LovelaceConfigError extends Error {
-  public readonly translationKey: LocalizeKeys;
-
-  constructor(message: string, translationKey: LocalizeKeys) {
-    super(message);
-    this.translationKey = translationKey;
-  }
-}
 
 const ERROR_ICONS = {
   warning: mdiAlertOutline,

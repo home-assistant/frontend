@@ -10,7 +10,7 @@ import { migrateLayoutToGridOptions } from "../common/compute-card-grid-size";
 import { computeCardSize } from "../common/compute-card-size";
 import { getConfigEntityId } from "../common/get-config-entity-id";
 import { tryCreateCardElement } from "../create-element/create-card-element";
-import { LovelaceConfigError } from "./hui-error-card";
+import { LovelaceConfigError } from "../common/lovelace-config-error";
 import { createErrorCardElement } from "../create-element/create-element-base";
 import type { LovelaceCard, LovelaceGridOptions } from "../types";
 import type { ErrorCardConfig } from "./types";
