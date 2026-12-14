@@ -10660,6 +10660,8 @@
           "title": "Apple Home",
           "not_set_up": "Not set up",
           "intro": "Share devices from Home Assistant with the Apple Home app and Siri. Works locally on your network.",
+          "not_loaded": "Apple Home is set up, but its bridges and accessories are all disabled. Enable them on the integration page.",
+          "open_integration": "Open integration",
           "set_up": "Set up Apple Home",
           "status": "{bridges} {bridges, plural,\n  one {bridge}\n  other {bridges}\n} and {accessories} {accessories, plural,\n  one {accessory}\n  other {accessories}\n}",
           "waiting": "{count} {count, plural,\n  one {entity is}\n  other {entities are}\n} waiting for a new bridge.",

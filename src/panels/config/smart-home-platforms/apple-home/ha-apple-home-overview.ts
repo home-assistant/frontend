@@ -68,6 +68,9 @@ class HaAppleHomeOverview extends LitElement {
 
   @property({ type: Boolean }) public narrow = false;
 
+  /** Set up, but every entry is disabled, so Apple Home is not loaded */
+  @property({ type: Boolean, attribute: false }) public notLoaded = false;
+
   // Suggestions being added, which waits for the accessory to start
   @state() private _adding = new Set<string>();
 
@@ -98,47 +101,49 @@ class HaAppleHomeOverview extends LitElement {
       >
         <div class="content">
           ${
-            !overview.bridges.length && !overview.accessories.length
-              ? this._renderNotSetUp()
-              : !overview.enabled
-                ? // Switched off, there is nothing to pair or share
-                  this._renderStatus(overview)
-                : !overview.bridges.length
-                  ? // Accessories paired on their own, from before Apple Home
-                    html`${this._renderStatus(overview)}
-                    ${this._renderAddFirstBridge()}
-                    ${this._renderAccessories(overview)}`
-                  : html`${this._renderStatus(overview)}
-                    ${this._renderBridges(overview)}
-                    ${this._renderAccessories(overview)}
-                    ${
-                      // While Home Assistant manages the bridges, everything about
-                      // them lives here; once the user does, on each bridge page
-                      managedByHa
-                        ? html`${overview.bridges.map(
-                            (bridge) => html`
-                              <ha-apple-home-shared-card
-                                .hass=${this.hass}
-                                .bridge=${bridge}
-                                .rules=${overview.rules}
-                                .entities=${this.entities}
-                                .catalog=${this.catalog}
-                                .several=${this.overview!.bridges.length > 1}
-                              ></ha-apple-home-shared-card>
-                            `
-                          )}
-                          ${this._renderShare(overview)}
-                          ${overview.bridges.map(
-                            (bridge) => html`
-                              <ha-apple-home-entry-settings
-                                .hass=${this.hass}
-                                .overview=${overview}
-                                .entry=${bridge}
-                              ></ha-apple-home-entry-settings>
-                            `
-                          )}`
-                        : nothing
-                    }`
+            this.notLoaded
+              ? this._renderNotLoaded()
+              : !overview.bridges.length && !overview.accessories.length
+                ? this._renderNotSetUp()
+                : !overview.enabled
+                  ? // Switched off, there is nothing to pair or share
+                    this._renderStatus(overview)
+                  : !overview.bridges.length
+                    ? // Accessories paired on their own, from before Apple Home
+                      html`${this._renderStatus(overview)}
+                      ${this._renderAddFirstBridge()}
+                      ${this._renderAccessories(overview)}`
+                    : html`${this._renderStatus(overview)}
+                      ${this._renderBridges(overview)}
+                      ${this._renderAccessories(overview)}
+                      ${
+                        // While Home Assistant manages the bridges, everything about
+                        // them lives here; once the user does, on each bridge page
+                        managedByHa
+                          ? html`${overview.bridges.map(
+                              (bridge) => html`
+                                <ha-apple-home-shared-card
+                                  .hass=${this.hass}
+                                  .bridge=${bridge}
+                                  .rules=${overview.rules}
+                                  .entities=${this.entities}
+                                  .catalog=${this.catalog}
+                                  .several=${this.overview!.bridges.length > 1}
+                                ></ha-apple-home-shared-card>
+                              `
+                            )}
+                            ${this._renderShare(overview)}
+                            ${overview.bridges.map(
+                              (bridge) => html`
+                                <ha-apple-home-entry-settings
+                                  .hass=${this.hass}
+                                  .overview=${overview}
+                                  .entry=${bridge}
+                                ></ha-apple-home-entry-settings>
+                              `
+                            )}`
+                          : nothing
+                      }`
           }
         </div>
       </hass-subpage>
@@ -167,6 +172,31 @@ class HaAppleHomeOverview extends LitElement {
         <div class="card-actions">
           <ha-button @click=${this._setUp}>
             ${localize("ui.panel.config.apple_home.set_up")}
+          </ha-button>
+        </div>
+      </ha-card>
+    `;
+  }
+
+  private _renderNotLoaded() {
+    const localize = this.hass.localize;
+    return html`
+      <ha-card>
+        <div class="status">
+          <voice-assistant-brand-icon
+            class="logo"
+            .voiceAssistantId=${"homekit"}
+          ></voice-assistant-brand-icon>
+          <div class="grow">
+            <h2>${localize("ui.panel.config.apple_home.title")}</h2>
+          </div>
+        </div>
+        <div class="card-content">
+          <p>${localize("ui.panel.config.apple_home.not_loaded")}</p>
+        </div>
+        <div class="card-actions">
+          <ha-button href="/config/integrations/integration/homekit">
+            ${localize("ui.panel.config.apple_home.open_integration")}
           </ha-button>
         </div>
       </ha-card>

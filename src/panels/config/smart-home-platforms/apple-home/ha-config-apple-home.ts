@@ -7,6 +7,7 @@ import type {
   HomeKitEntityInfo,
   HomeKitOverview,
 } from "../../../../data/homekit";
+import { getConfigEntries } from "../../../../data/config_entries";
 import { emptyHomeKitRules, subscribeHomeKit } from "../../../../data/homekit";
 import type { RouterOptions } from "../../../../layouts/hass-router-page";
 import { HassRouterPage } from "../../../../layouts/hass-router-page";
@@ -38,6 +39,9 @@ class HaConfigAppleHome extends SubscribeMixin(HassRouterPage) {
 
   // The API only exists once the first bridge loaded the integration
   @state() private _homekitLoaded?: true;
+
+  // Entries that are all disabled, so setting up again would abort
+  @state() private _notLoaded = false;
 
   protected hassSubscribeRequiredHostProps = ["_homekitLoaded"];
 
@@ -80,6 +84,7 @@ class HaConfigAppleHome extends SubscribeMixin(HassRouterPage) {
     if (isComponentLoaded(this.hass.config, "homekit")) {
       this._homekitLoaded = true;
     } else if (!this._overview) {
+      this._checkEntries();
       this._overview = {
         enabled: false,
         management: "auto",
@@ -90,6 +95,11 @@ class HaConfigAppleHome extends SubscribeMixin(HassRouterPage) {
         waiting: [],
       };
     }
+  }
+
+  private async _checkEntries() {
+    const entries = await getConfigEntries(this.hass, { domain: "homekit" });
+    this._notLoaded = entries.some((entry) => entry.source !== "ignore");
   }
 
   protected firstUpdated(changedProps: PropertyValues<this>) {
@@ -112,6 +122,7 @@ class HaConfigAppleHome extends SubscribeMixin(HassRouterPage) {
     pageEl.hass = this.hass;
     pageEl.narrow = this.narrow;
     pageEl.overview = this._overview;
+    pageEl.notLoaded = this._notLoaded && !this._homekitLoaded;
     pageEl.entities = this._entities;
     pageEl.catalog = this._catalog;
     pageEl.itemId = decodeURIComponent(this.routeTail.path.substring(1));
