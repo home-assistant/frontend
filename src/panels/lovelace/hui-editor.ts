@@ -22,10 +22,12 @@ import { DirtyStateProviderMixin } from "../../mixins/dirty-state-provider-mixin
 import { KeyboardShortcutMixin } from "../../mixins/keyboard-shortcut-mixin";
 import { PreventUnsavedMixin } from "../../mixins/prevent-unsaved-mixin";
 import { haStyle } from "../../resources/styles";
+import { navigationStruct } from "./editor/structs/navigation-struct";
 import type { Lovelace } from "./types";
 
 const lovelaceStruct = type({
   title: optional(string()),
+  navigation: navigationStruct,
   views: array(object()),
 });
 
@@ -284,6 +286,7 @@ class LovelaceFullConfigEditor extends DirtyStateProviderMixin<string>()(
           { error: err }
         ),
       });
+      this._saving = false;
       return;
     }
     // @ts-ignore

@@ -6,6 +6,7 @@ import type {
   LovelaceDashboardSuggestions,
   LovelaceDashboardMutableParams,
 } from "../../../../data/lovelace/dashboard";
+import type { NavigationSource } from "../../../lovelace/hui-navigation-preview";
 
 export interface LovelaceDashboardDetailsDialogParams {
   dashboard?: LovelaceDashboard;
@@ -19,6 +20,7 @@ export interface LovelaceDashboardDetailsDialogParams {
    */
   takenUrlPaths?: ReadonlySet<string>;
   lovelaceConfig?: LovelaceConfig;
+  navigationSource?: NavigationSource;
   saveConfig?: (config: LovelaceConfig) => Promise<void>;
   createDashboard?: (values: LovelaceDashboardCreateParams) => Promise<unknown>;
   updateDashboard: (

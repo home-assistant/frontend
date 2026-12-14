@@ -1,3 +1,4 @@
+import { ResizeController } from "@lit-labs/observers/resize-controller";
 import {
   mdiAccount,
   mdiArrowLeft,
@@ -7,10 +8,12 @@ import {
   mdiDevices,
   mdiDotsVertical,
   mdiDragHorizontalVariant,
+  mdiEyeOutline,
   mdiFileMultiple,
   mdiFormatListBulletedTriangle,
   mdiHelpCircleOutline,
   mdiMagnify,
+  mdiMenu,
   mdiPencil,
   mdiPlus,
   mdiRedo,
@@ -23,9 +26,10 @@ import {
 } from "@mdi/js";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { ifDefined } from "lit/directives/if-defined";
+import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
 import { UndoRedoController } from "../../common/controllers/undo-redo-controller";
@@ -62,6 +66,13 @@ import type {
   LovelaceConfig,
   LovelaceRawConfig,
 } from "../../data/lovelace/config/types";
+import {
+  navigationMetrics,
+  navigationLayout,
+} from "../../data/lovelace/config/navigation";
+import { resolveNavigationSettings } from "../../data/lovelace/config/navigation-settings";
+import type { NavigationSample } from "./hui-navigation-preview";
+import { renderConfirmation } from "./navigation-confirmation";
 import { isStrategyDashboard } from "../../data/lovelace/config/types";
 import type { LovelaceViewConfig } from "../../data/lovelace/config/view";
 import {
@@ -96,6 +107,8 @@ import { indexAfterMove, moveView } from "./editor/config-util";
 import { showDashboardStrategyEditorDialog } from "./editor/dashboard-strategy-editor/dialogs/show-dialog-dashboard-strategy-editor";
 import { showSaveDialog } from "./editor/show-save-config-dialog";
 import { showEditViewDialog } from "./editor/view-editor/show-edit-view-dialog";
+import { NavigationFeedback } from "./navigation-feedback";
+import { navigationStyles, navigationVariables } from "./navigation-styles";
 import { getLovelaceStrategy } from "./strategies/get-strategy";
 import { isLegacyStrategyConfig } from "./strategies/legacy-strategy";
 import type { Lovelace } from "./types";
@@ -113,6 +126,7 @@ interface ActionItem {
   visible: boolean | undefined;
   overflow: boolean;
   overflow_can_promote?: boolean;
+  disabled?: boolean;
   suffix?: string;
   subItems?: SubActionItem[];
 }
@@ -192,10 +206,111 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
     isComponentLoaded(this.hass.config, "conversation")
   );
 
-  private _renderActionItems(): TemplateResult {
+  // In the dashboard editor only, render the same toolbar without a view,
+  // router, dashboard model or active toolbar actions.
+  @property({ attribute: false }) public navigationSample?: NavigationSample;
+
+  @query("ha-tab-group")
+  private _tabGroup?: HTMLElementTagNameMap["ha-tab-group"];
+
+  @query(".header")
+  private _header?: HTMLElement;
+
+  private _feedback = new NavigationFeedback(this, () => ({
+    header: this._header,
+    group: this._tabGroup,
+    current: typeof this._curView === "number" ? this._curView : undefined,
+    refresh: () => {
+      this._navigationBounds.value = this._measureNavigation();
+      this.requestUpdate();
+    },
+  }));
+
+  private get _nativeNavigation() {
+    return (
+      !this.embedded &&
+      this.panel?.component_name === "lovelace" &&
+      !this.querySelector('[slot="toolbar"]')
+    );
+  }
+
+  private get _navigation() {
+    if (!this._nativeNavigation) {
+      return undefined;
+    }
+    return (
+      this.navigationSample?.settings ??
+      resolveNavigationSettings(this.lovelace?.config.navigation)
+    );
+  }
+
+  private get _metrics() {
+    return navigationMetrics(
+      this._feedback.transient ? "large" : this._navigation?.size
+    );
+  }
+
+  private _restHeight?: number;
+
+  private _alignTabs = false;
+
+  // Observe both the space available and the tabs themselves. Text can
+  // change size after fonts load, even when the header width stays fixed.
+  private _navigationBounds = new ResizeController(this, {
+    target: null,
+    config: { box: "border-box" },
+    skipInitial: true,
+    callback: () => this._measureNavigation(),
+  });
+
+  private _measureNavigation() {
+    const header = this._header;
+    const metrics = this._metrics;
+    if (!metrics || !header) {
+      return undefined;
+    }
+    const toolbar = header.querySelector<HTMLElement>(".toolbar")!;
+    const style = getComputedStyle(toolbar);
+    const available =
+      toolbar.clientWidth -
+      parseFloat(style.paddingLeft) -
+      parseFloat(style.paddingRight);
+    const group = this._tabGroup;
+    const overflow = Boolean(
+      group?.nav && group.nav.scrollWidth > group.clientWidth + 1
+    );
+    // Small strips need space for a complete combined tab, or for the
+    // drag handle and pencil around the selected view in edit mode.
+    const menu =
+      (group?.clientWidth ?? 0) <
+      2 * metrics.action +
+        2 * metrics.width +
+        metrics.paddingInline +
+        (this._editMode ? 2 * metrics.action : 0);
+    this._alignTabs = Boolean(group) && !this._feedback.moving;
+    const height =
+      header.getBoundingClientRect().height / (header.currentCSSZoom || 1);
+    if (!this._feedback.transient) this._restHeight = height;
+    return {
+      available,
+      height,
+      overflow,
+      menu,
+    };
+  }
+
+  private _scrollTabs(direction: number) {
+    const nav = this._tabGroup?.nav;
+    if (nav) {
+      const sign = getComputedStyle(nav).direction === "rtl" ? -1 : 1;
+      nav.scrollBy({ left: sign * direction * nav.clientWidth });
+    }
+  }
+
+  private _renderActionItems(compact: boolean, menu: boolean): TemplateResult {
     const result: TemplateResult[] = [];
 
-    if (this._editMode) {
+    if (this._editMode && !compact) {
       result.push(
         html`<ha-icon-button
             slot="toolbar-icon"
@@ -222,15 +337,21 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
           </ha-icon-button>
           <ha-tooltip placement="bottom" for="button-redo">
             ${this.hass.localize("ui.common.redo")}
-          </ha-tooltip>
-          <ha-button
-            appearance="filled"
-            size="s"
-            class="exit-edit-mode"
-            @click=${this._editModeDisable}
+          </ha-tooltip>`
+      );
+    }
+    if (this._editMode) {
+      result.push(
+        html`<ha-button
+          appearance="filled"
+          size="s"
+          class="exit-edit-mode"
+          @click=${this._editModeDisable}
+        >
+          <span
+            >${this.hass!.localize("ui.panel.lovelace.menu.exit_edit_mode")}</span
           >
-            ${this.hass!.localize("ui.panel.lovelace.menu.exit_edit_mode")}
-          </ha-button>`
+        </ha-button>`
       );
     }
 
@@ -277,7 +398,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
         key: "ui.panel.lovelace.menu.add",
         visible:
           !this._editMode && this.hass.user?.is_admin && !this.hass.kioskMode,
-        overflow: this.narrow,
+        overflow: this.narrow || compact,
         subItems: [
           {
             icon: mdiDevices,
@@ -318,7 +439,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
             ? `(${ctrlOrCmdLabel(this.hass.localize)} + K)`
             : undefined,
         visible: !this._editMode && !this.hass.kioskMode,
-        overflow: this.narrow,
+        overflow: this.narrow || compact,
       },
       {
         icon: mdiCommentProcessingOutline,
@@ -329,13 +450,29 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
           this.hass.enableShortcuts && !isMobileClient ? "(A)" : undefined,
         visible:
           !this._editMode && this._conversation(this.hass.config.components),
-        overflow: this.narrow,
+        overflow: this.narrow || compact,
       },
       {
         icon: mdiRefresh,
         key: "ui.common.refresh",
         overflowAction: this._handleRefresh,
         visible: !this._editMode && this._yamlMode,
+        overflow: true,
+      },
+      {
+        icon: mdiEyeOutline,
+        key: "ui.panel.lovelace.menu.preview_navigation",
+        overflowAction: () => this._editDashboard(),
+        visible:
+          this._yamlMode &&
+          !this._editMode &&
+          !this.noEdit &&
+          this.hass.user?.is_admin === true &&
+          !this.hass.kioskMode &&
+          !this.hass.config.recovery_mode &&
+          Boolean(
+            this.lovelace && !isStrategyDashboard(this.lovelace.rawConfig)
+          ),
         overflow: true,
       },
       {
@@ -371,6 +508,50 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
       },
     ];
 
+    if (this._editMode && compact) {
+      items.unshift(
+        {
+          icon: mdiUndo,
+          key: "ui.common.undo",
+          visible: true,
+          overflow: true,
+          disabled: !this._undoRedoController.canUndo,
+          overflowAction: () => this._undo(),
+        },
+        {
+          icon: mdiRedo,
+          key: "ui.common.redo",
+          visible: true,
+          overflow: true,
+          disabled: !this._undoRedoController.canRedo,
+          overflowAction: () => this._redo(),
+        }
+      );
+    }
+
+    if (menu) {
+      const rtl = computeRTL(
+        this.hass.language,
+        this.hass.translationMetadata.translations
+      );
+      items.unshift(
+        {
+          icon: rtl ? mdiArrowRight : mdiArrowLeft,
+          key: "ui.common.previous",
+          visible: true,
+          overflow: true,
+          overflowAction: () => this._scrollTabs(-1),
+        },
+        {
+          icon: rtl ? mdiArrowLeft : mdiArrowRight,
+          key: "ui.common.next",
+          visible: true,
+          overflow: true,
+          overflowAction: () => this._scrollTabs(1),
+        }
+      );
+    }
+
     // Add extra action items from parent components
     if (this.extraActionItems) {
       this.extraActionItems.forEach((extraItem) => {
@@ -380,7 +561,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
           buttonAction: extraItem.action,
           overflowAction: extraItem.action,
           visible: true,
-          overflow: this.narrow,
+          overflow: this.narrow || compact,
         });
       });
     }
@@ -455,9 +636,13 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
           ></ha-icon-button>
           ${overflowItems.map((i) => {
             const title = [this.hass!.localize(i.key), i.suffix].join(" ");
-            return html`<ha-dropdown-item .value=${i.key} .data=${i}>
+            return html`<ha-dropdown-item
+              .disabled=${Boolean(i.disabled)}
+              .value=${i.key}
+              .data=${i}
+            >
               <ha-svg-icon slot="icon" .path=${i.icon}></ha-svg-icon>
-              ${title}
+              <span>${title}</span>
             </ha-dropdown-item>`;
           })}
         </ha-dropdown>
@@ -467,7 +652,8 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
   }
 
   protected render(): TemplateResult {
-    const views = this.lovelace?.config.views ?? [];
+    const sample = this.navigationSample;
+    const views = sample?.views ?? this.lovelace?.config.views ?? [];
 
     const curViewConfig =
       typeof this._curView === "number" ? views[this._curView] : undefined;
@@ -476,7 +662,10 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
       ? getPanelTitle(this.hass.localize, this.panel)
       : undefined;
 
-    const background = curViewConfig?.background || this.config.background;
+    const editTitle =
+      dashboardTitle || this.hass!.localize("ui.panel.lovelace.editor.header");
+    const background =
+      curViewConfig?.background || this.lovelace?.config.background;
 
     const _isTabHiddenForUser = (view: LovelaceViewConfig) =>
       view.visible !== undefined &&
@@ -490,7 +679,28 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
       this.hass.translationMetadata.translations
     );
 
+    const settings = this._navigation;
+    const feedback = this._feedback;
+    const metrics = this._metrics;
+    const bounds = metrics ? this._navigationBounds.value : undefined;
+    const layout =
+      metrics &&
+      navigationLayout(
+        metrics,
+        bounds?.available ?? this._header?.clientWidth ?? this.clientWidth,
+        5 + (this.extraActionItems?.length ?? 0)
+      );
+    const strip = sample?.mode === "strip";
+    const menu = Boolean(bounds?.overflow && bounds.menu && !strip);
+    const scaled = Boolean(metrics);
+    const observe = scaled && !feedback.moving;
+    const message = sample?.overlayOpen ? undefined : feedback.message;
     const tabs = html`<ha-tab-group
+      ${this._navigationBounds.target(observe)}
+      .withoutScrollControls=${menu}
+      class=${classMap({
+        gutters: Boolean(bounds?.overflow && !menu),
+      })}
       .active=${typeof this._curView === "number" ? String(this._curView) : ""}
       .sortable=${this._editMode}
       handle-selector=".handle"
@@ -507,6 +717,13 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
           !this._editMode &&
           !current &&
           (view.subview || _isTabHiddenForUser(view));
+        // Give the label an element of its own. Firefox can dispatch a
+        // pointer pair without a click when the hit is bare slotted text.
+        const title =
+          view.title ||
+          (title_only
+            ? this.hass.localize("ui.panel.lovelace.views.unnamed_view")
+            : undefined);
         const tabContent = html`
           ${
             icon_only || icon_and_title
@@ -519,22 +736,17 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
                 ></ha-icon>`
               : nothing
           }
-          ${icon_and_title ? view.title : nothing}
-          ${
-            title_only
-              ? view.title ||
-                this.hass.localize("ui.panel.lovelace.views.unnamed_view")
-              : nothing
-          }
+          ${icon_only ? nothing : html`<span>${title}</span>`}
         `;
         return html`
           <ha-tab-group-tab
+            ${this._navigationBounds.target(observe)}
             id="move-view-${index}"
             slot="nav"
-            panel=${index}
+            panel=${String(index)}
             .active=${current}
             .disabled=${hidden}
-            aria-label=${ifDefined(view.title)}
+            aria-label=${ifDefined(view.title?.trim() || (scaled || settings?.show_tab_confirmation ? this.hass.localize("ui.panel.lovelace.views.unnamed_view") : view.title))}
             aria-keyshortcuts=${ifDefined(
               this._editMode ? "Alt+ArrowUp Alt+ArrowDown" : undefined
             )}
@@ -604,27 +816,43 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
     </ha-tab-group>`;
 
     const isSubview = curViewConfig?.subview;
-    const hasTabViews = views.filter((view) => !view.subview).length > 1;
+    const hasTabViews =
+      Boolean(sample) || views.filter((view) => !view.subview).length > 1;
 
     return html`
       <div
         class=${classMap({
+          scaled,
+          sample: Boolean(sample),
+          strip,
+          "separate-tabs": Boolean(
+            !strip &&
+            layout?.separate &&
+            !this._editMode &&
+            !isSubview &&
+            hasTabViews
+          ),
           "edit-mode": this._editMode,
           narrow: this.narrow,
           embedded: this.embedded,
         })}
+        style=${styleMap(metrics ? navigationVariables(metrics, feedback.restHeight ?? this._restHeight) : {})}
       >
-        <div class="header">
+        <div
+          class="header"
+          ?data-expanded=${feedback.opening}
+          ?data-split=${feedback.transient && !feedback.restSeparate}
+          data-origin=${ifDefined(feedback.transient ? settings?.size : undefined)}
+          style=${styleMap({ "--start-gutter": feedback.transient ? `${feedback.restGutter}px` : undefined })}
+          ${this._navigationBounds.target(observe)}
+        >
           <slot name="toolbar">
-            <div class="toolbar">
+            <div class="toolbar" ${this._navigationBounds.target(observe)}>
               ${
                 this._editMode
                   ? html`
                       <div class="main-title">
-                        ${
-                          dashboardTitle ||
-                          this.hass!.localize("ui.panel.lovelace.editor.header")
-                        }
+                        ${scaled ? html`<span>${editTitle}</span>` : editTitle}
                         <ha-icon-button
                           slot="actionItems"
                           .label=${this.hass!.localize(
@@ -636,12 +864,12 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
                         ></ha-icon-button>
                       </div>
                       <div class="action-items">
-                        ${this._renderActionItems()}
+                        ${this._renderActionItems(Boolean(layout?.compact), menu)}
                       </div>
                     `
                   : html`
                       ${
-                        this.embedded && !isSubview
+                        strip || (this.embedded && !isSubview)
                           ? nothing
                           : isSubview || this.backButton
                             ? html`
@@ -653,11 +881,21 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
                                   @click=${this._handleBackClick}
                                 ></ha-icon-button-arrow-prev>
                               `
-                            : html`
-                                <ha-menu-button
+                            : sample
+                              ? !this.hass.kioskMode &&
+                                !this.hass.auth.external?.config.hasSidebar &&
+                                (this.narrow ||
+                                  this.hass.dockedSidebar === "always_hidden")
+                                ? html`<ha-icon-button
+                                    inert
+                                    .path=${mdiMenu}
+                                    slot="navigationIcon"
+                                    .label=${this.hass.localize("ui.sidebar.sidebar_toggle")}
+                                  ></ha-icon-button>`
+                                : nothing
+                              : html`<ha-menu-button
                                   slot="navigationIcon"
-                                ></ha-menu-button>
-                              `
+                                ></ha-menu-button>`
                       }
                       ${
                         isSubview
@@ -675,10 +913,13 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
                               `
                       }
                       ${
-                        this.embedded
+                        this.embedded || strip
                           ? nothing
-                          : html`<div class="action-items">
-                              ${this._renderActionItems()}
+                          : html`<div
+                              class="action-items"
+                              ?inert=${Boolean(sample)}
+                            >
+                              ${this._renderActionItems(Boolean(layout?.compact), menu)}
                             </div>`
                       }
                     `
@@ -704,13 +945,19 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
             }
           </slot>
         </div>
-        <hui-view-container
-          class=${this._editMode ? "has-tab-bar" : ""}
-          .theme=${curViewConfig?.theme}
-          id="view"
-        >
-          <hui-view-background .background=${background}> </hui-view-background>
-        </hui-view-container>
+        ${
+          sample
+            ? nothing
+            : html`<hui-view-container
+                class=${this._editMode ? "has-tab-bar" : ""}
+                .theme=${curViewConfig?.theme}
+                id="view"
+              >
+                <hui-view-background .background=${background}>
+                </hui-view-background>
+              </hui-view-container>`
+        }
+        ${message && settings ? renderConfirmation(message, settings) : nothing}
       </div>
     `;
   }
@@ -753,7 +1000,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
 
     // The page's URL and scroll position belong to the page around it, and
     // the action items that need the resource mode aren't shown
-    if (this.embedded) {
+    if (this.embedded || this.navigationSample) {
       return;
     }
 
@@ -770,7 +1017,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
   public connectedCallback(): void {
     super.connectedCallback();
 
-    if (this.embedded) {
+    if (this.embedded || this.navigationSample) {
       return;
     }
 
@@ -786,7 +1033,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
   public disconnectedCallback(): void {
     super.disconnectedCallback();
 
-    if (this.embedded) {
+    if (this.embedded || this.navigationSample) {
       return;
     }
 
@@ -813,6 +1060,20 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
   }
 
   protected willUpdate(changedProperties: PropertyValues<this>): void {
+    const sample = this.navigationSample;
+    if (sample) {
+      this._curView = sample.selected;
+      this._resourceMode = sample.resourceMode;
+    }
+    const nav = this._navigation;
+    this._feedback.configure(
+      sample?.mode !== "measure" &&
+        !this._editMode &&
+        nav &&
+        (nav.expand_on_tap || nav.show_tab_confirmation)
+        ? nav
+        : undefined
+    );
     if (changedProperties.has("lovelace")) {
       const oldLovelace = changedProperties.get("lovelace") as
         Lovelace | undefined;
@@ -835,6 +1096,24 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
 
   protected updated(changedProperties: PropertyValues<this>): void {
     super.updated(changedProperties);
+
+    // Apply the new arrow gutters before revealing the selected tab. Keep
+    // the user's scroll position when the strip itself hasn't resized.
+    if (this._alignTabs) {
+      this._alignTabs = false;
+      const group = this._tabGroup;
+      if (group?.nav && this._metrics && !this._feedback.moving) {
+        group.updateScrollControls();
+        group
+          .querySelector<HTMLElement>("ha-tab-group-tab[active]")
+          ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
+    }
+
+    if (this.navigationSample) {
+      this.navigationSample.rendered(this._tabGroup, this._feedback.transient);
+      return;
+    }
 
     const view = this._viewRoot;
     const huiView = view.lastChild as HUIView;
@@ -909,9 +1188,16 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
       }
     }
 
+    if (changedProperties.has("route")) {
+      this._feedback.routeChanged(
+        typeof newSelectView === "number" ? newSelectView : undefined
+      );
+    }
     if (newSelectView !== undefined) {
+      const expectedPath = this.route?.path;
       // Will allow for ripples to start rendering
       afterNextRender(() => {
+        if (expectedPath !== this.route?.path) return;
         if (changedProperties.has("route") && !this.embedded) {
           const position =
             (this._restoreScroll && this._viewScrollPositions[newSelectView]) ||
@@ -931,11 +1217,11 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
   }
 
   private get _yamlMode(): boolean {
-    return this.lovelace!.mode === "yaml";
+    return this.lovelace?.mode === "yaml";
   }
 
   private get _editMode() {
-    return this.lovelace!.editMode;
+    return this.lovelace?.editMode ?? false;
   }
 
   private get _viewRoot(): HTMLDivElement {
@@ -1199,7 +1485,20 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
       dashboard,
       urlPath,
       ...(lovelace && lovelaceConfig
-        ? { lovelaceConfig, saveConfig: lovelace.saveConfig }
+        ? {
+            lovelaceConfig,
+            saveConfig: this._yamlMode ? undefined : lovelace.saveConfig,
+            navigationSource: {
+              fileMode: this._yamlMode,
+              header: this._header!,
+              panel: this.panel,
+              narrow: () => this.narrow,
+              resourceMode: this._resourceMode,
+              extraActions: this.extraActionItems,
+              views: lovelace.config.views,
+              selected: typeof this._curView === "number" ? this._curView : 0,
+            },
+          }
         : {}),
       updateDashboard: async (values) => {
         await updateDashboard(this.hass!, dashboard!.id, values);
@@ -1254,6 +1553,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
     if (
       this._editMode ||
       this.embedded ||
+      this.navigationSample ||
       (ev.button !== 1 && !ev.metaKey && !ev.ctrlKey && !ev.shiftKey)
     ) {
       return;
@@ -1351,7 +1651,14 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
   private _handleViewSelected(ev) {
     ev.preventDefault();
     const viewIndex = Number(ev.detail.name);
-    if (viewIndex !== this._curView) {
+    if (viewIndex !== this._curView || this._feedback.inFlight) {
+      this._feedback.expectRoute(viewIndex);
+      if (this.navigationSample) {
+        this._curView = viewIndex;
+        this.navigationSample.select(viewIndex);
+        this._feedback.mounted(viewIndex);
+        return;
+      }
       const path = this.config.views[viewIndex].path || viewIndex;
       this._navigateToView(path);
     }
@@ -1370,6 +1677,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
 
   private _selectView(viewIndex: HUIRoot["_curView"]): void {
     if (this._curView === viewIndex) {
+      if (typeof viewIndex === "number") this._feedback.mounted(viewIndex);
       return;
     }
 
@@ -1425,6 +1733,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
     view.narrow = this.narrow;
 
     root.appendChild(view);
+    this._feedback.mounted(viewIndex);
   }
 
   private async _applyUndoRedo(item: UndoStackItem) {
@@ -1513,6 +1822,22 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
             0px 4px 5px 0px rgba(0, 0, 0, 0.14),
             0px 1px 10px 0px rgba(0, 0, 0, 0.12)
           );
+        }
+        .header[data-previewing] {
+          visibility: hidden;
+        }
+        .sample .header {
+          position: relative;
+          width: 100%;
+        }
+        .strip .toolbar {
+          padding-inline: 0;
+        }
+        .strip .confirmation-area {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          z-index: 5;
         }
         .edit-mode .header {
           background-color: var(--app-header-edit-background-color, #455a64);
@@ -1758,6 +2083,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
           opacity: 0.5;
         }
       `,
+      navigationStyles,
     ];
   }
 }
