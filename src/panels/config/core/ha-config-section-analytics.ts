@@ -1,27 +1,29 @@
 import type { TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../layouts/hass-subpage";
-import type { HomeAssistant, Route } from "../../../types";
+import type { Route } from "../../../types";
 import "./ha-config-analytics";
 
 @customElement("ha-config-section-analytics")
 class HaConfigSectionAnalytics extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public route!: Route;
 
   @property({ type: Boolean }) public narrow = false;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   protected render(): TemplateResult {
     return html`
       <hass-subpage
         back-path="/config/system"
         .narrow=${this.narrow}
-        .header=${this.hass.localize("ui.panel.config.analytics.caption")}
+        .header=${this._localize("ui.panel.config.analytics.caption")}
       >
         <div class="content">
-          <ha-config-analytics .hass=${this.hass}></ha-config-analytics>
+          <ha-config-analytics></ha-config-analytics>
         </div>
       </hass-subpage>
     `;

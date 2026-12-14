@@ -1,17 +1,18 @@
 import { css, html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { replaceCurrentUrl } from "../../../common/navigate";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import { nextRender } from "../../../common/util/render-status";
 import "../../../layouts/hass-subpage";
 import "./ai-task-pref";
 import "./mcp-pref";
-import type { HomeAssistant } from "../../../types";
 
 @customElement("ha-config-section-ai")
 class HaConfigSectionAI extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean }) public narrow = false;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   public connectedCallback(): void {
     super.connectedCallback();
@@ -38,18 +39,11 @@ class HaConfigSectionAI extends LitElement {
       <hass-subpage
         back-path="/config/system"
         .narrow=${this.narrow}
-        .header=${this.hass.localize("ui.panel.config.ai.caption")}
+        .header=${this._localize("ui.panel.config.ai.caption")}
       >
         <div class="content">
-          <ai-task-pref
-            .hass=${this.hass}
-            .narrow=${this.narrow}
-          ></ai-task-pref>
-          <mcp-pref
-            id="mcp"
-            .hass=${this.hass}
-            .narrow=${this.narrow}
-          ></mcp-pref>
+          <ai-task-pref .narrow=${this.narrow}></ai-task-pref>
+          <mcp-pref id="mcp" .narrow=${this.narrow}></mcp-pref>
         </div>
       </hass-subpage>
     `;

@@ -692,7 +692,7 @@ class ZWaveJSConfigDashboard extends LitElement {
 
     try {
       const status = await fetchZwaveDataCollectionStatus(
-        this.hass,
+        this.hass.callWS,
         this.configEntryId
       );
       this._dataCollectionOptIn =
