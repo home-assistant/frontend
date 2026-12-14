@@ -221,6 +221,13 @@ export class HaFilterFloorAreas extends LitElement {
                     ? html`<ha-input-search
                         appearance="outlined"
                         .value=${this._filter}
+                        .hint=${
+                          this.allowPatterns
+                            ? this._i18n.localize(
+                                "ui.components.subpage-data-table.pattern_helper"
+                              )
+                            : undefined
+                        }
                         @input=${this._handleSearchChange}
                       ></ha-input-search>`
                     : nothing
@@ -230,6 +237,7 @@ export class HaFilterFloorAreas extends LitElement {
                   no-area
                   .value=${this.value}
                   .filter=${this._filter}
+                  .patternFilter=${this.allowPatterns}
                   .label=${this._i18n.localize("ui.panel.config.areas.caption")}
                   @value-changed=${this._treeChanged}
                 ></ha-floor-area-tree>
@@ -240,46 +248,41 @@ export class HaFilterFloorAreas extends LitElement {
     `;
   }
 
-  // The same helper, match option and pattern options as ha-filter-list
+  // The same match option and pattern options as ha-filter-list
   private _renderPatterns() {
     const rows = this._patternRows();
 
-    return html`<p class="helper">
-        ${this._i18n.localize("ui.components.subpage-data-table.pattern_helper")}
-      </p>
-      ${
-        rows.length
-          ? html`<ha-list-selectable
-              multi
-              aria-label=${this._i18n.localize("ui.panel.config.areas.caption")}
-              @ha-list-item-selected=${this._patternToggled}
-              @ha-list-item-deselected=${this._patternToggled}
-            >
-              ${repeat(
-                rows,
-                (row) => (row.match ? "match" : `pattern:${row.text}`),
-                (row) =>
-                  html`<ha-list-item-option
-                    appearance="checkbox"
-                    selection-position="end"
-                    .value=${row.text}
-                    .selected=${!row.match}
-                  >
-                    <span slot="headline"
-                      >${
-                        row.match
-                          ? this._i18n.localize(
-                              "ui.components.subpage-data-table.match_pattern",
-                              { pattern: row.text }
-                            )
-                          : row.text
-                      }</span
-                    >
-                  </ha-list-item-option>`
-              )}
-            </ha-list-selectable>`
-          : nothing
-      }`;
+    return rows.length
+      ? html`<ha-list-selectable
+          multi
+          aria-label=${this._i18n.localize("ui.panel.config.areas.caption")}
+          @ha-list-item-selected=${this._patternToggled}
+          @ha-list-item-deselected=${this._patternToggled}
+        >
+          ${repeat(
+            rows,
+            (row) => (row.match ? "match" : `pattern:${row.text}`),
+            (row) =>
+              html`<ha-list-item-option
+                appearance="checkbox"
+                selection-position="end"
+                .value=${row.text}
+                .selected=${!row.match}
+              >
+                <span slot="headline"
+                  >${
+                    row.match
+                      ? this._i18n.localize(
+                          "ui.components.subpage-data-table.match_pattern",
+                          { pattern: row.text }
+                        )
+                      : row.text
+                  }</span
+                >
+              </ha-list-item-option>`
+          )}
+        </ha-list-selectable>`
+      : nothing;
   }
 
   private _patternRows(): { text: string; match: boolean }[] {
@@ -473,12 +476,6 @@ export class HaFilterFloorAreas extends LitElement {
         ha-input-search {
           display: block;
           padding: var(--ha-space-1) var(--ha-space-2) 0;
-        }
-        .helper {
-          margin: 0;
-          padding: var(--ha-space-1) var(--ha-space-4) 0;
-          color: var(--secondary-text-color);
-          font-size: var(--ha-font-size-s);
         }
         .header {
           display: flex;

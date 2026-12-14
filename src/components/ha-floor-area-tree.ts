@@ -15,7 +15,11 @@ import {
   internationalizationContext,
 } from "../data/context";
 import type { FloorAreasFilterValue } from "../data/data_table_filters";
-import { floorSelection, toggleFloorArea } from "../data/data_table_filters";
+import {
+  floorSelection,
+  toggleFloorArea,
+  wildcardRegExp,
+} from "../data/data_table_filters";
 import { getFloorAreaIds, getFloorsWithAreas } from "../data/floor_registry";
 import "./ha-floor-icon";
 import "./ha-icon";
@@ -64,10 +68,18 @@ export class HaFloorAreaTree extends LitElement {
    */
   @property() public filter = "";
 
+  /**
+   * Matches the filter as an area pattern does: `*` matches anything and only
+   * area names are matched, so the tree shows what the pattern would match.
+   */
+  @property({ type: Boolean, attribute: "pattern-filter" })
+  public patternFilter = false;
+
   protected render() {
     const { floors, unassignedAreas } = this._shownFloorsWithAreas(
       this._floorsWithAreas(this._areasReg, this._floorsReg),
-      this.filter.toLowerCase()
+      this.filter.toLowerCase(),
+      this.patternFilter
     );
     const floorAreaIds = this._floorAreaIds(this._areasReg, this._floorsReg);
     const noAreaLabel = this._i18n.localize(
@@ -237,31 +249,39 @@ export class HaFloorAreaTree extends LitElement {
     ) => getFloorsWithAreas(Object.values(areaReg), Object.values(floorReg))
   );
 
-  // A floor whose name matches keeps all its areas
+  // A floor whose name matches keeps all its areas, except with a pattern,
+  // which only matches area names
   private _shownFloorsWithAreas = memoizeOne(
     (
       floorsWithAreas: ReturnType<typeof getFloorsWithAreas>,
-      filter: string
+      filter: string,
+      patternFilter: boolean
     ) => {
       if (!filter) {
         return floorsWithAreas;
       }
 
-      const matches = (name: string) => name.toLowerCase().includes(filter);
+      const regExp = patternFilter ? wildcardRegExp(filter.trim()) : undefined;
+
+      const matchesArea = (name: string) =>
+        regExp ? regExp.test(name) : name.toLowerCase().includes(filter);
+
+      const matchesFloor = (name: string) =>
+        !regExp && name.toLowerCase().includes(filter);
 
       return {
         floors: floorsWithAreas.floors
           .map((floor) =>
-            matches(floor.name)
+            matchesFloor(floor.name)
               ? floor
               : {
                   ...floor,
-                  areas: floor.areas.filter((area) => matches(area.name)),
+                  areas: floor.areas.filter((area) => matchesArea(area.name)),
                 }
           )
-          .filter((floor) => matches(floor.name) || floor.areas.length),
+          .filter((floor) => matchesFloor(floor.name) || floor.areas.length),
         unassignedAreas: floorsWithAreas.unassignedAreas.filter((area) =>
-          matches(area.name)
+          matchesArea(area.name)
         ),
       };
     }
