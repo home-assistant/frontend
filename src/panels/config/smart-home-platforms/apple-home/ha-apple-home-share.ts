@@ -138,7 +138,14 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
   >;
 
   /** Shown while a change is saved, or until the user decides */
+  /** Rules saved or being saved, until the live overview has them */
   @state() private _pending?: HomeKitRules;
+
+  // Saved, so the next overview, which comes after the result, has them
+  private _saved?: HomeKitRules;
+
+  // One save at a time, each building on the one before
+  private _saving: Promise<unknown> = Promise.resolve();
 
   @state() private _adding?: AddingKind;
 
@@ -154,9 +161,16 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
 
   protected willUpdate(changedProps: PropertyValues<this>) {
     super.willUpdate(changedProps);
+    if (changedProps.has("overview") && this._saved) {
+      if (this._pending === this._saved) {
+        this._pending = undefined;
+      }
+      this._saved = undefined;
+    }
     if (changedProps.has("itemId")) {
       this._bridgeId = extractSearchParam("bridge");
       this._pending = undefined;
+      this._saved = undefined;
       this._adding = undefined;
       this._whereDraft = undefined;
       this._initDirtyTracking({ type: "deep" }, {});
@@ -849,23 +863,41 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
     );
   }
 
-  private async _save(rules: HomeKitRules): Promise<boolean> {
+  private _save(rules: HomeKitRules): Promise<boolean> {
     this._pending = rules;
     this._error = undefined;
-    try {
-      return await saveRulesWithPreview(
-        this,
-        this.hass,
-        rules,
-        this._target.bridge?.entry_id
-      );
-    } catch (err: any) {
-      this._error = err.message;
-      return false;
-    } finally {
-      // The live overview brings the saved rules, or the old ones on cancel
-      this._pending = undefined;
-    }
+    const entryId = this._target.bridge?.entry_id;
+    const save = async (): Promise<boolean> => {
+      // A later change builds on this one and saves both
+      if (this._pending !== rules) {
+        return true;
+      }
+      try {
+        const saved = await saveRulesWithPreview(
+          this,
+          this.hass,
+          rules,
+          entryId
+        );
+        if (this._pending === rules) {
+          if (saved) {
+            this._saved = rules;
+          } else {
+            this._pending = undefined;
+          }
+        }
+        return saved;
+      } catch (err: any) {
+        if (this._pending === rules) {
+          this._pending = undefined;
+        }
+        this._error = err.message;
+        return false;
+      }
+    };
+    const result = this._saving.then(save);
+    this._saving = result;
+    return result;
   }
 
   private _setWhere(where: HomeKitRules["where"]) {
@@ -883,7 +915,7 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
       return;
     }
     const where = this._whereDraft.value;
-    if (await this._save({ ...this._target.rules, where })) {
+    if (await this._save({ ...(this._pending ?? this._target.rules), where })) {
       this._setWhereDraft(undefined);
     }
   }
