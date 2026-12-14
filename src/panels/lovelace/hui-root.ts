@@ -1059,7 +1059,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
     showPersonDetailDialog(this, {
       users: [],
       createEntry: async (values) => {
-        await createPerson(this.hass!, values);
+        await createPerson(this.hass!.callWS, values);
         showToast(this, {
           message: this.hass.localize(
             "ui.panel.lovelace.menu.add_person_success"
