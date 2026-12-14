@@ -1,14 +1,15 @@
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property } from "lit/decorators";
+import memoizeOne from "memoize-one";
 import "../../../components/ha-card";
 import "../../../layouts/hass-subpage";
 import { ChildPanelReady } from "../../../layouts/panel-ready";
 import { haStyle } from "../../../resources/styles";
 import type { HomeAssistant } from "../../../types";
-import { configSections } from "../config-sections";
 import "../dashboard/ha-config-navigation";
 import "../ha-config-section";
+import { getConnectivityPages } from "./connectivity-pages";
 
 @customElement("ha-config-connectivity")
 class HaConfigConnectivity extends LitElement {
@@ -23,9 +24,17 @@ class HaConfigConnectivity extends LitElement {
     new ChildPanelReady(this);
   }
 
+  private _pages = memoizeOne(getConnectivityPages);
+
   protected render(): TemplateResult {
     const title = this.hass.localize(
       "ui.panel.config.dashboard.connectivity.main"
+    );
+
+    const pages = this._pages(
+      this.hass.panels,
+      this.hass.locale.language,
+      this.hass.localize("ui.panel.config.dashboard.connectivity.provided_by")
     );
 
     return html`
@@ -40,7 +49,7 @@ class HaConfigConnectivity extends LitElement {
             <ha-config-navigation
               .hass=${this.hass}
               .narrow=${this.narrow}
-              .pages=${configSections.connectivity}
+              .pages=${pages}
               .label=${title}
             ></ha-config-navigation>
           </ha-card>

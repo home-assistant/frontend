@@ -51,6 +51,8 @@ export interface PageNavigation {
   /** Hide from non-admin users in filtered navigation and quick bar. */
   adminOnly?: boolean;
   iconPath?: string;
+  // mdi icon string, rendered when no iconPath is set (e.g. registered panels)
+  icon?: string;
   iconSecondaryPath?: string;
   iconViewBox?: string;
   description?: string;
