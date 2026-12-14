@@ -297,7 +297,8 @@ type LogbookActionMessage =
   | "spoke"
   | "responded"
   | "ran"
-  | "command_sent";
+  | "command_sent"
+  | "command_received";
 
 const STATE_ACTION_MESSAGES: Record<
   Exclude<TimestampStateDomain, "datetime" | "event">,
@@ -349,8 +350,16 @@ export const localizeStateMessage = (
     }
     return localize(`${LOGBOOK_LOCALIZE_PATH}.detected_event_no_type`);
   }
-  const actionKey: LogbookActionMessage | undefined =
+  let actionKey: LogbookActionMessage | undefined =
     STATE_ACTION_MESSAGES[domain as keyof typeof STATE_ACTION_MESSAGES];
+  // Infrared and radio frequency receivers share their domain with the
+  // emitters and transmitters; their timestamp marks a received command.
+  if (
+    actionKey === "command_sent" &&
+    stateObj.attributes.device_class === "receiver"
+  ) {
+    actionKey = "command_received";
+  }
   const stateTimestamp = Date.parse(state);
   const matchesEntryTime =
     entry === undefined ||

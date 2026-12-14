@@ -851,7 +851,8 @@
           "spoke": "Spoke",
           "responded": "Responded",
           "ran": "Ran",
-          "command_sent": "Command sent"
+          "command_sent": "Command sent",
+          "command_received": "Command received"
         }
       },
       "entity_details": {
