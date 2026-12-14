@@ -192,6 +192,9 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
 
   @state() private _adding?: AddingKind;
 
+  /** Whether the Exceptions card being added to shows the pattern field */
+  @state() private _addingPattern = false;
+
   /** The pattern typed in the Exceptions card being added to */
   @state() private _pattern = "";
 
@@ -625,57 +628,23 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
     const entityIds = this._rules[kind];
     const patterns = this._rules[GLOBS[kind]];
     const patternCounts = this._patternCounts(patterns, this.hass.entities);
+    const adding = this._adding === kind;
     return html`
       <ha-card>
-        ${this._renderAddHeader(
-          localize(
+        <div class="card-header">
+          ${localize(
             kind === "always"
               ? "ui.panel.config.apple_home.share.always_title"
               : "ui.panel.config.apple_home.share.never_title"
-          ),
-          localize(
-            kind === "always"
-              ? "ui.panel.config.apple_home.share.always_text"
-              : "ui.panel.config.apple_home.share.never_text"
-          ),
-          kind
-        )}
-        ${
-          this._adding === kind
-            ? html`<div class="card-content">
-                <ha-entity-picker
-                  autofocus
-                  .hass=${this.hass}
-                  .excludeEntities=${entityIds}
-                  .placeholder=${localize(
-                    "ui.panel.config.apple_home.share.exception_placeholder"
-                  )}
-                  .kind=${kind}
-                  @value-changed=${this._addException}
-                ></ha-entity-picker>
-                <div class="pattern-row">
-                  <ha-input
-                    .label=${localize(
-                      "ui.panel.config.apple_home.share.pattern_label"
-                    )}
-                    .hint=${this._patternHint()}
-                    .value=${this._pattern}
-                    .kind=${kind}
-                    @input=${this._patternInput}
-                    @keydown=${this._patternKeydown}
-                  ></ha-input>
-                  <ha-button
-                    appearance="filled"
-                    .kind=${kind}
-                    .disabled=${!isPattern(this._pattern)}
-                    @click=${this._addPattern}
-                  >
-                    ${localize("ui.common.add")}
-                  </ha-button>
-                </div>
-              </div>`
-            : nothing
-        }
+          )}
+          <p>
+            ${localize(
+              kind === "always"
+                ? "ui.panel.config.apple_home.share.always_text"
+                : "ui.panel.config.apple_home.share.never_text"
+            )}
+          </p>
+        </div>
         ${
           entityIds.length || patterns.length
             ? html`<div class="card-content list">
@@ -738,6 +707,67 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
               </div>`
             : nothing
         }
+        <div class="card-content">
+          ${
+            adding && !this._addingPattern
+              ? html`<ha-entity-picker
+                  autofocus
+                  .hass=${this.hass}
+                  .excludeEntities=${entityIds}
+                  .placeholder=${localize(
+                    "ui.panel.config.apple_home.share.exception_placeholder"
+                  )}
+                  .kind=${kind}
+                  @value-changed=${this._addException}
+                ></ha-entity-picker>`
+              : nothing
+          }
+          ${
+            adding && this._addingPattern
+              ? html`<div class="pattern-row">
+                  <ha-input
+                    autofocus
+                    .label=${localize(
+                      "ui.panel.config.apple_home.share.pattern_label"
+                    )}
+                    .hint=${this._patternHint()}
+                    .value=${this._pattern}
+                    .kind=${kind}
+                    @input=${this._patternInput}
+                    @keydown=${this._patternKeydown}
+                  ></ha-input>
+                  <ha-button
+                    appearance="filled"
+                    .kind=${kind}
+                    .disabled=${!isPattern(this._pattern)}
+                    @click=${this._addPattern}
+                  >
+                    ${localize("ui.common.add")}
+                  </ha-button>
+                </div>`
+              : nothing
+          }
+          <div class="add-buttons">
+            <ha-button
+              appearance="filled"
+              size="s"
+              .kind=${kind}
+              @click=${this._startAdding}
+            >
+              <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
+              ${localize("ui.panel.config.apple_home.share.add_entity")}
+            </ha-button>
+            <ha-button
+              appearance="plain"
+              size="s"
+              .kind=${kind}
+              .pattern=${true}
+              @click=${this._startAdding}
+            >
+              ${localize("ui.panel.config.apple_home.share.add_pattern")}
+            </ha-button>
+          </div>
+        </div>
       </ha-card>
     `;
   }
@@ -1129,6 +1159,7 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
 
   private _startAdding(ev) {
     this._adding = ev.currentTarget.kind;
+    this._addingPattern = ev.currentTarget.pattern === true;
     this._pattern = "";
   }
 
@@ -1276,6 +1307,14 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
           display: flex;
           align-items: flex-start;
           gap: var(--ha-space-2);
+        }
+        .add-buttons {
+          display: flex;
+          flex-wrap: wrap;
+          gap: var(--ha-space-2);
+        }
+        ha-entity-picker + .add-buttons,
+        .pattern-row + .add-buttons {
           margin-top: var(--ha-space-4);
         }
         .pattern-row ha-input {
