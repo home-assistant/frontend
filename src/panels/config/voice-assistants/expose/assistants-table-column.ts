@@ -17,14 +17,16 @@ export function getAssistantsTableColumn<T>(
   >,
   visible?: boolean
 ): DataTableColumnData<T> {
+  // 24px per icon, 4px between them and 32px of cell padding: 112px for three
+  const width = `${Math.max(availableAssistants.length, 3) * 28 + 28}px`;
   return {
     title: localize("ui.panel.config.generic.headers.assistants"),
     type: "flex",
     defaultHidden: !visible,
     sortable: true,
     showNarrow: true,
-    minWidth: "112px",
-    maxWidth: "112px",
+    minWidth: width,
+    maxWidth: width,
     valueColumn: "assistants_sortable_key",
     template: (entry: any) =>
       html`${
