@@ -1,8 +1,10 @@
+import type { ContextType } from "@lit/context";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../common/decorators/consume";
+import { transform } from "../../../../common/decorators/transform";
 import { isComponentLoaded } from "../../../../common/config/is_component_loaded";
 import { computeDeviceNameDisplay } from "../../../../common/entity/compute_device_name";
 import { stringCompare } from "../../../../common/string/compare";
@@ -11,17 +13,35 @@ import { createSearchParam } from "../../../../common/url/search-params";
 import "../../../../components/ha-card";
 import "../../../../components/ha-icon";
 import "../../../../components/ha-label";
-import { labelsContext } from "../../../../data/context";
+import {
+  configContext,
+  devicesContext,
+  internationalizationContext,
+  labelsContext,
+} from "../../../../data/context";
 import type { DeviceRegistryEntry } from "../../../../data/device/device_registry";
 import type { LabelRegistryEntry } from "../../../../data/label/label_registry";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistantConfig } from "../../../../types";
 
 const ADDRESS_TYPES = ["mac", "bluetooth", "zigbee"];
 
 @customElement("ha-device-info-card")
 export class HaDeviceCard extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HomeAssistantConfig["config"]>({
+    transformer: ({ config }) => config,
+  })
+  private _hassConfig!: HomeAssistantConfig["config"];
+
+  @state()
+  @consume({ context: devicesContext, subscribe: true })
+  private _devices!: ContextType<typeof devicesContext>;
 
   @property({ attribute: false }) public device!: DeviceRegistryEntry;
 
@@ -58,13 +78,13 @@ export class HaDeviceCard extends LitElement {
     const { map: labelMap, ids: labels } = this._labelsData(
       this._labelRegistry,
       this.device.labels,
-      this.hass.locale.language
+      this._i18n.locale.language
     );
 
     return html`
       <ha-card
         outlined
-        .header=${this.hass.localize(
+        .header=${this._i18n.localize(
           `ui.panel.config.devices.${this.device.entry_type || "device"}_info_heading`
         )}
       >
@@ -83,7 +103,7 @@ export class HaDeviceCard extends LitElement {
             this.device.manufacturer
               ? html`
                   <div class="manuf">
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       "ui.panel.config.integrations.config_entry.manuf",
                       { manufacturer: this.device.manufacturer }
                     )}
@@ -95,7 +115,7 @@ export class HaDeviceCard extends LitElement {
             this.device.parent_device_id
               ? html`
                   <div class="extra-info">
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       "ui.panel.config.integrations.config_entry.part_of"
                     )}
                     <span class="hub"
@@ -116,7 +136,7 @@ export class HaDeviceCard extends LitElement {
             this.device.via_device_id
               ? html`
                   <div class="extra-info">
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       "ui.panel.config.integrations.config_entry.via"
                     )}
                     <span class="hub"
@@ -135,7 +155,7 @@ export class HaDeviceCard extends LitElement {
             this.device.sw_version
               ? html`
                   <div class="extra-info">
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       `ui.panel.config.integrations.config_entry.${
                         this.device.entry_type === "service" &&
                         !this.device.hw_version
@@ -152,7 +172,7 @@ export class HaDeviceCard extends LitElement {
             this.device.hw_version
               ? html`
                   <div class="extra-info">
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       "ui.panel.config.integrations.config_entry.hardware",
                       { version: this.device.hw_version }
                     )}
@@ -164,7 +184,7 @@ export class HaDeviceCard extends LitElement {
             this.device.serial_number
               ? html`
                   <div class="extra-info">
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       "ui.panel.config.integrations.config_entry.serial_number",
                       { serial_number: this.device.serial_number }
                     )}
@@ -177,7 +197,7 @@ export class HaDeviceCard extends LitElement {
               <div class="extra-info">
                 ${
                   type === "bluetooth" &&
-                  isComponentLoaded(this.hass.config, "bluetooth")
+                  isComponentLoaded(this._hassConfig, "bluetooth")
                     ? html`${titleCase(type)}:
                         <a
                           href="/config/bluetooth/advertisement-monitor?${createSearchParam(
@@ -186,7 +206,7 @@ export class HaDeviceCard extends LitElement {
                           >${value.toUpperCase()}</a
                         >`
                     : type === "mac" &&
-                        isComponentLoaded(this.hass.config, "dhcp")
+                        isComponentLoaded(this._hassConfig, "dhcp")
                       ? html`MAC:
                           <a
                             href="/config/dhcp?${createSearchParam({
@@ -246,10 +266,10 @@ export class HaDeviceCard extends LitElement {
   }
 
   private _computeDeviceNameDisplay(deviceId: string) {
-    const device = this.hass.devices[deviceId];
+    const device = this._devices[deviceId];
     return device
-      ? computeDeviceNameDisplay(device, this.hass.localize)
-      : `<${this.hass.localize(
+      ? computeDeviceNameDisplay(device, this._i18n.localize)
+      : `<${this._i18n.localize(
           "ui.panel.config.integrations.config_entry.unknown_via_device"
         )}>`;
   }

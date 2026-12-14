@@ -717,7 +717,7 @@ export class HaConfigDevicePage extends LitElement {
             `
           : ""
       }
-      <ha-device-info-card .hass=${this.hass} .device=${device}>
+      <ha-device-info-card .device=${device}>
         ${deviceInfo}
         ${
           firstDeviceAction || actions.length
@@ -831,11 +831,9 @@ export class HaConfigDevicePage extends LitElement {
       </ha-device-info-card>
       ${this._esphomeSetup?.renderReminder() ?? nothing}
       <ha-device-child-devices-card
-        .hass=${this.hass}
         .deviceId=${this.deviceId}
       ></ha-device-child-devices-card>
       <ha-device-linked-devices-card
-        .hass=${this.hass}
         .deviceId=${this.deviceId}
         .entries=${this.entries}
       ></ha-device-linked-devices-card>
@@ -861,7 +859,6 @@ export class HaConfigDevicePage extends LitElement {
           : ""
       )}
       <ha-device-via-devices-card
-        .hass=${this.hass}
         .deviceId=${this.deviceId}
       ></ha-device-via-devices-card>
     `;
