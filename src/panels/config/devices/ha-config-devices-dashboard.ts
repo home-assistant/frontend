@@ -719,8 +719,16 @@ export class HaConfigDeviceDashboard extends LitElement {
             }
           ),
       },
-      created_at: getCreatedAtTableColumn(localize, this.hass),
-      modified_at: getModifiedAtTableColumn(localize, this.hass),
+      created_at: getCreatedAtTableColumn(
+        localize,
+        this.hass.locale,
+        this.hass.config
+      ),
+      modified_at: getModifiedAtTableColumn(
+        localize,
+        this.hass.locale,
+        this.hass.config
+      ),
       disabled_by: {
         title: localize("ui.panel.config.devices.picker.state"),
         type: "icon",

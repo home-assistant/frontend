@@ -196,7 +196,9 @@ class HaConfigSystemNavigation extends LitElement {
         hardwareInfo?.hardware.find((hw) => hw.board !== null)?.name ??
         undefined;
     } else if (isHassioLoaded) {
-      const osData: HassioHassOSInfo = await fetchHassioHassOsInfo(this.hass);
+      const osData: HassioHassOSInfo = await fetchHassioHassOsInfo(
+        this.hass.callWS
+      );
       if (osData.board) {
         this._boardName = BOARD_NAMES[osData.board];
       }
