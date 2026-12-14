@@ -113,10 +113,7 @@ export class HaConfigAppsAvailable extends LitElement {
 
     if (!this._store || !this._addon) {
       return html`
-        <hass-loading-screen
-          .hass=${this.hass}
-          .narrow=${this.narrow}
-        ></hass-loading-screen>
+        <hass-loading-screen .narrow=${this.narrow}></hass-loading-screen>
       `;
     }
 

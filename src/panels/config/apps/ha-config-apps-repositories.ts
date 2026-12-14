@@ -161,10 +161,7 @@ export class HaConfigAppsRepositories extends LitElement {
 
     if (!this._repositories || !this._addon) {
       return html`
-        <hass-loading-screen
-          .hass=${this.hass}
-          .narrow=${this.narrow}
-        ></hass-loading-screen>
+        <hass-loading-screen .narrow=${this.narrow}></hass-loading-screen>
       `;
     }
 

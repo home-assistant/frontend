@@ -496,7 +496,6 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
   protected render() {
     if (!this.configEntries || !this.configEntriesInProgress) {
       return html`<hass-loading-screen
-        .hass=${this.hass}
         .narrow=${this.narrow}
       ></hass-loading-screen>`;
     }

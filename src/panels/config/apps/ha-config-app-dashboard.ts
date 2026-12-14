@@ -98,7 +98,6 @@ class HaConfigAppDashboard extends LitElement {
 
     if (!this._addon) {
       return html`<hass-loading-screen
-        .hass=${this.hass}
         .narrow=${this.narrow}
       ></hass-loading-screen>`;
     }
