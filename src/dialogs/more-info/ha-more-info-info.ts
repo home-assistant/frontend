@@ -61,19 +61,17 @@ export class MoreInfoInfo extends LitElement {
           }
           ${
             DOMAINS_WITH_MORE_INFO.includes(domain) ||
-            !computeShowHistoryComponent(this.hass, entityId)
+            !computeShowHistoryComponent(this.hass.config, entityId)
               ? ""
               : html`<ha-more-info-history
-                  .hass=${this.hass}
                   .entityId=${this.entityId}
                 ></ha-more-info-history>`
           }
           ${
             DOMAINS_WITH_MORE_INFO.includes(domain) ||
-            !computeShowLogBookComponent(this.hass, entityId)
+            !computeShowLogBookComponent(this.hass.config, stateObj)
               ? ""
               : html`<ha-more-info-logbook
-                  .hass=${this.hass}
                   .entityId=${this.entityId}
                 ></ha-more-info-logbook>`
           }
