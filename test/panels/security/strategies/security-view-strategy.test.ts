@@ -1,9 +1,35 @@
 import { describe, expect, it } from "vitest";
+import type { LovelaceCardConfig } from "../../../../src/data/lovelace/config/card";
+import type { LovelaceSectionConfig } from "../../../../src/data/lovelace/config/section";
 import {
   isSecurityPanelEntity,
   SecurityViewStrategy,
 } from "../../../../src/panels/security/strategies/security-view-strategy";
+import type { HomeAssistant } from "../../../../src/types";
 import { createMockEntityState, createMockHass } from "../../../fixtures/hass";
+
+const createDoorHass = (): HomeAssistant => {
+  const hass = createMockHass({
+    "binary_sensor.front_door": createMockEntityState(
+      "binary_sensor.front_door",
+      "off",
+      { device_class: "door" }
+    ),
+    "binary_sensor.shed_door": createMockEntityState(
+      "binary_sensor.shed_door",
+      "off",
+      { device_class: "door" }
+    ),
+  });
+  return {
+    ...hass,
+    config: { ...hass.config, components: ["logbook"] },
+    panels: {},
+  };
+};
+
+const sectionCards = (section?: LovelaceSectionConfig): LovelaceCardConfig[] =>
+  section?.cards ?? [];
 
 describe("security-view-strategy", () => {
   it("includes glass break binary sensors", () => {
@@ -76,5 +102,77 @@ describe("security-view-strategy", () => {
         grid_options: { columns: 12 },
       },
     ]);
+  });
+
+  it("leaves hidden entities out of the tiles and the activity log", async () => {
+    const view = await SecurityViewStrategy.generate(
+      { type: "security", hidden: ["binary_sensor.shed_door"] },
+      createDoorHass()
+    );
+
+    const tiles = (view.sections as LovelaceSectionConfig[])
+      .flatMap(sectionCards)
+      .filter((card) => card.type === "tile");
+    expect(tiles.map((card) => card.entity)).toEqual([
+      "binary_sensor.front_door",
+    ]);
+    const logbook = view
+      .sidebar!.sections!.flatMap(sectionCards)
+      .find((card) => card.type === "logbook");
+    expect(logbook?.target.entity_id).toEqual(["binary_sensor.front_door"]);
+  });
+
+  it("shows the eye on tiles and both zones with a pencil in edit mode", async () => {
+    const view = await SecurityViewStrategy.generate(
+      {
+        type: "security",
+        alert_entities: [{ entity: "binary_sensor.front_door" }],
+      },
+      createDoorHass(),
+      { editMode: true }
+    );
+
+    const [favorites, ...areaSections] =
+      view.sections as LovelaceSectionConfig[];
+    expect(sectionCards(favorites)).toEqual([
+      expect.objectContaining({
+        type: "heading",
+        metadata: { id: "edit_favorites", interactive: true },
+        badges: [
+          expect.objectContaining({
+            icon: "mdi:pencil",
+            tap_action: {
+              action: "fire-dom-event",
+              security_panel: { type: "edit_favorites" },
+            },
+          }),
+        ],
+      }),
+    ]);
+    expect(
+      areaSections
+        .flatMap(sectionCards)
+        .filter((card) => card.type === "tile")
+        .map((card) => card.metadata)
+    ).toEqual([
+      { id: "binary_sensor.front_door", hideable: true },
+      { id: "binary_sensor.shed_door", hideable: true },
+    ]);
+
+    const alerts = view.sidebar!.sections![0];
+    expect(alerts.visibility).toBeUndefined();
+    expect(view.sidebar!.visibility).toBeUndefined();
+    const [alertHeading, alertCard] = sectionCards(alerts);
+    expect(alertHeading.metadata).toEqual({
+      id: "edit_alerts",
+      interactive: true,
+    });
+    expect(alertCard).toEqual(
+      expect.objectContaining({
+        type: "alert",
+        entity: "binary_sensor.front_door",
+        visibility: undefined,
+      })
+    );
   });
 });

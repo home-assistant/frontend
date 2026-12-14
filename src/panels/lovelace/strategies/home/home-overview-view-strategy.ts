@@ -65,6 +65,7 @@ export interface HomeOverviewViewStrategyConfig {
   maintenance_hidden_entities?: string[];
   climate_hidden_entities?: string[];
   light_hidden_entities?: string[];
+  security_hidden_entities?: string[];
   favorite_entities?: string[];
   home_panel?: boolean;
   hide_welcome_message?: boolean;
@@ -368,7 +369,8 @@ export class HomeOverviewViewStrategy extends ReactiveElement {
       hass.panels.climate &&
       hasClimateEntities(hass, config.climate_hidden_entities);
     const hasSecurity =
-      hass.panels.security && findSecurityEntities(hass).length > 0;
+      hass.panels.security &&
+      findSecurityEntities(hass, config.security_hidden_entities).length > 0;
     const hasMaintenance =
       hass.panels.maintenance &&
       findMaintenanceEntities(
@@ -450,6 +452,9 @@ export class HomeOverviewViewStrategy extends ReactiveElement {
         const card: HomeSummaryCard = {
           type: "home-summary",
           summary: "security",
+          hidden_entities: config.security_hidden_entities?.length
+            ? config.security_hidden_entities
+            : undefined,
           tap_action: {
             action: "navigate",
             navigation_path: "/security?historyBack=1",

@@ -13,6 +13,7 @@ import {
 } from "../../../common/entity/entity_filter";
 import { computeStateDomain } from "../../../common/entity/compute_state_domain";
 import { floorDefaultIcon } from "../../../components/ha-floor-icon";
+import type { CustomActionConfig } from "../../../data/lovelace/config/action";
 import type { LovelaceCardConfig } from "../../../data/lovelace/config/card";
 import type {
   LovelaceSectionConfig,
@@ -24,12 +25,23 @@ import type { HomeAssistant } from "../../../types";
 import type { LogbookCardConfig } from "../../lovelace/cards/types";
 import { computeAreaTileCardConfig } from "../../lovelace/strategies/areas/helpers/areas-strategy-helper";
 import { computeFavoriteCardConfig } from "../../lovelace/strategies/helpers/favorite-cards";
+import type {
+  LovelaceStrategyDependency,
+  LovelaceStrategyGenerateOptions,
+} from "../../lovelace/strategies/types";
 import { computeSecurityAlertCardConfig } from "./security-alerts";
 
 export interface SecurityViewStrategyConfig {
   type: "security";
   alert_entities?: SecurityAlertEntityConfig[];
   favorite_entities?: string[];
+  hidden?: string[];
+}
+
+export type SecurityPanelActionType = "edit_favorites" | "edit_alerts";
+
+export interface SecurityPanelActionConfig extends CustomActionConfig {
+  security_panel: { type: SecurityPanelActionType };
 }
 
 export const securityEntityFilters: EntityFilter[] = [
@@ -79,8 +91,11 @@ export const securityEntityFilters: EntityFilter[] = [
   },
 ];
 
-export const findSecurityEntities = (sources: EntityFilterSources): string[] =>
-  findFilteredEntities(sources, securityEntityFilters);
+export const findSecurityEntities = (
+  sources: EntityFilterSources,
+  hiddenEntities?: string[]
+): string[] =>
+  findFilteredEntities(sources, securityEntityFilters, hiddenEntities);
 
 export const isSecurityPanelEntity = (
   states: HomeAssistant["states"],
@@ -101,10 +116,29 @@ export const isSecurityPanelEntity = (
     )(stateObj.entity_id)
   );
 
+const computeEditHeadingOptions = (
+  hass: HomeAssistant,
+  type: SecurityPanelActionType
+): Partial<LovelaceCardConfig> => ({
+  metadata: { id: type, interactive: true },
+  badges: [
+    {
+      type: "button",
+      icon: "mdi:pencil",
+      label: hass.localize(`ui.panel.lovelace.strategy.security.${type}`),
+      tap_action: {
+        action: "fire-dom-event",
+        security_panel: { type },
+      } satisfies SecurityPanelActionConfig,
+    },
+  ],
+});
+
 const processAreasForSecurity = (
   areaIds: string[],
   hass: HomeAssistant,
-  entities: string[]
+  entities: string[],
+  computeCard: (entityId: string) => LovelaceCardConfig
 ): LovelaceCardConfig[] => {
   const cards: LovelaceCardConfig[] = [];
 
@@ -122,14 +156,7 @@ const processAreasForSecurity = (
         area: area.area_id,
       }
     );
-    const areaSecurityEntities = entities.filter(areaFilter);
-    const areaCards: LovelaceCardConfig[] = [];
-
-    const computeTileCard = computeAreaTileCardConfig(hass, false);
-
-    for (const entityId of areaSecurityEntities) {
-      areaCards.push(computeTileCard(entityId));
-    }
+    const areaCards = entities.filter(areaFilter).map(computeCard);
 
     if (areaCards.length > 0) {
       cards.push({
@@ -152,7 +179,8 @@ const processAreasForSecurity = (
 
 const processUnassignedEntities = (
   hass: HomeAssistant,
-  entities: string[]
+  entities: string[],
+  computeCard: (entityId: string) => LovelaceCardConfig
 ): LovelaceCardConfig[] => {
   const unassignedFilter = generateEntityFilter(
     hass.states,
@@ -164,30 +192,40 @@ const processUnassignedEntities = (
       area: null,
     }
   );
-  const unassignedLights = entities.filter(unassignedFilter);
-  const areaCards: LovelaceCardConfig[] = [];
-  const computeTileCard = computeAreaTileCardConfig(hass, false);
-
-  for (const entityId of unassignedLights) {
-    areaCards.push(computeTileCard(entityId));
-  }
-
-  return areaCards;
+  return entities.filter(unassignedFilter).map(computeCard);
 };
 
 @customElement("security-view-strategy")
 export class SecurityViewStrategy extends ReactiveElement {
+  static registryDependencies: readonly LovelaceStrategyDependency[] = [
+    "entities",
+    "devices",
+    "areas",
+    "floors",
+    "panels",
+  ];
+
   static async generate(
     config: SecurityViewStrategyConfig,
-    hass: HomeAssistant
+    hass: HomeAssistant,
+    options?: LovelaceStrategyGenerateOptions
   ): Promise<LovelaceViewConfig> {
+    const editMode = Boolean(options?.editMode);
     const areas = Object.values(hass.areas);
     const floors = Object.values(hass.floors);
     const hierarchy = getAreasFloorHierarchy(floors, areas);
 
     const sections: LovelaceSectionRawConfig[] = [];
 
-    const entities = findSecurityEntities(hass);
+    const entities = findSecurityEntities(hass, config.hidden);
+
+    const computeTileCard = computeAreaTileCardConfig(hass, false);
+    const computeCard = editMode
+      ? (entityId: string): LovelaceCardConfig => ({
+          ...computeTileCard(entityId),
+          metadata: { id: entityId, hideable: true },
+        })
+      : computeTileCard;
 
     const favoriteEntities = (config.favorite_entities ?? []).filter(
       (entityId) =>
@@ -202,7 +240,7 @@ export class SecurityViewStrategy extends ReactiveElement {
         )
     );
 
-    if (favoriteEntities.length > 0) {
+    if (favoriteEntities.length > 0 || editMode) {
       sections.push({
         type: "grid",
         column_span: 2,
@@ -213,6 +251,7 @@ export class SecurityViewStrategy extends ReactiveElement {
               "ui.panel.lovelace.strategy.security.favorites"
             ),
             heading_style: "title",
+            ...(editMode && computeEditHeadingOptions(hass, "edit_favorites")),
           },
           ...favoriteEntities.map(computeFavoriteCardConfig),
         ],
@@ -243,7 +282,12 @@ export class SecurityViewStrategy extends ReactiveElement {
         ],
       };
 
-      const areaCards = processAreasForSecurity(areaIds, hass, entities);
+      const areaCards = processAreasForSecurity(
+        areaIds,
+        hass,
+        entities,
+        computeCard
+      );
 
       if (areaCards.length > 0) {
         section.cards!.push(...areaCards);
@@ -270,7 +314,8 @@ export class SecurityViewStrategy extends ReactiveElement {
       const areaCards = processAreasForSecurity(
         hierarchy.areas,
         hass,
-        entities
+        entities,
+        computeCard
       );
 
       if (areaCards.length > 0) {
@@ -280,7 +325,11 @@ export class SecurityViewStrategy extends ReactiveElement {
     }
 
     // Process unassigned entities
-    const unassignedCards = processUnassignedEntities(hass, entities);
+    const unassignedCards = processUnassignedEntities(
+      hass,
+      entities,
+      computeCard
+    );
 
     if (unassignedCards.length > 0) {
       const section: LovelaceSectionRawConfig = {
@@ -314,8 +363,8 @@ export class SecurityViewStrategy extends ReactiveElement {
 
     const sidebarSections: LovelaceSectionConfig[] = [];
 
-    const alertCards = config.alert_entities
-      ?.filter((alertEntity) =>
+    const alertCards = (config.alert_entities ?? [])
+      .filter((alertEntity) =>
         ALERT_DOMAINS.includes(computeDomain(alertEntity.entity))
       )
       .map((alertEntity) =>
@@ -325,18 +374,22 @@ export class SecurityViewStrategy extends ReactiveElement {
         )
       );
 
-    if (alertCards?.length) {
-      sidebarSections.push({
-        type: "grid",
-        visibility: [
+    const anyAlertActive = alertCards.length
+      ? [
           {
-            condition: "or",
+            condition: "or" as const,
             conditions: alertCards.map((alertCard) => ({
-              condition: "and",
+              condition: "and" as const,
               conditions: alertCard.visibility!,
             })),
           },
-        ],
+        ]
+      : undefined;
+
+    if (alertCards.length || editMode) {
+      sidebarSections.push({
+        type: "grid",
+        visibility: editMode ? undefined : anyAlertActive,
         cards: [
           {
             type: "heading",
@@ -344,9 +397,11 @@ export class SecurityViewStrategy extends ReactiveElement {
               "ui.panel.lovelace.strategy.security.active_alerts"
             ),
             heading_style: "title",
+            ...(editMode && computeEditHeadingOptions(hass, "edit_alerts")),
           },
           ...alertCards.map((alertCard) => ({
             ...alertCard,
+            visibility: editMode ? undefined : alertCard.visibility,
             grid_options: { columns: 12 },
           })),
         ] satisfies LovelaceCardConfig[],
@@ -384,18 +439,8 @@ export class SecurityViewStrategy extends ReactiveElement {
       ...(sidebarSections.length > 0 && {
         sidebar: {
           sections: sidebarSections,
-          ...(!hasLogbookSection && alertCards?.length
-            ? {
-                visibility: [
-                  {
-                    condition: "or" as const,
-                    conditions: alertCards.map((alertCard) => ({
-                      condition: "and" as const,
-                      conditions: alertCard.visibility!,
-                    })),
-                  },
-                ],
-              }
+          ...(!hasLogbookSection && !editMode && anyAlertActive
+            ? { visibility: anyAlertActive }
             : {}),
           content_label: hass.localize(
             "ui.panel.lovelace.strategy.security.devices"

@@ -7,11 +7,13 @@ import type {
 /**
  * Set by a strategy on the cards it generates in edit mode, for the controls
  * the panel showing them applies: `hideable` adds a show/hide toggle that
- * fires `item-visibility-changed` with `id`.
+ * fires `item-visibility-changed` with `id`, and `interactive` keeps the
+ * card usable, for edit controls the card carries itself.
  */
 export interface LovelaceItemMetadata {
   id: string;
   hideable?: boolean;
+  interactive?: boolean;
 }
 
 export interface LovelaceCardConfig {

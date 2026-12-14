@@ -3179,17 +3179,19 @@
       "security": {
         "editor": {
           "title": "Edit security and safety page",
-          "description": "Configure your security and safety display preferences.",
           "favorite_entities": "[%key:ui::panel::lovelace::editor::strategy::home::favorite_entities%]",
           "favorite_entities_description": "Pin entities to the top of the page.",
           "add_favorite_entity": "[%key:ui::panel::lovelace::editor::strategy::home::add_favorite_entity%]",
           "active_alert_entities": "Active alert entities",
           "active_alert_entities_description": "Display any entities that require attention.",
           "add_alert_entity": "Add entity",
+          "active_alert_entities_home": "While an entity here is active, it shows on this page and on the Home dashboard.",
           "severity": {
             "label": "Severity",
             "alert": "Alert",
-            "warning": "Warning"
+            "warning": "Warning",
+            "alert_description": "Shows in red, and gets its own card in the Home dashboard summaries.",
+            "warning_description": "Shows in amber, and counts toward the warnings in the Home security summary."
           },
           "load_failed": "Failed to load security and safety page configuration",
           "save_failed": "Failed to save security and safety page configuration"
@@ -10843,7 +10845,9 @@
             "other_devices": "Other devices",
             "active_alerts": "Active alerts",
             "favorites": "[%key:ui::panel::lovelace::strategy::home::favorites%]",
-            "activity": "Activity"
+            "activity": "Activity",
+            "edit_favorites": "Edit favorites",
+            "edit_alerts": "Edit active alerts"
           },
           "climate": {
             "devices": "Devices",

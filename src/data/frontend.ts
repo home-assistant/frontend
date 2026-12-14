@@ -72,6 +72,7 @@ export interface SecurityAlertEntityConfig {
 export interface SecurityFrontendSystemData {
   alert_entities?: SecurityAlertEntityConfig[];
   favorite_entities?: string[];
+  hidden?: string[];
 }
 
 export interface MaintenanceFrontendSystemData {
@@ -86,7 +87,8 @@ export interface LightFrontendSystemData {
   hidden?: string[];
 }
 
-export type HomeSummaryPanelSystemDataKey = "maintenance" | "climate" | "light";
+export type HomeSummaryPanelSystemDataKey =
+  "security" | "maintenance" | "climate" | "light";
 
 export interface EnergyFrontendSystemData {
   // Stable "<view>.<card-type>" keys of energy dashboard cards the user has
