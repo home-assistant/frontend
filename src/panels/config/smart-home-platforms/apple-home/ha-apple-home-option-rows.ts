@@ -130,7 +130,14 @@ export class HaAppleHomeOptionRows extends LitElement {
     if (this.options.conflict) {
       return html`<ha-alert alert-type="warning">
         ${this.hass.localize("ui.panel.config.apple_home.options.conflict")}
-        <ha-button slot="action" href="/config/repairs" size="s">
+        <ha-button
+          slot="action"
+          class="alert-action"
+          href="/config/repairs"
+          size="s"
+          variant="warning"
+          appearance="plain"
+        >
           ${this.hass.localize("ui.panel.config.apple_home.options.open_repairs")}
         </ha-button>
       </ha-alert>`;
@@ -345,6 +352,9 @@ export class HaAppleHomeOptionRows extends LitElement {
   }
 
   static styles = css`
+    .alert-action::part(label) {
+      white-space: nowrap;
+    }
     :host {
       display: block;
     }

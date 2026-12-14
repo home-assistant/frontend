@@ -140,7 +140,14 @@ class HaAppleHomeBridge extends LitElement {
                         entityName(this.hass, entityId)
                       )
                     )}
-                    <ha-button slot="action" href="/config/repairs" size="s">
+                    <ha-button
+                      slot="action"
+                      class="alert-action"
+                      href="/config/repairs"
+                      size="s"
+                      variant="warning"
+                      appearance="plain"
+                    >
                       ${localize("ui.panel.config.apple_home.bridge.open_repairs")}
                     </ha-button>
                   </ha-alert>`

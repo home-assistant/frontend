@@ -113,4 +113,7 @@ export const appleHomePageStyles = css`
   .dot.off {
     background-color: var(--error-color);
   }
+  .alert-action::part(label) {
+    white-space: nowrap;
+  }
 `;
