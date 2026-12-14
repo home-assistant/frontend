@@ -17,8 +17,6 @@ import {
   saveFrontendSystemData,
   subscribeFrontendSystemData,
   type HomeFrontendSystemData,
-  type MaintenanceFrontendSystemData,
-  type SecurityFrontendSystemData,
 } from "../../data/frontend";
 import type { LovelaceDashboardStrategyConfig } from "../../data/lovelace/config/types";
 import { SubscribeMixin } from "../../mixins/subscribe-mixin";
@@ -39,6 +37,12 @@ import { showEditHomeDialog } from "./dialogs/show-dialog-edit-home";
 import { showNewOverviewDialog } from "./dialogs/show-dialog-new-overview";
 import { hasLegacyOverviewPanel } from "../../data/panel";
 
+const HOME_SYSTEM_DATA_KEYS = ["security", "maintenance", "climate"] as const;
+
+type HomeSystemDataKey = (typeof HOME_SYSTEM_DATA_KEYS)[number];
+
+type HomeSystemData = { [K in HomeSystemDataKey]: FrontendSystemData[K] };
+
 @customElement("ha-panel-home")
 class PanelHome extends SubscribeMixin(LitElement) {
   @property({ attribute: false }) public hass!: HomeAssistant;
@@ -53,9 +57,11 @@ class PanelHome extends SubscribeMixin(LitElement) {
 
   @state() private _config?: HomeFrontendSystemData;
 
-  @state() private _securityConfig: SecurityFrontendSystemData = {};
-
-  @state() private _maintenanceConfig: MaintenanceFrontendSystemData = {};
+  @state() private _systemData: HomeSystemData = {
+    security: {},
+    maintenance: {},
+    climate: {},
+  };
 
   @state() private _extraActionItems?: ExtraActionItem[];
 
@@ -63,43 +69,46 @@ class PanelHome extends SubscribeMixin(LitElement) {
 
   private _loadConfigPromise?: Promise<void>;
 
-  private _securityConfigRevision = 0;
-
-  private _maintenanceConfigRevision = 0;
+  private _systemDataRevisions: Record<HomeSystemDataKey, number> = {
+    security: 0,
+    maintenance: 0,
+    climate: 0,
+  };
 
   public hassSubscribe() {
-    return [
-      subscribeFrontendSystemData(
-        this.hass.connection,
-        "security",
-        ({ value }) => {
-          this._securityConfigRevision++;
-          const config = value || {};
-          if (deepEqual(config, this._securityConfig)) {
-            return;
-          }
-          this._securityConfig = config;
-          if (this.hasUpdated) {
-            this._setLovelace();
-          }
+    return HOME_SYSTEM_DATA_KEYS.map((key) => this._subscribeSystemData(key));
+  }
+
+  private _subscribeSystemData<K extends HomeSystemDataKey>(key: K) {
+    return subscribeFrontendSystemData(
+      this.hass.connection,
+      key,
+      ({ value }) => {
+        this._systemDataRevisions[key]++;
+        const config = value || {};
+        if (deepEqual(config, this._systemData[key])) {
+          return;
         }
-      ),
-      subscribeFrontendSystemData(
-        this.hass.connection,
-        "maintenance",
-        ({ value }) => {
-          this._maintenanceConfigRevision++;
-          const config = value || {};
-          if (deepEqual(config, this._maintenanceConfig)) {
-            return;
-          }
-          this._maintenanceConfig = config;
-          if (this.hasUpdated) {
-            this._setLovelace();
-          }
+        this._systemData = { ...this._systemData, [key]: config };
+        if (this.hasUpdated) {
+          this._setLovelace();
         }
-      ),
-    ];
+      }
+    );
+  }
+
+  private async _loadSystemData<K extends HomeSystemDataKey>(key: K) {
+    const revision = this._systemDataRevisions[key];
+    let config: FrontendSystemData[K] | null = null;
+    try {
+      config = await fetchFrontendSystemData(this.hass.connection, key);
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error(`Failed to load ${key} configuration:`, err);
+    }
+    if (revision === this._systemDataRevisions[key]) {
+      this._systemData = { ...this._systemData, [key]: config || {} };
+    }
   }
 
   private get _showBanner(): boolean {
@@ -198,15 +207,11 @@ class PanelHome extends SubscribeMixin(LitElement) {
   }
 
   private async _loadConfig() {
-    const securityConfigRevision = this._securityConfigRevision;
-    const maintenanceConfigRevision = this._maintenanceConfigRevision;
-    const [translationsResult, homeResult, securityResult, maintenanceResult] =
-      await Promise.allSettled([
-        this.hass.loadFragmentTranslation("lovelace"),
-        fetchFrontendSystemData(this.hass.connection, "home"),
-        fetchFrontendSystemData(this.hass.connection, "security"),
-        fetchFrontendSystemData(this.hass.connection, "maintenance"),
-      ]);
+    const [translationsResult, homeResult] = await Promise.allSettled([
+      this.hass.loadFragmentTranslation("lovelace"),
+      fetchFrontendSystemData(this.hass.connection, "home"),
+      ...HOME_SYSTEM_DATA_KEYS.map((key) => this._loadSystemData(key)),
+    ]);
 
     if (translationsResult.status === "rejected") {
       // eslint-disable-next-line no-console
@@ -222,32 +227,6 @@ class PanelHome extends SubscribeMixin(LitElement) {
       this._config = undefined;
     } else {
       this._config = homeResult.value || {};
-    }
-
-    if (securityResult.status === "rejected") {
-      // eslint-disable-next-line no-console
-      console.error(
-        "Failed to load security configuration:",
-        securityResult.reason
-      );
-      if (securityConfigRevision === this._securityConfigRevision) {
-        this._securityConfig = {};
-      }
-    } else if (securityConfigRevision === this._securityConfigRevision) {
-      this._securityConfig = securityResult.value || {};
-    }
-
-    if (maintenanceResult.status === "rejected") {
-      // eslint-disable-next-line no-console
-      console.error(
-        "Failed to load maintenance configuration:",
-        maintenanceResult.reason
-      );
-      if (maintenanceConfigRevision === this._maintenanceConfigRevision) {
-        this._maintenanceConfig = {};
-      }
-    } else if (maintenanceConfigRevision === this._maintenanceConfigRevision) {
-      this._maintenanceConfig = maintenanceResult.value || {};
     }
   }
 
@@ -434,8 +413,9 @@ class PanelHome extends SubscribeMixin(LitElement) {
     return {
       strategy: {
         type: "home",
-        alert_entities: this._securityConfig.alert_entities,
-        maintenance_hidden_entities: this._maintenanceConfig.hidden,
+        alert_entities: this._systemData.security.alert_entities,
+        maintenance_hidden_entities: this._systemData.maintenance.hidden,
+        climate_hidden_entities: this._systemData.climate.hidden,
         favorite_entities: this._config?.favorite_entities,
         home_panel: true,
         hide_welcome_message: this._config?.hide_welcome_message,
