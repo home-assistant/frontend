@@ -258,6 +258,9 @@ describe("entity search", () => {
     expect(find("kitchen hue")).toEqual(["light.kitchen_ceiling"]);
     expect(find("first floor off")).toEqual(["light.lamp"]);
     expect(find("sensor.*ture")).toEqual(["sensor.temperature"]);
+    // A wildcard stays within one part, like the entity ID
+    expect(find("light.*ceiling")).toEqual(["light.kitchen_ceiling"]);
+    expect(find("light.*hue")).toEqual([]);
     expect(find("null")).toEqual(["light.lamp"]);
     expect(find("kitchen nothing")).toEqual([]);
     expect(find("  ")).toEqual(all);

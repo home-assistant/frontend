@@ -331,9 +331,10 @@ const attributeValueText = (value: StateAttributeValue): string =>
   value instanceof Object ? JSON.stringify(value) : String(value);
 
 /**
- * Everything the search box matches for an entity, as one lowercased string
- * without diacritics: its names, where it is, what it is, its state and its
- * attributes, raw and translated.
+ * Everything the search box matches for an entity, lowercased and without
+ * diacritics: its names, where it is, what it is, its state and its
+ * attributes, raw and translated. Each part is on its own line, so neither a
+ * word nor a `*` can match across two parts.
  */
 export const entitySearchText = (
   stateObj: HassEntityState,
@@ -378,12 +379,13 @@ export const entitySearchText = (
     );
   }
 
-  return normalize(parts.filter(Boolean).join(" "));
+  return normalize(parts.filter(Boolean).join("\n"));
 };
 
 /**
  * The ids whose search text holds every term of the search. Terms can match
- * different parts, and `*` matches anything. There's no fuzzy fallback.
+ * different lines, and `*` matches anything within a line. There's no fuzzy
+ * fallback.
  */
 export const searchIds = (
   ids: readonly string[],
