@@ -15,7 +15,11 @@ import {
   internationalizationContext,
 } from "../data/context";
 import type { FloorAreasFilterValue } from "../data/data_table_filters";
-import { floorSelection, toggleFloorArea } from "../data/data_table_filters";
+import {
+  floorSelection,
+  toggleFloorArea,
+  wildcardRegExp,
+} from "../data/data_table_filters";
 import { getFloorAreaIds, getFloorsWithAreas } from "../data/floor_registry";
 import "./ha-floor-icon";
 import "./ha-icon";
@@ -64,10 +68,19 @@ export class HaFloorAreaTree extends LitElement {
    */
   @property() public filter = "";
 
+  /**
+   * Matches the filter as a pattern, where `*` matches anything, so the tree
+   * shows the areas a typed area pattern would match. Floor names still
+   * match, so a floor can be found by its name.
+   */
+  @property({ type: Boolean, attribute: "pattern-filter" })
+  public patternFilter = false;
+
   protected render() {
     const { floors, unassignedAreas } = this._shownFloorsWithAreas(
       this._floorsWithAreas(this._areasReg, this._floorsReg),
-      this.filter.toLowerCase()
+      this.filter.toLowerCase(),
+      this.patternFilter
     );
     const floorAreaIds = this._floorAreaIds(this._areasReg, this._floorsReg);
     const noAreaLabel = this._i18n.localize(
@@ -241,13 +254,17 @@ export class HaFloorAreaTree extends LitElement {
   private _shownFloorsWithAreas = memoizeOne(
     (
       floorsWithAreas: ReturnType<typeof getFloorsWithAreas>,
-      filter: string
+      filter: string,
+      patternFilter: boolean
     ) => {
       if (!filter) {
         return floorsWithAreas;
       }
 
-      const matches = (name: string) => name.toLowerCase().includes(filter);
+      const regExp = patternFilter ? wildcardRegExp(filter.trim()) : undefined;
+
+      const matches = (name: string) =>
+        regExp ? regExp.test(name) : name.toLowerCase().includes(filter);
 
       return {
         floors: floorsWithAreas.floors

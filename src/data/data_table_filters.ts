@@ -13,6 +13,8 @@ export interface FloorAreasFilterValue {
   floors?: string[];
   areas?: string[];
   no_area?: boolean;
+  /** Typed text the page matches area names against, `*` matching anything */
+  patterns?: string[];
 }
 
 /**
