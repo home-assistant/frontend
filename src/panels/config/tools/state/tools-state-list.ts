@@ -307,6 +307,7 @@ export class ToolsStateList extends LitElement {
       <ha-data-table
         clickable
         resizable-columns
+        scroll-edges
         .columnWidths=${this.columnWidths}
         .flexibleRowHeight=${
           stateListColumnShown(
