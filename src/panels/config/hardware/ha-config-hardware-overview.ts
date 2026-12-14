@@ -473,7 +473,7 @@ class HaConfigHardwareOverview extends SubscribeMixin(LitElement) {
       }
 
       if (isHassioLoaded && !this._hardwareInfo?.hardware.length) {
-        this._OSData = await fetchHassioHassOsInfo(this.hass);
+        this._OSData = await fetchHassioHassOsInfo(this.hass.callWS);
       }
     } catch (err: any) {
       this._error = extractApiErrorMessage(err);

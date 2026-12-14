@@ -512,8 +512,16 @@ export class HaConfigEntities extends LitElement {
               `
             : "—",
       },
-      created_at: getCreatedAtTableColumn(localize, this.hass),
-      modified_at: getModifiedAtTableColumn(localize, this.hass),
+      created_at: getCreatedAtTableColumn(
+        localize,
+        this.hass.locale,
+        this.hass.config
+      ),
+      modified_at: getModifiedAtTableColumn(
+        localize,
+        this.hass.locale,
+        this.hass.config
+      ),
       available: {
         title: localize("ui.panel.config.entities.picker.headers.availability"),
         sortable: true,

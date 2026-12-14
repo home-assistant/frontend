@@ -149,9 +149,9 @@ export const fetchHassioSupervisorInfo = async (
   });
 
 export const fetchHassioInfo = async (
-  hass: HomeAssistant
+  callWS: HomeAssistant["callWS"]
 ): Promise<HassioInfo> =>
-  hass.callWS({
+  callWS({
     type: "supervisor/api",
     endpoint: "/info",
     method: "get",
