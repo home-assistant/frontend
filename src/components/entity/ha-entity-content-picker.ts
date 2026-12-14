@@ -213,8 +213,6 @@ export class HaEntityContentPicker extends LitElement {
 
   @query("ha-button.add") private _addButton?: HTMLElement;
 
-  @query(".text-edit") private _textEditContainer?: HTMLElement;
-
   @query(".text-edit input") private _textEditInput?: HTMLInputElement;
 
   @state() private _textEdit?: TextEdit;
@@ -228,35 +226,17 @@ export class HaEntityContentPicker extends LitElement {
 
   public disconnectedCallback() {
     super.disconnectedCallback();
-    window.removeEventListener("pointerdown", this._pressOutsideTextEdit, true);
     this._textEdit = undefined;
   }
 
   protected updated(changedProps: PropertyValues) {
     super.updated(changedProps);
-    if (!changedProps.has("_textEdit")) {
-      return;
-    }
-    if (!this._textEdit) {
-      window.removeEventListener(
-        "pointerdown",
-        this._pressOutsideTextEdit,
-        true
-      );
+    if (!changedProps.has("_textEdit") || !this._textEdit) {
       return;
     }
     this._textEditInput?.focus();
     this._textEditInput?.select();
-    window.addEventListener("pointerdown", this._pressOutsideTextEdit, true);
   }
-
-  private _pressOutsideTextEdit = (ev: PointerEvent) => {
-    const container = this._textEditContainer;
-    if (!container || ev.composedPath().includes(container)) {
-      return;
-    }
-    this._commitTextEdit();
-  };
 
   protected render() {
     return html`

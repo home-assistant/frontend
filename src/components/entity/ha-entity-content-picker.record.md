@@ -73,7 +73,7 @@ Built on `LitElement`. Builds one line of text about an entity from an ordered l
 
 - `behaviour.1` The add button opens the list to add a part. Clicking a chip opens the list to replace that part.
 - `behaviour.2` Clicking a custom text chip opens the text input in place, with the text selected.
-- `behaviour.3` The text input saves on Enter, on the confirm button, and when the user presses or moves focus outside it. Escape cancels. An empty text removes the part.
+- `behaviour.3` The text input saves on Enter, on the confirm button, and when focus moves outside it. Escape cancels. An empty text removes the part.
 - `behaviour.4` Names, states and attributes already used are left out of the list. Custom text can be added more than once.
 - `behaviour.5` Chips can be dragged to reorder them.
 - `behaviour.6` Fields that share a drag group can pass chips to each other. A field refuses a chip of a kind it doesn't offer, and a name, state or attribute it already has.
