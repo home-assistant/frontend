@@ -502,7 +502,7 @@ class PanelHome extends SubscribeMixin(LitElement) {
       color: var(--text-primary-color);
       gap: var(--ha-space-2);
       position: fixed;
-      top: var(--header-height, 56px);
+      top: calc(var(--header-height, 56px) + var(--safe-area-inset-top, 0px));
       left: var(--ha-sidebar-width, 0px);
       right: 0;
       z-index: 5;
