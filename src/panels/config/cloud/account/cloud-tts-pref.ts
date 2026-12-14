@@ -409,7 +409,7 @@ export class CloudTTSPref extends LitElement {
 
     let url: string;
     try {
-      const result = await convertTextToSpeech(this.hass, {
+      const result = await convertTextToSpeech(this.hass.callApi, {
         platform: "cloud",
         message,
         language,
