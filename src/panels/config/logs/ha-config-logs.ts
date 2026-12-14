@@ -354,7 +354,6 @@ export class HaConfigLogs extends LitElement {
                 core && !this._detail
                   ? html`
                       <system-log-card
-                        .hass=${this.hass}
                         .header=${
                           this._logProviders.find(
                             (p) => p.key === this._selectedLogProvider
