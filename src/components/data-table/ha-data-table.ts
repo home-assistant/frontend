@@ -208,6 +208,13 @@ const SORT_ARROW_ROOM = 24;
 // sight
 const SCROLL_BUTTON_STEP = 0.85;
 
+// The selection checkbox's key among the pinned columns, as it isn't a column
+const CHECKBOX_PIN_KEY = "__checkbox";
+
+// Pinned columns scroll with the rest when they'd leave less than this for
+// the columns beside them, so both scroll buttons and a column still fit
+const PIN_SCROLL_ROOM = 96;
+
 // Columns whose width comes from their type
 const FIXED_WIDTH_TYPES: DataTableColumnData["type"][] = [
   "icon",
@@ -311,7 +318,8 @@ export class HaDataTable extends LitElement {
    * When the columns are wider than the table, its edges fade where columns
    * are out of view, and with a mouse or trackpad a scroll button over each
    * end of the heading row scrolls it, in place of the sideways scrollbar.
-   * Not in narrow mode.
+   * The columns up to the main one, and the selection checkbox, stay at the
+   * start while the rest scroll. Not in narrow mode.
    */
   @property({ type: Boolean, attribute: "scroll-edges" })
   public scrollEdges = false;
@@ -342,6 +350,12 @@ export class HaDataTable extends LitElement {
   // Where the rows last scrolled the header row to, sideways
   private _headerSyncLeft?: number;
 
+  // Whether the pinned columns stay at the start, with room left beside them
+  @state() private _pinning = false;
+
+  // How wide the pinned columns are together, while they're pinned
+  private _pinWidth = 0;
+
   // Only read when a scroll button is pressed
   @consume({ context: reducedMotionContext, subscribe: true })
   private _reducedMotion = false;
@@ -354,6 +368,9 @@ export class HaDataTable extends LitElement {
   private _headerCells!: NodeListOf<HTMLElement & { columnId?: string }>;
 
   @query(".mdc-data-table__table") private _tableElement?: HTMLElement;
+
+  @query(".mdc-data-table__header-cell--checkbox")
+  private _headerCheckboxCell?: HTMLElement;
 
   @query(".scroll-button.scroll-start")
   private _scrollStartButton?: HTMLElement;
@@ -401,6 +418,7 @@ export class HaDataTable extends LitElement {
   private _resizeObserver = new ResizeObserver(() => {
     this._scheduleStickyGroupUpdate();
     this._updateRowWidth();
+    this._measurePins();
     this._updateHandleValues();
     this._positionGuide();
   });
@@ -529,6 +547,7 @@ export class HaDataTable extends LitElement {
     }
     this._updateScrollButtons();
     this._updateRowWidth();
+    this._measurePins();
     this._positionGuide();
 
     const activeElement = deepActiveElement();
@@ -691,10 +710,11 @@ export class HaDataTable extends LitElement {
       columns: DataTableColumnContainer,
       narrow: boolean,
       widths?: DataTableColumnWidths,
-      mins?: Record<string, number>
+      mins?: Record<string, number>,
+      pinned?: string[]
     ) =>
       (row: DataTableRowData, index: number) =>
-        this._renderRow(columns, narrow, widths, mins, row, index)
+        this._renderRow(columns, narrow, widths, mins, pinned, row, index)
   );
 
   // The widths in effect: those set, and the one being dragged
@@ -712,6 +732,57 @@ export class HaDataTable extends LitElement {
 
   private get _scrollEdges() {
     return this.scrollEdges && !this.narrow;
+  }
+
+  /**
+   * With scroll edges, the keys of the columns that stay at the start: the
+   * selection checkbox, then each shown column up to and including the main
+   * one. None when the main column isn't shown. The order and hidden columns
+   * are only here so the result changes with them.
+   */
+  private _pinnedKeys = memoizeOne(
+    (
+      _columnOrder: string[] | undefined,
+      _hiddenColumns: string[] | undefined,
+      columns: DataTableColumnContainer,
+      selectable: boolean,
+      enabled: boolean
+    ): string[] => {
+      if (!enabled) {
+        return [];
+      }
+      const keys = selectable ? [CHECKBOX_PIN_KEY] : [];
+      for (const [key, column] of Object.entries(columns)) {
+        if (!this._isColumnVisible(key, column)) {
+          continue;
+        }
+        keys.push(key);
+        if (column.main) {
+          return keys;
+        }
+      }
+      return [];
+    }
+  );
+
+  private _getPinnedKeys() {
+    return this._pinnedKeys(
+      this.columnOrder,
+      this.hiddenColumns,
+      this._sortedColumns(this.columns, this.columnOrder),
+      this.selectable,
+      this._scrollEdges
+    );
+  }
+
+  private _pinClasses(key: string, pinned?: string[]) {
+    return { pinned: Boolean(pinned?.includes(key)) };
+  }
+
+  // Where a pinned cell stays, as measured by _measurePins
+  private _pinStyle(key: string, pinned?: string[]) {
+    const index = pinned ? pinned.indexOf(key) : -1;
+    return index === -1 ? {} : { "--_pin-offset": `var(--_pin-${index}, 0px)` };
   }
 
   private _sortedColumns = memoizeOne(
@@ -753,8 +824,15 @@ export class HaDataTable extends LitElement {
       ? this._effectiveWidths(this.columnWidths, this._liveWidth)
       : undefined;
     const mins = this._resizable ? this._headingMins : undefined;
+    const pinned = this._getPinnedKeys();
 
-    const renderRow = this._memRenderRow(columns, this.narrow, widths, mins);
+    const renderRow = this._memRenderRow(
+      columns,
+      this.narrow,
+      widths,
+      mins,
+      pinned
+    );
 
     const filteredDataLength = this._filteredData?.length || 0;
 
@@ -812,6 +890,7 @@ export class HaDataTable extends LitElement {
             "flexible-row-height": this.flexibleRowHeight && !this.autoHeight,
             resizing: Boolean(this._dragStart),
             "scroll-edges": this._scrollEdges,
+            pinning: this._scrollEdges && this._pinning,
             "scroll-fade-start": this._scrollEdges && this._scrollFade.start,
             "scroll-fade-end": this._scrollEdges && this._scrollFade.end,
           })}"
@@ -839,7 +918,12 @@ export class HaDataTable extends LitElement {
                 this.selectable
                   ? html`
                       <div
-                        class="mdc-data-table__header-cell mdc-data-table__header-cell--checkbox"
+                        class="mdc-data-table__header-cell mdc-data-table__header-cell--checkbox ${classMap(
+                          this._pinClasses(CHECKBOX_PIN_KEY, pinned)
+                        )}"
+                        style=${styleMap(
+                          this._pinStyle(CHECKBOX_PIN_KEY, pinned)
+                        )}
                         role="columnheader"
                       >
                         <ha-checkbox
@@ -884,6 +968,7 @@ export class HaDataTable extends LitElement {
                   "mdc-data-table__header-cell--overflow":
                     column.type === "overflow",
                   "mdc-data-table__header-cell--resizable": resizable,
+                  ...this._pinClasses(key, pinned),
                   sortable: Boolean(column.sortable),
                   "not-sorted": Boolean(column.sortable && !sorted),
                 };
@@ -892,7 +977,7 @@ export class HaDataTable extends LitElement {
                     aria-label=${ifDefined(column.label)}
                     class="mdc-data-table__header-cell ${classMap(classes)}"
                     style=${styleMap(
-                      this._cellStyles(column, key, widths, mins)
+                      this._cellStyles(column, key, widths, mins, pinned)
                     )}
                     role="columnheader"
                     aria-sort=${ifDefined(
@@ -1269,6 +1354,7 @@ export class HaDataTable extends LitElement {
     narrow: boolean,
     widths: DataTableColumnWidths | undefined,
     mins: Record<string, number> | undefined,
+    pinned: string[] | undefined,
     row: DataTableRowData,
     index: number
   ) => {
@@ -1320,7 +1406,10 @@ export class HaDataTable extends LitElement {
           this.selectable
             ? html`
                 <div
-                  class="mdc-data-table__cell mdc-data-table__cell--checkbox"
+                  class="mdc-data-table__cell mdc-data-table__cell--checkbox ${classMap(
+                    this._pinClasses(CHECKBOX_PIN_KEY, pinned)
+                  )}"
+                  style=${styleMap(this._pinStyle(CHECKBOX_PIN_KEY, pinned))}
                   role="cell"
                 >
                   <ha-checkbox
@@ -1348,8 +1437,13 @@ export class HaDataTable extends LitElement {
               @mouseover=${this._setTitle}
               @focus=${this._setTitle}
               role=${column.main ? "rowheader" : "cell"}
-              class="mdc-data-table__cell ${classMap(this._cellClasses(column))}"
-              style=${styleMap(this._cellStyles(column, key, widths, mins))}
+              class="mdc-data-table__cell ${classMap({
+                ...this._cellClasses(column),
+                ...this._pinClasses(key, pinned),
+              })}"
+              style=${styleMap(
+                this._cellStyles(column, key, widths, mins, pinned)
+              )}
             >
               ${
                 column.template
@@ -1464,19 +1558,22 @@ export class HaDataTable extends LitElement {
     column: DataTableColumnData,
     key: string,
     widths?: DataTableColumnWidths,
-    mins?: Record<string, number>
+    mins?: Record<string, number>,
+    pinned?: string[]
   ) => {
     const resizable = widths !== undefined && this._isColumnResizable(column);
     const least = resizable ? mins?.[key] : undefined;
     const set = resizable ? widths[key] : undefined;
+    const pin = this._pinStyle(key, pinned);
 
     // A width someone set is the column's only width, never under its heading
     if (set !== undefined) {
       const width = `${Math.max(set, least ?? 0)}px`;
-      return { minWidth: width, maxWidth: width, flex: `0 0 ${width}` };
+      return { minWidth: width, maxWidth: width, flex: `0 0 ${width}`, ...pin };
     }
 
     return {
+      ...pin,
       minWidth:
         least === undefined
           ? column.minWidth
@@ -2027,8 +2124,37 @@ export class HaDataTable extends LitElement {
     }
   }
 
-  // Scrolls the rows, and the heading row with them, by most of a view,
-  // smoothly unless motion is reduced
+  /**
+   * Measures where each pinned column sits from the inline start, written as
+   * custom properties, so the rows don't render again for it. Pinning stops
+   * while it would leave too little room to scroll the rest.
+   */
+  private _measurePins() {
+    const pinned = this._getPinnedKeys();
+    let start = 0;
+    pinned.forEach((key, index) => {
+      const cell =
+        key === CHECKBOX_PIN_KEY
+          ? this._headerCheckboxCell
+          : this._headerCell(key);
+      this.style.setProperty(`--_pin-${index}`, `${start}px`);
+      start += cell?.getBoundingClientRect().width ?? 0;
+    });
+    const view = (this._scroller ?? this._headerRow)?.clientWidth ?? 0;
+    const pinning = pinned.length > 0 && view - start >= PIN_SCROLL_ROOM;
+    this._pinWidth = pinning ? start : 0;
+    if (pinning) {
+      this.style.setProperty("--_pin-width", `${start}px`);
+    } else {
+      this.style.removeProperty("--_pin-width");
+    }
+    if (pinning !== this._pinning) {
+      this._pinning = pinning;
+    }
+  }
+
+  // Scrolls the rows, and the heading row with them, by most of the view the
+  // pinned columns leave, smoothly unless motion is reduced
   private _scrollByView(toward: "start" | "end") {
     const scroller = this._scroller;
     if (!scroller) {
@@ -2036,7 +2162,7 @@ export class HaDataTable extends LitElement {
     }
     const sign = (toward === "end" ? 1 : -1) * (this._rtl ? -1 : 1);
     scroller.scrollBy({
-      left: sign * scroller.clientWidth * SCROLL_BUTTON_STEP,
+      left: sign * (scroller.clientWidth - this._pinWidth) * SCROLL_BUTTON_STEP,
       behavior: this._reducedMotion ? "auto" : "smooth",
     });
   }
@@ -2522,7 +2648,9 @@ export class HaDataTable extends LitElement {
         }
 
         .mdc-data-table__row--selected {
-          background-color: rgba(var(--rgb-primary-color), 0.04);
+          /* Pinned cells, which hide the row behind them, draw it too */
+          --_row-tint: rgba(var(--rgb-primary-color), 0.04);
+          background-color: var(--_row-tint);
         }
 
         /* The same outline as the automation editor's row in its sidebar */
@@ -2575,7 +2703,8 @@ export class HaDataTable extends LitElement {
         .mdc-data-table__row.clickable:not(
             .mdc-data-table__row--selected
           ):hover {
-          background-color: rgba(var(--rgb-primary-text-color), 0.04);
+          --_row-tint: rgba(var(--rgb-primary-text-color), 0.04);
+          background-color: var(--_row-tint);
         }
 
         .mdc-data-table__header-cell {
@@ -3196,14 +3325,16 @@ export class HaDataTable extends LitElement {
         }
 
         /* With scroll-edges, the fades from scrollFadeStyles, plus a solid
-           strip that keeps the rows' scrollbar whole, below the heading row */
+           strip that keeps the rows' scrollbar whole, below the heading row.
+           The start fade begins after the pinned columns */
         .mdc-data-table__table.scroll-fade-start,
         .mdc-data-table__table.scroll-fade-end {
           mask-image:
             linear-gradient(
               var(--scroll-fade-direction),
-              transparent 0%,
-              black var(--scroll-fade-start),
+              black var(--_pin-width, 0px),
+              transparent var(--_pin-width, 0px),
+              black calc(var(--_pin-width, 0px) + var(--scroll-fade-start)),
               black calc(100% - var(--scroll-fade-end)),
               transparent 100%
             ),
@@ -3225,6 +3356,77 @@ export class HaDataTable extends LitElement {
 
         .mdc-data-table__table.scroll-fade-end {
           --scroll-fade-end: var(--ha-space-8);
+        }
+
+        /* The columns up to the main one stay at the start as the rest
+           scroll past under them */
+        .pinning .pinned {
+          position: sticky;
+          left: var(--_pin-offset);
+          inset-inline-start: var(--_pin-offset);
+          inset-inline-end: auto;
+          z-index: 3;
+        }
+
+        /* Behind them, the whole height of each row, so taller cells passing
+           under stay hidden, with the row's tint. Taking no room of its own */
+        .pinning .mdc-data-table__header-row::before,
+        .pinning
+          lit-virtualizer
+          .mdc-data-table__row:not(.group-header-row):not(.empty-row)::before {
+          content: "";
+          position: sticky;
+          left: 0;
+          inset-inline-start: 0;
+          inset-inline-end: auto;
+          z-index: 2;
+          flex: 0 0 var(--_pin-width);
+          align-self: stretch;
+          margin-right: calc(-1 * var(--_pin-width));
+          margin-inline-end: calc(-1 * var(--_pin-width));
+          margin-inline-start: 0;
+          box-sizing: border-box;
+          pointer-events: none;
+          background:
+            linear-gradient(
+              var(--_row-tint, transparent),
+              var(--_row-tint, transparent)
+            ),
+            var(--ha-data-table-background, var(--data-table-background-color));
+        }
+
+        /* A line at their end while columns are scrolled under them */
+        .pinning.scroll-fade-start .mdc-data-table__header-row::before,
+        .pinning.scroll-fade-start
+          lit-virtualizer
+          .mdc-data-table__row:not(.group-header-row):not(.empty-row)::before {
+          border-right: 1px solid var(--divider-color);
+          border-inline-end: 1px solid var(--divider-color);
+          border-inline-start: none;
+        }
+
+        /* Clear of the active row's outline, which it would otherwise cover */
+        .pinning lit-virtualizer .mdc-data-table__row--active::before {
+          left: 2px;
+          inset-inline-start: 2px;
+          flex-basis: calc(var(--_pin-width) - 2px);
+          margin-block: 2px;
+          margin-inline-start: 2px;
+        }
+
+        /* The sticky group header and the resize guide stay over them */
+        .pinning .sticky-group-header {
+          z-index: 4;
+        }
+
+        .pinning .resize-guide {
+          z-index: 5;
+        }
+
+        /* Keep what the keyboard focuses clear of the pinned columns */
+        .pinning .scroller,
+        .pinning .mdc-data-table__header-row {
+          scroll-padding-inline-start: var(--_pin-width, 0px);
         }
 
         /* With scroll-edges, a button over each end of the header row
@@ -3272,9 +3474,10 @@ export class HaDataTable extends LitElement {
           opacity: 1;
         }
 
+        /* After the pinned columns, where the scrolled ones start */
         .scroll-start {
-          left: var(--ha-space-1);
-          inset-inline-start: var(--ha-space-1);
+          left: calc(var(--_pin-width, 0px) + var(--ha-space-1));
+          inset-inline-start: calc(var(--_pin-width, 0px) + var(--ha-space-1));
           inset-inline-end: initial;
         }
 
