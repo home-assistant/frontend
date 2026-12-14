@@ -226,16 +226,39 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
       this._savedDevices = undefined;
     }
     if (changedProps.has("itemId")) {
-      this._bridgeId = extractSearchParam("bridge");
-      this._pending = undefined;
-      this._saved = undefined;
-      this._pendingDevices = undefined;
-      this._savedDevices = undefined;
-      this._adding = undefined;
-      this._whereDraft = undefined;
-      this._initDirtyTracking({ type: "deep" }, {});
-      this._fetch();
+      this._showSection();
     }
+  }
+
+  public connectedCallback() {
+    super.connectedCallback();
+    window.addEventListener("location-changed", this._locationChanged);
+    window.addEventListener("popstate", this._locationChanged);
+  }
+
+  public disconnectedCallback() {
+    super.disconnectedCallback();
+    window.removeEventListener("location-changed", this._locationChanged);
+    window.removeEventListener("popstate", this._locationChanged);
+  }
+
+  // The router keeps this page when only the query changes
+  private _locationChanged = () => {
+    if (this.itemId && extractSearchParam("bridge") !== this._bridgeId) {
+      this._showSection();
+    }
+  };
+
+  private _showSection() {
+    this._bridgeId = extractSearchParam("bridge");
+    this._pending = undefined;
+    this._saved = undefined;
+    this._pendingDevices = undefined;
+    this._savedDevices = undefined;
+    this._adding = undefined;
+    this._whereDraft = undefined;
+    this._initDirtyTracking({ type: "deep" }, {});
+    this._fetch();
   }
 
   private async _fetch() {

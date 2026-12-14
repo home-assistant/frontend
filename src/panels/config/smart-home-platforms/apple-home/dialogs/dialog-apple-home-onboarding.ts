@@ -319,6 +319,10 @@ class DialogAppleHomeOnboarding extends DialogMixin<AppleHomeOnboardingDialogPar
       this._step = { step: "choose" };
       return;
     }
+    // Closed meanwhile: the bridge stays, and its code is on the Apple Home page
+    if (this._gone || !this.isConnected) {
+      return;
+    }
     const overview = await this._subscribe();
     this._bridgeId = overview.bridges[0]?.entry_id;
     if (this._share === "recommended") {

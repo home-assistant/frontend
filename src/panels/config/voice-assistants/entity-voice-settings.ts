@@ -151,7 +151,15 @@ export class EntityVoiceSettings extends SubscribeMixin(LitElement) {
     const entityId = this.entityId;
     this._homekit = undefined;
     this._homekitError = undefined;
-    const entities = await fetchHomeKitEntities(this.hass, [entityId]);
+    let entities: Record<string, HomeKitEntityInfo>;
+    try {
+      entities = await fetchHomeKitEntities(this.hass, [entityId]);
+    } catch (err: any) {
+      if (this.entityId === entityId) {
+        this._homekitError = appleHomeErrorMessage(this.hass.localize, err);
+      }
+      return;
+    }
     // The dialog may show another entity by now
     if (this.entityId === entityId) {
       this._homekit = entities[entityId] ?? null;
@@ -440,7 +448,9 @@ export class EntityVoiceSettings extends SubscribeMixin(LitElement) {
 
   private _renderAppleHome() {
     if (this._homekit === undefined) {
-      return nothing;
+      return this._homekitError
+        ? html`<ha-alert alert-type="error">${this._homekitError}</ha-alert>`
+        : nothing;
     }
     const info = this._homekit;
     const shared = info !== null;

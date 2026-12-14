@@ -47,8 +47,28 @@ class HaAppleHomeEntityOptions extends PreventUnsavedMixin(
 
   @state() private _error?: string;
 
+  @state() private _videoStream = false;
+
   @query("ha-apple-home-option-rows[form]")
   private _form?: HaAppleHomeOptionRows;
+
+  public connectedCallback() {
+    super.connectedCallback();
+    this._locationChanged();
+    window.addEventListener("location-changed", this._locationChanged);
+    window.addEventListener("popstate", this._locationChanged);
+  }
+
+  public disconnectedCallback() {
+    super.disconnectedCallback();
+    window.removeEventListener("location-changed", this._locationChanged);
+    window.removeEventListener("popstate", this._locationChanged);
+  }
+
+  // The router keeps this page when only the query changes
+  private _locationChanged = () => {
+    this._videoStream = extractSearchParam("group") === "video_stream";
+  };
 
   protected willUpdate(changedProps: PropertyValues<this>) {
     super.willUpdate(changedProps);
@@ -83,7 +103,7 @@ class HaAppleHomeEntityOptions extends PreventUnsavedMixin(
   protected render() {
     const localize = this.hass.localize;
     const name = entityName(this.hass, this.itemId);
-    const videoStream = extractSearchParam("group") === "video_stream";
+    const videoStream = this._videoStream;
     return html`
       <hass-subpage
         .hass=${this.hass}

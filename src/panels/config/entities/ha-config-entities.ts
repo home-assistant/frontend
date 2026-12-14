@@ -1220,6 +1220,13 @@ export class HaConfigEntities extends LitElement {
           .assistants=${this._filterAssistants(
             isComponentLoaded(this.hass.config, "homekit")
           )}
+          .label=${
+            isComponentLoaded(this.hass.config, "homekit")
+              ? this.hass.localize(
+                  "ui.panel.config.entities.picker.headers.shared_with"
+                )
+              : undefined
+          }
           @data-table-filter-changed=${this._filterChanged}
           slot="filter-pane"
           .expanded=${this._expandedFilter === "ha-filter-voice-assistants"}
