@@ -32,10 +32,7 @@ class SupervisorErrorScreen extends LitElement {
 
   protected render(): TemplateResult {
     return html`
-      <hass-subpage
-        .hass=${this.hass}
-        .header=${this.hass.localize("ui.errors.supervisor.title")}
-      >
+      <hass-subpage .header=${this.hass.localize("ui.errors.supervisor.title")}>
         <ha-card header="Troubleshooting">
           <div class="card-content">
             <ol>

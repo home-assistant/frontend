@@ -438,7 +438,6 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config/integrations/dashboard"
       >

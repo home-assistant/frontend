@@ -63,7 +63,6 @@ export class CloudAccount extends SubscribeMixin(LitElement) {
   protected render() {
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config"
         header="Home Assistant Link"

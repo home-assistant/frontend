@@ -107,7 +107,6 @@ class ZHADevicePage extends LitElement {
     if (this._loading || (!this._device && !this._error)) {
       return html`
         <hass-subpage
-          .hass=${this.hass}
           .narrow=${this._narrow}
           .header=${header}
           .backPath=${this._backPath}

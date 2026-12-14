@@ -909,7 +909,6 @@ export class HaConfigDevicePage extends LitElement {
           : [[infoColumn, entitiesColumn, relatedCard, logbookColumn]];
 
     return html`<hass-subpage
-      .hass=${this.hass}
       .narrow=${this.narrow}
       back-path="/config/devices/dashboard"
       .header=${deviceName}

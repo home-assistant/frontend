@@ -170,7 +170,6 @@ export class HaScriptEditor extends SubscribeMixin(
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .route=${this.route}
         .backCallback=${this.backTapped}

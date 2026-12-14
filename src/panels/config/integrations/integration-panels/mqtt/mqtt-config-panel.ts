@@ -127,7 +127,6 @@ export class MQTTConfigPanel extends LitElement {
     return html`
       <hass-subpage
         .narrow=${this.narrow}
-        .hass=${this.hass}
         header="MQTT"
         back-path="/config/integrations/integration/mqtt"
         has-fab
@@ -148,7 +147,6 @@ export class MQTTConfigPanel extends LitElement {
     return html`
       <hass-subpage
         .narrow=${this.narrow}
-        .hass=${this.hass}
         header="MQTT"
         back-path="/config/integrations/integration/mqtt"
       >

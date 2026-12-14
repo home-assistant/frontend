@@ -45,7 +45,6 @@ class HaPanelIframe extends LitElement {
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .header=${this.panel.title}
         main-page

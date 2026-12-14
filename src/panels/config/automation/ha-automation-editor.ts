@@ -246,7 +246,6 @@ export class HaAutomationEditor extends AutomationScriptEditorMixin<AutomationCo
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .route=${this.route}
         .backCallback=${this.backTapped}

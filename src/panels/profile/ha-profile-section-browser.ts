@@ -25,7 +25,6 @@ class HaProfileSectionBrowser extends LitElement {
   protected render(): TemplateResult {
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/profile"
         .header=${this.hass.localize(

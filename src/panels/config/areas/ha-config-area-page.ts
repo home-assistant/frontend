@@ -711,7 +711,6 @@ class HaConfigAreaPage extends LitElement {
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config/areas/dashboard"
         .header=${html`${

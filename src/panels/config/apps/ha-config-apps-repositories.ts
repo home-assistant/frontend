@@ -173,7 +173,6 @@ export class HaConfigAppsRepositories extends LitElement {
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .route=${this.route}
         back-path="/config/apps/available"

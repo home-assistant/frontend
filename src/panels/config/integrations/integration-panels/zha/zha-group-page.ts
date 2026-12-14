@@ -78,7 +78,6 @@ export class ZHAGroupPage extends LitElement {
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .header=${this.group.name}
         back-path="/config/zha/groups"
