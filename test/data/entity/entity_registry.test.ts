@@ -1,27 +1,16 @@
-import type { Connection } from "home-assistant-js-websocket";
 import { describe, expect, it, vi } from "vitest";
-import type { ExtEntityRegistryEntry } from "../../../src/data/entity/entity_registry";
 import { subscribeEntityRegistryEntries } from "../../../src/data/entity/entity_registry";
+import { entry, fakeEntriesConnection } from "./registry_entries_connection";
 
 // Core sends all the requested entries first, then only the ones that
 // change. Cards need the whole set each time, as a new object so Lit sees it.
 describe("subscribeEntityRegistryEntries", () => {
-  const entry = (entityId: string, name: string) =>
-    ({ entity_id: entityId, name }) as ExtEntityRegistryEntry;
-
   it("merges each event into the entries it already has", async () => {
-    let send!: (event: Record<string, ExtEntityRegistryEntry | null>) => void;
-    const unsub = vi.fn();
-    const subscribeMessage = vi.fn(
-      async (callback: typeof send, _msg: unknown) => {
-        send = callback;
-        return unsub;
-      }
-    );
+    const { conn, subscribeMessage, send } = fakeEntriesConnection();
     const onChange = vi.fn();
 
     await subscribeEntityRegistryEntries(
-      { subscribeMessage } as unknown as Connection,
+      conn,
       { entityIds: ["light.kitchen", "light.hall"] },
       onChange
     );
@@ -55,16 +44,54 @@ describe("subscribeEntityRegistryEntries", () => {
     expect(first).not.toBe(second);
   });
 
-  // A Core without the command answers with an error. Cards must not wait for
-  // an entry that will never come, like the calendar card's spinner.
-  it("reads the entities as having no entries when Core rejects it", async () => {
-    const subscribeMessage = vi.fn(async () => {
-      throw { code: "unknown_command" };
-    });
+  // After a reconnect Core sends the current entries again, but it does not say
+  // which ones were removed while the connection was down.
+  it("forgets the entries when the connection comes back", async () => {
+    const {
+      conn,
+      unsubscribe,
+      addEventListener,
+      removeEventListener,
+      send,
+      fireReady,
+    } = fakeEntriesConnection();
     const onChange = vi.fn();
 
     const unsub = await subscribeEntityRegistryEntries(
-      { subscribeMessage } as unknown as Connection,
+      conn,
+      { domains: ["person"] },
+      onChange
+    );
+    send({
+      "person.ann": entry("person.ann"),
+      "person.bob": entry("person.bob"),
+    });
+    fireReady();
+    // Nothing is reported until the entries of the new subscription arrive
+    expect(onChange).toHaveBeenCalledTimes(1);
+    send({ "person.ann": entry("person.ann") });
+
+    expect(onChange).toHaveBeenLastCalledWith({
+      "person.ann": entry("person.ann"),
+    });
+
+    unsub();
+    expect(unsubscribe).toHaveBeenCalledOnce();
+    expect(removeEventListener).toHaveBeenCalledExactlyOnceWith(
+      "ready",
+      addEventListener.mock.calls[0][1]
+    );
+  });
+
+  // A Core without the command answers with an error. Cards must not wait for
+  // an entry that will never come, like the calendar card's spinner.
+  it("reads the entities as having no entries when Core rejects it", async () => {
+    const { conn, addEventListener, removeEventListener } =
+      fakeEntriesConnection({ code: "unknown_command" });
+    const onChange = vi.fn();
+
+    const unsub = await subscribeEntityRegistryEntries(
+      conn,
       { entityIds: ["light.kitchen", "light.hall"] },
       onChange
     );
@@ -73,6 +100,10 @@ describe("subscribeEntityRegistryEntries", () => {
       "light.kitchen": null,
       "light.hall": null,
     });
+    expect(removeEventListener).toHaveBeenCalledExactlyOnceWith(
+      "ready",
+      addEventListener.mock.calls[0][1]
+    );
     expect(() => unsub()).not.toThrow();
   });
 });

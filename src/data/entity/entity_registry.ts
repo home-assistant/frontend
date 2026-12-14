@@ -352,28 +352,43 @@ export const subscribeEntityRegistryEntries = (
   target: { entityIds: string[] } | { domains: string[] },
   onChange: (entries: Record<string, ExtEntityRegistryEntry | null>) => void
 ): Promise<UnsubscribeFunc> => {
+  // The request, and what to report when Core rejects it
+  const [request, noEntries] =
+    "entityIds" in target
+      ? [
+          { entity_ids: target.entityIds },
+          Object.fromEntries(target.entityIds.map((id) => [id, null])),
+        ]
+      : [{ domains: target.domains }, {}];
   let entries: Record<string, ExtEntityRegistryEntry | null> = {};
+  // After a reconnect Core sends the current entries again, but not which ones
+  // were removed meanwhile, so the ones known until then are dropped
+  const forgetEntries = () => {
+    entries = {};
+  };
+  conn.addEventListener("ready", forgetEntries);
+  const stopListening = () => conn.removeEventListener("ready", forgetEntries);
   return conn
     .subscribeMessage<Record<string, ExtEntityRegistryEntry | null>>(
       (changes) => {
         entries = { ...entries, ...changes };
         onChange(entries);
       },
-      {
-        type: "config/entity_registry/subscribe_entries",
-        ...("entityIds" in target ? { entity_ids: target.entityIds } : target),
-      }
+      { type: "config/entity_registry/subscribe_entries", ...request }
     )
-    .catch(() => {
-      // Core answered with an error, such as a Core without the command: there
-      // are no entries, so nothing waits for them.
-      onChange(
-        "entityIds" in target
-          ? Object.fromEntries(target.entityIds.map((id) => [id, null]))
-          : {}
-      );
-      return () => undefined;
-    });
+    .then(
+      (unsub) => () => {
+        stopListening();
+        unsub();
+      },
+      () => {
+        // Core answered with an error, such as a Core without the command: there
+        // are no entries, so nothing waits for them.
+        stopListening();
+        onChange(noEntries);
+        return () => undefined;
+      }
+    );
 };
 
 // Map colors come from the entries of these domains, disabled ones included
