@@ -59,15 +59,15 @@ class DialogAreasAdd extends DialogMixin<AreasAddDialogParams>(LitElement) {
     `;
   }
 
-  private _createFloor() {
+  private async _createFloor() {
     const { createFloor } = this.params!;
-    this.closeDialog();
+    await this.closeDialog();
     createFloor();
   }
 
-  private _createArea() {
+  private async _createArea() {
     const { createArea } = this.params!;
-    this.closeDialog();
+    await this.closeDialog();
     createArea();
   }
 }
