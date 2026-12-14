@@ -307,8 +307,11 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
     return (
       (DOMAINS_WITH_MORE_INFO.includes(domain) ||
         computeShowUnavailableInfo(this.hass.states[this._entityId!])) &&
-      (computeShowHistoryComponent(this.hass, this._entityId!) ||
-        computeShowLogBookComponent(this.hass, this._entityId!))
+      (computeShowHistoryComponent(this.hass.config, this._entityId!) ||
+        computeShowLogBookComponent(
+          this.hass.config,
+          this.hass.states[this._entityId!]
+        ))
     );
   }
 
@@ -1075,14 +1078,12 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
                             : this._currView === "history"
                               ? html`
                                   <ha-more-info-history-and-logbook
-                                    .hass=${this.hass}
                                     .entityId=${this._entityId}
                                   ></ha-more-info-history-and-logbook>
                                 `
                               : this._currView === "related"
                                 ? html`
                                     <ha-more-info-related
-                                      .hass=${this.hass}
                                       .entry=${this._entry}
                                       .params=${{ entityId }}
                                     ></ha-more-info-related>
