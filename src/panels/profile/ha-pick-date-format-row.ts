@@ -129,7 +129,7 @@ class DateFormatRow extends LitElement {
     this._customFormat = undefined;
     fireEvent(this, "hass-date-format-select", {
       date_format: ev.detail.value,
-      // A new custom format starts as ISO 8601
+      // A new custom format starts as YYYY-MM-DD
       date_format_custom:
         ev.detail.value === DateFormat.custom
           ? (this._i18n.locale.date_format_custom ?? DEFAULT_CUSTOM_DATE_FORMAT)
