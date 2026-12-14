@@ -283,13 +283,16 @@ class HaConfigInfo extends LitElement {
       this._loadSupervisorInfo();
     }
 
-    const unsubSystemHealth = subscribeSystemHealthInfo(this.hass, (info) => {
-      if (info?.homeassistant) {
-        this._installationMethod = info.homeassistant.info.installation_type;
-        unsubSystemHealth.then((unsub) => unsub());
-        panelIsReady(this);
+    const unsubSystemHealth = subscribeSystemHealthInfo(
+      this.hass.connection,
+      (info) => {
+        if (info?.homeassistant) {
+          this._installationMethod = info.homeassistant.info.installation_type;
+          unsubSystemHealth.then((unsub) => unsub());
+          panelIsReady(this);
+        }
       }
-    });
+    );
   }
 
   private async _loadSupervisorInfo(): Promise<void> {
