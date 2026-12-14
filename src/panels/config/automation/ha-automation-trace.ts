@@ -324,7 +324,7 @@ export class HaAutomationTrace extends LitElement {
                   ? html`<div class="container">
                       <ha-alert alert-type="warning">
                         ${this._i18n.localize(
-                          "ui.panel.config.automation.trace.trace_not_found"
+                          "ui.panel.config.automation.trace.trace_no_longer_available"
                         )}
                         <ha-button
                           slot="action"
@@ -332,7 +332,7 @@ export class HaAutomationTrace extends LitElement {
                           @click=${this._refreshAfterMissingTrace}
                         >
                           ${this._i18n.localize(
-                            "ui.panel.config.automation.trace.refresh_traces"
+                            "ui.panel.config.automation.trace.refresh"
                           )}
                         </ha-button>
                       </ha-alert>
