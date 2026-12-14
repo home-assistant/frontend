@@ -279,6 +279,67 @@ describe("action-handler touch movement", () => {
   });
 });
 
+describe("action-handler touch focus", () => {
+  let el: HTMLElement;
+  let previous: HTMLElement;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    previous = document.createElement("button");
+    el = document.createElement("div");
+    el.tabIndex = 0;
+    document.body.append(previous, el);
+    previous.focus();
+  });
+
+  afterEach(() => {
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
+    previous.remove();
+    el.remove();
+  });
+
+  it("drops the focus of an earlier tap before the action fires", () => {
+    let focusedOnAction: Element | null = null;
+    el.addEventListener("action", () => {
+      focusedOnAction = document.activeElement;
+    });
+    actionHandlerBind(el);
+    el.dispatchEvent(touch("touchstart"));
+    el.dispatchEvent(touch("touchend"));
+    expect(focusedOnAction).toBe(document.body);
+  });
+
+  it("drops a focus inside a shadow root", () => {
+    // Like the input of a tapped ha-switch.
+    const host = document.createElement("div");
+    const inner = document.createElement("button");
+    host.attachShadow({ mode: "open" }).appendChild(inner);
+    document.body.appendChild(host);
+    inner.focus();
+    actionHandlerBind(el);
+    el.dispatchEvent(touch("touchstart"));
+    el.dispatchEvent(touch("touchend"));
+    expect(host.shadowRoot!.activeElement).toBeNull();
+    host.remove();
+  });
+
+  it("keeps the focus when the touch turns into a scroll", () => {
+    actionHandlerBind(el);
+    el.dispatchEvent(touch("touchstart", { x: 10, y: 10 }));
+    el.dispatchEvent(touch("touchmove", { x: 10, y: 40 }));
+    el.dispatchEvent(touch("touchend", { x: 10, y: 40 }));
+    expect(document.activeElement).toBe(previous);
+  });
+
+  it("leaves the focus of a mouse click to the browser", () => {
+    actionHandlerBind(el);
+    el.dispatchEvent(mouse("mousedown"));
+    el.dispatchEvent(mouse("click"));
+    expect(document.activeElement).toBe(previous);
+  });
+});
+
 describe("action-handler keyboard-only bindings", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => {

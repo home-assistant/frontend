@@ -223,20 +223,6 @@ describe("dialog manager focus restore", () => {
     ).rejects.toThrow("Failed to load");
     await nextRender();
     expect(deepActiveElement()).toBe(opener);
-
-    // The page may have scrolled away from the opener, like a toggle tapped
-    // before scrolling down, so returning the focus must not scroll to it
-    const focus = vi.spyOn(opener, "focus");
-    const scrolled = await show<TestNextDialog>(
-      element,
-      "test-manager-next-dialog"
-    );
-    focusInside(scrolled);
-    scrolled.close();
-    await nextRender();
-    expect(deepActiveElement()).toBe(opener);
-    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
-    focus.mockRestore();
   });
 });
 

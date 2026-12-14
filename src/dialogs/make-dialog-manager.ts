@@ -542,11 +542,10 @@ const _restoreFocus = async (
     focusedElement.blur();
   }
 
-  // Try all targets in order and stop when one works. Don't scroll to them,
-  // the page may have scrolled away since the dialog opened.
+  // Try all targets in order and stop when one works
   for (const focusTarget of targets) {
     if (focusTarget instanceof HTMLElement) {
-      focusTarget.focus({ preventScroll: true });
+      focusTarget.focus();
       focusedElement = deepActiveElement();
       if (focusedElement && focusedElement !== document.body) {
         return;
