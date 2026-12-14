@@ -728,7 +728,7 @@ export class HaConfigEntryRow extends LitElement {
     if (newName === null) {
       return;
     }
-    await updateConfigEntry(this.hass, this.data.entry.entry_id, {
+    await updateConfigEntry(this.hass.callWS, this.data.entry.entry_id, {
       title: newName,
     });
   };
