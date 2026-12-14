@@ -9,6 +9,7 @@ import { transform } from "../../../common/decorators/transform";
 import { applyThemesOnElement } from "../../../common/dom/apply_themes_on_element";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../common/translations/localize";
+import { deepEqual } from "../../../common/util/deep-equal";
 import { debounce } from "../../../common/util/debounce";
 import "../../../components/ha-card";
 import "../../../components/ha-spinner";
@@ -128,8 +129,7 @@ export class HuiCalendarCard extends LitElement implements LovelaceCard {
       return;
     }
 
-    // Reset loading state when config changes or entity registry updates
-    if (changedProps.has("_config") || changedProps.has("_entityRegistry")) {
+    if (changedProps.has("_config")) {
       this._eventsLoaded = false;
     }
 
@@ -146,7 +146,7 @@ export class HuiCalendarCard extends LitElement implements LovelaceCard {
         ]) ?? []
       );
       if (this._config?.entities) {
-        this._calendars = this._config.entities.map((entity, idx) => ({
+        const calendars = this._config.entities.map((entity, idx) => ({
           entity_id: entity,
           ...getCalendarColors(
             entityOptionsMap.get(entity)?.calendar?.color,
@@ -154,6 +154,10 @@ export class HuiCalendarCard extends LitElement implements LovelaceCard {
             computedStyles
           ),
         }));
+        if (!deepEqual(this._calendars, calendars)) {
+          this._calendars = calendars;
+          this._eventsLoaded = false;
+        }
       }
     }
   }
@@ -248,8 +252,8 @@ export class HuiCalendarCard extends LitElement implements LovelaceCard {
       return;
     }
 
-    // Resubscribe when entity registry changes (to update colors)
-    if (changedProps.has("_entityRegistry") && this._entityRegistry) {
+    // Label-only registry updates do not affect the event subscriptions.
+    if (changedProps.has("_entityRegistry") && changedProps.has("_calendars")) {
       this._events.unsubscribeAll().then(() => {
         this._subscribeCalendarEvents();
       });

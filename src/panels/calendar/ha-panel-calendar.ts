@@ -90,17 +90,10 @@ class PanelCalendar extends SubscribeMixin(LitElement) {
     return [
       subscribeEntityRegistry(this.hass.connection!, (entities) => {
         this._entityRegistry = entities;
-        // Refresh calendars when entity registry updates (includes color changes)
-        this._calendars = getCalendars(this.hass, this, this._entityRegistry);
+        this._refreshCalendars();
         if (!this._initialReady) {
           this._initialReady = true;
           panelIsReady(this);
-        }
-        // Resubscribe events if view dates are available (handles both initial load and color updates)
-        if (this._start && this._end) {
-          this._events.unsubscribeAll().then(() => {
-            this._subscribeCalendarEvents(this._selectedCalendars);
-          });
         }
       }),
     ];
@@ -305,11 +298,30 @@ class PanelCalendar extends SubscribeMixin(LitElement) {
       manifest: await fetchIntegrationManifest(this.hass, "local_calendar"),
       dialogClosedCallback: ({ flowFinished }) => {
         if (flowFinished) {
-          this._calendars = getCalendars(this.hass, this, this._entityRegistry);
+          this._refreshCalendars();
         }
       },
     });
   };
+
+  private _refreshCalendars(): void {
+    const calendars = getCalendars(this.hass, this, this._entityRegistry);
+    const calendarsChanged =
+      this._calendars.length !== calendars.length ||
+      calendars.some(({ entity_id, backgroundColor, textColor }, index) => {
+        const previous = this._calendars[index];
+        return (
+          entity_id !== previous.entity_id ||
+          backgroundColor !== previous.backgroundColor ||
+          textColor !== previous.textColor
+        );
+      });
+    this._calendars = calendars;
+    // Only subscription inputs (calendar IDs and colors) require refetching.
+    if (calendarsChanged && this._start && this._end) {
+      void this._handleRefresh();
+    }
+  }
 
   private async _handleViewChanged(
     ev: HASSDomEvent<CalendarViewChanged>

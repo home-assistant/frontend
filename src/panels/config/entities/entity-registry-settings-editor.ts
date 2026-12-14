@@ -44,6 +44,7 @@ import "../../../components/item/ha-list-item-switch";
 import type { HaListItemSwitch } from "../../../components/item/ha-list-item-switch";
 import "../../../components/item/ha-row-item";
 import "../../../components/list/ha-list-base";
+import { normalizeCalendarUntitledEventLabel } from "../../../data/calendar";
 import {
   CAMERA_ORIENTATIONS,
   CameraEntityFeature,
@@ -177,6 +178,7 @@ export interface EntitySettingsState {
   precision: number | null | undefined;
   defaultCode: string | null | undefined;
   calendarColor: string | null;
+  calendarUntitledEventLabel: string | null;
   precipitationUnit: string | null | undefined;
   pressureUnit: string | null | undefined;
   temperatureUnit: string | null | undefined;
@@ -322,6 +324,8 @@ export class EntityRegistrySettingsEditor extends LitElement {
 
   @state() private _calendarColor?: EntitySettingsState["calendarColor"];
 
+  @state() private _calendarUntitledEventLabel = "";
+
   @state() private _associatedZone?: string;
 
   @state() private _noDeviceArea?: boolean;
@@ -385,6 +389,10 @@ export class EntityRegistrySettingsEditor extends LitElement {
 
     if (domain === "calendar") {
       this._calendarColor = this.entry.options?.calendar?.color;
+      this._calendarUntitledEventLabel =
+        normalizeCalendarUntitledEventLabel(
+          this.entry.options?.calendar?.untitled_event_label
+        ) ?? "";
     }
 
     if (domain === "device_tracker") {
@@ -464,6 +472,9 @@ export class EntityRegistrySettingsEditor extends LitElement {
         precision: this._precision,
         defaultCode: this._defaultCode,
         calendarColor: this._calendarColor ?? null,
+        calendarUntitledEventLabel: normalizeCalendarUntitledEventLabel(
+          this._calendarUntitledEventLabel
+        ),
         precipitationUnit: this._precipitation_unit,
         pressureUnit: this._pressure_unit,
         temperatureUnit: this._temperature_unit,
@@ -838,6 +849,13 @@ export class EntityRegistrySettingsEditor extends LitElement {
                 .disabled=${this.disabled}
                 @value-changed=${this._calendarColorChanged}
               ></ha-color-picker>
+              <ha-input
+                .value=${this._calendarUntitledEventLabel}
+                .label=${this.hass.localize("ui.dialogs.entity_registry.editor.calendar_untitled_event_label")}
+                .hint=${this.hass.localize("ui.dialogs.entity_registry.editor.calendar_untitled_event_label_hint")}
+                .disabled=${this.disabled}
+                @input=${this._calendarUntitledEventLabelChanged}
+              ></ha-input>
             `
           : nothing
       }
@@ -1387,12 +1405,21 @@ export class EntityRegistrySettingsEditor extends LitElement {
         this._defaultCode;
     }
     if (domain === "calendar") {
-      const currentColor = this.entry.options?.calendar?.color ?? null;
-      const newColor = this._calendarColor ?? null;
-      if (currentColor !== newColor) {
+      const options = this.entry.options?.calendar;
+      const color = this._calendarColor ?? null;
+      const label = normalizeCalendarUntitledEventLabel(
+        this._calendarUntitledEventLabel
+      );
+      if (
+        (options?.color ?? null) !== color ||
+        (options?.untitled_event_label ?? null) !== label
+      ) {
         params.options_domain = domain;
-        params.options = this.entry.options?.calendar || {};
-        (params.options as CalendarEntityOptions).color = this._calendarColor;
+        params.options = {
+          ...options,
+          color,
+          untitled_event_label: label,
+        } satisfies CalendarEntityOptions;
       }
     }
     if (
@@ -1647,6 +1674,10 @@ export class EntityRegistrySettingsEditor extends LitElement {
       (ev.target as HTMLInputElement).value === ""
         ? null
         : (ev.target as HTMLInputElement).value;
+  }
+
+  private _calendarUntitledEventLabelChanged(ev: InputEvent): void {
+    this._calendarUntitledEventLabel = (ev.target as HTMLInputElement).value;
   }
 
   private _calendarColorChanged(ev: CustomEvent): void {

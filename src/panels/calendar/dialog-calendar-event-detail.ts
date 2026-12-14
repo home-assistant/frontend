@@ -24,6 +24,7 @@ import { deleteCalendarEvent } from "../../data/calendar";
 import {
   apiContext,
   configContext,
+  fullEntitiesContext,
   internationalizationContext,
 } from "../../data/context";
 import { haStyleDialog } from "../../resources/styles";
@@ -46,6 +47,10 @@ class DialogCalendarEventDetail extends LitElement {
   @state()
   @consumeEntityState({ entityIdPath: ["_calendarId"] })
   private _stateObj?: HassEntityState;
+
+  @state()
+  @consume({ context: fullEntitiesContext, subscribe: true })
+  private _entityRegistry?: ContextType<typeof fullEntitiesContext>;
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
@@ -92,7 +97,10 @@ class DialogCalendarEventDetail extends LitElement {
         .open=${this._open}
         header-title=${getCalendarEventTitle(
           this._data.summary,
-          this._i18n.localize("ui.components.calendar.event.untitled")
+          this._i18n.localize("ui.components.calendar.event.untitled"),
+          this._entityRegistry?.find(
+            (entry) => entry.entity_id === this._calendarId
+          )?.options?.calendar?.untitled_event_label
         )}
         @closed=${this._dialogClosed}
       >

@@ -18,6 +18,10 @@ export interface Calendar {
   textColor?: string;
 }
 
+export const normalizeCalendarUntitledEventLabel = (
+  label: unknown
+): string | null => (typeof label === "string" ? label.trim() || null : null);
+
 /** Object used to render a calendar event in fullcalendar. */
 export interface CalendarEvent {
   title: string;
