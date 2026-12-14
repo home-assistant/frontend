@@ -24,6 +24,21 @@ const core: Brands = {
     },
   },
   hue: { integration_type: "hub", name: "Philips Hue", config_flow: true },
+  aqara: { name: "Aqara", iot_standards: ["matter", "zigbee"] },
+  american_standard: {
+    name: "American Standard",
+    integrations: {
+      nexia: { integration_type: "hub", name: "Nexia" },
+      trane: { integration_type: "hub", name: "Trane", config_flow: true },
+    },
+  },
+  trane: {
+    name: "Trane",
+    integrations: {
+      nexia: { integration_type: "hub", name: "Nexia" },
+      trane: { integration_type: "hub", name: "Trane", config_flow: true },
+    },
+  },
 };
 
 describe("mergeCustomIntegrations", () => {
@@ -65,6 +80,41 @@ describe("mergeCustomIntegrations", () => {
     expect(findIntegration(merged, "apple")).toBe(custom.apple);
   });
 
+  it("keeps a protocol-only brand when a custom integration uses its domain", () => {
+    const custom: Brands = {
+      aqara: { integration_type: "hub", name: "Aqara", is_built_in: false },
+    };
+
+    const merged = mergeCustomIntegrations(core, custom);
+
+    expect(merged.aqara).toEqual({
+      name: "Aqara",
+      iot_standards: ["matter", "zigbee"],
+      integrations: { aqara: custom.aqara },
+    });
+    expect(findIntegration(merged, "aqara")).toBe(custom.aqara);
+  });
+
+  it("replaces an overridden integration in every brand that lists it", () => {
+    const custom: Brands = {
+      trane: {
+        integration_type: "hub",
+        name: "Custom Trane",
+        config_flow: false,
+        is_built_in: false,
+      },
+    };
+
+    const merged = mergeCustomIntegrations(core, custom);
+
+    expect((merged.american_standard as any).integrations.trane).toBe(
+      custom.trane
+    );
+    expect((merged.trane as any).integrations.trane).toBe(custom.trane);
+    expect((merged.trane as any).integrations.nexia.name).toBe("Nexia");
+    expect(findIntegration(merged, "trane")).toBe(custom.trane);
+  });
+
   it("replaces a core integration and adds new custom integrations", () => {
     const custom: Brands = {
       hue: { integration_type: "hub", name: "Custom Hue", is_built_in: false },
@@ -82,6 +132,8 @@ describe("mergeCustomIntegrations", () => {
     const before = structuredClone(core);
     mergeCustomIntegrations(core, {
       nad: { integration_type: "device", name: "NAD" },
+      trane: { integration_type: "hub", name: "Custom Trane" },
+      aqara: { integration_type: "hub", name: "Aqara" },
     });
     expect(core).toEqual(before);
   });

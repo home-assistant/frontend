@@ -55,29 +55,46 @@ export const getIntegrationDescriptions = (
 /**
  * Merge custom integrations into the core integrations and brands.
  *
- * A custom integration whose domain matches a core brand is added to that
- * brand as a member, instead of replacing the brand and hiding its other
- * integrations.
+ * A custom integration replaces the core integration with the same domain in
+ * every brand that lists it. A custom integration whose domain matches a core
+ * brand is added to that brand as a member, instead of replacing the brand and
+ * hiding its other integrations and protocol setup choices.
  */
 export const mergeCustomIntegrations = (
   core: Brands,
   custom: Brands
 ): Brands => {
   const merged: Brands = { ...core };
+  const customIntegrations = Object.entries(custom).filter(
+    (entry): entry is [string, Integration] => "integration_type" in entry[1]
+  );
+
+  for (const [brandDomain, entry] of Object.entries(merged)) {
+    if ("integration_type" in entry || !entry.integrations) {
+      continue;
+    }
+    let integrations: Integrations | undefined;
+    for (const [domain, customIntegration] of customIntegrations) {
+      if (domain in entry.integrations) {
+        integrations ??= { ...entry.integrations };
+        integrations[domain] = customIntegration;
+      }
+    }
+    if (integrations) {
+      merged[brandDomain] = { ...entry, integrations };
+    }
+  }
+
   for (const [domain, customIntegration] of Object.entries(custom)) {
-    const coreEntry = merged[domain];
+    const entry = merged[domain];
     if (
-      coreEntry &&
-      !("integration_type" in coreEntry) &&
-      coreEntry.integrations &&
+      entry &&
+      !("integration_type" in entry) &&
       "integration_type" in customIntegration
     ) {
       merged[domain] = {
-        ...coreEntry,
-        integrations: {
-          ...coreEntry.integrations,
-          [domain]: customIntegration,
-        },
+        ...entry,
+        integrations: { ...entry.integrations, [domain]: customIntegration },
       };
     } else {
       merged[domain] = customIntegration;
