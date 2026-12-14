@@ -5,6 +5,7 @@ import {
   mdiCast,
   mdiCctv,
   mdiCrosshairsGps,
+  mdiDevices,
   mdiFan,
   mdiFormatListBulleted,
   mdiGauge,
@@ -120,7 +121,10 @@ export const DOMAIN_ICONS: Record<string, string> = {
   input_select: mdiFormatListBulleted,
 };
 
-export const accessoryIcon = (entityId: string) => {
+export const accessoryIcon = (entityId: string | null) => {
+  if (!entityId) {
+    return mdiDevices;
+  }
   switch (computeDomain(entityId)) {
     case "camera":
       return mdiCctv;
@@ -137,6 +141,13 @@ export const entityName = (hass: HomeAssistant, entityId: string): string => {
   const stateObj = hass.states[entityId];
   return stateObj ? hass.formatEntityName(stateObj) : entityId;
 };
+
+/** One from YAML whose filter names no entity goes by its entry title */
+export const accessoryName = (
+  hass: HomeAssistant,
+  accessory: HomeKitAccessory
+): string =>
+  accessory.entity_id ? entityName(hass, accessory.entity_id) : accessory.title;
 
 /**
  * The first entities by name, for example "Garage light, Porch light and 3

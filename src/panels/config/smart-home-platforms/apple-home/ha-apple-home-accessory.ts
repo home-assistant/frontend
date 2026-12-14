@@ -20,8 +20,8 @@ import { haStyle } from "../../../../resources/styles";
 import type { HomeAssistant } from "../../../../types";
 import {
   accessoryIcon,
+  accessoryName,
   APPLE_HOME_PATH,
-  entityName,
   pairingStatus,
 } from "./apple-home-helpers";
 import { appleHomePageStyles } from "./apple-home-styles";
@@ -89,10 +89,12 @@ class HaAppleHomeAccessory extends LitElement {
       return html`<hass-loading-screen></hass-loading-screen>`;
     }
     const localize = this.hass.localize;
-    const name = entityName(this.hass, accessory.entity_id);
-    const domain = computeDomain(accessory.entity_id);
-    const kind = KINDS[domain] as
-      (typeof KINDS)[keyof typeof KINDS] | undefined;
+    const name = accessoryName(this.hass, accessory);
+    const entityId = accessory.entity_id;
+    const domain = entityId ? computeDomain(entityId) : undefined;
+    const kind = domain
+      ? (KINDS[domain] as (typeof KINDS)[keyof typeof KINDS] | undefined)
+      : undefined;
     return html`
       <hass-subpage
         .hass=${this.hass}
@@ -132,13 +134,13 @@ class HaAppleHomeAccessory extends LitElement {
           </ha-card>
 
           ${
-            kind
+            kind && entityId
               ? html`<ha-card>
                   <div class="card-header">${localize(kind)}</div>
                   <div class="card-content list">
                     <ha-apple-home-option-rows
                       .hass=${this.hass}
-                      .entityId=${accessory.entity_id}
+                      .entityId=${entityId}
                       .options=${this._options}
                       .groups=${["options"]}
                       .exclude=${["name"]}
@@ -147,7 +149,7 @@ class HaAppleHomeAccessory extends LitElement {
                     ${
                       domain === "camera"
                         ? html`<ha-list-item-button
-                            href=${`${APPLE_HOME_PATH}/entity/${accessory.entity_id}?group=video_stream`}
+                            href=${`${APPLE_HOME_PATH}/entity/${entityId}?group=video_stream`}
                           >
                             <span slot="headline"
                               >${localize(
@@ -173,13 +175,17 @@ class HaAppleHomeAccessory extends LitElement {
             .overview=${this.overview}
             .entry=${accessory}
           >
-            <ha-apple-home-option-rows
-              .hass=${this.hass}
-              .entityId=${accessory.entity_id}
-              .options=${this._options}
-              .groups=${["linked"]}
-              @apple-home-options-changed=${this._optionsChanged}
-            ></ha-apple-home-option-rows>
+            ${
+              entityId
+                ? html`<ha-apple-home-option-rows
+                    .hass=${this.hass}
+                    .entityId=${entityId}
+                    .options=${this._options}
+                    .groups=${["linked"]}
+                    @apple-home-options-changed=${this._optionsChanged}
+                  ></ha-apple-home-option-rows>`
+                : nothing
+            }
           </ha-apple-home-entry-settings>
         </div>
       </hass-subpage>

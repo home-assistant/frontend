@@ -52,7 +52,8 @@ export interface HomeKitBridge extends HomeKitEntryStatus {
 }
 
 export interface HomeKitAccessory extends HomeKitEntryStatus {
-  entity_id: string;
+  /** Null for one from YAML whose filter names no entity */
+  entity_id: string | null;
 }
 
 export interface HomeKitSuggestion {

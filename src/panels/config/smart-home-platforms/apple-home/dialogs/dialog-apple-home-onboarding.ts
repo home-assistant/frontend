@@ -90,9 +90,9 @@ class DialogAppleHomeOnboarding extends DialogMixin<AppleHomeOnboardingDialogPar
     const step = this._step;
     this._accessoryEntityId =
       step.step === "accessory"
-        ? this._overview?.accessories.find(
+        ? (this._overview?.accessories.find(
             (a) => a.entry_id === this._accessoryIds[step.index]
-          )?.entity_id
+          )?.entity_id ?? undefined)
         : undefined;
   }
 

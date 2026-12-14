@@ -76,7 +76,7 @@ class HaConfigSmartHomePlatformsOverview extends SubscribeMixin(LitElement) {
         {
           path: "/config/apple-home",
           name: localize(`${base}.apple_home`),
-          description: !homekit?.bridges.length
+          description: !(homekit?.bridges.length || homekit?.accessories.length)
             ? localize(`${base}.status_not_set_up`)
             : homekit.enabled
               ? localize(`${base}.status_on_count`, { count: sharedCount })

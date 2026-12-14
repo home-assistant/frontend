@@ -10665,6 +10665,7 @@
             "title": "Bridges",
             "description_auto": "Everything else reaches the Apple Home app through a bridge. Home Assistant adds one when it is full.",
             "description_manual": "Everything else reaches the Apple Home app through your bridges. You choose what each one shares.",
+            "description_none": "Lights, switches and everything else not paired on its own reach the Apple Home app through a bridge. Add one to share them.",
             "main": "Main bridge",
             "fill": "{count} of {capacity}",
             "full": "Full",
