@@ -13,14 +13,11 @@ Use this skill when reviewing Home Assistant frontend changes or preparing a pul
 2. Before identifying findings, use the [project skill catalogue](../../../AGENTS.md#project-skills) to load every matching companion's `SKILL.md`. Follow applicable companion references in those skills as well; this review skill supplies the workflow, and companions supply the domain-specific criteria.
 3. Apply all loaded guidance within that scope. Report only problems introduced or worsened by the changeset, anchored to changed lines. Read surrounding code to understand affected behavior, not to generate unrelated cleanup or migration requests.
 
-## Decisions Made Elsewhere
+## Changes That Need the Backend
 
-A new feature can depend on a decision that hasn't been made yet. Check this before reviewing the code, and put a missing decision first in the review, as blocking:
+When a pull request depends on a pull request in Core or another repository, it waits until that one is merged, as [Review and release](https://contributors.home-assistant.io/frontend/development/review-and-release/#changes-that-need-the-backend) says. Say so first in the review, suggest the `wait for backend` label, and keep the frontend review short until then. Whether the backend change needs an architecture decision is for that pull request's review.
 
-- When the description links a backend pull request, in Core or Supervisor, the backend decides whether the feature happens. If that pull request isn't merged or approved yet, the frontend one waits for it. Say so, and suggest the `wait for backend` label rather than reviewing the frontend code in detail.
-- A change to how Home Assistant works, such as a new kind of entity, a change to an entity platform's behaviour or interface, or something every installation gets, needs an approved [architecture discussion](https://github.com/home-assistant/architecture/discussions) linked in the description. This applies when the change is in the backend pull request too. Flag it when none is linked, when the linked one isn't approved, or when the description says the design is still open, such as "no consensus" or "feedback welcome". A Discord thread or other chat doesn't count.
-- A new feature with no backend change that changes what users see or how they use it goes through `ha-frontend-ux-readiness` instead.
-- Bug fixes and refactors are exempt.
+A linked task or epic shows the work is wanted, not that its design is settled: `ha-frontend-ux-readiness` decides that for what users see.
 
 ## Pull Request Body
 
