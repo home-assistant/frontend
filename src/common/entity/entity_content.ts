@@ -56,6 +56,11 @@ interface ResolvedEntityContentPart<T> {
 
 const NAME_TYPES = new Set<string>(ENTITY_NAME_TYPES);
 
+export const DEFAULT_NAME_PARTS: EntityContentPart[] = [
+  { type: "name", name: "device" },
+  { type: "name", name: "entity" },
+];
+
 const DEFAULT_STATE_CONTENT: EntityContentPart[] = [{ type: "state" }];
 
 const DEFAULT_STATE_CONTENT_DOMAINS: Record<string, EntityContentPart[]> = {

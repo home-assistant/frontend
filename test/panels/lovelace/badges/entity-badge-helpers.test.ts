@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  DEFAULT_NAME_PARTS,
-  migrateEntityBadgeConfig,
-} from "../../../../src/panels/lovelace/badges/entity-badge-helpers";
+import { DEFAULT_NAME_PARTS } from "../../../../src/common/entity/entity_content";
+import { migrateEntityBadgeConfig } from "../../../../src/panels/lovelace/badges/entity-badge-helpers";
 import type { EntityBadgeConfig } from "../../../../src/panels/lovelace/badges/types";
 
 const BASE: EntityBadgeConfig = { type: "entity", entity: "light.kitchen" };
