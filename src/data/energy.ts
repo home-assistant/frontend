@@ -442,9 +442,12 @@ export const getEnergyInfo = (callWS: HomeAssistant["callWS"]) =>
     type: "energy/info",
   });
 
-export const getEnergyPreferenceValidation = async (hass: HomeAssistant) => {
-  await hass.loadBackendTranslation("issues", "energy");
-  return hass.callWS<EnergyPreferencesValidation>({
+export const getEnergyPreferenceValidation = async (
+  callWS: HomeAssistant["callWS"],
+  loadBackendTranslation: HomeAssistant["loadBackendTranslation"]
+) => {
+  await loadBackendTranslation("issues", "energy");
+  return callWS<EnergyPreferencesValidation>({
     type: "energy/validate",
   });
 };
@@ -455,14 +458,16 @@ export const getEnergyPreferences = (callWS: HomeAssistant["callWS"]) =>
   });
 
 export const saveEnergyPreferences = async (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
+  connection: Connection,
+  panelUrl: string,
   prefs: Partial<EnergyPreferences>
 ) => {
-  const newPrefs = hass.callWS<EnergyPreferences>({
+  const newPrefs = callWS<EnergyPreferences>({
     type: "energy/save_prefs",
     ...prefs,
   });
-  clearEnergyCollectionPreferences(hass.connection, hass.panelUrl);
+  clearEnergyCollectionPreferences(connection, panelUrl);
   return newPrefs;
 };
 
