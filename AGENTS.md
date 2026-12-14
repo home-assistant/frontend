@@ -63,6 +63,10 @@ Keep skills current with the code they describe. When a change makes a skill wro
 
 When creating a pull request, use `.github/PULL_REQUEST_TEMPLATE.md` as the PR body. Preserve template sections, check only the appropriate type-of-change boxes, and do not check checklist items on behalf of the user. If the PR includes UI changes, add screenshots or a short video, taken as `ha-frontend-browser-checks` describes. Only ask the user to add them when you can't take them yourself.
 
+## Reviews
+
+Before reviewing a new feature's code, check that the decisions it depends on are made, and flag a missing one as blocking. A linked backend pull request has to be merged or approved first; until then, suggest the `wait for backend` label. A change to how Home Assistant works, such as a new kind of entity, a change to an entity platform's behaviour, or something every installation gets, needs an approved [architecture discussion](https://github.com/home-assistant/architecture/discussions) linked in the description. A Discord thread doesn't count, and neither does a description that says the design is still open. Bug fixes and refactors are exempt. `ha-frontend-review` has the details.
+
 ## AI policy
 
 This project follows the [Open Home Foundation AI Policy](AI_POLICY.md).
