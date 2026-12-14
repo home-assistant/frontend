@@ -499,7 +499,7 @@ export class HaConfigZone extends SubscribeMixin(LitElement) {
   private async _performSave(id: string, pending: PendingEdit) {
     try {
       if (id === HOME_ZONE_ENTITY_ID) {
-        await saveCoreConfig(this.hass, pending);
+        await saveCoreConfig(this.hass.callWS, pending);
         return;
       }
       const entry = this._storageItems!.find((item) => item.id === id);
@@ -664,7 +664,7 @@ export class HaConfigZone extends SubscribeMixin(LitElement) {
   }
 
   private async _updateHomeZoneEntry(values: HomeZoneMutableParams) {
-    await saveCoreConfig(this.hass, {
+    await saveCoreConfig(this.hass.callWS, {
       latitude: values.latitude,
       longitude: values.longitude,
       radius: values.radius,

@@ -74,9 +74,9 @@ export interface HostDisksUsage {
 }
 
 export const fetchHassioHostInfo = async (
-  hass: HomeAssistant
+  callWS: HomeAssistant["callWS"]
 ): Promise<HassioHostInfo> =>
-  hass.callWS({
+  callWS({
     type: "supervisor/api",
     endpoint: "/host/info",
     method: "get",
@@ -123,8 +123,11 @@ export const configSyncOS = async (hass: HomeAssistant) =>
     timeout: null,
   });
 
-export const changeHostOptions = async (hass: HomeAssistant, options: any) =>
-  hass.callWS({
+export const changeHostOptions = async (
+  callWS: HomeAssistant["callWS"],
+  options: any
+) =>
+  callWS({
     type: "supervisor/api",
     endpoint: "/host/options",
     method: "post",
