@@ -114,10 +114,7 @@ class HaProfileDashboard extends LitElement {
           <ha-card
             .header=${this.hass.localize("ui.panel.profile.themes.header")}
           >
-            <ha-pick-theme-row
-              .narrow=${this.narrow}
-              .hass=${this.hass}
-            ></ha-pick-theme-row>
+            <ha-pick-theme-row .narrow=${this.narrow}></ha-pick-theme-row>
           </ha-card>
           <ha-card outlined>
             <ha-config-navigation-list

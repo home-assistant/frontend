@@ -1,7 +1,8 @@
+import type { ContextType } from "@lit/context";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { ifDefined } from "lit/directives/if-defined";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import "../../components/ha-button";
 import "../../components/ha-dialog-footer";
 import "../../components/ha-dialog";
@@ -9,15 +10,21 @@ import "../../components/ha-form/ha-form";
 import type { HaFormSchema } from "../../components/ha-form/types";
 import "../../components/ha-markdown";
 import "../../components/ha-spinner";
+import { consume } from "../../common/decorators/consume";
 import { fireEvent } from "../../common/dom/fire_event";
 import { autocompleteLoginFields } from "../../data/auth";
+import { apiContext, internationalizationContext } from "../../data/context";
 import type {
   DataEntryFlowStep,
   DataEntryFlowStepForm,
 } from "../../data/data_entry_flow";
 import { DirtyStateProviderMixin } from "../../mixins/dirty-state-provider-mixin";
 import { haStyleDialog } from "../../resources/styles";
-import type { HomeAssistant, ValueChangedEvent } from "../../types";
+import type {
+  HomeAssistantInternationalization,
+  ValueChangedEvent,
+} from "../../types";
+import type { MfaModuleSetupFlowDialogParams } from "./show-ha-mfa-module-setup-flow-dialog";
 
 let instance = 0;
 
@@ -25,7 +32,14 @@ let instance = 0;
 class HaMfaModuleSetupFlow extends DirtyStateProviderMixin<
   Record<string, unknown>
 >()(LitElement) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  private _params?: MfaModuleSetupFlowDialogParams;
 
   @state() private _dialogClosedCallback?: (params: {
     flowFinished: boolean;
@@ -43,28 +57,40 @@ class HaMfaModuleSetupFlow extends DirtyStateProviderMixin<
 
   @state() private _errorMessage?: string;
 
-  public showDialog({ continueFlowId, mfaModuleId, dialogClosedCallback }) {
+  public showDialog(params: MfaModuleSetupFlowDialogParams) {
+    this._params = params;
     this._instance = instance++;
-    this._dialogClosedCallback = dialogClosedCallback;
+    this._dialogClosedCallback = params.dialogClosedCallback;
     this._open = true;
+  }
 
-    const fetchStep = continueFlowId
-      ? this.hass.callWS({
+  protected willUpdate(changedProps: PropertyValues) {
+    super.willUpdate(changedProps);
+    if (
+      changedProps.has("_instance") &&
+      this._instance !== undefined &&
+      this._params
+    ) {
+      this._fetchFirstStep(this._params, this._instance);
+    }
+  }
+
+  private async _fetchFirstStep(
+    { continueFlowId, mfaModuleId }: MfaModuleSetupFlowDialogParams,
+    curInstance: number
+  ) {
+    const step = await (continueFlowId
+      ? this._api.callWS({
           type: "auth/setup_mfa",
           flow_id: continueFlowId,
         })
-      : this.hass.callWS({
+      : this._api.callWS({
           type: "auth/setup_mfa",
           mfa_module_id: mfaModuleId,
-        });
+        }));
+    if (curInstance !== this._instance) return;
 
-    const curInstance = this._instance;
-
-    fetchStep.then((step) => {
-      if (curInstance !== this._instance) return;
-
-      this._processStep(step);
-    });
+    this._processStep(step);
   }
 
   public closeDialog() {
@@ -108,13 +134,13 @@ class HaMfaModuleSetupFlow extends DirtyStateProviderMixin<
                     ? html` <ha-markdown
                         allow-svg
                         breaks
-                        .content=${this.hass.localize(
+                        .content=${this._i18n.localize(
                           `component.auth.mfa_setup.${this._step.handler}.abort.${this._step.reason}`
                         )}
                       ></ha-markdown>`
                     : this._step.type === "create_entry"
                       ? html`<p>
-                          ${this.hass.localize(
+                          ${this._i18n.localize(
                             "ui.panel.profile.mfa_setup.step_done",
                             { step: this._step.title || this._step.handler }
                           )}
@@ -123,7 +149,7 @@ class HaMfaModuleSetupFlow extends DirtyStateProviderMixin<
                         ? html`<ha-markdown
                               allow-svg
                               breaks
-                              .content=${this.hass.localize(
+                              .content=${this._i18n.localize(
                                 `component.auth.mfa_setup.${
                                   this._step!.handler
                                 }.step.${
@@ -134,7 +160,6 @@ class HaMfaModuleSetupFlow extends DirtyStateProviderMixin<
                             ></ha-markdown>
                             <ha-form
                               autofocus
-                              .hass=${this.hass}
                               .data=${this._stepData}
                               .schema=${autocompleteLoginFields(
                                 this._step.data_schema
@@ -157,7 +182,7 @@ class HaMfaModuleSetupFlow extends DirtyStateProviderMixin<
               this._step?.type === "form" ? "plain" : undefined
             )}
             @click=${this.closeDialog}
-            >${this.hass.localize(
+            >${this._i18n.localize(
               ["abort", "create_entry"].includes(this._step?.type || "")
                 ? "ui.panel.profile.mfa_setup.close"
                 : "ui.common.cancel"
@@ -169,7 +194,7 @@ class HaMfaModuleSetupFlow extends DirtyStateProviderMixin<
                   slot="primaryAction"
                   .disabled=${this._isSubmitDisabled()}
                   @click=${this._submitStep}
-                  >${this.hass.localize(
+                  >${this._i18n.localize(
                     "ui.panel.profile.mfa_setup.submit"
                   )}</ha-button
                 >`
@@ -223,7 +248,7 @@ class HaMfaModuleSetupFlow extends DirtyStateProviderMixin<
 
   protected firstUpdated(changedProperties: PropertyValues<this>) {
     super.firstUpdated(changedProperties);
-    this.hass.loadBackendTranslation("mfa_setup", "auth");
+    this._i18n.loadBackendTranslation("mfa_setup", "auth");
     this.addEventListener("keypress", (ev) => {
       if (ev.key === "Enter") {
         this._submitStep();
@@ -246,7 +271,7 @@ class HaMfaModuleSetupFlow extends DirtyStateProviderMixin<
 
     const curInstance = this._instance;
 
-    this.hass
+    this._api
       .callWS({
         type: "auth/setup_mfa",
         flow_id: this._step!.flow_id,
@@ -351,30 +376,31 @@ class HaMfaModuleSetupFlow extends DirtyStateProviderMixin<
     this._step = undefined;
     this._stepData = {};
     this._dialogClosedCallback = undefined;
+    this._params = undefined;
     this._instance = undefined;
   }
 
   private _computeStepTitle() {
     return this._step?.type === "abort"
-      ? this.hass.localize("ui.panel.profile.mfa_setup.title_aborted")
+      ? this._i18n.localize("ui.panel.profile.mfa_setup.title_aborted")
       : this._step?.type === "create_entry"
-        ? this.hass.localize("ui.panel.profile.mfa_setup.title_success")
+        ? this._i18n.localize("ui.panel.profile.mfa_setup.title_success")
         : this._step?.type === "form"
-          ? this.hass.localize(
+          ? this._i18n.localize(
               `component.auth.mfa_setup.${this._step.handler}.step.${this._step.step_id}.title`
             )
           : "";
   }
 
   private _computeLabel = (schema) =>
-    this.hass.localize(
+    this._i18n.localize(
       `component.auth.mfa_setup.${this._step!.handler}.step.${
         (this._step! as DataEntryFlowStepForm).step_id
       }.data.${schema.name}`
     ) || schema.name;
 
   private _computeError = (error) =>
-    this.hass.localize(
+    this._i18n.localize(
       `component.auth.mfa_setup.${this._step!.handler}.error.${error}`
     ) || error;
 }

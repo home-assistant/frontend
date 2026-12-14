@@ -1,9 +1,13 @@
+import type { ContextType } from "@lit/context";
 import { mdiContentCopy, mdiQrcode } from "@mdi/js";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../common/decorators/consume";
+import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../common/dom/fire_event";
 import type { HASSDomCurrentTargetEvent } from "../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../common/translations/localize";
 import { copyToClipboard } from "../../common/util/copy-clipboard";
 import { withViewTransition } from "../../common/util/view-transition";
 import "../../components/ha-alert";
@@ -13,8 +17,8 @@ import "../../components/ha-dialog-footer";
 import "../../components/ha-svg-icon";
 import "../../components/input/ha-input";
 import type { HaInput } from "../../components/input/ha-input";
+import { apiContext } from "../../data/context";
 import { DirtyStateProviderMixin } from "../../mixins/dirty-state-provider-mixin";
-import type { HomeAssistant } from "../../types";
 import { showToast } from "../../util/toast";
 import { getWsErrorMessage } from "../../util/ws-error";
 import type { LongLivedAccessTokenDialogParams } from "./show-long-lived-access-token-dialog";
@@ -25,7 +29,10 @@ const QR_LOGO_URL = "/static/icons/favicon-192x192.png";
 export class HaLongLivedAccessTokenDialog extends DirtyStateProviderMixin<string>()(
   LitElement
 ) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _qrCode?: TemplateResult;
 
@@ -81,13 +88,11 @@ export class HaLongLivedAccessTokenDialog extends DirtyStateProviderMixin<string
         .open=${this._open}
         header-title=${
           this._token
-            ? this.hass.localize(
+            ? this._localize(
                 "ui.panel.profile.long_lived_access_tokens.created_title",
                 { name: this._name }
               )
-            : this.hass.localize(
-                "ui.panel.profile.long_lived_access_tokens.create"
-              )
+            : this._localize("ui.panel.profile.long_lived_access_tokens.create")
         }
         .preventScrimClose=${this.isDirtyState}
         @closed=${this._dialogClosed}
@@ -104,7 +109,7 @@ export class HaLongLivedAccessTokenDialog extends DirtyStateProviderMixin<string
             this._token
               ? html`
                   <p>
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.profile.long_lived_access_tokens.prompt_copy_token"
                     )}
                   </p>
@@ -120,7 +125,7 @@ export class HaLongLivedAccessTokenDialog extends DirtyStateProviderMixin<string
                         slot="start"
                         .path=${mdiContentCopy}
                       ></ha-svg-icon>
-                      ${this.hass.localize("ui.common.copy")}
+                      ${this._localize("ui.common.copy")}
                     </ha-button>
                   </div>
                   <div id="qr">
@@ -136,7 +141,7 @@ export class HaLongLivedAccessTokenDialog extends DirtyStateProviderMixin<string
                                 slot="start"
                                 .path=${mdiQrcode}
                               ></ha-svg-icon>
-                              ${this.hass.localize(
+                              ${this._localize(
                                 "ui.panel.profile.long_lived_access_tokens.generate_qr_code"
                               )}
                             </ha-button>
@@ -148,11 +153,11 @@ export class HaLongLivedAccessTokenDialog extends DirtyStateProviderMixin<string
                   <ha-input
                     autofocus
                     .value=${this._name}
-                    .label=${this.hass.localize(
+                    .label=${this._localize(
                       "ui.panel.profile.long_lived_access_tokens.name"
                     )}
                     .invalid=${this._hasDuplicateName()}
-                    .validationMessage=${this.hass.localize(
+                    .validationMessage=${this._localize(
                       "ui.panel.profile.long_lived_access_tokens.name_exists"
                     )}
                     required
@@ -170,7 +175,7 @@ export class HaLongLivedAccessTokenDialog extends DirtyStateProviderMixin<string
                   appearance="plain"
                   @click=${this.closeDialog}
                 >
-                  ${this.hass.localize("ui.common.cancel")}
+                  ${this._localize("ui.common.cancel")}
                 </ha-button>`
           }
           ${
@@ -180,12 +185,12 @@ export class HaLongLivedAccessTokenDialog extends DirtyStateProviderMixin<string
                   .disabled=${this._isCreateDisabled()}
                   @click=${this._createToken}
                 >
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.profile.long_lived_access_tokens.create"
                   )}
                 </ha-button>`
               : html`<ha-button slot="primaryAction" @click=${this.closeDialog}>
-                  ${this.hass.localize("ui.common.close")}
+                  ${this._localize("ui.common.close")}
                 </ha-button>`
           }
         </ha-dialog-footer>
@@ -221,7 +226,7 @@ export class HaLongLivedAccessTokenDialog extends DirtyStateProviderMixin<string
     this._errorMessage = undefined;
 
     try {
-      this._token = await this.hass.callWS<string>({
+      this._token = await this._api.callWS<string>({
         type: "auth/long_lived_access_token",
         lifespan: 3650,
         client_name: name,
@@ -231,7 +236,7 @@ export class HaLongLivedAccessTokenDialog extends DirtyStateProviderMixin<string
       this._createdCallback();
     } catch (err: unknown) {
       this._errorMessage =
-        getWsErrorMessage(err) ?? this.hass.localize("ui.common.unknown_error");
+        getWsErrorMessage(err) ?? this._localize("ui.common.unknown_error");
     } finally {
       this._loading = false;
     }
@@ -244,7 +249,7 @@ export class HaLongLivedAccessTokenDialog extends DirtyStateProviderMixin<string
 
     await copyToClipboard(this._token);
     showToast(this, {
-      message: this.hass.localize("ui.common.copied_clipboard"),
+      message: this._localize("ui.common.copied_clipboard"),
     });
   }
 
@@ -283,7 +288,7 @@ export class HaLongLivedAccessTokenDialog extends DirtyStateProviderMixin<string
 
     await withViewTransition(() => {
       this._qrCode = html`<img
-          alt=${this.hass.localize(
+          alt=${this._localize(
             "ui.panel.profile.long_lived_access_tokens.qr_code_image",
             { name: this._name }
           )}
