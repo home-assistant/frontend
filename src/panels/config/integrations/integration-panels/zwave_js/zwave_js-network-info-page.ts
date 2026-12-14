@@ -5,11 +5,31 @@ import "../../../../../components/ha-card";
 import "../../../../../components/item/ha-list-item-base";
 import "../../../../../components/list/ha-list-base";
 import type { ZWaveJSNetwork } from "../../../../../data/zwave_js";
-import { fetchZwaveNetworkStatus } from "../../../../../data/zwave_js";
+import {
+  fetchZwaveNetworkStatus,
+  RFRegion,
+} from "../../../../../data/zwave_js";
 import "../../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../../resources/styles";
 import type { HomeAssistant, Route } from "../../../../../types";
 import { formatHomeIdAsHex } from "./functions";
+
+const RF_REGION_TRANSLATION_KEYS = {
+  [RFRegion.Europe]: "europe",
+  [RFRegion.USA]: "usa",
+  [RFRegion["Australia/New Zealand"]]: "australia_new_zealand",
+  [RFRegion["Hong Kong"]]: "hong_kong",
+  [RFRegion.India]: "india",
+  [RFRegion.Israel]: "israel",
+  [RFRegion.Russia]: "russia",
+  [RFRegion.China]: "china",
+  [RFRegion["USA (Long Range)"]]: "usa_long_range",
+  [RFRegion["Europe (Long Range)"]]: "europe_long_range",
+  [RFRegion.Japan]: "japan",
+  [RFRegion.Korea]: "korea",
+  [RFRegion.Unknown]: "unknown",
+  [RFRegion["Default (EU)"]]: "default_eu",
+} as const satisfies Record<RFRegion, string>;
 
 @customElement("zwave_js-network-info-page")
 class ZWaveJSNetworkInfoPage extends LitElement {
@@ -69,6 +89,18 @@ class ZWaveJSNetworkInfoPage extends LitElement {
                     <ha-list-item-base wrap-supporting-text>
                       <span slot="headline">
                         ${this.hass.localize(
+                          "ui.panel.config.zwave_js.dashboard.rf_region"
+                        )}
+                      </span>
+                      <span slot="supporting-text">
+                        ${this._localizeRFRegion(
+                          this._network.controller.rf_region
+                        )}
+                      </span>
+                    </ha-list-item-base>
+                    <ha-list-item-base wrap-supporting-text>
+                      <span slot="headline">
+                        ${this.hass.localize(
                           "ui.panel.config.zwave_js.dashboard.driver_version"
                         )}
                       </span>
@@ -103,6 +135,20 @@ class ZWaveJSNetworkInfoPage extends LitElement {
         </div>
       </hass-subpage>
     `;
+  }
+
+  private _localizeRFRegion(rfRegion: RFRegion | null): string {
+    // Core sends null before the adapter reports a region, and zwave-js may
+    // add regions this list doesn't know yet
+    const key =
+      rfRegion === null
+        ? undefined
+        : RF_REGION_TRANSLATION_KEYS[
+            rfRegion as keyof typeof RF_REGION_TRANSLATION_KEYS
+          ];
+    return this.hass.localize(
+      `ui.panel.config.zwave_js.rf_regions.${key ?? "unknown"}`
+    );
   }
 
   static get styles(): CSSResultGroup {
