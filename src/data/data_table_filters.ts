@@ -31,6 +31,8 @@ export interface ListFilterValue {
 export const wildcardRegExp = (filter: string): RegExp =>
   RegExp(escapeRegExp(filter).replace(/\\\*/g, ".*"), "i");
 
+const patternRegExps = new WeakMap<string[], RegExp[]>();
+
 /** The value of a filter's "No …" option, which no real id can have */
 export const NO_VALUE_ID = "__none__";
 
@@ -274,7 +276,12 @@ export const matchesListFilter = (
     return false;
   }
 
-  const regExps = filter.patterns.map(wildcardRegExp);
+  let regExps = patternRegExps.get(filter.patterns);
+
+  if (!regExps) {
+    regExps = filter.patterns.map(wildcardRegExp);
+    patternRegExps.set(filter.patterns, regExps);
+  }
 
   return (
     itemTexts?.some(
