@@ -155,7 +155,6 @@ class HaConfigSectionStorage extends LitElement {
                   >
                     <div class="card-content">
                       <storage-breakdown-chart
-                        .hass=${this.hass}
                         .hostInfo=${this._hostInfo}
                         .storageInfo=${this._storageInfo}
                       ></storage-breakdown-chart>
