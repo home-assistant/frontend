@@ -231,7 +231,11 @@ export const showAsChangedIds = (
 ): string[] =>
   Object.entries(entities ?? {})
     .filter(
-      ([, info]) => info.show_as && (!bridgeId || info.entry_id === bridgeId)
+      ([entityId, info]) =>
+        info.show_as &&
+        // A switch, fan or valve kept as its own type is not shown differently
+        info.show_as !== computeDomain(entityId) &&
+        (!bridgeId || info.entry_id === bridgeId)
     )
     .map(([entityId]) => entityId);
 

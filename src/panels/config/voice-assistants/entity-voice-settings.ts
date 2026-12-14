@@ -4,6 +4,7 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
+import { computeDomain } from "../../../common/entity/compute_domain";
 import { formatListWithAnds } from "../../../common/string/format-list";
 import { fireEvent } from "../../../common/dom/fire_event";
 import {
@@ -59,13 +60,19 @@ import type { EntityRegistrySettings } from "../entities/entity-registry-setting
 import { appleHomeErrorMessage } from "../smart-home-platforms/apple-home/apple-home-helpers";
 
 const appleHomeStatus = (
+  entityId: string,
   info: HomeKitEntityInfo | null,
   overview: HomeKitOverview | undefined
 ) => {
   if (info === null) {
     return "not_shared";
   }
-  if (info.kind === "bridge" && info.show_as) {
+  // A switch, fan or valve kept as its own type is not shown differently
+  if (
+    info.kind === "bridge" &&
+    info.show_as &&
+    info.show_as !== computeDomain(entityId)
+  ) {
     return "bridge_show_as";
   }
   if (info.kind === "accessory") {
@@ -443,6 +450,7 @@ export class EntityVoiceSettings extends SubscribeMixin(LitElement) {
         <a slot="supporting-text" href=${link}>
           ${this.hass.localize(
             `ui.dialogs.voice-settings.apple_home.${appleHomeStatus(
+              this.entityId,
               info,
               this._homekitOverview
             )}`,

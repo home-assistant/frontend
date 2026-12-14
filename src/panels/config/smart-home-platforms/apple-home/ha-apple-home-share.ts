@@ -97,13 +97,53 @@ const SECTION_TITLES = {
 
 const GLOBS = { always: "always_globs", never: "never_globs" } as const;
 
-const isPattern = (value: string) => /[*?]/.test(value);
+const isPattern = (value: string) => /[*?[]/.test(value);
 
-/** Matches entity IDs like the backend does, with * and ? */
-const patternRegex = (pattern: string) =>
-  new RegExp(
-    `^${escapeRegExp(pattern).replace(/\\\*/g, ".*").replace(/\\\?/g, ".")}$`
-  );
+/**
+ * Matches entity IDs like the backend does, which uses Python's fnmatch:
+ * `*`, `?`, and `[abc]` or `[!abc]` for one of a set of characters.
+ */
+const patternRegex = (pattern: string) => {
+  let regex = "";
+  let i = 0;
+  while (i < pattern.length) {
+    const char = pattern[i];
+    i++;
+    if (char === "*") {
+      regex += ".*";
+    } else if (char === "?") {
+      regex += ".";
+    } else if (char === "[") {
+      // A ] right after [ or [! belongs to the set
+      let end = i;
+      if (pattern[end] === "!") {
+        end++;
+      }
+      if (pattern[end] === "]") {
+        end++;
+      }
+      end = pattern.indexOf("]", end);
+      if (end === -1) {
+        regex += "\\[";
+      } else {
+        let set = pattern
+          .slice(i, end)
+          .replace(/\\/g, "\\\\")
+          .replace(/]/g, "\\]");
+        if (set.startsWith("!")) {
+          set = `^${set.slice(1)}`;
+        } else if (set.startsWith("^")) {
+          set = `\\${set}`;
+        }
+        regex += `[${set}]`;
+        i = end + 1;
+      }
+    } else {
+      regex += escapeRegExp(char);
+    }
+  }
+  return new RegExp(`^${regex}$`);
+};
 
 interface WhereDraft {
   value: HomeKitRules["where"];
