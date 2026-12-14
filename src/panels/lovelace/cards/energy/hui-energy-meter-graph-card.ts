@@ -26,6 +26,7 @@ import type {
   HeatSourceTypeEnergyPreference,
 } from "../../../../data/energy";
 import {
+  calculateSourceTypeCost,
   getSuggestedPeriod,
   validateEnergyCollectionKey,
 } from "../../../../data/energy";
@@ -93,6 +94,8 @@ export abstract class EnergyMeterGraphCard
 
   @state() private _total?: number;
 
+  @state() private _totalCost?: number;
+
   private _data?: EnergyData;
 
   @state()
@@ -154,6 +157,14 @@ export abstract class EnergyMeterGraphCard
       ? formatNumberWithUnit(this._total, this._unit, this._i18n.locale)
       : undefined;
 
+    const totalCost =
+      this._totalCost !== undefined && this._hassConfig.currency
+        ? formatNumber(this._totalCost, this._i18n.locale, {
+            style: "currency",
+            currency: this._hassConfig.currency,
+          })
+        : undefined;
+
     return html`
       <ha-card>
         ${
@@ -162,15 +173,29 @@ export abstract class EnergyMeterGraphCard
                 <span
                   >${this._config.title ? this._config.title : nothing}</span
                 >
-                ${
-                  this._total
-                    ? html`<hui-energy-graph-chip
-                        .tooltip=${this._formatTotal(this._total)}
-                      >
-                        ${formattedTotal}
-                      </hui-energy-graph-chip>`
-                    : nothing
-                }
+                <div class="chips">
+                  ${
+                    this._total
+                      ? html`<hui-energy-graph-chip
+                          .tooltip=${this._formatTotal(this._total)}
+                        >
+                          ${formattedTotal}
+                        </hui-energy-graph-chip>`
+                      : nothing
+                  }
+                  ${
+                    totalCost
+                      ? html`<hui-energy-graph-chip
+                          .tooltip=${this._i18n.localize(
+                            `ui.panel.lovelace.cards.energy.energy_${this._resource}_graph.total_cost`,
+                            { cost: totalCost }
+                          )}
+                        >
+                          ${totalCost}
+                        </hui-energy-graph-chip>`
+                      : nothing
+                  }
+                </div>
               </div>`
             : nothing
         }
@@ -339,6 +364,12 @@ export abstract class EnergyMeterGraphCard
     this._yAxisFractionDigits = computeYAxisFractionDigits(yMin, yMax, true);
     this._chartData = datasets;
     this._total = this._processTotal(energyData.stats, sources);
+    this._totalCost = calculateSourceTypeCost(
+      this._resource,
+      energyData.prefs,
+      energyData.info,
+      energyData.stats
+    );
   }
 
   private _processTotal(statistics: Statistics, sources: MeterChartSource[]) {
@@ -454,6 +485,12 @@ export abstract class EnergyMeterGraphCard
       justify-content: space-between;
       align-items: center;
       padding-bottom: 0;
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: var(--ha-space-2);
     }
     .content {
       padding: var(--ha-space-4);
