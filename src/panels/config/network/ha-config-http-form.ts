@@ -584,7 +584,7 @@ class HaConfigHttpForm extends LitElement {
       })
     ) as HttpConfig;
     try {
-      const result = await saveHttpConfig(this.hass, config);
+      const result = await saveHttpConfig(this.hass.callWS, config);
       if (!result.restart) {
         this._showNoChanges = true;
       } else if (newAddressUrl) {

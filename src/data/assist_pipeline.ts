@@ -413,10 +413,10 @@ export const listAssistPipelines = (callWS: HomeAssistant["callWS"]) =>
   });
 
 export const getAssistPipeline = (
-  hass: Pick<HomeAssistant, "callWS">,
+  callWS: HomeAssistant["callWS"],
   pipeline_id?: string
 ) =>
-  hass.callWS<AssistPipeline>({
+  callWS<AssistPipeline>({
     type: "assist_pipeline/pipeline/get",
     pipeline_id,
   });
