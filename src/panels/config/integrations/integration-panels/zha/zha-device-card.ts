@@ -16,7 +16,6 @@ import type { HaInput } from "../../../../../components/input/ha-input";
 import { updateDeviceRegistryEntry } from "../../../../../data/device/device_registry";
 import type { EntityRegistryEntry } from "../../../../../data/entity/entity_registry";
 import {
-  fetchEntityRegistry,
   getAutomaticEntityIds,
   subscribeEntityRegistry,
   updateEntityRegistryEntry,
@@ -46,8 +45,6 @@ class ZHADeviceCard extends SubscribeMixin(LitElement) {
   @state() private _area?: string | null;
 
   @state() private _saving = false;
-
-  @state() private _entityIdsPending = false;
 
   private get _changes() {
     const device = this.device!;
@@ -149,7 +146,7 @@ class ZHADeviceCard extends SubscribeMixin(LitElement) {
         <div class="card-actions">
           <ha-button
             .loading=${this._saving}
-            .disabled=${this._saving || (!this._changes && !this._entityIdsPending)}
+            .disabled=${this._saving || !this._changes}
             @click=${this._save}
           >
             ${this.hass.localize("ui.common.save")}
@@ -168,35 +165,28 @@ class ZHADeviceCard extends SubscribeMixin(LitElement) {
   }
 
   private async _save() {
-    if (!this.device || this._saving) {
-      return;
-    }
     const changes = this._changes;
-    if (!changes && !this._entityIdsPending) {
+    if (!this.device || !changes) {
       return;
     }
     const device = this.device;
     this._saving = true;
-    let savingDevice = !!changes;
+    let savingDevice = true;
     try {
-      if (changes) {
-        const updated = await updateDeviceRegistryEntry(
-          this.hass.callWS,
-          device.device_reg_id,
-          changes
-        );
-        device.user_given_name = updated.name_by_user;
-        device.area_id = updated.area_id;
-        this._name = undefined;
-        this._area = undefined;
-        if (!this.isNewDevice) {
-          return;
-        }
-        this._entityIdsPending = true;
-        savingDevice = false;
+      const updated = await updateDeviceRegistryEntry(
+        this.hass.callWS,
+        device.device_reg_id,
+        changes
+      );
+      device.user_given_name = updated.name_by_user;
+      device.area_id = updated.area_id;
+      this._name = undefined;
+      this._area = undefined;
+      if (!this.isNewDevice) {
+        return;
       }
-      const entities = await fetchEntityRegistry(this.hass.connection);
-      const entityIds = entities
+      savingDevice = false;
+      const entityIds = this._entities
         .filter((entity) => entity.device_id === device.device_reg_id)
         .map((entity) => entity.entity_id);
       if (entityIds.length) {
@@ -218,7 +208,6 @@ class ZHADeviceCard extends SubscribeMixin(LitElement) {
           throw failure.reason;
         }
       }
-      this._entityIdsPending = false;
     } catch (err: unknown) {
       showAlertDialog(this, {
         text: this.hass.localize(
