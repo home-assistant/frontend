@@ -100,7 +100,7 @@ import {
   type ToolsStateList,
 } from "./tools-state-list";
 import "./tools-state-sidebar";
-import type { SetStateForm, ToolsStateSidebar } from "./tools-state-sidebar";
+import type { ToolsStateSidebar } from "./tools-state-sidebar";
 
 const TIMESTAMP_STATE = /^\d{4}-\d{2}-\d{2}/;
 
@@ -239,8 +239,6 @@ class HaPanelDevState extends LitElement {
   // The phone sheet's height once it settles, which the table keeps clear
   @state() private _sheetHeight?: number;
 
-  private _restoreForm?: SetStateForm;
-
   @state() private _entitySources?: EntitySources;
 
   /** The states the rows are built from, refreshed less often while searching */
@@ -289,18 +287,9 @@ class HaPanelDevState extends LitElement {
       this._refreshStates();
     }
 
-    // The layout swaps the sidebar for another one, which takes over what was
-    // typed in Set state
-    if (changedProps.has("narrow") && this.hasUpdated) {
-      this._restoreForm = this._sidebar?.unsavedForm();
-    }
-  }
-
-  protected updated(changedProps: PropertyValues<this>): void {
-    super.updated(changedProps);
-
+    // The layout swaps the sidebar for a new one, which loads Set state again
     if (changedProps.has("narrow")) {
-      this._restoreForm = undefined;
+      this._sidebarDirty = false;
     }
   }
 
@@ -764,7 +753,6 @@ class HaPanelDevState extends LitElement {
       ? html`<tools-state-sidebar
           .entityId=${openEntityId}
           .view=${this._sidebarView}
-          .restore=${this._restoreForm}
           @tools-state-sidebar-close=${this._closeSidebar}
           @tools-state-sidebar-view-changed=${this._sidebarViewChanged}
           @tools-state-sidebar-dirty-changed=${this._sidebarDirtyChanged}
