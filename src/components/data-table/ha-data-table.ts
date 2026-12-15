@@ -1974,7 +1974,10 @@ export class HaDataTable extends LitElement {
     }
     this._tableElement?.classList.add("measuring-fit");
     this._rows.forEach((row) => {
-      if (row.classList.contains("group-header-row")) {
+      if (
+        row.classList.contains("group-header-row") ||
+        row.classList.contains("sticky-group-header")
+      ) {
         return;
       }
       const value = row.children[index];
