@@ -1,0 +1,66 @@
+name: Demo preview
+
+# Deploys the demo of a feature branch to its own address, so it can be tried
+# before the feature ships. feature/navigation-redesign deploys to
+# navigation-redesign--<demo dev site>.netlify.app. The dev demo itself is not
+# touched.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "feature/**"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_OPTIONS: --max_old_space_size=6144
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    name: Demo preview
+    # Skip running on forks since it won't have access to secrets
+    if: github.repository == 'home-assistant/frontend'
+    steps:
+      - name: Check out files from GitHub
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node and install
+        uses: $/.github/actions/setup
+
+      - name: Build Demo
+        uses: $/.github/actions/build
+        with:
+          target: build-demo
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Name the deploy after the branch
+        id: alias
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          # Netlify aliases are lowercase letters, digits and hyphens
+          alias="${BRANCH#feature/}"
+          alias=$(printf '%s' "$alias" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9-' '-' | cut -c1-37)
+          echo "alias=$alias" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy preview to Netlify
+        id: deploy
+        uses: $/.github/actions/netlify-deploy
+        with:
+          dir: demo/dist
+          alias: ${{ steps.alias.outputs.alias }}
+          auth-token: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          site-id: ${{ secrets.NETLIFY_DEMO_DEV_SITE_ID }}
+
+      - name: Generate summary
+        env:
+          URL: ${{ steps.deploy.outputs.netlify_url }}
+        run: echo "$URL" >> "$GITHUB_STEP_SUMMARY"
