@@ -1,23 +1,24 @@
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-card";
 import "../../../../../components/ha-code-editor";
 import type { ZHADevice } from "../../../../../data/zha";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant } from "../../../../../types";
 import { zhaDevicePageCardStyles } from "./device-page/zha-device-page-card-styles";
 
 @customElement("zha-device-zigbee-info")
 class ZHADeviceZigbeeInfo extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public device?: ZHADevice;
 
   @state() private _signature: any;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
   protected updated(changedProperties: PropertyValues<this>): void {
-    if (changedProperties.has("device") && this.hass && this.device) {
+    if (changedProperties.has("device") && this.device) {
       this._signature = JSON.stringify(
         {
           ...this.device.signature,
@@ -41,12 +42,10 @@ class ZHADeviceZigbeeInfo extends LitElement {
       <ha-card class="device-page-card">
         <div class="card-header">
           <div class="card-title">
-            ${this.hass.localize(
-              "ui.panel.config.zha.device_page.tabs.signature"
-            )}
+            ${this._localize("ui.panel.config.zha.device_page.tabs.signature")}
           </div>
           <div class="card-description">
-            ${this.hass.localize(
+            ${this._localize(
               "ui.panel.config.zha.device_page.tab_descriptions.signature"
             )}
           </div>
