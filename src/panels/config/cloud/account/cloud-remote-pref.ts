@@ -1,5 +1,9 @@
+import type { ContextType } from "@lit/context";
+import type { HassConfig } from "home-assistant-js-websocket";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../../common/decorators/consume";
+import { transform } from "../../../../common/decorators/transform";
 import type { HASSDomTargetEvent } from "../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import "../../../../components/ha-alert";
@@ -21,9 +25,14 @@ import {
   disconnectCloudRemote,
   updateCloudPref,
 } from "../../../../data/cloud";
+import {
+  apiContext,
+  configContext,
+  internationalizationContext,
+} from "../../../../data/context";
 import "../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistantApi, HomeAssistantConfig } from "../../../../types";
 import { showToast } from "../../../../util/toast";
 import { obfuscateUrl } from "../../../../util/url";
 import { showCloudCertificateDialog } from "../dialog-cloud-certificate/show-dialog-cloud-certificate";
@@ -31,11 +40,23 @@ import { cloudSubpageStyle } from "./cloud-subpage-style";
 
 @customElement("cloud-remote-pref")
 export class CloudRemotePref extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean }) public narrow = false;
 
   @property({ attribute: false }) public cloudStatus?: CloudStatusLoggedIn;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig | undefined>({
+    transformer: (value) => value?.config,
+  })
+  private _hassConfig?: HassConfig;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   protected render() {
     if (!this.cloudStatus) {
@@ -57,7 +78,7 @@ export class CloudRemotePref extends LitElement {
     return html`
       <hass-subpage
         .narrow=${this.narrow}
-        .header=${this.hass.localize(
+        .header=${this._i18n.localize(
           "ui.panel.config.cloud.account.remote.title"
         )}
         back-path="/config/cloud/account"
@@ -70,18 +91,18 @@ export class CloudRemotePref extends LitElement {
                     <div class="preparing">
                       ${
                         remote_certificate_status === "error"
-                          ? this.hass.localize(
+                          ? this._i18n.localize(
                               "ui.panel.config.cloud.account.remote.cerificate_error"
                             )
                           : remote_certificate_status === "loading"
-                            ? this.hass.localize(
+                            ? this._i18n.localize(
                                 "ui.panel.config.cloud.account.remote.cerificate_loading"
                               )
                             : remote_certificate_status === "loaded"
-                              ? this.hass.localize(
+                              ? this._i18n.localize(
                                   "ui.panel.config.cloud.account.remote.cerificate_loaded"
                                 )
-                              : this.hass.localize(
+                              : this._i18n.localize(
                                   "ui.panel.config.cloud.account.remote.access_is_being_prepared"
                                 )
                       }
@@ -91,13 +112,13 @@ export class CloudRemotePref extends LitElement {
               : html`
                   <ha-card
                     outlined
-                    header=${this.hass.localize(
+                    header=${this._i18n.localize(
                       "ui.panel.config.cloud.account.remote.title"
                     )}
                   >
                     <div class="header-actions">
                       <ha-switch
-                        .accessibleLabel=${this.hass.localize(
+                        .accessibleLabel=${this._i18n.localize(
                           "ui.panel.config.cloud.account.remote.title"
                         )}
                         .checked=${remote_enabled}
@@ -120,7 +141,7 @@ export class CloudRemotePref extends LitElement {
                         !remote_connected && remote_enabled
                           ? html`
                               <ha-alert
-                                .title=${this.hass.localize(
+                                .title=${this._i18n.localize(
                                   `ui.panel.config.cloud.account.remote.reconnecting`
                                 )}
                               ></ha-alert>
@@ -128,7 +149,7 @@ export class CloudRemotePref extends LitElement {
                           : nothing
                       }
                       <p>
-                        ${this.hass.localize(
+                        ${this._i18n.localize(
                           "ui.panel.config.cloud.account.remote.info"
                         )}
                       </p>
@@ -137,7 +158,7 @@ export class CloudRemotePref extends LitElement {
                           ? nothing
                           : html`
                               <p>
-                                ${this.hass.localize(
+                                ${this._i18n.localize(
                                   "ui.panel.config.cloud.account.remote.info_instance_will_be_available"
                                 )}
                               </p>
@@ -148,7 +169,7 @@ export class CloudRemotePref extends LitElement {
                         readonly
                         .value=${`https://${remote_domain}`}
                         .maskedValue=${obfuscateUrl(`https://${remote_domain}`)}
-                        .label=${this.hass!.localize(
+                        .label=${this._i18n.localize(
                           "ui.panel.config.common.copy_link"
                         )}
                       ></ha-input-copy>
@@ -160,7 +181,7 @@ export class CloudRemotePref extends LitElement {
                         target="_blank"
                         rel="noreferrer"
                       >
-                        ${this.hass.localize(
+                        ${this._i18n.localize(
                           "ui.panel.config.cloud.account.remote.link_learn_how_it_works"
                         )}
                       </ha-button>
@@ -169,7 +190,7 @@ export class CloudRemotePref extends LitElement {
 
                   <ha-card
                     outlined
-                    .header=${this.hass.localize(
+                    .header=${this._i18n.localize(
                       "ui.panel.config.cloud.account.remote.security_options"
                     )}
                   >
@@ -181,26 +202,26 @@ export class CloudRemotePref extends LitElement {
                           @change=${this._toggleAllowRemoteEnabledChanged}
                         >
                           <span slot="headline"
-                            >${this.hass.localize(
+                            >${this._i18n.localize(
                               "ui.panel.config.cloud.account.remote.external_activation"
                             )}</span
                           >
                           <span slot="supporting-text"
-                            >${this.hass.localize(
+                            >${this._i18n.localize(
                               "ui.panel.config.cloud.account.remote.external_activation_secondary"
                             )}</span
                           >
                         </ha-list-item-switch>
                         <ha-list-item-base wrap-supporting-text>
                           <span slot="headline"
-                            >${this.hass.localize(
+                            >${this._i18n.localize(
                               "ui.panel.config.cloud.account.remote.certificate_info"
                             )}</span
                           >
                           <span slot="supporting-text"
                             >${
                               this.cloudStatus!.remote_certificate
-                                ? this.hass.localize(
+                                ? this._i18n.localize(
                                     "ui.panel.config.cloud.account.remote.certificate_expire",
                                     {
                                       date: formatDate(
@@ -208,8 +229,8 @@ export class CloudRemotePref extends LitElement {
                                           this.cloudStatus.remote_certificate
                                             .expire_date
                                         ),
-                                        this.hass.locale,
-                                        this.hass.config
+                                        this._i18n.locale,
+                                        this._hassConfig!
                                       ),
                                     }
                                   )
@@ -222,7 +243,7 @@ export class CloudRemotePref extends LitElement {
                             size="s"
                             @click=${this._openCertInfo}
                           >
-                            ${this.hass.localize(
+                            ${this._i18n.localize(
                               "ui.panel.config.cloud.account.remote.more_info"
                             )}
                           </ha-button>
@@ -231,14 +252,14 @@ export class CloudRemotePref extends LitElement {
                     </div>
                   </ha-card>
                   <ha-tip>
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       "ui.panel.config.cloud.account.remote.tip_custom_domain"
                     )}
                     <a
                       href="https://support.nabucasa.com/hc/en-us/articles/26497540527517"
                       target="_blank"
                       rel="noreferrer"
-                      >${this.hass.localize(
+                      >${this._i18n.localize(
                         "ui.panel.config.cloud.account.remote.tip_custom_domain_link"
                       )}</a
                     >
@@ -261,9 +282,9 @@ export class CloudRemotePref extends LitElement {
 
     try {
       if (toggle.checked) {
-        await connectCloudRemote(this.hass);
+        await connectCloudRemote(this._api.callWS);
       } else {
-        await disconnectCloudRemote(this.hass);
+        await disconnectCloudRemote(this._api.callWS);
       }
       fireEvent(this, "ha-refresh-cloud-status");
     } catch (err: any) {
@@ -278,7 +299,7 @@ export class CloudRemotePref extends LitElement {
     const toggle = ev.target;
 
     try {
-      await updateCloudPref(this.hass.callWS, {
+      await updateCloudPref(this._api.callWS, {
         remote_allow_remote_enable: toggle.checked,
       });
       fireEvent(this, "ha-refresh-cloud-status");
