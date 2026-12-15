@@ -56,6 +56,7 @@ export class HaBlueprintAutomationEditor extends HaBlueprintGenericEditor {
             `
           : ""
       }
+      ${this.renderErrors()}
       ${
         this.config.description
           ? html`<ha-markdown

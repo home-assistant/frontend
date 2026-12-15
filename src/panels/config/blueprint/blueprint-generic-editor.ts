@@ -19,6 +19,7 @@ import "../../../components/ha-markdown";
 import "../../../components/ha-selector/ha-selector";
 import "../../../components/ha-settings-row";
 import type { BlueprintAutomationConfig } from "../../../data/automation";
+import type { ConfigValidationError } from "../../../data/config";
 import type {
   BlueprintInput,
   BlueprintInputSection,
@@ -30,6 +31,13 @@ import type { BlueprintScriptConfig } from "../../../data/script";
 import { resolveSelectorContext } from "../../../data/selector";
 import { haStyle } from "../../../resources/styles";
 import type { HomeAssistant } from "../../../types";
+import { renderErrorsAlert } from "../automation/automation-error-templates";
+import {
+  BLUEPRINT_INPUT_PATH,
+  BLUEPRINT_PATH,
+  blueprintInputErrors,
+  NO_ERRORS,
+} from "../automation/automation-errors";
 
 @customElement("blueprint-generic-editor")
 export abstract class HaBlueprintGenericEditor extends LitElement {
@@ -41,7 +49,20 @@ export abstract class HaBlueprintGenericEditor extends LitElement {
 
   @property({ type: Boolean, reflect: true }) public narrow = false;
 
+  @property({ attribute: false })
+  public configErrors: ConfigValidationError[] = NO_ERRORS;
+
   @state() protected _blueprints?: Blueprints;
+
+  // A section opened to show an error stays open when the error is gone
+  private _errorInputs = new Set<string>();
+
+  protected willUpdate(changedProps: PropertyValues<this>) {
+    super.willUpdate(changedProps);
+    for (const key of this._errors.byInput.keys()) {
+      this._errorInputs.add(key);
+    }
+  }
 
   protected firstUpdated(changedProps: PropertyValues<this>) {
     super.firstUpdated(changedProps);
@@ -103,6 +124,33 @@ export abstract class HaBlueprintGenericEditor extends LitElement {
     }
   );
 
+  // Errors of an input that isn't shown are listed with the other errors
+  private _splitErrors = memoizeOne(
+    (
+      errors: ConfigValidationError[],
+      metadataInput: BlueprintMetaData["input"],
+      hidden: Set<string>
+    ) => {
+      const shown = new Set<string>();
+      for (const [key, value] of Object.entries(metadataInput ?? {})) {
+        const keys =
+          value && "input" in value ? Object.keys(value.input ?? {}) : [key];
+        keys
+          .filter((inputKey) => !hidden.has(inputKey))
+          .forEach((inputKey) => shown.add(inputKey));
+      }
+      return blueprintInputErrors(errors, shown);
+    }
+  );
+
+  private get _errors() {
+    return this._splitErrors(
+      this.configErrors,
+      this._metadataInput,
+      this._hidden
+    );
+  }
+
   private get _metadataInput() {
     return this._blueprint && "metadata" in this._blueprint
       ? this._blueprint.metadata.input
@@ -123,6 +171,15 @@ export abstract class HaBlueprintGenericEditor extends LitElement {
 
   protected abstract get _config():
     BlueprintAutomationConfig | BlueprintScriptConfig;
+
+  // Each editor places these after its own alerts, as the manual editors do
+  protected renderErrors() {
+    return renderErrorsAlert(
+      this.hass.localize,
+      this._errors.other,
+      BLUEPRINT_PATH
+    );
+  }
 
   protected renderCard() {
     const blueprint = this._blueprint;
@@ -227,11 +284,15 @@ export abstract class HaBlueprintGenericEditor extends LitElement {
     const anyRequired = inputs.some(
       ([, item]) => item === null || item.default === undefined
     );
-    const expanded = !section.collapsed || anyRequired;
+    const hasError = inputs.some(([key]) => this._errors.byInput.has(key));
+    const expanded =
+      !section.collapsed ||
+      anyRequired ||
+      inputs.some(([key]) => this._errorInputs.has(key));
 
     return html`<ha-expansion-panel
       outlined
-      .expanded=${anyRequired ? live(true) : expanded}
+      .expanded=${anyRequired || hasError ? live(true) : expanded}
       .noCollapse=${anyRequired}
     >
       ${
@@ -276,27 +337,34 @@ export abstract class HaBlueprintGenericEditor extends LitElement {
         breaks
         .content=${value?.description}
       ></ha-markdown>
-      ${html`<ha-selector
-        narrow
-        .hass=${this.hass}
-        .selector=${selector}
-        .context=${
-          value?.selector
-            ? resolveSelectorContext(value.selector, this._values)
-            : undefined
-        }
-        .key=${key}
-        .disabled=${this.disabled}
-        .required=${value?.default === undefined}
-        .placeholder=${value?.default}
-        .value=${
-          this._config.use_blueprint.input &&
-          key in this._config.use_blueprint.input
-            ? this._config.use_blueprint.input[key]
-            : value?.default
-        }
-        @value-changed=${this._inputChanged}
-      ></ha-selector>`}
+      <div>
+        <ha-selector
+          narrow
+          .hass=${this.hass}
+          .selector=${selector}
+          .context=${
+            value?.selector
+              ? resolveSelectorContext(value.selector, this._values)
+              : undefined
+          }
+          .key=${key}
+          .disabled=${this.disabled}
+          .required=${value?.default === undefined}
+          .placeholder=${value?.default}
+          .value=${
+            this._config.use_blueprint.input &&
+            key in this._config.use_blueprint.input
+              ? this._config.use_blueprint.input[key]
+              : value?.default
+          }
+          @value-changed=${this._inputChanged}
+        ></ha-selector>
+        ${renderErrorsAlert(
+          this.hass.localize,
+          this._errors.byInput.get(key) ?? NO_ERRORS,
+          [...BLUEPRINT_INPUT_PATH, key]
+        )}
+      </div>
     </ha-settings-row>`;
   }
 
@@ -403,6 +471,13 @@ export abstract class HaBlueprintGenericEditor extends LitElement {
         ha-alert {
           display: block;
           margin-bottom: 16px;
+        }
+        ha-settings-row ha-selector {
+          display: block;
+        }
+        ha-settings-row ha-alert {
+          margin-top: var(--ha-space-2);
+          margin-bottom: 0;
         }
       `,
     ];

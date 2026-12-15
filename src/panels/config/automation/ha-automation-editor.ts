@@ -513,11 +513,10 @@ export class HaAutomationEditor extends AutomationScriptEditorMixin<AutomationCo
                               .config=${this.config}
                               .disabled=${this.readOnly}
                               .saving=${this.saving}
+                              .configErrors=${this.configErrors}
                               @value-changed=${this._valueChanged}
                               @save-automation=${this._handleSaveAutomation}
-                            >
-                              ${this.renderConfigErrorsAlert("alerts")}
-                            </blueprint-automation-editor>
+                            ></blueprint-automation-editor>
                           `
                         : html`
                             <manual-automation-editor
