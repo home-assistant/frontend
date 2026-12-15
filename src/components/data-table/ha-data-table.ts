@@ -1732,13 +1732,16 @@ export class HaDataTable extends LitElement {
   ) {
     const columnId = ev.currentTarget.columnId;
     // A press on a resize handle resizes, and a drag of the header row
-    // scrolls, rather than sorting. A click from the keyboard has no press
-    // (detail 0), so an earlier drag doesn't count
+    // scrolls, rather than sorting. Only a drag that moved the row counts,
+    // so a click that wobbles still sorts. A click from the keyboard has no
+    // press (detail 0), so an earlier drag doesn't count
     if (
       !this.columns[columnId].sortable ||
       (ev.target instanceof HTMLElement &&
         ev.target.closest(".resize-handle")) ||
-      (ev.detail !== 0 && this._headerDrag.scrolled)
+      (ev.detail !== 0 &&
+        this._headerDrag.scrolled &&
+        this._headerRow?.scrollLeft !== this._headerDrag.scrollLeft)
     ) {
       return;
     }
