@@ -99,7 +99,7 @@ class HuiLightColorFavoritesCardFeature
         const entityId = this.context!.entity_id!;
         return subscribeEntityRegistryEntries(
           connection,
-          { entityIds: [entityId] },
+          { entity_ids: [entityId] },
           (entries) => {
             this._entry = entries[entityId];
           }

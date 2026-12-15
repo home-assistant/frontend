@@ -11,7 +11,7 @@ describe("subscribeEntityRegistryEntries", () => {
 
     await subscribeEntityRegistryEntries(
       conn,
-      { entityIds: ["light.kitchen", "light.hall"] },
+      { entity_ids: ["light.kitchen", "light.hall"] },
       onChange
     );
     expect(subscribeMessage.mock.calls[0][1]).toEqual({
@@ -92,7 +92,7 @@ describe("subscribeEntityRegistryEntries", () => {
 
     const unsub = await subscribeEntityRegistryEntries(
       conn,
-      { entityIds: ["light.kitchen", "light.hall"] },
+      { entity_ids: ["light.kitchen", "light.hall"] },
       onChange
     );
 

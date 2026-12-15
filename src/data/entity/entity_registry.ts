@@ -358,17 +358,9 @@ export const subscribeEntityRegistry = (
  */
 export const subscribeEntityRegistryEntries = (
   conn: Connection,
-  target: { entityIds: string[] } | { domains: string[] },
+  request: { entity_ids: string[] } | { domains: string[] },
   onChange: (entries: Record<string, ExtEntityRegistryEntry | null>) => void
 ): Promise<UnsubscribeFunc> => {
-  // The request, and what to report when Core rejects it
-  const [request, noEntries] =
-    "entityIds" in target
-      ? [
-          { entity_ids: target.entityIds },
-          Object.fromEntries(target.entityIds.map((id) => [id, null])),
-        ]
-      : [{ domains: target.domains }, {}];
   let entries: Record<string, ExtEntityRegistryEntry | null> = {};
   // After a reconnect Core sends the current entries again, but not which ones
   // were removed meanwhile, so the ones known until then are dropped
@@ -394,7 +386,11 @@ export const subscribeEntityRegistryEntries = (
         // Core answered with an error, such as a Core without the command: there
         // are no entries, so nothing waits for them.
         stopListening();
-        onChange(noEntries);
+        onChange(
+          "entity_ids" in request
+            ? Object.fromEntries(request.entity_ids.map((id) => [id, null]))
+            : {}
+        );
         return () => undefined;
       }
     );
