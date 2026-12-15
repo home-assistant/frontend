@@ -2972,6 +2972,8 @@ export class HaDataTable extends LitElement {
         .mdc-data-table__table.resizing,
         .mdc-data-table__table.resizing * {
           cursor: col-resize;
+          user-select: none;
+          -webkit-user-select: none;
         }
 
         /* Only while Fit to content measures: nothing wraps, but line breaks
