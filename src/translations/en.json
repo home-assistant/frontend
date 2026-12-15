@@ -11544,6 +11544,8 @@
             "url_path": "URL path",
             "start_listening": "Start listening",
             "pipeline_id": "Assistant",
+            "other": "Other",
+            "choose_action": "Choose action",
             "actions": {
               "default_action": "Default",
               "perform-action": "Perform action",

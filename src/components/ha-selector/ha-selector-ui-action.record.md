@@ -26,7 +26,7 @@ editors: []
 
 `[review]`
 
-Wraps `hui-action-editor`. The editor lives in `src/panels/lovelace/components/`.
+Built on `LitElement`. Takes its action types from `hui-action-editor` in `src/panels/lovelace/components/`.
 
 ### Out of scope
 
@@ -44,16 +44,17 @@ Wraps `hui-action-editor`. The editor lives in `src/panels/lovelace/components/`
 
 **Variants**
 
-`[open]`
+- `variant.1` `[open]` Prototype, not decided: the actions are shown as boxes instead of a dropdown. More info, toggle and nothing each get a box. The other actions sit in a dropdown in the last box.
+- `variant.2` `[open]` Prototype, not decided: perform action is picked and set up in a dialog, and shown as a row like an automation action.
 
 **States** `[review]`
 
-- `state.1` Mismatch: the component has no disabled property and passes none, so the editor stays editable when the form is disabled.
+- `state.1` Disabled: the boxes, the dropdown and the fields below them can't be changed.
 
 **Behaviour** `[review]`
 
 - `behaviour.1` The actions on offer and the default action come from the selector.
-- `behaviour.2` The helper text is passed as the editor's tooltip text.
+- `behaviour.2` The helper text is shown below the boxes.
 
 **Content**
 
@@ -81,7 +82,7 @@ Wraps `hui-action-editor`. The editor lives in `src/panels/lovelace/components/`
 
 `[review]`
 
-A `LitElement` that renders `hui-action-editor` from `src/panels/lovelace/components/` and fires its value again. No custom properties of its own.
+A `LitElement` that renders the boxes, an `ha-dropdown` for the other actions, and the fields of the picked action. Perform action opens `dialog-perform-action` from `src/dialogs/perform-action/`, which holds an `ha-service-control`. No custom properties of its own.
 
 ## 4. Usage
 
