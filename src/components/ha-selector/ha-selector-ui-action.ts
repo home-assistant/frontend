@@ -445,6 +445,7 @@ export class HaSelectorUiAction extends LitElement {
   static styles = css`
     :host {
       display: block;
+      container-type: inline-size;
     }
     .label {
       font-size: var(--ha-font-size-m);
@@ -495,17 +496,17 @@ export class HaSelectorUiAction extends LitElement {
     }
     .option > span {
       max-width: 100%;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      min-width: 0;
+      text-align: center;
+      overflow-wrap: anywhere;
+      hyphens: auto;
     }
     .option .with-chevron {
       display: flex;
       align-items: center;
     }
     .option .with-chevron span {
-      overflow: hidden;
-      text-overflow: ellipsis;
+      min-width: 0;
     }
     .option .chevron {
       --mdc-icon-size: 16px;
@@ -528,6 +529,29 @@ export class HaSelectorUiAction extends LitElement {
     .option:disabled {
       cursor: not-allowed;
       opacity: 0.5;
+    }
+    @container (max-width: 420px) {
+      .options {
+        grid-auto-flow: row;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .option {
+        flex-direction: row;
+        justify-content: flex-start;
+        gap: var(--ha-space-2);
+        padding: var(--ha-space-2) var(--ha-space-3);
+        min-height: 48px;
+      }
+      .option ha-svg-icon {
+        flex: none;
+      }
+      .option > span {
+        flex: 1;
+        text-align: start;
+      }
+      .option .with-chevron span {
+        flex: 1;
+      }
     }
     ha-dropdown-item.selected {
       font-weight: var(--ha-font-weight-medium);
