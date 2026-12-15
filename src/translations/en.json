@@ -3861,8 +3861,13 @@
             "integrations_page": "Integrations page",
             "no_areas": "Looks like you have no areas yet!",
             "other_areas": "Other areas",
-            "create_area": "Create area",
-            "create_floor": "Create floor",
+            "add_dialog": {
+              "title": "Add to your home",
+              "floor": "Floor",
+              "floor_description": "A group of areas, like the ground floor.",
+              "area": "Area",
+              "area_description": "A room or an area, like the kitchen."
+            },
             "floor": {
               "edit_floor": "Edit floor",
               "delete_floor": "Delete floor",
