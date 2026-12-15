@@ -60,7 +60,7 @@ Storing or applying sizes; the parent component owns its layout, limits and pers
 **States** `[review]`
 
 - `state.1` `[open]` Hover, keyboard focus, dragging and menu open: the bar takes the primary colour and is fully visible. Hover applies only on devices that support hover.
-- `state.2` `[open]` Disabled: not focusable, no hover or focus colour, and pointer events are ignored.
+- `state.2` `[open]` Disabled: not focusable, no hover or focus colour, and pointer events are ignored. Disabling closes any open menu and cancels an active drag.
 
 **Behaviour** `[review]`
 

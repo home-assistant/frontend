@@ -35,6 +35,61 @@ export interface HaResizeMenuAction {
 /** An item or visual divider in the resize handle's menu. */
 export type HaResizeMenuItem = HaResizeMenuAction | "divider";
 
+const RESIZE_ANIMATION_MS = 150;
+
+/**
+ * Smoothly eases a resize value with cubic ease-out, jumping straight to `to`
+ * when motion is reduced or the delta is below `epsilon`. Returns a cancel
+ * callback while the animation is running, or `undefined` when it ran at once.
+ */
+export const animateResize = ({
+  from,
+  to,
+  onFrame,
+  onDone,
+  duration = RESIZE_ANIMATION_MS,
+  epsilon = 0.05,
+}: {
+  from: number;
+  to: number;
+  onFrame: (value: number) => void;
+  onDone: (value: number) => void;
+  duration?: number;
+  epsilon?: number;
+}): (() => void) | undefined => {
+  if (
+    Math.abs(to - from) < epsilon ||
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+  ) {
+    onDone(to);
+    return undefined;
+  }
+
+  let frame: number | undefined;
+  const start = performance.now();
+
+  const step = (now: number) => {
+    const progress = Math.min(1, (now - start) / duration);
+    if (progress < 1) {
+      const eased = 1 - (1 - progress) ** 3;
+      onFrame(from + (to - from) * eased);
+      frame = requestAnimationFrame(step);
+    } else {
+      frame = undefined;
+      onDone(to);
+    }
+  };
+
+  frame = requestAnimationFrame(step);
+
+  return () => {
+    if (frame !== undefined) {
+      cancelAnimationFrame(frame);
+      frame = undefined;
+    }
+  };
+};
+
 const RESIZE_SLOP = 4;
 const RESIZE_TOUCH_SLOP = 8;
 const DOUBLE_CLICK_DELAY = 250;
@@ -131,12 +186,37 @@ export class HaResizeHandle extends LitElement {
       cancelAnimationFrame(this._repositionFrame);
       this._repositionFrame = undefined;
     }
-    window.removeEventListener("keydown", this._escapeDrag);
+    window.removeEventListener("keydown", this._escapeDrag, { capture: true });
     this._drag = undefined;
     this._dragging = false;
   }
 
+  protected willUpdate(changedProps: PropertyValues<this>) {
+    if (changedProps.has("disabled") && this.disabled) {
+      this._menuOpen = false;
+      this._dragging = false;
+    }
+  }
+
   protected updated(changedProps: PropertyValues<this>) {
+    if (changedProps.has("disabled") && this.disabled) {
+      this._clearPendingMenu();
+      this._pressed = undefined;
+      if (this._menu?.open) {
+        this._menu.open = false;
+      }
+      if (this._drag) {
+        const drag = this._drag;
+        window.removeEventListener("keydown", this._escapeDrag, {
+          capture: true,
+        });
+        this._drag = undefined;
+        if (drag.moved && !drag.cancelled) {
+          fireEvent(this, "resize-end", { cancelled: true });
+        }
+      }
+      return;
+    }
     if (this._menuOpen && changedProps.has("valueNow")) {
       this._scheduleMenuReposition();
     }
@@ -250,6 +330,7 @@ export class HaResizeHandle extends LitElement {
   private _press(ev: PointerEvent) {
     if (
       this.disabled ||
+      this._drag ||
       (ev.pointerType === "mouse" && ev.button !== 0) ||
       this._isSlottedControl(ev)
     ) {
@@ -262,7 +343,7 @@ export class HaResizeHandle extends LitElement {
       return;
     }
     this._handle.setPointerCapture(ev.pointerId);
-    window.addEventListener("keydown", this._escapeDrag);
+    window.addEventListener("keydown", this._escapeDrag, { capture: true });
     this._drag = {
       pointerId: ev.pointerId,
       startX: ev.clientX,
@@ -303,7 +384,7 @@ export class HaResizeHandle extends LitElement {
     if (!drag || ev.pointerId !== drag.pointerId) {
       return;
     }
-    window.removeEventListener("keydown", this._escapeDrag);
+    window.removeEventListener("keydown", this._escapeDrag, { capture: true });
     this._drag = undefined;
     this._dragging = false;
     if (drag.cancelled) {
@@ -328,7 +409,7 @@ export class HaResizeHandle extends LitElement {
     if (!drag || drag.pointerId !== ev.pointerId) {
       return;
     }
-    window.removeEventListener("keydown", this._escapeDrag);
+    window.removeEventListener("keydown", this._escapeDrag, { capture: true });
     this._drag = undefined;
     this._dragging = false;
     if (drag.moved && !drag.cancelled) {
@@ -342,7 +423,8 @@ export class HaResizeHandle extends LitElement {
       return;
     }
     ev.preventDefault();
-    window.removeEventListener("keydown", this._escapeDrag);
+    ev.stopPropagation();
+    window.removeEventListener("keydown", this._escapeDrag, { capture: true });
     drag.cancelled = true;
     this._dragging = false;
     if (drag.moved) {
@@ -351,7 +433,7 @@ export class HaResizeHandle extends LitElement {
   };
 
   private _click(ev: MouseEvent) {
-    if (this._isSlottedControl(ev)) {
+    if (this.disabled || this._isSlottedControl(ev)) {
       return;
     }
     const pressed = this._pressed;
@@ -488,7 +570,7 @@ export class HaResizeHandle extends LitElement {
       this._menuRendered = true;
       await this.updateComplete;
     }
-    if (!this._menu || !this._anchor) {
+    if (this.disabled || !this._menu || !this._anchor) {
       return;
     }
     this._positionAnchor(this._anchor, clientX, clientY);
@@ -562,6 +644,9 @@ export class HaResizeHandle extends LitElement {
     }
     this._menuOpen = false;
     menu.anchorElement = undefined;
+    if (this.disabled) {
+      return;
+    }
     const active = deepActiveElement();
     if (
       active &&
@@ -608,6 +693,11 @@ export class HaResizeHandle extends LitElement {
     :host([appearance="subtle"]) {
       width: var(--ha-resize-handle-size, 24px);
       height: 100%;
+    }
+
+    :host([appearance="subtle"][orientation="horizontal"]) {
+      width: 100%;
+      height: var(--ha-resize-handle-size, 24px);
     }
 
     :host([appearance="divider"]) {
@@ -703,6 +793,21 @@ export class HaResizeHandle extends LitElement {
         opacity var(--ha-animation-duration-fast) ease-out,
         transform var(--ha-animation-duration-fast) ease-out,
         background-color var(--ha-animation-duration-fast) ease-out;
+    }
+
+    :host([appearance="subtle"][orientation="horizontal"]) .handle::after {
+      top: auto;
+      bottom: var(--ha-resize-handle-line-offset, 0);
+      left: var(--ha-resize-handle-line-inset, var(--ha-space-4));
+      right: var(--ha-resize-handle-line-inset, var(--ha-space-4));
+      inset-inline-start: var(--ha-resize-handle-line-inset, var(--ha-space-4));
+      inset-inline-end: var(--ha-resize-handle-line-inset, var(--ha-space-4));
+      width: auto;
+      height: 2px;
+      transform: var(
+        --_subtle-transform,
+        var(--ha-resize-handle-transform, scaleX(0.3))
+      );
     }
 
     :host([appearance="divider"]) .handle {

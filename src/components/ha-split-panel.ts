@@ -15,13 +15,15 @@ import { consume } from "../common/decorators/consume";
 import type { HASSDomEvent } from "../common/dom/fire_event";
 import type { LocalizeFunc } from "../common/translations/localize";
 import { internationalizationContext } from "../data/context";
-import "./ha-resize-handle";
-import type { HaResizeHandle, HaResizeMenuItem } from "./ha-resize-handle";
+import {
+  animateResize,
+  type HaResizeHandle,
+  type HaResizeMenuItem,
+} from "./ha-resize-handle";
 
 const SPLIT_KEY_STEP = 1;
 const SPLIT_KEY_BIG_STEP = 10;
 const SPLIT_MENU_STEP = 5;
-const SPLIT_ANIMATION_MS = 150;
 
 const clampPosition = (value: number) => Math.min(100, Math.max(0, value));
 
@@ -41,7 +43,7 @@ export class HaSplitPanel extends SplitPanel {
 
   private _positionBeforeDrag = 50;
 
-  private _animationFrame?: number;
+  private _cancelAnim?: () => void;
 
   private _animationTarget?: number;
 
@@ -149,26 +151,52 @@ export class HaSplitPanel extends SplitPanel {
     `;
   }
 
-  private _axisSize(): number {
+  private _contentAxis() {
     const rect = this.getBoundingClientRect();
+    const style = getComputedStyle(this);
 
-    return this.orientation === "vertical" ? rect.height : rect.width;
+    if (this.orientation === "vertical") {
+      const start =
+        (parseFloat(style.borderTopWidth) || 0) +
+        (parseFloat(style.paddingTop) || 0);
+
+      const end =
+        (parseFloat(style.borderBottomWidth) || 0) +
+        (parseFloat(style.paddingBottom) || 0);
+
+      return {
+        origin: rect.top + start,
+        size: Math.max(0, rect.height - start - end),
+      };
+    }
+
+    const start =
+      (parseFloat(style.borderLeftWidth) || 0) +
+      (parseFloat(style.paddingLeft) || 0);
+
+    const end =
+      (parseFloat(style.borderRightWidth) || 0) +
+      (parseFloat(style.paddingRight) || 0);
+
+    return {
+      origin: rect.left + start,
+      size: Math.max(0, rect.width - start - end),
+    };
   }
 
   private _drawnPosition(): number {
-    const size = this._axisSize();
+    const { origin, size } = this._contentAxis();
 
     if (!this._resizeHandle || !size) {
       return this.position;
     }
 
-    const host = this.getBoundingClientRect();
     const bar = this._resizeHandle.getBoundingClientRect();
 
     const center =
-      this.orientation === "vertical"
-        ? bar.top + bar.height / 2 - host.top
-        : bar.left + bar.width / 2 - host.left;
+      (this.orientation === "vertical"
+        ? bar.top + bar.height / 2
+        : bar.left + bar.width / 2) - origin;
 
     const fromPrimary = this.primary === "end" ? size - center : center;
 
@@ -176,47 +204,35 @@ export class HaSplitPanel extends SplitPanel {
   }
 
   private _cancelAnimation() {
-    if (this._animationFrame !== undefined) {
-      cancelAnimationFrame(this._animationFrame);
-      this._animationFrame = undefined;
-    }
-
+    this._cancelAnim?.();
+    this._cancelAnim = undefined;
     this._animationTarget = undefined;
   }
 
   private _animateTo(target: number) {
     const clamped = clampPosition(target);
-    const from = this._drawnPosition();
     this._cancelAnimation();
 
-    if (
-      Math.abs(clamped - from) < 0.05 ||
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-    ) {
-      this.position = clamped;
-
-      return;
-    }
-
-    this._animationTarget = clamped;
-    const start = performance.now();
-
-    const step = (now: number) => {
-      const progress = Math.min(1, (now - start) / SPLIT_ANIMATION_MS);
-      // Cubic ease-out for a crisp settle
-      const eased = 1 - (1 - progress) ** 3;
-      this.position = from + (clamped - from) * eased;
+    const apply = (value: number) => {
+      this.position = value;
       this.updateComplete.then(() => this._resizeHandle?.repositionMenu());
-
-      if (progress < 1) {
-        this._animationFrame = requestAnimationFrame(step);
-      } else {
-        this._animationFrame = undefined;
-        this._animationTarget = undefined;
-      }
     };
 
-    this._animationFrame = requestAnimationFrame(step);
+    const cancel = animateResize({
+      from: this._drawnPosition(),
+      to: clamped,
+      onFrame: apply,
+      onDone: (value) => {
+        this._cancelAnim = undefined;
+        this._animationTarget = undefined;
+        apply(value);
+      },
+    });
+
+    if (cancel) {
+      this._cancelAnim = cancel;
+      this._animationTarget = clamped;
+    }
   }
 
   private _stepBy(amount: number) {
@@ -267,7 +283,7 @@ export class HaSplitPanel extends SplitPanel {
   }
 
   private _handleResizeMove(ev: HASSDomEvent<HASSDomEvents["resize-move"]>) {
-    const size = this._axisSize();
+    const { size } = this._contentAxis();
 
     if (!size) {
       return;
