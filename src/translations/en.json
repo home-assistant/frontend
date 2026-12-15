@@ -884,13 +884,7 @@
             "area_missing": "No area assigned",
             "floor_missing": "No floor assigned",
             "device_missing": "No related device"
-          },
-          "mode_composed": "Composed",
-          "mode_custom": "Custom",
-          "search": "Search name",
-          "custom_name": "Custom name",
-          "no_more_parts": "Nothing left to add",
-          "restore": "[%key:ui::dialogs::entity_registry::editor::restore_name%]"
+          }
         },
         "entity-attribute-picker": {
           "attribute": "Attribute",
