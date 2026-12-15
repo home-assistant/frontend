@@ -4,8 +4,10 @@ import { LitElement, css, html, nothing } from "lit";
 import { property, state } from "lit/decorators";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
 import { deepEqual } from "../../common/util/deep-equal";
+import "../../components/animation/ha-fade-in";
 import "../../components/ha-button";
 import "../../components/ha-icon-button";
+import "../../components/ha-spinner";
 import "../../components/ha-top-app-bar-fixed";
 import {
   fetchFrontendSystemDataAfterSaves,
@@ -96,7 +98,10 @@ export abstract class HaHomeSummaryPanelBase<
   private async _setup() {
     this._loadConfigPromise = this._loadConfig();
     await Promise.all([
-      this.hass.loadFragmentTranslation("lovelace"),
+      this.hass.loadFragmentTranslation("lovelace").catch((err) => {
+        // eslint-disable-next-line no-console
+        console.error("Failed to load Lovelace translations:", err);
+      }),
       this._loadConfigPromise,
     ]);
     this._setLovelace();
@@ -173,7 +178,11 @@ export abstract class HaHomeSummaryPanelBase<
                   ></hui-view>
                 </hui-view-container>
               `
-            : nothing
+            : html`
+                <ha-fade-in class="loading" .delay=${500}>
+                  <ha-spinner size="large"></ha-spinner>
+                </ha-fade-in>
+              `
         }
       </ha-top-app-bar-fixed>
     `;
@@ -293,6 +302,12 @@ export abstract class HaHomeSummaryPanelBase<
         hui-view {
           flex: 1 1 100%;
           max-width: 100%;
+        }
+        .loading {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          height: 100%;
         }
       `,
     ];

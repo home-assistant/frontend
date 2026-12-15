@@ -37,7 +37,12 @@ import { showEditHomeDialog } from "./dialogs/show-dialog-edit-home";
 import { showNewOverviewDialog } from "./dialogs/show-dialog-new-overview";
 import { hasLegacyOverviewPanel } from "../../data/panel";
 
-const HOME_SYSTEM_DATA_KEYS = ["security", "maintenance", "climate"] as const;
+const HOME_SYSTEM_DATA_KEYS = [
+  "security",
+  "maintenance",
+  "climate",
+  "light",
+] as const;
 
 type HomeSystemDataKey = (typeof HOME_SYSTEM_DATA_KEYS)[number];
 
@@ -61,6 +66,7 @@ class PanelHome extends SubscribeMixin(LitElement) {
     security: {},
     maintenance: {},
     climate: {},
+    light: {},
   };
 
   @state() private _extraActionItems?: ExtraActionItem[];
@@ -73,6 +79,7 @@ class PanelHome extends SubscribeMixin(LitElement) {
     security: 0,
     maintenance: 0,
     climate: 0,
+    light: 0,
   };
 
   public hassSubscribe() {
@@ -416,6 +423,7 @@ class PanelHome extends SubscribeMixin(LitElement) {
         alert_entities: this._systemData.security.alert_entities,
         maintenance_hidden_entities: this._systemData.maintenance.hidden,
         climate_hidden_entities: this._systemData.climate.hidden,
+        light_hidden_entities: this._systemData.light.hidden,
         favorite_entities: this._config?.favorite_entities,
         home_panel: true,
         hide_welcome_message: this._config?.hide_welcome_message,
