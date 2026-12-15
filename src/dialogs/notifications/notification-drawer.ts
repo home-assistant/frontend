@@ -9,7 +9,7 @@ import { LitElement, html, css, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { consume } from "../../common/decorators/consume";
-import { preserveUnchangedEntityStatesRecord } from "../../common/decorators/consume-context-entry";
+import { consumeFilteredStates } from "../../common/decorators/consume-context-entry";
 import { transform } from "../../common/decorators/transform";
 import { estimateDirection } from "../../common/util/estimate-direction";
 import { KeyboardShortcutMixin } from "../../mixins/keyboard-shortcut-mixin";
@@ -22,7 +22,6 @@ import {
   apiContext,
   connectionContext,
   internationalizationContext,
-  statesContext,
 } from "../../data/context";
 import type { HomeAssistantConnection } from "../../types";
 import "./notification-item";
@@ -40,23 +39,9 @@ export class HuiNotificationDrawer extends KeyboardShortcutMixin(LitElement) {
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, HassEntityStates>({
-    transformer: function (this: HuiNotificationDrawer, states) {
-      if (!this._open) {
-        return this._configurators ?? {};
-      }
-      const configurators: HassEntityStates = {};
-      for (const entityId of Object.keys(states ?? {})) {
-        if (computeDomain(entityId) === "configurator") {
-          configurators[entityId] = states[entityId];
-        }
-      }
-      return preserveUnchangedEntityStatesRecord(
-        this._configurators,
-        configurators
-      );
-    },
+  @consumeFilteredStates({
+    filter: (entityId) => computeDomain(entityId) === "configurator",
+    when: (host: HuiNotificationDrawer) => host._open,
     watch: ["_open"],
   })
   private _configurators: HassEntityStates = {};
