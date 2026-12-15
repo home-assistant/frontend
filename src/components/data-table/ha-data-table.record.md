@@ -86,7 +86,7 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 - `behaviour.9` Collapsed groups don't get a sticky group header.
 - `behaviour.10` `[open]` With resizable columns, a handle's line grows into view when the pointer is over the header row, and always shows on a touch screen.
 - `behaviour.11` `[open]` Dragging a handle sets its column's width as the pointer moves, with a line down through the rows showing the edge and the width. Esc puts the width back, and the rest of that press does nothing.
-- `behaviour.12` `[open]` Pressing a handle without dragging opens a menu with Wider, Narrower and Fit to content, then a divider, then Reset width and Reset all widths, each with an icon. Pressing the handle again, or anywhere else, closes it. A double click fits the column to its content, its longest line for a column that wraps.
+- `behaviour.12` `[open]` Pressing a handle without dragging opens a menu with Wider, Narrower and Fit to content, then a divider, then Reset width and Reset all widths, each with an icon. Pressing the handle again, or anywhere else, closes it. A double click fits the column to its content, its longest line for a column that wraps. Content that fits itself to its column, such as labels, keeps the column's width.
 - `behaviour.13` `[open]` No column goes narrower than its whole heading, with room for the sort arrow and the handle. Columns without a set width are at least that wide too.
 - `behaviour.14` `[open]` A column given a width keeps it, and the other columns share the rest. When they don't fit, the table scrolls sideways.
 - `behaviour.15` `[open]` The table reports each width change, so the page can save the widths.

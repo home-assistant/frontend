@@ -392,6 +392,7 @@ export class HaDataTable extends LitElement {
     this._scheduleStickyGroupUpdate();
     this._updateRowWidth();
     this._updateHandleValues();
+    this._positionGuide();
   });
 
   private _firstVisibleIndex = 0;
@@ -535,7 +536,13 @@ export class HaDataTable extends LitElement {
       this._headingsChanged = true;
       this._widthsChanged = true;
     }
-    if (properties.has("columnWidths") || properties.has("_liveWidth")) {
+    // The least widths count once they're drawn, so the handles read their
+    // values after the render they cause
+    if (
+      properties.has("columnWidths") ||
+      properties.has("_liveWidth") ||
+      properties.has("_headingMins")
+    ) {
       this._widthsChanged = true;
     }
 
@@ -1879,7 +1886,6 @@ export class HaDataTable extends LitElement {
     });
     if (!this._sameSizes(mins, this._headingMins)) {
       this._headingMins = mins;
-      this._widthsChanged = true;
     }
   };
 
@@ -2008,7 +2014,8 @@ export class HaDataTable extends LitElement {
       slop: ev.pointerType === "mouse" ? RESIZE_SLOP : RESIZE_TOUCH_SLOP,
       moved: false,
       cancelled: false,
-      // Pressing the handle whose menu is open closes it, not reopens it
+      // Pressing the handle whose menu is open closes it, not reopens it. A
+      // drag from that press still resizes
       closesMenu: Boolean(
         this._resizeMenu?.open && this._menuKey === handle.columnId
       ),
@@ -2042,13 +2049,16 @@ export class HaDataTable extends LitElement {
     }
     const width = this._liveWidth?.width;
     this._endResize();
-    if (resize.cancelled || resize.closesMenu) {
+    if (resize.cancelled) {
       return;
     }
     if (resize.moved) {
       if (width !== undefined) {
         this._setColumnWidth(resize.key, width, resize.width);
       }
+      return;
+    }
+    if (resize.closesMenu) {
       return;
     }
     // The menu opens on the click this release fires: opened now, a tap's
@@ -2247,6 +2257,11 @@ export class HaDataTable extends LitElement {
 
     if (this._headerRow) {
       this._headerRow.scrollLeft = e.target.scrollLeft;
+    }
+
+    // The guide stays at its column's edge as the columns scroll sideways
+    if (this._guideKey !== undefined) {
+      this._positionGuide();
     }
 
     this._scheduleStickyGroupUpdate();
