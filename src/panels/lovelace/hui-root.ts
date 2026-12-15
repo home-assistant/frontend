@@ -1477,10 +1477,10 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
       const title = [this.hass!.localize(item.key), item.suffix].join(" ");
       showListItemsDialog(this, {
         title: title,
-        mode: this.narrow ? "bottom-sheet" : "dialog",
         items: item.subItems!.map((si) => ({
           iconPath: si.icon,
           label: this.hass!.localize(si.key),
+          next: true,
           action: si.action,
         })),
       });
