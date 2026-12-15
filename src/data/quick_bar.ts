@@ -204,7 +204,7 @@ const generateReloadCommands = (
   hass: HomeAssistant
 ): ActionCommandComboBoxItem[] => {
   // Get all domains that have a direct "reload" service
-  const reloadableDomains = componentsWithService(hass, "reload");
+  const reloadableDomains = componentsWithService(hass.services, "reload");
 
   const commands = reloadableDomains.map((domain) => ({
     primary:

@@ -146,11 +146,11 @@ export const getLogbookDataFromServer = (
 };
 
 export const getLogbookActionCalls = (
-  hass: Pick<HomeAssistant, "callWS">,
+  callWS: HomeAssistant["callWS"],
   startDate: string,
   endDate: string
 ): Promise<LogbookActionCall[]> =>
-  hass.callWS({
+  callWS({
     type: "logbook/get_action_calls",
     start_time: startDate,
     end_time: endDate,

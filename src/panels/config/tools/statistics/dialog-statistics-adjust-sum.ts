@@ -1,9 +1,17 @@
+import type { ContextType } from "@lit/context";
 import { formatISO9075 } from "date-fns";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { formatDateTime } from "../../../../common/datetime/format_date_time";
+import { consume } from "../../../../common/decorators/consume";
+import {
+  consumeEntityRegistryEntry,
+  consumeEntityStates,
+} from "../../../../common/decorators/consume-context-entry";
+import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { formatNumberWithUnit } from "../../../../common/number/format_number";
 import "../../../../components/ha-spinner";
@@ -15,6 +23,12 @@ import "../../../../components/ha-selector/ha-selector-datetime";
 import "../../../../components/ha-selector/ha-selector-number";
 import "../../../../components/item/ha-list-item-button";
 import "../../../../components/list/ha-list-base";
+import {
+  apiContext,
+  configContext,
+  internationalizationContext,
+} from "../../../../data/context";
+import type { EntityRegistryDisplayEntry } from "../../../../data/entity/entity_registry";
 import type { StatisticValue } from "../../../../data/recorder";
 import {
   adjustStatisticsSum,
@@ -28,7 +42,7 @@ import type {
 import { showAlertDialog } from "../../../../dialogs/generic/show-dialog-box";
 import { DirtyStateProviderMixin } from "../../../../mixins/dirty-state-provider-mixin";
 import { haStyle, haStyleDialog } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistantConfig } from "../../../../types";
 import { showToast } from "../../../../util/toast";
 import type { DialogStatisticsAdjustSumParams } from "./show-dialog-statistics-adjust-sum";
 
@@ -50,9 +64,33 @@ interface AdjustState {
 export class DialogStatisticsFixUnsupportedUnitMetadata extends DirtyStateProviderMixin<AdjustState>()(
   LitElement
 ) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @state() private _params?: DialogStatisticsAdjustSumParams;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig>({
+    transformer: (value) => value?.config,
+  })
+  private _hassConfig!: HassConfig;
+
+  @state()
+  @consumeEntityStates({
+    entityIdPath: ["_params", "statistic", "statistic_id"],
+  })
+  private _stateObjs?: Record<string, HassEntityState>;
+
+  @state()
+  @consumeEntityRegistryEntry({
+    entityIdPath: ["_params", "statistic", "statistic_id"],
+  })
+  private _entry?: EntityRegistryDisplayEntry;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _open = false;
 
@@ -82,8 +120,6 @@ export class DialogStatisticsFixUnsupportedUnitMetadata extends DirtyStateProvid
     datetime: {},
   };
 
-  private _precision = 2;
-
   private _amountSelector = memoizeOne(
     (
       unit_of_measurement: string | undefined,
@@ -107,10 +143,18 @@ export class DialogStatisticsFixUnsupportedUnitMetadata extends DirtyStateProvid
     this._moment = formatISO9075(now);
     this._showingOutliers = false;
     this._adjustedChanges.clear();
-    this._refreshStats();
+  }
 
-    const entry = this.hass.entities[params.statistic.statistic_id];
-    this._precision = Math.max(entry?.display_precision ?? 0, 2);
+  protected willUpdate(changedProps: PropertyValues) {
+    super.willUpdate(changedProps);
+    // Contexts are not there yet in showDialog() when the dialog first opens.
+    if (changedProps.has("_params") && this._params) {
+      this._refreshStats();
+    }
+  }
+
+  private get _precision(): number {
+    return Math.max(this._entry?.display_precision ?? 0, 2);
   }
 
   public closeDialog(): void {
@@ -149,12 +193,12 @@ export class DialogStatisticsFixUnsupportedUnitMetadata extends DirtyStateProvid
           appearance="plain"
           @click=${this._showOutliers}
         >
-          ${this.hass.localize(
+          ${this._i18n.localize(
             "ui.panel.config.tools.tabs.statistics.fix_issue.adjust_sum.outliers"
           )}
         </ha-button>
         <ha-button slot="primaryAction" data-dialog="close">
-          ${this.hass.localize("ui.common.close")}
+          ${this._i18n.localize("ui.common.close")}
         </ha-button>
       `;
     } else {
@@ -166,14 +210,14 @@ export class DialogStatisticsFixUnsupportedUnitMetadata extends DirtyStateProvid
           @click=${this._clearChosenStatistic}
           appearance="plain"
         >
-          ${this.hass.localize("ui.common.back")}</ha-button
+          ${this._i18n.localize("ui.common.back")}</ha-button
         >
         <ha-button
           slot="primaryAction"
           .disabled=${this._busy || !this.isDirtyState}
           @click=${this._fixIssue}
         >
-          ${this.hass.localize(
+          ${this._i18n.localize(
             "ui.panel.config.tools.tabs.statistics.fix_issue.adjust_sum.adjust"
           )}</ha-button
         >
@@ -183,7 +227,7 @@ export class DialogStatisticsFixUnsupportedUnitMetadata extends DirtyStateProvid
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${this.hass.localize(
+        header-title=${this._i18n.localize(
           "ui.panel.config.tools.tabs.statistics.fix_issue.adjust_sum.title"
         )}
         .preventScrimClose=${this.isDirtyState}
@@ -195,19 +239,6 @@ export class DialogStatisticsFixUnsupportedUnitMetadata extends DirtyStateProvid
     `;
   }
 
-  protected shouldUpdate(changedProps: PropertyValues<this>): boolean {
-    if (changedProps.size !== 1 || !changedProps.has("hass")) {
-      return true;
-    }
-    // We only respond to hass changes if the translations or locale changed
-    const oldHass = changedProps.get("hass") as HomeAssistant | undefined;
-    return (
-      !oldHass ||
-      oldHass.localize !== this.hass.localize ||
-      oldHass.locale !== this.hass.locale
-    );
-  }
-
   private _renderPickStatistic() {
     let stats: TemplateResult;
 
@@ -215,7 +246,7 @@ export class DialogStatisticsFixUnsupportedUnitMetadata extends DirtyStateProvid
       stats = html`<ha-spinner></ha-spinner>`;
     } else if (this._statsHour.length < 1 && this._stats5min.length < 1) {
       stats = html`<p>
-        ${this.hass.localize(
+        ${this._i18n.localize(
           "ui.panel.config.tools.tabs.statistics.fix_issue.adjust_sum.no_statistics_found"
         )}
       </p>`;
@@ -223,7 +254,7 @@ export class DialogStatisticsFixUnsupportedUnitMetadata extends DirtyStateProvid
       const data =
         this._stats5min.length >= 1 ? this._stats5min : this._statsHour;
       const unit = getDisplayUnit(
-        this.hass.states,
+        this._stateObjs ?? {},
         this._params!.statistic.statistic_id,
         this._params!.statistic
       );
@@ -233,7 +264,7 @@ export class DialogStatisticsFixUnsupportedUnitMetadata extends DirtyStateProvid
         const change = formatNumberWithUnit(
           stat.change!,
           unit,
-          this.hass.locale,
+          this._i18n.locale,
           {
             minimumFractionDigits: digits,
             maximumFractionDigits: digits,
@@ -244,8 +275,8 @@ export class DialogStatisticsFixUnsupportedUnitMetadata extends DirtyStateProvid
             .headline=${change}
             .supportingText=${formatDateTime(
               new Date(stat.start),
-              this.hass.locale,
-              this.hass.config
+              this._i18n.locale,
+              this._hassConfig
             )}
             .stat=${stat}
             @click=${this._setChosenStatistic}
@@ -255,7 +286,7 @@ export class DialogStatisticsFixUnsupportedUnitMetadata extends DirtyStateProvid
         `);
       }
       stats = html`<ha-list-base
-        aria-label=${this.hass.localize(
+        aria-label=${this._i18n.localize(
           "ui.panel.config.tools.tabs.statistics.fix_issue.adjust_sum.statistic_values"
         )}
         >${rows}</ha-list-base
@@ -264,20 +295,20 @@ export class DialogStatisticsFixUnsupportedUnitMetadata extends DirtyStateProvid
 
     return html`
       <div class="text-content">
-        ${this.hass.localize(
+        ${this._i18n.localize(
           "ui.panel.config.tools.tabs.statistics.fix_issue.adjust_sum.info_text_1"
         )}
       </div>
       <div class="text-content">
         <b
-          >${this.hass.localize(
+          >${this._i18n.localize(
             "ui.panel.config.tools.tabs.statistics.fix_issue.adjust_sum.statistic"
           )}</b
         >
         ${this._params!.statistic.statistic_id}
       </div>
       <ha-selector-datetime
-        .label=${this.hass.localize(
+        .label=${this._i18n.localize(
           "ui.panel.config.tools.tabs.statistics.fix_issue.adjust_sum.pick_a_time"
         )}
         .selector=${this._dateTimeSelector}
@@ -342,7 +373,7 @@ export class DialogStatisticsFixUnsupportedUnitMetadata extends DirtyStateProvid
       this._stats5min = [];
       this._statsHour = [];
       showAlertDialog(this, {
-        text: this.hass.localize(
+        text: this._i18n.localize(
           "ui.panel.config.tools.tabs.statistics.fix_issue.adjust_sum.error_loading_statistics",
           { message: err.message || err }
         ),
@@ -362,14 +393,14 @@ export class DialogStatisticsFixUnsupportedUnitMetadata extends DirtyStateProvid
 
   private _renderAdjustStat() {
     const unit = getDisplayUnit(
-      this.hass.states,
+      this._stateObjs ?? {},
       this._params!.statistic.statistic_id,
       this._params!.statistic
     );
     return html`
       <div class="text-content">
         <b
-          >${this.hass.localize(
+          >${this._i18n.localize(
             "ui.panel.config.tools.tabs.statistics.fix_issue.adjust_sum.statistic"
           )}</b
         >
@@ -378,36 +409,36 @@ export class DialogStatisticsFixUnsupportedUnitMetadata extends DirtyStateProvid
 
       <div class="table-row">
         <span
-          >${this.hass.localize(
+          >${this._i18n.localize(
             "ui.panel.config.tools.tabs.statistics.fix_issue.adjust_sum.start"
           )}</span
         >
         <span
           >${formatDateTime(
             new Date(this._chosenStat!.start),
-            this.hass.locale,
-            this.hass.config
+            this._i18n.locale,
+            this._hassConfig
           )}</span
         >
       </div>
 
       <div class="table-row">
         <span
-          >${this.hass.localize(
+          >${this._i18n.localize(
             "ui.panel.config.tools.tabs.statistics.fix_issue.adjust_sum.end"
           )}</span
         >
         <span
           >${formatDateTime(
             new Date(this._chosenStat!.end),
-            this.hass.locale,
-            this.hass.config
+            this._i18n.locale,
+            this._hassConfig
           )}</span
         >
       </div>
 
       <ha-selector-number
-        .label=${this.hass.localize(
+        .label=${this._i18n.localize(
           "ui.panel.config.tools.tabs.statistics.fix_issue.adjust_sum.new_value"
         )}
         .selector=${this._amountSelector(
@@ -440,7 +471,7 @@ export class DialogStatisticsFixUnsupportedUnitMetadata extends DirtyStateProvid
     hourStatEnd.setTime(hourStatEnd.getTime() + 3 * 3600 * 1000);
 
     const statsHourData = await fetchStatistics(
-      this.hass.callWS,
+      this._api.callWS,
       hourStatStart,
       hourStatEnd,
       [statId],
@@ -463,7 +494,7 @@ export class DialogStatisticsFixUnsupportedUnitMetadata extends DirtyStateProvid
     minStatEnd.setTime(minStatEnd.getTime() + 15 * 60 * 1000);
 
     const stats5MinData = await fetchStatistics(
-      this.hass.callWS,
+      this._api.callWS,
       minStatStart,
       minStatEnd,
       [statId],
@@ -487,7 +518,7 @@ export class DialogStatisticsFixUnsupportedUnitMetadata extends DirtyStateProvid
     const end = new Date();
 
     const statsHourData = await fetchStatistics(
-      this.hass.callWS,
+      this._api.callWS,
       start,
       end,
       [statId],
@@ -503,7 +534,7 @@ export class DialogStatisticsFixUnsupportedUnitMetadata extends DirtyStateProvid
     }
 
     const stats5MinData = await fetchStatistics(
-      this.hass.callWS,
+      this._api.callWS,
       start,
       end,
       [statId],
@@ -582,14 +613,14 @@ export class DialogStatisticsFixUnsupportedUnitMetadata extends DirtyStateProvid
     const chosenStat = this._chosenStat!;
     const amount = this._amount!;
     const unit = getDisplayUnit(
-      this.hass.states,
+      this._stateObjs ?? {},
       params.statistic.statistic_id,
       params.statistic
     );
     this._busy = true;
     try {
       await adjustStatisticsSum(
-        this.hass,
+        this._api.callWS,
         params.statistic.statistic_id,
         chosenStat.start,
         // The shown value is rounded, so compare with the stored value.
@@ -603,7 +634,7 @@ export class DialogStatisticsFixUnsupportedUnitMetadata extends DirtyStateProvid
         this._busy = false;
       }
       showAlertDialog(this, {
-        text: this.hass.localize(
+        text: this._i18n.localize(
           "ui.panel.config.tools.tabs.statistics.fix_issue.adjust_sum.error_sum_adjusted",
           { message: err.message || err }
         ),
@@ -611,7 +642,7 @@ export class DialogStatisticsFixUnsupportedUnitMetadata extends DirtyStateProvid
       return;
     }
     showToast(this, {
-      message: this.hass.localize(
+      message: this._i18n.localize(
         "ui.panel.config.tools.tabs.statistics.fix_issue.adjust_sum.sum_adjusted"
       ),
     });
