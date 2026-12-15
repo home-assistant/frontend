@@ -398,41 +398,41 @@ export const expandConditionWithShorthand = (
 };
 
 export const triggerAutomationActions = (
-  hass: Pick<HomeAssistant, "callService">,
+  callService: HomeAssistant["callService"],
   entityId: string
 ) => {
-  hass.callService("automation", "trigger", {
+  callService("automation", "trigger", {
     entity_id: entityId,
     skip_condition: true,
   });
 };
 
 export const deleteAutomation = (
-  hass: Pick<HomeAssistant, "callApi">,
+  callApi: HomeAssistant["callApi"],
   id: string
-) => hass.callApi("DELETE", `config/automation/config/${id}`);
+) => callApi("DELETE", `config/automation/config/${id}`);
 
 let initialAutomationEditorData: Partial<AutomationConfig> | undefined;
 
 export const fetchAutomationFileConfig = (
-  hass: Pick<HomeAssistant, "callApi">,
+  callApi: HomeAssistant["callApi"],
   id: string
-) => hass.callApi<AutomationConfig>("GET", `config/automation/config/${id}`);
+) => callApi<AutomationConfig>("GET", `config/automation/config/${id}`);
 
 export const getAutomationStateConfig = (
-  hass: Pick<HomeAssistant, "callWS">,
+  callWS: HomeAssistant["callWS"],
   entity_id: string
 ) =>
-  hass.callWS<{ config: AutomationConfig }>({
+  callWS<{ config: AutomationConfig }>({
     type: "automation/config",
     entity_id,
   });
 
 export const saveAutomationConfig = (
-  hass: HomeAssistant,
+  callApi: HomeAssistant["callApi"],
   id: string,
   config: AutomationConfig
-) => hass.callApi<undefined>("POST", `config/automation/config/${id}`, config);
+) => callApi<undefined>("POST", `config/automation/config/${id}`, config);
 
 /**
  * Accumulates whether a deprecated config option was migrated while

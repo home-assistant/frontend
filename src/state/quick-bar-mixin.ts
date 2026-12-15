@@ -156,7 +156,9 @@ export default <T extends Constructor<HassElement>>(superClass: T) =>
       }
       e.preventDefault();
 
-      showVoiceCommandDialog(this, this.hass!, { pipeline_id: "last_used" });
+      showVoiceCommandDialog(this, this.hass!.auth.external, {
+        pipeline_id: "last_used",
+      });
     }
 
     private _showQuickBar(e: KeyboardEvent, mode?: QuickBarSection) {

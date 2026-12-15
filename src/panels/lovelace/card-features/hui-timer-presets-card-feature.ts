@@ -17,6 +17,7 @@ import type { HaControlButton } from "../../../components/ha-control-button";
 import "../../../components/ha-control-button-group";
 import "../../../components/ha-control-select-menu";
 import "../../../components/ha-svg-icon";
+import { SkeletonLoadingController } from "../../../components/skeleton/skeleton-loading-controller";
 import { ConnectionSubscriptionController } from "../../../data/connection-subscription-controller";
 import { apiContext, internationalizationContext } from "../../../data/context";
 import { UNAVAILABLE } from "../../../data/entity/entity";
@@ -35,6 +36,9 @@ import type {
   LovelaceCardFeatureContext,
   TimerPresetsCardFeatureConfig,
 } from "./types";
+
+/* How long to wait for the entity's settings before showing without them */
+const ENTRY_TIMEOUT = 5000;
 
 const supportsTimerPresetsCardFeatureFromState = (
   stateObj: HassEntityState
@@ -86,6 +90,14 @@ class HuiTimerPresetsCardFeature
 
   @state() private _presets: number[] = [];
 
+  private _entryTimeout?: number;
+
+  // The presets are read from the entity's settings
+  protected readonly _skeletonLoading = new SkeletonLoadingController(
+    this,
+    () => Boolean(this.context?.entity_id) && this._entry === undefined
+  );
+
   constructor() {
     super();
     new ConnectionSubscriptionController(this, {
@@ -93,6 +105,14 @@ class HuiTimerPresetsCardFeature
       key: () => this.context?.entity_id,
       subscribe: (connection) => {
         const entityId = this.context!.entity_id!;
+        // The request may never be answered, so stop waiting for the entity's
+        // settings after a while. They still apply if they come later.
+        window.clearTimeout(this._entryTimeout);
+        this._entryTimeout = window.setTimeout(() => {
+          if (this._entry === undefined) {
+            this._entry = null;
+          }
+        }, ENTRY_TIMEOUT);
         return subscribeEntityRegistryEntries(
           connection,
           { entity_ids: [entityId] },
@@ -104,7 +124,7 @@ class HuiTimerPresetsCardFeature
     });
   }
 
-  protected updated(changedProps: PropertyValues): void {
+  protected willUpdate(changedProps: PropertyValues): void {
     if (changedProps.has("_entry")) {
       this._presets = normalizeTimerPresets(
         this._entry?.options?.timer?.presets
@@ -142,6 +162,11 @@ class HuiTimerPresetsCardFeature
     }
 
     const presets = this._presets;
+
+    // Keep the row while the presets load, so the card keeps its height
+    if (this._entry === undefined && this.context?.entity_id) {
+      return html`<ha-control-button-group></ha-control-button-group>`;
+    }
 
     if (!presets.length) {
       return nothing;

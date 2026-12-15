@@ -337,7 +337,11 @@ class HaScriptPicker extends SubscribeMixin(LitElement) {
         area: getAreaTableColumn(localize),
         category: getCategoryTableColumn(localize),
         labels: getLabelsTableColumn(),
-        last_triggered: getTriggeredAtTableColumn(localize, this.hass),
+        last_triggered: getTriggeredAtTableColumn(
+          localize,
+          this.hass.locale,
+          this.hass.config
+        ),
         actions: {
           lastFixed: true,
           title: "",
@@ -1072,7 +1076,10 @@ ${rejected
       if (!entry) {
         return;
       }
-      const config = await fetchScriptFileConfig(this.hass, entry.unique_id);
+      const config = await fetchScriptFileConfig(
+        this.hass.callApi,
+        entry.unique_id
+      );
       showScriptEditor({ ...config, alias: undefined });
     } catch (err: any) {
       if (err.status_code === 404) {

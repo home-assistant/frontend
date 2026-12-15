@@ -33,6 +33,7 @@ describe("dialog-edit-security", () => {
     ) as unknown as TestEditSecurityDialog;
     dialog._i18n = hass;
     dialog.params = {
+      section: "alerts",
       config,
       saveConfig: vi.fn(),
     };

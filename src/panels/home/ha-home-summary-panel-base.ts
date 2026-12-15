@@ -15,6 +15,7 @@ import {
   subscribeFrontendSystemData,
   type HomeSummaryPanelSystemDataKey,
 } from "../../data/frontend";
+import type { ActionConfig } from "../../data/lovelace/config/action";
 import type { LovelaceStrategyViewConfig } from "../../data/lovelace/config/view";
 import { ChildPanelReady } from "../../layouts/panel-ready";
 import { SubscribeMixin } from "../../mixins/subscribe-mixin";
@@ -35,7 +36,7 @@ export abstract class HaHomeSummaryPanelBase<
 
   @state() private _lovelace?: Lovelace;
 
-  @state() private _config?: FrontendSystemData[K];
+  @state() protected _config?: FrontendSystemData[K];
 
   @state() private _editMode = false;
 
@@ -175,6 +176,7 @@ export abstract class HaHomeSummaryPanelBase<
                     .lovelace=${this._lovelace}
                     .index=${0}
                     @item-visibility-changed=${this._visibilityChanged}
+                    @ll-custom=${this._customAction}
                   ></hui-view>
                 </hui-view-container>
               `
@@ -188,7 +190,7 @@ export abstract class HaHomeSummaryPanelBase<
     `;
   }
 
-  private async _setLovelace() {
+  protected async _setLovelace() {
     if (this._loadConfigPromise) {
       await this._loadConfigPromise;
     }
@@ -196,6 +198,7 @@ export abstract class HaHomeSummaryPanelBase<
     const view: LovelaceStrategyViewConfig = {
       strategy: {
         type: this._systemDataKey,
+        ...this._strategyOptions(this._config),
         hidden: this._editMode ? undefined : this._config?.hidden,
       },
     };
@@ -258,7 +261,19 @@ export abstract class HaHomeSummaryPanelBase<
     this._setLovelace();
   };
 
-  private _saveConfig(config: FrontendSystemData[K]): Promise<void> {
+  protected _strategyOptions(
+    _config?: FrontendSystemData[K]
+  ): Record<string, unknown> {
+    return {};
+  }
+
+  protected _handleCustomAction?(action: ActionConfig): void;
+
+  private _customAction = (ev: HASSDomEvent<HASSDomEvents["ll-custom"]>) => {
+    this._handleCustomAction?.(ev.detail);
+  };
+
+  protected _saveConfig(config: FrontendSystemData[K]): Promise<boolean> {
     this._config = config;
     this._pendingSaves++;
     const key: HomeSummaryPanelSystemDataKey = this._systemDataKey;
@@ -267,6 +282,7 @@ export abstract class HaHomeSummaryPanelBase<
       this._systemDataKey,
       config
     )
+      .then(() => true)
       .finally(() => {
         this._pendingSaves--;
       })
@@ -278,11 +294,11 @@ export abstract class HaHomeSummaryPanelBase<
           duration: 0,
           dismissable: true,
         });
-        if (config !== this._config) {
-          return;
+        if (config === this._config) {
+          await this._loadConfig();
+          await this._setLovelace();
         }
-        await this._loadConfig();
-        await this._setLovelace();
+        return false;
       });
   }
 

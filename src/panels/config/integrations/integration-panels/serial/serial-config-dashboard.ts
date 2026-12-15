@@ -11,12 +11,25 @@ import {
   mdiTransitConnectionVariant,
   mdiUsb,
 } from "@mdi/js";
+import type { ContextType } from "@lit/context";
+import type { HassConfig } from "home-assistant-js-websocket";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../../../../common/config/is_component_loaded";
+import { consume } from "../../../../../common/decorators/consume";
+import { transform } from "../../../../../common/decorators/transform";
 import { caseInsensitiveStringCompare } from "../../../../../common/string/compare";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
+import {
+  apiContext,
+  brandsAccessTokenContext,
+  configContext,
+  connectionContext,
+  internationalizationContext,
+  uiContext,
+} from "../../../../../data/context";
 import "../../../../../components/ha-alert";
 import "../../../../../components/ha-app-icon";
 import "../../../../../components/ha-card";
@@ -47,7 +60,13 @@ import "../../../../../layouts/hass-subpage";
 import { panelIsReady } from "../../../../../layouts/panel-ready";
 import { mdiEsphomeLogo } from "../../../../../resources/esphome-logo-svg";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant, Route } from "../../../../../types";
+import type {
+  HomeAssistantConfig,
+  HomeAssistantInternationalization,
+  HomeAssistantUI,
+  Panels,
+  Route,
+} from "../../../../../types";
 import { brandsUrl } from "../../../../../util/brands-url";
 import { showSerialPortInfoDialog } from "./show-dialog-serial-port-info";
 
@@ -96,10 +115,13 @@ interface PortListItem {
   port: SerialPortUsage;
 }
 
+interface UiState {
+  darkMode?: boolean;
+  panels: Panels;
+}
+
 @customElement("serial-config-dashboard")
 export class SerialConfigDashboard extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public route!: Route;
 
   @property({ type: Boolean }) public narrow = false;
@@ -112,6 +134,45 @@ export class SerialConfigDashboard extends LitElement {
 
   @state() private _error?: string;
 
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig>({
+    transformer: ({ config }) => config,
+  })
+  private _hassConfig!: HassConfig;
+
+  private _pickUi = memoizeOne(
+    (darkMode: boolean | undefined, panels: Panels): UiState => ({
+      darkMode,
+      panels,
+    })
+  );
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, UiState>({
+    transformer: function (this: SerialConfigDashboard, ui) {
+      return ui ? this._pickUi(ui.themes?.darkMode, ui.panels) : undefined;
+    },
+  })
+  private _ui?: UiState;
+
+  @state()
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
+
+  @state()
+  @consume({ context: brandsAccessTokenContext, subscribe: true })
+  // @ts-ignore re-render trigger only, its value is never read
+  private _brandsAccessToken?: string;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
   protected async firstUpdated(): Promise<void> {
     await this._fetchPorts();
     await panelIsReady(this);
@@ -120,10 +181,10 @@ export class SerialConfigDashboard extends LitElement {
   private async _fetchPorts(): Promise<void> {
     try {
       const [ports, modbusConnections] = await Promise.all([
-        listSerialPortsWithUsage(this.hass),
+        listSerialPortsWithUsage(this._api),
         // Modbus only annotates the ports; failing to reach it is not an error
-        isComponentLoaded(this.hass.config, "modbus")
-          ? listModbusConnections(this.hass).catch(() => [])
+        isComponentLoaded(this._hassConfig, "modbus")
+          ? listModbusConnections(this._api.callWS).catch(() => [])
           : [],
       ]);
       this._ports = ports;
@@ -151,7 +212,7 @@ export class SerialConfigDashboard extends LitElement {
 
   private _portListItem(
     port: SerialPortUsage,
-    localize: HomeAssistant["localize"]
+    localize: LocalizeFunc
   ): PortListItem {
     const type = getPortType(port);
 
@@ -189,7 +250,7 @@ export class SerialConfigDashboard extends LitElement {
   private _sortedPorts = memoizeOne(
     (
       ports: SerialPortUsage[],
-      localize: HomeAssistant["localize"],
+      localize: LocalizeFunc,
       language: string
     ): {
       available: PortListItem[];
@@ -226,12 +287,12 @@ export class SerialConfigDashboard extends LitElement {
     const name =
       consumer.title ||
       (consumer.domain
-        ? domainToName(this.hass.localize, consumer.domain)
+        ? domainToName(this._i18n.localize, consumer.domain)
         : consumer.slug!);
 
     return consumer.active
       ? name
-      : this.hass.localize("ui.panel.config.serial.consumer_not_running", {
+      : this._i18n.localize("ui.panel.config.serial.consumer_not_running", {
           name,
         });
   }
@@ -247,11 +308,11 @@ export class SerialConfigDashboard extends LitElement {
         ? consumer.domain
         : consumer.slug && APP_INTEGRATIONS[consumer.slug];
 
-    if (!domain || !isComponentLoaded(this.hass.config, domain)) {
+    if (!domain || !this._ui || !isComponentLoaded(this._hassConfig, domain)) {
       return undefined;
     }
 
-    return getConfigPanelPath(domain, this.hass.panels);
+    return getConfigPanelPath(domain, this._ui.panels);
   }
 
   // Where the port's use is managed, falling back to the consumer's own page
@@ -280,9 +341,9 @@ export class SerialConfigDashboard extends LitElement {
                   {
                     domain: consumer.domain!,
                     type: "icon",
-                    darkOptimized: this.hass.themes?.darkMode,
+                    darkOptimized: this._ui?.darkMode,
                   },
-                  this.hass.auth.data.hassUrl
+                  this._connection.hassUrl()
                 )}
                 crossorigin="anonymous"
                 referrerpolicy="no-referrer"
@@ -320,17 +381,17 @@ export class SerialConfigDashboard extends LitElement {
             {
               domain: flow.domain,
               type: "icon",
-              darkOptimized: this.hass.themes?.darkMode,
+              darkOptimized: this._ui?.darkMode,
             },
-            this.hass.auth.data.hassUrl
+            this._connection.hassUrl()
           )}
           crossorigin="anonymous"
           referrerpolicy="no-referrer"
           alt=${flow.domain}
         />
         <div slot="headline">
-          ${this.hass.localize("ui.panel.config.serial.discovered_by", {
-            integration: domainToName(this.hass.localize, flow.domain),
+          ${this._i18n.localize("ui.panel.config.serial.discovered_by", {
+            integration: domainToName(this._i18n.localize, flow.domain),
           })}
         </div>
         <ha-icon-next slot="end"></ha-icon-next>
@@ -346,7 +407,7 @@ export class SerialConfigDashboard extends LitElement {
           .path=${mdiTransitConnectionVariant}
         ></ha-svg-icon>
         <div slot="headline">
-          ${this.hass.localize("ui.panel.config.serial.used_by_modbus")}
+          ${this._i18n.localize("ui.panel.config.serial.used_by_modbus")}
         </div>
         <ha-icon-next slot="end"></ha-icon-next>
       </ha-list-item-button>
@@ -373,7 +434,7 @@ export class SerialConfigDashboard extends LitElement {
     const matchingIntegrations =
       !item.consumers.length && remainingIntegrations.length
         ? remainingIntegrations
-            .map((domain) => domainToName(this.hass.localize, domain))
+            .map((domain) => domainToName(this._i18n.localize, domain))
             .join(", ")
         : undefined;
 
@@ -393,7 +454,7 @@ export class SerialConfigDashboard extends LitElement {
         ${
           matchingIntegrations
             ? html`<div slot="supporting-text">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.serial.can_be_used_with",
                   {
                     integrations: matchingIntegrations,
@@ -406,7 +467,7 @@ export class SerialConfigDashboard extends LitElement {
           item.port.present
             ? html`<ha-icon-button
                 slot="end"
-                .label=${this.hass.localize(
+                .label=${this._i18n.localize(
                   "ui.panel.config.serial.port_information"
                 )}
                 .path=${mdiInformationOutline}
@@ -453,13 +514,13 @@ export class SerialConfigDashboard extends LitElement {
   ): TemplateResult {
     const status = disconnected ? "disconnected" : "ok";
 
-    let summary = this.hass.localize("ui.panel.config.serial.status_summary", {
+    let summary = this._i18n.localize("ui.panel.config.serial.status_summary", {
       in_use: inUse,
       total: inUse + available,
     });
 
     if (disconnected) {
-      summary += ` · ${this.hass.localize(
+      summary += ` · ${this._i18n.localize(
         "ui.panel.config.serial.status_summary_disconnected",
         { count: disconnected }
       )}`;
@@ -475,7 +536,7 @@ export class SerialConfigDashboard extends LitElement {
               ></ha-svg-icon>
             </div>
             <div class="details">
-              ${this.hass.localize(`ui.panel.config.serial.status_${status}`)}
+              ${this._i18n.localize(`ui.panel.config.serial.status_${status}`)}
               <br />
               <small>${summary}</small>
             </div>
@@ -490,12 +551,12 @@ export class SerialConfigDashboard extends LitElement {
     return html`
       <hass-subpage
         .narrow=${this.narrow}
-        .header=${this.hass.localize("ui.panel.config.serial.title")}
+        .header=${this._i18n.localize("ui.panel.config.serial.title")}
         back-path="/config/connectivity"
       >
         <ha-icon-button
           slot="toolbar-icon"
-          .label=${this.hass.localize("ui.common.refresh")}
+          .label=${this._i18n.localize("ui.common.refresh")}
           .path=${mdiRefresh}
           @click=${this._handleRefresh}
         ></ha-icon-button>
@@ -509,7 +570,7 @@ export class SerialConfigDashboard extends LitElement {
       return html`
         <ha-alert
           alert-type="error"
-          .title=${this.hass.localize("ui.panel.config.serial.loading_error")}
+          .title=${this._i18n.localize("ui.panel.config.serial.loading_error")}
         >
           ${this._error}
         </ha-alert>
@@ -526,8 +587,8 @@ export class SerialConfigDashboard extends LitElement {
 
     const { available, connected, disconnected } = this._sortedPorts(
       this._ports,
-      this.hass.localize,
-      this.hass.locale.language
+      this._i18n.localize,
+      this._i18n.locale.language
     );
 
     if (!available.length && !connected.length && !disconnected.length) {
@@ -535,7 +596,7 @@ export class SerialConfigDashboard extends LitElement {
         <ha-card>
           <div class="card-content">
             <div class="empty">
-              ${this.hass.localize("ui.panel.config.serial.no_ports")}
+              ${this._i18n.localize("ui.panel.config.serial.no_ports")}
             </div>
           </div>
         </ha-card>
@@ -551,8 +612,8 @@ export class SerialConfigDashboard extends LitElement {
       ${
         connected.length
           ? this._renderPortsCard(
-              this.hass.localize("ui.panel.config.serial.connected"),
-              this.hass.localize(
+              this._i18n.localize("ui.panel.config.serial.connected"),
+              this._i18n.localize(
                 "ui.panel.config.serial.connected_description"
               ),
               connected
@@ -562,8 +623,8 @@ export class SerialConfigDashboard extends LitElement {
       ${
         available.length
           ? this._renderPortsCard(
-              this.hass.localize("ui.panel.config.serial.available"),
-              this.hass.localize(
+              this._i18n.localize("ui.panel.config.serial.available"),
+              this._i18n.localize(
                 "ui.panel.config.serial.available_description"
               ),
               available
@@ -573,8 +634,8 @@ export class SerialConfigDashboard extends LitElement {
       ${
         disconnected.length
           ? this._renderPortsCard(
-              this.hass.localize("ui.panel.config.serial.disconnected"),
-              this.hass.localize(
+              this._i18n.localize("ui.panel.config.serial.disconnected"),
+              this._i18n.localize(
                 "ui.panel.config.serial.disconnected_description"
               ),
               disconnected

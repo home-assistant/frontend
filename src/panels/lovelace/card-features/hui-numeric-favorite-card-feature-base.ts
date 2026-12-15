@@ -18,6 +18,7 @@ import type {
   LocalizeKeys,
 } from "../../../common/translations/localize";
 import "../../../components/ha-control-select";
+import { SkeletonLoadingController } from "../../../components/skeleton/skeleton-loading-controller";
 import { ConnectionSubscriptionController } from "../../../data/connection-subscription-controller";
 import { apiContext } from "../../../data/context";
 import { UNAVAILABLE } from "../../../data/entity/entity";
@@ -112,6 +113,12 @@ export abstract class HuiNumericFavoriteCardFeatureBase<
   @state() protected _entry?: ExtEntityRegistryEntry | null;
 
   @state() protected _currentPosition?: number;
+
+  // The favourites are read from the entity's settings
+  protected readonly _skeletonLoading = new SkeletonLoadingController(
+    this,
+    () => Boolean(this.context?.entity_id) && this._entry === undefined
+  );
 
   private _resizeController = new ResizeController<number | undefined>(this, {
     callback: (entries: { contentRect?: { width: number } }[]) => {

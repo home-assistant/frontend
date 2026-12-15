@@ -1,22 +1,24 @@
+import type { ContextType } from "@lit/context";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property, state, query } from "lit/decorators";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import type { HASSDomEvent } from "../../../../../common/dom/fire_event";
 import { navigate } from "../../../../../common/navigate";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-button";
 import "../../../../../components/ha-card";
 import "../../../../../components/input/ha-input";
+import { apiContext } from "../../../../../data/context";
 import type { ZHADeviceEndpoint, ZHAGroup } from "../../../../../data/zha";
 import { addGroup, fetchGroupableDevices } from "../../../../../data/zha";
 import "../../../../../layouts/hass-subpage";
-import type { HomeAssistant } from "../../../../../types";
 import "./zha-device-endpoint-list";
 import type { ZHADeviceEndpointList } from "./zha-device-endpoint-list";
 
 @customElement("zha-add-group-page")
 export class ZHAAddGroupPage extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean }) public narrow = false;
 
   @property({ attribute: false })
@@ -28,6 +30,11 @@ export class ZHAAddGroupPage extends LitElement {
 
   @state() private _groupId?: string;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
   @query("zha-device-endpoint-list", true)
   private _zhaDeviceEndpointList!: ZHADeviceEndpointList;
 
@@ -37,16 +44,14 @@ export class ZHAAddGroupPage extends LitElement {
 
   public connectedCallback(): void {
     super.connectedCallback();
-    if (this.hass && this._firstUpdatedCalled) {
+    if (this._firstUpdatedCalled) {
       this._fetchData();
     }
   }
 
   protected firstUpdated(changedProperties: PropertyValues<this>): void {
     super.firstUpdated(changedProperties);
-    if (this.hass) {
-      this._fetchData();
-    }
+    this._fetchData();
     this._firstUpdatedCalled = true;
   }
 
@@ -54,20 +59,20 @@ export class ZHAAddGroupPage extends LitElement {
     return html`
       <hass-subpage
         .narrow=${this.narrow}
-        .header=${this.hass.localize("ui.panel.config.zha.groups.create_group")}
+        .header=${this._localize("ui.panel.config.zha.groups.create_group")}
         back-path="/config/zha/groups"
       >
         <div class="container">
           <ha-card class="details-card">
             <div class="card-header">
-              ${this.hass.localize("ui.panel.config.zha.groups.group_info")}
+              ${this._localize("ui.panel.config.zha.groups.group_info")}
             </div>
             <div class="card-content">
               <ha-input
                 type="text"
                 .value=${this._groupName}
                 @change=${this._handleNameChange}
-                .placeholder=${this.hass!.localize(
+                .placeholder=${this._localize(
                   "ui.panel.config.zha.groups.group_name_placeholder"
                 )}
               ></ha-input>
@@ -76,7 +81,7 @@ export class ZHAAddGroupPage extends LitElement {
                 type="number"
                 .value=${this._groupId}
                 @change=${this._handleGroupIdChange}
-                .placeholder=${this.hass!.localize(
+                .placeholder=${this._localize(
                   "ui.panel.config.zha.groups.group_id_placeholder"
                 )}
               ></ha-input>
@@ -84,16 +89,14 @@ export class ZHAAddGroupPage extends LitElement {
           </ha-card>
 
           <section>
-            <h2>
-              ${this.hass.localize("ui.panel.config.zha.groups.add_members")}
-            </h2>
+            <h2>${this._localize("ui.panel.config.zha.groups.add_members")}</h2>
 
             <zha-device-endpoint-list
               scrollable
               show-device-link
               .deviceEndpoints=${this.deviceEndpoints}
               .narrow=${this.narrow}
-              .emptyText=${this.hass.localize(
+              .emptyText=${this._localize(
                 "ui.panel.config.zha.groups.no_devices_to_add"
               )}
               selectable
@@ -111,7 +114,7 @@ export class ZHAAddGroupPage extends LitElement {
                 @click=${this._createGroup}
                 .loading=${this._processingAdd}
               >
-                ${this.hass!.localize(
+                ${this._localize(
                   "ui.panel.config.zha.groups.create"
                 )}</ha-button
               >
@@ -123,7 +126,7 @@ export class ZHAAddGroupPage extends LitElement {
   }
 
   private async _fetchData() {
-    this.deviceEndpoints = await fetchGroupableDevices(this.hass!);
+    this.deviceEndpoints = await fetchGroupableDevices(this._api.callWS);
   }
 
   private _handleAddSelectionChanged(
@@ -142,7 +145,7 @@ export class ZHAAddGroupPage extends LitElement {
       ? parseInt(this._groupId as string, 10)
       : undefined;
     const group: ZHAGroup = await addGroup(
-      this.hass,
+      this._api.callWS,
       this._groupName,
       groupId,
       members

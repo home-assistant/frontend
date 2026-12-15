@@ -1,4 +1,4 @@
-import type { UnsubscribeFunc } from "home-assistant-js-websocket";
+import type { Connection, UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { HomeAssistant } from "../types";
 import type { IntegrationType } from "./integration";
 
@@ -102,7 +102,7 @@ export interface ConfigEntryUpdate {
 }
 
 export const subscribeConfigEntries = (
-  hass: HomeAssistant,
+  connection: Connection,
   callbackFunction: (message: ConfigEntryUpdate[]) => void,
   filters?: {
     type?: IntegrationType[];
@@ -114,7 +114,7 @@ export const subscribeConfigEntries = (
   if (filters && filters.type) {
     params.type_filter = filters.type;
   }
-  return hass.connection.subscribeMessage<ConfigEntryUpdate[]>((message) => {
+  return connection.subscribeMessage<ConfigEntryUpdate[]>((message) => {
     callbackFunction(message);
   }, params);
 };

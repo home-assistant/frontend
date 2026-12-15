@@ -189,7 +189,7 @@ export const fetchCloudSubscriptionInfo = (hass: HomeAssistant) =>
   hass.callWS<SubscriptionInfo>({ type: "cloud/subscription" });
 
 export const updateCloudPref = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   prefs: {
     google_enabled?: CloudPreferences["google_enabled"];
     alexa_enabled?: CloudPreferences["alexa_enabled"];
@@ -201,7 +201,7 @@ export const updateCloudPref = (
     cloud_ice_servers_enabled?: CloudPreferences["cloud_ice_servers_enabled"];
   }
 ) =>
-  hass.callWS({
+  callWS({
     type: "cloud/update_prefs",
     ...prefs,
   });
@@ -226,18 +226,18 @@ export const removeCloudData = (callWS: HomeAssistant["callWS"]) =>
   });
 
 export const updateCloudGoogleEntityConfig = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entity_id: string,
   disable_2fa: boolean
 ) =>
-  hass.callWS({
+  callWS({
     type: "cloud/google_assistant/entities/update",
     entity_id,
     disable_2fa,
   });
 
-export const cloudSyncGoogleAssistant = (hass: HomeAssistant) =>
-  hass.callApi("POST", "cloud/google_actions/sync");
+export const cloudSyncGoogleAssistant = (callApi: HomeAssistant["callApi"]) =>
+  callApi("POST", "cloud/google_actions/sync");
 
 export const fetchSupportPackage = (hass: HomeAssistant) =>
   hass.callApi<string>("GET", "cloud/support_package");

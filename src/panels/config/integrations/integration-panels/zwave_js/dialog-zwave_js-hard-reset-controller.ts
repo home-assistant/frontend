@@ -1,15 +1,19 @@
 import { mdiCheckCircle, mdiDeleteForever, mdiRestore } from "@mdi/js";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import type { ContextType } from "@lit/context";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import "../../../../../components/ha-svg-icon";
 import "../../../../../components/ha-button";
 import "../../../../../components/ha-dialog-footer";
 import "../../../../../components/ha-dialog";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
+import { apiContext } from "../../../../../data/context";
 import { hardResetController } from "../../../../../data/zwave_js";
 import { haStyleDialog } from "../../../../../resources/styles";
-import type { HomeAssistant } from "../../../../../types";
 import type { ZWaveJSHardResetControllerDialogParams } from "./show-dialog-zwave_js-hard-reset-controller";
 import { showConfirmationDialog } from "../../../../../dialogs/generic/show-dialog-box";
 import { navigate } from "../../../../../common/navigate";
@@ -28,7 +32,10 @@ const iconMap = {
 
 @customElement("dialog-zwave_js-hard-reset-controller")
 class DialogZWaveJSHardResetController extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _entryId?: string;
 
@@ -59,7 +66,7 @@ class DialogZWaveJSHardResetController extends LitElement {
 
     return html`<ha-dialog
       .open=${this._open}
-      header-title=${this.hass.localize(
+      header-title=${this._localize(
         `ui.panel.config.zwave_js.hard_reset_controller.${
           ResetStatus[this._resetStatus]
         }.title`
@@ -74,7 +81,7 @@ class DialogZWaveJSHardResetController extends LitElement {
           ></ha-svg-icon>
         </div>
         <p>
-          ${this.hass.localize(
+          ${this._localize(
             `ui.panel.config.zwave_js.hard_reset_controller.${
               ResetStatus[this._resetStatus]
             }.body`
@@ -89,13 +96,13 @@ class DialogZWaveJSHardResetController extends LitElement {
                 appearance="plain"
                 @click=${this.closeDialog}
               >
-                ${this.hass.localize("ui.common.cancel")}
+                ${this._localize("ui.common.cancel")}
               </ha-button>
               <ha-button
                 slot="primaryAction"
                 @click=${this._hardResetController}
               >
-                ${this.hass.localize("ui.common.continue")}
+                ${this._localize("ui.common.continue")}
               </ha-button>
             </ha-dialog-footer>`
           : nothing
@@ -106,16 +113,19 @@ class DialogZWaveJSHardResetController extends LitElement {
   private async _hardResetController(): Promise<void> {
     if (
       await showConfirmationDialog(this, {
-        text: this.hass.localize(
+        text: this._localize(
           `ui.panel.config.zwave_js.hard_reset_controller.confirmation`
         ),
-        dismissText: this.hass.localize("ui.common.cancel"),
-        confirmText: this.hass.localize("ui.common.continue"),
+        dismissText: this._localize("ui.common.cancel"),
+        confirmText: this._localize("ui.common.continue"),
         destructive: true,
       })
     ) {
       this._resetStatus = ResetStatus.InProgress;
-      const deviceId = await hardResetController(this.hass, this._entryId!);
+      const deviceId = await hardResetController(
+        this._api.callWS,
+        this._entryId!
+      );
       setTimeout(() => navigate(`/config/devices/device/${deviceId}`), 0);
       this._resetStatus = ResetStatus.Done;
     }

@@ -81,7 +81,7 @@ class HaConfigHardwareOverview extends SubscribeMixin(LitElement) {
   public hassSubscribe(): (UnsubscribeFunc | Promise<UnsubscribeFunc>)[] {
     const subs = [
       subscribeConfigEntries(
-        this.hass,
+        this.hass.connection,
         (messages) => {
           let fullUpdate = false;
           const newEntries: ConfigEntry[] = [];

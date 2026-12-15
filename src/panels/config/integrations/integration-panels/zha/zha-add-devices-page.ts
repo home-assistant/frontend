@@ -1,22 +1,30 @@
+import type { ContextType } from "@lit/context";
 import type { Connection } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import { transform } from "../../../../../common/decorators/transform";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-button";
 import "../../../../../components/ha-spinner";
 import "../../../../../components/ha-textarea";
+import {
+  configContext,
+  connectionContext,
+  devicesContext,
+} from "../../../../../data/context";
 import type { ZHADevice } from "../../../../../data/zha";
 import { DEVICE_MESSAGE_TYPES, LOG_OUTPUT } from "../../../../../data/zha";
 import "../../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant, Route } from "../../../../../types";
-import { documentationUrl } from "../../../../../util/documentation-url";
+import type { HomeAssistantConfig, Route } from "../../../../../types";
+import { documentationUrlForVersion } from "../../../../../util/documentation-url";
 import "./zha-device-pairing-status-card";
 
 @customElement("zha-add-devices-page")
 class ZHAAddDevicesPage extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean }) public narrow = false;
 
   @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
@@ -35,6 +43,22 @@ class ZHAAddDevicesPage extends LitElement {
 
   @state() private _showLogs = false;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, string | undefined>({
+    transformer: (value) => value?.config?.version,
+  })
+  private _haVersion?: string;
+
+  @state()
+  @consume({ context: devicesContext, subscribe: true })
+  private _haDevices!: ContextType<typeof devicesContext>;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
+
   private _deviceIdsAtOpen?: Set<string>;
 
   private _ieeeAddress?: string;
@@ -45,7 +69,7 @@ class ZHAAddDevicesPage extends LitElement {
 
   private _wakeLock?: Promise<WakeLockSentinel>;
 
-  private _connection?: Connection;
+  private _searchConnection?: Connection;
 
   // Set for the search in flight, so a pending subscription can tell it ended
   private _search?: object;
@@ -69,14 +93,14 @@ class ZHAAddDevicesPage extends LitElement {
     this._formattedEvents = "";
   }
 
-  protected updated(changedProps: PropertyValues<this>) {
+  protected updated(changedProps: PropertyValues) {
     super.updated(changedProps);
-    // The device registry can load after hass, and the search waits for it.
+    // The device registry can load after the page, and the search waits for it.
     if (
-      changedProps.has("hass") &&
+      changedProps.has("_haDevices") &&
       !this._active &&
-      this.hass?.devices &&
-      !changedProps.get("hass")?.devices
+      this._haDevices &&
+      !changedProps.get("_haDevices")
     ) {
       this._subscribe();
     }
@@ -87,7 +111,7 @@ class ZHAAddDevicesPage extends LitElement {
       <hass-subpage
         .narrow=${this.narrow}
         back-path="/config/zha/dashboard"
-        .header=${this.hass.localize("ui.panel.config.zha.add_device")}
+        .header=${this._localize("ui.panel.config.zha.add_device")}
       >
         <ha-button
           appearance="plain"
@@ -101,7 +125,7 @@ class ZHAAddDevicesPage extends LitElement {
             this._active
               ? html`
                   <h1>
-                    ${this.hass!.localize(
+                    ${this._localize(
                       "ui.panel.config.zha.add_device_page.spinner"
                     )}
                   </h1>
@@ -114,7 +138,7 @@ class ZHAAddDevicesPage extends LitElement {
                       @click=${this._subscribe}
                       class="search-button"
                     >
-                      ${this.hass!.localize(
+                      ${this._localize(
                         "ui.panel.config.zha.add_device_page.search_again"
                       )}
                     </ha-button>
@@ -129,18 +153,18 @@ class ZHAAddDevicesPage extends LitElement {
               ? html`
                   <div class="discovery-text">
                     <h4>
-                      ${this.hass.localize(
+                      ${this._localize(
                         "ui.panel.config.zha.add_device_page.pairing_mode",
                         {
                           documentation_link: html`
                             <a
                               target="_blank"
                               rel="noopener noreferrer"
-                              href=${documentationUrl(
-                                this.hass,
+                              href=${documentationUrlForVersion(
+                                this._haVersion ?? "",
                                 "/integrations/zha#adding-devices"
                               )}
-                              >${this.hass.localize(
+                              >${this._localize(
                                 "ui.panel.config.zha.add_device_page.pairing_mode_link"
                               )}</a
                             >
@@ -149,7 +173,7 @@ class ZHAAddDevicesPage extends LitElement {
                       )}
                     </h4>
                     <h4>
-                      ${this.hass!.localize(
+                      ${this._localize(
                         this._active
                           ? "ui.panel.config.zha.add_device_page.discovered_text"
                           : "ui.panel.config.zha.add_device_page.no_devices_found"
@@ -162,7 +186,6 @@ class ZHAAddDevicesPage extends LitElement {
                     (device) => html`
                       <zha-device-pairing-status-card
                         class="card"
-                        .hass=${this.hass}
                         .device=${device}
                         .isNewDevice=${this._deviceIdsAtOpen?.has(device.device_reg_id) === false}
                         .narrow=${this.narrow}
@@ -197,7 +220,10 @@ class ZHAAddDevicesPage extends LitElement {
       this._formattedEvents += message.log_entry.message + "\n";
     }
     if (message.type && DEVICE_MESSAGE_TYPES.includes(message.type)) {
-      this._discoveredDevices[message.device_info.ieee] = message.device_info;
+      this._discoveredDevices = {
+        ...this._discoveredDevices,
+        [message.device_info.ieee]: message.device_info,
+      };
     }
   }
 
@@ -210,8 +236,11 @@ class ZHAAddDevicesPage extends LitElement {
   private _unsubscribe(): Promise<void> {
     this._active = false;
     this._search = undefined;
-    this._connection?.removeEventListener("disconnected", this._connectionLost);
-    this._connection = undefined;
+    this._searchConnection?.removeEventListener(
+      "disconnected",
+      this._connectionLost
+    );
+    this._searchConnection = undefined;
     if (this._addDevicesTimeoutHandle) {
       clearTimeout(this._addDevicesTimeoutHandle);
     }
@@ -232,10 +261,10 @@ class ZHAAddDevicesPage extends LitElement {
   private _subscribe(): void {
     // Devices registered before the search starts are re-pairs, whose entity
     // IDs the pairing card leaves alone.
-    if (!this.hass?.devices) {
+    if (!this._haDevices) {
       return;
     }
-    this._deviceIdsAtOpen ??= new Set(Object.keys(this.hass.devices));
+    this._deviceIdsAtOpen ??= new Set(Object.keys(this._haDevices));
     // "Try again" lands here with the previous subscription still open.
     // Only subscribe once it is closed, so the backend ends that debug logging
     // session before starting the next one
@@ -247,8 +276,8 @@ class ZHAAddDevicesPage extends LitElement {
     if (this._ieeeAddress) {
       data.ieee = this._ieeeAddress;
     }
-    const connection = this.hass.connection;
-    this._connection = connection;
+    const connection = this._connection.connection;
+    this._searchConnection = connection;
     connection.addEventListener("disconnected", this._connectionLost);
     this._subscribed = unsubscribed
       // A failed unsubscribe leaves nothing to wait for

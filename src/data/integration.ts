@@ -244,8 +244,11 @@ export const subscribeLogInfo = (
     onChange
   );
 
-export const waitForIntegrationSetup = (hass: HomeAssistant, domain: string) =>
-  hass.callWS<{ integration_loaded: boolean }>({
+export const waitForIntegrationSetup = (
+  callWS: HomeAssistant["callWS"],
+  domain: string
+) =>
+  callWS<{ integration_loaded: boolean }>({
     type: "integration/wait",
     domain,
   });

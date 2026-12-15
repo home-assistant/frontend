@@ -1283,7 +1283,7 @@ export class HaConfigEntities extends LitElement {
   private _fetchExposedEntities = async () => {
     try {
       this._exposedEntities = (
-        await listExposedEntities(this.hass)
+        await listExposedEntities(this.hass.callWS)
       ).exposed_entities;
     } catch (err) {
       // eslint-disable-next-line no-console
@@ -1836,7 +1836,7 @@ ${rejected
           assistant,
           entityIds: (
             await exposeEntities(
-              this.hass,
+              this.hass.callWS,
               [assistant],
               entityIds,
               shouldExpose
@@ -1885,7 +1885,12 @@ ${rejected
         changedEntities
           .filter(({ entityIds }) => entityIds.length)
           .map(({ assistant, entityIds }) =>
-            exposeEntities(this.hass, [assistant], entityIds, !shouldExpose)
+            exposeEntities(
+              this.hass.callWS,
+              [assistant],
+              entityIds,
+              !shouldExpose
+            )
           )
       );
     } catch (err: any) {

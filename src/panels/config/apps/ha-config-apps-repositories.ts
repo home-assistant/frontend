@@ -260,7 +260,7 @@ export class HaConfigAppsRepositories extends LitElement {
     try {
       const [repositories, addon] = await Promise.all([
         fetchStoreRepositories(this._api.callWS),
-        fetchHassioAddonsInfo(this._api),
+        fetchHassioAddonsInfo(this._api.callWS),
       ]);
       this._repositories = repositories;
       this._addon = addon;

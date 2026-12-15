@@ -3,7 +3,6 @@ import type { ContextType } from "@lit/context";
 import {
   mdiCheck,
   mdiDragHorizontalVariant,
-  mdiFormatText,
   mdiPlus,
   mdiRestore,
 } from "@mdi/js";
@@ -648,7 +647,6 @@ export class HaEntityContentPicker extends LitElement {
         secondary: localize(
           "ui.components.entity.entity-content-picker.text_secondary"
         ),
-        icon_path: mdiFormatText,
       };
     }
   );

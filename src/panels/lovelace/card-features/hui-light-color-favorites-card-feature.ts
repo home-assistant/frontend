@@ -10,6 +10,7 @@ import {
 } from "../../../common/decorators/consume-context-entry";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import type { LocalizeFunc } from "../../../common/translations/localize";
+import { SkeletonLoadingController } from "../../../components/skeleton/skeleton-loading-controller";
 import { ConnectionSubscriptionController } from "../../../data/connection-subscription-controller";
 import { apiContext } from "../../../data/context";
 import { UNAVAILABLE } from "../../../data/entity/entity";
@@ -36,6 +37,9 @@ import { getMoreInfoHintCardFeatureEditor } from "./get-more-info-hint-card-feat
 
 const PILL_GAP = 8;
 const PILL_MIN_SIZE = 32;
+
+/* How long to wait for the entity's settings before showing without them */
+const ENTRY_TIMEOUT = 5000;
 
 const supportsLightColorFavoritesCardFeatureFromState = (
   stateObj: HassEntityState
@@ -80,6 +84,14 @@ class HuiLightColorFavoritesCardFeature
 
   @state() private _favoriteColors: LightColor[] = [];
 
+  private _entryTimeout?: number;
+
+  // The favourites are read from the entity's settings
+  protected readonly _skeletonLoading = new SkeletonLoadingController(
+    this,
+    () => Boolean(this.context?.entity_id) && this._entry === undefined
+  );
+
   private _resizeController = new ResizeController(this, {
     callback: (entries) => {
       const width = entries[0]?.contentRect.width;
@@ -97,6 +109,14 @@ class HuiLightColorFavoritesCardFeature
       key: () => this.context?.entity_id,
       subscribe: (connection) => {
         const entityId = this.context!.entity_id!;
+        // The request may never be answered, so stop waiting for the entity's
+        // settings after a while. They still apply if they come later.
+        window.clearTimeout(this._entryTimeout);
+        this._entryTimeout = window.setTimeout(() => {
+          if (this._entry === undefined) {
+            this._entry = null;
+          }
+        }, ENTRY_TIMEOUT);
         return subscribeEntityRegistryEntries(
           connection,
           { entity_ids: [entityId] },
@@ -112,7 +132,7 @@ class HuiLightColorFavoritesCardFeature
     return this._resizeController.value ?? 0;
   }
 
-  protected updated(changedProps: PropertyValues): void {
+  protected willUpdate(changedProps: PropertyValues): void {
     if (changedProps.has("_entry")) {
       if (this._entry?.options?.light?.favorite_colors) {
         this._favoriteColors = this._entry.options.light.favorite_colors;

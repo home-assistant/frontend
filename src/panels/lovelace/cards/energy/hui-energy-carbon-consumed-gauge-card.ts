@@ -1,5 +1,9 @@
 import { mdiInformationOutline } from "@mdi/js";
-import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
+import type {
+  HassConfig,
+  HassEntityState,
+  HassEntityStates,
+} from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
@@ -13,7 +17,9 @@ import "../../../../components/ha-svg-icon";
 import "../../../../components/ha-tooltip";
 import {
   configContext,
+  entitiesContext,
   internationalizationContext,
+  statesContext,
 } from "../../../../data/context";
 import type { EnergyData } from "../../../../data/energy";
 import {
@@ -30,6 +36,7 @@ import { createEntityNotFoundWarning } from "../../components/hui-warning";
 import type { LovelaceCard } from "../../types";
 import { severityMap } from "../hui-gauge-card";
 import type { EnergyCarbonGaugeCardConfig } from "../types";
+import { renderEnergyGaugeLoading } from "./common/gauge-loading";
 
 const FORMAT_OPTIONS = {
   maximumFractionDigits: 0,
@@ -71,6 +78,36 @@ class HuiEnergyCarbonGaugeCard extends LitElement implements LovelaceCard {
   })
   private _hassConfig!: HassConfig;
 
+  @state()
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities?: HomeAssistant["entities"];
+
+  /* Whether the energy data will find a CO2 Signal sensor: one with a
+     current state in %, as getEnergyData picks it. Until the registry is
+     there to say, assume it will. Only needed until the data comes, so the
+     registry isn't scanned on every state change after that. */
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  @transform<HassEntityStates, boolean>({
+    transformer: function (this: HuiEnergyCarbonGaugeCard, states) {
+      if (this._data) {
+        return this._hasCo2Signal;
+      }
+
+      if (!this._entities || !states) {
+        return true;
+      }
+
+      return Object.values(this._entities).some(
+        (entity) =>
+          entity.platform === "co2signal" &&
+          states[entity.entity_id]?.attributes.unit_of_measurement === "%"
+      );
+    },
+    watch: ["_entities", "_data"],
+  })
+  private _hasCo2Signal = true;
+
   constructor() {
     super();
     new EnergyCollectionController(this, {
@@ -98,7 +135,20 @@ class HuiEnergyCarbonGaugeCard extends LitElement implements LovelaceCard {
     }
 
     if (!this._data) {
-      return html`${this._i18n.localize("ui.panel.lovelace.cards.energy.loading")}`;
+      // Without a CO2 Signal sensor the card shows nothing, so it doesn't
+      // stand in for anything while the data loads
+      if (!this._hasCo2Signal) {
+        return nothing;
+      }
+
+      return html`<ha-card>
+        ${renderEnergyGaugeLoading(
+          this._i18n.locale,
+          this._i18n.localize(
+            "ui.panel.lovelace.cards.energy.carbon_consumed_gauge.low_carbon_energy_consumed"
+          )
+        )}
+      </ha-card>`;
     }
 
     if (!this._data.co2SignalEntity) {
