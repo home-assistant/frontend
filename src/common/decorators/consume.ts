@@ -12,6 +12,7 @@ import type {
   ReactiveControllerHost,
   ReactiveElement,
 } from "lit";
+import { transform as transformField, type Transformer } from "./transform";
 
 /**
  * Reactive controller that subscribes to a Lit context and hands each
@@ -95,40 +96,64 @@ export class ContextSubscriptionController<
  * a host update on every provider notification — see
  * {@link ContextSubscriptionController}.
  *
- * Mark the field with `@state()` (or pair it with `@transform`) when the value
- * is used for rendering. Leave it undecorated when it is only read outside of
- * the render cycle, so context changes do not rerender the component.
+ * Mark the field with `@state()` when the value is used for rendering. Leave
+ * it undecorated when it is only read outside of the render cycle, so context
+ * changes do not rerender the component.
+ *
+ * `transform` stores one part of the context value, like `@transform`, and
+ * only updates the host when that part changes. `watch` reruns it when one of
+ * the listed host properties changes.
  */
-const consumeImpl =
-  <ValueType>({
-    context,
-    subscribe = false,
-  }: {
-    context: Context<unknown, ValueType>;
-    subscribe?: boolean;
-  }) =>
-  (proto: object, propertyKey: PropertyKey): void => {
+// The `transform` overload comes first so its argument is typed from `context`.
+export function consume<
+  ValueType,
+  TransformedType,
+  Host extends ReactiveElement = ReactiveElement,
+>(options: {
+  context: Context<unknown, ValueType>;
+  subscribe?: boolean;
+  transform: (this: Host, value: ValueType) => TransformedType;
+  watch?: PropertyKey[];
+}): <Proto extends Host, Key extends PropertyKey>(
+  proto: Proto,
+  key: Key
+) => FieldMustAccept<Proto, Key, TransformedType>;
+export function consume<ValueType>(options: {
+  context: Context<unknown, ValueType>;
+  subscribe?: boolean;
+}): ReturnType<typeof litConsume<ValueType>>;
+export function consume({
+  context,
+  subscribe = false,
+  transform: transformer,
+  watch,
+}: {
+  context: Context<unknown, unknown>;
+  subscribe?: boolean;
+  transform?: Transformer;
+  watch?: PropertyKey[];
+}) {
+  return (proto: ReactiveElement, propertyKey: PropertyKey): undefined => {
     if (typeof propertyKey === "object") {
       throw new Error("This decorator does not support this compilation type.");
     }
-    (proto.constructor as unknown as typeof ReactiveElement).addInitializer(
-      (host) => {
-        new ContextSubscriptionController<ValueType>(
-          host as ReactiveElement,
-          context,
-          (value) => {
-            (host as unknown as Record<PropertyKey, unknown>)[propertyKey] =
-              value;
-          },
-          subscribe
-        );
-      }
-    );
+    if (transformer) {
+      transformField({ transformer, watch })(proto, propertyKey as string);
+    }
+    (proto.constructor as typeof ReactiveElement).addInitializer((host) => {
+      new ContextSubscriptionController(
+        host,
+        context,
+        (value) => {
+          (host as unknown as Record<PropertyKey, unknown>)[propertyKey] =
+            value;
+        },
+        subscribe
+      );
+    });
+    return undefined;
   };
-
-// Reuse the `@lit/context` signature so the consuming field is still
-// type-checked against the context value type.
-export const consume = consumeImpl as unknown as typeof litConsume;
+}
 
 interface ControllerConsumption {
   key: PropertyKey;
