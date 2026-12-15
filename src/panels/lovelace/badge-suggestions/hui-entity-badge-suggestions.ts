@@ -1,3 +1,4 @@
+import { DEFAULT_NAME_PARTS } from "../badges/entity-badge-helpers";
 import type { EntityBadgeConfig } from "../badges/types";
 import type { BadgeSuggestion, BadgeSuggestionProvider } from "./types";
 
@@ -12,7 +13,11 @@ export const entityBadgeSuggestions: BadgeSuggestionProvider<EntityBadgeConfig> 
           label: hass.localize(
             "ui.panel.lovelace.editor.badge_picker.with_name"
           ),
-          config: { type: "entity", entity: entityId, show_name: true },
+          config: {
+            type: "entity",
+            entity: entityId,
+            label: DEFAULT_NAME_PARTS,
+          },
         },
       ];
       return suggestions;

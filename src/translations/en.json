@@ -13924,7 +13924,8 @@
               "color": "[%key:ui::panel::lovelace::editor::card::tile::color%]",
               "color_helper": "[%key:ui::panel::lovelace::editor::card::tile::color_helper%]",
               "show_entity_picture": "Show entity picture",
-              "state_content": "State content",
+              "label": "Label",
+              "content": "Content",
               "displayed_elements": "Displayed elements",
               "displayed_elements_options": {
                 "icon": "Icon",
@@ -13932,8 +13933,11 @@
                 "state": "State"
               },
               "sections": {
-                "content": {
-                  "name": "[%key:ui::panel::lovelace::editor::card::generic::content%]"
+                "icon_color": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::tile::sections::icon_color::name%]"
+                },
+                "more": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::tile::sections::more::name%]"
                 },
                 "interactions": {
                   "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
@@ -13941,28 +13945,22 @@
               },
               "data": {
                 "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
-                "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
+                "label": "[%key:ui::panel::lovelace::editor::badge::entity::label%]",
+                "content": "[%key:ui::panel::lovelace::editor::badge::entity::content%]",
                 "color": "[%key:ui::panel::lovelace::editor::card::tile::color%]",
                 "icon": "[%key:ui::panel::lovelace::editor::card::generic::icon%]",
+                "show_icon": "[%key:ui::panel::lovelace::editor::card::generic::show_icon%]",
                 "show_entity_picture": "[%key:ui::panel::lovelace::editor::badge::entity::show_entity_picture%]",
-                "displayed_elements": "[%key:ui::panel::lovelace::editor::badge::entity::displayed_elements%]",
-                "state_content": "[%key:ui::panel::lovelace::editor::badge::entity::state_content%]",
                 "time_format": "[%key:ui::panel::lovelace::editor::card::generic::time_format%]",
                 "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
                 "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
                 "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]"
               },
               "data_description": {
-                "color": "[%key:ui::panel::lovelace::editor::card::tile::color_helper%]"
-              },
-              "selector": {
-                "displayed_elements": {
-                  "options": {
-                    "name": "[%key:ui::panel::lovelace::editor::badge::entity::displayed_elements_options::name%]",
-                    "state": "[%key:ui::panel::lovelace::editor::badge::entity::displayed_elements_options::state%]",
-                    "icon": "[%key:ui::panel::lovelace::editor::badge::entity::displayed_elements_options::icon%]"
-                  }
-                }
+                "label": "Small text shown above the content. It is not shown when the content is empty.",
+                "color": "[%key:ui::panel::lovelace::editor::card::tile::color_helper%]",
+                "show_icon": "When turned off, the badge only shows its text",
+                "show_entity_picture": "[%key:ui::panel::lovelace::editor::card::tile::data_description::show_entity_picture%]"
               }
             },
             "shortcut": {

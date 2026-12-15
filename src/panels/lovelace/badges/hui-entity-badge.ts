@@ -15,9 +15,11 @@ import {
 import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { computeDomain } from "../../../common/entity/compute_domain";
+import { isEmptyEntityContent } from "../../../common/entity/entity_content";
 import { stateActive } from "../../../common/entity/state_active";
 import { stateColorCss } from "../../../common/entity/state_color";
 import type { LocalizeFunc } from "../../../common/translations/localize";
+import "../../../components/entity/ha-entity-content";
 import "../../../components/ha-badge";
 import "../../../components/ha-state-icon";
 import "../../../components/ha-svg-icon";
@@ -40,6 +42,7 @@ import { actionHandler } from "../common/directives/action-handler-directive";
 import { findEntities } from "../common/find-entities";
 import { hasAction } from "../common/has-action";
 import type { LovelaceBadge, LovelaceBadgeEditor } from "../types";
+import { migrateEntityBadgeConfig } from "./entity-badge-helpers";
 import type { EntityBadgeConfig } from "./types";
 
 export const DISPLAY_TYPES = ["minimal", "standard", "complete"] as const;
@@ -48,29 +51,7 @@ export const DEFAULT_DISPLAY_TYPE: DisplayType = "standard";
 
 export const DEFAULT_CONFIG: EntityBadgeConfig = {
   type: "entity",
-  show_name: false,
-  show_state: true,
   show_icon: true,
-};
-
-export const migrateLegacyEntityBadgeConfig = (
-  config: EntityBadgeConfig
-): EntityBadgeConfig => {
-  const newConfig = { ...config };
-  if (config.display_type) {
-    if (config.show_name === undefined) {
-      if (config.display_type === "complete") {
-        newConfig.show_name = true;
-      }
-    }
-    if (config.show_state === undefined) {
-      if (config.display_type === "minimal") {
-        newConfig.show_state = false;
-      }
-    }
-    delete newConfig.display_type;
-  }
-  return newConfig;
 };
 
 @customElement("hui-entity-badge")
@@ -140,7 +121,7 @@ export class HuiEntityBadge extends LitElement implements LovelaceBadge {
   public setConfig(config: EntityBadgeConfig): void {
     this._config = {
       ...DEFAULT_CONFIG,
-      ...migrateLegacyEntityBadgeConfig(config),
+      ...migrateEntityBadgeConfig(config),
     };
   }
 
@@ -203,20 +184,10 @@ export class HuiEntityBadge extends LitElement implements LovelaceBadge {
       "--badge-color": color,
     };
 
-    const name = this._formatEntityName(stateObj, this._config.name);
-
-    const stateDisplay = html`
-      <state-display
-        .stateObj=${stateObj}
-        .content=${this._config.state_content}
-        .timeFormat=${this._config.time_format}
-        .name=${name}
-      >
-      </state-display>
-    `;
-
-    const showState = this._config.show_state;
-    const showName = this._config.show_name;
+    const { label, content } = this._config;
+    const showContent = !isEmptyEntityContent(content);
+    const showLabel =
+      showContent && label !== undefined && !isEmptyEntityContent(label);
     const showIcon = this._config.show_icon;
     const showEntityPicture = this._config.show_entity_picture;
 
@@ -224,8 +195,7 @@ export class HuiEntityBadge extends LitElement implements LovelaceBadge {
       ? getTileImageUrl(this._hassUrl, stateObj, 32)
       : undefined;
 
-    const label = showState && showName ? name : undefined;
-    const content = showState ? stateDisplay : showName ? name : undefined;
+    const name = this._formatEntityName(stateObj, undefined);
 
     return html`
       <ha-badge
@@ -235,9 +205,8 @@ export class HuiEntityBadge extends LitElement implements LovelaceBadge {
           hasHold: hasAction(this._config!.hold_action),
           hasDoubleClick: hasAction(this._config!.double_tap_action),
         })}
-        .label=${label}
         .accessibleLabel=${name}
-        .iconOnly=${!content}
+        .iconOnly=${!showContent}
         style=${styleMap(style)}
         class=${classMap({ active })}
       >
@@ -254,7 +223,30 @@ export class HuiEntityBadge extends LitElement implements LovelaceBadge {
                 `
             : nothing
         }
-        ${content}
+        ${
+          showLabel
+            ? html`
+                <ha-entity-content
+                  slot="label"
+                  .stateObj=${stateObj}
+                  .content=${label}
+                  .timeFormat=${this._config.time_format}
+                ></ha-entity-content>
+              `
+            : nothing
+        }
+        ${
+          showContent
+            ? html`
+                <ha-entity-content
+                  default-content="state"
+                  .stateObj=${stateObj}
+                  .content=${content}
+                  .timeFormat=${this._config.time_format}
+                ></ha-entity-content>
+              `
+            : nothing
+        }
       </ha-badge>
     `;
   }
