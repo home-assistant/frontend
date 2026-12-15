@@ -3330,7 +3330,7 @@
           },
           "thread": {
             "main": "Thread",
-            "secondary": "Mesh network often used for Matter devices"
+            "secondary": "Mesh network for Matter, ESPHome, and other IoT devices"
           },
           "bluetooth": {
             "main": "Bluetooth",
