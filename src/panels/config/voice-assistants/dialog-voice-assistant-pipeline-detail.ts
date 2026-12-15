@@ -191,7 +191,7 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
           <assist-pipeline-detail-conversation
             .hass=${this.hass}
             .data=${this._data}
-            keys="conversation_engine,conversation_language,prefer_local_intents"
+            keys="conversation_engine,conversation_language,prefer_local_intents,waiting_phrases"
             @value-changed=${this._valueChanged}
           ></assist-pipeline-detail-conversation>
           ${
@@ -289,12 +289,16 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
     this._submitting = true;
     try {
       const data = this._data!;
+      const waitingPhrases = (data.waiting_phrases ?? [])
+        .map((phrase) => phrase.trim())
+        .filter((phrase) => phrase !== "");
       const values: AssistPipelineMutableParams = {
         name: data.name!,
         language: data.language!,
         conversation_engine: data.conversation_engine!,
         conversation_language: data.conversation_language ?? null,
         prefer_local_intents: data.prefer_local_intents ?? true,
+        waiting_phrases: waitingPhrases,
         stt_engine: data.stt_engine ?? null,
         stt_language: data.stt_language ?? null,
         tts_engine: data.tts_engine ?? null,

@@ -181,6 +181,7 @@ const quickSearchAssistScenario: Scenario = async (hass) => {
     wake_word_entity: null,
     wake_word_id: null,
     prefer_local_intents: false,
+    waiting_phrases: [],
   };
 
   hass.updateHass({

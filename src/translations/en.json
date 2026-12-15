@@ -5877,6 +5877,8 @@
                   "conversation_language": "[%key:ui::panel::config::voice_assistants::assistants::pipeline::detail::form::language%]",
                   "prefer_local_intents": "Prefer handling commands locally",
                   "prefer_local_intents_description": "A command will first be sent to the local conversation agent. If the local agent does not handle the command, it will be sent to selected agent.",
+                  "waiting_phrases": "Waiting phrases",
+                  "waiting_phrases_description": "If the conversation agent takes more than a second to start answering, Home Assistant speaks one of these phrases at random while you wait. Use short, general phrases in the language of the voice. Requires a text-to-speech engine that supports streaming.",
                   "language": "Language",
                   "stt_engine": "Speech-to-text",
                   "stt_language": "[%key:ui::panel::config::voice_assistants::assistants::pipeline::detail::form::language%]",

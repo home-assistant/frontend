@@ -16,6 +16,7 @@ const pipelines: AssistPipeline[] = [
     wake_word_entity: null,
     wake_word_id: null,
     prefer_local_intents: false,
+    waiting_phrases: [],
   },
   {
     id: "01local",
@@ -31,6 +32,7 @@ const pipelines: AssistPipeline[] = [
     wake_word_entity: null,
     wake_word_id: null,
     prefer_local_intents: false,
+    waiting_phrases: [],
   },
   {
     id: "01chatgpt",
@@ -46,6 +48,7 @@ const pipelines: AssistPipeline[] = [
     wake_word_entity: null,
     wake_word_id: null,
     prefer_local_intents: false,
+    waiting_phrases: [],
   },
 ];
 

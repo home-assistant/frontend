@@ -10,6 +10,7 @@ export interface AssistPipeline {
   conversation_engine: string;
   conversation_language: string | null;
   prefer_local_intents: boolean;
+  waiting_phrases: string[];
   stt_engine: string | null;
   stt_language: string | null;
   tts_engine: string | null;
@@ -30,6 +31,7 @@ export interface AssistPipelineMutableParams {
   conversation_engine: string;
   conversation_language: string | null;
   prefer_local_intents?: boolean;
+  waiting_phrases?: string[];
   stt_engine: string | null;
   stt_language: string | null;
   tts_engine: string | null;

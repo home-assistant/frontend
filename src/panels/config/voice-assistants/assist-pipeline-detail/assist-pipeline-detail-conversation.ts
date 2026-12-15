@@ -57,6 +57,13 @@ export class AssistPipelineDetailConversation extends LitElement {
             boolean: {},
           },
         });
+
+        fields.push({
+          name: "waiting_phrases",
+          selector: {
+            text: { multiple: true },
+          },
+        });
       }
 
       return fields;
