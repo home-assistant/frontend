@@ -541,7 +541,7 @@ export class DialogCloudOnboarding extends LitElement {
       ? config.create_backup.agent_ids.filter((id) => id !== CLOUD_AGENT)
       : [...config.create_backup.agent_ids, CLOUD_AGENT];
     try {
-      await updateBackupConfig(this.hass, {
+      await updateBackupConfig(this.hass.callWS, {
         create_backup: { agent_ids: agentIds },
       });
       await this._refreshBackupConfig();

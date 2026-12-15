@@ -279,7 +279,7 @@ export class HaConfigAppsAvailable extends LitElement {
   private async _loadData(addon?: HassioAddonsInfo): Promise<void> {
     try {
       const [addonInfo, store] = await Promise.all([
-        addon ?? fetchHassioAddonsInfo(this._api),
+        addon ?? fetchHassioAddonsInfo(this._api.callWS),
         fetchSupervisorStore(this._api.callWS),
       ]);
 
@@ -301,7 +301,7 @@ export class HaConfigAppsAvailable extends LitElement {
     const { collection } = ev.detail;
     try {
       if (collection === "addon") {
-        this._addon = await fetchHassioAddonsInfo(this._api);
+        this._addon = await fetchHassioAddonsInfo(this._api.callWS);
       } else if (collection === "store") {
         this._store = await fetchSupervisorStore(this._api.callWS);
       }

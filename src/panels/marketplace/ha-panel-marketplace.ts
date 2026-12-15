@@ -105,7 +105,10 @@ class HaPanelMarketplace extends SubscribeMixin(LitElement) {
 
   public hassSubscribe() {
     return [
-      subscribeConfigEntries(this.hass, this._handleConfigEntryUpdates),
+      subscribeConfigEntries(
+        this.hass.connection,
+        this._handleConfigEntryUpdates
+      ),
       this.hass.connection.subscribeEvents(
         this._refreshInfo,
         "lovelace_updated"
