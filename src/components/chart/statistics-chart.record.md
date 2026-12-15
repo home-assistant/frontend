@@ -54,6 +54,8 @@ Built on `LitElement`. Renders `ha-chart-base` with long term statistics.
 
 - `state.1` History integration not loaded, loading, or no statistics: a localised message replaces the chart.
 - `state.2` Highlight: a time range stays clear while the rest fades.
+- `state.3` `[review]` Loading with a height given: the loading block takes that height, so the skeleton drawn over it is as big as the chart.
+- `state.4` `[review]` Loading without a height: a placeholder as tall as `ha-chart-base` draws a chart by default, half its width and at least 200px, capped by `--chart-max-height` as a max height, so a percentage that can't resolve leaves the height alone.
 
 **Behaviour** `[review]`
 
