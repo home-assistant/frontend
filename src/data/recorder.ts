@@ -289,18 +289,18 @@ export const fetchStatistic = (
     rolling_window: period.rolling_window,
   });
 
-export const validateStatistics = (hass: Pick<HomeAssistant, "callWS">) =>
-  hass.callWS<StatisticsValidationResults>({
+export const validateStatistics = (callWS: HomeAssistant["callWS"]) =>
+  callWS<StatisticsValidationResults>({
     type: "recorder/validate_statistics",
   });
 
 export const updateStatisticsMetadata = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   statistic_id: string,
   unit_of_measurement: string | null,
   unit_class: string | null
 ) =>
-  hass.callWS<undefined>({
+  callWS<undefined>({
     type: "recorder/update_statistics_metadata",
     statistic_id,
     unit_of_measurement,
@@ -309,11 +309,11 @@ export const updateStatisticsMetadata = (
 
 // Without a range, the statistics are removed completely.
 export const clearStatistics = (
-  hass: Pick<HomeAssistant, "callWS">,
+  callWS: HomeAssistant["callWS"],
   statistic_ids: string[],
   range?: { start: Date; end: Date }
 ) =>
-  hass.callWS<undefined>({
+  callWS<undefined>({
     type: "recorder/clear_statistics",
     statistic_ids,
     ...(range && {
@@ -395,14 +395,14 @@ export const statisticsMetaHasType = (
 };
 
 export const adjustStatisticsSum = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   statistic_id: string,
   start_time: number,
   adjustment: number,
   adjustment_unit_of_measurement: string | null
 ): Promise<void> => {
   const start_time_iso = new Date(start_time).toISOString();
-  return hass.callWS<undefined>({
+  return callWS<undefined>({
     type: "recorder/adjust_sum_statistics",
     statistic_id,
     start_time: start_time_iso,
