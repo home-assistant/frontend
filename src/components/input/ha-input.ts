@@ -57,6 +57,7 @@ export type InputType =
  * @csspart wa-base - The underlying wa-input base wrapper.
  * @csspart wa-hint - The underlying wa-input hint container.
  * @csspart wa-input - The underlying wa-input input element.
+ * @csspart wa-label - The underlying wa-input label element.
  *
  * @cssprop --ha-input-padding-top - Padding above the input.
  * @cssprop --ha-input-padding-bottom - Padding below the input. Defaults to `var(--ha-space-2)`.
@@ -133,7 +134,9 @@ export class HaInput extends WaInputMixin(LitElement) {
   @query("wa-input")
   private _input?: WaInput;
 
-  private _startSlotResizeObserver?: ResizeObserver;
+  private _slotResizeObservers?: Partial<
+    Record<"start" | "end", ResizeObserver>
+  >;
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
@@ -212,7 +215,9 @@ export class HaInput extends WaInputMixin(LitElement) {
       // Wait for wa-input to finish its first render
       await this._input?.updateComplete;
       this._syncStartSlotWidth();
-      this._observeStartSlot();
+      this._observeSlotWidth("start");
+      this._syncEndSlotWidth();
+      this._observeSlotWidth("end");
     }
   }
 
@@ -235,7 +240,9 @@ export class HaInput extends WaInputMixin(LitElement) {
   public override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.removeEventListener("focusin", this._syncFromNativeInput);
-    this._startSlotResizeObserver?.disconnect();
+    for (const observer of Object.values(this._slotResizeObservers ?? {})) {
+      observer?.disconnect();
+    }
   }
 
   protected render() {
@@ -295,7 +302,7 @@ export class HaInput extends WaInputMixin(LitElement) {
         @change=${this._handleChange}
         @blur=${this._handleBlur}
         @wa-invalid=${this._handleInvalid}
-        exportparts="base:wa-base, hint:wa-hint, input:wa-input"
+        exportparts="base:wa-base, hint:wa-hint, input:wa-input, label:wa-label"
       >
         ${
           this.label || hasLabelSlot
@@ -311,7 +318,9 @@ export class HaInput extends WaInputMixin(LitElement) {
         <slot name="start" slot="start" @slotchange=${this._syncStartSlotWidth}>
           ${this.renderStartDefault()}
         </slot>
-        <slot name="end" slot="end"> ${this.renderEndDefault()} </slot>
+        <slot name="end" slot="end" @slotchange=${this._syncEndSlotWidth}>
+          ${this.renderEndDefault()}
+        </slot>
         <slot name="clear-button" slot="clear-button">
           <ha-icon-button
             @click=${this._handleClearClick}
@@ -362,42 +371,51 @@ export class HaInput extends WaInputMixin(LitElement) {
 
   // Safari can report the start-slot width as 0 during the first render, which
   // leaves the floating label overlapping the start icon (e.g. the magnify icon
-  // in ha-input-search). Re-sync whenever the wrapper's size changes
+  // in ha-input-search). Re-sync whenever a slot's size changes
   // (0 -> icon width, or hidden -> shown) so the label padding stays correct.
-  private _observeStartSlot() {
+  private _observeSlotWidth(slot: "start" | "end") {
     if (typeof ResizeObserver === "undefined") {
       return;
     }
-    const startEl = this._input?.shadowRoot?.querySelector('[part~="start"]');
-    if (!startEl) {
+    const slotEl = this._input?.shadowRoot?.querySelector(`[part~="${slot}"]`);
+    if (!slotEl) {
       return;
     }
-    this._startSlotResizeObserver?.disconnect();
-    this._startSlotResizeObserver = new ResizeObserver(() =>
-      this._syncStartSlotWidth()
-    );
-    this._startSlotResizeObserver.observe(startEl);
+    const observers = (this._slotResizeObservers ??= {});
+    observers[slot]?.disconnect();
+    observers[slot] = new ResizeObserver(() => this._syncSlotWidth(slot));
+    observers[slot].observe(slotEl);
   }
 
-  private _syncStartSlotWidth = () => {
-    const startEl = this._input?.shadowRoot?.querySelector(
-      '[part~="start"]'
+  private _syncSlotWidth = (slot: "start" | "end") => {
+    const slotEl = this._input?.shadowRoot?.querySelector(
+      `[part~="${slot}"]`
     ) as HTMLElement | null;
-    const startWidth = startEl?.offsetWidth ?? 0;
-    if (startWidth > 0 && !this.insetLabel) {
+    const slotWidth = slotEl?.offsetWidth ?? 0;
+    const apply = slotWidth > 0 && !this.insetLabel;
+    if (apply) {
       this.style.setProperty(
-        "--start-slot-width",
-        `calc(${startWidth}px + var(--ha-space-1))`
-      );
-      this.style.setProperty(
-        "--input-padding-inline-start",
-        `var(--ha-space-1)`
+        `--${slot}-slot-width`,
+        `calc(${slotWidth}px + var(--ha-space-1))`
       );
     } else {
-      this.style.removeProperty("--start-slot-width");
-      this.style.removeProperty("--input-padding-inline-start");
+      this.style.removeProperty(`--${slot}-slot-width`);
+    }
+    if (slot === "start") {
+      if (apply) {
+        this.style.setProperty(
+          "--input-padding-inline-start",
+          `var(--ha-space-1)`
+        );
+      } else {
+        this.style.removeProperty("--input-padding-inline-start");
+      }
     }
   };
+
+  private _syncStartSlotWidth = () => this._syncSlotWidth("start");
+
+  private _syncEndSlotWidth = () => this._syncSlotWidth("end");
 
   private _handleClearClick() {
     this._input?.clear();
