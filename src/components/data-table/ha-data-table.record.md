@@ -86,7 +86,7 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 - `behaviour.9` Collapsed groups don't get a sticky group header.
 - `behaviour.10` `[open]` With resizable columns, a handle's line grows into view when the pointer is over the header row, and always shows on a touch screen.
 - `behaviour.11` `[open]` Dragging a handle sets its column's width as the pointer moves, with a line down through the rows showing the edge. Esc puts the width back, and the rest of that press does nothing.
-- `behaviour.12` `[open]` Pressing a handle without dragging opens a menu with Wider, Narrower and Fit to content, then a divider, then Reset width and Reset all widths, each with an icon. Pressing the handle again, or anywhere else, closes it. A double click fits the column to its content, its longest line for a column that wraps. Content that fits itself to its column, such as labels, keeps the column's width.
+- `behaviour.12` `[open]` Pressing a handle without dragging opens a menu with Wider, Narrower and Fit to content, then a divider, then Reset width and Reset all widths, each with an icon. Pressing the handle again, or anywhere else, closes it. A double click fits the column to its content, its longest line for a column that wraps. Menu and keyboard resizes glide smoothly, or move at once when motion is reduced. Content that fits itself to its column, such as labels, keeps the column's width.
 - `behaviour.13` `[open]` No column goes narrower than its whole heading, with room for the sort arrow and the handle. Columns without a set width are at least that wide too.
 - `behaviour.14` `[open]` A column given a width keeps it, and the other columns share the rest. When they don't fit, the table scrolls sideways.
 - `behaviour.15` `[open]` The table reports each width change, so the page can save the widths.
@@ -107,7 +107,7 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 - `accessibility.6` The sticky copy of a group header hides its button and name from assistive technology, and its button is inert.
 - `accessibility.7` Focused rows stay clear of the sticky group header.
 - `accessibility.8` A page can return focus to a clickable row with `focusRow`, without scrolling. When the row isn't rendered, focus goes to the scroller.
-- `accessibility.9` `[open]` Each resize handle is a focusable separator named after its column, with the column's width as its value, and comes after its heading in the Tab order. The left and right arrow keys change the width, further with Shift, and Enter or Space open the resize menu. When the menu closes, focus goes back to the handle, unless it closed because something else was pressed.
+- `accessibility.9` `[open]` Each resize handle is a focusable separator named after its column, with the column's width as its value, and comes after its heading in the Tab order. The left and right arrow keys change the width, further with Shift, Home and End jump to the least and widest width, and Enter or Space open the resize menu. When the menu closes, focus goes back to the handle, unless it closed because something else was pressed.
 - `accessibility.10` `[open]` The resize menu is the way to resize without dragging (WCAG 2.2, 2.5.7 Dragging Movements). Each handle meets the minimum target size (2.5.8 Target Size).
 
 **Integration**

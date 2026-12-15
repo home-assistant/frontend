@@ -56,8 +56,11 @@ import "../ha-button";
 import "../ha-checkbox";
 import type { HaCheckbox } from "../ha-checkbox";
 import "../ha-dropdown-item";
-import "../ha-resize-handle";
-import type { HaResizeHandle, HaResizeMenuItem } from "../ha-resize-handle";
+import {
+  animateResize,
+  type HaResizeHandle,
+  type HaResizeMenuItem,
+} from "../ha-resize-handle";
 import "../skeleton/ha-skeleton-icon";
 import "../skeleton/ha-skeleton-text";
 import { skeletonOr } from "../skeleton/skeleton-arrival";
@@ -314,6 +317,14 @@ export class HaDataTable extends LitElement {
   // The column being dragged and its width when the drag began
   private _dragStart?: { key: string; width: number };
 
+  // In-flight menu/keyboard width animation
+  private _resizeAnim?: {
+    key: string;
+    target: number;
+    from: number;
+    cancel: () => void;
+  };
+
   @query(".resize-guide") private _guide?: HTMLElement;
 
   @queryAll(".mdc-data-table__header-cell")
@@ -447,6 +458,7 @@ export class HaDataTable extends LitElement {
     super.disconnectedCallback();
     this._resizeObserver.disconnect();
     document.fonts?.removeEventListener("loadingdone", this._measureHeadings);
+    this._cancelResizeAnimation();
     if (this._stickyGroupFrame !== undefined) {
       cancelAnimationFrame(this._stickyGroupFrame);
       this._stickyGroupFrame = undefined;
@@ -492,6 +504,16 @@ export class HaDataTable extends LitElement {
 
     if (!this.hasUpdated) {
       loadVirtualizer();
+    }
+
+    if (
+      (properties.has("narrow") || properties.has("resizableColumns")) &&
+      !this._resizable
+    ) {
+      this._cancelResizeAnimation();
+      this._dragStart = undefined;
+      this._liveWidth = undefined;
+      this._guideKey = undefined;
     }
 
     // What the headings are, or which show, sets their least widths
@@ -741,7 +763,7 @@ export class HaDataTable extends LitElement {
           class="mdc-data-table__table ${classMap({
             "auto-height": this.autoHeight,
             "flexible-row-height": this.flexibleRowHeight && !this.autoHeight,
-            resizing: Boolean(this._liveWidth),
+            resizing: Boolean(this._dragStart),
           })}"
           role="table"
           aria-rowcount=${this._countRows(items) + (this.loadError ? 2 : 1)}
@@ -1110,6 +1132,7 @@ export class HaDataTable extends LitElement {
       @resize-move=${this._handleResizeMove}
       @resize-end=${this._handleResizeEnd}
       @resize-step=${this._handleResizeStep}
+      @resize-jump=${this._handleResizeJump}
       @resize-action=${this._handleResizeAction}
       @resize-cancel=${this._hideGuide}
       @focusout=${this._hideGuide}
@@ -1892,6 +1915,7 @@ export class HaDataTable extends LitElement {
 
   /** Clears every width someone set, and fires `column-widths-changed`. */
   public resetColumnWidths() {
+    this._cancelResizeAnimation();
     this.columnWidths = {};
     fireEvent(this, "column-widths-changed", { value: {} });
   }
@@ -1944,9 +1968,57 @@ export class HaDataTable extends LitElement {
     return Math.ceil(widest);
   }
 
+  private _cancelResizeAnimation(commit = false) {
+    const anim = this._resizeAnim;
+    if (!anim) {
+      return;
+    }
+    anim.cancel();
+    this._resizeAnim = undefined;
+    this._liveWidth = undefined;
+    if (commit) {
+      this._setColumnWidth(anim.key, anim.target, anim.from);
+    }
+  }
+
+  private _animateColumnWidth(key: string, width: number, from: number) {
+    if (this._resizeAnim && this._resizeAnim.key !== key) {
+      this._cancelResizeAnimation(true);
+    }
+    const target = this._clampWidth(key, width, from);
+    const startWidth = this._drawnWidth(key);
+    this._cancelResizeAnimation();
+
+    const reposition = () =>
+      this._headerCell(key)
+        ?.querySelector<HaResizeHandle>(".resize-handle")
+        ?.repositionMenu();
+
+    const cancel = animateResize({
+      from: startWidth,
+      to: target,
+      epsilon: 1,
+      onFrame: (value) => {
+        this._liveWidth = { key, width: Math.round(value) };
+        this.updateComplete.then(reposition);
+      },
+      onDone: (value) => {
+        this._resizeAnim = undefined;
+        this._liveWidth = undefined;
+        this._setColumnWidth(key, value, from);
+        this.updateComplete.then(reposition);
+      },
+    });
+
+    if (cancel) {
+      this._resizeAnim = { key, target, from, cancel };
+    }
+  }
+
   private _handleResizeStart(
     ev: HASSDomCurrentTargetEvent<HaResizeHandle & { columnId: string }>
   ) {
+    this._cancelResizeAnimation(true);
     const key = ev.currentTarget.columnId;
     this._dragStart = { key, width: this._drawnWidth(key) };
   }
@@ -1992,8 +2064,29 @@ export class HaDataTable extends LitElement {
     const step =
       (ev.detail.large ? RESIZE_BIG_STEP : RESIZE_STEP) *
       ev.detail.inlineDirection;
-    const drawn = this._drawnWidth(key);
-    this._setColumnWidth(key, drawn + step, drawn);
+    const base =
+      this._resizeAnim?.key === key
+        ? this._resizeAnim.target
+        : this._drawnWidth(key);
+    const from = this._resizeAnim?.key === key ? this._resizeAnim.from : base;
+    this._animateColumnWidth(key, base + step, from);
+    this._guideKey = key;
+  }
+
+  private _handleResizeJump(
+    ev: HASSDomEvent<HASSDomEvents["resize-jump"]> &
+      HASSDomCurrentTargetEvent<HaResizeHandle & { columnId: string }>
+  ) {
+    const key = ev.currentTarget.columnId;
+    const from =
+      this._resizeAnim?.key === key
+        ? this._resizeAnim.from
+        : this._drawnWidth(key);
+    const target =
+      ev.detail.edge === "start"
+        ? (this._headingMins[key] ?? 0)
+        : Math.max(RESIZE_MAX_WIDTH, from);
+    this._animateColumnWidth(key, target, from);
     this._guideKey = key;
   }
 
@@ -2005,18 +2098,25 @@ export class HaDataTable extends LitElement {
     const { action } = ev.detail;
     if (action === "wider" || action === "narrower") {
       const step = action === "wider" ? RESIZE_MENU_STEP : -RESIZE_MENU_STEP;
-      const drawn = this._drawnWidth(key);
-      this._setColumnWidth(key, drawn + step, drawn);
+      const base =
+        this._resizeAnim?.key === key
+          ? this._resizeAnim.target
+          : this._drawnWidth(key);
+      const from = this._resizeAnim?.key === key ? this._resizeAnim.from : base;
+      this._animateColumnWidth(key, base + step, from);
       return;
     }
     if (action === "reset_all") {
       this.resetColumnWidths();
       return;
     }
-    this._setColumnWidth(
-      key,
-      action === "fit" ? this._fitWidth(key) : undefined
-    );
+    if (action === "fit") {
+      const drawn = this._drawnWidth(key);
+      this._animateColumnWidth(key, this._fitWidth(key), drawn);
+      return;
+    }
+    this._cancelResizeAnimation();
+    this._setColumnWidth(key, undefined);
   }
 
   private _hideGuide() {
