@@ -424,6 +424,7 @@ class PanelHome extends SubscribeMixin(LitElement) {
         maintenance_hidden_entities: this._systemData.maintenance.hidden,
         climate_hidden_entities: this._systemData.climate.hidden,
         light_hidden_entities: this._systemData.light.hidden,
+        security_hidden_entities: this._systemData.security.hidden,
         favorite_entities: this._config?.favorite_entities,
         home_panel: true,
         hide_welcome_message: this._config?.hide_welcome_message,
