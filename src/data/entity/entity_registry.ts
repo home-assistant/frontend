@@ -153,6 +153,7 @@ export interface AlarmControlPanelEntityOptions {
 
 export interface CalendarEntityOptions {
   color?: string | null;
+  untitled_event_label?: string | null;
 }
 
 export interface WeatherEntityOptions {

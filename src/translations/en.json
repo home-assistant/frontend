@@ -2388,6 +2388,8 @@
           "default_code": "Default code",
           "default_code_error": "Code does not match code format",
           "calendar_color": "Calendar color",
+          "calendar_untitled_event_label": "Label for untitled events",
+          "calendar_untitled_event_label_hint": "Leave blank to use the default label. This does not change event titles.",
           "associated_zone": "Associated zone",
           "entity_id": "Entity ID",
           "copy_entity_id": "Copy entity ID",

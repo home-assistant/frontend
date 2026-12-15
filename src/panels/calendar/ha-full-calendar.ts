@@ -45,9 +45,13 @@ import type {
   Calendar as CalendarData,
   CalendarEvent,
 } from "../../data/calendar";
-import { CalendarEntityFeature } from "../../data/calendar";
+import {
+  CalendarEntityFeature,
+  normalizeCalendarUntitledEventLabel,
+} from "../../data/calendar";
 import {
   configContext,
+  fullEntitiesContext,
   internationalizationContext,
   statesContext,
 } from "../../data/context";
@@ -112,9 +116,13 @@ const weekTitleFormat: CalendarOptions["titleFormat"] = {
 };
 
 const eventContent =
-  (fallback: string) =>
+  (fallback: string, labels: ReadonlyMap<string, string>) =>
   ({ event, timeText, timeClass, titleClass }: EventDisplayInfo) => {
-    const title = getCalendarEventTitle(event.title, fallback);
+    const title = getCalendarEventTitle(
+      event.title,
+      fallback,
+      labels.get(event.extendedProps.calendar)
+    );
     if (title === event.title) {
       return true; // Keep FullCalendar's default rendering for named events.
     }
@@ -417,6 +425,23 @@ export class HAFullCalendar extends LitElement {
     `;
   }
 
+  @state()
+  @consume({ context: fullEntitiesContext, subscribe: true })
+  private _entityRegistry?: ContextType<typeof fullEntitiesContext>;
+
+  private _eventLabels = memoize((entries: typeof this._entityRegistry) => {
+    const labels = new Map<string, string>();
+    for (const entry of entries ?? []) {
+      const label = normalizeCalendarUntitledEventLabel(
+        entry.options?.calendar?.untitled_event_label
+      );
+      if (label) {
+        labels.set(entry.entity_id, label);
+      }
+    }
+    return labels;
+  });
+
   public willUpdate(changedProps: PropertyValues): void {
     super.willUpdate(changedProps);
 
@@ -472,13 +497,14 @@ export class HAFullCalendar extends LitElement {
       );
     }
 
-    if (oldI18n && !this.options?.eventContent) {
-      const fallback = this._untitledEventLabel;
-      if (
-        oldI18n.localize("ui.components.calendar.event.untitled") !== fallback
-      ) {
-        this.calendar.setOption("eventContent", eventContent(fallback));
-      }
+    if (
+      !this.options?.eventContent &&
+      (changedProps.has("_entityRegistry") ||
+        (oldI18n &&
+          oldI18n.localize("ui.components.calendar.event.untitled") !==
+            this._untitledEventLabel))
+    ) {
+      this.calendar.setOption("eventContent", this._renderEventContent());
     }
 
     if (changedProps.has("_i18n") || changedProps.has("_serverTimeZone")) {
@@ -511,7 +537,7 @@ export class HAFullCalendar extends LitElement {
       // Rows grow to fit all events when the height is automatic
       dayMaxEventRows: !this.autoHeight,
       eventDisplay: this.eventDisplay,
-      eventContent: eventContent(this._untitledEventLabel),
+      eventContent: this._renderEventContent(),
       eventTimeFormat: this._formatEventTime,
       ...this._eventOrderOptions(initialView),
       ...this.options,
@@ -526,6 +552,13 @@ export class HAFullCalendar extends LitElement {
     );
     this.calendar!.render();
     this._fireViewChanged();
+  }
+
+  private _renderEventContent() {
+    return eventContent(
+      this._untitledEventLabel,
+      this._eventLabels(this._entityRegistry)
+    );
   }
 
   private get _untitledEventLabel(): string {
