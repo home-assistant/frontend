@@ -1982,6 +1982,12 @@ export class HaDataTable extends LitElement {
   }
 
   private _animateColumnWidth(key: string, width: number, from: number) {
+    // The live width belongs to a drag while one is going, so a change made
+    // meanwhile, such as from another column's menu, lands at once
+    if (this._dragStart) {
+      this._setColumnWidth(key, width, from);
+      return;
+    }
     if (this._resizeAnim && this._resizeAnim.key !== key) {
       this._cancelResizeAnimation(true);
     }
