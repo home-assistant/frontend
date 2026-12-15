@@ -79,7 +79,7 @@ class HaConfigIntegrations extends SubscribeMixin(HassRouterPage) {
   public hassSubscribe() {
     return [
       subscribeConfigEntries(
-        this.hass,
+        this.hass.connection,
         async (messages) => {
           if (messages.length === 0) {
             this._configEntries = [];

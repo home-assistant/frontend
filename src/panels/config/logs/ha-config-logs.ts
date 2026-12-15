@@ -665,7 +665,7 @@ export class HaConfigLogs extends LitElement {
 
   private async _getInstalledAddons() {
     try {
-      const addonsInfo = await fetchHassioAddonsInfo(this._api);
+      const addonsInfo = await fetchHassioAddonsInfo(this._api.callWS);
       const sortedAddons = addonsInfo.addons
         .filter((addon) => addon.version)
         .map((addon) => ({

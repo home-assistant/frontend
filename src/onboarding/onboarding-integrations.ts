@@ -66,7 +66,7 @@ class OnboardingIntegrations extends SubscribeMixin(LitElement) {
         this._discoveredDomainsReceived = true;
       }),
       subscribeConfigEntries(
-        this.hass,
+        this.hass.connection,
         (messages) => {
           this._entriesReceived = true;
           let fullUpdate = false;

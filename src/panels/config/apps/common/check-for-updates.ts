@@ -24,7 +24,7 @@ export const checkForAppUpdates = async (
   let info: HassioAddonsInfo;
   try {
     await reloadHassioAddons(callWS);
-    info = await fetchHassioAddonsInfo({ callWS });
+    info = await fetchHassioAddonsInfo(callWS);
   } catch (err) {
     showToast(element, {
       id: CHECK_UPDATES_TOAST_ID,

@@ -311,7 +311,7 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
   public hassSubscribe() {
     return [
       subscribeConfigEntries(
-        this.hass,
+        this.hass.connection,
         async (messages) => {
           const newEntries = this._configEntries
             ? { ...this._configEntries }

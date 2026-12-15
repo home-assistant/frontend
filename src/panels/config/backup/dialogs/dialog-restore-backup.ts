@@ -1,8 +1,11 @@
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
-import type { CSSResultGroup } from "lit";
+import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-button";
 import "../../../../components/ha-dialog-footer";
 import "../../../../components/ha-spinner";
@@ -23,11 +26,20 @@ import type {
   RestoreBackupState,
 } from "../../../../data/backup_manager";
 import { subscribeBackupEvents } from "../../../../data/backup_manager";
+import {
+  apiContext,
+  configContext,
+  connectionContext,
+} from "../../../../data/context";
 import { waitForIntegrationSetup } from "../../../../data/integration";
 import type { HassDialog } from "../../../../dialogs/make-dialog-manager";
 import { DirtyStateProviderMixin } from "../../../../mixins/dirty-state-provider-mixin";
 import { haStyle, haStyleDialog } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
+import type {
+  HomeAssistantApi,
+  HomeAssistantConfig,
+  HomeAssistantConnection,
+} from "../../../../types";
 import type { RestoreBackupDialogParams } from "./show-dialog-restore-backup";
 
 interface FormData {
@@ -51,7 +63,17 @@ class DialogRestoreBackup
   extends DirtyStateProviderMixin<RestoreBackupDirtyState>()(LitElement)
   implements HassDialog
 {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: HomeAssistantConnection;
+
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: HomeAssistantConfig;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @state() private _step?: "confirm" | "encryption" | "progress";
 
@@ -75,7 +97,7 @@ class DialogRestoreBackup
 
   @state() private _unsub?: Promise<UnsubscribeFunc>;
 
-  public async showDialog(params: RestoreBackupDialogParams) {
+  public showDialog(params: RestoreBackupDialogParams): void {
     this._params = params;
 
     this._formData = INITIAL_DATA;
@@ -85,13 +107,26 @@ class DialogRestoreBackup
     this._state = undefined;
     this._stage = undefined;
     this._initDirtyTracking({ type: "deep" }, { userPassword: "" });
+  }
 
-    const agentIds = Object.keys(this._params.backup.agents);
+  protected updated(changedProps: PropertyValues) {
+    super.updated(changedProps);
+    if (changedProps.has("_params") && this._params) {
+      this._initStep(this._params);
+    }
+  }
+
+  private async _initStep(params: RestoreBackupDialogParams) {
+    const agentIds = Object.keys(params.backup.agents);
     const preferedAgent = getPreferredAgentForDownload(agentIds);
-    const isProtected = this._params.backup.agents[preferedAgent]?.protected;
+    const isProtected = params.backup.agents[preferedAgent]?.protected;
 
     if (isProtected) {
-      this._backupEncryptionKey = await this._fetchEncryptionKey();
+      const backupEncryptionKey = await this._fetchEncryptionKey();
+      if (this._params !== params) {
+        return;
+      }
+      this._backupEncryptionKey = backupEncryptionKey;
       if (!this._backupEncryptionKey) {
         this._step = STEPS[1];
       } else {
@@ -126,7 +161,7 @@ class DialogRestoreBackup
 
   private async _fetchEncryptionKey() {
     try {
-      const { config } = await fetchBackupConfig(this.hass.callWS);
+      const { config } = await fetchBackupConfig(this._api.callWS);
       return config.create_backup.password || undefined;
     } catch (e) {
       // eslint-disable-next-line no-console
@@ -140,7 +175,7 @@ class DialogRestoreBackup
       return nothing;
     }
 
-    const dialogTitle = this.hass.localize(
+    const dialogTitle = this._localize(
       "ui.panel.config.backup.dialogs.restore.title"
     );
 
@@ -167,7 +202,7 @@ class DialogRestoreBackup
             ? html`
                 <ha-dialog-footer slot="footer">
                   <ha-button slot="primaryAction" @click=${this.closeDialog}>
-                    ${this.hass.localize("ui.common.close")}
+                    ${this._localize("ui.common.close")}
                   </ha-button>
                 </ha-dialog-footer>
               `
@@ -182,7 +217,7 @@ class DialogRestoreBackup
   private _renderConfirm() {
     return html`
       <p>
-        ${this.hass.localize(
+        ${this._localize(
           "ui.panel.config.backup.dialogs.restore.confirm.description"
         )}
       </p>
@@ -192,21 +227,21 @@ class DialogRestoreBackup
   private _renderEncryptionIntro() {
     if (this._usedUserInput) {
       return html`
-        ${this.hass.localize(
+        ${this._localize(
           "ui.panel.config.backup.dialogs.restore.encryption.incorrect_key"
         )}
       `;
     }
     if (this._backupEncryptionKey) {
       return html`
-        ${this.hass.localize(
+        ${this._localize(
           "ui.panel.config.backup.dialogs.restore.encryption.different_key"
         )}
         ${
           this._params!.selectedData.homeassistant_included
             ? html`
                 <ha-alert alert-type="warning">
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.backup.dialogs.restore.encryption.warning"
                   )}
                 </ha-alert>
@@ -216,7 +251,7 @@ class DialogRestoreBackup
       `;
     }
     return html`
-      ${this.hass.localize(
+      ${this._localize(
         "ui.panel.config.backup.dialogs.restore.encryption.description"
       )}
     `;
@@ -231,7 +266,7 @@ class DialogRestoreBackup
         password-toggle
         autofocus
         @input=${this._passwordChanged}
-        .label=${this.hass.localize(
+        .label=${this._localize(
           "ui.panel.config.backup.dialogs.restore.encryption.input_label"
         )}
         .value=${this._userPassword || ""}
@@ -247,14 +282,14 @@ class DialogRestoreBackup
           appearance="plain"
           @click=${this.closeDialog}
         >
-          ${this.hass.localize("ui.common.cancel")}
+          ${this._localize("ui.common.cancel")}
         </ha-button>
         <ha-button
           slot="primaryAction"
           @click=${this._restoreBackup}
           variant="danger"
         >
-          ${this.hass.localize(
+          ${this._localize(
             "ui.panel.config.backup.dialogs.restore.actions.restore"
           )}
         </ha-button>
@@ -267,9 +302,9 @@ class DialogRestoreBackup
       <ha-spinner></ha-spinner>
       <p>
         ${
-          this.hass.connected
+          this._connection.connected
             ? this._restoreState()
-            : this.hass.localize(
+            : this._localize(
                 "ui.panel.config.backup.dialogs.restore.progress.restarting"
               )
         }
@@ -309,7 +344,7 @@ class DialogRestoreBackup
 
   private _subscribeBackupEvents() {
     this._unsub = subscribeBackupEvents(
-      this.hass!.connection,
+      this._connection.connection,
       (event) => {
         if ("agent_id" in event) {
           return;
@@ -325,7 +360,7 @@ class DialogRestoreBackup
           this.closeDialog();
         }
         if (event.state === "failed") {
-          this._error = this.hass.localize(
+          this._error = this._localize(
             "ui.panel.config.backup.dialogs.restore.restore_failed"
           );
         }
@@ -334,10 +369,10 @@ class DialogRestoreBackup
         }
       },
       async () => {
-        if (isComponentLoaded(this.hass.config, "backup")) {
+        if (isComponentLoaded(this._hassConfig.config, "backup")) {
           return true;
         }
-        return (await waitForIntegrationSetup(this.hass, "backup"))
+        return (await waitForIntegrationSetup(this._api.callWS, "backup"))
           .integration_loaded;
       }
     );
@@ -354,11 +389,11 @@ class DialogRestoreBackup
 
   private _restoreState() {
     if (!this._stage) {
-      return this.hass.localize(
+      return this._localize(
         "ui.panel.config.backup.dialogs.restore.progress.restoring"
       );
     }
-    return this.hass.localize(
+    return this._localize(
       `ui.panel.config.backup.overview.progress.description.restore_backup.${this._stage}`
     );
   }
@@ -382,12 +417,12 @@ class DialogRestoreBackup
       restore_homeassistant: homeassistant_included,
     };
 
-    if (isComponentLoaded(this.hass.config, "hassio")) {
+    if (isComponentLoaded(this._hassConfig.config, "hassio")) {
       restoreParams.restore_addons = addons.map((addon) => addon.slug);
       restoreParams.restore_folders = folders;
     }
 
-    await restoreBackup(this.hass, restoreParams);
+    await restoreBackup(this._api.callWS, restoreParams);
   }
 
   static get styles(): CSSResultGroup {
