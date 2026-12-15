@@ -239,8 +239,10 @@ export const getBackupDownloadUrl = (
 ) =>
   `/api/backup/download/${id}?agent_id=${agentId}${password ? `&password=${password}` : ""}`;
 
-export const fetchBackupInfo = (hass: HomeAssistant): Promise<BackupInfo> =>
-  hass.callWS({
+export const fetchBackupInfo = (
+  callWS: HomeAssistant["callWS"]
+): Promise<BackupInfo> =>
+  callWS({
     type: "backup/info",
   });
 

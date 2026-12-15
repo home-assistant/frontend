@@ -1,7 +1,8 @@
 import { mdiOpenInNew } from "@mdi/js";
-import type { CSSResultGroup } from "lit";
+import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
 import { fireEvent } from "../../../common/dom/fire_event";
 import "../../../components/ha-alert";
 import "../../../components/ha-button";
@@ -21,11 +22,20 @@ import {
   createApplicationCredential,
   fetchApplicationCredentialsConfig,
 } from "../../../data/application_credential";
+import {
+  apiContext,
+  configContext,
+  internationalizationContext,
+} from "../../../data/context";
 import type { IntegrationManifest } from "../../../data/integration";
 import { domainToName } from "../../../data/integration";
 import { DirtyStateProviderMixin } from "../../../mixins/dirty-state-provider-mixin";
 import { haStyleDialog } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
+import type {
+  HomeAssistantApi,
+  HomeAssistantConfig,
+  HomeAssistantInternationalization,
+} from "../../../types";
 import { documentationUrl } from "../../../util/documentation-url";
 import type { AddApplicationCredentialDialogParams } from "./show-dialog-add-application-credential";
 
@@ -45,7 +55,16 @@ interface Domain {
 export class DialogAddApplicationCredential extends DirtyStateProviderMixin<CredentialFormState>()(
   LitElement
 ) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: HomeAssistantConfig;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @state() private _loading = false;
 
@@ -87,16 +106,22 @@ export class DialogAddApplicationCredential extends DirtyStateProviderMixin<Cred
     this._loading = false;
     this._open = true;
     this._initDirtyTracking({ type: "shallow" }, this._currentState());
-    this._fetchConfig();
+  }
+
+  protected updated(changedProps: PropertyValues) {
+    super.updated(changedProps);
+    if (changedProps.has("_params") && this._params) {
+      this._fetchConfig();
+    }
   }
 
   private async _fetchConfig() {
-    this._config = await fetchApplicationCredentialsConfig(this.hass);
+    this._config = await fetchApplicationCredentialsConfig(this._api.callWS);
     this._domains = Object.keys(this._config.integrations).map((domain) => ({
       id: domain,
-      name: domainToName(this.hass.localize, domain),
+      name: domainToName(this._i18n.localize, domain),
     }));
-    await this.hass.loadBackendTranslation("application_credentials");
+    await this._i18n.loadBackendTranslation("application_credentials");
     this._updateDescription();
   }
 
@@ -105,17 +130,17 @@ export class DialogAddApplicationCredential extends DirtyStateProviderMixin<Cred
       return nothing;
     }
     const selectedDomainName = this._params.selectedDomain
-      ? domainToName(this.hass.localize, this._domain!)
+      ? domainToName(this._i18n.localize, this._domain!)
       : "";
     const documentationLink = this._manifest?.is_built_in
-      ? documentationUrl(this.hass, `/integrations/${this._domain}`)
+      ? documentationUrl(this._hassConfig, `/integrations/${this._domain}`)
       : this._manifest?.documentation;
     return html`
       <ha-dialog
         .open=${this._open}
         @closed=${this._abortDialog}
         .preventScrimClose=${this.isDirtyState}
-        .headerTitle=${this.hass.localize(
+        .headerTitle=${this._i18n.localize(
           "ui.panel.config.application_credentials.editor.caption"
         )}
       >
@@ -135,7 +160,7 @@ export class DialogAddApplicationCredential extends DirtyStateProviderMixin<Cred
                   ${
                     this._params.selectedDomain && !this._description
                       ? html`<p>
-                          ${this.hass.localize(
+                          ${this._i18n.localize(
                             "ui.panel.config.application_credentials.editor.missing_credentials",
                             {
                               integration: selectedDomainName,
@@ -148,7 +173,7 @@ export class DialogAddApplicationCredential extends DirtyStateProviderMixin<Cred
                                   target="_blank"
                                   rel="noreferrer"
                                 >
-                                  ${this.hass.localize(
+                                  ${this._i18n.localize(
                                     "ui.panel.config.application_credentials.editor.missing_credentials_domain_link",
                                     {
                                       integration: selectedDomainName,
@@ -166,18 +191,18 @@ export class DialogAddApplicationCredential extends DirtyStateProviderMixin<Cred
                   ${
                     !this._params.selectedDomain || !this._description
                       ? html`<p>
-                          ${this.hass.localize(
+                          ${this._i18n.localize(
                             "ui.panel.config.application_credentials.editor.description"
                           )}
                           <a
                             href=${documentationUrl(
-                              this.hass!,
+                              this._hassConfig,
                               "/integrations/application_credentials"
                             )}
                             target="_blank"
                             rel="noreferrer"
                           >
-                            ${this.hass!.localize(
+                            ${this._i18n.localize(
                               "ui.panel.config.application_credentials.editor.view_documentation"
                             )}
                             <ha-svg-icon .path=${mdiOpenInNew}></ha-svg-icon>
@@ -190,7 +215,7 @@ export class DialogAddApplicationCredential extends DirtyStateProviderMixin<Cred
                       ? nothing
                       : html`<ha-generic-picker
                           name="domain"
-                          .label=${this.hass.localize(
+                          .label=${this._i18n.localize(
                             "ui.panel.config.application_credentials.editor.domain"
                           )}
                           .value=${this._domain}
@@ -200,7 +225,7 @@ export class DialogAddApplicationCredential extends DirtyStateProviderMixin<Cred
                           .disabled=${!this._domains}
                           .valueRenderer=${this._domainRenderer}
                           @value-changed=${this._handleDomainPicked}
-                          .errorMessage=${this.hass.localize(
+                          .errorMessage=${this._i18n.localize(
                             "ui.common.error_required"
                           )}
                         ></ha-generic-picker>`
@@ -216,14 +241,14 @@ export class DialogAddApplicationCredential extends DirtyStateProviderMixin<Cred
                   <ha-input
                     class="name"
                     name="name"
-                    .label=${this.hass.localize(
+                    .label=${this._i18n.localize(
                       "ui.panel.config.application_credentials.editor.name"
                     )}
                     .value=${this._name}
                     .invalid=${this._invalid && !this._name}
                     required
                     @input=${this._handleValueChanged}
-                    .validationMessage=${this.hass.localize(
+                    .validationMessage=${this._i18n.localize(
                       "ui.common.error_required"
                     )}
                     dialogInitialFocus
@@ -231,25 +256,25 @@ export class DialogAddApplicationCredential extends DirtyStateProviderMixin<Cred
                   <ha-input
                     class="clientId"
                     name="clientId"
-                    .label=${this.hass.localize(
+                    .label=${this._i18n.localize(
                       "ui.panel.config.application_credentials.editor.client_id"
                     )}
                     .value=${this._clientId}
                     .invalid=${this._invalid && !this._clientId}
                     required
                     @input=${this._handleValueChanged}
-                    .validationMessage=${this.hass.localize(
+                    .validationMessage=${this._i18n.localize(
                       "ui.common.error_required"
                     )}
                     dialogInitialFocus
-                    .hint=${this.hass.localize(
+                    .hint=${this._i18n.localize(
                       "ui.panel.config.application_credentials.editor.client_id_helper"
                     )}
                   ></ha-input>
                   <ha-input
                     type="password"
                     password-toggle
-                    .label=${this.hass.localize(
+                    .label=${this._i18n.localize(
                       "ui.panel.config.application_credentials.editor.client_secret"
                     )}
                     name="clientSecret"
@@ -257,10 +282,10 @@ export class DialogAddApplicationCredential extends DirtyStateProviderMixin<Cred
                     .invalid=${this._invalid && !this._clientSecret}
                     required
                     @input=${this._handleValueChanged}
-                    .validationMessage=${this.hass.localize(
+                    .validationMessage=${this._i18n.localize(
                       "ui.common.error_required"
                     )}
-                    .hint=${this.hass.localize(
+                    .hint=${this._i18n.localize(
                       "ui.panel.config.application_credentials.editor.client_secret_helper"
                     )}
                   ></ha-input>
@@ -273,14 +298,14 @@ export class DialogAddApplicationCredential extends DirtyStateProviderMixin<Cred
                     @click=${this._closeDialog}
                     .disabled=${this._loading}
                   >
-                    ${this.hass.localize("ui.common.cancel")}
+                    ${this._i18n.localize("ui.common.cancel")}
                   </ha-button>
                   <ha-button
                     slot="primaryAction"
                     @click=${this._addApplicationCredential}
                     .loading=${this._loading}
                   >
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       "ui.panel.config.application_credentials.editor.add"
                     )}
                   </ha-button>
@@ -312,12 +337,12 @@ export class DialogAddApplicationCredential extends DirtyStateProviderMixin<Cred
       return;
     }
 
-    await this.hass.loadBackendTranslation(
+    await this._i18n.loadBackendTranslation(
       "application_credentials",
       this._domain
     );
     const info = this._config!.integrations[this._domain];
-    this._description = this.hass.localize(
+    this._description = this._i18n.localize(
       `component.${this._domain}.application_credentials.description`,
       info.description_placeholders
     );
@@ -366,7 +391,7 @@ export class DialogAddApplicationCredential extends DirtyStateProviderMixin<Cred
     let applicationCredential: ApplicationCredential;
     try {
       applicationCredential = await createApplicationCredential(
-        this.hass,
+        this._api.callWS,
         this._domain,
         this._clientId,
         this._clientSecret,
