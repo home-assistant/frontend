@@ -3440,9 +3440,18 @@ export class HaDataTable extends LitElement {
         }
 
         /* Clear of the active row's outline and a focused row's ring, which
-           it would otherwise cover. As specific as the rule above, so they
-           win over it */
+           it would otherwise cover. The start edge only clears while not
+           scrolled, as once scrolled its outline is off-screen and a gap
+           would expose cells passing underneath */
         .pinning
+          lit-virtualizer
+          .mdc-data-table__row--active:not(.group-header-row):not(
+            .empty-row
+          )::before {
+          margin-block: 2px;
+        }
+
+        .pinning:not(.pinned-scrolled)
           lit-virtualizer
           .mdc-data-table__row--active:not(.group-header-row):not(
             .empty-row
@@ -3450,7 +3459,6 @@ export class HaDataTable extends LitElement {
           left: 2px;
           inset-inline-start: 2px;
           flex-basis: calc(var(--_pin-width) - 2px);
-          margin-block: 2px;
           margin-left: calc(2px - var(--_pin-start, 0px));
           margin-inline-start: calc(2px - var(--_pin-start, 0px));
           /* Right to left, margin-left and left are the end side's, so they
@@ -3465,10 +3473,17 @@ export class HaDataTable extends LitElement {
             .mdc-data-table__row:not(.group-header-row):not(.empty-row):has(
               .row-button:focus-visible
             )::before {
+            margin-block: var(--ha-border-width-md);
+          }
+
+          .pinning:not(.pinned-scrolled)
+            lit-virtualizer
+            .mdc-data-table__row:not(.group-header-row):not(.empty-row):has(
+              .row-button:focus-visible
+            )::before {
             left: var(--ha-border-width-md);
             inset-inline-start: var(--ha-border-width-md);
             flex-basis: calc(var(--_pin-width) - var(--ha-border-width-md));
-            margin-block: var(--ha-border-width-md);
             margin-left: calc(
               var(--ha-border-width-md) - var(--_pin-start, 0px)
             );
