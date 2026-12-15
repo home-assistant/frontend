@@ -7,7 +7,7 @@ import {
   mdiArrowExpandUp,
   mdiRestore,
 } from "@mdi/js";
-import type { CSSResultGroup } from "lit";
+import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
@@ -50,6 +50,14 @@ export class HaSplitPanel extends SplitPanel {
   public override disconnectedCallback() {
     super.disconnectedCallback();
     this._cancelAnimation();
+  }
+
+  // Turned off mid-animation, the position is the page's to set
+  public override willUpdate(changedProperties: PropertyValues<this>) {
+    super.willUpdate(changedProperties);
+    if (changedProperties.has("disabled") && this.disabled) {
+      this._cancelAnimation();
+    }
   }
 
   private _menuItems = memoizeOne(
