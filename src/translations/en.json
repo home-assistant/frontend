@@ -10847,7 +10847,9 @@
             "favorites": "[%key:ui::panel::lovelace::strategy::home::favorites%]",
             "activity": "Activity",
             "edit_favorites": "Edit favorites",
-            "edit_alerts": "Edit active alerts"
+            "edit_alerts": "Edit active alerts",
+            "add_favorites": "Add favorites",
+            "add_alert_entities": "Add entities"
           },
           "climate": {
             "devices": "Devices",

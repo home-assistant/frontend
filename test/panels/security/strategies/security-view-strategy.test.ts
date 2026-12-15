@@ -148,6 +148,19 @@ describe("security-view-strategy", () => {
           }),
         ],
       }),
+      expect.objectContaining({
+        type: "empty-state",
+        placeholder: true,
+        metadata: { id: "edit_favorites_empty", interactive: true },
+        buttons: [
+          expect.objectContaining({
+            tap_action: {
+              action: "fire-dom-event",
+              security_panel: { type: "edit_favorites" },
+            },
+          }),
+        ],
+      }),
     ]);
     expect(
       areaSections
@@ -162,7 +175,8 @@ describe("security-view-strategy", () => {
     const alerts = view.sidebar!.sections![0];
     expect(alerts.visibility).toBeUndefined();
     expect(view.sidebar!.visibility).toBeUndefined();
-    const [alertHeading, alertCard] = sectionCards(alerts);
+    const [alertHeading, alertCard, ...rest] = sectionCards(alerts);
+    expect(rest).toEqual([]);
     expect(alertHeading.metadata).toEqual({
       id: "edit_alerts",
       interactive: true,
@@ -174,5 +188,44 @@ describe("security-view-strategy", () => {
         visibility: undefined,
       })
     );
+  });
+
+  it("shows an add button in the alerts zone only when editing it empty", async () => {
+    const editView = await SecurityViewStrategy.generate(
+      { type: "security", favorite_entities: ["binary_sensor.front_door"] },
+      createDoorHass(),
+      { editMode: true }
+    );
+    const [favorites] = editView.sections as LovelaceSectionConfig[];
+    expect(
+      sectionCards(favorites).some((card) => card.type === "empty-state")
+    ).toBe(false);
+    expect(sectionCards(editView.sidebar!.sections![0])[1]).toEqual(
+      expect.objectContaining({
+        type: "empty-state",
+        metadata: { id: "edit_alerts_empty", interactive: true },
+        buttons: [
+          expect.objectContaining({
+            tap_action: {
+              action: "fire-dom-event",
+              security_panel: { type: "edit_alerts" },
+            },
+          }),
+        ],
+      })
+    );
+
+    const view = await SecurityViewStrategy.generate(
+      { type: "security" },
+      createDoorHass()
+    );
+    expect(
+      [
+        ...(view.sections as LovelaceSectionConfig[]),
+        ...view.sidebar!.sections!,
+      ]
+        .flatMap(sectionCards)
+        .some((card) => card.type === "empty-state")
+    ).toBe(false);
   });
 });

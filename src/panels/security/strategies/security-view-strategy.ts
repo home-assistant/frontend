@@ -22,9 +22,13 @@ import type {
 import type { LovelaceViewConfig } from "../../../data/lovelace/config/view";
 import type { SecurityAlertEntityConfig } from "../../../data/frontend";
 import type { HomeAssistant } from "../../../types";
-import type { LogbookCardConfig } from "../../lovelace/cards/types";
+import type {
+  EmptyStateCardConfig,
+  LogbookCardConfig,
+} from "../../lovelace/cards/types";
 import { computeAreaTileCardConfig } from "../../lovelace/strategies/areas/helpers/areas-strategy-helper";
 import { computeFavoriteCardConfig } from "../../lovelace/strategies/helpers/favorite-cards";
+import type { LovelaceGridOptions } from "../../lovelace/types";
 import type {
   LovelaceStrategyDependency,
   LovelaceStrategyGenerateOptions,
@@ -116,6 +120,13 @@ export const isSecurityPanelEntity = (
     )(stateObj.entity_id)
   );
 
+const securityPanelAction = (
+  type: SecurityPanelActionType
+): SecurityPanelActionConfig => ({
+  action: "fire-dom-event",
+  security_panel: { type },
+});
+
 const computeEditHeadingOptions = (
   hass: HomeAssistant,
   type: SecurityPanelActionType
@@ -126,10 +137,29 @@ const computeEditHeadingOptions = (
       type: "button",
       icon: "mdi:pencil",
       label: hass.localize(`ui.panel.lovelace.strategy.security.${type}`),
-      tap_action: {
-        action: "fire-dom-event",
-        security_panel: { type },
-      } satisfies SecurityPanelActionConfig,
+      tap_action: securityPanelAction(type),
+    },
+  ],
+});
+
+const computeEmptyZoneCard = (
+  hass: HomeAssistant,
+  type: SecurityPanelActionType,
+  columns: LovelaceGridOptions["columns"]
+): EmptyStateCardConfig => ({
+  type: "empty-state",
+  placeholder: true,
+  metadata: { id: `${type}_empty`, interactive: true },
+  grid_options: { columns },
+  buttons: [
+    {
+      icon: "mdi:plus",
+      text: hass.localize(
+        type === "edit_favorites"
+          ? "ui.panel.lovelace.strategy.security.add_favorites"
+          : "ui.panel.lovelace.strategy.security.add_alert_entities"
+      ),
+      tap_action: securityPanelAction(type),
     },
   ],
 });
@@ -254,6 +284,9 @@ export class SecurityViewStrategy extends ReactiveElement {
             ...(editMode && computeEditHeadingOptions(hass, "edit_favorites")),
           },
           ...favoriteEntities.map(computeFavoriteCardConfig),
+          ...(favoriteEntities.length === 0
+            ? [computeEmptyZoneCard(hass, "edit_favorites", "full")]
+            : []),
         ],
       });
     }
@@ -404,6 +437,9 @@ export class SecurityViewStrategy extends ReactiveElement {
             visibility: editMode ? undefined : alertCard.visibility,
             grid_options: { columns: 12 },
           })),
+          ...(alertCards.length === 0
+            ? [computeEmptyZoneCard(hass, "edit_alerts", 12)]
+            : []),
         ] satisfies LovelaceCardConfig[],
       });
     }

@@ -195,10 +195,6 @@ export class DialogEditSecurity extends DirtyStateProviderMixin<SecurityFrontend
   static styles = [
     haStyleDialog,
     css`
-      ha-dialog {
-        --dialog-content-padding: var(--ha-space-6);
-      }
-
       .description {
         margin: 0 0 var(--ha-space-2);
       }
