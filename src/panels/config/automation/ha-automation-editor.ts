@@ -505,7 +505,6 @@ export class HaAutomationEditor extends AutomationScriptEditorMixin<AutomationCo
                       useBlueprint
                         ? html`
                             <blueprint-automation-editor
-                              .hass=${this.hass}
                               .narrow=${this.narrow}
                               .isWide=${this.isWide}
                               .stateObj=${stateObj}
