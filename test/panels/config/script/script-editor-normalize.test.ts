@@ -5,7 +5,7 @@ import type { ScriptConfig } from "../../../../src/data/script";
 import { showScriptEditor } from "../../../../src/data/script";
 import "../../../../src/panels/config/script/ha-script-editor";
 import type { HaScriptEditor } from "../../../../src/panels/config/script/ha-script-editor";
-import { createMockHass } from "../../../fixtures/hass";
+import { createMockEntityState, createMockHass } from "../../../fixtures/hass";
 
 vi.mock("../../../../src/common/navigate", async (importOriginal) => {
   const actual = await importOriginal<typeof NavigateModule>();
@@ -128,5 +128,71 @@ describe("script editor config normalization", () => {
     expect(getConfig(el)).toEqual({
       use_blueprint: { path: "confirmable.yaml" },
     });
+  });
+});
+
+describe("script editor save IDs", () => {
+  test.each([
+    {
+      alias: "냉난방 통합제어",
+      slug: "naengnanbang_tonghabjeeo",
+      occupied: false,
+    },
+    { alias: "照明をつける", slug: "zhao_ming_wotukeru", occupied: true },
+  ])(
+    "uses the server-generated ID for $alias",
+    async ({ alias, slug, occupied }) => {
+      const el = openNewScript();
+      editYaml(el, { alias, sequence: [] });
+      const callWS = vi.fn().mockResolvedValue({ slug });
+      const callApi = vi.fn().mockResolvedValue(undefined);
+      Object.assign(el.hass, { callWS, callApi });
+      if (occupied) {
+        const entityId = `script.${slug}`;
+        el.hass.states[entityId] = createMockEntityState(entityId, "off");
+      }
+
+      await (el as any)._handleSaveScript();
+
+      expect(callApi).toHaveBeenCalledWith(
+        "POST",
+        `config/script/config/${slug}${occupied ? "_2" : ""}`,
+        getConfig(el)
+      );
+      expect(callWS).toHaveBeenCalledWith({ type: "slugify", text: alias });
+    }
+  );
+
+  test("preserves the ID when saving an existing script", async () => {
+    const el = openNewScript();
+    editYaml(el, { alias: "打开灯", sequence: [] });
+    el.scriptId = "existing_script";
+    const callWS = vi.fn();
+    const callApi = vi.fn().mockResolvedValue(undefined);
+    Object.assign(el.hass, { callWS, callApi });
+
+    await (el as any)._handleSaveScript();
+
+    expect(callWS).not.toHaveBeenCalled();
+    expect(callApi).toHaveBeenCalledWith(
+      "POST",
+      "config/script/config/existing_script",
+      getConfig(el)
+    );
+  });
+
+  test("ignores a second save while requesting the script ID", async () => {
+    const el = openNewScript();
+    editYaml(el, { alias: "打开灯", sequence: [] });
+    const callWS = vi.fn().mockResolvedValue({ slug: "da_kai_deng" });
+    const callApi = vi.fn().mockResolvedValue(undefined);
+    Object.assign(el.hass, { callWS, callApi });
+
+    const save = (el as any)._handleSaveScript();
+    const secondSave = (el as any)._handleSaveScript();
+    await Promise.all([save, secondSave]);
+
+    expect(callWS).toHaveBeenCalledTimes(1);
+    expect(callApi).toHaveBeenCalledTimes(1);
   });
 });
