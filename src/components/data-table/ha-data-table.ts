@@ -2015,9 +2015,13 @@ export class HaDataTable extends LitElement {
     }
   }
 
+  // One column drags at a time: another finger on another handle is ignored
   private _handleResizeStart(
     ev: HASSDomCurrentTargetEvent<HaResizeHandle & { columnId: string }>
   ) {
+    if (this._dragStart) {
+      return;
+    }
     this._cancelResizeAnimation(true);
     const key = ev.currentTarget.columnId;
     this._dragStart = { key, width: this._drawnWidth(key) };
@@ -2028,7 +2032,7 @@ export class HaDataTable extends LitElement {
       HASSDomCurrentTargetEvent<HaResizeHandle & { columnId: string }>
   ) {
     const start = this._dragStart;
-    if (!start) {
+    if (!start || start.key !== ev.currentTarget.columnId) {
       return;
     }
     this._liveWidth = {
@@ -2047,11 +2051,14 @@ export class HaDataTable extends LitElement {
       HASSDomCurrentTargetEvent<HaResizeHandle & { columnId: string }>
   ) {
     const start = this._dragStart;
+    if (!start || start.key !== ev.currentTarget.columnId) {
+      return;
+    }
     const width = this._liveWidth?.width;
     this._dragStart = undefined;
     this._liveWidth = undefined;
     this._guideKey = undefined;
-    if (!ev.detail.cancelled && start && width !== undefined) {
+    if (!ev.detail.cancelled && width !== undefined) {
       this._setColumnWidth(start.key, width, start.width);
     }
   }
