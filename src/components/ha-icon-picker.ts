@@ -84,6 +84,8 @@ const loadCustomIconItems = async (
   }
 };
 
+const LOWEST_WORD_RANK = 4;
+
 const rankWord = (
   word: string,
   id: string,
@@ -100,7 +102,7 @@ const rankWord = (
     return 3;
   }
   if (keywords.some((keyword) => keyword.includes(word))) {
-    return 4;
+    return LOWEST_WORD_RANK;
   }
   return 0;
 };
@@ -115,7 +117,16 @@ const rankIcon = (item: PickerComboBoxItem, words: string[]): number => {
         .map((v) => v.toLowerCase())
     : [];
 
-  let rank = 0;
+  const typedName = words.join("-");
+  if (iconName === typedName) {
+    return -1;
+  }
+  const typedNameRank = rankWord(typedName, id, parts, keywords);
+  if (typedNameRank) {
+    return typedNameRank;
+  }
+
+  let rank = LOWEST_WORD_RANK;
   for (const word of words) {
     const wordRank = rankWord(word, id, parts, keywords);
     if (!wordRank) {
