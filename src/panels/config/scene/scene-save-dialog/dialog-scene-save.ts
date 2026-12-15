@@ -1,7 +1,9 @@
+import type { ContextType } from "@lit/context";
 import { mdiPlus } from "@mdi/js";
-import type { CSSResultGroup } from "lit";
+import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../../common/decorators/consume";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import "../../../../components/chips/ha-assist-chip";
 import "../../../../components/chips/ha-chip-set";
@@ -21,10 +23,15 @@ import "../../../../components/input/ha-input";
 import "../../category/ha-category-picker";
 
 import type { GenDataTaskResult } from "../../../../data/ai_task";
+import {
+  connectionContext,
+  formattersContext,
+  internationalizationContext,
+  statesContext,
+} from "../../../../data/context";
 import type { SceneConfig } from "../../../../data/scene";
 import { DirtyStateProviderMixin } from "../../../../mixins/dirty-state-provider-mixin";
 import { haStyleDialog } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
 import {
   type MetadataSuggestionInclude,
   type MetadataSuggestionResult,
@@ -53,7 +60,18 @@ interface SceneSaveState {
 class DialogSceneSave extends DirtyStateProviderMixin<SceneSaveState>()(
   LitElement
 ) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: ContextType<typeof statesContext>;
+
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: ContextType<typeof formattersContext>;
 
   @state() private _open = false;
 
@@ -70,14 +88,24 @@ class DialogSceneSave extends DirtyStateProviderMixin<SceneSaveState>()(
   private _newIcon?: string;
 
   public showDialog(params: SceneSaveDialogParams): void {
-    this._open = true;
     this._params = params;
+    this._open = true;
     this._error = false;
+  }
+
+  protected willUpdate(changedProps: PropertyValues) {
+    super.willUpdate(changedProps);
+    if (changedProps.has("_open") && this._open) {
+      this._initFromParams(this._params);
+    }
+  }
+
+  private _initFromParams(params: SceneSaveDialogParams) {
     this._newIcon = params.config.icon;
     this._newName =
       params.config.name ||
-      this.hass.localize(
-        `ui.panel.config.${this._params.domain}.editor.default_name`
+      this._i18n.localize(
+        `ui.panel.config.${params.domain}.editor.default_name`
       );
     this._entryUpdates = params.entityRegistryUpdate || {
       area: params.entityRegistryEntry?.area_id || "",
@@ -134,16 +162,16 @@ class DialogSceneSave extends DirtyStateProviderMixin<SceneSaveState>()(
       <ha-input
         dialogInitialFocus
         .value=${this._newName}
-        .placeholder=${this.hass.localize(
+        .placeholder=${this._i18n.localize(
           `ui.panel.config.${this._params.domain}.editor.default_name`
         )}
-        .label=${this.hass.localize("ui.panel.config.scene.editor.name")}
+        .label=${this._i18n.localize("ui.panel.config.scene.editor.name")}
         required
         @input=${this._valueChanged}
       ></ha-input>
 
       <ha-icon-picker
-        .label=${this.hass.localize("ui.panel.config.scene.editor.icon")}
+        .label=${this._i18n.localize("ui.panel.config.scene.editor.icon")}
         .value=${this._newIcon}
         @value-changed=${this._iconChanged}
       >
@@ -162,7 +190,7 @@ class DialogSceneSave extends DirtyStateProviderMixin<SceneSaveState>()(
           ? html` <ha-category-picker
               id="category"
               .scope=${this._params.domain}
-              .label=${this.hass.localize(
+              .label=${this._i18n.localize(
                 "ui.components.category-picker.category"
               )}
               .value=${this._entryUpdates.category}
@@ -183,11 +211,13 @@ class DialogSceneSave extends DirtyStateProviderMixin<SceneSaveState>()(
       <ha-chip-set>
         ${this._renderOptionalChip(
           "category",
-          this.hass.localize("ui.panel.config.scene.editor.dialog.add_category")
+          this._i18n.localize(
+            "ui.panel.config.scene.editor.dialog.add_category"
+          )
         )}
         ${this._renderOptionalChip(
           "labels",
-          this.hass.localize("ui.panel.config.scene.editor.dialog.add_labels")
+          this._i18n.localize("ui.panel.config.scene.editor.dialog.add_labels")
         )}
       </ha-chip-set>
     `;
@@ -198,7 +228,7 @@ class DialogSceneSave extends DirtyStateProviderMixin<SceneSaveState>()(
       return nothing;
     }
 
-    const title = this.hass.localize(
+    const title = this._i18n.localize(
       this._params.config.id
         ? "ui.panel.config.scene.editor.rename"
         : "ui.common.save"
@@ -223,7 +253,7 @@ class DialogSceneSave extends DirtyStateProviderMixin<SceneSaveState>()(
         ${
           this._error
             ? html`<ha-alert alert-type="error"
-                >${this.hass.localize(
+                >${this._i18n.localize(
                   "ui.panel.config.scene.editor.missing_name"
                 )}</ha-alert
               >`
@@ -246,7 +276,7 @@ class DialogSceneSave extends DirtyStateProviderMixin<SceneSaveState>()(
                     appearance="plain"
                     @click=${this._handleDiscard}
                   >
-                    ${this.hass.localize("ui.common.dont_save")}
+                    ${this._i18n.localize("ui.common.dont_save")}
                   </ha-button>
                 `
               : nothing
@@ -256,14 +286,14 @@ class DialogSceneSave extends DirtyStateProviderMixin<SceneSaveState>()(
             appearance="plain"
             @click=${this.closeDialog}
           >
-            ${this.hass.localize("ui.common.cancel")}
+            ${this._i18n.localize("ui.common.cancel")}
           </ha-button>
           <ha-button
             slot="primaryAction"
             @click=${this._save}
             .disabled=${!!this._params.config.id && !this.isDirtyState}
           >
-            ${this.hass.localize(
+            ${this._i18n.localize(
               this._params.config.id && !this._params.onDiscard
                 ? "ui.panel.config.scene.editor.rename"
                 : "ui.common.save"
@@ -319,14 +349,14 @@ class DialogSceneSave extends DirtyStateProviderMixin<SceneSaveState>()(
 
   private _generateTask = async (): Promise<SuggestWithAIGenerateTask> =>
     generateMetadataSuggestionTask<SceneConfig>(
-      this.hass.connection,
-      this.hass.language,
+      this._connection.connection,
+      this._i18n.language,
       "scene",
       this._params.config,
       await buildEntityMetadataInspirations(
-        this.hass.connection,
-        this.hass.states,
-        this.hass.formatEntityName,
+        this._connection.connection,
+        this._states,
+        this._formatters.formatEntityName,
         "scene"
       ),
       SUGGESTION_INCLUDE
@@ -337,7 +367,7 @@ class DialogSceneSave extends DirtyStateProviderMixin<SceneSaveState>()(
   ) {
     const result = event.detail;
     const processed = await processMetadataSuggestion(
-      this.hass.connection,
+      this._connection.connection,
       "scene",
       result,
       SUGGESTION_INCLUDE

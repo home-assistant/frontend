@@ -297,10 +297,10 @@ export interface ActionTypes {
 export type ActionType = keyof ActionTypes;
 
 export const triggerScript = (
-  hass: HomeAssistant,
+  callService: HomeAssistant["callService"],
   scriptId: string,
   variables?: Record<string, unknown>
-) => hass.callService("script", scriptId, variables);
+) => callService("script", scriptId, variables);
 
 export const canRun = (state: ScriptEntity) => {
   if (state.state === "off") {
@@ -316,8 +316,10 @@ export const canRun = (state: ScriptEntity) => {
   return false;
 };
 
-export const deleteScript = (hass: HomeAssistant, objectId: string) =>
-  hass.callApi("DELETE", `config/script/config/${objectId}`);
+export const deleteScript = (
+  callApi: HomeAssistant["callApi"],
+  objectId: string
+) => callApi("DELETE", `config/script/config/${objectId}`);
 
 let inititialScriptEditorData: Partial<ScriptConfig> | undefined;
 
@@ -326,8 +328,11 @@ export const fetchScriptFileConfig = (
   objectId: string
 ) => callApi<ScriptConfig>("GET", `config/script/config/${objectId}`);
 
-export const getScriptStateConfig = (hass: HomeAssistant, entity_id: string) =>
-  hass.callWS<{ config: ScriptConfig }>({
+export const getScriptStateConfig = (
+  callWS: HomeAssistant["callWS"],
+  entity_id: string
+) =>
+  callWS<{ config: ScriptConfig }>({
     type: "script/config",
     entity_id,
   });
