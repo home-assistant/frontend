@@ -356,7 +356,16 @@ export class HaResizeHandle extends LitElement {
     }
     const pressed = this._pressed;
     this._pressed = undefined;
-    if (!pressed || !this._hasMenu) {
+    if (!this._hasMenu) {
+      return;
+    }
+    // A click with no press before it, such as a screen reader's, opens the
+    // menu. One after a drag or a cancelled press came from the pointer
+    if (!pressed) {
+      if (ev.detail === 0) {
+        this._clearPendingMenu();
+        this._openMenu();
+      }
       return;
     }
     this._clearPendingMenu();
@@ -559,12 +568,29 @@ export class HaResizeHandle extends LitElement {
       active !== document.body &&
       active !== this &&
       active !== this._handle &&
-      !menu.contains(active) &&
-      !menu.shadowRoot?.contains(active)
+      !this._inFlatTree(active, menu)
     ) {
       return;
     }
     this._handle?.focus({ preventScroll: true });
+  }
+
+  // Whether the node is drawn inside the container, following slots and
+  // shadow roots, so items slotted into the menu, even through another
+  // component's slot, count as in it
+  private _inFlatTree(node: Node, container: Node): boolean {
+    let current: Node | null = node;
+    while (current) {
+      if (current === container) {
+        return true;
+      }
+      current =
+        (current instanceof Element ? current.assignedSlot : null) ??
+        (current.parentNode instanceof ShadowRoot
+          ? current.parentNode.host
+          : current.parentNode);
+    }
+    return false;
   }
 
   static styles: CSSResultGroup = css`

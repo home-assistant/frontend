@@ -77,8 +77,8 @@ Storing or applying sizes; the parent component owns its layout, limits and pers
 **Accessibility** `[review]`
 
 - `accessibility.1` `[open]` The handle is a focusable `role="separator"` with `aria-orientation`, accessible name, and optional value range (`aria-valuemin`, `aria-valuemax`, `aria-valuenow`).
-- `accessibility.2` `[open]` Arrow keys step in the bar's direction (larger with Shift), Home and End jump to the ends, and Enter or Space opens the menu. While the menu is open, IJKL (J/L on a vertical bar, I/K on a horizontal bar, Shift for larger steps) and ArrowLeft/ArrowRight (or Shift+ArrowUp/ArrowDown) step live with the menu following the bar, and 0 resets when a reset action is present, keeping ArrowUp/ArrowDown free for menu navigation.
-- `accessibility.3` `[open]` The menu anchors to an `aria-hidden` element inside the handle so menu ARIA attributes stay off the separator. When the menu closes, focus returns to the handle unless focus moved to another control.
+- `accessibility.2` `[open]` Arrow keys step in the bar's direction (larger with Shift), Home and End jump to the ends, and Enter or Space opens the menu, as does a click with no press before it, such as a screen reader's. While the menu is open, IJKL (J/L on a vertical bar, I/K on a horizontal bar, Shift for larger steps) and ArrowLeft/ArrowRight (or Shift+ArrowUp/ArrowDown) step live with the menu following the bar, and 0 resets when a reset action is present, keeping ArrowUp/ArrowDown free for menu navigation.
+- `accessibility.3` `[open]` The menu anchors to an `aria-hidden` element inside the handle so menu ARIA attributes stay off the separator. When the menu closes, focus returns to the handle unless focus moved to another control. Items slotted into the menu, even through another component's slot, count as inside it.
 - `accessibility.4` `[open]` The menu provides a single-pointer alternative to dragging (WCAG 2.2, 2.5.7 Dragging Movements), and the hit area meets the minimum target size (2.5.8 Target Size).
 
 **Integration**
