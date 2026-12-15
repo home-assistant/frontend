@@ -45,7 +45,7 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 7. **skeleton rows**: shown while loading.
 8. **empty row**: a message when there is no data or nothing matches.
 9. **resize handle** `[open]`: on each resizable column heading's end edge, with resizable columns.
-10. **resize guide** `[open]`: a line down through the rows at the edge being resized, with the width.
+10. **resize guide** `[open]`: a line down through the rows at the edge being resized.
 11. **resize menu** `[open]`: opened from a resize handle.
 
 ### Statements
@@ -85,7 +85,7 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 - `behaviour.8` Columns can be reordered and hidden. The scroll position is restored.
 - `behaviour.9` Collapsed groups don't get a sticky group header.
 - `behaviour.10` `[open]` With resizable columns, a handle's line grows into view when the pointer is over the header row, and always shows on a touch screen.
-- `behaviour.11` `[open]` Dragging a handle sets its column's width as the pointer moves, with a line down through the rows showing the edge and the width. Esc puts the width back, and the rest of that press does nothing.
+- `behaviour.11` `[open]` Dragging a handle sets its column's width as the pointer moves, with a line down through the rows showing the edge. Esc puts the width back, and the rest of that press does nothing.
 - `behaviour.12` `[open]` Pressing a handle without dragging opens a menu with Wider, Narrower and Fit to content, then a divider, then Reset width and Reset all widths, each with an icon. Pressing the handle again, or anywhere else, closes it. A double click fits the column to its content, its longest line for a column that wraps. Content that fits itself to its column, such as labels, keeps the column's width.
 - `behaviour.13` `[open]` No column goes narrower than its whole heading, with room for the sort arrow and the handle. Columns without a set width are at least that wide too.
 - `behaviour.14` `[open]` A column given a width keeps it, and the other columns share the rest. When they don't fit, the table scrolls sideways.
@@ -128,7 +128,7 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 
 - A `LitElement` with `lit-virtualizer`. Sorting and filtering run in `sort-filter-worker.ts`.
 - Rows have one height from `--data-table-row-height`. `flexible-row-height` lets them grow instead; `lit-virtualizer` already measures each row, so scrolling needs nothing more.
-- With `resizable-columns`, a column with a set width takes it as a fixed flex basis with the same least and most width, in its heading and its cells. Each column's least width is its heading text measured with a `Range`, unrounded, plus the sort arrow's room, the cell's padding and the handle. Resizable headings fill the header row's height, so their handles do too, and numeric columns get the handle's width as padding at both ends, so end-aligned headings and values stay clear of it. The resize menu is one `ha-dropdown` anchored to an `aria-hidden` element inside the pressed handle, which keeps the menu's ARIA attributes off the separator. The least widths are measured only when the columns change or a font loads, and the handles' values are written to them directly, so a drag renders once per move.
+- With `resizable-columns`, a column with a set width takes it as a fixed flex basis with the same least and most width, in its heading and its cells. Each column's least width is its heading text measured with a `Range`, unrounded, plus the sort arrow's room, the cell's padding and the handle. Resizable headings fill the header row's height, so their handles do too, and numeric columns get the handle's width as padding at both ends, so end-aligned headings and values stay clear of it. The resize handles use `ha-resize-handle`, which lazily renders `ha-dropdown` anchored to an `aria-hidden` element inside the pressed handle and slots Reset all widths into `menu-bottom`. The least widths are measured only when the columns change or a font loads, and the handles' values are written to them directly, so a drag renders once per move.
 - Theme-facing custom properties are public API.
 
 ## 4. Usage

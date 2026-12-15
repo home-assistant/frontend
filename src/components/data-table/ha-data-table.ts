@@ -1,4 +1,3 @@
-import "@home-assistant/webawesome/dist/components/divider/divider";
 import type {
   LitVirtualizer,
   VisibilityChangedEvent,
@@ -38,6 +37,7 @@ import { restoreScroll } from "../../common/decorators/restore-scroll";
 import { deepActiveElement } from "../../common/dom/deep-active-element";
 import type {
   HASSDomCurrentTargetEvent,
+  HASSDomEvent,
   HASSDomTargetEvent,
 } from "../../common/dom/fire_event";
 import { fireEvent } from "../../common/dom/fire_event";
@@ -55,9 +55,9 @@ import "../ha-alert";
 import "../ha-button";
 import "../ha-checkbox";
 import type { HaCheckbox } from "../ha-checkbox";
-import "../ha-dropdown";
-import type { HaDropdown, HaDropdownSelectEvent } from "../ha-dropdown";
 import "../ha-dropdown-item";
+import "../ha-resize-handle";
+import type { HaResizeHandle, HaResizeMenuItem } from "../ha-resize-handle";
 import "../skeleton/ha-skeleton-icon";
 import "../skeleton/ha-skeleton-text";
 import { skeletonOr } from "../skeleton/skeleton-arrival";
@@ -191,11 +191,6 @@ const RESIZE_MENU_STEP = 32;
 // The widest a column can be set to
 const RESIZE_MAX_WIDTH = 1200;
 
-// How far a press on a resize handle may wander before it's a drag. A finger
-// wobbles more, and a tap should open the menu, not set a width
-const RESIZE_SLOP = 4;
-const RESIZE_TOUCH_SLOP = 10;
-
 // Room the sort arrow takes beside a heading, as the heading's text moves
 // aside for it when sorted or hovered
 const SORT_ARROW_ROOM = 24;
@@ -216,21 +211,6 @@ const textWidth = (element: Element) => {
   range.selectNodeContents(element);
   return range.getBoundingClientRect().width;
 };
-
-interface ColumnResize {
-  key: string;
-  handle: HTMLElement;
-  pointerId: number;
-  x: number;
-  width: number;
-  rtl: boolean;
-  // How far it may wander before it's a drag
-  slop: number;
-  moved: boolean;
-  // Esc put the width back; the rest of the press is ignored
-  cancelled: boolean;
-  closesMenu: boolean;
-}
 
 @customElement("ha-data-table")
 export class HaDataTable extends LitElement {
@@ -331,17 +311,8 @@ export class HaDataTable extends LitElement {
   // The column whose edge the guide through the rows shows
   @state() private _guideKey?: string;
 
-  private _resize?: ColumnResize;
-
-  // A press on a handle that didn't drag, until its click opens the menu
-  private _pressedHandle?: { key: string; handle: HTMLElement; mouse: boolean };
-
-  private _pendingMenu?: number;
-
-  // The column the resize menu is open for
-  private _menuKey?: string;
-
-  @query("ha-dropdown.resize-menu") private _resizeMenu?: HaDropdown;
+  // The column being dragged and its width when the drag began
+  private _dragStart?: { key: string; width: number };
 
   @query(".resize-guide") private _guide?: HTMLElement;
 
@@ -476,8 +447,6 @@ export class HaDataTable extends LitElement {
     super.disconnectedCallback();
     this._resizeObserver.disconnect();
     document.fonts?.removeEventListener("loadingdone", this._measureHeadings);
-    window.removeEventListener("keydown", this._escapeResize);
-    clearTimeout(this._pendingMenu);
     if (this._stickyGroupFrame !== undefined) {
       cancelAnimationFrame(this._stickyGroupFrame);
       this._stickyGroupFrame = undefined;
@@ -784,9 +753,7 @@ export class HaDataTable extends LitElement {
         >
           ${
             this._resizable
-              ? html`<div class="resize-guide" hidden aria-hidden="true">
-                  <span class="resize-guide-width"></span>
-                </div>`
+              ? html`<div class="resize-guide" hidden aria-hidden="true"></div>`
               : nothing
           }
           <div
@@ -1076,57 +1043,43 @@ export class HaDataTable extends LitElement {
             )
           }
         </div>
-        ${
-          this._resizable
-            ? html`<ha-dropdown
-                class="resize-menu"
-                placement="bottom-end"
-                @wa-select=${this._resizeMenuSelect}
-                @wa-after-hide=${this._resizeMenuHidden}
-              >
-                <ha-dropdown-item value="wider">
-                  <ha-svg-icon
-                    slot="icon"
-                    .path=${mdiArrowExpandHorizontal}
-                  ></ha-svg-icon>
-                  ${this._i18n?.localize?.("ui.components.data-table.resize.wider")}
-                </ha-dropdown-item>
-                <ha-dropdown-item value="narrower">
-                  <ha-svg-icon
-                    slot="icon"
-                    .path=${mdiArrowCollapseHorizontal}
-                  ></ha-svg-icon>
-                  ${this._i18n?.localize?.(
-                    "ui.components.data-table.resize.narrower"
-                  )}
-                </ha-dropdown-item>
-                <ha-dropdown-item value="fit">
-                  <ha-svg-icon
-                    slot="icon"
-                    .path=${mdiTableColumnWidth}
-                  ></ha-svg-icon>
-                  ${this._i18n?.localize?.("ui.components.data-table.resize.fit")}
-                </ha-dropdown-item>
-                <wa-divider></wa-divider>
-                <ha-dropdown-item value="reset">
-                  <ha-svg-icon slot="icon" .path=${mdiRestore}></ha-svg-icon>
-                  ${this._i18n?.localize?.("ui.components.data-table.resize.reset")}
-                </ha-dropdown-item>
-                <ha-dropdown-item value="reset_all">
-                  <ha-svg-icon
-                    slot="icon"
-                    .path=${mdiTableRefresh}
-                  ></ha-svg-icon>
-                  ${this._i18n?.localize?.(
-                    "ui.components.data-table.resize.reset_all"
-                  )}
-                </ha-dropdown-item>
-              </ha-dropdown>`
-            : nothing
-        }
       </div>
     `;
   }
+
+  private _resizeMenuItems = memoizeOne(
+    (localize: LocalizeFunc | undefined, rtl: boolean): HaResizeMenuItem[] => [
+      {
+        action: "wider",
+        label: localize?.("ui.components.data-table.resize.wider") ?? "Wider",
+        iconPath: mdiArrowExpandHorizontal,
+        keepOpen: true,
+        shortcut: rtl ? "J" : "L",
+      },
+      {
+        action: "narrower",
+        label:
+          localize?.("ui.components.data-table.resize.narrower") ?? "Narrower",
+        iconPath: mdiArrowCollapseHorizontal,
+        keepOpen: true,
+        shortcut: rtl ? "L" : "J",
+      },
+      {
+        action: "fit",
+        label:
+          localize?.("ui.components.data-table.resize.fit") ?? "Fit to content",
+        iconPath: mdiTableColumnWidth,
+      },
+      "divider",
+      {
+        action: "reset",
+        label:
+          localize?.("ui.components.data-table.resize.reset") ?? "Reset width",
+        iconPath: mdiRestore,
+        shortcut: "0",
+      },
+    ]
+  );
 
   // Its width and widest width are written by _updateHandleValues
   private _renderResizeHandle(key: string, column: DataTableColumnData) {
@@ -1136,14 +1089,12 @@ export class HaDataTable extends LitElement {
         : typeof column.label === "string"
           ? column.label
           : undefined;
-    return html`<div
-      class="resize-handle ${classMap({
-        resizing: this._liveWidth?.key === key,
-      })}"
-      role="separator"
-      tabindex="0"
-      aria-orientation="vertical"
-      aria-label=${
+    const rtl = this.isConnected && getComputedStyle(this).direction === "rtl";
+
+    return html`<ha-resize-handle
+      class="resize-handle"
+      .columnId=${key}
+      .label=${
         (title
           ? this._i18n?.localize?.("ui.components.data-table.resize.column", {
               name: title,
@@ -1152,20 +1103,22 @@ export class HaDataTable extends LitElement {
               "ui.components.data-table.resize.column_generic"
             )) ?? ""
       }
-      aria-valuemin=${ifDefined(this._headingMins[key])}
-      .columnId=${key}
-      @pointerdown=${this._pressHandle}
-      @pointermove=${this._dragHandle}
-      @pointerup=${this._releaseHandle}
-      @pointercancel=${this._endResize}
-      @lostpointercapture=${this._lostHandle}
-      @click=${this._clickHandle}
-      @dblclick=${this._fitFromHandle}
-      @keydown=${this._handleKey}
-      @blur=${this._hideGuide}
+      .valueMin=${this._headingMins[key]}
+      .menuItems=${this._resizeMenuItems(this._i18n?.localize, rtl)}
+      double-click-action="fit"
+      @resize-start=${this._handleResizeStart}
+      @resize-move=${this._handleResizeMove}
+      @resize-end=${this._handleResizeEnd}
+      @resize-step=${this._handleResizeStep}
+      @resize-action=${this._handleResizeAction}
+      @resize-cancel=${this._hideGuide}
+      @focusout=${this._hideGuide}
     >
-      <div class="resize-anchor" aria-hidden="true"></div>
-    </div>`;
+      <ha-dropdown-item slot="menu-bottom" value="reset_all">
+        <ha-svg-icon slot="icon" .path=${mdiTableRefresh}></ha-svg-icon>
+        ${this._i18n?.localize?.("ui.components.data-table.resize.reset_all")}
+      </ha-dropdown-item>
+    </ha-resize-handle>`;
   }
 
   // Group headers are keyed by their group, so they keep their actions' state
@@ -1901,7 +1854,7 @@ export class HaDataTable extends LitElement {
     const widths = this._effectiveWidths(this.columnWidths, this._liveWidth);
     this._headerCells.forEach((cell) => {
       const key = cell.columnId;
-      const handle = cell.querySelector(".resize-handle");
+      const handle = cell.querySelector<HaResizeHandle>(".resize-handle");
       if (key === undefined || !handle) {
         return;
       }
@@ -1912,11 +1865,8 @@ export class HaDataTable extends LitElement {
         set === undefined
           ? Math.round(cell.getBoundingClientRect().width)
           : Math.max(set, this._headingMins[key] ?? 0);
-      handle.setAttribute("aria-valuenow", String(now));
-      handle.setAttribute(
-        "aria-valuemax",
-        String(Math.max(RESIZE_MAX_WIDTH, now))
-      );
+      handle.valueNow = now;
+      handle.valueMax = Math.max(RESIZE_MAX_WIDTH, now);
     });
   }
 
@@ -1996,175 +1946,88 @@ export class HaDataTable extends LitElement {
     return Math.ceil(widest);
   }
 
-  private _pressHandle(
-    ev: PointerEvent &
-      HASSDomCurrentTargetEvent<HTMLElement & { columnId: string }>
+  private _handleResizeStart(
+    ev: HASSDomCurrentTargetEvent<HaResizeHandle & { columnId: string }>
   ) {
-    if (ev.pointerType === "mouse" && ev.button !== 0) {
-      return;
-    }
-    // No text selection and no scroll under a finger. The press still
-    // reaches the document, where it closes an open resize menu
-    ev.preventDefault();
-    this._pressedHandle = undefined;
-    // A menu still waiting on a double click doesn't open over a new drag
-    clearTimeout(this._pendingMenu);
-    const handle = ev.currentTarget;
-    handle.setPointerCapture(ev.pointerId);
-    window.addEventListener("keydown", this._escapeResize);
-    this._resize = {
-      key: handle.columnId,
-      handle,
-      pointerId: ev.pointerId,
-      x: ev.clientX,
-      width: this._drawnWidth(handle.columnId),
-      rtl: getComputedStyle(handle).direction === "rtl",
-      slop: ev.pointerType === "mouse" ? RESIZE_SLOP : RESIZE_TOUCH_SLOP,
-      moved: false,
-      cancelled: false,
-      // Pressing the handle whose menu is open closes it, not reopens it. A
-      // drag from that press still resizes
-      closesMenu: Boolean(
-        this._resizeMenu?.open && this._menuKey === handle.columnId
-      ),
-    };
+    const key = ev.currentTarget.columnId;
+    this._dragStart = { key, width: this._drawnWidth(key) };
   }
 
-  private _dragHandle(ev: PointerEvent) {
-    const resize = this._resize;
-    if (!resize || resize.cancelled || ev.pointerId !== resize.pointerId) {
+  private _handleResizeMove(
+    ev: HASSDomEvent<HASSDomEvents["resize-move"]> &
+      HASSDomCurrentTargetEvent<HaResizeHandle & { columnId: string }>
+  ) {
+    const start = this._dragStart;
+    if (!start) {
       return;
-    }
-    // Right to left, a column's end edge is its left one
-    const moved = (ev.clientX - resize.x) * (resize.rtl ? -1 : 1);
-    if (!resize.moved) {
-      if (Math.abs(moved) < resize.slop) {
-        return;
-      }
-      resize.moved = true;
     }
     this._liveWidth = {
-      key: resize.key,
-      width: this._clampWidth(resize.key, resize.width + moved, resize.width),
+      key: start.key,
+      width: this._clampWidth(
+        start.key,
+        start.width + ev.detail.inlineDelta,
+        start.width
+      ),
     };
-    this._guideKey = resize.key;
+    this._guideKey = start.key;
   }
 
-  private _releaseHandle(ev: PointerEvent) {
-    const resize = this._resize;
-    if (!resize || ev.pointerId !== resize.pointerId) {
-      return;
-    }
-    const width = this._liveWidth?.width;
-    this._endResize();
-    if (resize.cancelled) {
-      return;
-    }
-    if (resize.moved) {
-      if (width !== undefined) {
-        this._setColumnWidth(resize.key, width, resize.width);
-      }
-      return;
-    }
-    if (resize.closesMenu) {
-      return;
-    }
-    // The menu opens on the click this release fires: opened now, a tap's
-    // click would land outside the menu and close it at once
-    this._pressedHandle = {
-      key: resize.key,
-      handle: resize.handle,
-      mouse: ev.pointerType === "mouse",
-    };
-  }
-
-  // Ends a drag, putting the width back unless it's then set
-  private _endResize = () => {
-    window.removeEventListener("keydown", this._escapeResize);
-    this._resize = undefined;
-    this._liveWidth = undefined;
-    this._guideKey = undefined;
-  };
-
-  // The handle lost the pointer before it was released, such as when the
-  // browser took it over. After a release there's nothing left to end
-  private _lostHandle(ev: PointerEvent) {
-    if (this._resize?.pointerId === ev.pointerId) {
-      this._endResize();
-    }
-  }
-
-  // Puts the width back, but keeps the pointer until it's released, so the
-  // release can't land on the heading and sort it
-  private _escapeResize = (ev: KeyboardEvent) => {
-    const resize = this._resize;
-    if (ev.key !== "Escape" || !resize) {
-      return;
-    }
-    ev.preventDefault();
-    window.removeEventListener("keydown", this._escapeResize);
-    resize.cancelled = true;
-    this._liveWidth = undefined;
-    this._guideKey = undefined;
-  };
-
-  private _clickHandle() {
-    const pressed = this._pressedHandle;
-    this._pressedHandle = undefined;
-    if (!pressed) {
-      return;
-    }
-    clearTimeout(this._pendingMenu);
-    // A mouse's second click might be a double click, which fits instead
-    if (pressed.mouse) {
-      this._pendingMenu = window.setTimeout(
-        () => this._openResizeMenu(pressed.key, pressed.handle),
-        250
-      );
-    } else {
-      this._openResizeMenu(pressed.key, pressed.handle);
-    }
-  }
-
-  private _fitFromHandle(
-    ev: MouseEvent &
-      HASSDomCurrentTargetEvent<HTMLElement & { columnId: string }>
+  private _handleResizeEnd(
+    ev: HASSDomEvent<HASSDomEvents["resize-end"]> &
+      HASSDomCurrentTargetEvent<HaResizeHandle & { columnId: string }>
   ) {
-    clearTimeout(this._pendingMenu);
+    const start = this._dragStart;
+    const width = this._liveWidth?.width;
+    this._dragStart = undefined;
+    this._liveWidth = undefined;
+    this._guideKey = undefined;
+    if (!ev.detail.cancelled && start && width !== undefined) {
+      this._setColumnWidth(start.key, width, start.width);
+    }
+  }
+
+  private _handleResizeStep(
+    ev: HASSDomEvent<HASSDomEvents["resize-step"]> &
+      HASSDomCurrentTargetEvent<HaResizeHandle & { columnId: string }>
+  ) {
+    const key = ev.currentTarget.columnId;
+    const step =
+      (ev.detail.large ? RESIZE_BIG_STEP : RESIZE_STEP) *
+      ev.detail.inlineDirection;
+    const drawn = this._drawnWidth(key);
+    this._setColumnWidth(key, drawn + step, drawn);
+    this._guideKey = key;
+  }
+
+  private _handleResizeAction(
+    ev: HASSDomEvent<HASSDomEvents["resize-action"]> &
+      HASSDomCurrentTargetEvent<HaResizeHandle & { columnId: string }>
+  ) {
+    const key = ev.currentTarget.columnId;
+    const { action } = ev.detail;
+    if (action === "wider" || action === "narrower") {
+      const step = action === "wider" ? RESIZE_MENU_STEP : -RESIZE_MENU_STEP;
+      const drawn = this._drawnWidth(key);
+      this._setColumnWidth(key, drawn + step, drawn);
+      return;
+    }
+    if (action === "reset_all") {
+      this.resetColumnWidths();
+      return;
+    }
     this._setColumnWidth(
-      ev.currentTarget.columnId,
-      this._fitWidth(ev.currentTarget.columnId)
+      key,
+      action === "fit" ? this._fitWidth(key) : undefined
     );
   }
 
-  private _handleKey(
-    ev: KeyboardEvent &
-      HASSDomCurrentTargetEvent<HTMLElement & { columnId: string }>
-  ) {
-    const key = ev.currentTarget.columnId;
-    if (ev.key === "ArrowLeft" || ev.key === "ArrowRight") {
-      ev.preventDefault();
-      const rtl = getComputedStyle(ev.currentTarget).direction === "rtl";
-      const wider = (ev.key === "ArrowRight") !== rtl;
-      const step = ev.shiftKey ? RESIZE_BIG_STEP : RESIZE_STEP;
-      const drawn = this._drawnWidth(key);
-      this._setColumnWidth(key, drawn + (wider ? step : -step), drawn);
-      this._guideKey = key;
-    } else if (ev.key === "Enter" || ev.key === " ") {
-      ev.preventDefault();
-      this._openResizeMenu(key, ev.currentTarget);
-    } else if (ev.key === "Escape") {
-      this._guideKey = undefined;
-    }
-  }
-
   private _hideGuide() {
-    if (!this._resize) {
+    if (!this._dragStart) {
       this._guideKey = undefined;
     }
   }
 
-  // Shows the line through the rows at the column's end edge, with its width
+  // Shows the line through the rows at the column's end edge
   private _positionGuide() {
     const guide = this._guide;
     const table = this._tableElement;
@@ -2186,69 +2049,7 @@ export class HaDataTable extends LitElement {
         ? cellRect.left
         : cellRect.right;
     guide.style.left = `${Math.min(tableRect.width, Math.max(0, edge - tableRect.left))}px`;
-    const width = guide.querySelector(".resize-guide-width");
-    if (width) {
-      width.textContent = String(Math.round(cellRect.width));
-    }
     guide.hidden = false;
-  }
-
-  private _openResizeMenu(key: string, handle: HTMLElement) {
-    const menu = this._resizeMenu;
-    const anchor = handle.querySelector<HTMLElement>(".resize-anchor");
-    if (!menu || !anchor) {
-      return;
-    }
-    this._menuKey = key;
-    menu.anchorElement = anchor;
-    menu.open = true;
-  }
-
-  // Wider and Narrower keep the menu open to press again; the rest close it
-  private _resizeMenuSelect(ev: HaDropdownSelectEvent) {
-    const key = this._menuKey;
-    if (key === undefined) {
-      return;
-    }
-    const action = ev.detail.item.value;
-    if (action === "wider" || action === "narrower") {
-      ev.preventDefault();
-      const step = action === "wider" ? RESIZE_MENU_STEP : -RESIZE_MENU_STEP;
-      const drawn = this._drawnWidth(key);
-      this._setColumnWidth(key, drawn + step, drawn);
-      return;
-    }
-    if (action === "reset_all") {
-      this.resetColumnWidths();
-      return;
-    }
-    this._setColumnWidth(
-      key,
-      action === "fit" ? this._fitWidth(key) : undefined
-    );
-  }
-
-  // Focus goes back to the handle the menu was opened from, unless it went
-  // somewhere else, such as a field pressed to close the menu
-  private _resizeMenuHidden() {
-    const menu = this._resizeMenu;
-    // Opened again for another handle while it was closing
-    if (!menu || menu.open) {
-      return;
-    }
-    const key = this._menuKey;
-    this._menuKey = undefined;
-    menu.anchorElement = undefined;
-    if (key === undefined) {
-      return;
-    }
-    const active = deepActiveElement();
-    if (active && active !== document.body && !menu.contains(active)) {
-      return;
-    }
-    const handle =
-      this._headerCell(key)?.querySelector<HTMLElement>(".resize-handle");
-    handle?.focus({ preventScroll: true });
   }
 
   private async _calcTableHeight() {
@@ -2939,55 +2740,76 @@ export class HaDataTable extends LitElement {
         .mdc-data-table__header-cell.sortable {
           cursor: pointer;
         }
-        .mdc-data-table__header-cell span,
-        .mdc-data-table__header-cell ha-svg-icon {
+        .mdc-data-table__header-cell .sort-button span,
+        .mdc-data-table__header-cell .sort-button ha-svg-icon {
           transition: var(--float-start) 0.2s ease;
         }
-        .mdc-data-table__header-cell--numeric ha-svg-icon {
+        .mdc-data-table__header-cell--numeric .sort-button ha-svg-icon {
           transition: var(--float-end) 0.2s ease;
         }
-        .mdc-data-table__header-cell ha-svg-icon {
+        .mdc-data-table__header-cell .sort-button ha-svg-icon {
           top: calc(var(--ha-space-1) - 3px);
           position: absolute;
         }
-        .mdc-data-table__header-cell.not-sorted ha-svg-icon {
+        .mdc-data-table__header-cell.not-sorted .sort-button ha-svg-icon {
           left: -20px;
           inset-inline-start: -20px;
           inset-inline-end: initial;
         }
-        .mdc-data-table__header-cell.sortable:not(.not-sorted) span,
-        .mdc-data-table__header-cell.sortable.not-sorted:hover span,
-        .mdc-data-table__header-cell.sortable.not-sorted:focus-within span {
+        .mdc-data-table__header-cell.sortable:not(.not-sorted)
+          .sort-button
+          span,
+        .mdc-data-table__header-cell.sortable.not-sorted:hover
+          .sort-button
+          span,
+        .mdc-data-table__header-cell.sortable.not-sorted:focus-within
+          .sort-button
+          span {
           left: 24px;
           inset-inline-start: 24px;
           inset-inline-end: initial;
         }
-        .mdc-data-table__header-cell.sortable:not(.not-sorted) ha-svg-icon,
-        .mdc-data-table__header-cell.sortable:hover.not-sorted ha-svg-icon,
+        .mdc-data-table__header-cell.sortable:not(.not-sorted)
+          .sort-button
+          ha-svg-icon,
+        .mdc-data-table__header-cell.sortable:hover.not-sorted
+          .sort-button
+          ha-svg-icon,
         .mdc-data-table__header-cell.sortable:focus-within.not-sorted
+          .sort-button
           ha-svg-icon {
           left: 12px;
           inset-inline-start: 12px;
           inset-inline-end: initial;
         }
-        .mdc-data-table__header-cell--numeric.not-sorted ha-svg-icon {
+        .mdc-data-table__header-cell--numeric.not-sorted
+          .sort-button
+          ha-svg-icon {
           right: -20px;
           inset-inline-end: -20px;
           inset-inline-start: initial;
         }
         .mdc-data-table__header-cell--numeric.sortable:not(.not-sorted)
+          .sort-button
           ha-svg-icon,
         .mdc-data-table__header-cell--numeric.sortable:hover.not-sorted
+          .sort-button
           ha-svg-icon,
         .mdc-data-table__header-cell--numeric.sortable:focus-within.not-sorted
+          .sort-button
           ha-svg-icon {
           right: 12px;
           inset-inline-end: 12px;
           inset-inline-start: initial;
         }
-        .mdc-data-table__header-cell--numeric.sortable:not(.not-sorted) span,
-        .mdc-data-table__header-cell--numeric.sortable:hover.not-sorted span,
+        .mdc-data-table__header-cell--numeric.sortable:not(.not-sorted)
+          .sort-button
+          span,
+        .mdc-data-table__header-cell--numeric.sortable:hover.not-sorted
+          .sort-button
+          span,
         .mdc-data-table__header-cell--numeric.sortable:focus-within.not-sorted
+          .sort-button
           span {
           left: -24px;
           inset-inline-start: -24px;
@@ -3095,14 +2917,13 @@ export class HaDataTable extends LitElement {
           text-overflow: ellipsis;
         }
 
-        .mdc-data-table__header-cell--resizable ha-svg-icon {
+        .mdc-data-table__header-cell--resizable .sort-button ha-svg-icon {
           top: 50%;
           transform: translateY(-50%);
         }
 
-        /* With resizable-columns, a handle on each column's end edge, as
-           wide as the least target WCAG 2.2 allows, over the heading's sort
-           button */
+        /* With resizable-columns, a shared ha-resize-handle sits on each
+           column's end edge, over the heading's sort button */
         .resize-handle {
           position: absolute;
           top: 0;
@@ -3111,64 +2932,13 @@ export class HaDataTable extends LitElement {
           inset-inline-end: 0;
           inset-inline-start: initial;
           z-index: 1;
-          width: var(--data-table-resize-handle-size, 24px);
-          cursor: col-resize;
-          touch-action: none;
-          user-select: none;
-          -webkit-user-select: none;
+          --ha-resize-handle-size: var(--data-table-resize-handle-size, 24px);
         }
 
-        /* Its line at the column's edge, growing into view as the pointer
-           comes over the headings or the keyboard reaches them */
-        .resize-handle::after {
-          content: "";
-          position: absolute;
-          top: var(--ha-space-4);
-          bottom: var(--ha-space-4);
-          right: 0;
-          inset-inline-end: 0;
-          inset-inline-start: initial;
-          width: 2px;
-          border-radius: var(--ha-border-radius-pill);
-          background-color: var(--divider-color);
-          opacity: 0;
-          transform: scaleY(0.3);
-          transition:
-            opacity var(--ha-animation-duration-fast) ease-out,
-            transform var(--ha-animation-duration-fast) ease-out,
-            background-color var(--ha-animation-duration-fast) ease-out;
-        }
-
-        .mdc-data-table__header-row:hover .resize-handle::after,
-        .mdc-data-table__header-row:focus-within .resize-handle::after {
-          opacity: 1;
-          transform: none;
-        }
-
-        .resize-handle:hover::after,
-        .resize-handle.resizing::after {
-          top: var(--ha-space-2);
-          bottom: var(--ha-space-2);
-          width: 3px;
-          background-color: var(--primary-color);
-          opacity: 1;
-          transform: none;
-        }
-
-        /* On its own, as browsers without :focus-visible drop the rule */
-        .resize-handle:focus-visible::after {
-          top: var(--ha-space-2);
-          bottom: var(--ha-space-2);
-          width: 3px;
-          background-color: var(--primary-color);
-          opacity: 1;
-          transform: none;
-        }
-
-        .resize-handle:focus-visible {
-          outline: var(--ha-border-width-md) solid var(--primary-color);
-          outline-offset: calc(-1 * var(--ha-border-width-md));
-          border-radius: var(--ha-border-radius-sm);
+        .mdc-data-table__header-row:hover .resize-handle,
+        .mdc-data-table__header-row:focus-within .resize-handle {
+          --ha-resize-handle-opacity: 1;
+          --ha-resize-handle-transform: none;
         }
 
         /* End-aligned headings and values keep clear of the handle, with the
@@ -3182,10 +2952,13 @@ export class HaDataTable extends LitElement {
         .mdc-data-table__header-cell--numeric.mdc-data-table__header-cell--resizable.sortable:not(
             .not-sorted
           )
+          .sort-button
           ha-svg-icon,
         .mdc-data-table__header-cell--numeric.mdc-data-table__header-cell--resizable.sortable:hover.not-sorted
+          .sort-button
           ha-svg-icon,
         .mdc-data-table__header-cell--numeric.mdc-data-table__header-cell--resizable.sortable:focus-within.not-sorted
+          .sort-button
           ha-svg-icon {
           right: calc(
             var(--data-table-resize-handle-size, 24px) - var(--ha-space-1)
@@ -3194,25 +2967,6 @@ export class HaDataTable extends LitElement {
             var(--data-table-resize-handle-size, 24px) - var(--ha-space-1)
           );
           inset-inline-start: initial;
-        }
-
-        /* A touch screen has no hover to reveal the lines */
-        @media (hover: none) {
-          .resize-handle::after {
-            opacity: 1;
-            transform: none;
-          }
-        }
-
-        /* What the resize menu opens beside */
-        .resize-anchor {
-          position: absolute;
-          bottom: 0;
-          right: 0;
-          inset-inline-end: 0;
-          inset-inline-start: initial;
-          width: 1px;
-          height: 1px;
         }
 
         .mdc-data-table__table.resizing,
@@ -3228,8 +2982,7 @@ export class HaDataTable extends LitElement {
           text-wrap-mode: nowrap !important;
         }
 
-        /* A line down through the rows at the edge being moved, with the
-           width on it */
+        /* A line down through the rows at the edge being moved */
         .resize-guide {
           position: absolute;
           top: 0;
@@ -3245,35 +2998,8 @@ export class HaDataTable extends LitElement {
           display: none;
         }
 
-        .resize-guide-width {
-          position: absolute;
-          top: calc(var(--_header-row-height) + var(--ha-space-2));
-          left: 50%;
-          transform: translateX(-50%);
-          padding: 0 var(--ha-space-2);
-          border-radius: var(--ha-border-radius-pill);
-          background-color: var(--primary-color);
-          color: var(--text-primary-color);
-          font-size: var(--ha-font-size-xs);
-          font-variant-numeric: tabular-nums;
-          white-space: nowrap;
-        }
-
         @media (forced-colors: active) {
-          .resize-handle::after {
-            background-color: GrayText;
-          }
-
-          .resize-handle:hover::after,
-          .resize-handle.resizing::after,
-          .resize-guide,
-          .resize-guide-width {
-            forced-color-adjust: none;
-            background-color: Highlight;
-            color: HighlightText;
-          }
-
-          .resize-handle:focus-visible::after {
+          .resize-guide {
             forced-color-adjust: none;
             background-color: Highlight;
           }
