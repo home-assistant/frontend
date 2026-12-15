@@ -4,7 +4,8 @@ element: ha-split-panel
 code:
   - src/components/ha-split-panel.ts
 figma: "[open]"
-related: []
+related:
+  - src/components/ha-resize-handle.record.md
 lifecycle: built
 status:
   requirements: stub
@@ -26,7 +27,7 @@ editors: []
 
 `[review]`
 
-Built on the Web Awesome split panel, from the Home Assistant fork `@home-assistant/webawesome`.
+Built on the Web Awesome split panel, from the Home Assistant fork `@home-assistant/webawesome`, using `ha-resize-handle` for its divider.
 
 ### Out of scope
 
@@ -36,8 +37,9 @@ Built on the Web Awesome split panel, from the Home Assistant fork `@home-assist
 
 `[review]`
 
-1. **divider**: the bar between the two panels.
+1. **divider**: the `ha-resize-handle` bar between the two panels.
 2. **grip**: a small pill on the divider that shows it can be dragged.
+3. **resize menu** `[open]`: the menu opened by pressing the divider without dragging, or with Enter or Space.
 
 ### Statements
 
@@ -51,12 +53,16 @@ Built on the Web Awesome split panel, from the Home Assistant fork `@home-assist
 
 **States** `[review]`
 
-- `state.1` Hover and keyboard focus: the divider takes the primary colour and the grip is fully visible. Hover is only shown on devices that support hover.
-- `state.2` Disabled: no hover or focus colour.
+- `state.1` Hover, keyboard focus, dragging and menu open: the divider takes the primary colour and the grip is fully visible. Hover is only shown on devices that support hover.
+- `state.2` Disabled: no hover or focus colour, not focusable, and pointer events are ignored.
 
-**Behaviour**
+**Behaviour** `[review]`
 
-`[open]`
+- `behaviour.1` `[open]` Dragging the divider resizes the two panels, respecting snap points when configured. Pressing Esc during a drag restores the position from before the drag.
+- `behaviour.2` `[open]` Pressing the divider without dragging, or pressing Enter or Space while it has focus, opens the resize menu at the press point (or centred from the keyboard): Move left and Move right (Move up and Move down when vertical), Reset size when a default position is set, and any extra items slotted into `menu-top` or `menu-bottom`.
+- `behaviour.3` `[open]` Move actions keep the menu open for repeated presses and start from the drawn divider position so clamped panels move on the first press.
+- `behaviour.4` `[open]` When a default position is set, double-clicking the divider resets the split to that position.
+- `behaviour.5` `[open]` Interactive controls slotted into the divider (such as an orientation toggle) handle their own presses without dragging or opening the resize menu.
 
 **Content**
 
@@ -64,7 +70,7 @@ Built on the Web Awesome split panel, from the Home Assistant fork `@home-assist
 
 **Accessibility** `[review]`
 
-- `accessibility.1` The divider is a focusable separator with arrow-key resizing and an accessible name, all from Web Awesome.
+- `accessibility.1` The divider is a focusable `ha-resize-handle` separator with arrow-key resizing (larger with Shift), Home and End to jump to the ends, Enter or Space to open the resize menu, and a localised accessible name.
 
 **Integration**
 
@@ -82,7 +88,8 @@ Built on the Web Awesome split panel, from the Home Assistant fork `@home-assist
 
 `[review]`
 
-- Extends the Web Awesome split panel and only adds styles: divider colour, a grip and Home Assistant variables for the divider and the size limits.
+- Extends the Web Awesome split panel for grid sizing and `wa-reposition`, replacing its divider markup with `ha-resize-handle` (`appearance="divider"`, `anchor-at-pointer`).
+- Maps `--ha-split-panel-divider-hit-area` and `--ha-split-panel-grip-display` onto `ha-resize-handle` custom properties.
 - Theme-facing custom properties are public API.
 
 ## 4. Usage
@@ -91,7 +98,8 @@ Built on the Web Awesome split panel, from the Home Assistant fork `@home-assist
 
 ## 5. Decision log
 
-| Date          | Decision                                      | Reason                                                     | By           |
-| ------------- | --------------------------------------------- | ---------------------------------------------------------- | ------------ |
-| before record | The divider has a grip                        | So it reads as draggable                                   | code comment |
-| before record | The grip can be hidden with a custom property | Consumers that slot their own divider handle don't need it | code comment |
+| Date          | Decision                                                      | Reason                                                                                             | By           |
+| ------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------ |
+| before record | The divider has a grip                                        | So it reads as draggable                                                                           | code comment |
+| before record | The grip can be hidden with a custom property                 | Consumers that slot their own divider handle don't need it                                         | code comment |
+| 2026-12-15    | Use `ha-resize-handle` with Move left/right (up/down) + Reset | Standardises grabbable bars and gives split panels a single-pointer accessible alternative to drag | user         |

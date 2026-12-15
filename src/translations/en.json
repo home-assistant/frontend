@@ -1421,6 +1421,14 @@
         "automation": "Automations",
         "blueprint": "Blueprint"
       },
+      "resize-handle": {
+        "resize": "Resize",
+        "move_left": "Move left",
+        "move_right": "Move right",
+        "move_up": "Move up",
+        "move_down": "Move down",
+        "reset_size": "Reset size"
+      },
       "data-table": {
         "search": "Search",
         "no-data": "No data",
@@ -4684,6 +4692,8 @@
               "copy_result": "Copy result",
               "layout_stacked": "Drag to resize, click for stacked view",
               "layout_side_by_side": "Drag to resize, click for side-by-side view",
+              "stacked_view": "Stacked view",
+              "side_by_side_view": "Side-by-side view",
               "reset": "Reset to demo template",
               "confirm_reset": "Do you want to reset your current template back to the demo template?",
               "confirm_clear": "Do you want to clear your current template?",
