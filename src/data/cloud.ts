@@ -1,3 +1,4 @@
+import type { Connection } from "home-assistant-js-websocket";
 import type { EntityDomainFilter } from "../common/entity/entity_domain_filter";
 import type { HomeAssistant } from "../types";
 
@@ -100,7 +101,6 @@ export interface CloudWebhook {
 }
 
 interface CloudLoginBase {
-  hass: HomeAssistant;
   email: string;
   check_connection?: boolean;
 }
@@ -117,44 +117,46 @@ export type CloudEvent =
   | { type: "login" | "logout" | "auto_login_cancelled" }
   | { type: "auto_login_failed"; translation_key: string | null };
 
-export const cloudLogin = ({
-  hass,
-  ...rest
-}: CloudLoginPassword | CloudLoginMFA) =>
-  hass.callApi<{ success: boolean }>("POST", "cloud/login", rest);
+export const cloudLogin = (
+  callApi: HomeAssistant["callApi"],
+  params: CloudLoginPassword | CloudLoginMFA
+) => callApi<{ success: boolean }>("POST", "cloud/login", params);
 
-export const cloudLogout = (hass: HomeAssistant) =>
-  hass.callApi("POST", "cloud/logout");
+export const cloudLogout = (callApi: HomeAssistant["callApi"]) =>
+  callApi("POST", "cloud/logout");
 
-export const cloudForgotPassword = (hass: HomeAssistant, email: string) =>
-  hass.callApi("POST", "cloud/forgot_password", {
+export const cloudForgotPassword = (
+  callApi: HomeAssistant["callApi"],
+  email: string
+) =>
+  callApi("POST", "cloud/forgot_password", {
     email,
   });
 
 export const cloudRegisterAutoLogin = (
-  hass: HomeAssistant,
+  callApi: HomeAssistant["callApi"],
   email: string,
   password: string
 ) =>
-  hass.callApi("POST", "cloud/register_auto_login", {
+  callApi("POST", "cloud/register_auto_login", {
     email,
     password,
   });
 
-export const attemptCloudAutoLoginNow = (hass: HomeAssistant) =>
-  hass.callWS({ type: "cloud/attempt_auto_login_now" });
+export const attemptCloudAutoLoginNow = (callWS: HomeAssistant["callWS"]) =>
+  callWS({ type: "cloud/attempt_auto_login_now" });
 
-export const resendCloudAutoLoginConfirm = (hass: HomeAssistant) =>
-  hass.callWS({ type: "cloud/resend_auto_login_confirm" });
+export const resendCloudAutoLoginConfirm = (callWS: HomeAssistant["callWS"]) =>
+  callWS({ type: "cloud/resend_auto_login_confirm" });
 
-export const cancelCloudAutoLogin = (hass: HomeAssistant) =>
-  hass.callWS({ type: "cloud/cancel_auto_login" });
+export const cancelCloudAutoLogin = (callWS: HomeAssistant["callWS"]) =>
+  callWS({ type: "cloud/cancel_auto_login" });
 
 export const subscribeCloudEvents = (
-  hass: HomeAssistant,
+  connection: Connection,
   callback: (event: CloudEvent) => void
 ) =>
-  hass.connection.subscribeMessage<CloudEvent>(callback, {
+  connection.subscribeMessage<CloudEvent>(callback, {
     type: "cloud/subscribe_events",
   });
 
@@ -218,8 +220,8 @@ export const completeCloudOnboarding = (
     items,
   });
 
-export const removeCloudData = (hass: HomeAssistant) =>
-  hass.callWS({
+export const removeCloudData = (callWS: HomeAssistant["callWS"]) =>
+  callWS({
     type: "cloud/remove_data",
   });
 

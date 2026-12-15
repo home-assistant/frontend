@@ -1,8 +1,10 @@
 import { mdiMenuDown } from "@mdi/js";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
-import memoizeOne from "memoize-one";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../common/decorators/consume";
+import { transform } from "../../common/decorators/transform";
 import { fireEvent, type HASSDomEvent } from "../../common/dom/fire_event";
 import { computeDomain } from "../../common/entity/compute_domain";
 import { formatLanguageCode } from "../../common/language/format_language";
@@ -15,11 +17,22 @@ import "../../components/ha-dropdown-item";
 import { getLanguageOptions } from "../../components/ha-language-picker";
 import type { AssistSatelliteConfiguration } from "../../data/assist_satellite";
 import { fetchAssistSatelliteConfiguration } from "../../data/assist_satellite";
+import {
+  apiContext,
+  entitiesContext,
+  internationalizationContext,
+  statesContext,
+} from "../../data/context";
 import { getLanguageScores } from "../../data/conversation";
 import { UNAVAILABLE } from "../../data/entity/entity";
 import type { EntityRegistryDisplayEntry } from "../../data/entity/entity_registry";
 import { haStyleDialog } from "../../resources/styles";
-import type { HomeAssistant, ValueChangedEvent } from "../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantApi,
+  HomeAssistantInternationalization,
+  ValueChangedEvent,
+} from "../../types";
 import type { VoiceAssistantSetupDialogParams } from "./show-voice-assistant-setup-dialog";
 import "./voice-assistant-setup-step-area";
 import "./voice-assistant-setup-step-change-wake-word";
@@ -30,6 +43,13 @@ import "./voice-assistant-setup-step-pipeline";
 import "./voice-assistant-setup-step-success";
 import "./voice-assistant-setup-step-update";
 import "./voice-assistant-setup-step-wake-word";
+
+const findDomainEntityId = (
+  deviceEntities: EntityRegistryDisplayEntry[] | undefined,
+  domain: string
+): string | undefined =>
+  deviceEntities?.find((ent) => computeDomain(ent.entity_id) === domain)
+    ?.entity_id;
 
 export const enum STEP {
   INIT,
@@ -46,11 +66,52 @@ export const enum STEP {
 
 @customElement("ha-voice-assistant-setup-dialog")
 export class HaVoiceAssistantSetupDialog extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @state() private _params?: VoiceAssistantSetupDialogParams;
 
   @state() private _open = false;
+
+  @state()
+  @consume({ context: entitiesContext, subscribe: true })
+  @transform<
+    HomeAssistant["entities"] | null,
+    EntityRegistryDisplayEntry[] | undefined
+  >({
+    transformer: function (this: HaVoiceAssistantSetupDialog, entities) {
+      if (!this._params || !entities) {
+        return undefined;
+      }
+      const deviceId = this._params.deviceId;
+      return Object.values(entities).filter(
+        (entity) => entity.device_id === deviceId
+      );
+    },
+    watch: ["_open", "_params"],
+  })
+  private _deviceEntities?: EntityRegistryDisplayEntry[];
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  @transform<HassEntityStates | null, boolean | undefined>({
+    transformer: function (this: HaVoiceAssistantSetupDialog, states) {
+      if (!this._open) {
+        return this._assistUnavailable;
+      }
+      const entityId = findDomainEntityId(
+        this._deviceEntities,
+        "assist_satellite"
+      );
+      return !!entityId && states?.[entityId]?.state === UNAVAILABLE;
+    },
+    watch: ["_open", "_params", "_deviceEntities"],
+  })
+  private _assistUnavailable?: boolean;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @state() private _step: STEP = STEP.INIT;
 
@@ -68,15 +129,11 @@ export class HaVoiceAssistantSetupDialog extends LitElement {
 
   private _nextStep?: STEP;
 
-  public async showDialog(
-    params: VoiceAssistantSetupDialogParams
-  ): Promise<void> {
+  private _startedParams?: VoiceAssistantSetupDialogParams;
+
+  public showDialog(params: VoiceAssistantSetupDialogParams): void {
     this._params = params;
     this._open = true;
-
-    await this._fetchAssistConfiguration();
-
-    this._step = STEP.UPDATE;
   }
 
   public closeDialog(): void {
@@ -89,9 +146,29 @@ export class HaVoiceAssistantSetupDialog extends LitElement {
     }
   }
 
+  protected updated() {
+    if (
+      this._params &&
+      this._deviceEntities &&
+      this._step === STEP.INIT &&
+      this._startedParams !== this._params
+    ) {
+      this._startedParams = this._params;
+      this._start(this._params);
+    }
+  }
+
+  private async _start(params: VoiceAssistantSetupDialogParams) {
+    await this._fetchAssistConfiguration();
+    if (this._params === params) {
+      this._step = STEP.UPDATE;
+    }
+  }
+
   private _dialogClosed() {
     this._open = false;
     this._params = undefined;
+    this._startedParams = undefined;
     this._assistConfiguration = undefined;
     this._previousSteps = [];
     this._nextStep = undefined;
@@ -102,41 +179,15 @@ export class HaVoiceAssistantSetupDialog extends LitElement {
     fireEvent(this, "dialog-closed", { dialog: this.localName });
   }
 
-  private _deviceEntities = memoizeOne(
-    (
-      deviceId: string,
-      entities: HomeAssistant["entities"]
-    ): EntityRegistryDisplayEntry[] =>
-      Object.values(entities).filter((entity) => entity.device_id === deviceId)
-  );
-
-  private _findDomainEntityId = memoizeOne(
-    (
-      deviceId: string,
-      entities: HomeAssistant["entities"],
-      domain: string
-    ): string | undefined => {
-      const deviceEntities = this._deviceEntities(deviceId, entities);
-      return deviceEntities.find(
-        (ent) => computeDomain(ent.entity_id) === domain
-      )?.entity_id;
-    }
-  );
-
   protected render() {
     if (!this._params) {
       return nothing;
     }
 
-    const assistSatelliteEntityId = this._findDomainEntityId(
-      this._params.deviceId,
-      this.hass.entities,
+    const assistSatelliteEntityId = findDomainEntityId(
+      this._deviceEntities,
       "assist_satellite"
     );
-
-    const assistEntityState = assistSatelliteEntityId
-      ? this.hass.states[assistSatelliteEntityId]
-      : undefined;
 
     const hideNavigationIcon =
       this._step === STEP.LOCAL ||
@@ -145,7 +196,7 @@ export class HaVoiceAssistantSetupDialog extends LitElement {
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${this.hass.localize(
+        header-title=${this._i18n.localize(
           "ui.panel.config.voice_assistants.satellite_wizard.title"
         )}
         prevent-scrim-close
@@ -157,7 +208,7 @@ export class HaVoiceAssistantSetupDialog extends LitElement {
             : this._previousSteps.length
               ? html`<ha-icon-button-prev
                   slot="headerNavigationIcon"
-                  .label=${this.hass.localize("ui.common.back") ?? "Back"}
+                  .label=${this._i18n.localize("ui.common.back") ?? "Back"}
                   @click=${this._goToPreviousStep}
                 ></ha-icon-button-prev>`
               : nothing
@@ -168,7 +219,7 @@ export class HaVoiceAssistantSetupDialog extends LitElement {
                 @click=${this._goToNextStep}
                 class="skip-btn"
                 slot="headerActionItems"
-                >${this.hass.localize(
+                >${this._i18n.localize(
                   "ui.panel.config.voice_assistants.satellite_wizard.skip"
                 )}</ha-button
               >`
@@ -181,7 +232,7 @@ export class HaVoiceAssistantSetupDialog extends LitElement {
                     <ha-assist-chip
                       .label=${formatLanguageCode(
                         this._language,
-                        this.hass.locale
+                        this._i18n.locale
                       )}
                       slot="trigger"
                     >
@@ -194,7 +245,7 @@ export class HaVoiceAssistantSetupDialog extends LitElement {
                       this._languages,
                       false,
                       false,
-                      this.hass.locale
+                      this._i18n.locale
                     ).map(
                       (lang) =>
                         html`<ha-dropdown-item
@@ -216,17 +267,16 @@ export class HaVoiceAssistantSetupDialog extends LitElement {
           ${
             this._step === STEP.UPDATE
               ? html`<ha-voice-assistant-setup-step-update
-                  .updateEntityId=${this._findDomainEntityId(
-                    this._params.deviceId,
-                    this.hass.entities,
+                  .updateEntityId=${findDomainEntityId(
+                    this._deviceEntities,
                     "update"
                   )}
                 ></ha-voice-assistant-setup-step-update>`
               : this._error
                 ? html`<ha-alert alert-type="error">${this._error}</ha-alert>`
-                : assistEntityState?.state === UNAVAILABLE
+                : this._assistUnavailable
                   ? html`<ha-alert alert-type="error"
-                      >${this.hass.localize(
+                      >${this._i18n.localize(
                         "ui.panel.config.voice_assistants.satellite_wizard.not_available"
                       )}</ha-alert
                     >`
@@ -238,10 +288,7 @@ export class HaVoiceAssistantSetupDialog extends LitElement {
                       ? html`<ha-voice-assistant-setup-step-wake-word
                           .assistConfiguration=${this._assistConfiguration}
                           .assistEntityId=${assistSatelliteEntityId}
-                          .deviceEntities=${this._deviceEntities(
-                            this._params.deviceId,
-                            this.hass.entities
-                          )}
+                          .deviceEntities=${this._deviceEntities}
                         ></ha-voice-assistant-setup-step-wake-word>`
                       : this._step === STEP.CHANGE_WAKEWORD
                         ? html`
@@ -265,9 +312,7 @@ export class HaVoiceAssistantSetupDialog extends LitElement {
                                 @language-changed=${this._languageChanged}
                               ></ha-voice-assistant-setup-step-pipeline>`
                             : this._step === STEP.CLOUD
-                              ? html`<ha-voice-assistant-setup-step-cloud
-                                  .hass=${this.hass}
-                                ></ha-voice-assistant-setup-step-cloud>`
+                              ? html`<ha-voice-assistant-setup-step-cloud></ha-voice-assistant-setup-step-cloud>`
                               : this._step === STEP.LOCAL
                                 ? html`<ha-voice-assistant-setup-step-local
                                     .language=${this._language}
@@ -296,7 +341,7 @@ export class HaVoiceAssistantSetupDialog extends LitElement {
       return;
     }
 
-    const scores = await getLanguageScores(this.hass.callWS);
+    const scores = await getLanguageScores(this._api.callWS);
 
     this._languages = Object.entries(scores.languages)
       .filter(
@@ -315,12 +360,8 @@ export class HaVoiceAssistantSetupDialog extends LitElement {
   private async _fetchAssistConfiguration() {
     try {
       this._assistConfiguration = await fetchAssistSatelliteConfiguration(
-        this.hass.callWS,
-        this._findDomainEntityId(
-          this._params!.deviceId,
-          this.hass.entities,
-          "assist_satellite"
-        )!
+        this._api.callWS,
+        findDomainEntityId(this._deviceEntities, "assist_satellite")!
       );
     } catch (err: any) {
       this._error = err.message;
