@@ -297,7 +297,9 @@ export class HaSplitPanel extends SplitPanel {
   }
 
   private _handleResizeEnd(ev: HASSDomEvent<HASSDomEvents["resize-end"]>) {
-    if (ev.detail.cancelled) {
+    // Turning the panel off ends a drag as cancelled, after the page has set
+    // the position it wants, so that one stays
+    if (ev.detail.cancelled && !this.disabled) {
       this.position = this._positionBeforeDrag;
     }
   }
