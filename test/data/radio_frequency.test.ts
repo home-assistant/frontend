@@ -1,9 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
+  fetchRadioFrequencyDevices,
   formatFrequency,
   formatFrequencyRange,
   formatFrequencyRanges,
+  type RadioFrequencyEntity,
 } from "../../src/data/radio_frequency";
 import {
   DateFormat,
@@ -66,5 +68,51 @@ describe("formatFrequencyRanges", () => {
 
   it("returns an empty string for no ranges", () => {
     expect(formatFrequencyRanges([], locale)).toBe("");
+  });
+});
+
+describe("fetchRadioFrequencyDevices", () => {
+  const transmitter: RadioFrequencyEntity = {
+    entity_id: "radio_frequency.bridge_transmitter",
+    device_id: "bridge",
+    config_entry_id: "entry",
+    supported_frequency_ranges: [[387000000, 464000000]],
+    supported_modulations: ["OOK"],
+  };
+  const receiver: RadioFrequencyEntity = {
+    ...transmitter,
+    entity_id: "radio_frequency.bridge_receiver",
+    supported_frequency_ranges: [[433820000, 434020000]],
+  };
+
+  const txDevice = { ...transmitter, type: "transmitter" };
+  const rxDevice = { ...receiver, type: "receiver" };
+
+  it.each([
+    {
+      name: "transmitters only",
+      response: { transmitters: [transmitter], receivers: [] },
+      expected: [txDevice],
+    },
+    {
+      name: "receivers only",
+      response: { transmitters: [], receivers: [receiver] },
+      expected: [rxDevice],
+    },
+    {
+      name: "both types on the same physical device",
+      response: { transmitters: [transmitter], receivers: [receiver] },
+      expected: [txDevice, rxDevice],
+    },
+    {
+      name: "no entities",
+      response: { transmitters: [], receivers: [] },
+      expected: [],
+    },
+  ])("handles $name", async ({ response, expected }) => {
+    const callWS = vi.fn().mockResolvedValue(response);
+
+    expect(await fetchRadioFrequencyDevices({ callWS })).toEqual(expected);
+    expect(callWS).toHaveBeenCalledWith({ type: "radio_frequency/list" });
   });
 });

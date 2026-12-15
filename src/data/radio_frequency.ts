@@ -4,7 +4,7 @@ import type { HomeAssistant } from "../types";
 
 export const DOMAIN = "radio_frequency";
 
-export interface RadioFrequencyTransmitter {
+export interface RadioFrequencyEntity {
   entity_id: string;
   device_id: string | null;
   config_entry_id: string | null;
@@ -12,16 +12,35 @@ export interface RadioFrequencyTransmitter {
   supported_modulations: string[];
 }
 
-interface RadioFrequencyTransmitterList {
-  transmitters: RadioFrequencyTransmitter[];
+export type RadioFrequencyDeviceType = "transmitter" | "receiver";
+
+export interface RadioFrequencyDevice extends RadioFrequencyEntity {
+  type: RadioFrequencyDeviceType;
 }
 
-export const fetchRadioFrequencyTransmitters = (
-  hass: HomeAssistant
-): Promise<RadioFrequencyTransmitterList> =>
-  hass.callWS({
-    type: "radio_frequency/list",
-  });
+interface RadioFrequencyEntityList {
+  transmitters: RadioFrequencyEntity[];
+  receivers: RadioFrequencyEntity[];
+}
+
+export const fetchRadioFrequencyDevices = async (
+  hass: Pick<HomeAssistant, "callWS">
+): Promise<RadioFrequencyDevice[]> => {
+  const { transmitters, receivers } =
+    await hass.callWS<RadioFrequencyEntityList>({
+      type: "radio_frequency/list",
+    });
+  return [
+    ...transmitters.map<RadioFrequencyDevice>((entity) => ({
+      ...entity,
+      type: "transmitter",
+    })),
+    ...receivers.map<RadioFrequencyDevice>((entity) => ({
+      ...entity,
+      type: "receiver",
+    })),
+  ];
+};
 
 const FREQUENCY_UNITS: [number, string][] = [
   [1e9, "GHz"],

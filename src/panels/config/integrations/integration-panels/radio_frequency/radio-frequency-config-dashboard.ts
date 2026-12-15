@@ -9,7 +9,7 @@ import "../../../../../components/item/ha-list-item-button";
 import "../../../../../components/list/ha-list-nav";
 import { UNAVAILABLE } from "../../../../../data/entity/entity";
 import { FALLBACK_DOMAIN_ICONS } from "../../../../../data/icons";
-import type { RadioFrequencyTransmitter } from "../../../../../data/radio_frequency";
+import type { RadioFrequencyDevice } from "../../../../../data/radio_frequency";
 import { DOMAIN } from "../../../../../data/radio_frequency";
 import "../../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../../resources/styles";
@@ -26,12 +26,12 @@ export class RadioFrequencyConfigDashboard extends LitElement {
   @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
 
   @property({ attribute: false })
-  public transmitters: RadioFrequencyTransmitter[] = [];
+  public devices: RadioFrequencyDevice[] = [];
 
   protected render(): TemplateResult {
-    const total = this.transmitters.length;
-    const online = this.transmitters.filter((transmitter) => {
-      const stateObj = this.hass.states[transmitter.entity_id];
+    const total = this.devices.length;
+    const online = this.devices.filter((device) => {
+      const stateObj = this.hass.states[device.entity_id];
       return stateObj && stateObj.state !== UNAVAILABLE;
     }).length;
     const isOffline = online === 0;
