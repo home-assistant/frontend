@@ -2,6 +2,7 @@ import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../../../common/decorators/consume";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import "../../../../../components/buttons/ha-progress-button";
 import "../../../../../components/ha-alert";
@@ -13,10 +14,17 @@ import type {
   HassioAddonSetOptionParams,
 } from "../../../../../data/hassio/addon";
 import { setHassioAddonOption } from "../../../../../data/hassio/addon";
+import {
+  apiContext,
+  internationalizationContext,
+} from "../../../../../data/context";
 import { extractApiErrorMessage } from "../../../../../data/hassio/common";
 import { DirtyStateProviderMixin } from "../../../../../mixins/dirty-state-provider-mixin";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant } from "../../../../../types";
+import type {
+  HomeAssistantApi,
+  HomeAssistantInternationalization,
+} from "../../../../../types";
 import { supervisorAppsStyle } from "../../resources/supervisor-apps-style";
 import { suggestSupervisorAppRestart } from "../dialogs/suggestSupervisorAppRestart";
 
@@ -24,11 +32,16 @@ import { suggestSupervisorAppRestart } from "../dialogs/suggestSupervisorAppRest
 class SupervisorAppNetwork extends DirtyStateProviderMixin<
   Record<string, number | null>
 >()(LitElement) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public addon!: HassioAddonDetails;
 
   @property({ type: Boolean }) public disabled = false;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @state() private _showOptional = false;
 
@@ -50,13 +63,13 @@ class SupervisorAppNetwork extends DirtyStateProviderMixin<
     return html`
       <ha-card
         outlined
-        .header=${this.hass.localize(
+        .header=${this._i18n.localize(
           "ui.panel.config.apps.configuration.network.header"
         )}
       >
         <div class="card-content">
           <p>
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.apps.configuration.network.introduction"
             )}
           </p>
@@ -81,7 +94,7 @@ class SupervisorAppNetwork extends DirtyStateProviderMixin<
                 @change=${this._toggleOptional}
                 .checked=${this._showOptional}
                 class="show-optional"
-                >${this.hass.localize(
+                >${this._i18n.localize(
                   "ui.panel.config.apps.configuration.network.show_disabled"
                 )}</ha-switch
               >`
@@ -94,7 +107,7 @@ class SupervisorAppNetwork extends DirtyStateProviderMixin<
             .disabled=${this.disabled}
             @click=${this._resetTapped}
           >
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.apps.configuration.network.reset_defaults"
             )}
           </ha-progress-button>
@@ -102,7 +115,7 @@ class SupervisorAppNetwork extends DirtyStateProviderMixin<
             @click=${this._saveTapped}
             .disabled=${!this.isDirtyState || this.disabled}
           >
-            ${this.hass.localize("ui.common.save")}
+            ${this._i18n.localize("ui.common.save")}
           </ha-progress-button>
         </div>
       </ha-card>
@@ -140,7 +153,7 @@ class SupervisorAppNetwork extends DirtyStateProviderMixin<
   private _computeLabel = (_: HaFormSchema): string => "";
 
   private _computeHelper = (item: HaFormSchema): string =>
-    this.addon.translations[this.hass.language]?.network?.[item.name] ||
+    this.addon.translations[this._i18n.language]?.network?.[item.name] ||
     this.addon.translations.en?.network?.[item.name] ||
     this.addon.network_description?.[item.name] ||
     item.name;
@@ -167,7 +180,7 @@ class SupervisorAppNetwork extends DirtyStateProviderMixin<
     };
 
     try {
-      await setHassioAddonOption(this.hass.callWS, this.addon.slug, data);
+      await setHassioAddonOption(this._api.callWS, this.addon.slug, data);
       this._markDirtyStateClean();
       const eventdata = {
         success: true,
@@ -177,10 +190,15 @@ class SupervisorAppNetwork extends DirtyStateProviderMixin<
       button.actionSuccess();
       fireEvent(this, "hass-api-called", eventdata);
       if (this.addon?.state === "started") {
-        await suggestSupervisorAppRestart(this, this.hass, this.addon);
+        await suggestSupervisorAppRestart(
+          this,
+          this._i18n.localize,
+          this._api.callWS,
+          this.addon
+        );
       }
     } catch (err: any) {
-      this._error = this.hass.localize(
+      this._error = this._i18n.localize(
         "ui.panel.config.apps.dashboard.failed_to_reset",
         {
           error: extractApiErrorMessage(err),
@@ -212,7 +230,7 @@ class SupervisorAppNetwork extends DirtyStateProviderMixin<
     };
 
     try {
-      await setHassioAddonOption(this.hass.callWS, this.addon.slug, data);
+      await setHassioAddonOption(this._api.callWS, this.addon.slug, data);
       this._markDirtyStateClean();
       const eventdata = {
         success: true,
@@ -222,10 +240,15 @@ class SupervisorAppNetwork extends DirtyStateProviderMixin<
       button.actionSuccess();
       fireEvent(this, "hass-api-called", eventdata);
       if (this.addon?.state === "started") {
-        await suggestSupervisorAppRestart(this, this.hass, this.addon);
+        await suggestSupervisorAppRestart(
+          this,
+          this._i18n.localize,
+          this._api.callWS,
+          this.addon
+        );
       }
     } catch (err: any) {
-      this._error = this.hass.localize(
+      this._error = this._i18n.localize(
         "ui.panel.config.apps.dashboard.failed_to_save",
         {
           error: extractApiErrorMessage(err),

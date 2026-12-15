@@ -11,6 +11,7 @@ import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../common/decorators/consume";
 import { navigate } from "../../../common/navigate";
 import { caseInsensitiveStringCompare } from "../../../common/string/compare";
 import "../../../components/ha-button";
@@ -19,6 +20,7 @@ import "../../../components/ha-icon-button";
 import "../../../components/ha-svg-icon";
 import "../../../components/input/ha-input-search";
 import { ConnectionSubscriptionController } from "../../../data/connection-subscription-controller";
+import { apiContext, internationalizationContext } from "../../../data/context";
 import type {
   HassioAddonInfo,
   HassioAddonsInfo,
@@ -35,7 +37,11 @@ import {
 import "../../../layouts/hass-error-screen";
 import "../../../layouts/hass-loading-screen";
 import "../../../layouts/hass-subpage";
-import type { HomeAssistant, Route } from "../../../types";
+import type {
+  HomeAssistantApi,
+  HomeAssistantInternationalization,
+  Route,
+} from "../../../types";
 import { getAppDisplayName } from "./common/app";
 import { checkForAppUpdates } from "./common/check-for-updates";
 import "./components/supervisor-apps-card-content";
@@ -44,7 +50,12 @@ import { supervisorAppsStyle } from "./resources/supervisor-apps-style";
 
 @customElement("ha-config-apps-installed")
 export class HaConfigAppsInstalled extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @property({ type: Boolean }) public narrow = false;
 
@@ -109,21 +120,25 @@ export class HaConfigAppsInstalled extends LitElement {
     }
 
     const hasApps = this._addonInfo.addons.length > 0;
-    const addons = this._getAddons(this._addonInfo.addons, this._filter);
+    const addons = this._getAddons(
+      this._addonInfo.addons,
+      this._i18n.locale.language,
+      this._filter
+    );
 
     return html`
       <hass-subpage
         .narrow=${this.narrow}
         .route=${this.route}
         back-path="/config"
-        .header=${this.hass.localize("ui.panel.config.apps.caption")}
+        .header=${this._i18n.localize("ui.panel.config.apps.caption")}
       >
         <ha-icon-button
           slot="toolbar-icon"
           .disabled=${this._checkingUpdates}
           @click=${this._handleCheckUpdates}
           .path=${mdiRefresh}
-          .label=${this.hass.localize(
+          .label=${this._i18n.localize(
             "ui.panel.config.apps.store.check_updates"
           )}
         ></ha-icon-button>
@@ -134,7 +149,7 @@ export class HaConfigAppsInstalled extends LitElement {
                   <ha-input-search
                     appearance="outlined"
                     .value=${this._filter}
-                    .placeholder=${this.hass.localize(
+                    .placeholder=${this._i18n.localize(
                       "ui.panel.config.apps.installed.search",
                       { number: this._addonInfo.addons.length }
                     )}
@@ -145,7 +160,7 @@ export class HaConfigAppsInstalled extends LitElement {
                 ${
                   addons.length === 0
                     ? html`<p class="no-results">
-                        ${this.hass.localize(
+                        ${this._i18n.localize(
                           "ui.panel.config.apps.installed.no_results"
                         )}
                       </p>`
@@ -164,7 +179,7 @@ export class HaConfigAppsInstalled extends LitElement {
                 href="/config/apps/available"
               >
                 <ha-svg-icon slot="start" .path=${mdiStorePlus}></ha-svg-icon>
-                ${this.hass.localize("ui.panel.config.apps.installed.add_app")}
+                ${this._i18n.localize("ui.panel.config.apps.installed.add_app")}
               </ha-button>`
             : nothing
         }
@@ -184,7 +199,6 @@ export class HaConfigAppsInstalled extends LitElement {
       >
         <div class="card-content">
           <supervisor-apps-card-content
-            .hass=${this.hass}
             .title=${addon.name}
             .stage=${addon.stage}
             .description=${addon.description}
@@ -195,14 +209,14 @@ export class HaConfigAppsInstalled extends LitElement {
             .icon=${addon.update_available ? mdiArrowUpBoldCircle : mdiPuzzle}
             .iconTitle=${
               addon.state !== "started"
-                ? this.hass.localize(
+                ? this._i18n.localize(
                     "ui.panel.config.apps.installed.app_stopped"
                   )
                 : addon.update_available
-                  ? this.hass.localize(
+                  ? this._i18n.localize(
                       "ui.panel.config.apps.installed.app_update_available"
                     )
-                  : this.hass.localize(
+                  : this._i18n.localize(
                       "ui.panel.config.apps.installed.app_running"
                     )
             }
@@ -215,7 +229,7 @@ export class HaConfigAppsInstalled extends LitElement {
   }
 
   private _getAddons = memoizeOne(
-    (addons: HassioAddonInfo[], filter?: string) => {
+    (addons: HassioAddonInfo[], language: string, filter?: string) => {
       let filteredAddons = addons;
       if (filter) {
         const lowerCaseFilter = filter.toLowerCase();
@@ -227,7 +241,7 @@ export class HaConfigAppsInstalled extends LitElement {
         );
       }
       return filteredAddons.sort((a, b) =>
-        caseInsensitiveStringCompare(a.name, b.name, this.hass.locale.language)
+        caseInsensitiveStringCompare(a.name, b.name, language)
       );
     }
   );
@@ -247,16 +261,16 @@ export class HaConfigAppsInstalled extends LitElement {
     let operations: Record<string, string>;
     try {
       [addonInfo, operations] = await Promise.all([
-        fetchHassioAddonsInfo(this.hass),
+        fetchHassioAddonsInfo(this._api),
         // Operations only decorate the list, so they must not fail the page
-        fetchAppOperations(this.hass.callWS).catch(() => ({})),
+        fetchAppOperations(this._api.callWS).catch(() => ({})),
       ]);
     } catch (err: any) {
       if (load === this._loads) {
         this._queuedEvents = undefined;
         this._error =
           err.message ||
-          this.hass.localize("ui.panel.config.apps.error_loading");
+          this._i18n.localize("ui.panel.config.apps.error_loading");
       }
       return;
     }
@@ -325,7 +339,7 @@ export class HaConfigAppsInstalled extends LitElement {
     }
     let app: HassioAddonInfo;
     try {
-      app = await fetchHassioAddonInfo(this.hass.callWS, slug);
+      app = await fetchHassioAddonInfo(this._api.callWS, slug);
     } catch (_err: any) {
       return;
     }
@@ -342,7 +356,7 @@ export class HaConfigAppsInstalled extends LitElement {
   private async _handleCheckUpdates() {
     this._checkingUpdates = true;
     try {
-      await checkForAppUpdates(this, this.hass);
+      await checkForAppUpdates(this, this._api.callWS, this._i18n.localize);
       // A full load keeps the cards of apps that are still installing
       this._loadData();
     } finally {
@@ -360,7 +374,7 @@ export class HaConfigAppsInstalled extends LitElement {
 
     if (addon.update_available) {
       labels.push({
-        label: this.hass.localize(
+        label: this._i18n.localize(
           `ui.panel.config.apps.state.update_available`
         ),
         variant: "brand",
@@ -369,7 +383,7 @@ export class HaConfigAppsInstalled extends LitElement {
     }
     if (addon.stage !== "stable") {
       labels.push({
-        label: this.hass.localize(
+        label: this._i18n.localize(
           `ui.panel.config.apps.dashboard.capability.stages.${addon.stage}`
         ),
         variant: addon.stage === "experimental" ? "warning" : "danger",

@@ -1,10 +1,5 @@
 import type { HaFormSchema } from "../../components/ha-form/types";
-import type {
-  CallWS,
-  HomeAssistant,
-  HomeAssistantApi,
-  TranslationDict,
-} from "../../types";
+import type { CallWS, HomeAssistantApi, TranslationDict } from "../../types";
 import { supervisorApiCall } from "../supervisor/common";
 import type { StoreAddonDetails } from "../supervisor/store";
 import type { Supervisor, SupervisorArch } from "../supervisor/supervisor";
@@ -143,8 +138,8 @@ export interface HassioAddonSetOptionParams {
   watchdog?: boolean;
 }
 
-export const reloadHassioAddons = async (hass: HomeAssistant) => {
-  await hass.callWS({
+export const reloadHassioAddons = async (callWS: CallWS) => {
+  await callWS({
     type: "supervisor/api",
     endpoint: "/store/reload",
     method: "post",
@@ -178,13 +173,15 @@ export const fetchHassioAddonChangelog = async (
   slug: string
 ) => api.callApi<string>("GET", `hassio/addons/${slug}/changelog`);
 
-export const fetchHassioAddonLogs = async (hass: HomeAssistant, slug: string) =>
-  hass.callApi<string>("GET", `hassio/addons/${slug}/logs`);
+export const fetchHassioAddonLogs = async (
+  callApi: HomeAssistantApi["callApi"],
+  slug: string
+) => callApi<string>("GET", `hassio/addons/${slug}/logs`);
 
 export const fetchHassioAddonDocumentation = async (
-  hass: HomeAssistant,
+  callApi: HomeAssistantApi["callApi"],
   slug: string
-) => hass.callApi<string>("GET", `hassio/addons/${slug}/documentation`);
+) => callApi<string>("GET", `hassio/addons/${slug}/documentation`);
 
 export const setHassioAddonOption = async (
   callWS: CallWS,
@@ -261,11 +258,11 @@ export const installHassioAddon = async (
 };
 
 export const updateHassioAddon = async (
-  hass: HomeAssistant,
+  callWS: CallWS,
   slug: string,
   backup: boolean
 ): Promise<void> => {
-  await hass.callWS({
+  await callWS({
     type: "hassio/update/addon",
     addon: slug,
     backup: backup,
@@ -299,12 +296,12 @@ export const uninstallHassioAddon = async (
 };
 
 export const fetchAddonInfo = (
-  hass: HomeAssistant,
+  callWS: CallWS,
   supervisor: Supervisor,
   addonSlug: string
 ): Promise<HassioAddonDetails | StoreAddonDetails> =>
   supervisorApiCall(
-    hass,
+    callWS,
     !supervisor.addon?.addons.find((addon) => addon.slug === addonSlug)
       ? `/store/addons/${addonSlug}` // Use /store/addons when app is not installed
       : `/addons/${addonSlug}/info` // Use /addons when app is installed
