@@ -1,4 +1,4 @@
-import { DEFAULT_NAME_PARTS } from "../badges/entity-badge-helpers";
+import { DEFAULT_NAME_PARTS } from "../../../common/entity/entity_content";
 import type { EntityBadgeConfig } from "../badges/types";
 import type { BadgeSuggestion, BadgeSuggestionProvider } from "./types";
 

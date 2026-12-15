@@ -12867,19 +12867,11 @@
               "entity_config": {
                 "color": "[%key:ui::panel::lovelace::editor::card::tile::color%]",
                 "color_helper": "[%key:ui::panel::lovelace::editor::card::tile::color_helper%]",
-                "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
-                "name_helper": "Visible if selected in state content",
                 "visibility": "Visibility",
                 "visibility_explanation": "The entity will be shown when ALL conditions below are fulfilled. If no conditions are set, the entity will always be shown.",
-                "state_content": "State content",
-                "displayed_elements": "[%key:ui::panel::lovelace::editor::badge::entity::displayed_elements%]",
-                "displayed_elements_options": {
-                  "icon": "[%key:ui::panel::lovelace::editor::badge::entity::displayed_elements_options::icon%]",
-                  "state": "[%key:ui::panel::lovelace::editor::badge::entity::displayed_elements_options::state%]"
-                },
                 "sections": {
-                  "content": {
-                    "name": "[%key:ui::panel::lovelace::editor::card::generic::content%]"
+                  "icon_color": {
+                    "name": "[%key:ui::panel::lovelace::editor::card::tile::sections::icon_color::name%]"
                   },
                   "interactions": {
                     "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
@@ -12887,26 +12879,17 @@
                 },
                 "data": {
                   "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
-                  "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
+                  "content": "[%key:ui::panel::lovelace::editor::badge::entity::content%]",
                   "icon": "[%key:ui::panel::lovelace::editor::card::generic::icon%]",
                   "color": "[%key:ui::panel::lovelace::editor::card::tile::color%]",
-                  "displayed_elements": "[%key:ui::panel::lovelace::editor::badge::entity::displayed_elements%]",
-                  "state_content": "[%key:ui::panel::lovelace::editor::card::heading::entity_config::state_content%]",
+                  "show_icon": "[%key:ui::panel::lovelace::editor::card::generic::show_icon%]",
                   "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
                   "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
                   "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]"
                 },
                 "data_description": {
-                  "name": "[%key:ui::panel::lovelace::editor::card::heading::entity_config::name_helper%]",
-                  "color": "[%key:ui::panel::lovelace::editor::card::tile::color_helper%]"
-                },
-                "selector": {
-                  "displayed_elements": {
-                    "options": {
-                      "state": "[%key:ui::panel::lovelace::editor::badge::entity::displayed_elements_options::state%]",
-                      "icon": "[%key:ui::panel::lovelace::editor::badge::entity::displayed_elements_options::icon%]"
-                    }
-                  }
+                  "color": "[%key:ui::panel::lovelace::editor::card::tile::color_helper%]",
+                  "show_icon": "[%key:ui::panel::lovelace::editor::badge::entity::data_description::show_icon%]"
                 }
               },
               "button_config": {
