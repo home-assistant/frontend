@@ -81,7 +81,7 @@ class DialogSceneSave extends DirtyStateProviderMixin<SceneSaveState>()(
 
   @state() private _entryUpdates!: EntityRegistryUpdate;
 
-  private _params!: SceneSaveDialogParams;
+  @state() private _params!: SceneSaveDialogParams;
 
   @state() private _newName?: string;
 
@@ -95,7 +95,11 @@ class DialogSceneSave extends DirtyStateProviderMixin<SceneSaveState>()(
 
   protected willUpdate(changedProps: PropertyValues) {
     super.willUpdate(changedProps);
-    if (changedProps.has("_open") && this._open) {
+    if (
+      (changedProps.has("_open") || changedProps.has("_params")) &&
+      this._open &&
+      this._params
+    ) {
       this._initFromParams(this._params);
     }
   }
