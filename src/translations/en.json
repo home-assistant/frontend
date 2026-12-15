@@ -6338,7 +6338,6 @@
             "select_target": "Select a target",
             "home": "Home",
             "unassigned": "Unassigned",
-            "other": "Other",
             "recently_used": "Recently used",
             "clear_recently_used": "Clear recently used",
             "blocks": "Blocks",
@@ -10825,7 +10824,6 @@
             }
           },
           "entities": {
-            "other": "Other",
             "no_criteria": "Pick at least one type and one target.",
             "no_entities": "No entities match this section."
           },
@@ -11034,7 +11032,6 @@
               "untracked_consumption": "Untracked consumption",
               "over_reported_consumption": "Over-reported consumption",
               "untracked": "untracked",
-              "other": "Other",
               "other_devices": "{count, plural, one {# other device} other {# other devices}}",
               "total_consumed": "[%key:ui::panel::lovelace::cards::energy::energy_gas_graph::total_consumed%]"
             },
@@ -11544,7 +11541,6 @@
             "url_path": "URL path",
             "start_listening": "Start listening",
             "pipeline_id": "Assistant",
-            "other": "Other",
             "choose_action": "Choose action",
             "actions": {
               "default_action": "Default",

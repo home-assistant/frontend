@@ -44,17 +44,17 @@ Built on `LitElement`. Takes its action types from `hui-action-editor` in `src/p
 
 **Variants**
 
-- `variant.1` `[open]` Prototype, not decided: the actions are shown as boxes instead of a dropdown. More info, toggle and nothing each get a box. The other actions sit in a dropdown in the last box.
+- `variant.1` `[open]` Prototype, not decided: the actions in the dropdown have icons, and there is no separate default entry. The default action is shown as picked.
 - `variant.2` `[open]` Prototype, not decided: perform action is picked and set up in a dialog, and shown as a row like an automation action.
 
 **States** `[review]`
 
-- `state.1` Disabled: the boxes, the dropdown and the fields below them can't be changed.
+- `state.1` Disabled: the dropdown and the fields below it can't be changed.
 
 **Behaviour** `[review]`
 
 - `behaviour.1` The actions on offer and the default action come from the selector.
-- `behaviour.2` The helper text is shown below the boxes.
+- `behaviour.2` The helper text is passed to the dropdown.
 
 **Content**
 
@@ -82,7 +82,7 @@ Built on `LitElement`. Takes its action types from `hui-action-editor` in `src/p
 
 `[review]`
 
-A `LitElement` that renders the boxes, an `ha-dropdown` for the other actions, and the fields of the picked action. Perform action opens `dialog-perform-action` from `src/dialogs/perform-action/`, which holds an `ha-service-control`. No custom properties of its own.
+A `LitElement` that renders an `ha-select` with the actions and the fields of the picked action. Perform action opens `dialog-perform-action` from `src/dialogs/perform-action/`, which holds an `ha-service-control`. No custom properties of its own.
 
 ## 4. Usage
 

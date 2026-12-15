@@ -1,8 +1,6 @@
 import type { ContextType } from "@lit/context";
 import {
   mdiCancel,
-  mdiChevronDown,
-  mdiDotsHorizontal,
   mdiGestureTap,
   mdiInformationOutline,
   mdiMessageProcessingOutline,
@@ -14,7 +12,6 @@ import {
 } from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
-import { classMap } from "lit/directives/class-map";
 import { consume } from "../../common/decorators/consume";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../common/dom/fire_event";
@@ -48,12 +45,11 @@ import type {
 } from "../../panels/lovelace/components/hui-action-editor";
 import type { HomeAssistantFormatters } from "../../types";
 import "../automation/ha-automation-row";
-import "../ha-dropdown";
-import type { HaDropdownSelectEvent } from "../ha-dropdown";
-import "../ha-dropdown-item";
 import "../ha-form/ha-form";
 import type { HaFormSchema, SchemaUnion } from "../ha-form/types";
 import "../ha-icon-button";
+import "../ha-select";
+import type { HaSelectSelectEvent } from "../ha-select";
 import "../ha-service-icon";
 import "../ha-svg-icon";
 import "../input/ha-input";
@@ -68,9 +64,6 @@ const DEFAULT_ACTIONS: UiAction[] = [
   "assist",
   "none",
 ];
-
-// Actions that need no further configuration get a box of their own
-const QUICK_ACTIONS: UiAction[] = ["more-info", "toggle", "none"];
 
 const ACTION_ICONS: Record<UiAction, string> = {
   "more-info": mdiInformationOutline,
@@ -177,88 +170,19 @@ export class HaSelectorUiAction extends LitElement {
   }
 
   protected render() {
-    const current = this._action;
-    const actions = this._actions;
-    const quickActions = QUICK_ACTIONS.filter((a) => actions.includes(a));
-    const otherActions = actions.filter((a) => !QUICK_ACTIONS.includes(a));
-    const otherSelected =
-      current !== undefined && otherActions.includes(current);
-
     return html`
-      ${this.label ? html`<div class="label">${this.label}</div>` : nothing}
-      <div class="options">
-        ${quickActions.map(
-          (action) => html`
-            <button
-              type="button"
-              class="option ${classMap({ selected: current === action })}"
-              aria-pressed=${current === action ? "true" : "false"}
-              .disabled=${this.disabled}
-              .action=${action}
-              @click=${this._quickActionPicked}
-            >
-              <ha-svg-icon .path=${ACTION_ICONS[action]}></ha-svg-icon>
-              <span>${this._actionLabel(action)}</span>
-            </button>
-          `
-        )}
-        ${
-          otherActions.length
-            ? html`
-                <ha-dropdown
-                  placement="bottom-end"
-                  .disabled=${this.disabled}
-                  @wa-select=${this._otherActionPicked}
-                >
-                  <button
-                    slot="trigger"
-                    type="button"
-                    class="option ${classMap({ selected: otherSelected })}"
-                    .disabled=${this.disabled}
-                  >
-                    <ha-svg-icon
-                      .path=${
-                        otherSelected
-                          ? ACTION_ICONS[current]
-                          : mdiDotsHorizontal
-                      }
-                    ></ha-svg-icon>
-                    <span class="with-chevron">
-                      <span
-                        >${
-                          otherSelected
-                            ? this._actionLabel(current)
-                            : this._localize(
-                                "ui.panel.lovelace.editor.action-editor.other"
-                              )
-                        }</span
-                      >
-                      <ha-svg-icon
-                        class="chevron"
-                        .path=${mdiChevronDown}
-                      ></ha-svg-icon>
-                    </span>
-                  </button>
-                  ${otherActions.map(
-                    (action) => html`
-                      <ha-dropdown-item
-                        .value=${action}
-                        class=${current === action ? "selected" : ""}
-                      >
-                        <ha-svg-icon
-                          slot="icon"
-                          .path=${ACTION_ICONS[action]}
-                        ></ha-svg-icon>
-                        ${this._actionLabel(action)}
-                      </ha-dropdown-item>
-                    `
-                  )}
-                </ha-dropdown>
-              `
-            : nothing
-        }
-      </div>
-      ${this.helper ? html`<div class="helper">${this.helper}</div>` : nothing}
+      <ha-select
+        .label=${this.label}
+        .helper=${this.helper}
+        .value=${this._action}
+        .disabled=${this.disabled}
+        .options=${this._actions.map((action) => ({
+          value: action,
+          label: this._actionLabel(action),
+          iconPath: ACTION_ICONS[action],
+        }))}
+        @selected=${this._actionPicked}
+      ></ha-select>
       ${this.value ? this._renderDetails(this.value) : nothing}
     `;
   }
@@ -366,15 +290,9 @@ export class HaSelectorUiAction extends LitElement {
     `;
   }
 
-  private _quickActionPicked(ev: Event) {
-    const action = (
-      ev.currentTarget as HTMLButtonElement & { action: UiAction }
-    ).action;
-    this._setAction(action);
-  }
-
-  private _otherActionPicked(ev: HaDropdownSelectEvent<UiAction>) {
-    const action = ev.detail.item.value;
+  private _actionPicked(ev: HaSelectSelectEvent<UiAction>) {
+    ev.stopPropagation();
+    const action = ev.detail.value;
     if (action === "perform-action") {
       // The action is only set once one is picked in the dialog
       this._editPerformAction();
@@ -445,122 +363,16 @@ export class HaSelectorUiAction extends LitElement {
   static styles = css`
     :host {
       display: block;
-      container-type: inline-size;
     }
-    .label {
-      font-size: var(--ha-font-size-m);
-      font-weight: var(--ha-font-weight-medium);
-      margin-bottom: var(--ha-space-2);
-    }
-    .helper {
-      color: var(--secondary-text-color);
-      font-size: var(--ha-font-size-s);
-      margin-top: var(--ha-space-2);
-    }
-    .options {
-      display: grid;
-      grid-auto-columns: minmax(0, 1fr);
-      grid-auto-flow: column;
-      gap: var(--ha-space-2);
-    }
-    ha-dropdown {
-      display: block;
-      min-width: 0;
-    }
-    .option {
-      position: relative;
-      box-sizing: border-box;
-      width: 100%;
-      height: 100%;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: var(--ha-space-1);
-      padding: var(--ha-space-3) var(--ha-space-2);
-      border: 1px solid var(--divider-color);
-      border-radius: var(--ha-card-border-radius, var(--ha-border-radius-lg));
-      background: none;
-      color: var(--primary-text-color);
-      font-family: inherit;
-      font-size: var(--ha-font-size-s);
-      line-height: var(--ha-line-height-condensed);
-      cursor: pointer;
-      overflow: hidden;
-      transition:
-        background-color 180ms ease-in-out,
-        border-color 180ms ease-in-out;
-    }
-    .option ha-svg-icon {
-      color: var(--secondary-text-color);
-    }
-    .option > span {
-      max-width: 100%;
-      min-width: 0;
-      text-align: center;
-      overflow-wrap: anywhere;
-      hyphens: auto;
-    }
-    .option .with-chevron {
-      display: flex;
-      align-items: center;
-    }
-    .option .with-chevron span {
-      min-width: 0;
-    }
-    .option .chevron {
-      --mdc-icon-size: 16px;
-      flex: none;
-    }
-    .option:hover {
-      background-color: var(--ha-color-fill-neutral-quiet-hover);
-    }
-    .option:focus-visible {
-      outline: var(--wa-focus-ring);
-      outline-offset: 2px;
-    }
-    .option.selected {
-      border-color: var(--primary-color);
-      background-color: var(--ha-color-fill-primary-quiet-resting);
-    }
-    .option.selected ha-svg-icon:not(.chevron) {
-      color: var(--primary-color);
-    }
-    .option:disabled {
-      cursor: not-allowed;
-      opacity: 0.5;
-    }
-    @container (max-width: 420px) {
-      .options {
-        grid-auto-flow: row;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-      .option {
-        flex-direction: row;
-        justify-content: flex-start;
-        gap: var(--ha-space-2);
-        padding: var(--ha-space-2) var(--ha-space-3);
-        min-height: 48px;
-      }
-      .option ha-svg-icon {
-        flex: none;
-      }
-      .option > span {
-        flex: 1;
-        text-align: start;
-      }
-      .option .with-chevron span {
-        flex: 1;
-      }
-    }
-    ha-dropdown-item.selected {
-      font-weight: var(--ha-font-weight-medium);
-      color: var(--primary-color);
-    }
+    ha-select,
     ha-form,
     ha-input,
     .action-row {
       display: block;
+    }
+    ha-form,
+    ha-input,
+    .action-row {
       margin-top: var(--ha-space-2);
     }
     .action-row {
