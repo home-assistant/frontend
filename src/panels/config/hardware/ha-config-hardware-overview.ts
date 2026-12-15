@@ -1,11 +1,14 @@
+import type { ContextType } from "@lit/context";
 import { mdiPower } from "@mdi/js";
 import type { SeriesOption } from "echarts/types/dist/shared";
-import type { UnsubscribeFunc } from "home-assistant-js-websocket";
+import type { Connection, UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
+import { consume } from "../../../common/decorators/consume";
+import { transform } from "../../../common/decorators/transform";
 import { round } from "../../../common/number/round";
 import { blankBeforePercent } from "../../../common/translations/blank_before_percent";
 import { sanitizeHttpUrl } from "../../../common/url/sanitize-http-url";
@@ -21,6 +24,14 @@ import "../../../components/item/ha-list-item-button";
 import "../../../components/list/ha-list-nav";
 import type { ConfigEntry } from "../../../data/config_entries";
 import { subscribeConfigEntries } from "../../../data/config_entries";
+import {
+  apiContext,
+  brandsAccessTokenContext,
+  configContext,
+  connectionContext,
+  internationalizationContext,
+  uiContext,
+} from "../../../data/context";
 import type {
   HardwareInfo,
   SystemStatusStreamMessage,
@@ -33,11 +44,15 @@ import { scanUSBDevices } from "../../../data/usb";
 import { showOptionsFlowDialog } from "../../../dialogs/config-flow/show-dialog-options-flow";
 import { showRestartDialog } from "../../../dialogs/restart/show-dialog-restart";
 import "../../../layouts/hass-tabs-subpage";
-import { SubscribeMixin } from "../../../mixins/subscribe-mixin";
 import type { ECOption } from "../../../resources/echarts/echarts";
 import { haStyle } from "../../../resources/styles";
 import { DefaultPrimaryColor } from "../../../resources/theme/color/color.globals";
-import type { HomeAssistant, Route } from "../../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantConfig,
+  HomeAssistantUI,
+  Route,
+} from "../../../types";
 import { hardwareBrandsUrl } from "../../../util/brands-url";
 import { hardwareTabs } from "./ha-config-hardware";
 
@@ -57,10 +72,42 @@ const DATA_SET_CONFIG: SeriesOption = {
 };
 
 @customElement("ha-config-hardware-overview")
-class HaConfigHardwareOverview extends SubscribeMixin(LitElement) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
+class HaConfigHardwareOverview extends LitElement {
   @property({ attribute: false }) public route!: Route;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HomeAssistant["config"]>({
+    transformer: (value) => value?.config,
+  })
+  private _hassConfig!: HomeAssistant["config"];
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, boolean | undefined>({
+    transformer: (value) => value?.themes?.darkMode,
+  })
+  private _darkMode?: boolean;
+
+  @state()
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
+
+  @state()
+  @consume({ context: brandsAccessTokenContext, subscribe: true })
+  // @ts-ignore re-render trigger only, its value is never read
+  private _brandsAccessToken?: string;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  private _unsubs?: Promise<UnsubscribeFunc>[];
+
+  private _subscribedConnection?: Connection;
 
   @state() private _error?: string;
 
@@ -78,10 +125,36 @@ class HaConfigHardwareOverview extends SubscribeMixin(LitElement) {
 
   private _cpuEntries: [number, number | null][] = [];
 
-  public hassSubscribe(): (UnsubscribeFunc | Promise<UnsubscribeFunc>)[] {
+  public connectedCallback() {
+    super.connectedCallback();
+    this._subscribe();
+  }
+
+  public disconnectedCallback() {
+    super.disconnectedCallback();
+    this._unsubscribe();
+  }
+
+  protected updated(changedProps: PropertyValues) {
+    super.updated(changedProps);
+    if (changedProps.has("_connection")) {
+      this._subscribe();
+    }
+  }
+
+  private _subscribe() {
+    const connection = this._connection?.connection;
+    if (connection === this._subscribedConnection) {
+      return;
+    }
+    this._unsubscribe();
+    if (!connection || !this.isConnected) {
+      return;
+    }
+    this._subscribedConnection = connection;
     const subs = [
       subscribeConfigEntries(
-        this.hass.connection,
+        connection,
         (messages) => {
           let fullUpdate = false;
           const newEntries: ConfigEntry[] = [];
@@ -119,9 +192,9 @@ class HaConfigHardwareOverview extends SubscribeMixin(LitElement) {
       ),
     ];
 
-    if (isComponentLoaded(this.hass.config, "hardware")) {
+    if (isComponentLoaded(this._hassConfig, "hardware")) {
       subs.push(
-        this.hass.connection.subscribeMessage<SystemStatusStreamMessage>(
+        connection.subscribeMessage<SystemStatusStreamMessage>(
           (message) => {
             // Only store the last 60 entries
             this._memoryEntries.shift();
@@ -145,7 +218,13 @@ class HaConfigHardwareOverview extends SubscribeMixin(LitElement) {
       );
     }
 
-    return subs;
+    this._unsubs = subs;
+  }
+
+  private _unsubscribe() {
+    this._unsubs?.forEach((unsub) => unsub.then((unsubFunc) => unsubFunc()));
+    this._unsubs = undefined;
+    this._subscribedConnection = undefined;
   }
 
   protected willUpdate(): void {
@@ -163,7 +242,7 @@ class HaConfigHardwareOverview extends SubscribeMixin(LitElement) {
           },
           axisLabel: {
             formatter: (value: number) =>
-              value + blankBeforePercent(this.hass.locale) + "%",
+              value + blankBeforePercent(this._i18n.locale) + "%",
           },
           axisLine: {
             show: false,
@@ -180,7 +259,7 @@ class HaConfigHardwareOverview extends SubscribeMixin(LitElement) {
         tooltip: {
           trigger: "axis",
           valueFormatter: (value) =>
-            value + blankBeforePercent(this.hass.locale) + "%",
+            value + blankBeforePercent(this._i18n.locale) + "%",
         },
       };
     }
@@ -236,9 +315,9 @@ class HaConfigHardwareOverview extends SubscribeMixin(LitElement) {
           category: "boards",
           manufacturer: boardData.board!.manufacturer,
           model: boardData.board!.model ?? undefined,
-          darkOptimized: this.hass.themes?.darkMode,
+          darkOptimized: this._darkMode,
         },
-        this.hass.auth.data.hassUrl
+        this._connection.hassUrl()
       );
     } else if (this._OSData?.board) {
       boardId = this._OSData.board;
@@ -249,15 +328,15 @@ class HaConfigHardwareOverview extends SubscribeMixin(LitElement) {
       <hass-tabs-subpage
         back-path="/config/system"
         .route=${this.route}
-        .tabs=${hardwareTabs(this.hass)}
+        .tabs=${hardwareTabs(this._hassConfig)}
       >
         ${
-          isComponentLoaded(this.hass.config, "hassio")
+          isComponentLoaded(this._hassConfig, "hassio")
             ? html`
                 <ha-icon-button
                   slot="toolbar-icon"
                   .path=${mdiPower}
-                  .label=${this.hass.localize(
+                  .label=${this._i18n.localize(
                     "ui.panel.config.hardware.restart_homeassistant"
                   )}
                   @click=${this._showRestartDialog}
@@ -272,7 +351,7 @@ class HaConfigHardwareOverview extends SubscribeMixin(LitElement) {
         }
         <div class="content">
           ${
-            boardName || isComponentLoaded(this.hass.config, "hassio")
+            boardName || isComponentLoaded(this._hassConfig, "hassio")
               ? html`
                   <ha-card outlined>
                     <div class="card-content">
@@ -290,7 +369,7 @@ class HaConfigHardwareOverview extends SubscribeMixin(LitElement) {
                         <p class="primary-text">
                           ${
                             boardName ||
-                            this.hass.localize(
+                            this._i18n.localize(
                               "ui.panel.config.hardware.generic_hardware"
                             )
                           }
@@ -306,7 +385,7 @@ class HaConfigHardwareOverview extends SubscribeMixin(LitElement) {
                       documentationURL
                         ? html`
                             <ha-list-nav
-                              .ariaLabel=${this.hass.localize(
+                              .ariaLabel=${this._i18n.localize(
                                 "ui.panel.config.hardware.documentation"
                               )}
                             >
@@ -316,12 +395,12 @@ class HaConfigHardwareOverview extends SubscribeMixin(LitElement) {
                                 rel="noopener noreferrer"
                               >
                                 <span slot="headline"
-                                  >${this.hass.localize(
+                                  >${this._i18n.localize(
                                     "ui.panel.config.hardware.documentation"
                                   )}</span
                                 >
                                 <span slot="supporting-text"
-                                  >${this.hass.localize(
+                                  >${this._i18n.localize(
                                     "ui.panel.config.hardware.documentation_description"
                                   )}</span
                                 >
@@ -339,7 +418,7 @@ class HaConfigHardwareOverview extends SubscribeMixin(LitElement) {
                               @click=${this._openOptionsFlow}
                               appearance="plain"
                             >
-                              ${this.hass.localize(
+                              ${this._i18n.localize(
                                 "ui.panel.config.hardware.configure"
                               )}
                             </ha-button>
@@ -367,7 +446,7 @@ class HaConfigHardwareOverview extends SubscribeMixin(LitElement) {
                               @click=${this._openOptionsFlow}
                               appearance="filled"
                             >
-                              ${this.hass.localize(
+                              ${this._i18n.localize(
                                 "ui.panel.config.hardware.configure"
                               )}
                             </ha-button>`
@@ -379,11 +458,11 @@ class HaConfigHardwareOverview extends SubscribeMixin(LitElement) {
               : nothing
           }
           ${
-            isComponentLoaded(this.hass.config, "hardware")
+            isComponentLoaded(this._hassConfig, "hardware")
               ? html`<ha-card outlined>
                     <div class="header">
                       <div class="title">
-                        ${this.hass.localize(
+                        ${this._i18n.localize(
                           "ui.panel.config.hardware.processor"
                         )}
                       </div>
@@ -392,7 +471,7 @@ class HaConfigHardwareOverview extends SubscribeMixin(LitElement) {
                           this._systemStatusData
                             ? html`${
                                 this._systemStatusData.cpu_percent
-                              }${blankBeforePercent(this.hass.locale)}%`
+                              }${blankBeforePercent(this._i18n.locale)}%`
                             : "-"
                         }
                       </div>
@@ -417,7 +496,7 @@ class HaConfigHardwareOverview extends SubscribeMixin(LitElement) {
                   <ha-card outlined>
                     <div class="header">
                       <div class="title">
-                        ${this.hass.localize("ui.panel.config.hardware.memory")}
+                        ${this._i18n.localize("ui.panel.config.hardware.memory")}
                       </div>
                       <div class="value">
                         ${
@@ -462,18 +541,18 @@ class HaConfigHardwareOverview extends SubscribeMixin(LitElement) {
   }
 
   private async _load() {
-    if (isComponentLoaded(this.hass.config, "usb")) {
-      await scanUSBDevices(this.hass.callWS);
+    if (isComponentLoaded(this._hassConfig, "usb")) {
+      await scanUSBDevices(this._api.callWS);
     }
 
-    const isHassioLoaded = isComponentLoaded(this.hass.config, "hassio");
+    const isHassioLoaded = isComponentLoaded(this._hassConfig, "hassio");
     try {
-      if (isComponentLoaded(this.hass.config, "hardware")) {
-        this._hardwareInfo = await this.hass.callWS({ type: "hardware/info" });
+      if (isComponentLoaded(this._hassConfig, "hardware")) {
+        this._hardwareInfo = await this._api.callWS({ type: "hardware/info" });
       }
 
       if (isHassioLoaded && !this._hardwareInfo?.hardware.length) {
-        this._OSData = await fetchHassioHassOsInfo(this.hass.callWS);
+        this._OSData = await fetchHassioHassOsInfo(this._api.callWS);
       }
     } catch (err: any) {
       this._error = extractApiErrorMessage(err);
@@ -499,8 +578,8 @@ class HaConfigHardwareOverview extends SubscribeMixin(LitElement) {
         id: entries === this._cpuEntries ? "cpu" : "memory",
         name:
           entries === this._cpuEntries
-            ? this.hass.localize("ui.panel.config.hardware.processor")
-            : this.hass.localize("ui.panel.config.hardware.memory"),
+            ? this._i18n.localize("ui.panel.config.hardware.processor")
+            : this._i18n.localize("ui.panel.config.hardware.memory"),
         data: entries,
       } as SeriesOption,
     ]
