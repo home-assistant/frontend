@@ -407,16 +407,20 @@ export const triggerAutomationActions = (
   });
 };
 
-export const deleteAutomation = (hass: HomeAssistant, id: string) =>
-  hass.callApi("DELETE", `config/automation/config/${id}`);
+export const deleteAutomation = (
+  hass: Pick<HomeAssistant, "callApi">,
+  id: string
+) => hass.callApi("DELETE", `config/automation/config/${id}`);
 
 let initialAutomationEditorData: Partial<AutomationConfig> | undefined;
 
-export const fetchAutomationFileConfig = (hass: HomeAssistant, id: string) =>
-  hass.callApi<AutomationConfig>("GET", `config/automation/config/${id}`);
+export const fetchAutomationFileConfig = (
+  hass: Pick<HomeAssistant, "callApi">,
+  id: string
+) => hass.callApi<AutomationConfig>("GET", `config/automation/config/${id}`);
 
 export const getAutomationStateConfig = (
-  hass: HomeAssistant,
+  hass: Pick<HomeAssistant, "callWS">,
   entity_id: string
 ) =>
   hass.callWS<{ config: AutomationConfig }>({
