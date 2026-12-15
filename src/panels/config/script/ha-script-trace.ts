@@ -560,7 +560,7 @@ export class HaScriptTrace extends LitElement {
 
   private async _loadTraces(runId?: string) {
     const request = this._runNavigation.startListRequest(runId);
-    const traces = await loadTraces(this.hass, "script", this.scriptId);
+    const traces = await loadTraces(this.hass.callWS, "script", this.scriptId);
     if (!this._runNavigation.isLatestListRequest(request)) {
       return;
     }
@@ -610,7 +610,7 @@ export class HaScriptTrace extends LitElement {
     this._traceNotFound = false;
     let trace: ScriptTraceExtended;
     try {
-      trace = await loadTrace(this.hass, "script", this.scriptId, runId);
+      trace = await loadTrace(this.hass.callWS, "script", this.scriptId, runId);
     } catch (err: unknown) {
       if ((err as { code?: string }).code !== "not_found") {
         throw err;
@@ -625,7 +625,7 @@ export class HaScriptTrace extends LitElement {
     }
     const logbookEntries = isComponentLoaded(this.hass.config, "logbook")
       ? await getLogbookDataForContext(
-          this.hass,
+          this.hass.callWS,
           trace.timestamp.start,
           trace.context.id
         )

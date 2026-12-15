@@ -97,17 +97,11 @@ const triggerPhrases: Record<TriggerPhraseKey, string> = {
 };
 
 export const getLogbookDataForContext = async (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   startDate: string,
   contextId?: string
 ): Promise<LogbookEntry[]> =>
-  getLogbookDataFromServer(
-    hass.callWS,
-    startDate,
-    undefined,
-    undefined,
-    contextId
-  );
+  getLogbookDataFromServer(callWS, startDate, undefined, undefined, contextId);
 
 export const getLogbookDataFromServer = (
   callWS: HomeAssistant["callWS"],
