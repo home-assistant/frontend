@@ -129,6 +129,8 @@ export type LovelaceConfigEditorActions = Record<
   LovelaceConfigEditorAction
 >;
 
+export type LovelaceConfigEditorElementType = "card" | "badge";
+
 export type LovelaceConfigEditorSchema =
   | { schema: readonly HaFormSchema[] }
   | { tabs: readonly LovelaceConfigEditorTab[] };
@@ -170,6 +172,7 @@ export interface LovelaceBadgeConstructor extends Constructor<LovelaceBadge> {
   getDefaultConfig?: () => Partial<LovelaceBadgeConfig>;
   getConfigElement?: () => LovelaceBadgeEditor;
   getConfigForm?: () => LovelaceConfigForm;
+  getConfigEditor?: () => LovelaceConfigEditor | Promise<LovelaceConfigEditor>;
 }
 
 export interface LovelaceHeaderFooterConstructor extends Constructor<LovelaceHeaderFooter> {
