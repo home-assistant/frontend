@@ -260,6 +260,11 @@ function checkStateNumericCondition(
     below = getValueFromEntityId(hass, below) ?? below;
   }
 
+  // Number() turns null and blank strings into 0, which is not a reading
+  if (state == null || (typeof state === "string" && !state.trim())) {
+    return false;
+  }
+
   const numericState = Number(state);
   const numericAbove = Number(above);
   const numericBelow = Number(below);
@@ -465,7 +470,7 @@ function resolveTargetZones(
     }
   }
   const zones = resolveEntityIDs(
-    { states: zoneStates, entities, devices },
+    zoneStates,
     target,
     entities,
     devices,
@@ -497,7 +502,9 @@ function checkNotCondition(
   context: ConditionContext
 ) {
   if (!condition.conditions) return true;
-  return !checkConditionsMet(condition.conditions, hass, context);
+  return !condition.conditions.some((c) =>
+    checkConditionsMet([c], hass, context)
+  );
 }
 
 function checkOrCondition(

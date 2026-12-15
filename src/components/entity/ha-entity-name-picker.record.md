@@ -101,7 +101,7 @@ Built on `LitElement`. Builds an entity's display name from parts, such as devic
 `[review]`
 
 - A `LitElement` that renders `ha-generic-picker`, `ha-chip-set`, `ha-input-chip`, `ha-sortable`, `ha-input` and `ha-button-toggle-group`.
-- Mismatch: the field's underline sets `transform` to a list of transitions. It should be `transition`, so the underline doesn't animate.
+- The field's underline animates its height and colour.
 
 ## 4. Usage
 
@@ -109,6 +109,7 @@ Built on `LitElement`. Builds an entity's display name from parts, such as devic
 
 ## 5. Decision log
 
-| Date          | Decision                                          | Reason                     | By           |
-| ------------- | ------------------------------------------------- | -------------------------- | ------------ |
-| before record | The custom name option is removed while searching | To avoid showing it twice. | code comment |
+| Date          | Decision                                          | Reason                                                                                                                      | By             |
+| ------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| before record | The custom name option is removed while searching | To avoid showing it twice.                                                                                                  | code comment   |
+| 2026-12-08    | Invalid CSS fixed                                 | `transform` changed to `transition`. The underline uses the same transition token as `ha-input`, and follows reduced motion | matthiasdebaat |

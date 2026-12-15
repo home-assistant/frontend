@@ -1,7 +1,12 @@
-import type { HassEntityState } from "home-assistant-js-websocket";
+import type { ContextType } from "@lit/context";
+import type {
+  HassEntityState,
+  HassEntityStates,
+} from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { getEntityAreaId } from "../../../common/entity/context/get_entity_context";
 import type { HASSDomTargetEvent } from "../../../common/dom/fire_event";
@@ -35,6 +40,14 @@ import {
   ROOM_ICONS,
 } from "../../../data/area_icon_suggestions";
 import {
+  apiContext,
+  connectionContext,
+  formattersContext,
+  internationalizationContext,
+  registriesContext,
+  statesContext,
+} from "../../../data/context";
+import {
   SENSOR_DEVICE_CLASS_HUMIDITY,
   SENSOR_DEVICE_CLASS_TEMPERATURE,
 } from "../../../data/sensor";
@@ -42,7 +55,7 @@ import { showConfirmationDialog } from "../../../dialogs/generic/show-dialog-box
 import type { CropOptions } from "../../../dialogs/image-cropper-dialog/show-image-cropper-dialog";
 import type { HassDialog } from "../../../dialogs/make-dialog-manager";
 import { haStyleDialog } from "../../../resources/styles";
-import type { HomeAssistant, ValueChangedEvent } from "../../../types";
+import type { ValueChangedEvent } from "../../../types";
 import {
   type MetadataSuggestionInclude,
   type MetadataSuggestionResult,
@@ -81,7 +94,24 @@ class DialogAreaDetail
   extends DirtyStateProviderMixin<AreaFormState>()(LitElement)
   implements HassDialog<AreaRegistryDetailDialogParams>
 {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries!: ContextType<typeof registriesContext>;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: HassEntityStates;
+
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: ContextType<typeof formattersContext>;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _name!: string;
 
@@ -180,7 +210,7 @@ class DialogAreaDetail
   private _updateSuggestedIcons() {
     const icons = getAreaIconSuggestions(
       [this._name ?? "", ...(this._aliases ?? [])],
-      this.hass.localize
+      this._i18n.localize
     );
     this._suggestedIcons = icons;
     if (this._iconFollowsName) {
@@ -195,8 +225,8 @@ class DialogAreaDetail
   }
 
   private _entityName(entityId: string | null): string | null {
-    const stateObj = entityId ? this.hass.states[entityId] : undefined;
-    return stateObj ? this.hass.formatEntityName(stateObj) : null;
+    const stateObj = entityId ? this._states?.[entityId] : undefined;
+    return stateObj ? this._formatters.formatEntityName(stateObj) : null;
   }
 
   private _dialogClosed(): void {
@@ -212,7 +242,7 @@ class DialogAreaDetail
           ? html`
               <ha-settings-row>
                 <span slot="heading">
-                  ${this.hass.localize("ui.panel.config.areas.editor.area_id")}
+                  ${this._i18n.localize("ui.panel.config.areas.editor.area_id")}
                 </span>
                 <span slot="description"> ${entry.area_id} </span>
               </ha-settings-row>
@@ -224,8 +254,8 @@ class DialogAreaDetail
         autofocus
         .value=${this._name}
         @input=${this._nameChanged}
-        .label=${this.hass.localize("ui.panel.config.areas.editor.name")}
-        .validationMessage=${this.hass.localize(
+        .label=${this._i18n.localize("ui.panel.config.areas.editor.name")}
+        .validationMessage=${this._i18n.localize(
           "ui.panel.config.areas.editor.name_required"
         )}
         auto-validate
@@ -235,21 +265,21 @@ class DialogAreaDetail
       <ha-icon-picker
         .value=${this._icon}
         @value-changed=${this._iconChanged}
-        .label=${this.hass.localize("ui.panel.config.areas.editor.icon")}
+        .label=${this._i18n.localize("ui.panel.config.areas.editor.icon")}
         .suggestedIcons=${this._suggestedIcons}
       ></ha-icon-picker>
 
       <ha-floor-picker
         .value=${this._floor}
         @value-changed=${this._floorChanged}
-        .label=${this.hass.localize("ui.panel.config.areas.editor.floor")}
+        .label=${this._i18n.localize("ui.panel.config.areas.editor.floor")}
       ></ha-floor-picker>
 
       <ha-labels-picker
-        .label=${this.hass.localize("ui.components.label-picker.labels")}
+        .label=${this._i18n.localize("ui.components.label-picker.labels")}
         .value=${this._labels}
         @value-changed=${this._labelsChanged}
-        .placeholder=${this.hass.localize(
+        .placeholder=${this._i18n.localize(
           "ui.panel.config.areas.editor.add_labels"
         )}
       ></ha-labels-picker>
@@ -268,14 +298,14 @@ class DialogAreaDetail
     return html`
       <ha-expansion-panel
         outlined
-        .header=${this.hass.localize(
+        .header=${this._i18n.localize(
           "ui.panel.config.areas.editor.aliases_section"
         )}
         expanded
       >
         <div class="content">
           <p class="description">
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.areas.editor.aliases_description"
             )}
           </p>
@@ -292,17 +322,17 @@ class DialogAreaDetail
     return html`
       <ha-expansion-panel
         outlined
-        .header=${this.hass.localize(
+        .header=${this._i18n.localize(
           "ui.panel.config.areas.editor.related_entities_section"
         )}
         expanded
       >
         <div class="content">
           <ha-entity-picker
-            .label=${this.hass.localize(
+            .label=${this._i18n.localize(
               "ui.panel.config.areas.editor.temperature_entity"
             )}
-            .helper=${this.hass.localize(
+            .helper=${this._i18n.localize(
               "ui.panel.config.areas.editor.temperature_entity_description"
             )}
             .value=${this._temperatureEntity}
@@ -313,10 +343,10 @@ class DialogAreaDetail
           ></ha-entity-picker>
 
           <ha-entity-picker
-            .label=${this.hass.localize(
+            .label=${this._i18n.localize(
               "ui.panel.config.areas.editor.humidity_entity"
             )}
-            .helper=${this.hass.localize(
+            .helper=${this._i18n.localize(
               "ui.panel.config.areas.editor.humidity_entity_description"
             )}
             .value=${this._humidityEntity}
@@ -327,10 +357,10 @@ class DialogAreaDetail
           ></ha-entity-picker>
 
           <ha-entity-picker
-            .label=${this.hass.localize(
+            .label=${this._i18n.localize(
               "ui.panel.config.areas.editor.occupancy_entity"
             )}
-            .helper=${this.hass.localize(
+            .helper=${this._i18n.localize(
               "ui.panel.config.areas.editor.occupancy_entity_description"
             )}
             .value=${this._occupancyEntity}
@@ -348,7 +378,7 @@ class DialogAreaDetail
     if (!this._labels.length) {
       return [];
     }
-    const labels = await fetchLabels(this.hass.connection);
+    const labels = await fetchLabels(this._connection.connection);
     return this._labels
       .map((labelId) => labels[labelId])
       .filter((name): name is string => Boolean(name));
@@ -369,18 +399,20 @@ class DialogAreaDetail
       temperature_entity: string | null;
       humidity_entity: string | null;
     }>(
-      this.hass.connection,
-      this.hass.language,
+      this._connection.connection,
+      this._i18n.language,
       "area",
       {
         name: this._name,
         aliases: this._aliases,
         labels: await this._getLabelNames(),
-        floor: this._floor ? this.hass.floors?.[this._floor]?.name : null,
+        floor: this._floor
+          ? this._registries?.floors?.[this._floor]?.name
+          : null,
         temperature_entity: this._entityName(this._temperatureEntity),
         humidity_entity: this._entityName(this._humidityEntity),
       },
-      await buildAreaMetadataInspirations(this.hass.connection),
+      await buildAreaMetadataInspirations(this._connection.connection),
       this._suggestionInclude
     );
   };
@@ -390,7 +422,7 @@ class DialogAreaDetail
   ) {
     const result = event.detail;
     const processed = await processMetadataSuggestion(
-      this.hass.connection,
+      this._connection.connection,
       "area",
       result,
       this._suggestionInclude
@@ -429,8 +461,8 @@ class DialogAreaDetail
         .open=${this._open}
         header-title=${
           entry
-            ? this.hass.localize("ui.panel.config.areas.editor.update_area")
-            : this.hass.localize("ui.panel.config.areas.editor.create_area")
+            ? this._i18n.localize("ui.panel.config.areas.editor.update_area")
+            : this._i18n.localize("ui.panel.config.areas.editor.create_area")
         }
         .preventScrimClose=${this.isDirtyState}
         @closed=${this._dialogClosed}
@@ -462,7 +494,7 @@ class DialogAreaDetail
                     @click=${this._deleteArea}
                     .disabled=${this._submitting}
                   >
-                    ${this.hass.localize("ui.common.delete")}
+                    ${this._i18n.localize("ui.common.delete")}
                   </ha-button>
                 `
               : html`<ha-button
@@ -470,7 +502,7 @@ class DialogAreaDetail
                   slot="secondaryAction"
                   @click=${this.closeDialog}
                 >
-                  ${this.hass.localize("ui.common.cancel")}
+                  ${this._i18n.localize("ui.common.cancel")}
                 </ha-button>`
           }
           <ha-button
@@ -484,8 +516,8 @@ class DialogAreaDetail
           >
             ${
               entry
-                ? this.hass.localize("ui.common.save")
-                : this.hass.localize("ui.common.create")
+                ? this._i18n.localize("ui.common.save")
+                : this._i18n.localize("ui.common.create")
             }
           </ha-button>
         </ha-dialog-footer>
@@ -502,8 +534,8 @@ class DialogAreaDetail
   private _areaEntityFilter = (stateObj: HassEntityState): boolean =>
     getEntityAreaId(
       stateObj.entity_id,
-      this.hass.entities,
-      this.hass.devices
+      this._registries.entities,
+      this._registries.devices
     ) === this._params!.entry!.area_id;
 
   private _nameChanged(ev: InputEvent & HASSDomTargetEvent<HaInput>) {
@@ -583,7 +615,7 @@ class DialogAreaDetail
     } catch (err: any) {
       this._error =
         err.message ||
-        this.hass.localize("ui.panel.config.areas.editor.unknown_error");
+        this._i18n.localize("ui.panel.config.areas.editor.unknown_error");
     } finally {
       this._submitting = false;
     }
@@ -595,22 +627,25 @@ class DialogAreaDetail
     }
 
     const confirmed = await showConfirmationDialog(this, {
-      title: this.hass.localize(
+      title: this._i18n.localize(
         "ui.panel.config.areas.delete.confirmation_title",
         { name: this._params.entry.name }
       ),
-      text: this.hass.localize(
+      text: this._i18n.localize(
         "ui.panel.config.areas.delete.confirmation_text"
       ),
-      dismissText: this.hass.localize("ui.common.cancel"),
-      confirmText: this.hass.localize("ui.common.delete"),
+      dismissText: this._i18n.localize("ui.common.cancel"),
+      confirmText: this._i18n.localize("ui.common.delete"),
       destructive: true,
     });
     if (!confirmed) {
       return;
     }
 
-    await deleteAreaRegistryEntry(this.hass!, this._params!.entry!.area_id);
+    await deleteAreaRegistryEntry(
+      this._api.callWS,
+      this._params!.entry!.area_id
+    );
     this.closeDialog();
   }
 

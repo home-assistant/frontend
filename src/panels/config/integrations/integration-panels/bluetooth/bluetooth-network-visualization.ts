@@ -124,7 +124,6 @@ export class BluetoothNetworkVisualization extends LitElement {
   protected render() {
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .header=${this.hass.localize(
           "ui.panel.config.bluetooth.navigation.visualization"

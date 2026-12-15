@@ -40,34 +40,37 @@ export interface PersonEntity extends HassEntityStateBase {
   attributes: PersonEntityAttributes;
 }
 
-export const fetchPersons = (hass: HomeAssistant) =>
-  hass.callWS<{
+export const fetchPersons = (callWS: HomeAssistant["callWS"]) =>
+  callWS<{
     storage: Person[];
     config: Person[];
   }>({ type: "person/list" });
 
 export const createPerson = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   values: PersonMutableParams
 ) =>
-  hass.callWS<Person>({
+  callWS<Person>({
     type: "person/create",
     ...values,
   });
 
 export const updatePerson = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   personId: string,
   updates: Partial<PersonMutableParams>
 ) =>
-  hass.callWS<Person>({
+  callWS<Person>({
     type: "person/update",
     person_id: personId,
     ...updates,
   });
 
-export const deletePerson = (hass: HomeAssistant, personId: string) =>
-  hass.callWS({
+export const deletePerson = (
+  callWS: HomeAssistant["callWS"],
+  personId: string
+) =>
+  callWS({
     type: "person/delete",
     person_id: personId,
   });

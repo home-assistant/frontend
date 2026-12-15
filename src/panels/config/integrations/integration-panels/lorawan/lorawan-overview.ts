@@ -66,7 +66,6 @@ export class LoRaWANOverview extends LitElement {
     const snapshot = this._snapshot;
     const connected = !!snapshot?.connections.length;
     return html`<hass-subpage
-      .hass=${this.hass}
       .narrow=${this.narrow}
       .header=${this.hass.localize("ui.panel.config.lorawan.title")}
       back-path="/config/connectivity"

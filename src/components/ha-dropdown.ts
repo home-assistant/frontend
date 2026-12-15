@@ -26,7 +26,7 @@ export type HaDropdownSelectEvent<TValue = string, TData = undefined> = [
  * @extends {Dropdown}
  *
  * @summary
- * A stylable dropdown component supporting Home Assistant theming, variants, and appearances based on webawesome dropdown.
+ * A dropdown based on the webawesome dropdown, with Home Assistant theming.
  *
  */
 @customElement("ha-dropdown")
@@ -109,7 +109,7 @@ export class HaDropdown extends Dropdown {
           font-size: var(--ha-dropdown-font-size, var(--ha-font-size-m));
           --wa-color-surface-raised: var(
             --card-background-color,
-            var(--ha-dialog-surface-background, var(--mdc-theme-surface, #fff)),
+            var(--ha-dialog-surface-background, var(--mdc-theme-surface, #fff))
           );
         }
 

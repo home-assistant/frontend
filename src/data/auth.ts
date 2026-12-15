@@ -43,9 +43,9 @@ export const autocompleteLoginFields = (schema: HaFormSchema[]) =>
   });
 
 export const getSignedPath = (
-  hass: Pick<HomeAssistant, "callWS">,
+  callWS: HomeAssistant["callWS"],
   path: string
-): Promise<SignedPath> => hass.callWS({ type: "auth/sign_path", path });
+): Promise<SignedPath> => callWS({ type: "auth/sign_path", path });
 
 export const fetchAuthProviders = () =>
   fetch("/auth/providers", {
@@ -112,12 +112,12 @@ export const redirectWithAuthCode = (
 };
 
 export const createAuthForUser = async (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   userId: string,
   username: string,
   password: string
 ) =>
-  hass.callWS({
+  callWS({
     type: "config/auth_provider/homeassistant/create",
     user_id: userId,
     username,
@@ -125,44 +125,44 @@ export const createAuthForUser = async (
   });
 
 export const changePassword = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   current_password: string,
   new_password: string
 ) =>
-  hass.callWS({
+  callWS({
     type: "config/auth_provider/homeassistant/change_password",
     current_password,
     new_password,
   });
 
 export const adminChangePassword = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   userId: string,
   password: string
 ) =>
-  hass.callWS<undefined>({
+  callWS<undefined>({
     type: "config/auth_provider/homeassistant/admin_change_password",
     user_id: userId,
     password,
   });
 
 export const adminChangeUsername = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   userId: string,
   username: string
 ) =>
-  hass.callWS<undefined>({
+  callWS<undefined>({
     type: "config/auth_provider/homeassistant/admin_change_username",
     user_id: userId,
     username,
   });
 
 export const deleteAllRefreshTokens = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   token_type?: RefreshTokenType,
   delete_current_token?: boolean
 ) =>
-  hass.callWS({
+  callWS({
     type: "auth/delete_all_refresh_tokens",
     token_type,
     delete_current_token,

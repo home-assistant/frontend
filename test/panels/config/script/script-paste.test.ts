@@ -2,7 +2,7 @@ import { describe, beforeEach, expect, test, vi } from "vitest";
 
 import "../../../../src/panels/config/script/manual-script-editor";
 import type { HaManualScriptEditor } from "../../../../src/panels/config/script/manual-script-editor";
-import { createMockHass } from "../../../fixtures/hass";
+import { mockLocalize } from "../../../fixtures/hass";
 import { showPasteReplaceDialog } from "../../../../src/panels/config/automation/paste-replace-dialog/show-dialog-paste-replace";
 import { PASTED_CONFIG_TOAST_ID } from "../../../../src/panels/config/automation/ha-manual-editor-mixin";
 
@@ -152,7 +152,7 @@ describe("manual automation paste", () => {
       ) as HaManualScriptEditor;
 
       dialogResponse = response;
-      el.hass = createMockHass();
+      (el as any)._i18n = { localize: mockLocalize };
       el.config =
         config ??
         ({

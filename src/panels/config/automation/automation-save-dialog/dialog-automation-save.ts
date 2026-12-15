@@ -1,8 +1,9 @@
+import type { ContextType } from "@lit/context";
 import { mdiPlus } from "@mdi/js";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
-import { fireEvent } from "../../../../common/dom/fire_event";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../../common/decorators/consume";
 import "../../../../components/chips/ha-assist-chip";
 import "../../../../components/chips/ha-chip-set";
 import "../../../../components/ha-alert";
@@ -19,15 +20,19 @@ import "../../../../components/ha-svg-icon";
 import "../../../../components/ha-textarea";
 import "../../../../components/input/ha-input";
 import "../../category/ha-category-picker";
-
 import { supportsMarkdownHelper } from "../../../../common/translations/markdown_support";
 import type { GenDataTaskResult } from "../../../../data/ai_task";
 import type { AutomationConfig } from "../../../../data/automation";
+import {
+  connectionContext,
+  formattersContext,
+  internationalizationContext,
+  statesContext,
+} from "../../../../data/context";
 import type { ScriptConfig } from "../../../../data/script";
-import type { HassDialog } from "../../../../dialogs/make-dialog-manager";
+import { DialogMixin } from "../../../../dialogs/dialog-mixin";
 import { DirtyStateProviderMixin } from "../../../../mixins/dirty-state-provider-mixin";
 import { haStyle, haStyleDialog } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
 import {
   type MetadataSuggestionResult,
   generateMetadataSuggestionTask,
@@ -47,13 +52,21 @@ interface AutomationSaveState {
 }
 
 @customElement("ha-dialog-automation-save")
-class DialogAutomationSave
-  extends DirtyStateProviderMixin<AutomationSaveState>()(LitElement)
-  implements HassDialog
-{
-  @property({ attribute: false }) public hass!: HomeAssistant;
+class DialogAutomationSave extends DirtyStateProviderMixin<AutomationSaveState>()(
+  DialogMixin<SaveDialogParams>(LitElement)
+) {
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
 
-  @state() private _open = false;
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: ContextType<typeof statesContext>;
+
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: ContextType<typeof formattersContext>;
 
   @state() private _error?: string;
 
@@ -61,22 +74,23 @@ class DialogAutomationSave
 
   @state() private _entryUpdates!: EntityRegistryUpdate;
 
-  @state() private _params?: SaveDialogParams;
-
   @state() private _newName?: string;
 
   private _newIcon?: string;
 
   private _newDescription?: string;
 
-  public showDialog(params: SaveDialogParams): void {
-    this._open = true;
-    this._params = params;
+  public connectedCallback(): void {
+    super.connectedCallback();
+    const params = this.params;
+    if (!params) {
+      return;
+    }
     this._newIcon = "icon" in params.config ? params.config.icon : undefined;
     this._newName =
       params.config.alias ||
-      this.hass.localize(
-        `ui.panel.config.${this._params.domain}.editor.default_name`
+      this._i18n.localize(
+        `ui.panel.config.${params.domain}.editor.default_name`
       );
     this._newDescription = params.config.description || "";
     this._entryUpdates = params.entityRegistryUpdate || {
@@ -104,16 +118,9 @@ class DialogAutomationSave
     );
   }
 
-  public closeDialog(): boolean {
-    this._open = false;
-    return true;
-  }
-
-  private _dialogClosed() {
-    this._params?.onClose();
-    this._visibleOptionals = [];
-    this._params = undefined;
-    fireEvent(this, "dialog-closed", { dialog: this.localName });
+  public disconnectedCallback(): void {
+    this.params?.onClose();
+    super.disconnectedCallback();
   }
 
   protected _renderOptionalChip(id: string, label: string) {
@@ -129,7 +136,7 @@ class DialogAutomationSave
   }
 
   private get _isDiscardDialog(): boolean {
-    return this._params?.onDiscard !== undefined;
+    return this.params?.onDiscard !== undefined;
   }
 
   protected _renderDiscard() {
@@ -143,13 +150,13 @@ class DialogAutomationSave
         variant="danger"
         @click=${this._handleDiscard}
       >
-        ${this.hass.localize("ui.common.dont_save")}
+        ${this._i18n.localize("ui.common.dont_save")}
       </ha-button>
     `;
   }
 
   protected _renderInputs() {
-    if (!this._params || this._params.hideInputs) {
+    if (!this.params || this.params.hideInputs) {
       return nothing;
     }
 
@@ -157,27 +164,27 @@ class DialogAutomationSave
       <ha-input
         autofocus
         .value=${this._newName}
-        .placeholder=${this.hass.localize(
-          `ui.panel.config.${this._params.domain}.editor.default_name`
+        .placeholder=${this._i18n.localize(
+          `ui.panel.config.${this.params.domain}.editor.default_name`
         )}
-        .label=${this.hass.localize("ui.panel.config.automation.editor.alias")}
+        .label=${this._i18n.localize("ui.panel.config.automation.editor.alias")}
         required
         type="text"
         @input=${this._valueChanged}
       ></ha-input>
 
       ${
-        this._params.domain === "script" &&
+        this.params.domain === "script" &&
         this._visibleOptionals.includes("icon")
           ? html`
               <ha-icon-picker
-                .label=${this.hass.localize(
+                .label=${this._i18n.localize(
                   "ui.panel.config.automation.editor.icon"
                 )}
                 .value=${this._newIcon}
                 @value-changed=${this._iconChanged}
               >
-                <ha-domain-icon slot="start" domain=${this._params.domain}>
+                <ha-domain-icon slot="start" domain=${this.params.domain}>
                 </ha-domain-icon>
               </ha-icon-picker>
             `
@@ -186,16 +193,16 @@ class DialogAutomationSave
       ${
         this._visibleOptionals.includes("description")
           ? html`<ha-textarea
-              .label=${this.hass.localize(
+              .label=${this._i18n.localize(
                 "ui.panel.config.automation.editor.description.label"
               )}
-              .placeholder=${this.hass.localize(
+              .placeholder=${this._i18n.localize(
                 "ui.panel.config.automation.editor.description.placeholder"
               )}
               name="description"
               resize="auto"
               .value=${this._newDescription}
-              .hint=${supportsMarkdownHelper(this.hass.localize)}
+              .hint=${supportsMarkdownHelper(this._i18n.localize)}
               @input=${this._valueChanged}
             ></ha-textarea>`
           : nothing
@@ -204,8 +211,8 @@ class DialogAutomationSave
         this._visibleOptionals.includes("category")
           ? html` <ha-category-picker
               id="category"
-              .scope=${this._params.domain}
-              .label=${this.hass.localize(
+              .scope=${this.params.domain}
+              .label=${this._i18n.localize(
                 "ui.components.category-picker.category"
               )}
               .value=${this._entryUpdates.category}
@@ -235,15 +242,15 @@ class DialogAutomationSave
       <ha-chip-set>
         ${this._renderOptionalChip(
           "description",
-          this.hass.localize(
+          this._i18n.localize(
             "ui.panel.config.automation.editor.dialog.add_description"
           )
         )}
         ${
-          this._params.domain === "script"
+          this.params.domain === "script"
             ? this._renderOptionalChip(
                 "icon",
-                this.hass.localize(
+                this._i18n.localize(
                   "ui.panel.config.automation.editor.dialog.add_icon"
                 )
               )
@@ -251,19 +258,19 @@ class DialogAutomationSave
         }
         ${this._renderOptionalChip(
           "category",
-          this.hass.localize(
+          this._i18n.localize(
             "ui.panel.config.automation.editor.dialog.add_category"
           )
         )}
         ${this._renderOptionalChip(
           "labels",
-          this.hass.localize(
+          this._i18n.localize(
             "ui.panel.config.automation.editor.dialog.add_labels"
           )
         )}
         ${this._renderOptionalChip(
           "area",
-          this.hass.localize(
+          this._i18n.localize(
             "ui.panel.config.automation.editor.dialog.add_area"
           )
         )}
@@ -272,25 +279,24 @@ class DialogAutomationSave
   }
 
   protected render() {
-    if (!this._params) {
+    if (!this.params) {
       return nothing;
     }
 
-    const title = this.hass.localize(
-      this._params.config.alias
+    const title = this._i18n.localize(
+      this.params.config.alias
         ? "ui.panel.config.automation.editor.rename"
         : "ui.common.save"
     );
 
     return html`
       <ha-dialog
-        .open=${this._open}
-        @closed=${this._dialogClosed}
-        header-title=${this._params.title || title}
+        open
+        header-title=${this.params.title || title}
         .preventScrimClose=${this.isDirtyState}
       >
         ${
-          this._params.hideInputs
+          this.params.hideInputs
             ? nothing
             : html`<ha-suggest-with-ai-button
                 slot="headerActionItems"
@@ -301,15 +307,15 @@ class DialogAutomationSave
         ${
           this._error
             ? html`<ha-alert alert-type="error"
-                >${this.hass.localize(
+                >${this._i18n.localize(
                   "ui.panel.config.automation.editor.missing_name"
                 )}</ha-alert
               >`
             : ""
         }
         ${
-          this._params.description
-            ? html`<p>${this._params.description}</p>`
+          this.params.description
+            ? html`<p>${this.params.description}</p>`
             : nothing
         }
         ${this._renderInputs()}
@@ -320,19 +326,19 @@ class DialogAutomationSave
             appearance="plain"
             @click=${this.closeDialog}
           >
-            ${this.hass.localize("ui.common.cancel")}
+            ${this._i18n.localize("ui.common.cancel")}
           </ha-button>
           <ha-button
             slot="primaryAction"
             @click=${this._save}
             .disabled=${
-              !!this._params.config.alias &&
+              !!this.params.config.alias &&
               !this._isDiscardDialog &&
               !this.isDirtyState
             }
           >
-            ${this.hass.localize(
-              this._params.config.alias && !this._isDiscardDialog
+            ${this._i18n.localize(
+              this.params.config.alias && !this._isDiscardDialog
                 ? "ui.panel.config.automation.editor.rename"
                 : "ui.common.save"
             )}
@@ -384,24 +390,24 @@ class DialogAutomationSave
   }
 
   private _handleDiscard() {
-    this._params?.onDiscard?.();
+    this.params?.onDiscard?.();
     this.closeDialog();
   }
 
   private _generateTask = async (): Promise<SuggestWithAIGenerateTask> => {
-    if (!this._params) {
+    if (!this.params) {
       throw new Error("Dialog params not set");
     }
     return generateMetadataSuggestionTask<AutomationConfig | ScriptConfig>(
-      this.hass.connection,
-      this.hass.language,
-      this._params.domain,
-      this._params.config,
+      this._connection.connection,
+      this._i18n.language,
+      this.params.domain,
+      this.params.config,
       await buildEntityMetadataInspirations(
-        this.hass.connection,
-        this.hass.states,
-        this.hass.formatEntityName,
-        this._params.domain
+        this._connection.connection,
+        this._states,
+        this._formatters.formatEntityName,
+        this.params.domain
       )
     );
   };
@@ -409,13 +415,13 @@ class DialogAutomationSave
   private async _handleSuggestion(
     event: CustomEvent<GenDataTaskResult<MetadataSuggestionResult>>
   ) {
-    if (!this._params) {
+    if (!this.params) {
       throw new Error("Dialog params not set");
     }
     const result = event.detail;
     const processed = await processMetadataSuggestion(
-      this.hass.connection,
-      this._params.domain,
+      this._connection.connection,
+      this.params.domain,
       result
     );
 
@@ -453,7 +459,7 @@ class DialogAutomationSave
   }
 
   private async _save(): Promise<void> {
-    if (!this._params) {
+    if (!this.params) {
       return;
     }
 
@@ -462,10 +468,10 @@ class DialogAutomationSave
       return;
     }
 
-    if (this._params.domain === "script") {
-      await this._params.updateConfig(
+    if (this.params.domain === "script") {
+      await this.params.updateConfig(
         {
-          ...this._params.config,
+          ...this.params.config,
           alias: this._newName,
           description: this._newDescription,
           icon: this._newIcon,
@@ -473,9 +479,9 @@ class DialogAutomationSave
         this._entryUpdates
       );
     } else {
-      await this._params.updateConfig(
+      await this.params.updateConfig(
         {
-          ...this._params.config,
+          ...this.params.config,
           alias: this._newName,
           description: this._newDescription,
         },

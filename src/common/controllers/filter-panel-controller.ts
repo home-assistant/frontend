@@ -11,6 +11,9 @@ type FilterPanelHost = ReactiveControllerHost &
 
 const EASING = "cubic-bezier(0.4, 0, 0.2, 1)";
 
+/** A filter with more options than this shows a search box above them. */
+export const FILTER_SEARCH_MIN_OPTIONS = 10;
+
 /**
  * Layout the controller relies on: the filter is a flex column made of its
  * header (`ha-expansion-panel`) and a `.content` wrapper. Collapsed, it is as

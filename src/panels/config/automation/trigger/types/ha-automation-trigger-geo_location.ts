@@ -1,10 +1,10 @@
 import "../../../../../components/ha-form/ha-form";
 import { html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import type { GeoLocationTrigger } from "../../../../../data/automation";
-import type { HomeAssistant } from "../../../../../types";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import type { SchemaUnion } from "../../../../../components/ha-form/types";
 import { AutomationFieldErrorsController } from "../../automation-field-errors";
@@ -15,7 +15,7 @@ export class HaGeolocationTrigger extends LitElement {
     inlineFields: ["source", "zone", "event"],
   });
 
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public trigger!: GeoLocationTrigger;
 
@@ -62,9 +62,8 @@ export class HaGeolocationTrigger extends LitElement {
       <ha-form
         .error=${this._fieldErrors.fields}
         .computeError=${this._fieldErrors.formError(this._computeLabelCallback)}
-        .schema=${this._schema(this.hass.localize)}
+        .schema=${this._schema(this._localize)}
         .data=${this.trigger}
-        .hass=${this.hass}
         .disabled=${this.disabled}
         .computeLabel=${this._computeLabelCallback}
         @value-changed=${this._valueChanged}
@@ -81,7 +80,7 @@ export class HaGeolocationTrigger extends LitElement {
   private _computeLabelCallback = (
     schema: SchemaUnion<ReturnType<typeof this._schema>>
   ): string =>
-    this.hass.localize(
+    this._localize(
       `ui.panel.config.automation.editor.triggers.type.geo_location.${schema.name}`
     );
 }

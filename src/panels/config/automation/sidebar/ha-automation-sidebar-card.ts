@@ -1,8 +1,10 @@
 import { provide } from "@lit/context";
 import { mdiClose, mdiDotsVertical } from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, query } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { preventDefaultStopPropagation } from "../../../../common/dom/prevent_default_stop_propagation";
 import { stopPropagation } from "../../../../common/dom/stop_propagation";
@@ -12,7 +14,6 @@ import "../../../../components/ha-dropdown";
 import "../../../../components/ha-icon-button";
 import { ScrollableFadeMixin } from "../../../../mixins/scrollable-fade-mixin";
 import { haStyleScrollbar } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
 import { renderErrorsAlert } from "../automation-error-templates";
 import {
   automationInlineErrorFieldsContext,
@@ -35,7 +36,7 @@ export type SidebarOverflowMenu = (SidebarOverflowMenuEntry | "separator")[];
 export default class HaAutomationSidebarCard extends ScrollableFadeMixin(
   LitElement
 ) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ type: Boolean, attribute: "wide" }) public isWide = false;
 
@@ -78,7 +79,7 @@ export default class HaAutomationSidebarCard extends ScrollableFadeMixin(
         <ha-dialog-header>
           <ha-icon-button
             slot="navigationIcon"
-            .label=${this.hass.localize("ui.common.close")}
+            .label=${this._localize("ui.common.close")}
             .path=${mdiClose}
             @click=${this._closeSidebar}
           ></ha-icon-button>
@@ -92,7 +93,7 @@ export default class HaAutomationSidebarCard extends ScrollableFadeMixin(
             >
               <ha-icon-button
                 slot="trigger"
-                .label=${this.hass.localize("ui.common.menu")}
+                .label=${this._localize("ui.common.menu")}
                 .path=${mdiDotsVertical}
               ></ha-icon-button>
               <slot name="menu-items"></slot>
@@ -102,13 +103,13 @@ export default class HaAutomationSidebarCard extends ScrollableFadeMixin(
         ${
           this.warnings
             ? html`<ha-automation-editor-warning
-                .localize=${this.hass.localize}
+                .localize=${this._localize}
                 .warnings=${this.warnings}
               >
               </ha-automation-editor-warning>`
             : nothing
         }
-        ${renderErrorsAlert(this.hass.localize, errors, this._errors.path)}
+        ${renderErrorsAlert(this._localize, errors, this._errors.path)}
         <div class="card-content ha-scrollbar">
           <slot></slot>
           ${this.renderScrollableFades(this.isWide)}

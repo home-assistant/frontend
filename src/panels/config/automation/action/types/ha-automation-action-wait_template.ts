@@ -1,10 +1,11 @@
 import { html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import { isTemplate } from "../../../../../common/string/has-template";
 import type { WaitAction } from "../../../../../data/script";
-import type { HomeAssistant } from "../../../../../types";
 import type { ActionElement } from "../ha-automation-action-row";
 import "../../../../../components/ha-form/ha-form";
 import { AutomationFieldErrorsController } from "../../automation-field-errors";
@@ -20,7 +21,7 @@ export class HaWaitAction extends LitElement implements ActionElement {
     inlineFields: ["wait_template", "timeout", "continue_on_timeout"],
   });
 
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public action!: WaitAction;
 
@@ -72,7 +73,6 @@ export class HaWaitAction extends LitElement implements ActionElement {
       <ha-form
         .error=${this._fieldErrors.fields}
         .computeError=${this._fieldErrors.formError(this._computeLabelCallback)}
-        .hass=${this.hass}
         .data=${this.action}
         .schema=${this._schema(timeoutType, timeout !== undefined)}
         .disabled=${this.disabled}
@@ -85,7 +85,7 @@ export class HaWaitAction extends LitElement implements ActionElement {
   private _computeLabelCallback = (
     schema: SchemaUnion<ReturnType<typeof this._schema>>
   ): string =>
-    this.hass.localize(
+    this._localize(
       `ui.panel.config.automation.editor.actions.type.wait_template.${
         schema.name === "continue_on_timeout" ? "continue_timeout" : schema.name
       }`

@@ -170,7 +170,6 @@ class DialogMQTTDeviceDebugInfo extends LitElement {
                   <li>
                     <code>${topic.topic}</code>
                     <mqtt-messages
-                      .hass=${this.hass}
                       direction="Received"
                       .messages=${topic.messages}
                       .showDeserialized=${this._showDeserialized}
@@ -193,7 +192,6 @@ class DialogMQTTDeviceDebugInfo extends LitElement {
                   <li>
                     <code>${topic.topic}</code>
                     <mqtt-messages
-                      .hass=${this.hass}
                       direction="Transmitted"
                       .messages=${topic.messages}
                       .showDeserialized=${this._showDeserialized}

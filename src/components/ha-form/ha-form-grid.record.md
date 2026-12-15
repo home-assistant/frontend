@@ -8,10 +8,10 @@ related:
   - src/components/ha-form/ha-form.record.md
 lifecycle: built
 status:
-  requirements: stub
+  requirements: draft
   design: stub
   implementation: stub
-  usage: stub
+  usage: draft
 editors: []
 ---
 
@@ -21,7 +21,9 @@ editors: []
 
 ### Purpose
 
-`[open]`
+`[review]`
+
+A grid puts fields of a form next to each other.
 
 ### Scope
 
@@ -57,6 +59,7 @@ Built on `LitElement`. The field `ha-form` renders for a `grid` schema.
 
 - `behaviour.1` Fields hidden by schema conditions are left out.
 - `behaviour.2` Validity is checked on every cell, and fails if any cell fails.
+- `behaviour.3` On a small screen, a grid stacks its fields.
 
 **Content**
 
@@ -88,9 +91,14 @@ Built on `LitElement`. The field `ha-form` renders for a `grid` schema.
 
 ## 4. Usage
 
-`[open]`
+`[review]`
+
+**When to use**
+
+- Short fields that belong together, like a minimum and a maximum.
 
 ## 5. Decision log
 
-| Date | Decision | Reason | By  |
-| ---- | -------- | ------ | --- |
+| Date          | Decision                            | Reason                                                                                                     | By                |
+| ------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------- |
+| before record | Migrated from the contributors site | [Form](https://contributors.home-assistant.io/design/components/form/), contributors site commit `270b5a8` | contributors site |

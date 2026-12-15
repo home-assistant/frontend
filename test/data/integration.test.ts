@@ -34,7 +34,7 @@ describe("integration manifests", () => {
       manifest({ documentation: UNSAFE_URL, issue_tracker: UNSAFE_URL }),
     ]);
 
-    const [fetched] = await fetchIntegrationManifests(hass);
+    const [fetched] = await fetchIntegrationManifests(hass.callWS);
 
     expect(fetched.documentation).toBeUndefined();
     expect(fetched.issue_tracker).toBeUndefined();
@@ -56,7 +56,7 @@ describe("integration manifests", () => {
       }),
     ]);
 
-    const [fetched] = await fetchIntegrationManifests(hass);
+    const [fetched] = await fetchIntegrationManifests(hass.callWS);
 
     expect(fetched.documentation).toEqual("https://example.com/docs");
     expect(fetched.issue_tracker).toEqual("http://example.com/issues");
@@ -66,7 +66,7 @@ describe("integration manifests", () => {
     const received = manifest({ documentation: UNSAFE_URL });
     const hass = hassWith([received]);
 
-    await fetchIntegrationManifests(hass);
+    await fetchIntegrationManifests(hass.callWS);
 
     expect(received.documentation).toEqual(UNSAFE_URL);
   });

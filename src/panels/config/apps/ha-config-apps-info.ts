@@ -24,7 +24,6 @@ class HaConfigAppsInfo extends LitElement {
   protected render(): TemplateResult {
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config"
         .header=${this.hass.localize("ui.panel.config.dashboard.apps.main")}

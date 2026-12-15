@@ -204,7 +204,6 @@ class HaPanelDevAction extends MatchMinHeightMixin(
                 </div>`
               : html`
                   <ha-service-control
-                    .hass=${this.hass}
                     .value=${this._serviceData}
                     .narrow=${this.narrow}
                     show-service-id
@@ -538,14 +537,15 @@ class HaPanelDevAction extends MatchMinHeightMixin(
     }
     button.progress = true;
     try {
-      const result = (await callExecuteScript(this.hass, script)).response;
+      const result = (await callExecuteScript(this.hass.callWS, script))
+        .response;
       this._response = {
         domain,
         service,
         result,
         media:
           result && "media_source_id" in result
-            ? resolveMediaSource(this.hass, result.media_source_id).then(
+            ? resolveMediaSource(this.hass.callWS, result.media_source_id).then(
                 (resolved) =>
                   resolved.mime_type.startsWith("image/")
                     ? html`<img src=${resolved.url} alt="Media content" />`

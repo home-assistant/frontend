@@ -40,9 +40,9 @@ export interface LovelaceDashboardSuggestions {
 }
 
 export const fetchDashboards = (
-  hass: HomeAssistant
+  callWS: HomeAssistant["callWS"]
 ): Promise<LovelaceDashboard[]> =>
-  hass.callWS({
+  callWS({
     type: "lovelace/dashboards/list",
   });
 

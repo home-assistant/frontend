@@ -19,15 +19,15 @@ class HaDevicesPicker extends LitElement {
   @property({ type: Boolean }) public required = false;
 
   /**
-   * Show entities from specific domains.
-   * @type {string}
+   * Show only devices with entities from specific domains.
+   * @type {Array}
    * @attr include-domains
    */
   @property({ type: Array, attribute: "include-domains" })
   public includeDomains?: string[];
 
   /**
-   * Show no entities of these domains.
+   * Show no devices with entities of these domains.
    * @type {Array}
    * @attr exclude-domains
    */

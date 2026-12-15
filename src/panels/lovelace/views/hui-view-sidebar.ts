@@ -25,6 +25,8 @@ export class HuiViewSidebar extends ConditionalListenerMixin<LovelaceViewSidebar
 
   @property({ attribute: false }) public lovelace!: Lovelace;
 
+  @property({ attribute: false }) public editMode = false;
+
   @property({ attribute: false }) public config?: LovelaceViewSidebarConfig;
 
   @property({ attribute: false }) public path!: ConfigPath;
@@ -74,11 +76,11 @@ export class HuiViewSidebar extends ConditionalListenerMixin<LovelaceViewSidebar
               <hui-section
                 .config=${section}
                 .hass=${this.hass}
-                .preview=${this.lovelace.editMode}
+                .preview=${this.editMode}
                 .path=${sectionPath}
               ></hui-section>
             `;
-            return renderSectionContainer(this.hass, section, sectionElement);
+            return renderSectionContainer(section, sectionElement);
           }
         )}
       </div>

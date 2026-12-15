@@ -4,7 +4,7 @@ import {
   convertStatisticsToHistory,
   mergeHistoryResults,
 } from "../../src/data/history";
-import { createMockHass, mockLocalize } from "../fixtures/hass";
+import { createMockHass } from "../fixtures/hass";
 import {
   FIXED_EPOCH_MS,
   generateNumericSensorStates,
@@ -12,6 +12,16 @@ import {
 import { generateStatistics } from "../fixtures/statistics";
 
 const hass = createMockHass();
+const historyArgs = [
+  hass.states,
+  hass.entities,
+  hass.devices,
+  hass.config,
+  hass.locale,
+  hass.localize,
+  hass.formatEntityName,
+  false,
+] as const;
 const dayMs = 24 * 60 * 60 * 1000;
 
 const idsFor = (count: number) =>
@@ -29,7 +39,7 @@ const fiveMinuteWeek = generateStatistics(2, {
 });
 
 const ltsResult = convertStatisticsToHistory(
-  hass,
+  ...historyArgs,
   generateStatistics(3, { ids: idsFor(10), period: "hour", days: 31 }),
   idsFor(10)
 );
@@ -40,18 +50,18 @@ idsFor(10).forEach((id, i) => {
     startMs: FIXED_EPOCH_MS + 31 * dayMs,
   });
 });
-const historyResult = computeHistory(hass, recentStates, [], mockLocalize);
+const historyResult = computeHistory(...historyArgs, recentStates, []);
 
 describe("convertStatisticsToHistory", () => {
   test("hourly statistics, month, 5 entities", async ({ bench }) => {
     await bench("hourly statistics, month, 5 entities", () => {
-      convertStatisticsToHistory(hass, hourlyMonth, idsFor(5));
+      convertStatisticsToHistory(...historyArgs, hourlyMonth, idsFor(5));
     }).run();
   });
 
   test("5-minute statistics, week, 5 entities", async ({ bench }) => {
     await bench("5-minute statistics, week, 5 entities", () => {
-      convertStatisticsToHistory(hass, fiveMinuteWeek, idsFor(5));
+      convertStatisticsToHistory(...historyArgs, fiveMinuteWeek, idsFor(5));
     }).run();
   });
 });
@@ -59,7 +69,15 @@ describe("convertStatisticsToHistory", () => {
 describe("mergeHistoryResults", () => {
   test("month of LTS + recent history, 10 entities", async ({ bench }) => {
     await bench("month of LTS + recent history, 10 entities", () => {
-      mergeHistoryResults(historyResult, ltsResult, hass);
+      mergeHistoryResults(
+        historyResult,
+        ltsResult,
+        hass.states,
+        hass.entities,
+        hass.devices,
+        hass.formatEntityName,
+        false
+      );
     }).run();
   });
 });

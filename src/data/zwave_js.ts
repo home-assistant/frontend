@@ -1,6 +1,6 @@
 import type { Connection, UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { HomeAssistant } from "../types";
-import { callWS } from "../util/websocket";
+import { callWS as connectionCallWS } from "../util/websocket";
 import type { DeviceRegistryEntry } from "./device/device_registry";
 
 export enum InclusionState {
@@ -94,7 +94,7 @@ enum NodeType {
   "End Node" = 1,
 }
 
-enum RFRegion {
+export enum RFRegion {
   Europe = 0x00,
   USA = 0x01,
   "Australia/New Zealand" = 0x02,
@@ -104,6 +104,7 @@ enum RFRegion {
   Russia = 0x07,
   China = 0x08,
   "USA (Long Range)" = 0x09,
+  "Europe (Long Range)" = 0x0b,
   Japan = 0x20,
   Korea = 0x21,
   Unknown = 0xfe,
@@ -523,7 +524,7 @@ export const fetchZwaveNetworkStatus = (
   if (!device_or_entry_id.device_id && !device_or_entry_id.entry_id) {
     throw new Error("Either device or entry ID should be supplied.");
   }
-  return callWS<ZWaveJSNetwork>(connection, {
+  return connectionCallWS<ZWaveJSNetwork>(connection, {
     type: "zwave_js/network_status",
     device_id: device_or_entry_id.device_id,
     entry_id: device_or_entry_id.entry_id,
@@ -541,20 +542,20 @@ export const fetchZwaveNetworkNeighbors = (
   });
 
 export const fetchZwaveDataCollectionStatus = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entry_id: string
 ): Promise<ZWaveJSDataCollectionStatus> =>
-  hass.callWS({
+  callWS({
     type: "zwave_js/data_collection_status",
     entry_id,
   });
 
 export const setZwaveDataCollectionPreference = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entry_id: string,
   opted_in: boolean
 ): Promise<any> =>
-  hass.callWS({
+  callWS({
     type: "zwave_js/update_data_collection_preference",
     entry_id,
     opted_in,
@@ -725,10 +726,10 @@ export const fetchZwaveNodeStatus = (
   });
 
 export const fetchZwaveNodeCapabilities = (
-  hass: HomeAssistant,
+  connection: Connection,
   device_id: string
 ): Promise<ZWaveJSNodeCapabilities> =>
-  hass.callWS({
+  connectionCallWS(connection, {
     type: "zwave_js/node_capabilities",
     device_id,
   });
@@ -847,6 +848,26 @@ export const reinterviewZwaveNode = (
     }
   );
 
+export const refreshZwaveNodeValues = (
+  connection: Connection,
+  device_id: string
+): Promise<void> =>
+  connectionCallWS(connection, {
+    type: "zwave_js/refresh_node_values",
+    device_id,
+  });
+
+export const refreshZwaveNodeCCValues = (
+  connection: Connection,
+  device_id: string,
+  command_class_id: number
+): Promise<void> =>
+  connectionCallWS(connection, {
+    type: "zwave_js/refresh_node_cc_values",
+    device_id,
+    command_class_id,
+  });
+
 export const rebuildZwaveNodeRoutes = (
   hass: HomeAssistant,
   device_id: string
@@ -873,7 +894,7 @@ export const rebuildZwaveNetworkRoutes = (
   connection: Connection,
   entry_id: string
 ): Promise<boolean> =>
-  callWS(connection, {
+  connectionCallWS(connection, {
     type: "zwave_js/begin_rebuilding_routes",
     entry_id,
   });
@@ -882,7 +903,7 @@ export const stopRebuildingZwaveNetworkRoutes = (
   connection: Connection,
   entry_id: string
 ): Promise<boolean> =>
-  callWS(connection, {
+  connectionCallWS(connection, {
     type: "zwave_js/stop_rebuilding_routes",
     entry_id,
   });

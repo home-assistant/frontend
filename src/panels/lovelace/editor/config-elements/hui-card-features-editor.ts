@@ -574,9 +574,19 @@ export class HuiCardFeaturesEditor extends LitElement {
       align-self: flex-start;
       margin-top: var(--ha-space-2);
     }
+    .features {
+      display: flex;
+      flex-direction: column;
+      gap: var(--ha-space-2);
+    }
     .feature {
       display: flex;
       align-items: center;
+      padding-inline-start: var(--ha-space-3);
+      padding-inline-end: var(--ha-space-1);
+      border: 1px solid var(--outline-color);
+      border-radius: var(--ha-border-radius-lg);
+      background-color: var(--card-background-color);
     }
     .feature .handle {
       cursor: move; /* fallback if grab cursor is unsupported */
@@ -591,8 +601,10 @@ export class HuiCardFeaturesEditor extends LitElement {
     }
 
     .feature-content {
-      height: var(--ha-space-15);
-      font-size: var(--ha-font-size-l);
+      min-height: var(--ha-space-12);
+      padding-block: var(--ha-space-1);
+      box-sizing: border-box;
+      font-size: var(--ha-font-size-m);
       display: flex;
       align-items: center;
       justify-content: space-between;

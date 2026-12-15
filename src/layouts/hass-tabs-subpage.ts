@@ -63,9 +63,6 @@ export interface PageNavigation {
 
 @customElement("hass-tabs-subpage")
 export class HassTabsSubpage extends LitElement {
-  // Unread, kept for callers that still pass it until they move to contexts
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property({ type: String, attribute: "back-path" }) public backPath?: string;
 
   @property({ attribute: false }) public backCallback?: () => void;

@@ -102,7 +102,6 @@ export class CloudTTSPref extends LitElement {
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .header=${this.hass.localize("ui.panel.config.cloud.account.tts.title")}
         back-path="/config/cloud/account"
@@ -410,7 +409,7 @@ export class CloudTTSPref extends LitElement {
 
     let url: string;
     try {
-      const result = await convertTextToSpeech(this.hass, {
+      const result = await convertTextToSpeech(this.hass.callApi, {
         platform: "cloud",
         message,
         language,

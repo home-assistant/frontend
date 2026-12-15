@@ -16,7 +16,8 @@ import "./ha-svg-icon";
  * @extends {DropdownItem}
  *
  * @summary
- * A stylable dropdown item component supporting Home Assistant theming, variants, and appearances based on webawesome dropdown item.
+ * A dropdown item based on the webawesome dropdown item, with Home Assistant theming.
+ * The `danger` variant also colours the icon.
  *
  */
 @customElement("ha-dropdown-item")

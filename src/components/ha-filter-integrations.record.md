@@ -56,6 +56,7 @@ A filter for the filter pane, built on `LitElement`. It lists integrations as ch
 - `state.1` Collapsed: only the header shows. Expanded: the filter fills the rest of the pane and the list scrolls in its own container.
 - `state.2` The badge and the clear button only show when something is selected.
 - `state.3` The list only shows once the manifests have loaded.
+- `state.4` `[open]` The search only shows with more listed integrations than `FILTER_SEARCH_MIN_OPTIONS`, or while it has text.
 
 **Behaviour** `[review]`
 
@@ -88,7 +89,7 @@ A filter for the filter pane, built on `LitElement`. It lists integrations as ch
 
 `[review]`
 
-A `LitElement` that uses `FilterPanelController` and `filterPanelStyles` for the expand and collapse animation. It reads translations and manifests from context.
+A `LitElement` that uses `FilterPanelController` and `filterPanelStyles` for the expand and collapse animation. It reads translations and manifests from context. It renders its list with `ha-filter-list`.
 
 ## 4. Usage
 

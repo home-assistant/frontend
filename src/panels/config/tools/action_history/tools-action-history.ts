@@ -320,7 +320,7 @@ class HaPanelToolsActionHistory extends LitElement {
       const [calls, traceContexts] = await Promise.all([
         fetch,
         isComponentLoaded(this.hass.config, "trace")
-          ? loadTraceContexts(this.hass).catch(() => this._traceContexts)
+          ? loadTraceContexts(this.hass.callWS).catch(() => this._traceContexts)
           : this._traceContexts,
       ]);
       if (this._fetch === fetch) {

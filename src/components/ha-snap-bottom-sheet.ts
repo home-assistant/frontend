@@ -518,7 +518,6 @@ export class HaSnapBottomSheet extends LitElement {
       width: calc(100% - var(--sheet-inset-left) - var(--sheet-inset-right));
       max-width: 100%;
       border: none;
-      box-shadow: var(--wa-shadow-l);
       padding: 0;
       margin: 0;
       top: auto;

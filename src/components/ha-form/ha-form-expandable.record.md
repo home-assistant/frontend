@@ -9,10 +9,10 @@ related:
   - src/components/ha-form/ha-form.record.md
 lifecycle: built
 status:
-  requirements: stub
+  requirements: draft
   design: stub
   implementation: stub
-  usage: stub
+  usage: draft
 editors: []
 ---
 
@@ -22,7 +22,9 @@ editors: []
 
 ### Purpose
 
-`[open]`
+`[review]`
+
+An expandable section groups fields of a form under a header that people can open and close. It keeps a long form calm.
 
 ### Scope
 
@@ -46,9 +48,9 @@ Built on `LitElement`. Renders an `ha-expansion-panel` with a nested `ha-form`. 
 
 ### Statements
 
-**Function**
+**Function** `[review]`
 
-`[open]`
+- `function.1` Groups fields under a header that people can open and close.
 
 **Variants**
 
@@ -58,6 +60,7 @@ Built on `LitElement`. Renders an `ha-expansion-panel` with a nested `ha-form`. 
 
 - `state.1` Expanded or collapsed at the start, from the schema.
 - `state.2` Disabled is passed to the nested form.
+- `state.3` A section starts closed by default.
 
 **Behaviour** `[review]`
 
@@ -92,9 +95,15 @@ A `LitElement` that renders `ha-expansion-panel` and `ha-form`. It sets the pane
 
 ## 4. Usage
 
-`[open]`
+`[review]`
+
+**When to use**
+
+- A long form: put the fields most people need at the top, and tuck the rest away in a section, like advanced options or the interactions of a card.
+- The options of a card editor. Card editors use sections a lot, with an icon, like **Content** and **Interactions**.
 
 ## 5. Decision log
 
-| Date | Decision | Reason | By  |
-| ---- | -------- | ------ | --- |
+| Date          | Decision                            | Reason                                                                                                     | By                |
+| ------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------- |
+| before record | Migrated from the contributors site | [Form](https://contributors.home-assistant.io/design/components/form/), contributors site commit `270b5a8` | contributors site |

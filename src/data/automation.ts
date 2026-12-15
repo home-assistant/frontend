@@ -127,7 +127,8 @@ export interface GeoLocationTrigger extends BaseTrigger {
   trigger: "geo_location";
   source: string;
   zone: string;
-  event: "enter" | "leave";
+  // Home Assistant defaults to "enter"
+  event?: "enter" | "leave";
 }
 
 export interface MqttTrigger extends BaseTrigger {
@@ -186,7 +187,8 @@ export interface ZoneTrigger extends BaseTrigger {
   trigger: "zone";
   entity_id: string | string[];
   zone: string;
-  event: "enter" | "leave";
+  // Home Assistant defaults to "enter"
+  event?: "enter" | "leave";
 }
 
 export interface TagTrigger extends BaseTrigger {
@@ -673,7 +675,7 @@ export const isCondition = (config: unknown): boolean => {
 };
 
 export const subscribeTrigger = (
-  hass: HomeAssistant,
+  connection: Connection,
   onChange: (result: {
     variables: {
       trigger: Record<string, unknown>;
@@ -683,18 +685,18 @@ export const subscribeTrigger = (
   trigger: Trigger | Trigger[],
   variables?: Record<string, unknown>
 ) =>
-  hass.connection.subscribeMessage(onChange, {
+  connection.subscribeMessage(onChange, {
     type: "subscribe_trigger",
     trigger,
     variables,
   });
 
 export const testCondition = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   condition: Condition | Condition[],
   variables?: Record<string, unknown>
 ) =>
-  hass.callWS<{ result: boolean; template_errors?: string[] }>({
+  callWS<{ result: boolean; template_errors?: string[] }>({
     type: "test_condition",
     condition,
     variables,

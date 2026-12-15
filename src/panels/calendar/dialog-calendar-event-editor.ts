@@ -5,10 +5,14 @@ import {
   differenceInMilliseconds,
   startOfHour,
 } from "date-fns";
-import type { HassEntityState } from "home-assistant-js-websocket";
-import type { CSSResultGroup } from "lit";
+import type { ContextType } from "@lit/context";
+import type {
+  HassEntityState,
+  HassEntityStates,
+} from "home-assistant-js-websocket";
+import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import {
   formatDate,
@@ -16,6 +20,8 @@ import {
   parseDate,
 } from "../../common/datetime/calc_date";
 import { resolveTimeZone } from "../../common/datetime/resolve-time-zone";
+import { consume } from "../../common/decorators/consume";
+import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import { computeStateDomain } from "../../common/entity/compute_state_domain";
 import { supportsFeature } from "../../common/entity/supports-feature";
@@ -38,9 +44,15 @@ import {
   deleteCalendarEvent,
   updateCalendarEvent,
 } from "../../data/calendar";
+import {
+  apiContext,
+  configContext,
+  internationalizationContext,
+  statesContext,
+} from "../../data/context";
 import { DirtyStateProviderMixin } from "../../mixins/dirty-state-provider-mixin";
 import { haStyleDialog } from "../../resources/styles";
-import type { HomeAssistant } from "../../types";
+import type { HomeAssistantConfig } from "../../types";
 import "./ha-recurrence-rule-editor";
 import { showConfirmEventDialog } from "./show-confirm-event-dialog-box";
 import type { CalendarEventEditDialogParams } from "./show-dialog-calendar-event-editor";
@@ -62,7 +74,22 @@ interface CalendarEventFormState {
 class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFormState>()(
   LitElement
 ) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, string>({
+    transformer: (value) => value?.config?.time_zone,
+  })
+  private _serverTimeZone!: string;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states?: HassEntityStates | null;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _error?: string;
 
@@ -90,12 +117,6 @@ class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFor
 
   @state() private _submitting = false;
 
-  // Dates are displayed in the timezone according to the user's profile
-  // which may be different from the Home Assistant timezone. When
-  // events are persisted, they are relative to the Home Assistant
-  // timezone, but floating without a timezone.
-  private _timeZone?: string;
-
   private _hasLocation = false;
 
   public showDialog(params: CalendarEventEditDialogParams): void {
@@ -103,17 +124,6 @@ class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFor
     this._info = undefined;
     this._params = params;
     this._open = true;
-    this._calendarId =
-      params.calendarId ||
-      Object.values(this.hass.states).find(
-        (stateObj) =>
-          computeStateDomain(stateObj) === "calendar" &&
-          supportsFeature(stateObj, CalendarEntityFeature.CREATE_EVENT)
-      )?.entity_id;
-    this._timeZone = resolveTimeZone(
-      this.hass.locale.time_zone,
-      this.hass.config.time_zone
-    );
     if (params.entry) {
       const entry = params.entry!;
       this._allDay = isDate(entry.dtstart);
@@ -142,7 +152,28 @@ class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFor
       );
       this._dtend = addHours(this._dtstart, 1);
     }
-    this._initDirtyTracking({ type: "deep" }, this._currentState());
+  }
+
+  protected willUpdate(changedProps: PropertyValues): void {
+    super.willUpdate(changedProps);
+    if (changedProps.has("_params") && this._params) {
+      this._calendarId =
+        this._params.calendarId ||
+        Object.values(this._states ?? {}).find(
+          (stateObj) =>
+            computeStateDomain(stateObj) === "calendar" &&
+            supportsFeature(stateObj, CalendarEntityFeature.CREATE_EVENT)
+        )?.entity_id;
+      this._initDirtyTracking({ type: "deep" }, this._currentState());
+    }
+  }
+
+  // Dates are displayed in the timezone according to the user's profile
+  // which may be different from the Home Assistant timezone. When
+  // events are persisted, they are relative to the Home Assistant
+  // timezone, but floating without a timezone.
+  private get _timeZone(): string {
+    return resolveTimeZone(this._i18n.locale.time_zone, this._serverTimeZone);
   }
 
   private _currentState(): CalendarEventFormState {
@@ -170,13 +201,14 @@ class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFor
 
     const { startDate, startTime, endDate, endTime } = this._getLocaleStrings(
       this._dtstart,
-      this._dtend
+      this._dtend,
+      this._timeZone
     );
 
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${this.hass.localize(
+        header-title=${this._i18n.localize(
           `ui.components.calendar.event.${isCreate ? "add" : "edit"}`
         )}
         .preventScrimClose=${this.isDirtyState}
@@ -202,17 +234,17 @@ class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFor
           <ha-input
             class="summary"
             name="summary"
-            .label=${this.hass.localize("ui.components.calendar.event.summary")}
+            .label=${this._i18n.localize("ui.components.calendar.event.summary")}
             .value=${this._summary}
             required
             @input=${this._handleSummaryChanged}
-            .validationMessage=${this.hass.localize("ui.common.error_required")}
+            .validationMessage=${this._i18n.localize("ui.common.error_required")}
             autofocus
           ></ha-input>
           <ha-input
             class="location"
             name="location"
-            .label=${this.hass.localize(
+            .label=${this._i18n.localize(
               "ui.components.calendar.event.location"
             )}
             .value=${this._location}
@@ -221,7 +253,7 @@ class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFor
           <ha-textarea
             class="description"
             name="description"
-            .label=${this.hass.localize(
+            .label=${this._i18n.localize(
               "ui.components.calendar.event.description"
             )}
             .value=${this._description}
@@ -230,7 +262,7 @@ class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFor
           ></ha-textarea>
           <ha-entity-picker
             name="calendar"
-            .label=${this.hass.localize("ui.components.calendar.label")}
+            .label=${this._i18n.localize("ui.components.calendar.label")}
             .value=${this._calendarId!}
             .includeDomains=${CALENDAR_DOMAINS}
             .entityFilter=${this._isEditableCalendar}
@@ -242,26 +274,26 @@ class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFor
             id="all_day"
             .checked=${this._allDay}
             @change=${this._allDayToggleChanged}
-            >${this.hass.localize("ui.components.calendar.event.all_day")}</ha-switch
+            >${this._i18n.localize("ui.components.calendar.event.all_day")}</ha-switch
           >
 
           <div>
             <span class="label"
-              >${this.hass.localize(
+              >${this._i18n.localize(
                 "ui.components.calendar.event.start"
               )}:</span
             >
             <div class="flex">
               <ha-date-input
                 .value=${startDate}
-                .locale=${this.hass.locale}
+                .locale=${this._i18n.locale}
                 @value-changed=${this._startDateChanged}
               ></ha-date-input>
               ${
                 !this._allDay
                   ? html`<ha-time-input
                       .value=${startTime}
-                      .locale=${this.hass.locale}
+                      .locale=${this._i18n.locale}
                       @value-changed=${this._startTimeChanged}
                     ></ha-time-input>`
                   : ""
@@ -270,20 +302,20 @@ class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFor
           </div>
           <div>
             <span class="label"
-              >${this.hass.localize("ui.components.calendar.event.end")}:</span
+              >${this._i18n.localize("ui.components.calendar.event.end")}:</span
             >
             <div class="flex">
               <ha-date-input
                 .value=${endDate}
                 .min=${startDate}
-                .locale=${this.hass.locale}
+                .locale=${this._i18n.locale}
                 @value-changed=${this._endDateChanged}
               ></ha-date-input>
               ${
                 !this._allDay
                   ? html`<ha-time-input
                       .value=${endTime}
-                      .locale=${this.hass.locale}
+                      .locale=${this._i18n.locale}
                       @value-changed=${this._endTimeChanged}
                     ></ha-time-input>`
                   : ""
@@ -291,11 +323,10 @@ class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFor
             </div>
           </div>
           <ha-recurrence-rule-editor
-            .hass=${this.hass}
             .dtstart=${this._dtstart}
             .allDay=${this._allDay}
-            .locale=${this.hass.locale}
-            .timezone=${this.hass.config.time_zone}
+            .locale=${this._i18n.locale}
+            .timezone=${this._serverTimeZone}
             .value=${this._rrule || ""}
             @value-changed=${this._handleRRuleChanged}
           >
@@ -310,7 +341,7 @@ class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFor
                     @click=${this._createEvent}
                     .disabled=${this._submitting || !this.isDirtyState}
                   >
-                    ${this.hass.localize("ui.components.calendar.event.add")}
+                    ${this._i18n.localize("ui.components.calendar.event.add")}
                   </ha-button>
                 `
               : html`
@@ -324,7 +355,7 @@ class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFor
                             @click=${this._deleteEvent}
                             .disabled=${this._submitting}
                           >
-                            ${this.hass.localize(
+                            ${this._i18n.localize(
                               "ui.components.calendar.event.delete"
                             )}
                           </ha-button>
@@ -336,7 +367,7 @@ class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFor
                     @click=${this._saveEvent}
                     .disabled=${this._submitting || !this.isDirtyState}
                   >
-                    ${this.hass.localize("ui.components.calendar.event.save")}
+                    ${this._i18n.localize("ui.components.calendar.event.save")}
                   </ha-button>
                 `
           }
@@ -366,11 +397,15 @@ class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFor
     supportsFeature(entityStateObj, CalendarEntityFeature.CREATE_EVENT);
 
   private _getLocaleStrings = memoizeOne(
-    (startDate?: Date, endDate?: Date) => ({
-      startDate: formatDate(startDate!, this._timeZone!),
-      startTime: formatTime(startDate!, this._timeZone!),
-      endDate: formatDate(endDate!, this._timeZone!),
-      endTime: formatTime(endDate!, this._timeZone!),
+    (
+      startDate: Date | undefined,
+      endDate: Date | undefined,
+      timeZone: string
+    ) => ({
+      startDate: formatDate(startDate!, timeZone),
+      startTime: formatTime(startDate!, timeZone),
+      endDate: formatDate(endDate!, timeZone),
+      endTime: formatTime(endDate!, timeZone),
     })
   );
 
@@ -403,10 +438,10 @@ class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFor
     // When switching to all-day mode, normalize dates to midnight so time portions don't interfere with date comparisons
     if (this._allDay && this._dtstart && this._dtend) {
       this._dtstart = new Date(
-        formatDate(this._dtstart, this._timeZone!) + "T00:00:00"
+        formatDate(this._dtstart, this._timeZone) + "T00:00:00"
       );
       this._dtend = new Date(
-        formatDate(this._dtend, this._timeZone!) + "T00:00:00"
+        formatDate(this._dtend, this._timeZone) + "T00:00:00"
       );
     }
     this._updateDirtyState(this._currentState());
@@ -417,15 +452,15 @@ class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFor
     const duration = differenceInMilliseconds(this._dtend!, this._dtstart!);
 
     this._dtstart = parseDate(
-      `${ev.detail.value}T${formatTime(this._dtstart!, this._timeZone!)}`,
-      this._timeZone!
+      `${ev.detail.value}T${formatTime(this._dtstart!, this._timeZone)}`,
+      this._timeZone
     );
 
     // Prevent that the end time can be before the start time. Try to keep the
     // duration the same.
     if (this._dtend! <= this._dtstart!) {
       this._dtend = addMilliseconds(this._dtstart, duration);
-      this._info = this.hass.localize(
+      this._info = this._i18n.localize(
         "ui.components.calendar.event.end_auto_adjusted"
       );
     }
@@ -434,8 +469,8 @@ class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFor
 
   private _endDateChanged(ev: CustomEvent) {
     this._dtend = parseDate(
-      `${ev.detail.value}T${formatTime(this._dtend!, this._timeZone!)}`,
-      this._timeZone!
+      `${ev.detail.value}T${formatTime(this._dtend!, this._timeZone)}`,
+      this._timeZone
     );
     this._updateDirtyState(this._currentState());
   }
@@ -445,15 +480,15 @@ class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFor
     const duration = differenceInMilliseconds(this._dtend!, this._dtstart!);
 
     this._dtstart = parseDate(
-      `${formatDate(this._dtstart!, this._timeZone!)}T${ev.detail.value}`,
-      this._timeZone!
+      `${formatDate(this._dtstart!, this._timeZone)}T${ev.detail.value}`,
+      this._timeZone
     );
 
     // Prevent that the end time can be before the start time. Try to keep the
     // duration the same.
     if (this._dtend! <= this._dtstart!) {
       this._dtend = addMilliseconds(new Date(this._dtstart), duration);
-      this._info = this.hass.localize(
+      this._info = this._i18n.localize(
         "ui.components.calendar.event.end_auto_adjusted"
       );
     }
@@ -462,8 +497,8 @@ class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFor
 
   private _endTimeChanged(ev: CustomEvent) {
     this._dtend = parseDate(
-      `${formatDate(this._dtend!, this._timeZone!)}T${ev.detail.value}`,
-      this._timeZone!
+      `${formatDate(this._dtend!, this._timeZone)}T${ev.detail.value}`,
+      this._timeZone
     );
     this._updateDirtyState(this._currentState());
   }
@@ -478,18 +513,18 @@ class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFor
       dtend: "",
     };
     if (this._allDay) {
-      data.dtstart = formatDate(this._dtstart!, this._timeZone!);
+      data.dtstart = formatDate(this._dtstart!, this._timeZone);
       // End date/time is exclusive when persisted
-      data.dtend = formatDate(addDays(this._dtend!, 1), this._timeZone!);
+      data.dtend = formatDate(addDays(this._dtend!, 1), this._timeZone);
     } else {
       data.dtstart = `${formatDate(
         this._dtstart!,
-        this.hass.config.time_zone
-      )}T${formatTime(this._dtstart!, this.hass.config.time_zone)}`;
+        this._serverTimeZone
+      )}T${formatTime(this._dtstart!, this._serverTimeZone)}`;
       data.dtend = `${formatDate(
         this._dtend!,
-        this.hass.config.time_zone
-      )}T${formatTime(this._dtend!, this.hass.config.time_zone)}`;
+        this._serverTimeZone
+      )}T${formatTime(this._dtend!, this._serverTimeZone)}`;
     }
     return data;
   }
@@ -508,14 +543,14 @@ class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFor
 
   private async _createEvent() {
     if (!this._summary || !this._calendarId) {
-      this._error = this.hass.localize(
+      this._error = this._i18n.localize(
         "ui.components.calendar.event.not_all_required_fields"
       );
       return;
     }
 
     if (!this._isValidStartEnd()) {
-      this._error = this.hass.localize(
+      this._error = this._i18n.localize(
         "ui.components.calendar.event.invalid_duration"
       );
       return;
@@ -524,7 +559,7 @@ class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFor
     this._submitting = true;
     try {
       await createCalendarEvent(
-        this.hass!,
+        this._api.callWS,
         this._calendarId!,
         this._calculateData()
       );
@@ -540,14 +575,14 @@ class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFor
 
   private async _saveEvent() {
     if (!this._summary || !this._calendarId) {
-      this._error = this.hass.localize(
+      this._error = this._i18n.localize(
         "ui.components.calendar.event.not_all_required_fields"
       );
       return;
     }
 
     if (!this._isValidStartEnd()) {
-      this._error = this.hass.localize(
+      this._error = this._i18n.localize(
         "ui.components.calendar.event.invalid_duration"
       );
       return;
@@ -558,13 +593,13 @@ class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFor
     let range: RecurrenceRange | undefined = RecurrenceRange.THISEVENT;
     if (entry.recurrence_id) {
       range = await showConfirmEventDialog(this, {
-        title: this.hass.localize(
+        title: this._i18n.localize(
           "ui.components.calendar.event.confirm_update.update"
         ),
-        text: this.hass.localize(
+        text: this._i18n.localize(
           "ui.components.calendar.event.confirm_update.recurring_prompt"
         ),
-        confirmText: this.hass.localize("ui.common.update"),
+        confirmText: this._i18n.localize("ui.common.update"),
         recurring: true,
       });
     }
@@ -585,7 +620,7 @@ class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFor
     }
     try {
       await updateCalendarEvent(
-        this.hass!,
+        this._api.callWS,
         this._calendarId!,
         entry.uid!,
         eventData,
@@ -606,17 +641,17 @@ class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFor
     this._submitting = true;
     const entry = this._params!.entry!;
     const range = await showConfirmEventDialog(this, {
-      title: this.hass.localize(
+      title: this._i18n.localize(
         "ui.components.calendar.event.confirm_delete.delete"
       ),
       text: entry.recurrence_id
-        ? this.hass.localize(
+        ? this._i18n.localize(
             "ui.components.calendar.event.confirm_delete.recurring_prompt"
           )
-        : this.hass.localize(
+        : this._i18n.localize(
             "ui.components.calendar.event.confirm_delete.prompt"
           ),
-      confirmText: this.hass.localize("ui.common.delete"),
+      confirmText: this._i18n.localize("ui.common.delete"),
       recurring: !!entry.recurrence_id,
       destructive: true,
     });
@@ -627,7 +662,7 @@ class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFor
     }
     try {
       await deleteCalendarEvent(
-        this.hass!,
+        this._api.callWS,
         this._calendarId!,
         entry.uid!,
         entry.recurrence_id || "",

@@ -47,7 +47,7 @@ Axes:
 
 - `variant`: `brand`, `neutral`, `danger`, `warning`, `success`.
 - `appearance`: `accent`, `filled`, `outlined`, `plain`.
-- `size`: `xs`, `s`, `m`, `l`, `xl`.
+- `size`: `xs`, `s`, `m`, `l`.
 
 Common usage:
 

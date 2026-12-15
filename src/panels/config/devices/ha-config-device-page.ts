@@ -31,7 +31,7 @@ import { computeDomain } from "../../../common/entity/compute_domain";
 import { computeEntityEntryName } from "../../../common/entity/compute_entity_name_display";
 import { computeStateDomain } from "../../../common/entity/compute_state_domain";
 import { getDeviceArea } from "../../../common/entity/context/get_device_context";
-import { navigate } from "../../../common/navigate";
+import { goBack, navigate } from "../../../common/navigate";
 import { stringCompare } from "../../../common/string/compare";
 import { slugify } from "../../../common/string/slugify";
 import { computeRTL } from "../../../common/util/compute_rtl";
@@ -383,7 +383,6 @@ export class HaConfigDevicePage extends LitElement {
     if (!device) {
       return html`
         <hass-error-screen
-          .hass=${this.hass}
           .error=${this.hass.localize(
             "ui.panel.config.devices.device_not_found"
           )}
@@ -717,7 +716,7 @@ export class HaConfigDevicePage extends LitElement {
             `
           : ""
       }
-      <ha-device-info-card .hass=${this.hass} .device=${device}>
+      <ha-device-info-card .device=${device}>
         ${deviceInfo}
         ${
           firstDeviceAction || actions.length
@@ -831,11 +830,9 @@ export class HaConfigDevicePage extends LitElement {
       </ha-device-info-card>
       ${this._esphomeSetup?.renderReminder() ?? nothing}
       <ha-device-child-devices-card
-        .hass=${this.hass}
         .deviceId=${this.deviceId}
       ></ha-device-child-devices-card>
       <ha-device-linked-devices-card
-        .hass=${this.hass}
         .deviceId=${this.deviceId}
         .entries=${this.entries}
       ></ha-device-linked-devices-card>
@@ -861,7 +858,6 @@ export class HaConfigDevicePage extends LitElement {
           : ""
       )}
       <ha-device-via-devices-card
-        .hass=${this.hass}
         .deviceId=${this.deviceId}
       ></ha-device-via-devices-card>
     `;
@@ -886,7 +882,6 @@ export class HaConfigDevicePage extends LitElement {
               </a>
             </div>
             <ha-logbook
-              .hass=${this.hass}
               .time=${this._logbookTime}
               .entityIds=${this._entityIds(entities)}
               .deviceIds=${this._deviceIdInList(this.deviceId)}
@@ -910,7 +905,6 @@ export class HaConfigDevicePage extends LitElement {
           : [[infoColumn, entitiesColumn, relatedCard, logbookColumn]];
 
     return html`<hass-subpage
-      .hass=${this.hass}
       .narrow=${this.narrow}
       back-path="/config/devices/dashboard"
       .header=${deviceName}
@@ -1213,7 +1207,9 @@ export class HaConfigDevicePage extends LitElement {
                   getWsErrorMessage(err) ??
                   this.hass.localize("ui.common.unknown_error"),
               });
+              return;
             }
+            goBack("/config/devices/dashboard");
           },
           classes: "warning",
           icon: mdiDelete,
@@ -1631,7 +1627,7 @@ export class HaConfigDevicePage extends LitElement {
   }
 
   private async _signUrl(link: string) {
-    const signedUrl = await getSignedPath(this.hass, link);
+    const signedUrl = await getSignedPath(this.hass.callWS, link);
     fileDownload(signedUrl.path);
   }
 

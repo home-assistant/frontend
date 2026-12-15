@@ -88,7 +88,6 @@ Built on `LitElement`. Shows an entity's badge and name, with a secondary line b
 
 - A `LitElement` that renders `state-badge`, `ha-relative-time` and `ha-tooltip`.
 - Mismatch: a `secondary-line` host attribute is styled, but it isn't declared as a property.
-- Mismatch: the tooltip rows set `flex-wrap: no-wrap`, which is invalid CSS. The valid value is `nowrap`.
 
 ## 4. Usage
 
@@ -96,6 +95,7 @@ Built on `LitElement`. Shows an entity's badge and name, with a secondary line b
 
 ## 5. Decision log
 
-| Date          | Decision                                          | Reason                                                      | By           |
-| ------------- | ------------------------------------------------- | ----------------------------------------------------------- | ------------ |
-| before record | The colour is set as an inline style on the badge | The badge's own colour option only colours active entities. | code comment |
+| Date          | Decision                                          | Reason                                                      | By             |
+| ------------- | ------------------------------------------------- | ----------------------------------------------------------- | -------------- |
+| before record | The colour is set as an inline style on the badge | The badge's own colour option only colours active entities. | code comment   |
+| 2026-12-08    | Invalid CSS fixed                                 | `no-wrap` changed to `nowrap`, which keeps today's look     | matthiasdebaat |

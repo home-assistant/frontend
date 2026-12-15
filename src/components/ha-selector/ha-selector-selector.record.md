@@ -61,7 +61,6 @@ Built on `LitElement`. Renders `ha-form` to configure a selector.
 - `behaviour.2` Manual switches to a YAML object editor for the whole selector.
 - `behaviour.3` Changing type starts from that type's defaults.
 - `behaviour.4` An older duration selector that allows negatives shows as the signed mode.
-- `behaviour.5` It doesn't update when only `hass` changes.
 
 **Content** `[review]`
 

@@ -71,7 +71,7 @@ Built on the Web Awesome progress bar, from the Home Assistant fork `@home-assis
 
 **Integration** `[review]`
 
-- `integration.1` Mismatch: the JSDoc gives a different default track height from the one in the code.
+- `integration.1` The track height can be set with a custom property.
 
 ### Ruled out
 
@@ -94,5 +94,6 @@ Built on the Web Awesome progress bar, from the Home Assistant fork `@home-assis
 
 ## 5. Decision log
 
-| Date | Decision | Reason | By  |
-| ---- | -------- | ------ | --- |
+| Date       | Decision                          | Reason                                                 | By             |
+| ---------- | --------------------------------- | ------------------------------------------------------ | -------------- |
+| 2026-12-05 | JSDoc corrected to match the code | Mismatch fixed in the JSDoc: `integration.1` rewritten | matthiasdebaat |

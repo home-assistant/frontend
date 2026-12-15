@@ -10,8 +10,10 @@ import { migrateLayoutToGridOptions } from "../common/compute-card-grid-size";
 import { computeCardSize } from "../common/compute-card-size";
 import { getConfigEntityId } from "../common/get-config-entity-id";
 import { tryCreateCardElement } from "../create-element/create-card-element";
+import { LovelaceConfigError } from "../common/lovelace-config-error";
 import { createErrorCardElement } from "../create-element/create-element-base";
 import type { LovelaceCard, LovelaceGridOptions } from "../types";
+import type { ErrorCardConfig } from "./types";
 
 declare global {
   interface HASSDomEvents {
@@ -48,6 +50,7 @@ export class HuiCard extends ConditionalListenerMixin<LovelaceCardConfig>(
       console.error(this.config?.type, e);
       this._loadElement({ type: "error" });
     }
+    this._syncConditionContext();
     this.setupConditionalListeners();
     this._updateVisibility();
   }
@@ -142,10 +145,14 @@ export class HuiCard extends ConditionalListenerMixin<LovelaceCardConfig>(
       this._element = tryCreateCardElement(config);
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : undefined;
-      this._element = createErrorCardElement({
+      const errorConfig: ErrorCardConfig = {
         type: "error",
         message: errorMessage,
-      });
+      };
+      if (err instanceof LovelaceConfigError) {
+        errorConfig.message_translation_key = err.translationKey;
+      }
+      this._element = createErrorCardElement(errorConfig);
     }
     this._elementConfig = config;
     if (this.hass) {
@@ -183,17 +190,28 @@ export class HuiCard extends ConditionalListenerMixin<LovelaceCardConfig>(
     while (this.lastChild) {
       this.removeChild(this.lastChild);
     }
+    // Initialize visibility conditions before attaching the child so a hidden
+    // card is never appended while detached and then removed on connect.
+    this._syncConditionContext();
+    this.setupConditionalListeners();
     this._updateVisibility();
+  }
+
+  private _syncConditionContext() {
+    const entityId = this.config ? getConfigEntityId(this.config) : undefined;
+    if (this._conditionContext.entity_id !== entityId) {
+      this._conditionContext = {
+        ...this._conditionContext,
+        entity_id: entityId,
+      };
+    }
   }
 
   protected willUpdate(changedProps: PropertyValues<this>): void {
     super.willUpdate(changedProps);
 
     if (changedProps.has("config")) {
-      this._conditionContext = {
-        ...this._conditionContext,
-        entity_id: this.config ? getConfigEntityId(this.config) : undefined,
-      };
+      this._syncConditionContext();
     }
 
     if (!this._element) {

@@ -55,6 +55,7 @@ Built on `ha-expansion-panel`, `ha-input-search` and `ha-list-selectable`.
 
 - `state.1` The badge and clear button only show when at least one domain is selected.
 - `state.2` Expanded: the panel fills the rest of the filter pane.
+- `state.3` `[open]` The search only shows with more domains than `FILTER_SEARCH_MIN_OPTIONS`, or while it has text.
 
 **Behaviour** `[review]`
 
@@ -87,7 +88,7 @@ Built on `ha-expansion-panel`, `ha-input-search` and `ha-list-selectable`.
 
 `[review]`
 
-A `LitElement` with the shared filter panel controller and styles. No custom properties of its own.
+A `LitElement` with the shared filter panel controller and styles. It renders its list with `ha-filter-list`.
 
 ## 4. Usage
 

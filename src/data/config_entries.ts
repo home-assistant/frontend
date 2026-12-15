@@ -151,11 +151,11 @@ export const getConfigEntry = (
   });
 
 export const updateConfigEntry = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   configEntryId: string,
   updatedValues: ConfigEntryMutableParams
 ) =>
-  hass.callWS<{ require_restart: boolean; config_entry: ConfigEntry }>({
+  callWS<{ require_restart: boolean; config_entry: ConfigEntry }>({
     type: "config_entries/update",
     entry_id: configEntryId,
     ...updatedValues,
@@ -188,8 +188,11 @@ export const disableConfigEntry = (
     disabled_by: "user",
   });
 
-export const enableConfigEntry = (hass: HomeAssistant, configEntryId: string) =>
-  hass.callWS<{
+export const enableConfigEntry = (
+  callWS: HomeAssistant["callWS"],
+  configEntryId: string
+) =>
+  callWS<{
     require_restart: boolean;
   }>({
     type: "config_entries/disable",

@@ -1,7 +1,10 @@
+import type { ContextType } from "@lit/context";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../../common/decorators/consume";
+import { transform } from "../../../../common/decorators/transform";
 import { computeDeviceNameDisplay } from "../../../../common/entity/compute_device_name";
 import { caseInsensitiveStringCompare } from "../../../../common/string/compare";
 import "../../../../components/ha-card";
@@ -9,15 +12,51 @@ import "../../../../components/ha-icon-next";
 import "../../../../components/item/ha-list-item-button";
 import "../../../../components/list/ha-list-nav";
 import type { ConfigEntry } from "../../../../data/config_entries";
+import {
+  apiContext,
+  brandsAccessTokenContext,
+  configContext,
+  devicesContext,
+  internationalizationContext,
+  uiContext,
+} from "../../../../data/context";
 import type { DeviceRegistryEntry } from "../../../../data/device/device_registry";
 import { fetchLinkedDevices } from "../../../../data/device/device_registry";
 import { domainToName } from "../../../../data/integration";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistantConfig, HomeAssistantUI } from "../../../../types";
 import { brandsUrl } from "../../../../util/brands-url";
 
 @customElement("ha-device-linked-devices-card")
 export class HaDeviceLinkedDevicesCard extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: devicesContext, subscribe: true })
+  private _devices!: ContextType<typeof devicesContext>;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, boolean | undefined>({
+    transformer: ({ themes }) => themes?.darkMode,
+  })
+  private _darkMode?: boolean;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, string>({
+    transformer: ({ auth }) => auth.data.hassUrl,
+  })
+  private _hassUrl!: string;
+
+  @state()
+  @consume({ context: brandsAccessTokenContext, subscribe: true })
+  // @ts-ignore re-render trigger only, its value is never read
+  private _brandsAccessToken?: string;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @property({ attribute: false }) public deviceId!: string;
 
@@ -45,9 +84,9 @@ export class HaDeviceLinkedDevicesCard extends LitElement {
         .filter((device): device is DeviceRegistryEntry => Boolean(device))
         .sort((d1, d2) =>
           caseInsensitiveStringCompare(
-            computeDeviceNameDisplay(d1, this.hass.localize),
-            computeDeviceNameDisplay(d2, this.hass.localize),
-            this.hass.locale.language
+            computeDeviceNameDisplay(d1, this._i18n.localize),
+            computeDeviceNameDisplay(d2, this._i18n.localize),
+            this._i18n.locale.language
           )
         )
   );
@@ -62,7 +101,7 @@ export class HaDeviceLinkedDevicesCard extends LitElement {
   protected render() {
     const linkedDevices = this._linkedDevices(
       this._linkedDeviceIds,
-      this.hass.devices
+      this._devices
     );
 
     if (linkedDevices.length === 0) {
@@ -74,27 +113,27 @@ export class HaDeviceLinkedDevicesCard extends LitElement {
     return html`
       <ha-card>
         <h1 class="card-header">
-          ${this.hass.localize("ui.panel.config.devices.linked_devices.heading")}
+          ${this._i18n.localize("ui.panel.config.devices.linked_devices.heading")}
         </h1>
         <div class="card-content">
-          ${this.hass.localize(
+          ${this._i18n.localize(
             "ui.panel.config.devices.linked_devices.description"
           )}
         </div>
         <ha-list-nav
-          .ariaLabel=${this.hass.localize(
+          .ariaLabel=${this._i18n.localize(
             "ui.panel.config.devices.linked_devices.heading"
           )}
         >
           ${linkedDevices.map((linkedDevice) => {
             const domain = this._deviceDomain(linkedDevice, entryLookup);
             const integrationName = domain
-              ? domainToName(this.hass.localize, domain)
+              ? domainToName(this._i18n.localize, domain)
               : undefined;
             return html`
               <ha-list-item-button
                 .href=${`/config/devices/device/${linkedDevice.id}`}
-                .headline=${computeDeviceNameDisplay(linkedDevice, this.hass.localize)}
+                .headline=${computeDeviceNameDisplay(linkedDevice, this._i18n.localize)}
                 .supportingText=${integrationName}
               >
                 ${
@@ -107,9 +146,9 @@ export class HaDeviceLinkedDevicesCard extends LitElement {
                           {
                             domain,
                             type: "icon",
-                            darkOptimized: this.hass.themes?.darkMode,
+                            darkOptimized: this._darkMode,
                           },
-                          this.hass.auth.data.hassUrl
+                          this._hassUrl
                         )}
                         crossorigin="anonymous"
                         referrerpolicy="no-referrer"
@@ -143,7 +182,7 @@ export class HaDeviceLinkedDevicesCard extends LitElement {
     }
     let linkedDeviceIds: string[];
     try {
-      linkedDeviceIds = await fetchLinkedDevices(this.hass, deviceId);
+      linkedDeviceIds = await fetchLinkedDevices(this._api, deviceId);
     } catch (_err) {
       linkedDeviceIds = [];
     }

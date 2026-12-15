@@ -8,10 +8,10 @@ related:
   - src/components/list/ha-list-base.record.md
 lifecycle: built
 status:
-  requirements: stub
+  requirements: draft
   design: stub
   implementation: stub
-  usage: stub
+  usage: draft
 editors: []
 ---
 
@@ -21,7 +21,9 @@ editors: []
 
 ### Purpose
 
-`[open]`
+`[review]`
+
+A list of places people go to. It wraps the list in a navigation landmark.
 
 ### Scope
 
@@ -38,13 +40,14 @@ Extends `ha-list-base`. See its record. Only the differences from the parent are
 `[review]`
 
 1. **nav**: a `<nav>` landmark around the list.
-2. **base**: the inner list with the `list` role.
+2. **list**: the inner list with the `list` role. It has no padding of its own.
+3. **row**: one link, an `ha-list-item-button` with a link.
 
 ### Statements
 
-**Function**
+**Function** `[review]`
 
-`[open]`
+- `function.1` Holds a list of links, inside a navigation landmark.
 
 **Variants**
 
@@ -87,10 +90,24 @@ Extends `HaListBase`, removes the host role and renders a `<nav>` around the lis
 
 ## 4. Usage
 
-`[open]`
+`[review]`
+
+**When to use**
+
+- A list of places people go to, with a chevron at the end of each row.
+
+**Use something else**
+
+- A list that people scan, or with rows that run an action: a list (`src/components/list/ha-list-base.record.md`).
+- A list people pick from: a selectable list (`src/components/list/ha-list-selectable.record.md`).
+
+**Guidelines**
+
+- Give the list a name, so people can tell the landmarks of a page apart.
 
 ## 5. Decision log
 
-| Date          | Decision     | Reason                                                                            | By           |
-| ------------- | ------------ | --------------------------------------------------------------------------------- | ------------ |
-| before record | No host role | The inner `<nav>` carries the landmark and the inner div keeps the list semantics | code comment |
+| Date          | Decision                            | Reason                                                                                                     | By                |
+| ------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------- |
+| before record | No host role                        | The inner `<nav>` carries the landmark and the inner div keeps the list semantics                          | code comment      |
+| before record | Migrated from the contributors site | [List](https://contributors.home-assistant.io/design/components/list/), contributors site commit `270b5a8` | contributors site |

@@ -1,9 +1,13 @@
 import { mdiAccount, mdiAccountPlus, mdiPencil } from "@mdi/js";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
-import memoizeOne from "memoize-one";
+import type { HassEntityStates } from "home-assistant-js-websocket";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/entity/ha-entities-picker";
 import "../../../components/ha-button";
 import "../../../components/ha-dialog";
@@ -16,6 +20,11 @@ import "../../../components/item/ha-list-item-switch";
 import "../../../components/item/ha-row-item";
 import { DirtyStateProviderMixin } from "../../../mixins/dirty-state-provider-mixin";
 import { adminChangeUsername } from "../../../data/auth";
+import {
+  apiContext,
+  configContext,
+  statesContext,
+} from "../../../data/context";
 import type { PersonMutableParams } from "../../../data/person";
 import type { User } from "../../../data/user";
 import {
@@ -33,8 +42,12 @@ import {
 import type { CropOptions } from "../../../dialogs/image-cropper-dialog/show-image-cropper-dialog";
 import type { HassDialog } from "../../../dialogs/make-dialog-manager";
 import { haStyleDialog } from "../../../resources/styles";
-import type { HomeAssistant, ValueChangedEvent } from "../../../types";
-import { documentationUrl } from "../../../util/documentation-url";
+import type {
+  HomeAssistantApi,
+  HomeAssistantConfig,
+  ValueChangedEvent,
+} from "../../../types";
+import { documentationUrlForVersion } from "../../../util/documentation-url";
 import { showAddUserDialog } from "../users/show-dialog-add-user";
 import { showAdminChangePasswordDialog } from "../users/show-dialog-admin-change-password";
 import type { PersonDetailDialogParams } from "./show-dialog-person-detail";
@@ -63,7 +76,32 @@ class DialogPersonDetail
   extends DirtyStateProviderMixin<PersonFormState>()(LitElement)
   implements HassDialog
 {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: HomeAssistantConfig;
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  @transform<HassEntityStates, boolean>({
+    transformer: function (this: DialogPersonDetail, states) {
+      if (!this._open) {
+        return this._deviceTrackersAvailable;
+      }
+      return Object.keys(states ?? {}).some(
+        (entityId) => computeDomain(entityId) === "device_tracker"
+      );
+    },
+    watch: ["_open"],
+  })
+  private _deviceTrackersAvailable?: boolean;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states?: HassEntityStates;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @state() private _name!: string;
 
@@ -90,13 +128,6 @@ class DialogPersonDetail
   @state() private _open = false;
 
   private _linkedExistingUser = false;
-
-  private _deviceTrackersAvailable = memoizeOne((hass) =>
-    Object.keys(hass.states).some(
-      (entityId) =>
-        entityId.substr(0, entityId.indexOf(".")) === "device_tracker"
-    )
-  );
 
   public async showDialog(params: PersonDetailDialogParams): Promise<void> {
     this._params = params;
@@ -148,7 +179,7 @@ class DialogPersonDetail
     // we already created a user ID for it, delete it now to not have it "free floating".
     if (!this._personExists && this._userId && !this._linkedExistingUser) {
       const callback = this._params?.refreshUsers;
-      deleteUser(this.hass, this._userId).then(() => {
+      deleteUser(this._api.callWS, this._userId).then(() => {
         callback?.();
       });
       this._userId = undefined;
@@ -169,7 +200,7 @@ class DialogPersonDetail
         header-title=${
           this._params.entry
             ? this._params.entry.name
-            : this.hass!.localize("ui.panel.config.person.detail.new_person")
+            : this._localize("ui.panel.config.person.detail.new_person")
         }
         @closed=${this._dialogClosed}
       >
@@ -180,8 +211,8 @@ class DialogPersonDetail
               autofocus
               .value=${this._name}
               @input=${this._nameChanged}
-              label=${this.hass!.localize("ui.panel.config.person.detail.name")}
-              .validationMessage=${this.hass!.localize(
+              label=${this._localize("ui.panel.config.person.detail.name")}
+              .validationMessage=${this._localize(
                 "ui.panel.config.person.detail.name_error_msg"
               )}
               required
@@ -199,19 +230,19 @@ class DialogPersonDetail
               @change=${this._allowLoginChanged}
               ?disabled=${
                 this._user &&
-                (this._user.id === this.hass.user?.id ||
+                (this._user.id === this._hassConfig.user?.id ||
                   this._user.system_generated ||
                   this._user.is_owner)
               }
               .checked=${!!this._userId}
             >
               <span slot="headline"
-                >${this.hass!.localize(
+                >${this._localize(
                   "ui.panel.config.person.detail.allow_login"
                 )}</span
               >
               <span slot="supporting-text"
-                >${this.hass!.localize(
+                >${this._localize(
                   "ui.panel.config.person.detail.allow_login_description"
                 )}</span
               >
@@ -219,20 +250,20 @@ class DialogPersonDetail
 
             ${this._renderUserFields()}
             ${
-              this._deviceTrackersAvailable(this.hass)
+              this._deviceTrackersAvailable
                 ? html`
                     <p>
-                      ${this.hass.localize(
+                      ${this._localize(
                         "ui.panel.config.person.detail.device_tracker_intro"
                       )}
                     </p>
                     <ha-entities-picker
                       .value=${this._deviceTrackers}
                       .includeDomains=${includeDomains}
-                      .pickedEntityLabel=${this.hass.localize(
+                      .pickedEntityLabel=${this._localize(
                         "ui.panel.config.person.detail.device_tracker_picked"
                       )}
-                      .pickEntityLabel=${this.hass.localize(
+                      .pickEntityLabel=${this._localize(
                         "ui.panel.config.person.detail.device_tracker_pick"
                       )}
                       @value-changed=${this._deviceTrackersChanged}
@@ -241,20 +272,20 @@ class DialogPersonDetail
                   `
                 : html`
                     <p>
-                      ${this.hass!.localize(
+                      ${this._localize(
                         "ui.panel.config.person.detail.no_device_tracker_available_intro"
                       )}
                     </p>
                     <ul>
                       <li>
                         <a
-                          href=${documentationUrl(
-                            this.hass,
+                          href=${documentationUrlForVersion(
+                            this._hassConfig.config.version,
                             "/integrations/#presence-detection"
                           )}
                           target="_blank"
                           rel="noreferrer"
-                          >${this.hass!.localize(
+                          >${this._localize(
                             "ui.panel.config.person.detail.link_presence_detection_integrations"
                           )}</a
                         >
@@ -264,7 +295,7 @@ class DialogPersonDetail
                           @click=${this.closeDialog}
                           href="/config/integrations"
                         >
-                          ${this.hass!.localize(
+                          ${this._localize(
                             "ui.panel.config.person.detail.link_integrations_page"
                           )}</a
                         >
@@ -287,7 +318,7 @@ class DialogPersonDetail
                       (this._user && this._user.is_owner) || this._submitting
                     }
                   >
-                    ${this.hass!.localize("ui.panel.config.person.detail.delete")}
+                    ${this._localize("ui.panel.config.person.detail.delete")}
                   </ha-button>
                 `
               : html`<ha-button
@@ -295,7 +326,7 @@ class DialogPersonDetail
                   appearance="plain"
                   @click=${this.closeDialog}
                 >
-                  ${this.hass!.localize("ui.common.cancel")}
+                  ${this._localize("ui.common.cancel")}
                 </ha-button>`
           }
           <ha-button
@@ -305,8 +336,8 @@ class DialogPersonDetail
           >
             ${
               this._params.entry
-                ? this.hass!.localize("ui.common.save")
-                : this.hass!.localize("ui.common.add")
+                ? this._localize("ui.common.save")
+                : this._localize("ui.common.add")
             }
           </ha-button>
         </ha-dialog-footer>
@@ -326,19 +357,19 @@ class DialogPersonDetail
           ? html`
               <ha-row-item>
                 <span slot="headline"
-                  >${this.hass.localize(
+                  >${this._localize(
                     "ui.panel.config.person.detail.username"
                   )}</span
                 >
                 <span slot="supporting-text">${user.username}</span>
                 ${
-                  this.hass.user?.is_owner
+                  this._hassConfig.user?.is_owner
                     ? html`
                         <ha-icon-button
                           slot="end"
                           .path=${mdiPencil}
                           @click=${this._changeUsername}
-                          .label=${this.hass.localize(
+                          .label=${this._localize(
                             "ui.panel.config.person.detail.change_username"
                           )}
                         >
@@ -353,23 +384,23 @@ class DialogPersonDetail
       ${
         !user.system_generated &&
         hasHomeAssistantCredential &&
-        this.hass.user?.is_owner
+        this._hassConfig.user?.is_owner
           ? html`
               <ha-row-item>
                 <span slot="headline"
-                  >${this.hass.localize(
+                  >${this._localize(
                     "ui.panel.config.person.detail.password"
                   )}</span
                 >
                 <span slot="supporting-text">************</span>
                 ${
-                  this.hass.user?.is_owner
+                  this._hassConfig.user?.is_owner
                     ? html`
                         <ha-icon-button
                           slot="end"
                           .path=${mdiPencil}
                           @click=${this._changePassword}
-                          .label=${this.hass.localize(
+                          .label=${this._localize(
                             "ui.panel.config.person.detail.change_password"
                           )}
                         >
@@ -387,12 +418,12 @@ class DialogPersonDetail
         @change=${this._localOnlyChanged}
       >
         <span slot="headline"
-          >${this.hass.localize(
+          >${this._localize(
             "ui.panel.config.person.detail.local_access_only"
           )}</span
         >
         <span slot="supporting-text"
-          >${this.hass.localize(
+          >${this._localize(
             "ui.panel.config.person.detail.local_access_only_description"
           )}</span
         >
@@ -403,10 +434,10 @@ class DialogPersonDetail
         @change=${this._adminChanged}
       >
         <span slot="headline"
-          >${this.hass.localize("ui.panel.config.person.detail.admin")}</span
+          >${this._localize("ui.panel.config.person.detail.admin")}</span
         >
         <span slot="supporting-text"
-          >${this.hass.localize(
+          >${this._localize(
             "ui.panel.config.person.detail.admin_description"
           )}</span
         >
@@ -450,9 +481,9 @@ class DialogPersonDetail
     if (target.checked) {
       target.checked = false;
 
-      const users = await fetchUsers(this.hass.callWS);
+      const users = await fetchUsers(this._api.callWS);
       const currentLinkedUsers = new Set(
-        Object.values(this.hass.states)
+        Object.values(this._states ?? {})
           .filter(
             (s) =>
               computeDomain(s.entity_id) === "person" && s.attributes.user_id
@@ -482,11 +513,11 @@ class DialogPersonDetail
       }
 
       showListItemsDialog(this, {
-        title: this.hass.localize("ui.panel.config.person.detail.select_user"),
+        title: this._localize("ui.panel.config.person.detail.select_user"),
         items: [
           {
             iconPath: mdiAccountPlus,
-            label: this.hass.localize(
+            label: this._localize(
               "ui.panel.config.person.detail.create_new_user"
             ),
             action: addUserDialog,
@@ -503,22 +534,22 @@ class DialogPersonDetail
     } else if (this._userId) {
       if (
         !(await showConfirmationDialog(this, {
-          title: this.hass!.localize(
+          title: this._localize(
             "ui.panel.config.person.detail.confirm_delete_user_title"
           ),
-          text: this.hass!.localize(
+          text: this._localize(
             "ui.panel.config.person.detail.confirm_delete_user_text",
             { name: this._name }
           ),
-          confirmText: this.hass!.localize("ui.common.delete"),
-          dismissText: this.hass!.localize("ui.common.cancel"),
+          confirmText: this._localize("ui.common.delete"),
+          dismissText: this._localize("ui.common.cancel"),
           destructive: true,
         }))
       ) {
         target.checked = true;
         return;
       }
-      await deleteUser(this.hass, this._userId);
+      await deleteUser(this._api.callWS, this._userId);
       this._params?.refreshUsers?.();
       this._userId = undefined;
       this._user = undefined;
@@ -571,32 +602,28 @@ class DialogPersonDetail
     }
 
     const newUsername = await showPromptDialog(this, {
-      inputLabel: this.hass.localize(
+      inputLabel: this._localize(
         "ui.panel.config.users.change_username.new_username"
       ),
-      confirmText: this.hass.localize(
+      confirmText: this._localize(
         "ui.panel.config.users.change_username.change"
       ),
-      title: this.hass.localize(
-        "ui.panel.config.users.change_username.caption"
-      ),
+      title: this._localize("ui.panel.config.users.change_username.caption"),
       defaultValue: this._user.username!,
     });
     if (newUsername) {
       try {
-        await adminChangeUsername(this.hass, this._user.id, newUsername);
+        await adminChangeUsername(this._api.callWS, this._user.id, newUsername);
         this._params?.refreshUsers?.();
         this._user = { ...this._user, username: newUsername };
         showAlertDialog(this, {
-          text: this.hass.localize(
+          text: this._localize(
             "ui.panel.config.users.change_username.username_changed"
           ),
         });
       } catch (err: any) {
         showAlertDialog(this, {
-          title: this.hass.localize(
-            "ui.panel.config.users.change_username.failed"
-          ),
+          title: this._localize("ui.panel.config.users.change_username.failed"),
           text: err.message,
         });
       }
@@ -612,7 +639,7 @@ class DialogPersonDetail
           this._user?.group_ids.includes(SYSTEM_GROUP_ID_ADMIN) ||
         this._localOnly !== this._user?.local_only
       ) {
-        await updateUser(this.hass!, this._userId!, {
+        await updateUser(this._api.callWS, this._userId!, {
           name: this._name.trim(),
           group_ids: [
             this._isAdmin ? SYSTEM_GROUP_ID_ADMIN : SYSTEM_GROUP_ID_USER,
@@ -647,7 +674,7 @@ class DialogPersonDetail
     try {
       if (await this._params!.removeEntry?.()) {
         if (this._params!.entry!.user_id) {
-          deleteUser(this.hass, this._params!.entry!.user_id);
+          deleteUser(this._api.callWS, this._params!.entry!.user_id);
         }
         this.closeDialog();
       }

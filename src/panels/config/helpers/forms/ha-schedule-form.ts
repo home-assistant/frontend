@@ -29,6 +29,7 @@ import {
 import type { Schedule, ScheduleDay } from "../../../../data/schedule";
 import { weekdays } from "../../../../data/schedule";
 import { TimeZone } from "../../../../data/translation";
+import { fullCalendarLocale } from "../../../../resources/fullcalendar-locale";
 import {
   fullCalendarStyles,
   fullCalendarTheme,
@@ -202,7 +203,10 @@ class HaScheduleForm extends LitElement {
       HomeAssistantInternationalization | undefined;
 
     if (oldI18n && oldI18n.language !== this._i18n.language) {
-      this.calendar.setOption("locale", this._i18n.language);
+      this.calendar.setOption(
+        "locale",
+        fullCalendarLocale(this._i18n.language)
+      );
     }
   }
 
@@ -215,7 +219,7 @@ class HaScheduleForm extends LitElement {
   private _setupCalendar(): void {
     const config: CalendarOptions = {
       ...defaultFullCalendarConfig,
-      locale: this._i18n.language,
+      locale: fullCalendarLocale(this._i18n.language),
       firstDay: firstWeekdayIndex(this._i18n.locale),
       slotHeaderFormat: {
         hour: "numeric",

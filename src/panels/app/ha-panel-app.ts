@@ -195,7 +195,9 @@ class HaPanelApp extends LitElement {
       }
       this._iframeSubscribeUpdates = false;
       this._handleSafeArea = false;
-      this._autoRetryUntil = undefined;
+      // The app may have been started just before the panel opened, for
+      // example from the app info page. Wait for it before asking to retry.
+      this._autoRetryUntil = Date.now() + START_WAIT_TIME;
       this._fetchData(addon);
     }
   }

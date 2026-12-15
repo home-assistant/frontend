@@ -142,6 +142,39 @@ const statisticsTableParams = {
   group: "string?",
 } satisfies Redirect["params"];
 
+// The States tool reads these from the link
+const toolsStateParams = {
+  search: "string?",
+  floor: "string?",
+  area: "string?",
+  area_match: "string?",
+  device: "string?",
+  device_match: "string?",
+  entity: "string?",
+  entity_match: "string?",
+  device_class: "string?",
+  device_class_match: "string?",
+  domain: "string?",
+  domain_match: "string?",
+  entity_domain: "string?",
+  entity_domain_match: "string?",
+  label: "string?",
+  label_match: "string?",
+  state: "string?",
+  state_match: "string?",
+  attribute: "string?",
+  open: "string?",
+  view: "string?",
+  sort: "string?",
+  direction: "string?",
+  sidebar: "string?",
+  filters: "string?",
+  no_area: "string?",
+  no_device: "string?",
+  no_device_class: "string?",
+  no_label: "string?",
+} satisfies Redirect["params"];
+
 // The application credentials table reads these from the link
 const applicationCredentialsTableParams = {
   search: "string?",
@@ -212,6 +245,7 @@ export const getMyRedirects = (): Redirects => ({
   },
   tools_states: {
     redirect: "/config/tools/state",
+    params: toolsStateParams,
   },
   tools_action_history: {
     component: "logbook",
@@ -247,6 +281,7 @@ export const getMyRedirects = (): Redirects => ({
   },
   developer_states: {
     redirect: "/config/tools/state",
+    params: toolsStateParams,
   },
   developer_services: {
     redirect: "/config/tools/action",
@@ -893,10 +928,7 @@ class HaPanelMy extends LitElement {
         default:
           error = this.hass.localize("ui.panel.my.error") || "Unknown error";
       }
-      return html`<hass-error-screen
-        .error=${error}
-        .hass=${this.hass}
-      ></hass-error-screen>`;
+      return html`<hass-error-screen .error=${error}></hass-error-screen>`;
     }
     return nothing;
   }

@@ -41,7 +41,7 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 3. **load error row**: an error alert with a retry button.
 4. **rows**: virtualised with `lit-virtualizer`.
 5. **group headers**: a collapse button, the group name and optional group actions.
-6. **sticky group header**: a copy of the current group header pinned at the top while scrolling.
+6. **sticky group header**: a copy of the current group header pinned at the top while scrolling, unless that group is collapsed.
 7. **skeleton rows**: shown while loading.
 8. **empty row**: a message when there is no data or nothing matches.
 
@@ -56,6 +56,8 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 - `variant.1` Narrow: only the main column and columns marked for narrow show. The main cell lists the other values under its value.
 - `variant.2` Auto height: the table is as tall as its rows, without the inner scroller or the sticky group header.
 - `variant.3` Column types: numeric, icon, icon button, overflow menu and overflow.
+- `variant.4` `[open]` Flexible row height: rows grow to fit their content, from the normal row height up, and cells sit at the top of the row. Group headers keep their normal height. Off by default, so rows keep one height. Has no effect with auto height, whose table height comes from a fixed row height. For tables whose cells can hold several lines, such as the States tool's attributes.
+- `variant.5` `[open]` Wrapping column: with flexible row height, a column marked to wrap shows its text over several lines instead of cutting it off. Off by default.
 
 **States** `[review]`
 
@@ -65,6 +67,7 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 - `state.4` Selected rows are marked and carry `aria-selected`. Rows that can't be selected have a disabled checkbox.
 - `state.5` Clickable: the main value is a button and rows react to clicks.
 - `state.6` Collapsed groups hide their rows.
+- `state.7` `[open]` Current row: the row whose id is `activeRowId` has a primary outline, like the automation editor's row in its sidebar, and carries `aria-current`. None by default. For pages that show a row beside the table, such as the States tool's sidebar.
 
 **Behaviour** `[review]`
 
@@ -76,6 +79,7 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 - `behaviour.6` Toggling a group keeps its header in view.
 - `behaviour.7` Cells cut off by their width get a title with the full text on hover or focus.
 - `behaviour.8` Columns can be reordered and hidden. The scroll position is restored.
+- `behaviour.9` Collapsed groups don't get a sticky group header.
 
 **Content** `[review]`
 
@@ -91,6 +95,7 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 - `accessibility.5` After a mouse click on a heading, focus moves to the scroller. A keyboard click keeps focus on the sort button.
 - `accessibility.6` The sticky copy of a group header hides its button and name from assistive technology, and its button is inert.
 - `accessibility.7` Focused rows stay clear of the sticky group header.
+- `accessibility.8` A page can return focus to a clickable row with `focusRow`, without scrolling. When the row isn't rendered, focus goes to the scroller.
 
 **Integration**
 
@@ -109,6 +114,7 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 `[review]`
 
 - A `LitElement` with `lit-virtualizer`. Sorting and filtering run in `sort-filter-worker.ts`.
+- Rows have one height from `--data-table-row-height`. `flexible-row-height` lets them grow instead; `lit-virtualizer` already measures each row, so scrolling needs nothing more.
 - Theme-facing custom properties are public API.
 
 ## 4. Usage
@@ -128,3 +134,4 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 | before record | A keyboard click on a heading keeps focus on the sort button         | A keyboard click has no click detail                                                                                                              | code comment |
 | before record | A toggled group's header is scrolled to the very top directly        | scrollIntoView would leave room for the sticky header                                                                                             | code comment |
 | before record | A header less than a pixel below the top counts as reached           | Rows can sit at fractional positions                                                                                                              | code comment |
+| 2026-11-17    | A collapsed group's header isn't pinned                              | A collapsed group has no rows to keep in context, so the copy would only cover the next group's header                                            | PR #55985    |

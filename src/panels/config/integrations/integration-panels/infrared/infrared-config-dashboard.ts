@@ -49,7 +49,6 @@ export class InfraredConfigDashboard extends LitElement {
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .header=${this.hass.localize("ui.panel.config.infrared.title")}
         back-path="/config/connectivity"

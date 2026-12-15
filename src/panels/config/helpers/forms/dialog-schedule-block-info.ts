@@ -1,15 +1,16 @@
 import type { CSSResultGroup } from "lit";
 import { html, LitElement, nothing } from "lit";
 import memoizeOne from "memoize-one";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-dialog-footer";
 import "../../../../components/ha-dialog";
 import "../../../../components/ha-form/ha-form";
 import "../../../../components/ha-button";
 import { DirtyStateProviderMixin } from "../../../../mixins/dirty-state-provider-mixin";
 import { haStyleDialog } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
 import type {
   ScheduleBlockInfo,
   ScheduleBlockInfoDialogParams,
@@ -20,7 +21,7 @@ import type { SchemaUnion } from "../../../../components/ha-form/types";
 class DialogScheduleBlockInfo extends DirtyStateProviderMixin<ScheduleBlockInfo>()(
   LitElement
 ) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _error?: Record<string, string>;
 
@@ -85,7 +86,7 @@ class DialogScheduleBlockInfo extends DirtyStateProviderMixin<ScheduleBlockInfo>
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${this.hass!.localize(
+        header-title=${this._localize(
           "ui.dialogs.helper_settings.schedule.edit_schedule_block"
         )}
         .preventScrimClose=${this.isDirtyState}
@@ -94,7 +95,6 @@ class DialogScheduleBlockInfo extends DirtyStateProviderMixin<ScheduleBlockInfo>
         <div>
           <ha-form
             autofocus
-            .hass=${this.hass}
             .schema=${this._schema(this._expand)}
             .data=${this._data}
             .error=${this._error}
@@ -109,14 +109,14 @@ class DialogScheduleBlockInfo extends DirtyStateProviderMixin<ScheduleBlockInfo>
             appearance="filled"
             variant="danger"
           >
-            ${this.hass!.localize("ui.common.delete")}
+            ${this._localize("ui.common.delete")}
           </ha-button>
           <ha-button
             slot="primaryAction"
             @click=${this._updateBlock}
             .disabled=${!this.isDirtyState}
           >
-            ${this.hass!.localize("ui.common.save")}
+            ${this._localize("ui.common.save")}
           </ha-button>
         </ha-dialog-footer>
       </ha-dialog>
@@ -152,13 +152,13 @@ class DialogScheduleBlockInfo extends DirtyStateProviderMixin<ScheduleBlockInfo>
   ) => {
     switch (schema.name) {
       case "from":
-        return this.hass!.localize("ui.dialogs.helper_settings.schedule.start");
+        return this._localize("ui.dialogs.helper_settings.schedule.start");
       case "to":
-        return this.hass!.localize("ui.dialogs.helper_settings.schedule.end");
+        return this._localize("ui.dialogs.helper_settings.schedule.end");
       case "data":
-        return this.hass!.localize("ui.dialogs.helper_settings.schedule.data");
+        return this._localize("ui.dialogs.helper_settings.schedule.data");
       case "more_options":
-        return this.hass!.localize(
+        return this._localize(
           "ui.dialogs.helper_settings.generic.more_options"
         );
     }

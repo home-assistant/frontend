@@ -1,6 +1,7 @@
 import type { PropertyValues } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import { hasTemplate } from "../../../../../common/string/has-template";
 import type { HaDurationData } from "../../../../../components/ha-duration-input";
@@ -8,7 +9,6 @@ import "../../../../../components/ha-alert";
 import "../../../../../components/ha-duration-input";
 import type { DelayAction } from "../../../../../data/script";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
-import type { HomeAssistant } from "../../../../../types";
 import type { ActionElement } from "../ha-automation-action-row";
 import { createDurationData } from "../../../../../common/datetime/create_duration_data";
 import { errorMessage } from "../../automation-errors";
@@ -20,13 +20,13 @@ export class HaDelayAction extends LitElement implements ActionElement {
     inlineFields: ["delay"],
   });
 
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean }) public disabled = false;
 
   @property({ attribute: false }) public action!: DelayAction;
 
   @state() private _timeData?: HaDurationData;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   public static get defaultConfig(): DelayAction {
     return { delay: "" };
@@ -48,7 +48,7 @@ export class HaDelayAction extends LitElement implements ActionElement {
       return;
     }
     const err = this.action
-      ? HaDelayAction.checkUiSupport(this.hass.localize, this.action)
+      ? HaDelayAction.checkUiSupport(this._localize, this.action)
       : undefined;
     if (err) {
       fireEvent(this, "ui-mode-not-available", err);
@@ -59,14 +59,14 @@ export class HaDelayAction extends LitElement implements ActionElement {
   }
 
   protected render() {
-    const label = this.hass.localize(
+    const label = this._localize(
       "ui.panel.config.automation.editor.actions.type.delay.delay"
     );
     const error = this._fieldErrors.fieldError("delay");
     return html`${
         error
           ? html`<ha-alert own-margin alert-type="error">
-              ${errorMessage(this.hass.localize, error, label)}
+              ${errorMessage(this._localize, error, label)}
             </ha-alert>`
           : nothing
       }

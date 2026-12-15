@@ -417,7 +417,7 @@ export class VoiceAssistantsExpose extends LitElement {
 
   private async _fetchEntities() {
     const entries = await getExtendedEntityRegistryEntries(
-      this.hass,
+      this.hass.callWS,
       Object.keys(this._entities)
     );
     this._extEntities = Object.fromEntries(
@@ -483,7 +483,6 @@ export class VoiceAssistantsExpose extends LitElement {
 
     return html`
       <hass-tabs-subpage-data-table
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config"
         .route=${this.route}

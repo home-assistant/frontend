@@ -2,13 +2,16 @@ import { mdiBackupRestore, mdiCalendar, mdiInformationOutline } from "@mdi/js";
 import { addHours, differenceInDays, isToday, isTomorrow } from "date-fns";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import type { ContextType } from "@lit/context";
+import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import {
   formatDate,
   formatDateWeekday,
 } from "../../../../../common/datetime/format_date";
 import { relativeTime } from "../../../../../common/datetime/relative_time";
+import { consume } from "../../../../../common/decorators/consume";
+import { transform } from "../../../../../common/decorators/transform";
 import type { LocalizeKeys } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-button";
 import "../../../../../components/ha-card";
@@ -24,20 +27,47 @@ import {
   BackupScheduleRecurrence,
   getFormattedBackupTime,
 } from "../../../../../data/backup";
+import {
+  configContext,
+  internationalizationContext,
+} from "../../../../../data/context";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant } from "../../../../../types";
+import type { HomeAssistantConfig } from "../../../../../types";
 import { showAlertDialog } from "../../../../lovelace/custom-card-helpers";
 import "../ha-backup-summary-card";
 
 @customElement("ha-backup-overview-summary")
 class HaBackupOverviewBackups extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HomeAssistantConfig["config"]>({
+    transformer: ({ config }) => config,
+  })
+  private _hassConfig!: HomeAssistantConfig["config"];
 
   @property({ attribute: false }) public backups: BackupContent[] = [];
 
   @property({ attribute: false }) public config!: BackupConfig;
 
   @property({ type: Boolean }) public fetching = false;
+
+  private _interval?: number;
+
+  public connectedCallback(): void {
+    super.connectedCallback();
+    // Relative times, day labels and the overdue state depend on the current time
+    this._interval = window.setInterval(() => this.requestUpdate(), 60000);
+  }
+
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
+    window.clearInterval(this._interval);
+    this._interval = undefined;
+  }
 
   private _sortedBackups = memoizeOne((backups: BackupContent[]) =>
     backups
@@ -99,7 +129,7 @@ class HaBackupOverviewBackups extends LitElement {
                                 lastCompletedDate
                               )}
                               .path=${mdiInformationOutline}
-                              .label=${this.hass.localize(
+                              .label=${this._i18n.localize(
                                 "ui.common.more_info"
                               )}
                             ></ha-icon-button>
@@ -120,7 +150,7 @@ class HaBackupOverviewBackups extends LitElement {
 
     if (this.fetching) {
       return this._renderSummaryCard(
-        this.hass.localize("ui.panel.config.backup.overview.summary.loading"),
+        this._i18n.localize("ui.panel.config.backup.overview.summary.loading"),
         "none",
         null,
         null
@@ -142,8 +172,8 @@ class HaBackupOverviewBackups extends LitElement {
       : undefined;
 
     const backupTime = getFormattedBackupTime(
-      this.hass.locale,
-      this.hass.config,
+      this._i18n.locale,
+      this._hassConfig,
       nextAutomaticDate || this.config.schedule.time
     );
 
@@ -155,25 +185,25 @@ class HaBackupOverviewBackups extends LitElement {
       (this.config.schedule.recurrence ===
         BackupScheduleRecurrence.CUSTOM_DAYS &&
         this.config.schedule.days.length === 0)
-        ? this.hass.localize(
+        ? this._i18n.localize(
             `ui.panel.config.backup.overview.summary.no_automatic_backup`
           )
         : nextAutomaticDate
-          ? this.hass.localize(
+          ? this._i18n.localize(
               `ui.panel.config.backup.overview.summary.next_automatic_backup`,
               {
                 day: isTomorrow(nextAutomaticDate)
-                  ? this.hass.localize(
+                  ? this._i18n.localize(
                       "ui.panel.config.backup.overview.summary.tomorrow"
                     )
                   : isToday(nextAutomaticDate)
-                    ? this.hass.localize(
+                    ? this._i18n.localize(
                         "ui.panel.config.backup.overview.summary.today"
                       )
                     : formatDateWeekday(
                         nextAutomaticDate,
-                        this.hass.locale,
-                        this.hass.config
+                        this._i18n.locale,
+                        this._hassConfig
                       ),
                 time: backupTime,
               }
@@ -185,16 +215,16 @@ class HaBackupOverviewBackups extends LitElement {
       const lastUploadedBackup = this._lastUploadedBackup(this.backups);
 
       return this._renderSummaryCard(
-        this.hass.localize(
+        this._i18n.localize(
           "ui.panel.config.backup.overview.summary.last_backup_failed_heading"
         ),
         "error",
-        this.hass.localize(
+        this._i18n.localize(
           "ui.panel.config.backup.overview.summary.last_backup_failed_description",
           {
             relative_time: relativeTime(
               lastAttemptDate,
-              this.hass.locale,
+              this._i18n.locale,
               now,
               true
             ),
@@ -202,12 +232,12 @@ class HaBackupOverviewBackups extends LitElement {
         ),
         lastUploadedBackup || nextBackupDescription
           ? lastUploadedBackup
-            ? this.hass.localize(
+            ? this._i18n.localize(
                 "ui.panel.config.backup.overview.summary.last_successful_backup_description",
                 {
                   relative_time: relativeTime(
                     new Date(lastUploadedBackup.date),
-                    this.hass.locale,
+                    this._i18n.locale,
                     now,
                     true
                   ),
@@ -222,11 +252,11 @@ class HaBackupOverviewBackups extends LitElement {
     // If no backups yet, show warning
     if (!lastBackup) {
       return this._renderSummaryCard(
-        this.hass.localize(
+        this._i18n.localize(
           "ui.panel.config.backup.overview.summary.no_backup_heading"
         ),
         "warning",
-        this.hass.localize(
+        this._i18n.localize(
           "ui.panel.config.backup.overview.summary.no_backup_description"
         ),
         nextBackupDescription,
@@ -259,28 +289,28 @@ class HaBackupOverviewBackups extends LitElement {
       const type = failedTypes.join("_");
 
       return this._renderSummaryCard(
-        this.hass.localize(
+        this._i18n.localize(
           "ui.panel.config.backup.overview.summary.last_backup_failed_heading"
         ),
         "error",
-        this.hass.localize(
+        this._i18n.localize(
           `ui.panel.config.backup.overview.summary.last_backup_failed_${type}_description` as LocalizeKeys,
           {
             relative_time: relativeTime(
               lastAttemptDate,
-              this.hass.locale,
+              this._i18n.locale,
               now,
               true
             ),
           }
         ),
         lastUploadedBackup
-          ? this.hass.localize(
+          ? this._i18n.localize(
               "ui.panel.config.backup.overview.summary.last_successful_backup_description",
               {
                 relative_time: relativeTime(
                   new Date(lastUploadedBackup.date),
-                  this.hass.locale,
+                  this._i18n.locale,
                   now,
                   true
                 ),
@@ -292,12 +322,12 @@ class HaBackupOverviewBackups extends LitElement {
       );
     }
 
-    const lastSuccessfulBackupDescription = this.hass.localize(
+    const lastSuccessfulBackupDescription = this._i18n.localize(
       "ui.panel.config.backup.overview.summary.last_successful_backup_description",
       {
         relative_time: relativeTime(
           new Date(lastBackup.date),
-          this.hass.locale,
+          this._i18n.locale,
           now,
           true
         ),
@@ -317,7 +347,7 @@ class HaBackupOverviewBackups extends LitElement {
       numberOfDays >= 7;
 
     return this._renderSummaryCard(
-      this.hass.localize(
+      this._i18n.localize(
         `ui.panel.config.backup.overview.summary.${isOverdue ? "backup_too_old_heading" : "backup_success_heading"}`,
         { count: numberOfDays }
       ),
@@ -331,13 +361,13 @@ class HaBackupOverviewBackups extends LitElement {
   private _createAdditionalBackupDescription =
     (lastCompletedDate: Date) => () => {
       showAlertDialog(this, {
-        text: this.hass.localize(
+        text: this._i18n.localize(
           "ui.panel.config.backup.overview.summary.additional_backup_description",
           {
             date: formatDate(
               lastCompletedDate,
-              this.hass.locale,
-              this.hass.config
+              this._i18n.locale,
+              this._hassConfig
             ),
           }
         ),
