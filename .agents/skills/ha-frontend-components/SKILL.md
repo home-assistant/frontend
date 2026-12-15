@@ -104,6 +104,8 @@ Use `ShortcutManager` from `src/common/keyboard/shortcuts.ts` for keyboard short
 
 Use `ha-tooltip` from `src/components/ha-tooltip.ts` for contextual hover help. See `src/components/ha-label.ts` for an example.
 
+A tooltip only opens on hover and focus, so don't put text people need behind an icon with a tooltip. For help text behind an (i) icon, use `hac-info-button` from `@home-assistant/components/info-button`: it's a real button that opens on a tap, with a name from `accessible-label`. See `src/panels/config/automation/add-automation-element/ha-automation-add-items.ts` for an example.
+
 ## Panels And Lovelace Cards
 
 Panels commonly extend `SubscribeMixin(LitElement)` and receive route and narrow-layout properties.
