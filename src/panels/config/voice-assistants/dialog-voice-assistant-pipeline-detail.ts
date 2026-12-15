@@ -274,13 +274,17 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
 
   private _valueChanged(ev: CustomEvent) {
     this._error = undefined;
-    const value = {};
+    const value: Partial<AssistPipeline> = {};
     (ev.currentTarget as any)
       .getAttribute("keys")
       .split(",")
       .forEach((key) => {
         value[key] = ev.detail.value[key];
       });
+    if ("waiting_phrases" in value) {
+      // The text selector reports an emptied list as undefined, but core stores []
+      value.waiting_phrases ??= [];
+    }
     this._data = { ...this._data, ...value };
     this._updateDirtyState(this._data);
   }
