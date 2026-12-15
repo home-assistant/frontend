@@ -59,7 +59,7 @@ export class HuiDiscoveredDevicesCard
     new ConnectionSubscriptionController(this, {
       enabled: () => Boolean(this._user?.is_admin),
       subscribe: (connection) =>
-        subscribeConfigFlowInProgress({ connection }, (messages) =>
+        subscribeConfigFlowInProgress(connection, (messages) =>
           this._handleFlowMessages(messages)
         ),
     });

@@ -463,7 +463,7 @@ class HaConfigHardwareOverview extends SubscribeMixin(LitElement) {
 
   private async _load() {
     if (isComponentLoaded(this.hass.config, "usb")) {
-      await scanUSBDevices(this.hass);
+      await scanUSBDevices(this.hass.callWS);
     }
 
     const isHassioLoaded = isComponentLoaded(this.hass.config, "hassio");
