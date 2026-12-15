@@ -7,7 +7,6 @@ import { navigate } from "../../../common/navigate";
 import "../../../components/ha-dropdown";
 import "../../../components/ha-dropdown-item";
 import "../../../components/ha-icon-button";
-import "../../../components/ha-icon-button-arrow-prev";
 import "../../../components/ha-tab-group";
 import "../../../components/ha-tab-group-tab";
 import "../../../components/ha-top-app-bar-fixed";
@@ -75,10 +74,6 @@ class PanelTools extends LitElement {
     const page = this._page;
     return html`
       <ha-top-app-bar-fixed .narrow=${this.narrow}>
-        <ha-icon-button-arrow-prev
-          slot="navigationIcon"
-          @click=${this._handleBack}
-        ></ha-icon-button-arrow-prev>
         <div slot="title">
           ${this.hass.localize("ui.panel.config.dashboard.tools.main")}
         </div>
@@ -151,10 +146,6 @@ class PanelTools extends LitElement {
 
   private get _page() {
     return this.route.path.substr(1);
-  }
-
-  private _handleBack() {
-    navigate("/config");
   }
 
   static readonly styles: CSSResultGroup = css`

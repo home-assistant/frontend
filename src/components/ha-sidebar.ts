@@ -10,15 +10,13 @@ import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
-import memoizeOne from "memoize-one";
 import { fireEvent } from "../common/dom/fire_event";
-import { stringCompare } from "../common/string/compare";
 import { computeRTL } from "../common/util/compute_rtl";
 import { throttle } from "../common/util/throttle";
 import { subscribeFrontendUserData } from "../data/frontend";
 import type { ActionHandlerEvent } from "../data/lovelace/action_handler";
 import {
-  FIXED_PANELS,
+  computePanels,
   getDefaultPanelUrlPath,
   getPanelIcon,
   getPanelIconPath,
@@ -45,118 +43,6 @@ import "./ha-tooltip";
 import "./item/ha-list-item-button";
 import "./list/ha-list-nav";
 import "./user/ha-user-badge";
-
-const SORT_VALUE_URL_PATHS = {
-  energy: 1,
-  map: 2,
-  logbook: 3,
-  history: 4,
-};
-
-const panelSorter = (
-  reverseSort: string[],
-  defaultPanel: string,
-  a: PanelInfo,
-  b: PanelInfo,
-  language: string
-) => {
-  const indexA = reverseSort.indexOf(a.url_path);
-  const indexB = reverseSort.indexOf(b.url_path);
-  if (indexA !== indexB) {
-    if (indexA < indexB) {
-      return 1;
-    }
-    return -1;
-  }
-  return defaultPanelSorter(defaultPanel, a, b, language);
-};
-
-const defaultPanelSorter = (
-  defaultPanel: string,
-  a: PanelInfo,
-  b: PanelInfo,
-  language: string
-) => {
-  // Put all the Lovelace at the top.
-  const aLovelace = a.component_name === "lovelace";
-  const bLovelace = b.component_name === "lovelace";
-
-  if (a.url_path === defaultPanel) {
-    return -1;
-  }
-  if (b.url_path === defaultPanel) {
-    return 1;
-  }
-
-  if (aLovelace && bLovelace) {
-    return stringCompare(a.title!, b.title!, language);
-  }
-  if (aLovelace && !bLovelace) {
-    return -1;
-  }
-  if (bLovelace) {
-    return 1;
-  }
-
-  const aBuiltIn = a.url_path in SORT_VALUE_URL_PATHS;
-  const bBuiltIn = b.url_path in SORT_VALUE_URL_PATHS;
-
-  if (aBuiltIn && bBuiltIn) {
-    return SORT_VALUE_URL_PATHS[a.url_path] - SORT_VALUE_URL_PATHS[b.url_path];
-  }
-  if (aBuiltIn) {
-    return -1;
-  }
-  if (bBuiltIn) {
-    return 1;
-  }
-  // both not built in, sort by title
-  return stringCompare(a.title!, b.title!, language);
-};
-
-export const computePanels = memoizeOne(
-  (
-    panels: HomeAssistant["panels"],
-    defaultPanel: string,
-    panelsOrder: string[],
-    hiddenPanels: string[],
-    locale: HomeAssistant["locale"]
-  ): [PanelInfo[], PanelInfo[]] => {
-    if (!panels) {
-      return [[], []];
-    }
-
-    const beforeSpacer: PanelInfo[] = [];
-
-    const allPanels = Object.values(panels).filter(
-      (panel) => !FIXED_PANELS.includes(panel.url_path)
-    );
-
-    allPanels.forEach((panel) => {
-      const isDefaultPanel = panel.url_path === defaultPanel;
-
-      if (
-        !isDefaultPanel &&
-        (!panel.title ||
-          panel.show_in_sidebar === false ||
-          hiddenPanels.includes(panel.url_path) ||
-          (panel.default_visible === false &&
-            !panelsOrder.includes(panel.url_path)))
-      ) {
-        return;
-      }
-      beforeSpacer.push(panel);
-    });
-
-    const reverseSort = [...panelsOrder].reverse();
-
-    beforeSpacer.sort((a, b) =>
-      panelSorter(reverseSort, defaultPanel, a, b, locale.language)
-    );
-
-    return [beforeSpacer, []];
-  }
-);
 
 @customElement("ha-sidebar")
 class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {

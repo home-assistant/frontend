@@ -16,6 +16,9 @@ export interface CoreFrontendUserData {
 export interface SidebarFrontendUserData {
   panelOrder?: string[];
   hiddenPanels?: string[];
+  /** Navigation destination ids pinned to the rail and bottom bar, after the
+   * landing page. Undefined until the user arranges their pins. */
+  pins?: string[];
 }
 
 export interface ESPHomeFrontendUserData {

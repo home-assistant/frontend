@@ -59,7 +59,7 @@ import { haStyle } from "../../../resources/styles";
 import type { HomeAssistant, Route } from "../../../types";
 import { documentationUrl } from "../../../util/documentation-url";
 import { showToast } from "../../../util/toast";
-import { configSections } from "../config-sections";
+import { ownPageTabs } from "../config-sections";
 import { showAddBlueprintDialog } from "./show-dialog-import-blueprint";
 
 const BARE_PATH = "/config/blueprint";
@@ -387,7 +387,7 @@ class HaBlueprintOverview extends LitElement {
         .narrow=${this.narrow}
         back-path="/config"
         .route=${this.route}
-        .tabs=${configSections.automations}
+        .tabs=${ownPageTabs.blueprints}
         .columns=${this._columns(this.hass.localize, this.narrow)}
         .data=${this._processedBlueprints(
           this.blueprints,

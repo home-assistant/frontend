@@ -8,14 +8,13 @@ import { expect, test } from "@playwright/test";
 import { load } from "js-yaml";
 import { readFileSync } from "node:fs";
 import {
-  appSidebar,
-  appSidebarConfig,
-  appSidebarPanel,
+  appNavigation,
+  appNavigationPin,
   assertElementContent,
   defineLinkSmokeTests,
   defineRouteSmokeTests,
-  ensureAppSidebarPanelVisible,
   goToPanel,
+  openAppLibraryPage,
   openMoreInfoDialog,
   openSystemLogDetail,
 } from "./app/src/helpers";
@@ -49,28 +48,25 @@ test.describe("App shell", () => {
     expectNoPageErrors(errors, undefined, []);
   });
 
-  test("sidebar renders with expected panels", async ({ page }) => {
+  test("navigation renders the default pins", async ({ page }) => {
     await goToPanel(page, "/lovelace");
 
     await Promise.all([
-      // Regular panels use #sidebar-panel-{urlPath} inside ha-sidebar's shadow root.
-      ...["lovelace", "map", "energy", "history"].map((urlPath) =>
-        expect(appSidebarPanel(page, urlPath)).toBeAttached({
+      ...["devices", "automations", "energy", "tools", "config"].map((id) =>
+        expect(appNavigationPin(page, id)).toBeAttached({
           timeout: QUICK_TIMEOUT,
         })
       ),
-      // Config has its own special element with id="sidebar-config".
-      expect(appSidebarConfig(page)).toBeAttached({
+      expect(appNavigation(page).locator("#nav-library")).toBeAttached({
         timeout: QUICK_TIMEOUT,
       }),
     ]);
   });
 
-  test("sidebar navigation changes the active panel", async ({ page }) => {
+  test("the Library opens pages that are not pinned", async ({ page }) => {
     await goToPanel(page, "/lovelace");
 
-    const historyLink = await ensureAppSidebarPanelVisible(page, "history");
-    await historyLink.click();
+    await openAppLibraryPage(page, "History");
 
     await expect(page).toHaveURL(/\/#\/history$/, { timeout: QUICK_TIMEOUT });
     await expect(
@@ -78,50 +74,56 @@ test.describe("App shell", () => {
     ).toBeAttached({ timeout: PANEL_TIMEOUT });
   });
 
-  test("sidebar renders notification badge", async ({ page }) => {
+  test("navigation renders notification badge", async ({ page }) => {
     await goToPanel(page, "/lovelace");
 
-    const sidebar = appSidebar(page);
-    await expect(sidebar).toBeAttached({ timeout: QUICK_TIMEOUT });
-
-    const notificationsLink = sidebar.locator("#sidebar-notifications");
-    await expect(notificationsLink).toBeAttached({ timeout: QUICK_TIMEOUT });
-    await expect(notificationsLink.locator(".badge").first()).toHaveText("1", {
+    const notifications = appNavigation(page).locator("#nav-notifications");
+    await expect(notifications).toBeAttached({ timeout: QUICK_TIMEOUT });
+    await expect(notifications.locator(".badge").first()).toHaveText("1", {
       timeout: QUICK_TIMEOUT,
     });
   });
 
-  test("sidebar marks the active panel as selected", async ({ page }) => {
-    const lovelaceLink = appSidebarPanel(page, "lovelace");
-    const historyLink = appSidebarPanel(page, "history");
+  test("navigation marks the active pin as selected", async ({ page }) => {
+    const energyPin = appNavigationPin(page, "energy");
+    const devicesPin = appNavigationPin(page, "devices");
+    const settingsPin = appNavigationPin(page, "config");
 
-    await goToPanel(page, "/lovelace");
-    await expect(lovelaceLink).toHaveClass(/selected/, {
+    await goToPanel(page, "/energy");
+    await expect(energyPin).toHaveClass(/selected/, {
       timeout: QUICK_TIMEOUT,
     });
-    await expect(historyLink).not.toHaveClass(/selected/);
+    await expect(settingsPin).not.toHaveClass(/selected/);
 
-    await goToPanel(page, "/history");
-    await expect(historyLink).toHaveClass(/selected/, {
+    // A page inside Settings marks its own pin, not Settings.
+    await goToPanel(page, "/config/devices/dashboard");
+    await expect(devicesPin).toHaveClass(/selected/, {
       timeout: QUICK_TIMEOUT,
     });
-    await expect(lovelaceLink).not.toHaveClass(/selected/);
+    await expect(settingsPin).not.toHaveClass(/selected/);
+    await expect(energyPin).not.toHaveClass(/selected/);
   });
 
-  test("non-admin user does NOT see config panel in sidebar", async ({
+  test("non-admin user does NOT see Settings in the navigation", async ({
     page,
   }) => {
-    // Navigate to a panel route so the sidebar actually renders, then apply
-    // the non-admin scenario via query param.
+    // Navigate to a panel route so the navigation actually renders, then
+    // apply the non-admin scenario via query param.
     await goToPanel(page, "/?scenario=non-admin#/lovelace");
 
-    // Wait for the sidebar to mount before asserting on its contents.
-    await expect(appSidebar(page)).toBeAttached({ timeout: QUICK_TIMEOUT });
-
-    // Config panel is adminOnly — should not appear for non-admin.
-    await expect(appSidebarConfig(page)).not.toBeAttached({
+    // Wait for the pins before asserting on them.
+    await expect(appNavigationPin(page, "energy")).toBeAttached({
       timeout: QUICK_TIMEOUT,
     });
+
+    // Settings and its pages are admin only, so they are not pinned.
+    await Promise.all(
+      ["config", "devices", "automations", "tools"].map((id) =>
+        expect(appNavigationPin(page, id)).not.toBeAttached({
+          timeout: QUICK_TIMEOUT,
+        })
+      )
+    );
   });
 });
 
@@ -516,9 +518,9 @@ test.describe("Lovelace dashboard", () => {
 
   test("admin user sees edit button", async ({ page }) => {
     await goToPanel(page, "/lovelace");
-    // The edit FAB / menu button is present for admins
+    // Admins can start editing the dashboard from its toolbar
     await expect(
-      page.locator("[data-testid='edit-mode-button'], ha-menu-button")
+      page.locator("hui-root").getByRole("button", { name: "Edit dashboard" })
     ).toBeAttached({ timeout: QUICK_TIMEOUT });
   });
 
@@ -966,24 +968,25 @@ test.describe("Config panel", () => {
     expectNoPageErrors(errors);
   });
 
-  const getDashboard = async (page) => {
+  // The Settings menu sits beside the Settings pages on wide screens
+  const getSettingsMenu = async (page) => {
     await goToPanel(page, "/config");
-    const dashboard = page.locator("ha-config-dashboard");
-    await expect(dashboard).toBeAttached({ timeout: QUICK_TIMEOUT });
-    return dashboard;
+    const menu = page.locator("ha-config-settings-menu");
+    await expect(menu).toBeAttached({ timeout: QUICK_TIMEOUT });
+    return menu;
   };
 
   defineLinkSmokeTests(
-    "config links point to expected pages",
+    "Settings menu links point to expected pages",
     configLinks,
-    getDashboard
+    getSettingsMenu
   );
 
-  // Reached by clicking through from the dashboard: the e2e harness only
-  // resolves config panel translations once the dashboard has mounted.
+  // Reached by clicking through from the Settings menu: the e2e harness only
+  // resolves config panel translations once the config panel has mounted.
   const getConnectivity = async (page) => {
-    const dashboard = await getDashboard(page);
-    await dashboard.getByRole("link", { name: /^Connectivity\b/ }).click();
+    const menu = await getSettingsMenu(page);
+    await menu.getByRole("link", { name: /^Connectivity\b/ }).click();
     const connectivity = page.locator("ha-config-connectivity");
     await expect(connectivity).toBeAttached({ timeout: PANEL_TIMEOUT });
     return connectivity;

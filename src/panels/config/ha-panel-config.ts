@@ -1,10 +1,13 @@
+import { ContextProvider } from "@lit/context";
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
+import { adoptStyles, css, html, nothing, render } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
 import { listenMediaQuery } from "../../common/dom/media_query";
 import type { CloudStatus } from "../../data/cloud";
+import { backToSettingsOverviewContext } from "../../data/context";
 import { fetchCloudStatus, subscribeCloudEvents } from "../../data/cloud";
 import {
   entityRegistryByEntityId,
@@ -13,6 +16,8 @@ import {
 import type { RouterOptions } from "../../layouts/hass-router-page";
 import { HassRouterPage } from "../../layouts/hass-router-page";
 import type { HomeAssistant, Route } from "../../types";
+import "./ha-config-settings-menu";
+import { isSettingsPath } from "./settings-menu";
 
 declare global {
   // for fire event
@@ -26,6 +31,33 @@ declare global {
     >;
   }
 }
+
+const layoutStyles = css`
+  :host {
+    display: flex;
+    height: 100%;
+    --ha-config-menu-width: 300px;
+  }
+  ha-config-settings-menu {
+    flex: 0 0 var(--ha-config-menu-width);
+    width: var(--ha-config-menu-width);
+    height: 100%;
+    border-inline-end: 1px solid var(--divider-color);
+    background-color: var(--primary-background-color);
+  }
+  .page {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+  }
+  /* Fixed top bars span the space beside the rail and the Settings menu */
+  :host([settings-menu]) .page {
+    --ha-top-app-bar-width: calc(
+      100% - var(--ha-sidebar-width, 0px) - var(--ha-config-menu-width)
+    );
+  }
+`;
 
 @customElement("ha-panel-config")
 class HaPanelConfig extends HassRouterPage {
@@ -79,10 +111,8 @@ class HaPanelConfig extends HassRouterPage {
         tag: "ha-config-devices",
         load: () => import("./devices/ha-config-devices"),
       },
-      system: {
-        tag: "ha-config-system-navigation",
-        load: () => import("./core/ha-config-system-navigation"),
-      },
+      // The Settings menu lists the system pages itself
+      system: "dashboard",
       tools: {
         tag: "ha-panel-tools",
         load: () => import("./tools/ha-panel-tools"),
@@ -276,6 +306,11 @@ class HaPanelConfig extends HassRouterPage {
 
   @state() private _wideSidebar = false;
 
+  private _backToSettingsOverviewProvider = new ContextProvider(this, {
+    context: backToSettingsOverviewContext,
+    initialValue: true,
+  });
+
   @state() private _wide = false;
 
   @state() private _cloudStatus?: CloudStatus;
@@ -287,6 +322,35 @@ class HaPanelConfig extends HassRouterPage {
   private _cloudStatusRequestId = 0;
 
   private _cloudStatusTimeout?: number;
+
+  // Pages stay light DOM children, as the router expects. The shadow root
+  // puts the Settings menu beside them.
+  protected createRenderRoot() {
+    const root = this.attachShadow({ mode: "open" });
+    adoptStyles(root, [layoutStyles]);
+    return this;
+  }
+
+  protected update(changedProps: PropertyValues<this>) {
+    super.update(changedProps);
+    const path = this.route ? `${this.route.prefix}${this.route.path}` : "";
+    const inSettings = isSettingsPath(path);
+    const showMenu = !this.narrow && inSettings;
+    // Only Settings pages on narrow screens go back to the Settings overview
+    this._backToSettingsOverviewProvider.setValue(inSettings && !showMenu);
+    this.toggleAttribute("settings-menu", showMenu);
+    render(
+      html`${
+          showMenu
+            ? html`<ha-config-settings-menu
+                .path=${path}
+              ></ha-config-settings-menu>`
+            : nothing
+        }
+        <div class="page"><slot></slot></div>`,
+      this.shadowRoot!
+    );
+  }
 
   public connectedCallback() {
     super.connectedCallback();

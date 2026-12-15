@@ -112,7 +112,7 @@ class HaConfigLabs extends SubscribeMixin(LitElement) {
       <hass-subpage
         .hass=${this.hass}
         .narrow=${this.narrow}
-        back-path="/config/system"
+        back-path="/config"
         .header=${this.hass.localize("ui.panel.config.labs.caption")}
       >
         ${

@@ -146,7 +146,7 @@ export class HaConfigApplicationCredentials extends LitElement {
         .narrow=${this.narrow}
         .route=${this.route}
         back-path="/config"
-        .tabs=${configSections.devices}
+        .tabs=${configSections.integrations}
         .columns=${this._columns(this.hass.localize)}
         .loading=${this._loading}
         .data=${this._getApplicationCredentials(

@@ -123,7 +123,7 @@ import {
   getLabelsTableColumn,
   getTriggeredAtTableColumn,
 } from "../common/data-table-columns";
-import { configSections } from "../config-sections";
+import { ownPageTabs } from "../config-sections";
 import { showLabelDetailDialog } from "../labels/show-dialog-label-detail";
 import {
   getAssistantsSortableKey,
@@ -450,7 +450,7 @@ class HaScriptPicker extends SubscribeMixin(LitElement) {
         .narrow=${this.narrow}
         back-path="/config"
         .route=${this.route}
-        .tabs=${configSections.automations}
+        .tabs=${ownPageTabs.scripts}
         .searchLabel=${this.hass.localize(
           "ui.panel.config.script.picker.search",
           { number: scripts.length }

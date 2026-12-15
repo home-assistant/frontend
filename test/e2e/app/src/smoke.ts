@@ -12,19 +12,20 @@ import {
 } from "./helpers";
 import { e2ePanelRouteAssertions } from "./ha-test-panels";
 
-// ── Config dashboard links ───────────────────────────────────────────────────
+// ── Settings menu links ──────────────────────────────────────────────────────
 
 export const configLinks: LinkSmokeCase[] = [
-  { href: "/config/integrations", label: "Devices & services" },
-  { href: "/config/automation", label: "Automations & scenes" },
-  { href: "/config/areas", label: "Areas, labels & zones" },
+  { href: "/config/integrations", label: "Integrations" },
+  { href: "/config/connectivity", label: "Connectivity" },
   { href: "/config/apps", label: "Apps" },
   { href: "/config/lovelace/dashboards", label: "Dashboards" },
-  { href: "/config/connectivity", label: "Connectivity" },
-  { href: "/config/voice-assistants", label: "Voice assistants" },
-  { href: "/config/person", label: "People" },
-  { href: "/config/system", label: "System" },
-  { href: "/config/tools", label: "Tools" },
+  { href: "/config/general", label: "Home information" },
+  { href: "/config/users", label: "Users" },
+  { href: "/config/areas", label: "Areas" },
+  { href: "/config/labels", label: "Labels" },
+  { href: "/config/updates", label: "Updates" },
+  { href: "/config/repairs", label: "Repairs" },
+  { href: "/config/network", label: "Network" },
   { href: "/config/info", label: "About" },
 ];
 
@@ -212,7 +213,7 @@ const CONFIG_ROUTES = routeCases([
   ["/config/tags", "ha-config-tags"],
   ["/config/users", "ha-config-users"],
   ["/config/voice-assistants", "ha-config-voice-assistants"],
-  ["/config/system", "ha-config-system-navigation"],
+  ["/config/system", "ha-config-dashboard"],
   ["/config/info", "ha-config-info"],
   ["/config/logs", "ha-config-logs"],
   ["/config/general", "ha-config-section-general"],

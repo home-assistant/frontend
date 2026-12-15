@@ -15,7 +15,13 @@ import type {
   DisplayItem,
   DisplayValue,
 } from "../../components/ha-items-display-editor";
-import { computePanels } from "../../components/ha-sidebar";
+import {
+  computePanels,
+  getDefaultPanelUrlPath,
+  getPanelIcon,
+  getPanelIconPath,
+  getPanelTitle,
+} from "../../data/panel";
 import "../../components/ha-spinner";
 import "../../components/ha-svg-icon";
 import "../../components/ha-dialog";
@@ -23,12 +29,6 @@ import {
   fetchFrontendUserData,
   saveFrontendUserData,
 } from "../../data/frontend";
-import {
-  getDefaultPanelUrlPath,
-  getPanelIcon,
-  getPanelIconPath,
-  getPanelTitle,
-} from "../../data/panel";
 import { DirtyStateProviderMixin } from "../../mixins/dirty-state-provider-mixin";
 import type { HomeAssistant, ValueChangedEvent } from "../../types";
 import { showConfirmationDialog } from "../generic/show-dialog-box";

@@ -13,7 +13,7 @@ export class HaConfigSectionEntityIdFormat extends LitElement {
   protected render() {
     return html`
       <hass-subpage
-        back-path="/config/system"
+        back-path="/config"
         .hass=${this.hass}
         .narrow=${this.narrow}
         .header=${this.hass.localize(

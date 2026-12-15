@@ -12,7 +12,7 @@ export interface VoiceCommandDialogParams {
 
 export const showVoiceCommandDialog = (
   element: HTMLElement,
-  hass: HomeAssistant,
+  hass: Pick<HomeAssistant, "auth">,
   dialogParams: VoiceCommandDialogParams
 ): void => {
   if (hass.auth.external?.config.hasAssist) {

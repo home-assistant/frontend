@@ -8,6 +8,10 @@ export const mainStyles = css`
     /* for header */
     --header-height: 56px;
 
+    /* app navigation */
+    --ha-navigation-rail-width: 80px;
+    --ha-navigation-bar-height: 64px;
+
     /* opacity for dark text on a light background */
     --dark-divider-opacity: 0.12;
     --dark-disabled-opacity: 0.38; /* or hint text or icon */
@@ -55,6 +59,12 @@ export const mainStyles = css`
     /* scrollbar */
     scrollbar-color: var(--scrollbar-thumb-color) transparent;
     scrollbar-width: thin;
+  }
+
+  /* Set while the app shows its bottom bar. Fixed content at the bottom of the
+   * page, like toasts, stays clear of it. Includes the bottom safe area. */
+  html[ha-bottom-bar] {
+    --ha-bottom-bar-height: calc(var(--ha-navigation-bar-height) + var(--safe-area-inset-bottom, 0px));
   }
 
   html::-webkit-scrollbar {

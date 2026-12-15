@@ -98,7 +98,7 @@ class HaConfigHardwareAll extends LitElement {
       <hass-tabs-subpage-data-table
         .hass=${this.hass}
         .narrow=${this.narrow}
-        back-path="/config/system"
+        back-path="/config"
         .route=${this.route}
         .tabs=${hardwareTabs(this.hass)}
         clickable

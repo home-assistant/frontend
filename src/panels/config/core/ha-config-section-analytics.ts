@@ -16,7 +16,7 @@ class HaConfigSectionAnalytics extends LitElement {
   protected render(): TemplateResult {
     return html`
       <hass-subpage
-        back-path="/config/system"
+        back-path="/config"
         .hass=${this.hass}
         .narrow=${this.narrow}
         .header=${this.hass.localize("ui.panel.config.analytics.caption")}

@@ -28,3 +28,21 @@ export const handleBackClick = (
 
   goBack(path);
 };
+
+const SETTINGS_OVERVIEW_PATHS = [
+  "/config",
+  "/config/dashboard",
+  "/config/system",
+];
+
+/**
+ * Whether to leave out a back arrow that only leads to the Settings overview,
+ * because the page says that leads nowhere useful.
+ */
+export const hidesBackToSettingsOverview = (
+  backToSettingsOverview: boolean | undefined,
+  backPath: string | undefined
+): boolean =>
+  backToSettingsOverview === false &&
+  backPath !== undefined &&
+  SETTINGS_OVERVIEW_PATHS.includes(backPath);

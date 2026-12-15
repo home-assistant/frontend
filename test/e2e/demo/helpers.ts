@@ -1,5 +1,4 @@
 import { expect, type Page } from "@playwright/test";
-import type { HaDrawer } from "../../../src/components/ha-drawer";
 import type { ThemeSettings } from "../../../src/types";
 import { NAVIGATION_TIMEOUT, PANEL_TIMEOUT, SHELL_TIMEOUT } from "../helpers";
 
@@ -66,42 +65,28 @@ export async function expectStoredDemoTheme(
     .toEqual(expected);
 }
 
-export async function openDemoSidebar(page: Page) {
-  const drawer = page.locator("ha-drawer");
-  await expect(drawer).toBeAttached({ timeout: NAVIGATION_TIMEOUT });
-
-  // Pick the layout from ha-drawer, which home-assistant-main sets to "modal"
-  // while committing its very first render (the narrow media query is resolved
-  // synchronously in its constructor). ha-menu-button must not be used for
-  // this: it renders nothing until its Lit contexts resolve, so sampling its
-  // visibility straight after load reports "hidden" on the narrow layout too,
-  // and the drawer would then silently never be opened.
-  const isModal = await drawer.evaluate(
-    (element) => (element as HaDrawer).type === "modal"
-  );
-
-  if (!isModal) {
-    // Wide layout: the sidebar is permanently on screen.
-    await expect(page.locator("ha-sidebar")).toBeVisible({
-      timeout: NAVIGATION_TIMEOUT,
-    });
-    return;
-  }
-
-  const menuButton = page.locator("ha-menu-button");
-  await expect(menuButton).toBeVisible({ timeout: SHELL_TIMEOUT });
-  await menuButton.click();
-  // ha-drawer reflects `open` once the app has actually opened the drawer.
-  // The slide-in animation is covered by Playwright's stability check on the
-  // next interaction.
-  await expect(drawer).toHaveAttribute("open", "", { timeout: SHELL_TIMEOUT });
+export async function openDemoLibrary(page: Page) {
+  // The rail on wide screens and the bottom bar on narrow screens both end
+  // with the button that opens the Library.
+  const libraryButton = page.locator("ha-navigation #nav-library");
+  await expect(libraryButton).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
+  await libraryButton.click();
+  await expect(page.locator("ha-panel-library")).toBeVisible({
+    timeout: SHELL_TIMEOUT,
+  });
 }
 
-export async function activateDemoSidebarPanel(page: Page, panel: string) {
-  const navItem = page.locator(`#sidebar-panel-${panel}`);
-  await expect(navItem).toBeVisible({ timeout: SHELL_TIMEOUT });
-  await navItem.click();
-  await expect(page).toHaveURL(new RegExp(`/${panel}(?:/|$)`), {
+export async function activateDemoLibraryPage(
+  page: Page,
+  name: string,
+  urlPath: string
+) {
+  const link = page
+    .locator("ha-panel-library")
+    .getByRole("link", { name, exact: true });
+  await expect(link).toBeVisible({ timeout: SHELL_TIMEOUT });
+  await link.click();
+  await expect(page).toHaveURL(new RegExp(`/${urlPath}(?:/|$)`), {
     timeout: SHELL_TIMEOUT,
   });
 }

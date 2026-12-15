@@ -118,7 +118,7 @@ import {
   getLabelsTableColumn,
   renderRelativeTimeColumn,
 } from "../common/data-table-columns";
-import { configSections } from "../config-sections";
+import { ownPageTabs } from "../config-sections";
 import { showLabelDetailDialog } from "../labels/show-dialog-label-detail";
 import {
   getAssistantsSortableKey,
@@ -513,7 +513,7 @@ class HaSceneDashboard extends SubscribeMixin(LitElement) {
         .narrow=${this.narrow}
         back-path="/config"
         .route=${this.route}
-        .tabs=${configSections.automations}
+        .tabs=${ownPageTabs.scenes}
         .searchLabel=${this.hass.localize(
           "ui.panel.config.scene.picker.search",
           { number: scenes.length }

@@ -85,6 +85,15 @@ const COMPONENTS = {
   Pick<RouteOptions, "load" | "waitForReady"> & { readyTimeout?: number }
 >;
 
+/** Pages the frontend adds on its own, next to the panels from the backend.
+ * A backend panel on the same url path wins. */
+const FRONTEND_ROUTES: Record<string, RouteOptions> = {
+  library: {
+    tag: "ha-panel-library",
+    load: () => import("../panels/library/ha-panel-library"),
+  },
+};
+
 @customElement("partial-panel-resolver")
 class PartialPanelResolver extends HassRouterPage {
   @property({ attribute: false }) public hass!: HomeAssistant;
@@ -177,6 +186,12 @@ class PartialPanelResolver extends HassRouterPage {
       routes[panel.url_path] = data;
     });
 
+    for (const [urlPath, route] of Object.entries(FRONTEND_ROUTES)) {
+      if (!(urlPath in routes)) {
+        routes[urlPath] = route;
+      }
+    }
+
     // The Marketplace replaced HACS, links in dashboards still point at /hacs.
     // No route alias for it: the router resolves those before beforeRender.
     const replacesHacs = Boolean(routes.marketplace && !routes.hacs);
@@ -214,6 +229,7 @@ class PartialPanelResolver extends HassRouterPage {
       const curPanel = this.hass.panels[this._currentPage];
       if (
         this.lastChild &&
+        curPanel &&
         // iFrames will lose their state when disconnected
         // Do not disconnect any iframe panel
         curPanel.component_name !== "iframe" &&
@@ -250,13 +266,17 @@ class PartialPanelResolver extends HassRouterPage {
     }
   }
 
+  private _pageExists(page: string) {
+    return page in this.hass.panels || page in FRONTEND_ROUTES;
+  }
+
   private async _updateRoutes(oldPanels?: HomeAssistant["panels"]) {
     this.routerOptions = this._getRoutes(this.hass.panels);
 
     if (
       !this._waitForStart &&
       this._currentPage &&
-      !this.hass.panels[this._currentPage]
+      !this._pageExists(this._currentPage)
     ) {
       if (this.hass.config.state === STATE_NOT_RUNNING) {
         this._waitForStart = true;
@@ -280,11 +300,11 @@ class PartialPanelResolver extends HassRouterPage {
       // multiple integrations/resources updating panels around startup), so
       // the panel we were about to show may no longer exist. willUpdate will
       // re-run _updateRoutes for the newer panels, so just bail out here.
-      if (!this.hass.panels[this._currentPage]) {
+      if (!this._pageExists(this._currentPage)) {
         return;
       }
       const component =
-        COMPONENTS[this.hass.panels[this._currentPage].component_name];
+        COMPONENTS[this.hass.panels[this._currentPage]?.component_name];
       await promiseTimeout(
         component?.readyTimeout ?? PANEL_READY_TIMEOUT,
         this.pageRendered

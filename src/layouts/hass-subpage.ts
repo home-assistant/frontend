@@ -1,14 +1,18 @@
 import type { CSSResultGroup, TemplateResult } from "lit";
-import { css, html, LitElement } from "lit";
-import { customElement, eventOptions, property } from "lit/decorators";
+import { css, html, LitElement, nothing } from "lit";
+import { customElement, eventOptions, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
+import { consume } from "../common/decorators/consume";
 import { restoreScroll } from "../common/decorators/restore-scroll";
 import type { HASSDomTargetEvent } from "../common/dom/fire_event";
 import { getHistoryState } from "../common/navigate";
 import { sanitizeNavigationPath } from "../common/url/sanitize-navigation-path";
-import { handleBackClick } from "./back-navigation";
+import { backToSettingsOverviewContext } from "../data/context";
+import {
+  hidesBackToSettingsOverview,
+  handleBackClick,
+} from "./back-navigation";
 import "../components/ha-icon-button-arrow-prev";
-import "../components/ha-menu-button";
 import { haStyleScrollbar } from "../resources/styles";
 import type { HomeAssistant } from "../types";
 
@@ -28,6 +32,10 @@ class HassSubpage extends LitElement {
 
   @property({ type: Boolean }) public scrollable = true;
 
+  @state()
+  @consume({ context: backToSettingsOverviewContext, subscribe: true })
+  private _backToSettingsOverview?: boolean;
+
   // @ts-ignore
   @restoreScroll(".content") private _savedScrollPos?: number;
 
@@ -38,8 +46,10 @@ class HassSubpage extends LitElement {
       <div class="toolbar ${classMap({ narrow: this.narrow })}">
         <div class="toolbar-content">
           ${
-            this.mainPage || (!backPath && getHistoryState()?.root)
-              ? html`<ha-menu-button></ha-menu-button>`
+            this.mainPage ||
+            (!backPath && getHistoryState()?.root) ||
+            hidesBackToSettingsOverview(this._backToSettingsOverview, backPath)
+              ? nothing
               : html`
                   <ha-icon-button-arrow-prev
                     .href=${backPath}
@@ -121,7 +131,6 @@ class HassSubpage extends LitElement {
           text-decoration: none;
         }
 
-        ha-menu-button,
         ha-icon-button-arrow-prev,
         ::slotted([slot="toolbar-icon"]) {
           display: flex;

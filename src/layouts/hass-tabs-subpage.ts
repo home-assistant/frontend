@@ -23,19 +23,24 @@ import type {
 } from "../common/translations/localize";
 import { sanitizeNavigationPath } from "../common/url/sanitize-navigation-path";
 import "../components/ha-icon-button-arrow-prev";
-import "../components/ha-menu-button";
 import "../components/ha-svg-icon";
 import "../components/ha-tab";
+import "../components/ha-tab-group";
+import "../components/ha-tab-group-tab";
 import {
   configContext,
   entitiesContext,
   internationalizationContext,
   narrowViewportContext,
+  backToSettingsOverviewContext,
 } from "../data/context";
 import type { CoreFrontendUserData } from "../data/frontend";
 import { haStyleScrollbar } from "../resources/styles";
 import type { HomeAssistant, Route } from "../types";
-import { handleBackClick } from "./back-navigation";
+import {
+  hidesBackToSettingsOverview,
+  handleBackClick,
+} from "./back-navigation";
 
 const normalizePathname = (pathname: string): string =>
   pathname.endsWith("/") && pathname.length > 1
@@ -92,6 +97,10 @@ export class HassTabsSubpage extends LitElement {
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: ContextType<typeof internationalizationContext>;
 
+  @state()
+  @consume({ context: backToSettingsOverviewContext, subscribe: true })
+  private _backToSettingsOverview?: boolean;
+
   @property({ type: Boolean, reflect: true, attribute: "is-wide" })
   public isWide = false;
 
@@ -104,8 +113,8 @@ export class HassTabsSubpage extends LitElement {
   @property({ type: Boolean, attribute: "has-fab" }) public hasFab = false;
 
   /**
-   * Whether tabs are shown (2 or more tabs visible).
-   * When both, show-tabs and narrow are true, tabs are shown as bottom bar.
+   * Whether tabs are shown (2 or more tabs visible). On narrow screens they
+   * are shown as a row under the toolbar.
    * @type {Boolean}
    */
   @property({ type: Boolean, attribute: "show-tabs", reflect: true })
@@ -122,32 +131,25 @@ export class HassTabsSubpage extends LitElement {
   // @ts-ignore
   @restoreScroll(".content") private _savedScrollPos?: number;
 
-  private _getTabs = memoizeOne(
+  private _shownTabs = memoizeOne(
     (
       tabs: PageNavigation[],
-      activeTab: PageNavigation | undefined,
       _components: string[],
-      _language: string,
       _userData: CoreFrontendUserData | undefined,
-      _narrow: boolean,
-      localize: LocalizeFunc,
       entities: ContextType<typeof entitiesContext>
-    ) => {
-      const shownTabs = tabs.filter((page) =>
+    ) =>
+      tabs.filter((page) =>
         canShowPage({ ...this._hassConfig, entities }, page)
-      );
+      )
+  );
 
-      if (shownTabs.length < 2) {
-        this.showTabs = false;
-        if (shownTabs.length === 1) {
-          const page = shownTabs[0];
-          return [this._tabName(page, localize)];
-        }
-        return [""];
-      }
-
-      this.showTabs = true;
-      return shownTabs.map(
+  private _renderTabs = memoizeOne(
+    (
+      shownTabs: PageNavigation[],
+      activeTab: PageNavigation | undefined,
+      localize: LocalizeFunc
+    ) =>
+      shownTabs.map(
         (page) => html`
           <a
             href=${page.path}
@@ -158,7 +160,6 @@ export class HassTabsSubpage extends LitElement {
           >
             <ha-tab
               .active=${page.path === activeTab?.path}
-              .narrow=${this._narrow}
               .badge=${page.badge}
               .name=${this._tabName(page, localize)}
             >
@@ -173,48 +174,100 @@ export class HassTabsSubpage extends LitElement {
             </ha-tab>
           </a>
         `
-      );
-    }
+      )
   );
+
+  private _renderTabRow = memoizeOne(
+    (
+      shownTabs: PageNavigation[],
+      activeTab: PageNavigation | undefined,
+      localize: LocalizeFunc
+    ) => html`
+      <ha-tab-group
+        class="tab-row"
+        activation="manual"
+        without-scroll-controls
+        @wa-tab-show=${this._tabShown}
+      >
+        ${shownTabs.map(
+          (page) => html`
+            <ha-tab-group-tab
+              slot="nav"
+              .panel=${page.path}
+              .active=${page.path === activeTab?.path}
+            >
+              <a href=${page.path} tabindex="-1" @click=${this._tabRowClicked}>
+                ${this._tabName(page, localize)}
+                ${
+                  page.badge
+                    ? html`<span class="badge">${page.badge}</span>`
+                    : nothing
+                }
+              </a>
+            </ha-tab-group-tab>
+          `
+        )}
+      </ha-tab-group>
+    `
+  );
+
+  private _getShownTabs() {
+    return this._shownTabs(
+      this.tabs,
+      this._hassConfig.config.components,
+      this._hassConfig.userData,
+      this._entities
+    );
+  }
 
   public willUpdate(changedProperties: PropertyValues<this>) {
     this.toggleAttribute("narrow", this._narrow);
 
-    if (changedProperties.has("route")) {
+    if (changedProperties.has("route") || changedProperties.has("tabs")) {
       const currentPath = `${this.route.prefix}${this.route.path}`;
       this._activeTab = this.tabs.find((tab) =>
         this._isActiveTabPath(tab.path, currentPath)
       );
     }
+    this.showTabs = this._getShownTabs().length > 1;
     super.willUpdate(changedProperties);
   }
 
   protected render(): TemplateResult {
     const localize = this._i18n.localize;
-    const tabs = this._getTabs(
-      this.tabs,
-      this._activeTab,
-      this._hassConfig.config.components,
-      this._i18n.language,
-      this._hassConfig.userData,
-      this._narrow,
-      localize,
-      this._entities
-    );
-    const backPath = sanitizeNavigationPath(this.backPath);
-    const hiddenHeading = this.showTabs
-      ? this._activeTab && this._tabName(this._activeTab, localize)
-      : this._hasCustomHeader || this._hasCustomToolbar
-        ? (tabs[0] as string)
+    const shownTabs = this._getShownTabs();
+    const tabRow = this.showTabs && this._narrow;
+    // The page heading: the active tab when there are tabs, otherwise the one
+    // page. On narrow screens the toolbar shows it, as the tab row has no room
+    // for a title.
+    const headingTab = this.showTabs ? this._activeTab : shownTabs[0];
+    const heading = headingTab ? this._tabName(headingTab, localize) : "";
+    const visibleHeading = !this.showTabs || this._narrow ? heading : "";
+    const hiddenHeading =
+      (this.showTabs && !this._narrow) ||
+      this._hasCustomHeader ||
+      this._hasCustomToolbar
+        ? heading
         : undefined;
+    const backPath = sanitizeNavigationPath(this.backPath);
 
     return html`
-      <div class="toolbar ${classMap({ narrow: this._narrow })}">
+      <div
+        class="toolbar ${classMap({
+          narrow: this._narrow,
+          "has-tab-row": tabRow,
+        })}"
+      >
         <slot name="toolbar" @slotchange=${this._toolbarSlotChanged}>
           <div class="toolbar-content">
             ${
-              this.mainPage || (!backPath && getHistoryState()?.root)
-                ? html`<ha-menu-button></ha-menu-button>`
+              this.mainPage ||
+              (!backPath && getHistoryState()?.root) ||
+              hidesBackToSettingsOverview(
+                this._backToSettingsOverview,
+                backPath
+              )
+                ? nothing
                 : html`
                     <ha-icon-button-arrow-prev
                       .href=${backPath}
@@ -226,7 +279,9 @@ export class HassTabsSubpage extends LitElement {
               this._narrow || !this.showTabs
                 ? html`<div class="main-title">
                     <slot name="header" @slotchange=${this._headerSlotChanged}
-                      >${!this.showTabs ? html`<h1>${tabs[0]}</h1>` : ""}</slot
+                      >${
+                        visibleHeading ? html`<h1>${visibleHeading}</h1>` : ""
+                      }</slot
                     >
                   </div>`
                 : ""
@@ -237,7 +292,7 @@ export class HassTabsSubpage extends LitElement {
                     id="tabbar"
                     aria-label=${localize("ui.common.subpage_tabs")}
                   >
-                    ${tabs}
+                    ${this._renderTabs(shownTabs, this._activeTab, localize)}
                   </nav>`
                 : ""
             }
@@ -247,6 +302,11 @@ export class HassTabsSubpage extends LitElement {
           </div>
         </slot>
       </div>
+      ${
+        tabRow
+          ? this._renderTabRow(shownTabs, this._activeTab, localize)
+          : nothing
+      }
       <div class="container">
         ${
           this.pane
@@ -271,17 +331,6 @@ export class HassTabsSubpage extends LitElement {
       <div id="fab">
         <slot name="fab"></slot>
       </div>
-      ${
-        this.showTabs && this._narrow
-          ? html`<nav
-              id="tabbar"
-              class="bottom-bar"
-              aria-label=${localize("ui.common.subpage_tabs")}
-            >
-              ${tabs}
-            </nav>`
-          : nothing
-      }
     `;
   }
 
@@ -360,12 +409,37 @@ export class HassTabsSubpage extends LitElement {
     await navigate(href, { replace: true });
   }
 
+  // Plain clicks are left to the tab group, which ignores the click that ends a
+  // drag scroll. Other clicks keep the browser's link behavior.
+  private _tabRowClicked(ev: MouseEvent): void {
+    const href = isNavigationClick(ev);
+    if (!href) {
+      ev.stopPropagation();
+      return;
+    }
+    // Without a matching tab the group marks the first tab active, so it
+    // would not fire wa-tab-show for it.
+    if (!this._activeTab) {
+      ev.stopPropagation();
+      navigate(href, { replace: true });
+    }
+  }
+
+  // Click and keyboard activation in the tab row
+  private _tabShown(ev: CustomEvent<{ name: string }>) {
+    const path = ev.detail.name;
+    if (path && path !== this._activeTab?.path) {
+      navigate(path, { replace: true });
+    }
+  }
+
   static get styles(): CSSResultGroup {
     return [
       haStyleScrollbar,
       css`
         :host {
-          display: block;
+          display: flex;
+          flex-direction: column;
           height: 100%;
         }
 
@@ -376,15 +450,8 @@ export class HassTabsSubpage extends LitElement {
 
         .container {
           display: flex;
-          height: calc(
-            100% - var(--header-height, 0px) - var(--safe-area-inset-top, 0px)
-          );
-        }
-
-        ha-menu-button {
-          margin-right: 24px;
-          margin-inline-end: 24px;
-          margin-inline-start: initial;
+          flex: 1;
+          min-height: 0;
         }
 
         .toolbar {
@@ -398,6 +465,10 @@ export class HassTabsSubpage extends LitElement {
           font-weight: var(--ha-font-weight-normal);
           border-bottom: 1px solid var(--divider-color);
           box-sizing: border-box;
+          flex-shrink: 0;
+        }
+        .toolbar.has-tab-row {
+          border-bottom: none;
         }
         :host([narrow]) .toolbar {
           padding-left: var(--safe-area-inset-left);
@@ -416,12 +487,10 @@ export class HassTabsSubpage extends LitElement {
           color: var(--sidebar-text-color);
           text-decoration: none;
         }
-        .bottom-bar a {
-          width: 25%;
-        }
-
         #tabbar {
           display: flex;
+          flex: 1;
+          justify-content: center;
           font-size: var(--ha-font-size-m);
           overflow: hidden;
         }
@@ -457,32 +526,41 @@ export class HassTabsSubpage extends LitElement {
           white-space: nowrap;
         }
 
-        #tabbar.bottom-bar {
-          position: absolute;
-          bottom: 0;
-          left: 0;
-          padding: 0 calc(16px + var(--safe-area-inset-right))
-            var(--safe-area-inset-bottom)
-            calc(16px + var(--safe-area-inset-left));
-          box-sizing: border-box;
+        .tab-row {
+          flex-shrink: 0;
+          padding-left: var(--safe-area-inset-left, 0px);
+          padding-right: var(--safe-area-inset-right, 0px);
+          color: var(--sidebar-text-color);
           background-color: var(--sidebar-background-color);
-          border-top: 1px solid var(--divider-color);
-          justify-content: space-around;
-          z-index: 2;
-          font-size: var(--ha-font-size-s);
-          width: 100%;
+          border-bottom: 1px solid var(--divider-color);
+          --ha-tab-track-color: transparent;
         }
-
-        #tabbar:not(.bottom-bar) {
-          flex: 1;
-          justify-content: center;
+        .tab-row ha-tab-group-tab::part(base) {
+          padding: 0;
+        }
+        .tab-row a {
+          display: flex;
+          align-items: center;
+          gap: var(--ha-space-2);
+          padding: var(--ha-space-3) var(--ha-space-4);
+          color: inherit;
+          text-decoration: none;
+          white-space: nowrap;
+        }
+        .badge {
+          padding: 0 var(--ha-space-2);
+          border-radius: var(--ha-border-radius-pill);
+          font-size: var(--ha-font-size-s);
+          line-height: var(--ha-line-height-normal);
+          white-space: nowrap;
+          color: var(--text-primary-color);
+          background-color: var(--warning-color);
         }
 
         :host(:not([narrow])) #toolbar-icon {
           min-width: 48px;
         }
 
-        ha-menu-button,
         ha-icon-button-arrow-prev,
         ::slotted([slot="toolbar-icon"]) {
           display: flex;
@@ -517,19 +595,18 @@ export class HassTabsSubpage extends LitElement {
         :host([narrow]) .content {
           padding-left: var(--safe-area-inset-left);
         }
-        :host([narrow][show-tabs]) .content {
-          /* Bottom bar reuses header height */
-          margin-bottom: calc(
-            var(--header-height, 0px) + var(--safe-area-inset-bottom, 0px)
+        /* The fab spacer already clears the bottom safe area, which includes
+           the app's bottom bar. Pages that clear it themselves, like data
+           tables, set the variable to 0px. */
+        :host([narrow]:not([has-fab])) .content {
+          padding-bottom: var(
+            --tabs-subpage-content-padding-bottom,
+            var(--safe-area-inset-bottom, 0px)
           );
         }
 
         .content .fab-bottom-space {
           height: calc(64px + var(--safe-area-inset-bottom, 0px));
-        }
-
-        :host([narrow][show-tabs]) .content .fab-bottom-space {
-          height: calc(80px + var(--safe-area-inset-bottom, 0px));
         }
 
         #fab {
@@ -544,9 +621,6 @@ export class HassTabsSubpage extends LitElement {
           justify-content: flex-end;
           gap: var(--ha-space-2);
           --ha-button-box-shadow: var(--ha-box-shadow-l);
-        }
-        :host([narrow][show-tabs]) #fab {
-          bottom: calc(84px + var(--safe-area-inset-bottom, 0px));
         }
         #fab[is-wide] {
           bottom: 24px;

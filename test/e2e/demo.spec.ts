@@ -1,14 +1,14 @@
 import { expect, test } from "@playwright/test";
 import type { MasonryView } from "../../src/panels/lovelace/views/hui-masonry-view";
 import {
-  activateDemoSidebarPanel,
+  activateDemoLibraryPage,
   DEMO_THEME_STORAGE_KEY,
   demoCardSelector,
   expectDemoDarkMode,
   expectStoredDemoTheme,
   loadDemo,
   moreInfoCardSelector,
-  openDemoSidebar,
+  openDemoLibrary,
   openEnergyDatePicker,
   reloadDemo,
 } from "./demo/helpers";
@@ -150,10 +150,12 @@ test.describe("Home Assistant Demo", () => {
     expectNoPageErrors(pageErrors);
   });
 
-  test("sidebar navigation changes the active panel", async ({ page }) => {
+  test("navigation through the Library changes the active panel", async ({
+    page,
+  }) => {
     await loadDemo(page);
-    await openDemoSidebar(page);
-    await activateDemoSidebarPanel(page, "map");
+    await openDemoLibrary(page);
+    await activateDemoLibraryPage(page, "Map", "map");
 
     expectNoPageErrors(pageErrors);
   });

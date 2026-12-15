@@ -8,6 +8,8 @@ import {
   mdiMap,
   mdiPlayBoxMultiple,
 } from "@mdi/js";
+import memoizeOne from "memoize-one";
+import { stringCompare } from "../common/string/compare";
 import type { LocalizeKeys } from "../common/translations/localize";
 import type { PageNavigation } from "../layouts/hass-tabs-subpage";
 import type { HomeAssistant, PanelInfo } from "../types";
@@ -26,15 +28,18 @@ export const SYSTEM_PANELS = [MY_REDIRECT_PANEL, NOT_FOUND_PANEL, APP_PANEL];
 /** Panel to show when no panel is picked. */
 export const DEFAULT_PANEL = HOME_PANEL;
 
-export const hasLegacyOverviewPanel = (hass: HomeAssistant): boolean =>
-  Boolean(hass.panels.lovelace?.config);
+export const hasLegacyOverviewPanel = (
+  hass: Pick<HomeAssistant, "panels">
+): boolean => Boolean(hass.panels.lovelace?.config);
 
 export const getLegacyDefaultPanelUrlPath = (): string | null => {
   const defaultPanel = window.localStorage.getItem("defaultPanel");
   return defaultPanel ? JSON.parse(defaultPanel) : null;
 };
 
-export const getDefaultPanelUrlPath = (hass: HomeAssistant): string => {
+export const getDefaultPanelUrlPath = (
+  hass: Pick<HomeAssistant, "panels" | "userData" | "systemData">
+): string => {
   const defaultPanel =
     hass.userData?.default_panel ||
     hass.systemData?.default_panel ||
@@ -195,6 +200,118 @@ export const getPanelIconPath = (panel: PanelInfo): string | undefined => {
 };
 
 export const FIXED_PANELS = [PROFILE_PANEL, "config", NOT_FOUND_PANEL];
+
+const SORT_VALUE_URL_PATHS = {
+  energy: 1,
+  map: 2,
+  logbook: 3,
+  history: 4,
+};
+
+const panelSorter = (
+  reverseSort: string[],
+  defaultPanel: string,
+  a: PanelInfo,
+  b: PanelInfo,
+  language: string
+) => {
+  const indexA = reverseSort.indexOf(a.url_path);
+  const indexB = reverseSort.indexOf(b.url_path);
+  if (indexA !== indexB) {
+    if (indexA < indexB) {
+      return 1;
+    }
+    return -1;
+  }
+  return defaultPanelSorter(defaultPanel, a, b, language);
+};
+
+const defaultPanelSorter = (
+  defaultPanel: string,
+  a: PanelInfo,
+  b: PanelInfo,
+  language: string
+) => {
+  // Put all the Lovelace at the top.
+  const aLovelace = a.component_name === "lovelace";
+  const bLovelace = b.component_name === "lovelace";
+
+  if (a.url_path === defaultPanel) {
+    return -1;
+  }
+  if (b.url_path === defaultPanel) {
+    return 1;
+  }
+
+  if (aLovelace && bLovelace) {
+    return stringCompare(a.title!, b.title!, language);
+  }
+  if (aLovelace && !bLovelace) {
+    return -1;
+  }
+  if (bLovelace) {
+    return 1;
+  }
+
+  const aBuiltIn = a.url_path in SORT_VALUE_URL_PATHS;
+  const bBuiltIn = b.url_path in SORT_VALUE_URL_PATHS;
+
+  if (aBuiltIn && bBuiltIn) {
+    return SORT_VALUE_URL_PATHS[a.url_path] - SORT_VALUE_URL_PATHS[b.url_path];
+  }
+  if (aBuiltIn) {
+    return -1;
+  }
+  if (bBuiltIn) {
+    return 1;
+  }
+  // both not built in, sort by title
+  return stringCompare(a.title!, b.title!, language);
+};
+
+export const computePanels = memoizeOne(
+  (
+    panels: HomeAssistant["panels"],
+    defaultPanel: string,
+    panelsOrder: string[],
+    hiddenPanels: string[],
+    locale: HomeAssistant["locale"]
+  ): [PanelInfo[], PanelInfo[]] => {
+    if (!panels) {
+      return [[], []];
+    }
+
+    const beforeSpacer: PanelInfo[] = [];
+
+    const allPanels = Object.values(panels).filter(
+      (panel) => !FIXED_PANELS.includes(panel.url_path)
+    );
+
+    allPanels.forEach((panel) => {
+      const isDefaultPanel = panel.url_path === defaultPanel;
+
+      if (
+        !isDefaultPanel &&
+        (!panel.title ||
+          panel.show_in_sidebar === false ||
+          hiddenPanels.includes(panel.url_path) ||
+          (panel.default_visible === false &&
+            !panelsOrder.includes(panel.url_path)))
+      ) {
+        return;
+      }
+      beforeSpacer.push(panel);
+    });
+
+    const reverseSort = [...panelsOrder].reverse();
+
+    beforeSpacer.sort((a, b) =>
+      panelSorter(reverseSort, defaultPanel, a, b, locale.language)
+    );
+
+    return [beforeSpacer, []];
+  }
+);
 
 export interface PanelMutableParams {
   title?: string | null;

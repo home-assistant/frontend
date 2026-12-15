@@ -575,7 +575,7 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
         .hass=${this.hass}
         back-path="/config"
         .route=${this.route}
-        .tabs=${configSections.devices}
+        .tabs=${configSections.integrations}
         has-fab
       >
         ${

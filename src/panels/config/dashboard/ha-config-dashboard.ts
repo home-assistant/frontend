@@ -1,16 +1,9 @@
-import {
-  mdiDotsVertical,
-  mdiLinkVariant,
-  mdiMagnify,
-  mdiPower,
-  mdiRefresh,
-} from "@mdi/js";
+import { mdiDotsVertical, mdiMagnify, mdiPower, mdiRefresh } from "@mdi/js";
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
-import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { ctrlOrCmdLabel } from "../../../common/keyboard/ctrl-or-cmd";
 import "../../../components/ha-card";
 import "../../../components/ha-dropdown";
@@ -36,7 +29,6 @@ import {
 import { showQuickBar } from "../../../dialogs/quick-bar/show-dialog-quick-bar";
 import { showRestartDialog } from "../../../dialogs/restart/show-dialog-restart";
 import { showShortcutsDialog } from "../../../dialogs/shortcuts/show-shortcuts-dialog";
-import type { PageNavigation } from "../../../layouts/hass-tabs-subpage";
 import { ChildPanelReady } from "../../../layouts/panel-ready";
 import { SubscribeMixin } from "../../../mixins/subscribe-mixin";
 import { haStyle } from "../../../resources/styles";
@@ -44,9 +36,8 @@ import type { HomeAssistant } from "../../../types";
 import { documentationUrl } from "../../../util/documentation-url";
 import { isMobileClient } from "../../../util/is_mobile";
 import "../ha-config-section";
-import { configSections } from "../config-sections";
+import "../ha-config-settings-menu";
 import "../repairs/ha-config-repairs";
-import "./ha-config-navigation";
 import "./ha-config-updates";
 
 type DashboardSummary<Key extends string, Item> = Record<Key, Item[]> & {
@@ -166,40 +157,6 @@ class HaConfigDashboard extends SubscribeMixin(LitElement) {
     super();
     new ChildPanelReady(this);
   }
-
-  private _pages = memoizeOne(
-    (
-      cloudStatus,
-      isCloudLoaded,
-      hasExternalSettings,
-      isAppsInfoDismissed,
-      isHassioLoaded
-    ) => {
-      const filterApps = (pages: PageNavigation[]) =>
-        isAppsInfoDismissed && !isHassioLoaded
-          ? pages.filter((page) => page.path !== "/config/apps")
-          : pages;
-      return [
-        isCloudLoaded
-          ? filterApps([
-              {
-                component: "cloud",
-                path: "/config/cloud",
-                name: "Home Assistant Link",
-                info: cloudStatus,
-                iconPath: mdiLinkVariant,
-                iconColor: "#3B808E",
-                translationKey: "cloud",
-              },
-              ...configSections.dashboard,
-            ])
-          : filterApps(configSections.dashboard),
-        hasExternalSettings ? configSections.dashboard_external_settings : [],
-        configSections.dashboard_2,
-        configSections.dashboard_3,
-      ];
-    }
-  );
 
   public hassSubscribe(): UnsubscribeFunc[] {
     return [
@@ -343,25 +300,13 @@ class HaConfigDashboard extends SubscribeMixin(LitElement) {
                 </div>`
               : ""
           }
-          ${this._pages(
-            this.cloudStatus,
-            isComponentLoaded(this.hass.config, "cloud"),
-            this.hass.auth.external?.config.hasSettingsScreen,
-            this.hass.userData?.apps_info_dismissed,
-            isComponentLoaded(this.hass.config, "hassio")
-          ).map((categoryPages) =>
-            categoryPages.length === 0
-              ? nothing
-              : html`
-                  <ha-card outlined>
-                    <ha-config-navigation
-                      .hass=${this.hass}
-                      .narrow=${this.narrow}
-                      .pages=${categoryPages}
-                    ></ha-config-navigation>
-                  </ha-card>
-                `
-          )}
+          ${
+            // Wide screens show the Settings menu beside the overview, which
+            // then only shows what needs attention
+            this.narrow
+              ? html`<ha-config-settings-menu list></ha-config-settings-menu>`
+              : nothing
+          }
           <ha-tip>${this._tip}</ha-tip>
         </ha-config-section>
       </ha-top-app-bar-fixed>

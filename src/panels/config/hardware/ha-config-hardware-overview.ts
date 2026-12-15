@@ -247,7 +247,7 @@ class HaConfigHardwareOverview extends SubscribeMixin(LitElement) {
 
     return html`
       <hass-tabs-subpage
-        back-path="/config/system"
+        back-path="/config"
         .hass=${this.hass}
         .route=${this.route}
         .tabs=${hardwareTabs(this.hass)}

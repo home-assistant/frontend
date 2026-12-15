@@ -3005,6 +3005,36 @@
         "action": "Take survey"
       }
     },
+    "navigation": {
+      "label": "Main navigation",
+      "home": "Home",
+      "search": "Search",
+      "assist": "Assist",
+      "library": "All pages",
+      "pages": {
+        "devices": "[%key:ui::panel::config::devices::caption%]",
+        "entities": "[%key:ui::panel::config::entities::caption%]",
+        "helpers": "[%key:ui::panel::config::helpers::caption%]",
+        "people": "[%key:ui::panel::config::dashboard::people::main%]",
+        "voice_assistants": "[%key:ui::panel::config::dashboard::voice_assistants::main%]",
+        "tags": "[%key:ui::panel::config::dashboard::tags::main%]",
+        "automations": "[%key:ui::panel::config::automation::caption%]",
+        "scenes": "[%key:ui::panel::config::scene::caption%]",
+        "scripts": "[%key:ui::panel::config::script::caption%]",
+        "blueprints": "[%key:ui::panel::config::blueprint::caption%]",
+        "logs": "[%key:ui::panel::config::logs::caption%]",
+        "tools": "[%key:ui::panel::config::dashboard::tools::main%]"
+      },
+      "groups": {
+        "dashboards": "Dashboards",
+        "home": "Your home",
+        "automate": "Automate",
+        "plans": "Plans",
+        "records": "Records",
+        "extend": "Extend",
+        "system": "System"
+      }
+    },
     "sidebar": {
       "title": "Sidebar",
       "external_app_configuration": "App settings",

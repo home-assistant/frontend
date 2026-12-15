@@ -6,7 +6,6 @@ import type { HASSDomCurrentTargetEvent } from "../common/dom/fire_event";
 import { goBack } from "../common/navigate";
 import { haStyleScrollbar } from "../resources/styles";
 import "./ha-icon-button-arrow-prev";
-import "./ha-menu-button";
 
 const PASSIVE_EVENT_OPTIONS = { passive: true } as const;
 
@@ -252,7 +251,7 @@ export class HaTopAppBarFixed extends LitElement {
                   @click=${this._handleBackClick}
                 ></ha-icon-button-arrow-prev>
               `
-            : html`<ha-menu-button></ha-menu-button>`
+            : nothing
         }
       </slot>
     `;

@@ -110,6 +110,15 @@ export const narrowViewportContext = createContext<boolean>("narrowViewport");
 export const reducedMotionContext = createContext<boolean>("reducedMotion");
 
 /**
+ * Whether a back arrow to the Settings overview leads somewhere useful on the
+ * current page. It does not beside the Settings menu, and not on pages that
+ * left Settings for the Library: those are top-level pages.
+ */
+export const backToSettingsOverviewContext = createContext<boolean>(
+  "backToSettingsOverview"
+);
+
+/**
  * The token that brand image URLs carry, `undefined` until it is fetched.
  * Consume it to re-render brand images when it arrives or rotates; the
  * helpers in `util/brands-url` read the token themselves.

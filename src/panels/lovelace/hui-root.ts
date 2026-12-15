@@ -51,7 +51,6 @@ import "../../components/ha-dropdown-item";
 import "../../components/ha-icon";
 import "../../components/ha-icon-button";
 import "../../components/ha-icon-button-arrow-prev";
-import "../../components/ha-menu-button";
 import "../../components/ha-svg-icon";
 import "../../components/ha-tab-group";
 import "../../components/ha-tab-group-tab";
@@ -637,11 +636,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
                                   @click=${this._handleBackClick}
                                 ></ha-icon-button-arrow-prev>
                               `
-                            : html`
-                                <ha-menu-button
-                                  slot="navigationIcon"
-                                ></ha-menu-button>
-                              `
+                            : nothing
                       }
                       ${
                         isSubview

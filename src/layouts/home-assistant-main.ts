@@ -3,12 +3,9 @@ import type { PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import type { HASSDomEvent } from "../common/dom/fire_event";
-import { fireEvent } from "../common/dom/fire_event";
 import { listenMediaQuery } from "../common/dom/media_query";
 import { storage } from "../common/decorators/storage";
 import { DEBUG_SAFE_AREA_TOOL_STORAGE_KEY } from "../common/util/debug-safe-area";
-import { computeRTLDirection } from "../common/util/compute_rtl";
-import "../components/ha-drawer";
 import { narrowViewportContext } from "../data/context";
 import { showNotificationDrawer } from "../dialogs/notifications/show-notification-drawer";
 import type { HomeAssistant, Route } from "../types";
@@ -33,11 +30,7 @@ export class HomeAssistantMain extends LitElement {
 
   @property({ type: Boolean }) public narrow = false;
 
-  @state() private _sidebarEditMode = false;
-
   @state() private _externalSidebar = false;
-
-  @state() private _drawerOpen = false;
 
   @storage({
     key: DEBUG_SAFE_AREA_TOOL_STORAGE_KEY,
@@ -59,37 +52,30 @@ export class HomeAssistantMain extends LitElement {
   }
 
   protected render(): TemplateResult {
-    const sidebarNarrow =
-      this._sidebarNarrow || this._externalSidebar || this.hass.kioskMode;
-
     const isPanelReady =
       this.hass.panels && this.hass.userData && this.hass.systemData;
+    const navigation = this._navigation;
 
     return html`
       <ha-snowflakes .narrow=${this.narrow}></ha-snowflakes>
-      <ha-drawer
-        .type=${sidebarNarrow ? "modal" : ""}
-        .open=${sidebarNarrow ? this._drawerOpen : false}
-        .direction=${computeRTLDirection(this.hass)}
-        .accessibleLabel=${this.hass.localize("ui.sidebar.title")}
-        @hass-drawer-closed=${this._drawerClosed}
-      >
-        <ha-sidebar
-          .hass=${this.hass}
-          .narrow=${sidebarNarrow}
-          .route=${this.route}
-          .alwaysExpand=${sidebarNarrow || this.hass.dockedSidebar === "docked"}
-        ></ha-sidebar>
+      ${
+        navigation
+          ? html`<ha-navigation
+              .narrow=${navigation === "bar"}
+              .route=${this.route}
+            ></ha-navigation>`
+          : nothing
+      }
+      <div class="content">
         ${
           isPanelReady
             ? html`<partial-panel-resolver
                 .hass=${this.hass}
                 .route=${this.route}
-                slot="appContent"
               ></partial-panel-resolver>`
             : nothing
         }
-      </ha-drawer>
+      </div>
       ${
         this._debugSafeAreaTool
           ? html`<ha-debug-safe-area-tool></ha-debug-safe-area-tool>`
@@ -98,8 +84,17 @@ export class HomeAssistantMain extends LitElement {
     `;
   }
 
+  /** Which navigation to show: a rail on wide screens, a bottom bar on narrow
+   * screens, or none in kiosk mode and in an app that brings its own. */
+  private get _navigation(): "rail" | "bar" | undefined {
+    if (this.hass.kioskMode || this._externalSidebar) {
+      return undefined;
+    }
+    return this.narrow ? "bar" : "rail";
+  }
+
   protected firstUpdated() {
-    import(/* webpackPreload: true */ "../components/ha-sidebar");
+    import(/* webpackPreload: true */ "../components/navigation/ha-navigation");
     import("../components/ha-snowflakes");
 
     if (this.hass.auth.external) {
@@ -110,27 +105,11 @@ export class HomeAssistantMain extends LitElement {
       );
     }
 
-    this.addEventListener("hass-toggle-menu", (ev) => {
-      if (this._sidebarEditMode) {
-        return;
-      }
+    // Only an app that brings its own navigation still opens it on request.
+    this.addEventListener("hass-toggle-menu", () => {
       if (this._externalSidebar) {
         this.hass.auth.external!.fireMessage({
           type: "sidebar/show",
-        });
-        return;
-      }
-      if (this._sidebarNarrow || this.hass.kioskMode) {
-        this._drawerOpen = ev.detail?.open ?? !this._drawerOpen;
-      } else {
-        fireEvent(this, "hass-dock-sidebar", {
-          dock: ev.detail?.open
-            ? "docked"
-            : ev.detail?.open === false
-              ? "auto"
-              : this.hass.dockedSidebar === "auto"
-                ? "docked"
-                : "auto",
         });
       }
     });
@@ -147,10 +126,6 @@ export class HomeAssistantMain extends LitElement {
       this._narrowViewportProvider.setValue(this.narrow);
     }
 
-    if (changedProps.has("route") && this._sidebarNarrow) {
-      this._drawerOpen = false;
-    }
-
     if (this._debugSafeAreaTool) {
       import("../components/ha-debug-safe-area-tool");
     }
@@ -158,26 +133,22 @@ export class HomeAssistantMain extends LitElement {
 
   protected updated(changedProps: PropertyValues<this>) {
     super.updated(changedProps);
-
-    this.toggleAttribute("expanded", this.hass.dockedSidebar === "docked");
-
-    this.toggleAttribute(
-      "modal",
-      this._sidebarNarrow || this._externalSidebar || this.hass.kioskMode
-    );
-  }
-
-  private get _sidebarNarrow() {
-    return this.narrow || this.hass.dockedSidebar === "always_hidden";
-  }
-
-  private _drawerClosed() {
-    this._drawerOpen = false;
-    this._sidebarEditMode = false;
+    const navigation = this._navigation ?? "none";
+    if (this.getAttribute("navigation") !== navigation) {
+      this.setAttribute("navigation", navigation);
+      // Toasts render outside this element, so the document carries the
+      // height of the bottom bar.
+      document.documentElement.toggleAttribute(
+        "ha-bottom-bar",
+        navigation === "bar"
+      );
+    }
   }
 
   static styles = css`
     :host {
+      display: block;
+      height: 100%;
       color: var(--primary-text-color);
       /* remove the grey tap highlights in iOS on the fullscreen touch targets */
       -webkit-tap-highlight-color: rgba(0, 0, 0, 0);
@@ -188,21 +159,45 @@ export class HomeAssistantMain extends LitElement {
          accessibility tree with an empty panel subtree while the page paints
          normally, which breaks UI automation such as the companion app E2E. */
       isolation: isolate;
-      --ha-sidebar-width: calc(56px + var(--safe-area-inset-left, 0px));
-      --ha-top-app-bar-width: calc(100% - var(--ha-sidebar-width));
-      --safe-area-content-inset-left: 0px;
-      --safe-area-content-inset-right: var(--safe-area-inset-right);
-    }
-    :host([expanded]) {
-      --ha-sidebar-width: calc(256px + var(--safe-area-inset-left, 0px));
-    }
-    :host([modal]) {
-      --ha-sidebar-width: unset;
+      --ha-sidebar-width: 0px;
       --ha-top-app-bar-width: 100%;
       --safe-area-content-inset-left: var(--safe-area-inset-left);
+      --safe-area-content-inset-right: var(--safe-area-inset-right);
+    }
+    :host([navigation="rail"]) {
+      --ha-sidebar-width: calc(
+        var(--ha-navigation-rail-width) + var(--safe-area-inset-left, 0px)
+      );
+      --ha-top-app-bar-width: calc(100% - var(--ha-sidebar-width));
+      --safe-area-content-inset-left: 0px;
+    }
+    ha-navigation {
+      position: fixed;
+      z-index: 5;
+    }
+    :host([navigation="rail"]) ha-navigation {
+      inset-block: 0;
+      inset-inline-start: 0;
+      width: var(--ha-sidebar-width);
+    }
+    :host([navigation="bar"]) ha-navigation {
+      inset-inline: 0;
+      bottom: 0;
+      height: var(--ha-bottom-bar-height);
+    }
+    .content {
+      height: 100%;
+      box-sizing: border-box;
+      padding-inline-start: var(--ha-sidebar-width);
+    }
+    /* Pages keep their fixed and scrolling content clear of the bottom safe
+       area. The bottom bar covers that area and more, so pages treat the whole
+       bar as unsafe. */
+    :host([navigation="bar"]) .content {
+      --safe-area-inset-bottom: var(--ha-bottom-bar-height);
     }
     partial-panel-resolver,
-    ha-sidebar {
+    ha-navigation {
       /* allow a light tap highlight on the actual interface elements  */
       -webkit-tap-highlight-color: rgba(0, 0, 0, 0.1);
     }

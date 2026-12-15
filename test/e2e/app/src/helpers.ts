@@ -7,7 +7,7 @@ import {
 } from "../../helpers";
 
 const APP_MAIN_SELECTOR = "ha-test >> home-assistant-main";
-const APP_SIDEBAR_SELECTOR = `${APP_MAIN_SELECTOR} >> ha-sidebar`;
+const APP_NAVIGATION_SELECTOR = `${APP_MAIN_SELECTOR} >> ha-navigation`;
 
 // The app e2e harness is built with __DEMO__=true, which enables hash routing.
 // Scenario selection uses query params at root: /?scenario=foo#/lovelace.
@@ -74,35 +74,19 @@ export async function openMoreInfoDialog(
 
 export const appMain = (page: Page) => page.locator(APP_MAIN_SELECTOR);
 
-export const appSidebar = (page: Page) => page.locator(APP_SIDEBAR_SELECTOR);
+export const appNavigation = (page: Page) =>
+  page.locator(APP_NAVIGATION_SELECTOR);
 
-export const appSidebarPanel = (page: Page, panel: string) =>
-  appSidebar(page).locator(`#sidebar-panel-${panel}`);
+export const appNavigationPin = (page: Page, id: string) =>
+  appNavigation(page).locator(`#nav-pin-${id}`);
 
-export const appSidebarConfig = (page: Page) =>
-  appSidebar(page).locator("#sidebar-config");
-
-export async function openAppSidebar(page: Page) {
-  await appMain(page).evaluate((el) => {
-    el.dispatchEvent(
-      new CustomEvent("hass-toggle-menu", {
-        detail: { open: true },
-        bubbles: true,
-        composed: true,
-      })
-    );
-  });
-}
-
-export async function ensureAppSidebarPanelVisible(page: Page, panel: string) {
-  await expect(appSidebar(page)).toBeAttached({ timeout: QUICK_TIMEOUT });
-
-  const link = appSidebarPanel(page, panel);
-  if (!(await link.isVisible().catch(() => false))) {
-    await openAppSidebar(page);
-  }
+export async function openAppLibraryPage(page: Page, name: string) {
+  await appNavigation(page).locator("#nav-library").click();
+  const link = page
+    .locator("ha-panel-library")
+    .getByRole("link", { name, exact: true });
   await expect(link).toBeVisible({ timeout: QUICK_TIMEOUT });
-  return link;
+  await link.click();
 }
 
 const escapeRegExp = (value: string) =>

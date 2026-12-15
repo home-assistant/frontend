@@ -265,14 +265,6 @@ export const configSections: Record<string, PageNavigation[]> = {
       adminOnly: true,
     },
     {
-      path: "/config/system",
-      translationKey: "system",
-      iconPath: mdiCog,
-      iconColor: "#301ABE",
-      core: true,
-      adminOnly: true,
-    },
-    {
       path: "/config/tools",
       translationKey: "tools",
       iconPath: mdiHammer,
@@ -299,7 +291,7 @@ export const configSections: Record<string, PageNavigation[]> = {
       adminOnly: true,
     },
   ],
-  devices: [
+  integrations: [
     {
       component: "integrations",
       path: "/config/integrations",
@@ -309,6 +301,8 @@ export const configSections: Record<string, PageNavigation[]> = {
       core: true,
       adminOnly: true,
     },
+  ],
+  devices: [
     {
       component: "devices",
       path: "/config/devices",
@@ -622,4 +616,27 @@ export const configSections: Record<string, PageNavigation[]> = {
       adminOnly: true,
     },
   ],
+};
+
+const ownTab = (section: PageNavigation[], path: string) =>
+  section.filter((page) => page.path === path);
+
+/**
+ * Tabs for pages that left a group: each shows only itself. Settings pages
+ * are reached from the Settings menu, and the pages that left Settings are
+ * each their own destination in the Library.
+ */
+export const ownPageTabs = {
+  areas: ownTab(configSections.areas, "/config/areas"),
+  labels: ownTab(configSections.areas, "/config/labels"),
+  zones: ownTab(configSections.areas, "/config/zone"),
+  users: ownTab(configSections.persons, "/config/users"),
+  people: ownTab(configSections.persons, "/config/person"),
+  devices: ownTab(configSections.devices, "/config/devices"),
+  entities: ownTab(configSections.devices, "/config/entities"),
+  helpers: ownTab(configSections.devices, "/config/helpers"),
+  automations: ownTab(configSections.automations, "/config/automation"),
+  scenes: ownTab(configSections.automations, "/config/scene"),
+  scripts: ownTab(configSections.automations, "/config/script"),
+  blueprints: ownTab(configSections.automations, "/config/blueprint"),
 };
