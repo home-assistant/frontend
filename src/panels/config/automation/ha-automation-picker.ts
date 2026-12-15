@@ -274,7 +274,7 @@ class HaAutomationPicker extends SubscribeMixin(LitElement) {
   });
 
   private get _availableAssistants() {
-    return getAvailableAssistants(this.cloudStatus, this.hass);
+    return getAvailableAssistants(this.cloudStatus, this.hass.config);
   }
 
   private _openingOverflow = false;
@@ -452,7 +452,6 @@ class HaAutomationPicker extends SubscribeMixin(LitElement) {
         },
         assistants: getAssistantsTableColumn(
           localize,
-          this.hass,
           this._availableAssistants,
           entitiesToCheck
         ),

@@ -121,7 +121,7 @@ export class VoiceAssistantsExpose extends LitElement {
   private _activeHiddenColumns?: string[];
 
   private get _availableAssistants() {
-    return getAvailableAssistants(this.cloudStatus, this.hass);
+    return getAvailableAssistants(this.cloudStatus, this.hass.config);
   }
 
   @query("hass-tabs-subpage-data-table", true)
@@ -167,7 +167,6 @@ export class VoiceAssistantsExpose extends LitElement {
       domain: getDomainTableColumn(localize),
       assistants: getAssistantsTableColumn(
         localize,
-        this.hass,
         availableAssistants,
         entitiesToCheck,
         supportedEntities,

@@ -133,7 +133,7 @@ export function getLabelsTableColumn<T>(): DataTableColumnData<T> {
 
 export function getTriggeredAtTableColumn<T>(
   localize: LocalizeFunc,
-  hass: HomeAssistant
+  hass: Pick<HomeAssistant, "locale" | "config">
 ): DataTableColumnData<T> {
   return {
     title: localize("ui.card.automation.last_triggered"),
@@ -154,7 +154,7 @@ export const renderRelativeTimeColumn = (
   valueName: string,
   entity_id: string,
   localize: LocalizeFunc,
-  hass: HomeAssistant
+  hass: Pick<HomeAssistant, "locale" | "config">
 ) => {
   if (
     !valueRelativeTime ||
