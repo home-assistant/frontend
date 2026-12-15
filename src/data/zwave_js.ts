@@ -493,7 +493,7 @@ export const getNodeIdFromDevice = (
 };
 
 export const invokeZWaveCCApi = <T = unknown>(
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   device_id: string,
   command_class: number,
   endpoint: number | undefined,
@@ -501,7 +501,7 @@ export const invokeZWaveCCApi = <T = unknown>(
   parameters: any[],
   wait_for_result?: boolean
 ): Promise<T> =>
-  hass.callWS({
+  callWS({
     type: "zwave_js/invoke_cc_api",
     device_id,
     command_class,
@@ -533,10 +533,10 @@ export const fetchZwaveNetworkStatus = (
 
 /** Node IDs of the nodes each node can reach directly, keyed by node ID. */
 export const fetchZwaveNetworkNeighbors = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entry_id: string
 ): Promise<Record<number, number[]>> =>
-  hass.callWS({
+  callWS({
     type: "zwave_js/network_neighbors",
     entry_id,
   });
@@ -571,7 +571,7 @@ export const fetchZwaveProvisioningEntries = (
   });
 
 export const subscribeAddZwaveNode = (
-  hass: HomeAssistant,
+  connection: Connection,
   entry_id: string,
   callbackFunction: (message: any) => void,
   qr_provisioning_information?: QRProvisioningInformation,
@@ -580,7 +580,7 @@ export const subscribeAddZwaveNode = (
   dsk?: string,
   inclusion_strategy: InclusionStrategy = InclusionStrategy.Default
 ): Promise<UnsubscribeFunc> =>
-  hass.connection.subscribeMessage((message) => callbackFunction(message), {
+  connection.subscribeMessage((message) => callbackFunction(message), {
     type: "zwave_js/add_node",
     entry_id: entry_id,
     inclusion_strategy,
@@ -590,25 +590,31 @@ export const subscribeAddZwaveNode = (
     dsk,
   });
 
-export const stopZwaveInclusion = (hass: HomeAssistant, entry_id: string) =>
-  hass.callWS({
+export const stopZwaveInclusion = (
+  callWS: HomeAssistant["callWS"],
+  entry_id: string
+) =>
+  callWS({
     type: "zwave_js/stop_inclusion",
     entry_id,
   });
 
-export const stopZwaveExclusion = (hass: HomeAssistant, entry_id: string) =>
-  hass.callWS({
+export const stopZwaveExclusion = (
+  callWS: HomeAssistant["callWS"],
+  entry_id: string
+) =>
+  callWS({
     type: "zwave_js/stop_exclusion",
     entry_id,
   });
 
 export const zwaveGrantSecurityClasses = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entry_id: string,
   securityClasses: SecurityClass[],
   clientSideAuth?: boolean
 ) =>
-  hass.callWS({
+  callWS({
     type: "zwave_js/grant_security_classes",
     entry_id,
     securityClasses,
@@ -616,58 +622,58 @@ export const zwaveGrantSecurityClasses = (
   });
 
 export const zwaveTryParseDskFromQrCode = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entry_id: string,
   qr_code_string: string
 ) =>
-  hass.callWS<string | null>({
+  callWS<string | null>({
     type: "zwave_js/try_parse_dsk_from_qr_code_string",
     entry_id,
     qr_code_string,
   });
 
 export const zwaveValidateDskAndEnterPin = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entry_id: string,
   pin: string | false
 ) =>
-  hass.callWS({
+  callWS({
     type: "zwave_js/validate_dsk_and_enter_pin",
     entry_id,
     pin,
   });
 
 export const zwaveSupportsFeature = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entry_id: string,
   feature: ZWaveFeature
 ): Promise<{ supported: boolean }> =>
-  hass.callWS({
+  callWS({
     type: "zwave_js/supports_feature",
     entry_id,
     feature,
   });
 
 export const zwaveParseQrCode = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entry_id: string,
   qr_code_string: string
 ): Promise<QRProvisioningInformation> =>
-  hass.callWS({
+  callWS({
     type: "zwave_js/parse_qr_code_string",
     entry_id,
     qr_code_string,
   });
 
 export const lookupZwaveDevice = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entry_id: string,
   manufacturerId: number,
   productType: number,
   productId: number,
   applicationVersion?: string
 ): Promise<DeviceConfig> =>
-  hass.callWS({
+  callWS({
     type: "zwave_js/lookup_device",
     entry_id,
     manufacturerId,
@@ -677,14 +683,14 @@ export const lookupZwaveDevice = (
   });
 
 export const provisionZwaveSmartStartNode = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entry_id: string,
   qr_provisioning_information: QRProvisioningInformation,
   protocol?: Protocols,
   device_name?: string,
   area_id?: string
 ): Promise<string | null> =>
-  hass.callWS({
+  callWS({
     type: "zwave_js/provision_smart_start_node",
     entry_id,
     qr_provisioning_information,
@@ -707,11 +713,11 @@ export const unprovisionZwaveSmartStartNode = (
   });
 
 export const subscribeNewDevices = (
-  hass: HomeAssistant,
+  connection: Connection,
   entry_id: string,
   callbackFunction: (message: any) => void
 ): Promise<UnsubscribeFunc> =>
-  hass.connection.subscribeMessage((message) => callbackFunction(message), {
+  connection.subscribeMessage((message) => callbackFunction(message), {
     type: "zwave_js/subscribe_new_devices",
     entry_id: entry_id,
   });
@@ -735,23 +741,20 @@ export const fetchZwaveNodeCapabilities = (
   });
 
 export const subscribeZwaveNodeStatus = (
-  hass: HomeAssistant,
+  connection: Connection,
   device_id: string,
   callbackFunction: (message: ZWaveJSNodeStatusUpdatedMessage) => void
 ): Promise<UnsubscribeFunc> =>
-  hass.connection.subscribeMessage(
-    (message: any) => callbackFunction(message),
-    {
-      type: "zwave_js/subscribe_node_status",
-      device_id,
-    }
-  );
+  connection.subscribeMessage((message: any) => callbackFunction(message), {
+    type: "zwave_js/subscribe_node_status",
+    device_id,
+  });
 
 export const fetchZwaveNodeMetadata = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   device_id: string
 ): Promise<ZwaveJSNodeMetadata> =>
-  hass.callWS({
+  callWS({
     type: "zwave_js/node_metadata",
     device_id,
   });
@@ -766,26 +769,26 @@ export const fetchZwaveNodeAlerts = (
   });
 
 export const fetchZwaveNodeConfigParameters = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   device_id: string
 ): Promise<ZWaveJSNodeConfigParams> =>
-  hass.callWS({
+  callWS({
     type: "zwave_js/get_config_parameters",
     device_id,
   });
 
 export const subscribeZwaveNodeConfigParameterUpdates = (
-  hass: HomeAssistant,
+  connection: Connection,
   device_id: string,
   callback: (update: ZwaveJSNodeConfigParameterUpdate) => void
 ): Promise<UnsubscribeFunc> =>
-  hass.connection.subscribeMessage(callback, {
+  connection.subscribeMessage(callback, {
     type: "zwave_js/subscribe_config_parameter_updates",
     device_id,
   });
 
 export const setZwaveNodeConfigParameter = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   device_id: string,
   property: number,
   endpoint: number,
@@ -800,11 +803,11 @@ export const setZwaveNodeConfigParameter = (
     value,
     property_key,
   };
-  return hass.callWS(data);
+  return callWS(data);
 };
 
 export const setZwaveNodeRawConfigParameter = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   device_id: string,
   property: number,
   value: number,
@@ -819,34 +822,29 @@ export const setZwaveNodeRawConfigParameter = (
     value_size,
     value_format,
   };
-  return hass.callWS(data);
+  return callWS(data);
 };
 
 export const getZwaveNodeRawConfigParameter = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   device_id: string,
   property: number
 ): Promise<number> =>
-  hass
-    .callWS<{ value: number }>({
-      type: "zwave_js/get_raw_config_parameter",
-      device_id,
-      property,
-    })
-    .then((res) => res.value);
+  callWS<{ value: number }>({
+    type: "zwave_js/get_raw_config_parameter",
+    device_id,
+    property,
+  }).then((res) => res.value);
 
 export const reinterviewZwaveNode = (
-  hass: HomeAssistant,
+  connection: Connection,
   device_id: string,
   callbackFunction: (message: ZWaveJSRefreshNodeStatusMessage) => void
 ): Promise<UnsubscribeFunc> =>
-  hass.connection.subscribeMessage(
-    (message: any) => callbackFunction(message),
-    {
-      type: "zwave_js/refresh_node_info",
-      device_id,
-    }
-  );
+  connection.subscribeMessage((message: any) => callbackFunction(message), {
+    type: "zwave_js/refresh_node_info",
+    device_id,
+  });
 
 export const refreshZwaveNodeValues = (
   connection: Connection,
@@ -869,26 +867,23 @@ export const refreshZwaveNodeCCValues = (
   });
 
 export const rebuildZwaveNodeRoutes = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   device_id: string
 ): Promise<boolean> =>
-  hass.callWS({
+  callWS({
     type: "zwave_js/rebuild_node_routes",
     device_id,
   });
 
 export const removeFailedZwaveNode = (
-  hass: HomeAssistant,
+  connection: Connection,
   device_id: string,
   callbackFunction: (message: any) => void
 ): Promise<UnsubscribeFunc> =>
-  hass.connection.subscribeMessage(
-    (message: any) => callbackFunction(message),
-    {
-      type: "zwave_js/remove_failed_node",
-      device_id,
-    }
-  );
+  connection.subscribeMessage((message: any) => callbackFunction(message), {
+    type: "zwave_js/remove_failed_node",
+    device_id,
+  });
 
 export const rebuildZwaveNetworkRoutes = (
   connection: Connection,
@@ -919,45 +914,36 @@ export const subscribeRebuildZwaveNetworkRoutesProgress = (
   });
 
 export const subscribeZwaveControllerStatistics = (
-  hass: HomeAssistant,
+  connection: Connection,
   entry_id: string,
   callbackFunction: (message: ZWaveJSControllerStatisticsUpdatedMessage) => void
 ): Promise<UnsubscribeFunc> =>
-  hass.connection.subscribeMessage(
-    (message: any) => callbackFunction(message),
-    {
-      type: "zwave_js/subscribe_controller_statistics",
-      entry_id,
-    }
-  );
+  connection.subscribeMessage((message: any) => callbackFunction(message), {
+    type: "zwave_js/subscribe_controller_statistics",
+    entry_id,
+  });
 
 export const subscribeZwaveNodeStatistics = (
-  hass: HomeAssistant,
+  connection: Connection,
   device_id: string,
   callbackFunction: (message: ZWaveJSNodeStatisticsUpdatedMessage) => void
 ): Promise<UnsubscribeFunc> =>
-  hass.connection.subscribeMessage(
-    (message: any) => callbackFunction(message),
-    {
-      type: "zwave_js/subscribe_node_statistics",
-      device_id,
-    }
-  );
+  connection.subscribeMessage((message: any) => callbackFunction(message), {
+    type: "zwave_js/subscribe_node_statistics",
+    device_id,
+  });
 
 export const subscribeS2Inclusion = (
-  hass: HomeAssistant,
+  connection: Connection,
   entry_id: string,
   callbackFunction: (
     message: ZWaveJSS2InclusionValidateDskAndEnterPinMessage
   ) => void
 ): Promise<UnsubscribeFunc> =>
-  hass.connection.subscribeMessage(
-    (message: any) => callbackFunction(message),
-    {
-      type: "zwave_js/subscribe_s2_inclusion",
-      entry_id,
-    }
-  );
+  connection.subscribeMessage((message: any) => callbackFunction(message), {
+    type: "zwave_js/subscribe_s2_inclusion",
+    entry_id,
+  });
 
 export const fetchZwaveIsNodeFirmwareUpdateInProgress = (
   callWS: HomeAssistant["callWS"],
@@ -978,25 +964,25 @@ export const fetchZwaveIsAnyOTAFirmwareUpdateInProgress = (
   });
 
 export const fetchZwaveNodeFirmwareUpdateCapabilities = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   device_id: string
 ): Promise<ZWaveJSNodeFirmwareUpdateCapabilities> =>
-  hass.callWS({
+  callWS({
     type: "zwave_js/get_node_firmware_update_capabilities",
     device_id,
   });
 
 export const hardResetController = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entry_id: string
 ): Promise<string> =>
-  hass.callWS({
+  callWS({
     type: "zwave_js/hard_reset_controller",
     entry_id,
   });
 
 export const uploadFirmwareAndBeginUpdate = async (
-  hass: HomeAssistant,
+  fetchWithAuth: HomeAssistant["fetchWithAuth"],
   device_id: string,
   file: File,
   target?: number,
@@ -1007,7 +993,7 @@ export const uploadFirmwareAndBeginUpdate = async (
   if (target !== undefined) {
     fd.append("target", target.toString());
   }
-  const resp = await hass.fetchWithAuth(
+  const resp = await fetchWithAuth(
     `/api/zwave_js/firmware/upload/${device_id}`,
     {
       method: "POST",
@@ -1022,7 +1008,7 @@ export const uploadFirmwareAndBeginUpdate = async (
 };
 
 export const subscribeZwaveNodeFirmwareUpdate = (
-  hass: HomeAssistant,
+  connection: Connection,
   device_id: string,
   callbackFunction: (
     message:
@@ -1031,40 +1017,37 @@ export const subscribeZwaveNodeFirmwareUpdate = (
       | ZWaveJSNodeFirmwareUpdateFinishedMessage
   ) => void
 ): Promise<UnsubscribeFunc> =>
-  hass.connection.subscribeMessage(
-    (message: any) => callbackFunction(message),
-    {
-      type: "zwave_js/subscribe_firmware_update_status",
-      device_id,
-    }
-  );
+  connection.subscribeMessage((message: any) => callbackFunction(message), {
+    type: "zwave_js/subscribe_firmware_update_status",
+    device_id,
+  });
 
 export const abortZwaveNodeFirmwareUpdate = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   device_id: string
 ): Promise<void> =>
-  hass.callWS({
+  callWS({
     type: "zwave_js/abort_firmware_update",
     device_id,
   });
 
 export const subscribeZwaveNVMBackup = (
-  hass: HomeAssistant,
+  connection: Connection,
   entry_id: string,
   callbackFunction: (message: any) => void
 ): Promise<UnsubscribeFunc> =>
-  hass.connection.subscribeMessage(callbackFunction, {
+  connection.subscribeMessage(callbackFunction, {
     type: "zwave_js/backup_nvm",
     entry_id,
   });
 
 export const restoreZwaveNVM = (
-  hass: HomeAssistant,
+  connection: Connection,
   entry_id: string,
   data: string,
   callbackFunction: (message: any) => void
 ): Promise<UnsubscribeFunc> =>
-  hass.connection.subscribeMessage(callbackFunction, {
+  connection.subscribeMessage(callbackFunction, {
     type: "zwave_js/restore_nvm",
     entry_id,
     data,
@@ -1090,11 +1073,11 @@ export interface ZWaveJSLogMessage {
 }
 
 export const subscribeZWaveJSLogs = (
-  hass: HomeAssistant,
+  connection: Connection,
   entry_id: string,
   callback: (update: ZWaveJSLogUpdate) => void
 ) =>
-  hass.connection.subscribeMessage<ZWaveJSLogUpdate>(callback, {
+  connection.subscribeMessage<ZWaveJSLogUpdate>(callback, {
     type: "zwave_js/subscribe_log_updates",
     entry_id,
   });
@@ -1108,30 +1091,30 @@ export interface ZWaveJSLogConfig {
 }
 
 export const fetchZWaveJSLogConfig = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entry_id: string
 ): Promise<ZWaveJSLogConfig> =>
-  hass.callWS({
+  callWS({
     type: "zwave_js/get_log_config",
     entry_id,
   });
 
 export const setZWaveJSLogLevel = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entry_id: string,
   level: string
 ): Promise<void> =>
-  hass.callWS({
+  callWS({
     type: "zwave_js/update_log_config",
     entry_id,
     config: { level },
   });
 
 export const cancelSecureBootstrapS2 = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entry_id: string
 ): Promise<void> =>
-  hass.callWS({
+  callWS({
     type: "zwave_js/cancel_secure_bootstrap_s2",
     entry_id,
   });

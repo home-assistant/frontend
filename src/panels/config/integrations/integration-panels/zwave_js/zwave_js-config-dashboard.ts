@@ -14,11 +14,16 @@ import {
   mdiTune,
   mdiVectorPolyline,
 } from "@mdi/js";
+import type { ContextType } from "@lit/context";
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
+import memoizeOne from "memoize-one";
+import { consume } from "../../../../../common/decorators/consume";
+import { transform } from "../../../../../common/decorators/transform";
 import { goBack } from "../../../../../common/navigate";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-button";
 import "../../../../../components/ha-card";
 import "../../../../../components/ha-icon-button";
@@ -31,6 +36,15 @@ import "../../../../../components/list/ha-list-base";
 import "../../../../../components/list/ha-list-nav";
 import "../../../../../components/progress/ha-progress-ring";
 import type { ConfigEntry } from "../../../../../data/config_entries";
+import {
+  apiContext,
+  brandsAccessTokenContext,
+  connectionContext,
+  devicesContext,
+  entitiesContext,
+  internationalizationContext,
+  uiContext,
+} from "../../../../../data/context";
 import {
   ERROR_STATES,
   getConfigEntries,
@@ -55,7 +69,7 @@ import { showConfigFlowDialog } from "../../../../../dialogs/config-flow/show-di
 import { showAlertDialog } from "../../../../../dialogs/generic/show-dialog-box";
 import "../../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant, Route } from "../../../../../types";
+import type { HomeAssistantUI, Route } from "../../../../../types";
 import { brandsUrl } from "../../../../../util/brands-url";
 import { fileDownload } from "../../../../../util/file_download";
 import { showZWaveJSAddNodeDialog } from "./add-node/show-dialog-zwave_js-add-node";
@@ -63,7 +77,36 @@ import { showZWaveJSRemoveNodeDialog } from "./show-dialog-zwave_js-remove-node"
 
 @customElement("zwave_js-config-dashboard")
 class ZWaveJSConfigDashboard extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection?: ContextType<typeof connectionContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, boolean | undefined>({
+    transformer: (value) => value?.themes?.darkMode,
+  })
+  private _darkMode?: boolean;
+
+  @state()
+  @consume({ context: brandsAccessTokenContext, subscribe: true })
+  // @ts-ignore re-render trigger only, its value is never read
+  private _brandsAccessToken?: string;
+
+  @state()
+  @consume({ context: devicesContext, subscribe: true })
+  private _devices?: ContextType<typeof devicesContext>;
+
+  @state()
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities?: ContextType<typeof entitiesContext>;
 
   @property({ attribute: false }) public route!: Route;
 
@@ -101,7 +144,7 @@ class ZWaveJSConfigDashboard extends LitElement {
 
   public connectedCallback() {
     super.connectedCallback();
-    if (this.hass && this.hasUpdated && !this._dialogOpen) {
+    if (this._connection && this.hasUpdated && !this._dialogOpen) {
       this._subscribeS2Inclusion();
     }
   }
@@ -112,7 +155,7 @@ class ZWaveJSConfigDashboard extends LitElement {
   }
 
   protected async firstUpdated() {
-    if (this.hass) {
+    if (this._connection) {
       if (this.isConnected) {
         this._subscribeS2Inclusion();
       }
@@ -159,7 +202,7 @@ class ZWaveJSConfigDashboard extends LitElement {
     return html`
       <hass-subpage
         .narrow=${this.narrow}
-        .header=${this.hass.localize(
+        .header=${this._i18n.localize(
           "ui.panel.config.zwave_js.navigation.general"
         )}
         back-path="/config/connectivity"
@@ -169,7 +212,7 @@ class ZWaveJSConfigDashboard extends LitElement {
           slot="toolbar-icon"
           @click=${this._fetchData}
           .path=${mdiRefresh}
-          .label=${this.hass!.localize("ui.common.refresh")}
+          .label=${this._i18n.localize("ui.common.refresh")}
         ></ha-icon-button>
         <div class="container">
           ${
@@ -199,7 +242,7 @@ class ZWaveJSConfigDashboard extends LitElement {
           }
         >
           <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
-          ${this.hass.localize("ui.panel.config.zwave_js.common.add_node")}
+          ${this._i18n.localize("ui.panel.config.zwave_js.common.add_node")}
         </ha-button>
       </hass-subpage>
     `;
@@ -214,7 +257,7 @@ class ZWaveJSConfigDashboard extends LitElement {
     const statusParts: string[] = [];
     if (offlineDevices > 0) {
       statusParts.push(
-        this.hass.localize(
+        this._i18n.localize(
           "ui.panel.config.zwave_js.dashboard.devices_offline",
           { count: offlineDevices }
         )
@@ -222,14 +265,14 @@ class ZWaveJSConfigDashboard extends LitElement {
     }
     if (notReadyDevices > 0) {
       statusParts.push(
-        this.hass.localize("ui.panel.config.zwave_js.dashboard.not_ready", {
+        this._i18n.localize("ui.panel.config.zwave_js.dashboard.not_ready", {
           count: notReadyDevices,
         })
       );
     }
     if (provisioningDevices > 0) {
       statusParts.push(
-        this.hass.localize("ui.panel.config.zwave_js.dashboard.not_included", {
+        this._i18n.localize("ui.panel.config.zwave_js.dashboard.not_included", {
           count: provisioningDevices,
         })
       );
@@ -246,16 +289,16 @@ class ZWaveJSConfigDashboard extends LitElement {
             <div class="details">
               ${
                 this._multipleNetworks && this._configEntry
-                  ? this.hass.localize(
+                  ? this._i18n.localize(
                       `ui.panel.config.zwave_js.network_status.${deviceOnline ? "online" : "offline"}_named`,
                       { name: this._configEntry.title }
                     )
-                  : this.hass.localize(
+                  : this._i18n.localize(
                       `ui.panel.config.zwave_js.network_status.${deviceOnline ? "online" : "offline"}`
                     )
               }<br />
               <small>
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   `ui.panel.config.zwave_js.dashboard.devices`,
                   {
                     count:
@@ -268,7 +311,7 @@ class ZWaveJSConfigDashboard extends LitElement {
                 ${
                   statusParts.length > 0
                     ? html`(${statusParts.join(
-                        ` ${this.hass.localize("ui.common.and")} `
+                        ` ${this._i18n.localize("ui.common.and")} `
                       )})`
                     : nothing
                 }
@@ -283,9 +326,9 @@ class ZWaveJSConfigDashboard extends LitElement {
                 {
                   domain: "zwave_js",
                   type: "icon",
-                  darkOptimized: this.hass.themes?.darkMode,
+                  darkOptimized: this._darkMode,
                 },
-                this.hass.auth.data.hassUrl
+                this._connection?.hassUrl()
               )}
             />
           </div>
@@ -294,20 +337,35 @@ class ZWaveJSConfigDashboard extends LitElement {
     `;
   }
 
+  private _counts = memoizeOne(
+    (
+      devices: ContextType<typeof devicesContext> | undefined,
+      entities: ContextType<typeof entitiesContext> | undefined,
+      configEntryId: string
+    ) => {
+      const deviceIds = new Set(
+        Object.values(devices ?? {})
+          .filter((device) => device.config_entries.includes(configEntryId))
+          .map((device) => device.id)
+      );
+      const entityCount = Object.values(entities ?? {}).filter(
+        (entity) => entity.device_id && deviceIds.has(entity.device_id)
+      ).length;
+      return { deviceCount: deviceIds.size, entityCount };
+    }
+  );
+
   private _renderNetworkCard() {
-    const deviceIds = new Set(
-      Object.values(this.hass.devices)
-        .filter((device) => device.config_entries.includes(this.configEntryId))
-        .map((device) => device.id)
+    const { deviceCount, entityCount } = this._counts(
+      this._devices,
+      this._entities,
+      this.configEntryId
     );
-    const entityCount = Object.values(this.hass.entities).filter(
-      (entity) => entity.device_id && deviceIds.has(entity.device_id)
-    ).length;
 
     return html`
       <ha-card class="network-card">
         <div class="card-header">
-          ${this.hass.localize(
+          ${this._i18n.localize(
             "ui.panel.config.zwave_js.dashboard.network_card_title"
           )}
           <ha-button
@@ -315,12 +373,12 @@ class ZWaveJSConfigDashboard extends LitElement {
             href=${`visualization?config_entry=${this.configEntryId}`}
           >
             <ha-svg-icon slot="start" .path=${mdiVectorPolyline}></ha-svg-icon>
-            ${this.hass.localize("ui.panel.config.zwave_js.dashboard.show_map")}
+            ${this._i18n.localize("ui.panel.config.zwave_js.dashboard.show_map")}
           </ha-button>
         </div>
         <div class="card-content network-card-content">
           <ha-list-nav
-            .ariaLabel=${this.hass.localize(
+            .ariaLabel=${this._i18n.localize(
               "ui.panel.config.zwave_js.dashboard.network_card_title"
             )}
           >
@@ -329,9 +387,9 @@ class ZWaveJSConfigDashboard extends LitElement {
             >
               <ha-svg-icon slot="start" .path=${mdiDevices}></ha-svg-icon>
               <div slot="headline">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.zwave_js.dashboard.device_count",
-                  { count: deviceIds.size }
+                  { count: deviceCount }
                 )}
               </div>
               <ha-icon-next slot="end"></ha-icon-next>
@@ -341,7 +399,7 @@ class ZWaveJSConfigDashboard extends LitElement {
             >
               <ha-svg-icon slot="start" .path=${mdiShape}></ha-svg-icon>
               <div slot="headline">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.zwave_js.dashboard.entity_count",
                   { count: entityCount }
                 )}
@@ -355,7 +413,7 @@ class ZWaveJSConfigDashboard extends LitElement {
                   >
                     <ha-svg-icon slot="start" .path=${mdiQrcode}></ha-svg-icon>
                     <div slot="headline">
-                      ${this.hass.localize(
+                      ${this._i18n.localize(
                         "ui.panel.config.zwave_js.dashboard.provisioned_count",
                         { count: this._provisioningEntries.length }
                       )}
@@ -375,7 +433,7 @@ class ZWaveJSConfigDashboard extends LitElement {
       <ha-card class="nav-card">
         <div class="card-content">
           <ha-list-nav
-            .ariaLabel=${this.hass.localize(
+            .ariaLabel=${this._i18n.localize(
               "ui.panel.config.zwave_js.navigation.general"
             )}
           >
@@ -384,12 +442,12 @@ class ZWaveJSConfigDashboard extends LitElement {
             >
               <ha-svg-icon slot="start" .path=${mdiTune}></ha-svg-icon>
               <div slot="headline">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.zwave_js.dashboard.options_title"
                 )}
               </div>
               <div slot="supporting-text">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.zwave_js.dashboard.options_description"
                 )}
               </div>
@@ -400,12 +458,12 @@ class ZWaveJSConfigDashboard extends LitElement {
             >
               <ha-svg-icon slot="start" .path=${mdiPoll}></ha-svg-icon>
               <div slot="headline">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.zwave_js.navigation.statistics"
                 )}
               </div>
               <div slot="supporting-text">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.zwave_js.dashboard.statistics_description"
                 )}
               </div>
@@ -419,12 +477,12 @@ class ZWaveJSConfigDashboard extends LitElement {
                 .path=${mdiTextBoxOutline}
               ></ha-svg-icon>
               <div slot="headline">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.zwave_js.navigation.logs"
                 )}
               </div>
               <div slot="supporting-text">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.zwave_js.dashboard.logs_description"
                 )}
               </div>
@@ -433,19 +491,19 @@ class ZWaveJSConfigDashboard extends LitElement {
             <ha-list-item-button href="/config/analytics?section=zwave">
               <ha-svg-icon slot="start" .path=${mdiChartBox}></ha-svg-icon>
               <div slot="headline">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.zwave_js.dashboard.analytics_title"
                 )}
               </div>
               <div slot="supporting-text">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.zwave_js.dashboard.analytics_description"
                 )}
               </div>
               <span slot="end">
                 ${
                   this._dataCollectionOptIn !== undefined
-                    ? this.hass.localize(
+                    ? this._i18n.localize(
                         `ui.panel.config.zwave_js.dashboard.analytics_${this._dataCollectionOptIn ? "on" : "off"}`
                       )
                     : nothing
@@ -461,12 +519,12 @@ class ZWaveJSConfigDashboard extends LitElement {
                 .path=${mdiInformationOutline}
               ></ha-svg-icon>
               <div slot="headline">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.zwave_js.dashboard.network_info_title"
                 )}
               </div>
               <div slot="supporting-text">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.zwave_js.dashboard.network_info_description"
                 )}
               </div>
@@ -489,7 +547,7 @@ class ZWaveJSConfigDashboard extends LitElement {
                     size="small"
                     .value=${this._backupProgress}
                   ></ha-progress-ring>
-                  ${this.hass.localize(
+                  ${this._i18n.localize(
                     "ui.panel.config.zwave_js.dashboard.nvm_backup.creating"
                   )}
                   ${this._backupProgress}%
@@ -500,7 +558,7 @@ class ZWaveJSConfigDashboard extends LitElement {
                       size="small"
                       .value=${this._restoreProgress}
                     ></ha-progress-ring>
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       "ui.panel.config.zwave_js.dashboard.nvm_backup.restoring"
                     )}
                     ${this._restoreProgress}%
@@ -508,12 +566,12 @@ class ZWaveJSConfigDashboard extends LitElement {
                 : html`<ha-list-base>
                     <ha-list-item-base>
                       <span slot="headline">
-                        ${this.hass.localize(
+                        ${this._i18n.localize(
                           "ui.panel.config.zwave_js.dashboard.nvm_backup.download_backup"
                         )}
                       </span>
                       <span slot="supporting-text">
-                        ${this.hass.localize(
+                        ${this._i18n.localize(
                           "ui.panel.config.zwave_js.dashboard.nvm_backup.download_backup_description"
                         )}
                       </span>
@@ -527,19 +585,19 @@ class ZWaveJSConfigDashboard extends LitElement {
                           .path=${mdiDownload}
                           slot="start"
                         ></ha-svg-icon>
-                        ${this.hass.localize(
+                        ${this._i18n.localize(
                           "ui.panel.config.zwave_js.dashboard.nvm_backup.download_action"
                         )}
                       </ha-button>
                     </ha-list-item-base>
                     <ha-list-item-base>
                       <span slot="headline">
-                        ${this.hass.localize(
+                        ${this._i18n.localize(
                           "ui.panel.config.zwave_js.dashboard.nvm_backup.restore_backup"
                         )}
                       </span>
                       <span slot="supporting-text">
-                        ${this.hass.localize(
+                        ${this._i18n.localize(
                           "ui.panel.config.zwave_js.dashboard.nvm_backup.restore_backup_description"
                         )}
                       </span>
@@ -549,7 +607,7 @@ class ZWaveJSConfigDashboard extends LitElement {
                         size="s"
                         @click=${this._restoreButtonClick}
                       >
-                        ${this.hass.localize(
+                        ${this._i18n.localize(
                           "ui.panel.config.zwave_js.dashboard.nvm_backup.restore_action"
                         )}
                       </ha-button>
@@ -563,12 +621,12 @@ class ZWaveJSConfigDashboard extends LitElement {
                     </ha-list-item-base>
                     <ha-list-item-base>
                       <span slot="headline">
-                        ${this.hass.localize(
+                        ${this._i18n.localize(
                           "ui.panel.config.zwave_js.dashboard.nvm_backup.migrate"
                         )}
                       </span>
                       <span slot="supporting-text">
-                        ${this.hass.localize(
+                        ${this._i18n.localize(
                           "ui.panel.config.zwave_js.dashboard.nvm_backup.migrate_description"
                         )}
                       </span>
@@ -578,7 +636,7 @@ class ZWaveJSConfigDashboard extends LitElement {
                         size="s"
                         @click=${this._openConfigFlow}
                       >
-                        ${this.hass.localize(
+                        ${this._i18n.localize(
                           "ui.panel.config.zwave_js.dashboard.nvm_backup.migrate_action"
                         )}
                       </ha-button>
@@ -592,7 +650,7 @@ class ZWaveJSConfigDashboard extends LitElement {
 
   private _renderErrorScreen() {
     const item = this._configEntry!;
-    let stateText: Parameters<typeof this.hass.localize> | undefined;
+    let stateText: Parameters<LocalizeFunc> | undefined;
     let stateTextExtra: TemplateResult | string | undefined;
 
     if (item.disabled_by) {
@@ -600,14 +658,14 @@ class ZWaveJSConfigDashboard extends LitElement {
         "ui.panel.config.integrations.config_entry.disable.disabled_cause",
         {
           cause:
-            this.hass.localize(
+            this._i18n.localize(
               `ui.panel.config.integrations.config_entry.disable.disabled_by.${item.disabled_by}`
             ) || item.disabled_by,
         },
       ];
       if (item.state === "failed_unload") {
         stateTextExtra = html`.
-        ${this.hass.localize(
+        ${this._i18n.localize(
           "ui.panel.config.integrations.config_entry.disable_restart_confirm"
         )}.`;
       }
@@ -618,9 +676,9 @@ class ZWaveJSConfigDashboard extends LitElement {
         `ui.panel.config.integrations.config_entry.state.${item.state}`,
       ];
       if (item.reason) {
-        this.hass.loadBackendTranslation("config", item.domain);
+        this._i18n.loadBackendTranslation("config", item.domain);
         stateTextExtra = html` ${
-          this.hass.localize(
+          this._i18n.localize(
             `component.${item.domain}.config.error.${item.reason}`
           ) || item.reason
         }`;
@@ -628,7 +686,7 @@ class ZWaveJSConfigDashboard extends LitElement {
         stateTextExtra = html`
           <br />
           <a href="/config/logs?search=zwave_js"
-            >${this.hass.localize(
+            >${this._i18n.localize(
               "ui.panel.config.integrations.config_entry.check_the_logs"
             )}</a
           >
@@ -642,11 +700,12 @@ class ZWaveJSConfigDashboard extends LitElement {
             <div class="error-message">
               <ha-svg-icon .path=${mdiAlertCircleOutline}></ha-svg-icon>
               <h3>
-                ${this._configEntry!.title}: ${this.hass.localize(...stateText)}
+                ${this._configEntry!.title}:
+                ${this._i18n.localize(...stateText)}
               </h3>
               <p>${stateTextExtra}</p>
               <ha-button @click=${this._handleBack}>
-                ${this.hass?.localize("ui.common.back")}
+                ${this._i18n.localize("ui.common.back")}
               </ha-button>
             </div>
           `
@@ -662,7 +721,7 @@ class ZWaveJSConfigDashboard extends LitElement {
     if (!this.configEntryId) {
       return;
     }
-    const configEntries = await getConfigEntries(this.hass, {
+    const configEntries = await getConfigEntries(this._api, {
       domain: "zwave_js",
     });
     this._multipleNetworks =
@@ -678,10 +737,10 @@ class ZWaveJSConfigDashboard extends LitElement {
     }
 
     const [network, provisioningEntries] = await Promise.all([
-      fetchZwaveNetworkStatus(this.hass!.connection, {
+      fetchZwaveNetworkStatus(this._connection!.connection, {
         entry_id: this.configEntryId,
       }),
-      fetchZwaveProvisioningEntries(this.hass!.callWS, this.configEntryId),
+      fetchZwaveProvisioningEntries(this._api.callWS, this.configEntryId),
     ]);
 
     this._provisioningEntries = provisioningEntries;
@@ -692,7 +751,7 @@ class ZWaveJSConfigDashboard extends LitElement {
 
     try {
       const status = await fetchZwaveDataCollectionStatus(
-        this.hass.callWS,
+        this._api.callWS,
         this.configEntryId
       );
       this._dataCollectionOptIn =
@@ -730,14 +789,14 @@ class ZWaveJSConfigDashboard extends LitElement {
     try {
       this._backupProgress = 0;
       this._unsubscribeBackup = await subscribeZwaveNVMBackup(
-        this.hass!,
+        this._connection!.connection,
         this.configEntryId!,
         this._handleBackupMessage
       );
     } catch (err: any) {
       this._backupProgress = undefined;
       showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._i18n.localize(
           "ui.panel.config.zwave_js.dashboard.nvm_backup.backup_failed"
         ),
         text: err.message,
@@ -775,14 +834,14 @@ class ZWaveJSConfigDashboard extends LitElement {
       });
 
       this._unsubscribeRestore = await restoreZwaveNVM(
-        this.hass!,
+        this._connection!.connection,
         this.configEntryId!,
         base64Data,
         this._handleRestoreMessage
       );
     } catch (err: any) {
       showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._i18n.localize(
           "ui.panel.config.zwave_js.dashboard.nvm_backup.restore_failed"
         ),
         text: err.message,
@@ -822,7 +881,7 @@ class ZWaveJSConfigDashboard extends LitElement {
   private _subscribeS2Inclusion() {
     this._unsubscribeS2Inclusion();
     this._s2InclusionUnsubscribe = subscribeS2Inclusion(
-      this.hass,
+      this._connection!.connection,
       this.configEntryId,
       (message) => {
         this._openInclusionDialog(message.dsk);
@@ -854,7 +913,7 @@ class ZWaveJSConfigDashboard extends LitElement {
         );
       } catch (err: any) {
         showAlertDialog(this, {
-          title: this.hass.localize(
+          title: this._i18n.localize(
             "ui.panel.config.zwave_js.dashboard.nvm_backup.backup_failed"
           ),
           text: err.message,
@@ -875,7 +934,7 @@ class ZWaveJSConfigDashboard extends LitElement {
       this._unsubscribeRestore = undefined;
 
       showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._i18n.localize(
           "ui.panel.config.zwave_js.dashboard.nvm_backup.restore_complete"
         ),
       });
