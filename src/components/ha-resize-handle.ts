@@ -290,6 +290,7 @@ export class HaResizeHandle extends LitElement {
       }
       drag.moved = true;
       this._dragging = true;
+      window.getSelection()?.removeAllRanges();
       fireEvent(this, "resize-start");
     }
     const inlineDelta =
@@ -381,6 +382,7 @@ export class HaResizeHandle extends LitElement {
       return;
     }
     this._clearPendingMenu();
+    window.getSelection()?.removeAllRanges();
     fireEvent(this, "resize-action", { action: this.doubleClickAction });
   }
 
