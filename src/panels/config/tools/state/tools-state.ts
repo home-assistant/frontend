@@ -815,6 +815,7 @@ class HaPanelDevState extends LitElement {
             class=${sidebarBeside ? "" : "closed"}
             .disabled=${!sidebarBeside}
             .position=${sidebarBeside ? 100 - this._sidebarWidth : 100}
+            .defaultPosition=${100 - DEFAULT_SIDEBAR_WIDTH}
             @wa-reposition=${this._sidebarResized}
           >
             <div slot="start" class="table-pane">${table}</div>
@@ -1200,7 +1201,6 @@ class HaPanelDevState extends LitElement {
           --ha-split-panel-min: 25%;
           /* The sidebar stays wide enough for its header's buttons */
           --ha-split-panel-max: min(85%, 100% - 320px);
-          --ha-split-panel-divider-hit-area: var(--ha-space-4);
         }
 
         ha-split-panel.closed {

@@ -1,3 +1,4 @@
+import "@home-assistant/webawesome/dist/components/divider/divider";
 import {
   mdiContentCopy,
   mdiRestore,
@@ -12,7 +13,10 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
-import type { HASSDomTargetEvent } from "../../../../common/dom/fire_event";
+import type {
+  HASSDomEvent,
+  HASSDomTargetEvent,
+} from "../../../../common/dom/fire_event";
 import { stopPropagation } from "../../../../common/dom/stop_propagation";
 import type {
   LocalizeFunc,
@@ -23,6 +27,7 @@ import { debounce } from "../../../../common/util/debounce";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-card";
 import "../../../../components/ha-code-editor";
+import "../../../../components/ha-dropdown-item";
 import "../../../../components/ha-expansion-panel";
 import "../../../../components/ha-icon-button";
 import type { HaIconButtonToolbarItem } from "../../../../components/ha-icon-button-toolbar";
@@ -224,13 +229,37 @@ class HaPanelDevTemplate extends LitElement {
       <ha-split-panel
         class="panes ${orientation === "vertical" ? "vertical" : ""}"
         .position=${this._splitPosition}
+        .defaultPosition=${DEFAULT_SPLIT_POSITION}
         .orientation=${orientation}
         snap="50%"
         @wa-reposition=${this._splitRepositioned}
+        @resize-action=${this._handleSplitResizeAction}
       >
         <div slot="start" class="pane">${editorCard}</div>
         <div slot="end" class="pane">${resultCard}</div>
-        ${this.narrow ? nothing : this._renderOrientationToggle()}
+        ${
+          this.narrow
+            ? nothing
+            : html`
+                ${this._renderOrientationToggle()}
+                <ha-dropdown-item slot="menu-top" value="toggle-orientation">
+                  <ha-svg-icon
+                    slot="icon"
+                    .path=${
+                      this._splitOrientation === "vertical"
+                        ? mdiViewSplitVertical
+                        : mdiViewSplitHorizontal
+                    }
+                  ></ha-svg-icon>
+                  ${this._localize(
+                    this._splitOrientation === "vertical"
+                      ? "ui.panel.config.tools.tabs.templates.side_by_side_view"
+                      : "ui.panel.config.tools.tabs.templates.stacked_view"
+                  )}
+                </ha-dropdown-item>
+                <wa-divider slot="menu-top"></wa-divider>
+              `
+        }
       </ha-split-panel>
     `;
   }
@@ -248,6 +277,7 @@ class HaPanelDevTemplate extends LitElement {
         class="divider-toggle"
         .title=${label}
         aria-label=${label}
+        @pointerdown=${stopPropagation}
         @mousedown=${stopPropagation}
         @touchstart=${stopPropagation}
         @click=${this._toggleOrientation}
@@ -471,6 +501,14 @@ class HaPanelDevTemplate extends LitElement {
     this._storeSplitPosition();
   }
 
+  private _handleSplitResizeAction(
+    ev: HASSDomEvent<HASSDomEvents["resize-action"]>
+  ) {
+    if (ev.detail.action === "toggle-orientation") {
+      this._toggleOrientation();
+    }
+  }
+
   private _toggleOrientation() {
     this._splitOrientation =
       this._splitOrientation === "vertical" ? "horizontal" : "vertical";
@@ -518,7 +556,6 @@ class HaPanelDevTemplate extends LitElement {
           padding: var(--ha-space-4);
           --ha-split-panel-min: 20%;
           --ha-split-panel-max: 80%;
-          --ha-split-panel-divider-hit-area: var(--ha-space-4);
         }
 
         /* On wide viewports we slot our own handle (the orientation toggle)
