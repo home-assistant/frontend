@@ -26,7 +26,7 @@ const UNLOGGED_EVENTS = new Set(["input"]);
  * - No property args for members that have an attribute with another name,
  *   like `accessibleLabel` for `accessible-label`. The template binds those
  *   properties after the attributes, so their empty defaults would overwrite
- *   the attribute args.
+ *   the attribute args. Their rows stay in the API table, without a control.
  * - No action log for `input` events. They stay in the API table.
  */
 export const getHelpers = <T>(tagName: string) => {
@@ -41,7 +41,13 @@ export const getHelpers = <T>(tagName: string) => {
     const field = attribute.fieldName;
     if (field && field !== attribute.name) {
       delete (helpers.args as Record<string, unknown>)[field];
-      delete (helpers.argTypes as Record<string, unknown>)[field];
+      // Still documented, but without a control that would overwrite it
+      const argType = (
+        helpers.argTypes as Record<string, { control?: unknown }>
+      )[field];
+      if (argType) {
+        argType.control = false;
+      }
     }
   }
   // The template reads the events from the manifest on every render, while
