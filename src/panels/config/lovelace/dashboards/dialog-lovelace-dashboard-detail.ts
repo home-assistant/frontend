@@ -1,14 +1,17 @@
-import { mdiClose } from "@mdi/js";
+import { mdiClose, mdiFullscreen, mdiFullscreenExit } from "@mdi/js";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, state } from "lit/decorators";
+import { customElement, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { is } from "superstruct";
 import { consume } from "../../../../common/decorators/consume";
 import {
   fireEvent,
   type HASSDomEvent,
 } from "../../../../common/dom/fire_event";
 import { slugify } from "../../../../common/string/slugify";
+import { deepEqual } from "../../../../common/util/deep-equal";
+import { nextRender } from "../../../../common/util/render-status";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-button";
 import "../../../../components/ha-dialog-footer";
@@ -16,10 +19,16 @@ import "../../../../components/ha-form/ha-form";
 import "../../../../components/ha-dialog";
 import "../../../../components/ha-dialog-header";
 import "../../../../components/ha-icon-button";
+import "../../../../components/ha-svg-icon";
 import "../../../../components/ha-tab-group";
 import "../../../../components/ha-tab-group-tab";
 import type { SchemaUnion } from "../../../../components/ha-form/types";
 import { internationalizationContext } from "../../../../data/context";
+import {
+  navigationConfigFromForm,
+  resolveNavigationSettings,
+  type NavigationSettings,
+} from "../../../../data/lovelace/config/navigation-settings";
 import type { LovelaceConfig } from "../../../../data/lovelace/config/types";
 import type { LovelaceDashboard } from "../../../../data/lovelace/dashboard";
 import { DirtyStateProviderMixin } from "../../../../mixins/dirty-state-provider-mixin";
@@ -27,16 +36,24 @@ import {
   haStyleDialog,
   haStyleDialogFixedTop,
 } from "../../../../resources/styles";
-import type { HomeAssistantInternationalization } from "../../../../types";
+import type {
+  HomeAssistantInternationalization,
+  ValueChangedEvent,
+} from "../../../../types";
+import { navigationStruct } from "../../../lovelace/editor/structs/navigation-struct";
 import "../../../lovelace/editor/view-editor/hui-view-background-editor";
+import "../../../lovelace/hui-navigation-preview";
+import "./ha-dashboard-navigation-editor";
 import type { LovelaceDashboardDetailsDialogParams } from "./show-dialog-lovelace-dashboard-detail";
 import { pickAvailableDashboardUrlPath } from "./pick-available-dashboard-url-path";
 
-const TABS = ["tab-settings", "tab-background"] as const;
+const TABS = ["tab-settings", "tab-background", "tab-navigation"] as const;
+const NAVIGATION = "ui.panel.config.lovelace.dashboards.detail.navigation";
 
 interface DashboardDetailState {
   dashboard: Partial<LovelaceDashboard>;
   background?: LovelaceConfig["background"];
+  navigation?: LovelaceConfig["navigation"];
 }
 
 @customElement("dialog-lovelace-dashboard-detail")
@@ -61,24 +78,40 @@ export class DialogLovelaceDashboardDetail extends DirtyStateProviderMixin<Dashb
 
   @state() private _currTab: (typeof TABS)[number] = TABS[0];
 
-  @state() private _backgroundConfig?: LovelaceConfig;
+  @state() private _config?: LovelaceConfig;
+
+  @state() private _previewOpen = false;
+
+  @query("ha-dialog") private _editor?: HTMLElementTagNameMap["ha-dialog"];
+
+  @query("dialog") private _preview?: HTMLDialogElement;
+
+  @query(".open-preview")
+  private _openPreviewButton?: HTMLElementTagNameMap["ha-button"];
+
+  private _editorScroll = 0;
+
+  private _navigationSettings = memoizeOne(resolveNavigationSettings);
 
   public showDialog(params: LovelaceDashboardDetailsDialogParams) {
     this._params = params;
     this._error = undefined;
     this._urlPathChanged = false;
-    this._currTab = TABS[0];
-    this._backgroundConfig = params.lovelaceConfig;
+    this._currTab = params.navigationSource?.fileMode
+      ? "tab-navigation"
+      : TABS[0];
+    this._config = params.lovelaceConfig;
     this._open = true;
+    this._initDirtyTracking(
+      { type: "deep" },
+      {
+        dashboard: params.dashboard ?? {},
+        background: params.lovelaceConfig?.background,
+        navigation: params.lovelaceConfig?.navigation,
+      }
+    );
     if (this._params.dashboard) {
       this._data = this._params.dashboard;
-      this._initDirtyTracking(
-        { type: "deep" },
-        {
-          dashboard: this._params.dashboard,
-          background: this._params.lovelaceConfig?.background,
-        }
-      );
     } else {
       this._data = {
         show_in_sidebar: true,
@@ -87,31 +120,23 @@ export class DialogLovelaceDashboardDetail extends DirtyStateProviderMixin<Dashb
         require_admin: false,
         mode: "storage",
       };
-      this._initDirtyTracking(
-        { type: "deep" },
-        {
-          dashboard: {},
-          background: this._params.lovelaceConfig?.background,
-        }
-      );
       if (this._params.suggestions?.title) {
         this._fillUrlPath(this._params.suggestions.title);
       }
-      this._updateDirtyState({
-        dashboard: this._data,
-        background: this._backgroundConfig?.background,
-      });
+      this._trackChanges();
     }
   }
 
   public closeDialog() {
+    this._preview?.close();
+    this._previewOpen = false;
     this._open = false;
   }
 
   private _dialogClosed() {
     this._params = undefined;
     this._data = undefined;
-    this._backgroundConfig = undefined;
+    this._config = undefined;
     fireEvent(this, "dialog-closed", { dialog: this.localName });
   }
 
@@ -120,7 +145,8 @@ export class DialogLovelaceDashboardDetail extends DirtyStateProviderMixin<Dashb
       return nothing;
     }
 
-    const yamlMode = this._params.dashboard?.mode === "yaml";
+    const filePreview = this._params.navigationSource?.fileMode;
+    const yamlMode = filePreview || this._params.dashboard?.mode === "yaml";
 
     const titleInvalid = !this._data.title || !this._data.title.trim();
     const dialogTitle = this._params.urlPath
@@ -131,11 +157,13 @@ export class DialogLovelaceDashboardDetail extends DirtyStateProviderMixin<Dashb
       : this._i18n.localize(
           "ui.panel.config.lovelace.dashboards.detail.new_dashboard"
         );
-    const showBackgroundTab =
+    const showConfigTabs =
       this._params.dashboard?.mode !== "yaml" &&
       Boolean(this._params.lovelaceConfig) &&
       Boolean(this._params.saveConfig);
 
+    const navigation =
+      filePreview || (showConfigTabs && this._currTab === "tab-navigation");
     const cancelButton = html`
       <ha-button
         appearance="plain"
@@ -148,14 +176,17 @@ export class DialogLovelaceDashboardDetail extends DirtyStateProviderMixin<Dashb
 
     return html`
       <ha-dialog
+        ?hidden=${this._previewOpen}
+        ?navigation=${navigation}
         .open=${this._open}
-        header-title=${showBackgroundTab ? nothing : dialogTitle}
-        width=${showBackgroundTab ? "large" : "medium"}
+        .accessibleLabel=${dialogTitle}
+        header-title=${filePreview ? this._i18n.localize("ui.panel.lovelace.menu.preview_navigation") : showConfigTabs ? nothing : dialogTitle}
+        width=${showConfigTabs || filePreview ? "large" : "medium"}
         .preventScrimClose=${this.isDirtyState}
         @closed=${this._dialogClosed}
       >
         ${
-          showBackgroundTab
+          showConfigTabs
             ? html`
                 <ha-dialog-header show-border slot="header">
                   <ha-icon-button
@@ -173,9 +204,13 @@ export class DialogLovelaceDashboardDetail extends DirtyStateProviderMixin<Dashb
                           .panel=${tab}
                           .active=${this._currTab === tab}
                         >
-                          ${this._i18n.localize(
-                            `ui.panel.lovelace.editor.edit_view.${tab.replace("-", "_")}`
-                          )}
+                          <span
+                            >${this._i18n.localize(
+                              tab === "tab-navigation"
+                                ? `${NAVIGATION}.tab`
+                                : `ui.panel.lovelace.editor.edit_view.${tab.replace("-", "_")}`
+                            )}</span
+                          >
                         </ha-tab-group-tab>
                       `
                     )}
@@ -185,31 +220,54 @@ export class DialogLovelaceDashboardDetail extends DirtyStateProviderMixin<Dashb
             : nothing
         }
         <div>
-          ${this._renderContent(this._params, this._data, showBackgroundTab)}
+          ${this._renderContent(this._params, this._data, showConfigTabs)}
         </div>
         <ha-dialog-footer slot="footer">
           ${
-            this._params.urlPath
-              ? html`
-                  ${
-                    this._params.dashboard?.mode === "storage"
-                      ? html`
-                          <ha-button
-                            slot="secondaryAction"
-                            variant="danger"
-                            appearance="plain"
-                            @click=${this._deleteDashboard}
-                            .disabled=${this._submitting}
-                          >
-                            ${this._i18n.localize(
-                              "ui.panel.config.lovelace.dashboards.detail.delete"
-                            )}
-                          </ha-button>
-                        `
-                      : cancelButton
-                  }
-                `
-              : cancelButton
+            filePreview
+              ? nothing
+              : navigation
+                ? html`
+                    <ha-button
+                      class="reset"
+                      slot="secondaryAction"
+                      appearance="plain"
+                      @click=${this._resetNavigation}
+                      .disabled=${
+                        this._submitting ||
+                        deepEqual(
+                          this._config?.navigation,
+                          navigationConfigFromForm(
+                            resolveNavigationSettings(),
+                            this._config?.navigation
+                          )
+                        )
+                      }
+                      >${this._i18n.localize(`${NAVIGATION}.reset`)}</ha-button
+                    >
+                    ${cancelButton}
+                  `
+                : this._params.urlPath
+                  ? html`
+                      ${
+                        this._params.dashboard?.mode === "storage"
+                          ? html`
+                              <ha-button
+                                slot="secondaryAction"
+                                variant="danger"
+                                appearance="plain"
+                                @click=${this._deleteDashboard}
+                                .disabled=${this._submitting}
+                              >
+                                ${this._i18n.localize(
+                                  "ui.panel.config.lovelace.dashboards.detail.delete"
+                                )}
+                              </ha-button>
+                            `
+                          : cancelButton
+                      }
+                    `
+                  : cancelButton
           }
           <ha-button
             slot="primaryAction"
@@ -224,34 +282,96 @@ export class DialogLovelaceDashboardDetail extends DirtyStateProviderMixin<Dashb
             ?autofocus=${yamlMode}
           >
             ${
-              this._params.urlPath
-                ? this._params.dashboard?.mode === "storage"
-                  ? this._i18n.localize(
-                      "ui.panel.config.lovelace.dashboards.detail.update"
+              filePreview
+                ? this._i18n.localize("ui.common.close")
+                : this._params.urlPath
+                  ? this._params.dashboard?.mode === "storage"
+                    ? this._i18n.localize(
+                        "ui.panel.config.lovelace.dashboards.detail.update"
+                      )
+                    : this._i18n.localize("ui.common.close")
+                  : this._i18n.localize(
+                      "ui.panel.config.lovelace.dashboards.detail.create"
                     )
-                  : this._i18n.localize("ui.common.close")
-                : this._i18n.localize(
-                    "ui.panel.config.lovelace.dashboards.detail.create"
-                  )
             }
           </ha-button>
         </ha-dialog-footer>
       </ha-dialog>
+      ${
+        this._previewOpen
+          ? html`
+              <dialog
+                aria-label=${this._i18n.localize(`${NAVIGATION}.full_size`)}
+                @close=${this._previewClosed}
+                @keydown=${this._previewKeyDown}
+              >
+                <hui-navigation-preview
+                  full
+                  .source=${this._params.navigationSource}
+                  .settings=${this._navigationSettings(this._config?.navigation)}
+                ></hui-navigation-preview>
+                <ha-button
+                  class="exit-preview"
+                  size="l"
+                  autofocus
+                  @click=${this._exitPreview}
+                >
+                  <ha-svg-icon
+                    slot="start"
+                    .path=${mdiFullscreenExit}
+                  ></ha-svg-icon>
+                  ${this._i18n.localize(`${NAVIGATION}.exit_preview`)}
+                </ha-button>
+              </dialog>
+            `
+          : nothing
+      }
     `;
   }
 
   private _renderContent(
     params: LovelaceDashboardDetailsDialogParams,
     data: Partial<LovelaceDashboard>,
-    showBackgroundTab: boolean
+    showConfigTabs: boolean
   ): string | TemplateResult<1> | typeof nothing {
-    if (params.dashboard?.mode === "yaml") {
+    const filePreview = params.navigationSource?.fileMode;
+    if (!filePreview && params.dashboard?.mode === "yaml") {
       return this._i18n.localize(
         "ui.panel.config.lovelace.dashboards.cant_edit_yaml"
       );
     }
 
-    if (this._currTab === "tab-background" && showBackgroundTab) {
+    if (filePreview || (this._currTab === "tab-navigation" && showConfigTabs)) {
+      const config = this._config?.navigation;
+      return html`
+        ${this._error?.base ? html`<ha-alert alert-type="error">${this._error.base}</ha-alert>` : nothing}
+        ${
+          !is(config, navigationStruct)
+            ? html`<ha-alert alert-type="warning">
+                ${this._i18n.localize(`${NAVIGATION}.invalid`)}
+              </ha-alert>`
+            : nothing
+        }
+        ${filePreview ? html`<ha-alert alert-type="info">${this._i18n.localize(`${NAVIGATION}.file_preview`)}</ha-alert>` : nothing}
+        <ha-dashboard-navigation-editor
+          .source=${params.navigationSource}
+          .settings=${this._navigationSettings(config)}
+          @value-changed=${this._navigationChanged}
+        >
+          <ha-button
+            class="open-preview"
+            slot="action"
+            appearance="filled"
+            @click=${this._enterPreview}
+          >
+            <ha-svg-icon slot="start" .path=${mdiFullscreen}></ha-svg-icon>
+            ${this._i18n.localize(`${NAVIGATION}.full_size`)}
+          </ha-button>
+        </ha-dashboard-navigation-editor>
+      `;
+    }
+
+    if (this._currTab === "tab-background" && showConfigTabs) {
       return html`
         ${
           this._error?.base
@@ -259,7 +379,7 @@ export class DialogLovelaceDashboardDetail extends DirtyStateProviderMixin<Dashb
             : nothing
         }
         <hui-view-background-editor
-          .config=${this._backgroundConfig}
+          .config=${this._config}
           @background-config-changed=${this._backgroundConfigChanged}
         ></hui-view-background-editor>
       `;
@@ -276,6 +396,35 @@ export class DialogLovelaceDashboardDetail extends DirtyStateProviderMixin<Dashb
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
+  }
+
+  private async _enterPreview() {
+    this._editorScroll = this._editor?.bodyContainer.scrollTop ?? 0;
+    this._previewOpen = true;
+    await this.updateComplete;
+    this._preview?.showModal();
+  }
+
+  private _previewKeyDown(ev: KeyboardEvent) {
+    // Escape dismisses only the preview, never the editor beneath it.
+    if (ev.key === "Escape") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      this._exitPreview();
+    }
+  }
+
+  private _exitPreview() {
+    this._preview?.close();
+  }
+
+  private async _previewClosed() {
+    this._previewOpen = false;
+    // Allow the native dialog to finish restoring its previous focus first.
+    await nextRender();
+    if (!this._open || this._previewOpen) return;
+    if (this._editor) this._editor.bodyContainer.scrollTop = this._editorScroll;
+    this._openPreviewButton?.focus({ preventScroll: true });
   }
 
   private _schema = memoizeOne(
@@ -370,20 +519,53 @@ export class DialogLovelaceDashboardDetail extends DirtyStateProviderMixin<Dashb
     } else {
       this._data = ev.detail.value;
     }
-    this._updateDirtyState({
-      dashboard: this._data,
-      background: this._backgroundConfig?.background,
-    });
+    this._trackChanges();
   }
 
   private _backgroundConfigChanged(
     ev: HASSDomEvent<{ config: LovelaceConfig }>
   ) {
-    this._backgroundConfig = ev.detail.config;
+    this._config = ev.detail.config;
+    this._trackChanges();
+  }
+
+  private _navigationChanged(ev: ValueChangedEvent<NavigationSettings>) {
+    this._setNavigation(ev.detail.value);
+  }
+
+  private _resetNavigation() {
+    this._setNavigation(resolveNavigationSettings(), true);
+  }
+
+  private _setNavigation(settings: NavigationSettings, reset = false) {
+    if (!this._config) {
+      return;
+    }
+    const initial = this._params?.lovelaceConfig?.navigation;
+    // Undoing a change must restore a partial document exactly, so switching
+    // back to the original choices does not dirty an otherwise untouched form.
+    const navigation =
+      !reset &&
+      is(initial, navigationStruct) &&
+      deepEqual(settings, resolveNavigationSettings(initial))
+        ? initial
+        : navigationConfigFromForm(settings, initial);
+    const config = { ...this._config };
+    if (navigation === undefined) {
+      delete config.navigation;
+    } else {
+      config.navigation = navigation;
+    }
+    this._config = config;
+    this._trackChanges();
+  }
+
+  private _trackChanges() {
     if (this._data) {
       this._updateDirtyState({
         dashboard: this._data,
-        background: this._backgroundConfig.background,
+        background: this._config?.background,
+        navigation: this._config?.navigation,
       });
     }
   }
@@ -404,10 +586,7 @@ export class DialogLovelaceDashboardDetail extends DirtyStateProviderMixin<Dashb
           ? pickAvailableDashboardUrlPath(baseSlug, this._params.takenUrlPaths)
           : baseSlug,
     };
-    this._updateDirtyState({
-      dashboard: this._data,
-      background: this._backgroundConfig?.background,
-    });
+    this._trackChanges();
   }
 
   private async _updateDashboard() {
@@ -415,19 +594,24 @@ export class DialogLovelaceDashboardDetail extends DirtyStateProviderMixin<Dashb
       return;
     }
 
-    if (this._params.urlPath && this._params.dashboard?.mode === "yaml") {
+    if (
+      this._params.navigationSource?.fileMode ||
+      (this._params.urlPath && this._params.dashboard?.mode === "yaml")
+    ) {
       this.closeDialog();
       return;
     }
     this._submitting = true;
     try {
       if (this._params.dashboard) {
-        await this._params.updateDashboard({
-          require_admin: this._data.require_admin ?? false,
-          show_in_sidebar: this._data.show_in_sidebar ?? true,
-          icon: this._data.icon || undefined,
-          title: this._data.title ?? "",
-        });
+        if (!deepEqual(this._params.dashboard, this._data)) {
+          await this._params.updateDashboard({
+            require_admin: this._data.require_admin ?? false,
+            show_in_sidebar: this._data.show_in_sidebar ?? true,
+            icon: this._data.icon || undefined,
+            title: this._data.title ?? "",
+          });
+        }
       } else if (this._params.createDashboard) {
         await this._params.createDashboard({
           require_admin: this._data.require_admin ?? false,
@@ -439,13 +623,13 @@ export class DialogLovelaceDashboardDetail extends DirtyStateProviderMixin<Dashb
         });
       }
       if (
-        this._backgroundConfig &&
+        this._config &&
         this._params.saveConfig &&
         this._params.lovelaceConfig &&
-        this._backgroundConfig.background !==
-          this._params.lovelaceConfig.background
+        (this._config.background !== this._params.lovelaceConfig.background ||
+          this._config.navigation !== this._params.lovelaceConfig.navigation)
       ) {
-        await this._params.saveConfig(this._backgroundConfig);
+        await this._params.saveConfig(this._config);
       }
       this._markDirtyStateClean();
       this.closeDialog();
@@ -502,6 +686,64 @@ export class DialogLovelaceDashboardDetail extends DirtyStateProviderMixin<Dashb
       css`
         ha-dialog {
           --dialog-content-padding: var(--ha-space-6);
+        }
+
+        ha-dialog[hidden] {
+          display: none;
+        }
+
+        ha-dialog[navigation] {
+          --dialog-content-padding: var(--ha-space-5) var(--ha-space-6);
+        }
+
+        ha-dialog[navigation] ha-button {
+          --ha-button-height: 44px;
+        }
+
+        .reset {
+          margin-inline-end: auto;
+        }
+
+        @media (max-width: 480px) {
+          ha-dialog[navigation] {
+            --dialog-content-padding: var(--ha-space-3) var(--ha-space-4);
+          }
+          ha-dialog[navigation] ha-dialog-footer ha-button::part(button) {
+            padding-inline: var(--ha-space-2);
+          }
+        }
+
+        /* Use a separate top layer so the real dashboard stays visible and
+           inert. Keep the editor mounted, including unsaved field values. */
+        dialog {
+          position: fixed;
+          inset: 0;
+          margin: 0;
+          padding: 0;
+          border: none;
+          width: 100%;
+          height: 100%;
+          max-width: none;
+          max-height: none;
+          overflow: hidden;
+          color: var(--primary-text-color);
+          background: transparent;
+        }
+
+        dialog::backdrop {
+          background: transparent;
+        }
+
+        .exit-preview {
+          position: absolute;
+          z-index: 1;
+          inset-inline: 0;
+          bottom: calc(var(--ha-space-6) + var(--safe-area-inset-bottom, 0px));
+          width: fit-content;
+          max-width: calc(100% - var(--ha-space-4));
+          margin-inline: auto;
+          border-radius: var(--ha-border-radius-pill);
+          box-shadow: var(--ha-box-shadow-l);
         }
 
         h2 {

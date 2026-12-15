@@ -6,7 +6,14 @@ const APP_BASE_URL = `http://localhost:${APP_PORT}`;
 
 export default defineConfig({
   testDir: ".",
-  testMatch: ["app.spec.ts", "automation.spec.ts", "onboarding.spec.ts"],
+  testMatch: [
+    "app.spec.ts",
+    "automation.spec.ts",
+    "navigation.spec.ts",
+    "navigation-feedback.spec.ts",
+    "navigation-settings.spec.ts",
+    "onboarding.spec.ts",
+  ],
 
   timeout: 60_000,
   expect: { timeout: 15_000 },
@@ -26,6 +33,19 @@ export default defineConfig({
   },
 
   projects: [
+    ...(process.env.HA_NAVIGATION_FIREFOX
+      ? [
+          {
+            name: "firefox",
+            testMatch: [
+              "navigation.spec.ts",
+              "navigation-feedback.spec.ts",
+              "navigation-settings.spec.ts",
+            ],
+            use: { ...devices["Desktop Firefox"] },
+          },
+        ]
+      : []),
     {
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },

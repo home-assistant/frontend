@@ -1,6 +1,8 @@
 import { customElement } from "lit/decorators";
 import { isNavigationClick } from "../../../../src/common/dom/is-navigation-click";
-import { navigate } from "../../../../src/common/navigate";
+import { navigate, replaceCurrentUrl } from "../../../../src/common/navigate";
+import { constructUrlCurrentPath } from "../../../../src/common/url/construct-url";
+import { updateQueryString } from "../../../../src/common/url/query-params";
 import type { MockHomeAssistant } from "../../../../src/fake_data/provide_hass";
 import type { LogbookStreamMessage } from "../../../../src/data/logbook";
 import { provideHass } from "../../../../src/fake_data/provide_hass";
@@ -45,6 +47,7 @@ import type { EntityRegistryDisplayEntry } from "../../../../src/data/entity/ent
 import { demoConfig } from "../../../../src/fake_data/demo_config";
 import { e2eTestPanels } from "./ha-test-panels";
 import { scenarios } from "./scenarios";
+import { navigationDemoPanels } from "./scenarios/navigation";
 
 const E2E_CONFIG_COMPONENTS = [
   ...demoConfig.components,
@@ -140,6 +143,27 @@ export class HaTest extends HomeAssistantAppEl {
       updateHass: (hassUpdate: Partial<HomeAssistant>) =>
         this._updateHass(hassUpdate),
     };
+
+    if (scenarioName === "navigation-demo") {
+      // Register routes before the first render, including direct reloads.
+      initial.panels = {
+        ...navigationDemoPanels,
+        config: e2eTestPanels.config,
+        profile: e2eTestPanels.profile,
+        notfound: e2eTestPanels.notfound,
+      };
+      initial.systemData = { default_panel: "dashboard-touchscreen" };
+      // The demo router changes the hash and clears the query. Keep the
+      // scenario on the current entry so refreshing reopens the same sample.
+      window.addEventListener("location-changed", () => {
+        const query = updateQueryString(
+          window.location.search,
+          { scenario: scenarioName },
+          { string: ["scenario"] } as const
+        );
+        replaceCurrentUrl(constructUrlCurrentPath(query));
+      });
+    }
 
     // `false` for contexts: HomeAssistantAppEl already provides them via
     // `contextMixin`, so let provideHass skip them to avoid duplicate providers.

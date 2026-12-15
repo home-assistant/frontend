@@ -26,6 +26,7 @@ import type { MockHomeAssistant } from "../../../../../src/fake_data/provide_has
 import type { LoggedError } from "../../../../../src/data/system_log";
 import type { IntegrationManifest } from "../../../../../src/data/integration";
 import { manifest } from "../../../../../demo/src/stubs/manifest";
+import { navigationScenario } from "./navigation";
 
 declare global {
   interface Window {
@@ -646,6 +647,14 @@ const energyHeatScenario = (
 
 export const scenarios: Record<string, Scenario> = {
   default: defaultScenario,
+  "navigation-demo": navigationScenario("demo"),
+  "navigation-3": navigationScenario(3),
+  "navigation-5": navigationScenario(5),
+  "navigation-8": navigationScenario(8),
+  "navigation-12": navigationScenario(12),
+  "navigation-20": navigationScenario(20),
+  "navigation-icons": navigationScenario("icons"),
+  "navigation-visibility": navigationScenario("visibility"),
   "energy-heat": energyHeatScenario,
   "energy-heat-external": (hass) =>
     energyHeatScenario(hass, [

@@ -1,6 +1,7 @@
 import type { Connection } from "home-assistant-js-websocket";
 import type { HomeAssistant } from "../../../types";
 import type { LovelaceResource } from "../resource";
+import type { DashboardNavigationConfig } from "./navigation-settings";
 import type { LovelaceStrategyConfig } from "./strategy";
 import type {
   LovelaceDashboardBackgroundConfig,
@@ -11,6 +12,7 @@ export interface LovelaceDashboardBaseConfig {}
 
 export interface LovelaceConfig extends LovelaceDashboardBaseConfig {
   background?: LovelaceDashboardBackgroundConfig;
+  navigation?: DashboardNavigationConfig;
   views: LovelaceViewRawConfig[];
 }
 
