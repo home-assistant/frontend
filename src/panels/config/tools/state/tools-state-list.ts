@@ -308,6 +308,7 @@ export class ToolsStateList extends LitElement {
         clickable
         resizable-columns
         scroll-edges
+        pin-main-column
         .columnWidths=${this.columnWidths}
         .flexibleRowHeight=${
           stateListColumnShown(
