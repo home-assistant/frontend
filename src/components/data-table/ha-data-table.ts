@@ -1113,8 +1113,12 @@ export class HaDataTable extends LitElement {
           : undefined;
     const rtl = this.isConnected && getComputedStyle(this).direction === "rtl";
 
+    // Its appearance is set in the template, not left to the handle's
+    // default, so its width applies before it first renders and the
+    // headings' least widths can measure it
     return html`<ha-resize-handle
       class="resize-handle"
+      appearance="subtle"
       .columnId=${key}
       .label=${
         (title
@@ -1916,6 +1920,10 @@ export class HaDataTable extends LitElement {
   /** Clears every width someone set, and fires `column-widths-changed`. */
   public resetColumnWidths() {
     this._cancelResizeAnimation();
+    // A drag going on, such as with another finger, ends without saving
+    this._dragStart = undefined;
+    this._liveWidth = undefined;
+    this._guideKey = undefined;
     this.columnWidths = {};
     fireEvent(this, "column-widths-changed", { value: {} });
   }
