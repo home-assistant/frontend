@@ -10,7 +10,6 @@ import {
   mdiFileMultiple,
   mdiFormatListBulletedTriangle,
   mdiHelpCircleOutline,
-  mdiMagnify,
   mdiPencil,
   mdiPlus,
   mdiRedo,
@@ -31,7 +30,6 @@ import { isComponentLoaded } from "../../common/config/is_component_loaded";
 import { UndoRedoController } from "../../common/controllers/undo-redo-controller";
 import { fireEvent } from "../../common/dom/fire_event";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
-import { ctrlOrCmdLabel } from "../../common/keyboard/ctrl-or-cmd";
 import type { NavigateOptions } from "../../common/navigate";
 import { goBack, navigate, replaceCurrentUrl } from "../../common/navigate";
 import type { LocalizeKeys } from "../../common/translations/localize";
@@ -75,7 +73,6 @@ import {
   showAlertDialog,
   showConfirmationDialog,
 } from "../../dialogs/generic/show-dialog-box";
-import { showQuickBar } from "../../dialogs/quick-bar/show-dialog-quick-bar";
 import { showVoiceCommandDialog } from "../../dialogs/voice-command-dialog/show-ha-voice-command-dialog";
 import { haStyle } from "../../resources/styles";
 import { handleBackClick } from "../../layouts/back-navigation";
@@ -306,18 +303,8 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
           },
         ],
       },
-      {
-        icon: mdiMagnify,
-        key: "ui.panel.lovelace.menu.search_home_assistant",
-        buttonAction: this._showQuickBar,
-        overflowAction: this._showQuickBar,
-        suffix:
-          this.hass.enableShortcuts && !isMobileClient
-            ? `(${ctrlOrCmdLabel(this.hass.localize)} + K)`
-            : undefined,
-        visible: !this._editMode && !this.hass.kioskMode,
-        overflow: this.narrow,
-      },
+      // Search and Assist live in the navigation rail. Narrow screens and
+      // kiosk mode have no rail, so Assist stays here for them.
       {
         icon: mdiCommentProcessingOutline,
         key: "ui.panel.lovelace.menu.assist_tooltip",
@@ -326,7 +313,9 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
         suffix:
           this.hass.enableShortcuts && !isMobileClient ? "(A)" : undefined,
         visible:
-          !this._editMode && this._conversation(this.hass.config.components),
+          !this._editMode &&
+          (this.narrow || this.hass.kioskMode) &&
+          this._conversation(this.hass.config.components),
         overflow: this.narrow,
       },
       {
@@ -940,10 +929,6 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
       dismissText: this.hass.localize("ui.common.not_now"),
       confirm: () => location.reload(),
     });
-  };
-
-  private _showQuickBar = () => {
-    showQuickBar(this, { showHint: this.hass.enableShortcuts });
   };
 
   private _goBack(): void {

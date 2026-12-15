@@ -213,7 +213,7 @@ const CONFIG_ROUTES = routeCases([
   ["/config/tags", "ha-config-tags"],
   ["/config/users", "ha-config-users"],
   ["/config/voice-assistants", "ha-config-voice-assistants"],
-  ["/config/system", "ha-config-dashboard"],
+  ["/config/system", "ha-config-integrations"],
   ["/config/info", "ha-config-info"],
   ["/config/logs", "ha-config-logs"],
   ["/config/general", "ha-config-section-general"],

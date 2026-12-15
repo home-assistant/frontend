@@ -6,6 +6,7 @@ import { customElement, property, state } from "lit/decorators";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
 import { listenMediaQuery } from "../../common/dom/media_query";
+import { navigate } from "../../common/navigate";
 import type { CloudStatus } from "../../data/cloud";
 import { backToSettingsOverviewContext } from "../../data/context";
 import { fetchCloudStatus, subscribeCloudEvents } from "../../data/cloud";
@@ -31,6 +32,8 @@ declare global {
     >;
   }
 }
+
+const WIDE_START_PAGE = "integrations";
 
 const layoutStyles = css`
   :host {
@@ -69,6 +72,11 @@ class HaPanelConfig extends HassRouterPage {
 
   protected routerOptions: RouterOptions = {
     defaultPage: "dashboard",
+    // The Settings overview is a list for narrow screens. Wide screens show
+    // that list as the menu beside the pages, so Settings opens on its first
+    // page there.
+    beforeRender: (page) =>
+      page === "dashboard" && !this.narrow ? WIDE_START_PAGE : undefined,
     routes: {
       analytics: {
         tag: "ha-config-section-analytics",
@@ -333,6 +341,13 @@ class HaPanelConfig extends HassRouterPage {
 
   protected update(changedProps: PropertyValues<this>) {
     super.update(changedProps);
+    if (
+      changedProps.has("narrow") &&
+      !this.narrow &&
+      this._currentPage === "dashboard"
+    ) {
+      navigate(`/config/${WIDE_START_PAGE}`, { replace: true });
+    }
     const path = this.route ? `${this.route.prefix}${this.route.path}` : "";
     const inSettings = isSettingsPath(path);
     const showMenu = !this.narrow && inSettings;

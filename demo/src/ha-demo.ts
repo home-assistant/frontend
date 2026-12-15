@@ -1,7 +1,5 @@
 import { customElement } from "lit/decorators";
 import type { LocalizeFunc } from "../../src/common/translations/localize";
-import { isNavigationClick } from "../../src/common/dom/is-navigation-click";
-import { navigate } from "../../src/common/navigate";
 import type { MockHomeAssistant } from "../../src/fake_data/provide_hass";
 import { provideHass } from "../../src/fake_data/provide_hass";
 import { HomeAssistantAppEl } from "../../src/layouts/home-assistant";
@@ -116,6 +114,7 @@ export class HaDemo extends HomeAssistantAppEl {
             "webhook",
             "usage_prediction",
             "assist_pipeline",
+            "conversation",
             "hassio",
             "hardware",
             "marketplace",
@@ -305,22 +304,6 @@ export class HaDemo extends HomeAssistantAppEl {
         registerDemoAutomations(hass, selectedDemo, conf);
         applyDemoTheme(hass, conf.theme);
       }
-    );
-
-    // Taken from polymer/pwa-helpers. BSD-3 licensed
-    document.body.addEventListener(
-      "click",
-      (e) => {
-        const href = isNavigationClick(e);
-
-        if (!href) {
-          return;
-        }
-
-        e.preventDefault();
-        navigate(href);
-      },
-      { capture: true }
     );
 
     (this as any).hassConnected();

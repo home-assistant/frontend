@@ -528,12 +528,13 @@ export const demoEntitiesSections: DemoConfig["entities"] = (localize) =>
     },
     "update.home_assistant_operating_system_update": {
       entity_id: "update.home_assistant_operating_system_update",
-      state: "off",
+      // An update waits, so the Library shows what needs attention
+      state: "on",
       attributes: {
         auto_update: false,
         installed_version: "12.1",
         in_progress: false,
-        latest_version: "12.1",
+        latest_version: "12.2",
         release_summary: null,
         release_url:
           "https://github.com/home-assistant/operating-system/commits/dev",

@@ -3011,6 +3011,7 @@
       "search": "Search",
       "assist": "Assist",
       "library": "All pages",
+      "needs_attention": "Needs attention",
       "pages": {
         "devices": "[%key:ui::panel::config::devices::caption%]",
         "entities": "[%key:ui::panel::config::entities::caption%]",

@@ -442,7 +442,7 @@ export class HaNavigation extends LitElement {
   }
 
   private _showSearch() {
-    showQuickBar(this, {});
+    showQuickBar(this, { showHint: this._ui?.enableShortcuts });
   }
 
   private _showAssist() {

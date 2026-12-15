@@ -1,9 +1,21 @@
-import { mdiBell, mdiCellphoneCog } from "@mdi/js";
+import {
+  mdiBell,
+  mdiCellphoneCog,
+  mdiDotsVertical,
+  mdiPower,
+  mdiRefresh,
+} from "@mdi/js";
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
+import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import memoizeOne from "memoize-one";
 import { fireEvent } from "../../common/dom/fire_event";
 import "../../components/ha-card";
+import "../../components/ha-dropdown";
+import type { HaDropdownSelectEvent } from "../../components/ha-dropdown";
+import "../../components/ha-dropdown-item";
+import "../../components/ha-icon-button";
 import "../../components/ha-icon";
 import "../../components/ha-icon-next";
 import "../../components/ha-svg-icon";
@@ -17,10 +29,26 @@ import {
 } from "../../data/navigation";
 import { getDefaultPanelUrlPath } from "../../data/panel";
 import { subscribeNotifications } from "../../data/persistent_notification";
+import type { RepairsIssue } from "../../data/repairs";
+import {
+  severitySort,
+  subscribeRepairsIssueRegistry,
+} from "../../data/repairs";
+import type { UpdateEntity } from "../../data/update";
+import {
+  checkForEntityUpdates,
+  filterUpdateEntitiesParameterized,
+} from "../../data/update";
+import { showRestartDialog } from "../../dialogs/restart/show-dialog-restart";
 import "../../layouts/hass-subpage";
 import { SubscribeMixin } from "../../mixins/subscribe-mixin";
 import { haStyle } from "../../resources/styles";
 import type { HomeAssistant, Route } from "../../types";
+import "../config/dashboard/ha-config-updates";
+import "../config/repairs/ha-config-repairs";
+
+/** How many repairs or updates the Library lists before linking to all. */
+const shownCount = (total: number) => (total === 3 ? 3 : 2);
 
 /**
  * The Library: every page the user can open, grouped by what it is to them.
@@ -35,13 +63,51 @@ class HaPanelLibrary extends SubscribeMixin(LitElement) {
 
   @state() private _notificationsCount = 0;
 
+  @state() private _repairs: RepairsIssue[] = [];
+
   public hassSubscribe(): UnsubscribeFunc[] {
     return [
       subscribeNotifications(this.hass.connection, (notifications) => {
         this._notificationsCount = notifications.length;
       }),
+      ...(this.hass.user?.is_admin
+        ? [
+            subscribeRepairsIssueRegistry(this.hass.connection, (repairs) => {
+              this._repairs = repairs.issues
+                .filter((issue) => !issue.ignored)
+                .sort(
+                  (a, b) => severitySort[a.severity] - severitySort[b.severity]
+                );
+              this.hass.loadBackendTranslation("issues", [
+                ...new Set(this._repairs.map((issue) => issue.domain)),
+              ]);
+            }),
+          ]
+        : []),
     ];
   }
+
+  protected firstUpdated(changedProps: PropertyValues) {
+    super.firstUpdated(changedProps);
+    // Repairs, updates and the system actions use the Settings translations
+    if (this.hass.user?.is_admin) {
+      this.hass.loadFragmentTranslation("config");
+    }
+  }
+
+  private _updates = memoizeOne(
+    (
+      states: HomeAssistant["states"],
+      entities: HomeAssistant["entities"],
+      formatEntityName: HomeAssistant["formatEntityName"]
+    ): UpdateEntity[] =>
+      filterUpdateEntitiesParameterized(
+        states,
+        formatEntityName,
+        false,
+        false
+      ).filter((entity) => !entities[entity.entity_id]?.hidden)
+  );
 
   protected render() {
     const localize = this.hass.localize;
@@ -61,7 +127,9 @@ class HaPanelLibrary extends SubscribeMixin(LitElement) {
         .header=${localize("ui.navigation.library")}
         main-page
       >
+        ${this.hass.user?.is_admin ? this._renderMenu() : nothing}
         <div class="content">
+          ${this.hass.user?.is_admin ? this._renderAttention() : nothing}
           ${this.narrow ? this._renderAccount() : nothing}
           ${NAVIGATION_GROUPS.map((group) => {
             const inGroup = destinations.filter((d) => d.group === group);
@@ -90,6 +158,103 @@ class HaPanelLibrary extends SubscribeMixin(LitElement) {
         </div>
       </hass-subpage>
     `;
+  }
+
+  private _renderMenu() {
+    const localize = this.hass.localize;
+    return html`
+      <ha-dropdown slot="toolbar-icon" @wa-select=${this._handleMenuAction}>
+        <ha-icon-button
+          slot="trigger"
+          .label=${localize("ui.common.menu")}
+          .path=${mdiDotsVertical}
+        ></ha-icon-button>
+        <ha-dropdown-item value="check-updates">
+          ${localize("ui.panel.config.updates.check_updates")}
+          <ha-svg-icon slot="icon" .path=${mdiRefresh}></ha-svg-icon>
+        </ha-dropdown-item>
+        <ha-dropdown-item value="restart">
+          ${localize("ui.panel.config.system_dashboard.restart_homeassistant")}
+          <ha-svg-icon slot="icon" .path=${mdiPower}></ha-svg-icon>
+        </ha-dropdown-item>
+      </ha-dropdown>
+    `;
+  }
+
+  /** Repairs and updates that wait for the user, at the top of the Library. */
+  private _renderAttention() {
+    const updates = this._updates(
+      this.hass.states,
+      this.hass.entities,
+      this.hass.formatEntityName
+    );
+    if (!this._repairs.length && !updates.length) {
+      return nothing;
+    }
+    const localize = this.hass.localize;
+    return html`
+      <section>
+        <h2>${localize("ui.navigation.needs_attention")}</h2>
+        ${
+          this._repairs.length
+            ? html`
+                <ha-card outlined>
+                  <div class="attention-title" role="heading" aria-level="3">
+                    <a href="/config/repairs?historyBack=1">
+                      ${localize("ui.panel.config.repairs.title", {
+                        count: this._repairs.length,
+                      })}
+                      <ha-icon-next></ha-icon-next>
+                    </a>
+                  </div>
+                  <ha-config-repairs
+                    .hass=${this.hass}
+                    .narrow=${this.narrow}
+                    .repairsIssues=${this._repairs.slice(
+                      0,
+                      shownCount(this._repairs.length)
+                    )}
+                  ></ha-config-repairs>
+                </ha-card>
+              `
+            : nothing
+        }
+        ${
+          updates.length
+            ? html`
+                <ha-card outlined>
+                  <div class="attention-title" role="heading" aria-level="3">
+                    <a href="/config/updates?historyBack=1">
+                      ${localize("ui.panel.config.updates.title", {
+                        count: updates.length,
+                      })}
+                      <ha-icon-next></ha-icon-next>
+                    </a>
+                  </div>
+                  <ha-config-updates
+                    .narrow=${this.narrow}
+                    .updateEntities=${updates.slice(
+                      0,
+                      shownCount(updates.length)
+                    )}
+                  ></ha-config-updates>
+                </ha-card>
+              `
+            : nothing
+        }
+      </section>
+    `;
+  }
+
+  private _handleMenuAction(ev: HaDropdownSelectEvent) {
+    switch (ev.detail.item.value) {
+      case "check-updates":
+        checkForEntityUpdates(this, this.hass);
+        break;
+      case "restart":
+        showRestartDialog(this);
+        break;
+    }
   }
 
   /** On narrow screens the rail is gone, so the account and notifications
@@ -197,6 +362,21 @@ class HaPanelLibrary extends SubscribeMixin(LitElement) {
       }
       ha-card {
         overflow: hidden;
+      }
+      .attention-title {
+        padding: var(--ha-space-4) var(--ha-space-4) var(--ha-space-2);
+        font-size: var(--ha-font-size-l);
+      }
+      .attention-title a {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--ha-space-2);
+        color: var(--primary-text-color);
+        text-decoration: none;
+      }
+      .attention-title ha-icon-next {
+        width: 20px;
+        height: 20px;
       }
       ha-svg-icon[slot="start"],
       ha-icon[slot="start"] {
