@@ -1174,7 +1174,7 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
     }
     try {
       this._diagnosticHandler = await fetchDiagnosticHandler(
-        this.hass,
+        this.hass.callWS,
         this.domain
       );
     } catch (_err: any) {

@@ -681,7 +681,7 @@ class ZWaveJSConfigDashboard extends LitElement {
       fetchZwaveNetworkStatus(this.hass!.connection, {
         entry_id: this.configEntryId,
       }),
-      fetchZwaveProvisioningEntries(this.hass!, this.configEntryId),
+      fetchZwaveProvisioningEntries(this.hass!.callWS, this.configEntryId),
     ]);
 
     this._provisioningEntries = provisioningEntries;

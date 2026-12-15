@@ -186,7 +186,7 @@ class ZHADevicePage extends LitElement {
     this._device = undefined;
 
     try {
-      const device = await fetchZHADevice(this.hass, ieee);
+      const device = await fetchZHADevice(this.hass.callWS, ieee);
       if (this.ieee !== ieee) {
         return;
       }
@@ -234,7 +234,7 @@ class ZHADevicePage extends LitElement {
     const ieee = this.ieee;
 
     try {
-      const device = await fetchZHADevice(this.hass, ieee);
+      const device = await fetchZHADevice(this.hass.callWS, ieee);
       if (this.ieee === ieee) {
         this._device = device;
       }

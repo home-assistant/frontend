@@ -269,10 +269,10 @@ export const fetchDevices = (
   });
 
 export const fetchZHADevice = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   ieeeAddress: string
 ): Promise<ZHADevice> =>
-  hass.callWS({
+  callWS({
     type: "zha/device",
     ieee: ieeeAddress,
   });

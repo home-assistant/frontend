@@ -303,7 +303,10 @@ class HaConfigEntryDeviceRow extends LitElement {
 
           let result: DisableConfigEntryResult;
           try {
-            result = await disableConfigEntry(this.hass, this.entry.entry_id);
+            result = await disableConfigEntry(
+              this.hass.callWS,
+              this.entry.entry_id
+            );
           } catch (err: any) {
             showAlertDialog(this, {
               title: this.hass.localize(
@@ -365,7 +368,7 @@ class HaConfigEntryDeviceRow extends LitElement {
     }
 
     try {
-      await removeDeviceFromRegistry(this.hass!, this.device.id);
+      await removeDeviceFromRegistry(this.hass!.callWS, this.device.id);
     } catch (err: any) {
       showAlertDialog(this, {
         title: this.hass.localize("ui.panel.config.devices.error_delete"),

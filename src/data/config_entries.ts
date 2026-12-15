@@ -179,10 +179,10 @@ export interface DisableConfigEntryResult {
 }
 
 export const disableConfigEntry = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   configEntryId: string
 ) =>
-  hass.callWS<DisableConfigEntryResult>({
+  callWS<DisableConfigEntryResult>({
     type: "config_entries/disable",
     entry_id: configEntryId,
     disabled_by: "user",

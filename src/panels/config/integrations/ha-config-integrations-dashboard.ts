@@ -566,7 +566,6 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
           this.narrow
             ? html`
                 <ha-integration-overflow-menu
-                  .hass=${this.hass}
                   slot="toolbar-icon"
                 ></ha-integration-overflow-menu>
               `
@@ -604,7 +603,6 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
               `
             : html`
                 <ha-integration-overflow-menu
-                  .hass=${this.hass}
                   slot="toolbar-icon"
                 ></ha-integration-overflow-menu>
                 <div class="search">
