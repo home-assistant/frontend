@@ -641,7 +641,14 @@ export class EntityRegistrySettingsEditor extends LitElement {
                         previewStateObj
                       )
                     )) ||
-                  until(entryIcon(this.hass, this.entry))
+                  until(
+                    entryIcon(
+                      this.hass.config,
+                      this.hass.connection,
+                      this.entry,
+                      this.hass.states[this.entry.entity_id]
+                    )
+                  )
                 }
                 .disabled=${this.disabled}
               >

@@ -984,14 +984,22 @@ class HaPanelHistory extends LitElement {
         entities,
       },
     ];
-    addEntitiesToLovelaceView(this, this.hass, {
-      cardConfig: cards,
-      sectionConfig: {
-        title: this.hass.localize("panel.history"),
-        cards,
-      },
-      entities,
-    });
+    addEntitiesToLovelaceView(
+      this,
+      this.hass.callWS,
+      this.hass.connection,
+      this.hass.localize,
+      this.hass.loadFragmentTranslation,
+      this.hass.panels,
+      {
+        cardConfig: cards,
+        sectionConfig: {
+          title: this.hass.localize("panel.history"),
+          cards,
+        },
+        entities,
+      }
+    );
   }
 
   static get styles() {

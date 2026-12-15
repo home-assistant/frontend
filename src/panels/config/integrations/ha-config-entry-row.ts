@@ -768,7 +768,7 @@ export class HaConfigEntryRow extends LitElement {
     }
     let result: DisableConfigEntryResult;
     try {
-      result = await disableConfigEntry(this.hass, entryId);
+      result = await disableConfigEntry(this.hass.callWS, entryId);
     } catch (err: any) {
       showAlertDialog(this, {
         title: this.hass.localize(

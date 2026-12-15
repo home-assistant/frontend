@@ -887,7 +887,6 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
         }
 
         <ha-integration-overflow-menu
-          .hass=${this.hass}
           slot="toolbar-icon"
         ></ha-integration-overflow-menu>
         <ha-button slot="fab" size="l" @click=${this._createHelper}>

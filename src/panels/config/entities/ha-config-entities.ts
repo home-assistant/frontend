@@ -935,7 +935,6 @@ export class HaConfigEntities extends LitElement {
         class=${this.narrow ? "narrow" : ""}
       >
         <ha-integration-overflow-menu
-          .hass=${this.hass}
           slot="toolbar-icon"
         ></ha-integration-overflow-menu>
 
@@ -1576,7 +1575,12 @@ ${rejected
   };
 
   private _restoreEntityIdSelected = () => {
-    regenerateEntityIds(this, this.hass, this._selected);
+    regenerateEntityIds(
+      this,
+      this.hass.callWS,
+      this.hass.localize,
+      this._selected
+    );
 
     this._clearSelection();
   };

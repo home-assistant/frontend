@@ -562,10 +562,10 @@ export const setZwaveDataCollectionPreference = (
   });
 
 export const fetchZwaveProvisioningEntries = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entry_id: string
 ): Promise<ZwaveJSProvisioningEntry[]> =>
-  hass.callWS({
+  callWS({
     type: "zwave_js/get_provisioning_entries",
     entry_id,
   });
@@ -694,12 +694,12 @@ export const provisionZwaveSmartStartNode = (
   });
 
 export const unprovisionZwaveSmartStartNode = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entry_id: string,
   dsk?: string,
   node_id?: number
 ): Promise<void> =>
-  hass.callWS({
+  callWS({
     type: "zwave_js/unprovision_smart_start_node",
     entry_id,
     dsk,
@@ -717,10 +717,10 @@ export const subscribeNewDevices = (
   });
 
 export const fetchZwaveNodeStatus = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   device_id: string
 ): Promise<ZWaveJSNodeStatus> =>
-  hass.callWS({
+  callWS({
     type: "zwave_js/node_status",
     device_id,
   });
@@ -757,10 +757,10 @@ export const fetchZwaveNodeMetadata = (
   });
 
 export const fetchZwaveNodeAlerts = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   device_id: string
 ): Promise<ZwaveJSNodeAlerts> =>
-  hass.callWS({
+  callWS({
     type: "zwave_js/node_alerts",
     device_id,
   });
@@ -960,19 +960,19 @@ export const subscribeS2Inclusion = (
   );
 
 export const fetchZwaveIsNodeFirmwareUpdateInProgress = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   device_id: string
 ): Promise<boolean> =>
-  hass.callWS({
+  callWS({
     type: "zwave_js/is_node_firmware_update_in_progress",
     device_id,
   });
 
 export const fetchZwaveIsAnyOTAFirmwareUpdateInProgress = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entry_id: string
 ): Promise<boolean> =>
-  hass.callWS({
+  callWS({
     type: "zwave_js/is_any_ota_firmware_update_in_progress",
     entry_id,
   });

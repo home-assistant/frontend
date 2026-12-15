@@ -196,7 +196,7 @@ class ZWaveJSProvisioned extends LitElement {
   private async _fetchProvisioningEntries() {
     try {
       this._provisioningEntries = await fetchZwaveProvisioningEntries(
-        this.hass!,
+        this.hass!.callWS,
         this.configEntryId
       );
       this._loadFailed = false;
@@ -234,7 +234,11 @@ class ZWaveJSProvisioned extends LitElement {
       return;
     }
 
-    await unprovisionZwaveSmartStartNode(this.hass, this.configEntryId, dsk);
+    await unprovisionZwaveSmartStartNode(
+      this.hass.callWS,
+      this.configEntryId,
+      dsk
+    );
     this._fetchProvisioningEntries();
   };
 }

@@ -305,10 +305,10 @@ export const matterSetThread = (
   });
 
 export const getMatterNodeDiagnostics = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   device_id: string
 ): Promise<MatterNodeDiagnostics> =>
-  hass.callWS({
+  callWS({
     type: "matter/node_diagnostics",
     device_id,
   });
