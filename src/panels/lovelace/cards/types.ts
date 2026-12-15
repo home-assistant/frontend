@@ -106,6 +106,8 @@ export interface EntityCardConfig extends LovelaceCardConfig {
 
 export interface EntitiesCardEntityConfig extends EntityConfig {
   type?: string;
+  secondary?: EntityContent;
+  /** @deprecated use `secondary` instead */
   secondary_info?: string | string[];
   action_name?: string;
   action?: string;

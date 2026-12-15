@@ -66,6 +66,7 @@ Built on `LitElement`. Shows one line of text about an entity, built from an ord
 - `behaviour.5` When the content has the device name, an entity name equal to the device name is left out.
 - `behaviour.6` A state variant that doesn't exist for the entity's domain counts as an empty attribute.
 - `behaviour.7` With the dash option, a state that is unavailable or unknown shows as a dash.
+- `behaviour.8` With the tooltip option, a date or time shows its full date and time in a tooltip.
 
 **Content** `[review]`
 
