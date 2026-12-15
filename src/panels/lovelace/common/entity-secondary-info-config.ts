@@ -29,6 +29,9 @@ export const secondaryInfoToContent = (
   secondaryInfo: string | string[] | undefined,
   name: LegacyEntityName | undefined
 ): EntityContentPart[] | undefined => {
+  if (secondaryInfo === "") {
+    return undefined;
+  }
   if (typeof secondaryInfo === "string" && secondaryInfo in SUBSTITUTIONS) {
     const substitution = SUBSTITUTIONS[secondaryInfo];
     return stateContentWithNameToContent(substitution, name);
