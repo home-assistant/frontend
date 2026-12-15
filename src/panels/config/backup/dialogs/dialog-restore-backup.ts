@@ -309,7 +309,7 @@ class DialogRestoreBackup
 
   private _subscribeBackupEvents() {
     this._unsub = subscribeBackupEvents(
-      this.hass!,
+      this.hass!.connection,
       (event) => {
         if ("agent_id" in event) {
           return;

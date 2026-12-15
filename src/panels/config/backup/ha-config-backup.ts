@@ -105,7 +105,7 @@ class HaConfigBackup extends SubscribeMixin(HassRouterPage) {
   }
 
   private async _fetchBackupInfo() {
-    this._info = await fetchBackupInfo(this.hass);
+    this._info = await fetchBackupInfo(this.hass.callWS);
   }
 
   private async _fetchBackupConfig() {
@@ -186,7 +186,7 @@ class HaConfigBackup extends SubscribeMixin(HassRouterPage) {
         },
         { type: ["service"] }
       ),
-      subscribeBackupEvents(this.hass!, (event) => {
+      subscribeBackupEvents(this.hass!.connection, (event) => {
         if ("agent_id" in event) {
           this._uploadProgress = {
             ...this._uploadProgress,

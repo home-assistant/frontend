@@ -5,6 +5,7 @@ import { customElement, property, state } from "lit/decorators";
 import { canShowPage } from "../../../common/config/can_show_page";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { relativeTime } from "../../../common/datetime/relative_time";
+import { consume } from "../../../common/decorators/consume";
 import { blankBeforePercent } from "../../../common/translations/blank_before_percent";
 import "../../../components/ha-card";
 import "../../../components/ha-icon-button";
@@ -12,6 +13,12 @@ import type { BackupContent } from "../../../data/backup";
 import { fetchBackupInfo } from "../../../data/backup";
 import type { CloudStatus } from "../../../data/cloud";
 import { fetchCloudStatus } from "../../../data/cloud";
+import {
+  apiContext,
+  configContext,
+  entitiesContext,
+  internationalizationContext,
+} from "../../../data/context";
 import type { HardwareInfo } from "../../../data/hardware";
 import { BOARD_NAMES } from "../../../data/hardware";
 import type {
@@ -27,15 +34,18 @@ import { fetchLabFeatures } from "../../../data/labs";
 import { showRestartDialog } from "../../../dialogs/restart/show-dialog-restart";
 import "../../../layouts/hass-subpage";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantApi,
+  HomeAssistantConfig,
+  HomeAssistantInternationalization,
+} from "../../../types";
 import "../../../components/ha-config-navigation-list";
 import "../ha-config-section";
 import { configSections } from "../config-sections";
 
 @customElement("ha-config-system-navigation")
 class HaConfigSystemNavigation extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean, reflect: true }) public narrow = false;
 
   @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
@@ -52,43 +62,76 @@ class HaConfigSystemNavigation extends LitElement {
 
   @state() private _labFeatures?: LabPreviewFeature[];
 
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: HomeAssistantConfig;
+
+  @state()
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities!: HomeAssistant["entities"];
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
+
+  private _refreshInterval?: number;
+
+  public connectedCallback(): void {
+    super.connectedCallback();
+    this._refreshInterval = window.setInterval(
+      () => this.requestUpdate(),
+      60000
+    );
+  }
+
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
+    clearInterval(this._refreshInterval);
+    this._refreshInterval = undefined;
+  }
+
   protected render(): TemplateResult {
     const pages = configSections.general
-      .filter((page) => canShowPage(this.hass, page))
+      .filter((page) =>
+        canShowPage(this._hassConfig.config, this._entities, page)
+      )
       .map((page) => {
         let description: string;
 
         switch (page.translationKey) {
           case "backup":
             description = this._latestBackupDate
-              ? this.hass.localize("ui.panel.config.backup.description", {
+              ? this._i18n.localize("ui.panel.config.backup.description", {
                   relative_time: relativeTime(
                     this._latestBackupDate,
-                    this.hass.locale
+                    this._i18n.locale
                   ),
                 })
-              : this.hass.localize(
+              : this._i18n.localize(
                   "ui.panel.config.backup.description_no_backup"
                 );
             break;
           case "network":
-            description = this.hass.localize(
+            description = this._i18n.localize(
               "ui.panel.config.network.description",
               {
                 state: this._externalAccess
-                  ? this.hass.localize("ui.panel.config.network.enabled")
-                  : this.hass.localize("ui.panel.config.network.disabled"),
+                  ? this._i18n.localize("ui.panel.config.network.enabled")
+                  : this._i18n.localize("ui.panel.config.network.disabled"),
               }
             );
             break;
           case "storage":
             description = this._storageInfo
-              ? this.hass.localize("ui.panel.config.storage.description", {
+              ? this._i18n.localize("ui.panel.config.storage.description", {
                   percent_used: `${Math.round(
                     ((this._storageInfo.total - this._storageInfo.free) /
                       this._storageInfo.total) *
                       100
-                  )}${blankBeforePercent(this.hass.locale)}%`,
+                  )}${blankBeforePercent(this._i18n.locale)}%`,
                   free_space: `${this._storageInfo.free} GB`,
                 })
               : "";
@@ -96,17 +139,19 @@ class HaConfigSystemNavigation extends LitElement {
           case "hardware":
             description =
               this._boardName ||
-              this.hass.localize("ui.panel.config.hardware.description");
+              this._i18n.localize("ui.panel.config.hardware.description");
             break;
           case "labs":
             description =
               this._labFeatures && this._labFeatures.some((f) => f.enabled)
-                ? this.hass.localize("ui.panel.config.labs.description_enabled")
-                : this.hass.localize("ui.panel.config.labs.description");
+                ? this._i18n.localize(
+                    "ui.panel.config.labs.description_enabled"
+                  )
+                : this._i18n.localize("ui.panel.config.labs.description");
             break;
 
           default:
-            description = this.hass.localize(
+            description = this._i18n.localize(
               `ui.panel.config.${page.translationKey}.description`
             );
             break;
@@ -115,7 +160,7 @@ class HaConfigSystemNavigation extends LitElement {
         return {
           ...page,
           name: page.translationKey
-            ? this.hass.localize(
+            ? this._i18n.localize(
                 `ui.panel.config.${page.translationKey}.caption`
               )
             : page.name,
@@ -126,13 +171,13 @@ class HaConfigSystemNavigation extends LitElement {
     return html`
       <hass-subpage
         back-path="/config"
-        .header=${this.hass.localize("ui.panel.config.dashboard.system.main")}
+        .header=${this._i18n.localize("ui.panel.config.dashboard.system.main")}
         .narrow=${this.narrow}
       >
         <ha-icon-button
           slot="toolbar-icon"
           .path=${mdiPower}
-          .label=${this.hass.localize(
+          .label=${this._i18n.localize(
             "ui.panel.config.system_dashboard.restart_homeassistant"
           )}
           @click=${this._showRestartDialog}
@@ -147,7 +192,7 @@ class HaConfigSystemNavigation extends LitElement {
               .narrow=${this.narrow}
               .pages=${pages}
               has-secondary
-              .label=${this.hass.localize(
+              .label=${this._i18n.localize(
                 "ui.panel.config.dashboard.system.main"
               )}
             ></ha-config-navigation-list>
@@ -161,7 +206,7 @@ class HaConfigSystemNavigation extends LitElement {
     super.firstUpdated(_changedProperties);
 
     this._fetchNetworkStatus();
-    const isHassioLoaded = isComponentLoaded(this.hass.config, "hassio");
+    const isHassioLoaded = isComponentLoaded(this._hassConfig.config, "hassio");
     this._fetchBackupInfo();
     this._fetchHardwareInfo(isHassioLoaded);
     this._fetchLabFeatures();
@@ -172,10 +217,10 @@ class HaConfigSystemNavigation extends LitElement {
 
   private async _fetchBackupInfo() {
     const backups: BackupContent[] = isComponentLoaded(
-      this.hass.config,
+      this._hassConfig.config,
       "backup"
     )
-      ? await fetchBackupInfo(this.hass).then(
+      ? await fetchBackupInfo(this._api.callWS).then(
           (backupData) => backupData.backups
         )
       : [];
@@ -188,8 +233,8 @@ class HaConfigSystemNavigation extends LitElement {
   }
 
   private async _fetchHardwareInfo(isHassioLoaded: boolean) {
-    if (isComponentLoaded(this.hass.config, "hardware")) {
-      const hardwareInfo: HardwareInfo = await this.hass.callWS({
+    if (isComponentLoaded(this._hassConfig.config, "hardware")) {
+      const hardwareInfo: HardwareInfo = await this._api.callWS({
         type: "hardware/info",
       });
       this._boardName =
@@ -197,7 +242,7 @@ class HaConfigSystemNavigation extends LitElement {
         undefined;
     } else if (isHassioLoaded) {
       const osData: HassioHassOSInfo = await fetchHassioHassOsInfo(
-        this.hass.callWS
+        this._api.callWS
       );
       if (osData.board) {
         this._boardName = BOARD_NAMES[osData.board];
@@ -207,7 +252,7 @@ class HaConfigSystemNavigation extends LitElement {
 
   private async _fetchStorageInfo() {
     const hostInfo: HassioHostInfo = await fetchHassioHostInfo(
-      this.hass.callWS
+      this._api.callWS
     );
     this._storageInfo = {
       used: hostInfo.disk_used,
@@ -217,19 +262,19 @@ class HaConfigSystemNavigation extends LitElement {
   }
 
   private async _fetchNetworkStatus() {
-    if (isComponentLoaded(this.hass.config, "cloud")) {
-      const cloudStatus = await fetchCloudStatus(this.hass.callWS);
+    if (isComponentLoaded(this._hassConfig.config, "cloud")) {
+      const cloudStatus = await fetchCloudStatus(this._api.callWS);
       if (cloudStatus.logged_in) {
         this._externalAccess = true;
         return;
       }
     }
-    this._externalAccess = this.hass.config.external_url != null;
+    this._externalAccess = this._hassConfig.config.external_url != null;
   }
 
   private async _fetchLabFeatures() {
-    if (isComponentLoaded(this.hass.config, "labs")) {
-      this._labFeatures = await fetchLabFeatures(this.hass);
+    if (isComponentLoaded(this._hassConfig.config, "labs")) {
+      this._labFeatures = await fetchLabFeatures(this._api.callWS);
     }
   }
 
