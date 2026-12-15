@@ -459,6 +459,11 @@ export class HaDataTable extends LitElement {
     this._resizeObserver.disconnect();
     document.fonts?.removeEventListener("loadingdone", this._measureHeadings);
     this._cancelResizeAnimation();
+    // The handles drop their drags when taken out, without ending them, so
+    // a drag going on ends here unsaved
+    this._dragStart = undefined;
+    this._liveWidth = undefined;
+    this._guideKey = undefined;
     if (this._stickyGroupFrame !== undefined) {
       cancelAnimationFrame(this._stickyGroupFrame);
       this._stickyGroupFrame = undefined;
