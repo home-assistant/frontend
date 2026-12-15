@@ -2313,7 +2313,10 @@ export class HaDataTable extends LitElement {
 
     if (this._headerRow) {
       this._headerRow.scrollLeft = e.target.scrollLeft;
-      this._headerSyncLeft = this._headerRow.scrollLeft;
+      // Where the rows asked for, not where the header row stopped: with a
+      // scrollbar that takes room the rows scroll further, and the header
+      // row's scroll then pulls them back in line with it
+      this._headerSyncLeft = e.target.scrollLeft;
     }
 
     // The guide stays at its column's edge as the columns scroll sideways
