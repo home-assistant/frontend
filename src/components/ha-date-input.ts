@@ -128,6 +128,12 @@ export class HaDateInput extends LitElement {
     :host {
       min-width: 0px;
     }
+    ha-input::part(wa-label) {
+      padding-inline-end: calc(var(--end-slot-width, 0px) + var(--ha-space-4));
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
     ha-svg-icon {
       color: var(--secondary-text-color);
     }
