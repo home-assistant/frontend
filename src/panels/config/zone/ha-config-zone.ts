@@ -1,10 +1,8 @@
 import type { ContextType } from "@lit/context";
 import { mdiPencil, mdiPencilOff, mdiPlus } from "@mdi/js";
 import type {
-  Connection,
   HassEntityState,
   HassEntityStates,
-  UnsubscribeFunc,
 } from "home-assistant-js-websocket";
 import type { PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
@@ -34,15 +32,14 @@ import type {
 import {
   apiContext,
   configContext,
-  connectionContext,
   formattersContext,
   internationalizationContext,
+  mapEntitiesContext,
   statesContext,
   uiContext,
 } from "../../../data/context";
 import { saveCoreConfig } from "../../../data/core";
 import type { EntityRegistryEntry } from "../../../data/entity/entity_registry";
-import { subscribeMapEntityRegistry } from "../../../data/entity/entity_registry";
 import {
   HOME_ZONE_ENTITY_ID,
   zoneColor,
@@ -71,7 +68,6 @@ import "../../../layouts/hass-tabs-subpage";
 import type { Themes } from "../../../data/ws-themes";
 import type {
   HomeAssistantConfig,
-  HomeAssistantConnection,
   HomeAssistantFormatters,
   HomeAssistantInternationalization,
   HomeAssistantUI,
@@ -134,13 +130,6 @@ export class HaConfigZone extends LitElement {
   private _api!: ContextType<typeof apiContext>;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: ({ connection }) => connection,
-  })
-  private _connection?: Connection;
-
-  @state()
   @consume({ context: statesContext, subscribe: true })
   @transform<HassEntityStates, HassEntityStates>({
     transformer: function (this: HaConfigZone, states) {
@@ -166,12 +155,12 @@ export class HaConfigZone extends LitElement {
   private _regEntities: string[] = [];
 
   // Registry creation order decides the zone colors
-  @state() private _entityReg: EntityRegistryEntry[] = [];
+  @state()
+  @consume({ context: mapEntitiesContext, subscribe: true })
+  private _entityReg: EntityRegistryEntry[] = [];
 
   // Storage zone id (its unique id) to entity id
   @state() private _zoneEntityIds: Record<string, string> = {};
-
-  private _unsubEntityRegistry?: UnsubscribeFunc;
 
   // Home first, then alphabetical, for UI and YAML zones alike
   private _sortedItems = memoizeOne(
@@ -368,47 +357,6 @@ export class HaConfigZone extends LitElement {
     }
   );
 
-  public connectedCallback(): void {
-    super.connectedCallback();
-    if (this.hasUpdated && !this._unsubEntityRegistry) {
-      this._subscribe();
-    }
-  }
-
-  public disconnectedCallback(): void {
-    super.disconnectedCallback();
-    this._unsubscribe();
-  }
-
-  private _subscribe(): void {
-    if (!this._connection || !this.isConnected) {
-      return;
-    }
-    this._unsubEntityRegistry = subscribeMapEntityRegistry(
-      this._connection,
-      (entities) => {
-        this._entityReg = entities;
-        this._regEntities = entities.map(
-          (registryEntry) => registryEntry.entity_id
-        );
-        this._zoneEntityIds = Object.fromEntries(
-          entities
-            .filter((registryEntry) => registryEntry.platform === "zone")
-            .map((registryEntry) => [
-              registryEntry.unique_id,
-              registryEntry.entity_id,
-            ])
-        );
-        this._filterStates();
-      }
-    );
-  }
-
-  private _unsubscribe(): void {
-    this._unsubEntityRegistry?.();
-    this._unsubEntityRegistry = undefined;
-  }
-
   protected render(): TemplateResult {
     if (this._storageItems === undefined || this._stateItems === undefined) {
       return html`<hass-loading-screen></hass-loading-screen>`;
@@ -499,12 +447,6 @@ export class HaConfigZone extends LitElement {
 
   protected updated(changedProps: PropertyValues) {
     super.updated(changedProps);
-    if (changedProps.has("_connection")) {
-      this._unsubscribe();
-    }
-    if (!this._unsubEntityRegistry) {
-      this._subscribe();
-    }
     // The page is kept between visits, so routes are handled on every change
     if (changedProps.has("route") && this.route.path === "/new") {
       this._openNewZone();
@@ -528,6 +470,15 @@ export class HaConfigZone extends LitElement {
 
   public willUpdate(changedProps: PropertyValues) {
     super.willUpdate(changedProps);
+    if (changedProps.has("_entityReg")) {
+      this._regEntities = this._entityReg.map((entry) => entry.entity_id);
+      this._zoneEntityIds = Object.fromEntries(
+        this._entityReg
+          .filter((entry) => entry.platform === "zone")
+          .map((entry) => [entry.unique_id, entry.entity_id])
+      );
+      this._filterStates();
+    }
     if (changedProps.has("_hassConfig")) {
       this._canEditCore =
         Boolean(this._hassConfig?.user?.is_admin) &&
