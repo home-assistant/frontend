@@ -59,7 +59,7 @@ Built on `ha-generic-picker`. Picks an icon by name, from Material Design Icons 
 
 - `behaviour.1` The icon list loads once, the first time a picker is rendered, and is shared by all pickers.
 - `behaviour.2` Suggested icons show first, under their own heading. A picked suggestion is kept in view at the end of the list.
-- `behaviour.3` A search turns spaces into hyphens. Exact name parts rank first, then exact keywords, then names that contain the search, then keywords that contain it.
+- `behaviour.3` A search is split into words. Every word has to match, in any order. For each word, exact name parts rank first, then exact keywords, then names that contain the word, then keywords that contain it.
 - `behaviour.4` The value change event doesn't bubble.
 
 **Content** `[review]`
@@ -94,7 +94,8 @@ A `LitElement` that renders `ha-generic-picker` with its own search function and
 
 ## 5. Decision log
 
-| Date          | Decision                                                     | Reason                                                               | By           |
-| ------------- | ------------------------------------------------------------ | -------------------------------------------------------------------- | ------------ |
-| before record | The search function is memoised                              | Filtering can take a big part of a frame                             | code comment |
-| before record | The search runs over the full icon list, not the shown items | The shown items also hold the suggestions and their section headings | code comment |
+| Date          | Decision                                                     | Reason                                                               | By             |
+| ------------- | ------------------------------------------------------------ | -------------------------------------------------------------------- | -------------- |
+| before record | The search function is memoised                              | Filtering can take a big part of a frame                             | code comment   |
+| before record | The search runs over the full icon list, not the shown items | The shown items also hold the suggestions and their section headings | code comment   |
+| 2026-12-15    | Search words match in any order                              | `open door` found nothing while `mdi:door-open` exists               | Paul (piitaya) |
