@@ -114,12 +114,15 @@ class HaConfigSectionUpdates extends LitElement {
   })
   private _hassConfig?: HassConfig;
 
+  private _allStates: HassEntityStates = {};
+
   @state()
   @consume({ context: statesContext, subscribe: true })
   @transform<HassEntityStates, HassEntityStates>({
     transformer: function (this: HaConfigSectionUpdates, states) {
+      this._allStates = states ?? {};
       const updates: HassEntityStates = {};
-      for (const [entityId, stateObj] of Object.entries(states ?? {})) {
+      for (const [entityId, stateObj] of Object.entries(this._allStates)) {
         if (computeDomain(entityId) === "update") {
           updates[entityId] = stateObj;
         }
@@ -181,7 +184,7 @@ class HaConfigSectionUpdates extends LitElement {
     try {
       this._entitySources = await fetchEntitySourcesWithCache(
         this._api.callWS,
-        this._updateStates
+        this._allStates
       );
     } catch (_err) {
       // Non-fatal: grouping falls back to entity registry platform lookup.
