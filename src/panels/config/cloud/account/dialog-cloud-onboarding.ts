@@ -515,7 +515,7 @@ export class DialogCloudOnboarding extends LitElement {
     }
     const enable = !this._cloudStatus.prefs.cloud_ice_servers_enabled;
     try {
-      await updateCloudPref(this.hass, {
+      await updateCloudPref(this.hass.callWS, {
         cloud_ice_servers_enabled: enable,
       });
       await this._refreshStatus();

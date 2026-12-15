@@ -2,21 +2,30 @@ import type { PropertyValues } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../../common/decorators/consume";
 import { fireEvent } from "../../../../common/dom/fire_event";
-import type { LocalizeKeys } from "../../../../common/translations/localize";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import type {
+  LocalizeFunc,
+  LocalizeKeys,
+} from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
 import type { AssistPipeline } from "../../../../data/assist_pipeline";
 import type { WakeWord } from "../../../../data/wake_word";
 import { fetchWakeWordInfo } from "../../../../data/wake_word";
-import type { HomeAssistant } from "../../../../types";
+import { apiContext } from "../../../../data/context";
+import type { HomeAssistantApi } from "../../../../types";
 
 @customElement("assist-pipeline-detail-wakeword")
 export class AssistPipelineDetailWakeWord extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public data?: Partial<AssistPipeline>;
 
   @state() private _wakeWords?: WakeWord[];
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   private _schema = memoizeOne(
     (wakeWords?: WakeWord[]) =>
@@ -56,7 +65,7 @@ export class AssistPipelineDetailWakeWord extends LitElement {
 
   private _computeLabel = (schema): string =>
     schema.name
-      ? this.hass.localize(
+      ? this._localize(
           `ui.panel.config.voice_assistants.assistants.pipeline.detail.form.${schema.name}` as LocalizeKeys
         )
       : "";
@@ -84,17 +93,17 @@ export class AssistPipelineDetailWakeWord extends LitElement {
         <div class="content">
           <div class="intro">
             <h3>
-              ${this.hass.localize(
+              ${this._localize(
                 `ui.panel.config.voice_assistants.assistants.pipeline.detail.steps.wakeword.title`
               )}
             </h3>
             <p>
-              ${this.hass.localize(
+              ${this._localize(
                 `ui.panel.config.voice_assistants.assistants.pipeline.detail.steps.wakeword.description`
               )}
             </p>
             <ha-alert alert-type="info">
-              ${this.hass.localize(
+              ${this._localize(
                 `ui.panel.config.voice_assistants.assistants.pipeline.detail.steps.wakeword.note`
               )}
             </ha-alert>
@@ -102,7 +111,6 @@ export class AssistPipelineDetailWakeWord extends LitElement {
           <ha-form
             .schema=${this._schema(this._wakeWords)}
             .data=${this.data}
-            .hass=${this.hass}
             .computeLabel=${this._computeLabel}
           ></ha-form>
         </div>
@@ -116,7 +124,10 @@ export class AssistPipelineDetailWakeWord extends LitElement {
       return;
     }
     const wakeWordEntity = this.data.wake_word_entity;
-    const wakewordInfo = await fetchWakeWordInfo(this.hass, wakeWordEntity);
+    const wakewordInfo = await fetchWakeWordInfo(
+      this._api.callWS,
+      wakeWordEntity
+    );
     if (this.data.wake_word_entity !== wakeWordEntity) {
       // wake word entity changed while we were fetching
       return;

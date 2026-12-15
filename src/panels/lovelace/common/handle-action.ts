@@ -198,7 +198,7 @@ export const handleAction = async (
       break;
     }
     case "assist": {
-      showVoiceCommandDialog(node, hass, {
+      showVoiceCommandDialog(node, hass.auth.external, {
         start_listening: actionConfig.start_listening ?? false,
         pipeline_id: actionConfig.pipeline_id ?? "last_used",
       });

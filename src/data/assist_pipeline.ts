@@ -1,3 +1,4 @@
+import type { Connection } from "home-assistant-js-websocket";
 import type { HomeAssistant } from "../types";
 import type { ChatLogToolResult } from "./chat_log";
 import type { ConversationResult } from "./conversation";
@@ -345,14 +346,14 @@ export const processEvent = (
 };
 
 export const runDebugAssistPipeline = (
-  hass: HomeAssistant,
+  connection: Connection,
   callback: (run: PipelineRun) => void,
   options: PipelineRunOptions
 ) => {
   let run: PipelineRun | undefined;
 
   const unsubProm = runAssistPipeline(
-    hass,
+    connection,
     (updateEvent) => {
       run = processEvent(run, updateEvent, options);
 
@@ -371,20 +372,20 @@ export const runDebugAssistPipeline = (
 };
 
 export const runAssistPipeline = (
-  hass: Pick<HomeAssistant, "connection">,
+  connection: Connection,
   callback: (event: PipelineRunEvent) => void,
   options: PipelineRunOptions
 ) =>
-  hass.connection.subscribeMessage<PipelineRunEvent>(callback, {
+  connection.subscribeMessage<PipelineRunEvent>(callback, {
     ...options,
     type: "assist_pipeline/run",
   });
 
 export const listAssistPipelineRuns = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   pipeline_id: string
 ) =>
-  hass.callWS<{
+  callWS<{
     pipeline_runs: AssistRunListing[];
   }>({
     type: "assist_pipeline/pipeline_debug/list",
@@ -392,11 +393,11 @@ export const listAssistPipelineRuns = (
   });
 
 export const getAssistPipelineRun = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   pipeline_id: string,
   pipeline_run_id: string
 ) =>
-  hass.callWS<{
+  callWS<{
     events: PipelineRunEvent[];
   }>({
     type: "assist_pipeline/pipeline_debug/get",
@@ -442,26 +443,29 @@ export const updateAssistPipeline = (
   });
 
 export const setAssistPipelinePreferred = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   pipeline_id: string
 ) =>
-  hass.callWS({
+  callWS({
     type: "assist_pipeline/pipeline/set_preferred",
     pipeline_id,
   });
 
-export const deleteAssistPipeline = (hass: HomeAssistant, pipelineId: string) =>
-  hass.callWS<undefined>({
+export const deleteAssistPipeline = (
+  callWS: HomeAssistant["callWS"],
+  pipelineId: string
+) =>
+  callWS<undefined>({
     type: "assist_pipeline/pipeline/delete",
     pipeline_id: pipelineId,
   });
 
-export const fetchAssistPipelineLanguages = (hass: HomeAssistant) =>
-  hass.callWS<{ languages: string[] | null }>({
+export const fetchAssistPipelineLanguages = (callWS: HomeAssistant["callWS"]) =>
+  callWS<{ languages: string[] | null }>({
     type: "assist_pipeline/language/list",
   });
 
-export const listAssistDevices = (hass: HomeAssistant) =>
-  hass.callWS<AssistDevice[]>({
+export const listAssistDevices = (callWS: HomeAssistant["callWS"]) =>
+  callWS<AssistDevice[]>({
     type: "assist_pipeline/device/list",
   });

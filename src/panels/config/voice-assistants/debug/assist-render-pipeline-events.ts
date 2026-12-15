@@ -1,19 +1,20 @@
 import type { TemplateResult } from "lit";
 import { html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import type {
   PipelineRun,
   PipelineRunEvent,
 } from "../../../../data/assist_pipeline";
 import { processEvent } from "../../../../data/assist_pipeline";
-import type { HomeAssistant } from "../../../../types";
 import "./assist-render-pipeline-run";
 import type { ChatLog } from "../../../../data/chat_log";
 
 @customElement("assist-render-pipeline-events")
 export class AssistPipelineEvents extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public events!: PipelineRunEvent[];
 
@@ -34,14 +35,14 @@ export class AssistPipelineEvents extends LitElement {
     if (!run) {
       if (this.events.length) {
         return html`<ha-alert alert-type="error"
-            >${this.hass.localize(
+            >${this._localize(
               "ui.panel.config.voice_assistants.debug.error.showing_run"
             )}</ha-alert
           >
           <ha-card>
             <ha-expansion-panel>
               <span slot="header"
-                >${this.hass.localize(
+                >${this._localize(
                   "ui.panel.config.voice_assistants.debug.raw"
                 )}</span
               >
@@ -50,14 +51,13 @@ export class AssistPipelineEvents extends LitElement {
           </ha-card>`;
       }
       return html`<ha-alert alert-type="warning"
-        >${this.hass.localize(
+        >${this._localize(
           "ui.panel.config.voice_assistants.debug.no_events"
         )}</ha-alert
       >`;
     }
     return html`
       <assist-render-pipeline-run
-        .hass=${this.hass}
         .pipelineRun=${run}
         .chatLog=${this.chatLog}
       ></assist-render-pipeline-run>
