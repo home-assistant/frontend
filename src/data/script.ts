@@ -321,8 +321,10 @@ export const deleteScript = (hass: HomeAssistant, objectId: string) =>
 
 let inititialScriptEditorData: Partial<ScriptConfig> | undefined;
 
-export const fetchScriptFileConfig = (hass: HomeAssistant, objectId: string) =>
-  hass.callApi<ScriptConfig>("GET", `config/script/config/${objectId}`);
+export const fetchScriptFileConfig = (
+  callApi: HomeAssistant["callApi"],
+  objectId: string
+) => callApi<ScriptConfig>("GET", `config/script/config/${objectId}`);
 
 export const getScriptStateConfig = (hass: HomeAssistant, entity_id: string) =>
   hass.callWS<{ config: ScriptConfig }>({

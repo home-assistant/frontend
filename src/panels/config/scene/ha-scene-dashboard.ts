@@ -334,7 +334,8 @@ class HaSceneDashboard extends SubscribeMixin(LitElement) {
               "last-activated",
               scene.entity_id,
               localize,
-              this.hass
+              this.hass.locale,
+              this.hass.config
             ),
         },
         only_editable: getEditableTableColumn(
