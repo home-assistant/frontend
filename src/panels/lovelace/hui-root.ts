@@ -1480,6 +1480,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
         items: item.subItems!.map((si) => ({
           iconPath: si.icon,
           label: this.hass!.localize(si.key),
+          next: true,
           action: si.action,
         })),
       });
