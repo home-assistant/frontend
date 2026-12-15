@@ -60,7 +60,7 @@ Built on the Web Awesome split panel, from the Home Assistant fork `@home-assist
 
 - `behaviour.1` `[open]` Dragging the divider resizes the two panels, respecting snap points when configured. Pressing Esc during a drag restores the position from before the drag.
 - `behaviour.2` `[open]` Pressing the divider without dragging, or pressing Enter or Space while it has focus, opens the resize menu at the press point (or centred from the keyboard): Move left and Move right (Move up and Move down when vertical), Reset size when a default position is set, and any extra items slotted into `menu-top` or `menu-bottom`.
-- `behaviour.3` `[open]` Move actions keep the menu open for repeated presses and start from the drawn divider position so clamped panels move on the first press.
+- `behaviour.3` `[open]` Move actions and Reset size glide smoothly (or move at once when motion is reduced), keep the menu open for repeated presses while tracking the divider, and start from the drawn divider position so clamped panels move on the first press.
 - `behaviour.4` `[open]` When a default position is set, double-clicking the divider resets the split to that position.
 - `behaviour.5` `[open]` Interactive controls slotted into the divider (such as an orientation toggle) handle their own presses without dragging or opening the resize menu.
 

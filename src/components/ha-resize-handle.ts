@@ -512,6 +512,13 @@ export class HaResizeHandle extends LitElement {
     }
   }
 
+  /** Recalculate the open menu's position after the host moves this handle. */
+  public repositionMenu(): void {
+    if (this._menuOpen) {
+      this._menu?.reposition();
+    }
+  }
+
   private _scheduleMenuReposition() {
     if (this._repositionFrame !== undefined) {
       cancelAnimationFrame(this._repositionFrame);

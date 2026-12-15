@@ -21,6 +21,7 @@ import type { HaResizeHandle, HaResizeMenuItem } from "./ha-resize-handle";
 const SPLIT_KEY_STEP = 1;
 const SPLIT_KEY_BIG_STEP = 10;
 const SPLIT_MENU_STEP = 5;
+const SPLIT_ANIMATION_MS = 150;
 
 const clampPosition = (value: number) => Math.min(100, Math.max(0, value));
 
@@ -39,6 +40,15 @@ export class HaSplitPanel extends SplitPanel {
   private _dragStartPosition = 50;
 
   private _positionBeforeDrag = 50;
+
+  private _animationFrame?: number;
+
+  private _animationTarget?: number;
+
+  public override disconnectedCallback() {
+    super.disconnectedCallback();
+    this._cancelAnimation();
+  }
 
   private _menuItems = memoizeOne(
     (
@@ -165,10 +175,55 @@ export class HaSplitPanel extends SplitPanel {
     return clampPosition((fromPrimary / size) * 100);
   }
 
+  private _cancelAnimation() {
+    if (this._animationFrame !== undefined) {
+      cancelAnimationFrame(this._animationFrame);
+      this._animationFrame = undefined;
+    }
+
+    this._animationTarget = undefined;
+  }
+
+  private _animateTo(target: number) {
+    const clamped = clampPosition(target);
+    const from = this._drawnPosition();
+    this._cancelAnimation();
+
+    if (
+      Math.abs(clamped - from) < 0.05 ||
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    ) {
+      this.position = clamped;
+
+      return;
+    }
+
+    this._animationTarget = clamped;
+    const start = performance.now();
+
+    const step = (now: number) => {
+      const progress = Math.min(1, (now - start) / SPLIT_ANIMATION_MS);
+      // Cubic ease-out for a crisp settle
+      const eased = 1 - (1 - progress) ** 3;
+      this.position = from + (clamped - from) * eased;
+      this.updateComplete.then(() => this._resizeHandle?.repositionMenu());
+
+      if (progress < 1) {
+        this._animationFrame = requestAnimationFrame(step);
+      } else {
+        this._animationFrame = undefined;
+        this._animationTarget = undefined;
+      }
+    };
+
+    this._animationFrame = requestAnimationFrame(step);
+  }
+
   private _stepBy(amount: number) {
     const dir = this.primary === "end" ? -1 : 1;
+    const base = this._animationTarget ?? this._drawnPosition();
 
-    this.position = clampPosition(this._drawnPosition() + amount * dir);
+    this._animateTo(base + amount * dir);
   }
 
   private _applySnap(pixels: number, size: number): number {
@@ -206,6 +261,7 @@ export class HaSplitPanel extends SplitPanel {
   }
 
   private _handleResizeStart() {
+    this._cancelAnimation();
     this._positionBeforeDrag = this.position;
     this._dragStartPosition = this._drawnPosition();
   }
@@ -240,7 +296,7 @@ export class HaSplitPanel extends SplitPanel {
   private _handleResizeJump(ev: HASSDomEvent<HASSDomEvents["resize-jump"]>) {
     const toStart = ev.detail.edge === "start";
 
-    this.position = (this.primary === "end") === toStart ? 100 : 0;
+    this._animateTo((this.primary === "end") === toStart ? 100 : 0);
   }
 
   private _handleResizeAction(
@@ -249,7 +305,7 @@ export class HaSplitPanel extends SplitPanel {
     const { action } = ev.detail;
 
     if (action === "reset" && this.defaultPosition !== undefined) {
-      this.position = clampPosition(this.defaultPosition);
+      this._animateTo(this.defaultPosition);
     } else if (action === "move-left" || action === "move-up") {
       this._stepBy(-SPLIT_MENU_STEP);
     } else if (action === "move-right" || action === "move-down") {
