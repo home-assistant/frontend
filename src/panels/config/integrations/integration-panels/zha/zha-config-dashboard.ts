@@ -128,7 +128,6 @@ class ZHAConfigDashboard extends LitElement {
     if (!this._configEntry) {
       return html`
         <hass-subpage
-          .hass=${this.hass}
           .narrow=${this.narrow}
           .header=${this.hass.localize("ui.panel.config.zha.network.caption")}
           back-path="/config/connectivity"
@@ -157,7 +156,6 @@ class ZHAConfigDashboard extends LitElement {
       (this._offlineDevices < deviceCount || deviceCount === 0);
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .header=${this.hass.localize("ui.panel.config.zha.network.caption")}
         back-path="/config/connectivity"

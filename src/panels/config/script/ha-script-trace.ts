@@ -10,7 +10,7 @@ import {
 } from "@mdi/js";
 import type { CSSResultGroup, TemplateResult, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, query, state } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../common/decorators/consume";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
@@ -20,6 +20,7 @@ import {
 } from "../../../common/dom/fire_event";
 import { navigate, replaceCurrentUrl } from "../../../common/navigate";
 import { debounce } from "../../../common/util/debounce";
+import "../../../components/ha-alert";
 import "../../../components/ha-button";
 import "../../../components/ha-dropdown";
 import type { HaDropdownSelectEvent } from "../../../components/ha-dropdown";
@@ -33,10 +34,7 @@ import "../../../components/trace/ha-trace-logbook";
 import "../../../components/trace/ha-trace-path-details";
 import "../../../components/trace/ha-trace-timeline";
 import "../../../components/trace/hat-script-graph";
-import type {
-  HatScriptGraph,
-  NodeInfo,
-} from "../../../components/trace/hat-script-graph";
+import type { NodeInfo } from "../../../components/trace/hat-script-graph";
 import {
   fireRelatedContext,
   formattersContext,
@@ -52,6 +50,7 @@ import type { ScriptEntity } from "../../../data/script";
 import type { ScriptTrace, ScriptTraceExtended } from "../../../data/trace";
 import { getTracePath, loadTrace, loadTraces } from "../../../data/trace";
 import { TraceRunController } from "../../../data/trace-run-controller";
+import { TraceTree } from "../../../data/trace-tree";
 import { showAlertDialog } from "../../../dialogs/generic/show-dialog-box";
 import "../../../layouts/hass-subpage";
 import { haStyle } from "../../../resources/styles";
@@ -108,11 +107,15 @@ export class HaScriptTrace extends LitElement {
 
   @state() private _logbookEntries?: LogbookEntry[];
 
+  @state() private _traceNotFound = false;
+
   @state() private _view: (typeof TABS)[number] | "blueprint" = "details";
 
   @state() private _splitPosition = DEFAULT_SPLIT_POSITION;
 
-  @query("hat-script-graph") private _graph?: HatScriptGraph;
+  private _traceTree = memoizeOne(
+    (trace: ScriptTraceExtended) => new TraceTree(trace)
+  );
 
   private _runNavigation = new TraceRunController(this, {
     tracePath: () => getTracePath("script", this.scriptId),
@@ -160,7 +163,6 @@ export class HaScriptTrace extends LitElement {
     return html`
       ${devButtons}
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config/script/dashboard"
         .header=${title}
@@ -272,7 +274,24 @@ export class HaScriptTrace extends LitElement {
                   )}
                 </div>`
               : this._trace === undefined
-                ? ""
+                ? this._traceNotFound
+                  ? html`<div class="container">
+                      <ha-alert alert-type="warning">
+                        ${this.hass.localize(
+                          "ui.panel.config.automation.trace.trace_no_longer_available"
+                        )}
+                        <ha-button
+                          slot="action"
+                          appearance="plain"
+                          @click=${this._refreshAfterMissingTrace}
+                        >
+                          ${this.hass.localize(
+                            "ui.panel.config.automation.trace.refresh"
+                          )}
+                        </ha-button>
+                      </ha-alert>
+                    </div>`
+                  : nothing
                 : html`
                     <div class="main">
                       ${
@@ -296,9 +315,7 @@ export class HaScriptTrace extends LitElement {
   }
 
   private _renderPanes(): TemplateResult {
-    const graph = this._graph;
-    const trackedNodes = graph?.trackedNodes;
-    const renderedNodes = graph?.renderedNodes;
+    const { trackedNodes, renderedNodes } = this._traceTree(this._trace!);
 
     return html`
       <div class="graph" slot="start">
@@ -359,9 +376,7 @@ export class HaScriptTrace extends LitElement {
           }
         </ha-tab-group>
         ${
-          this._selected === undefined ||
-          this._logbookEntries === undefined ||
-          trackedNodes === undefined
+          this._selected === undefined || this._logbookEntries === undefined
             ? ""
             : this._view === "details"
               ? html`
@@ -371,7 +386,7 @@ export class HaScriptTrace extends LitElement {
                     .selected=${this._selected}
                     .logbookEntries=${this._logbookEntries}
                     .trackedNodes=${trackedNodes}
-                    .renderedNodes=${renderedNodes!}
+                    .renderedNodes=${renderedNodes}
                   ></ha-trace-path-details>
                 `
               : this._view === "config"
@@ -525,14 +540,27 @@ export class HaScriptTrace extends LitElement {
     false
   );
 
-  private _refreshTraces() {
+  private async _refreshTraces() {
+    const runId = this._runId;
     // Keep the run of a link that is still loading.
-    this._loadTraces(this._runNavigation.requestedRunId);
+    await this._loadTraces(this._runNavigation.requestedRunId);
+    if (runId && runId === this._runId && this._trace?.state === "running") {
+      this._loadTrace();
+    }
+  }
+
+  // Drop the missing run first, so the newest run is shown without the dialog
+  // repeating what the alert already said.
+  private _refreshAfterMissingTrace() {
+    this._traces = undefined;
+    this._runId = undefined;
+    this._selected = undefined;
+    this._loadTraces();
   }
 
   private async _loadTraces(runId?: string) {
     const request = this._runNavigation.startListRequest(runId);
-    const traces = await loadTraces(this.hass, "script", this.scriptId);
+    const traces = await loadTraces(this.hass.callWS, "script", this.scriptId);
     if (!this._runNavigation.isLatestListRequest(request)) {
       return;
     }
@@ -579,10 +607,25 @@ export class HaScriptTrace extends LitElement {
   private async _loadTrace() {
     const request = this._runNavigation.startTraceRequest();
     const runId = this._runId!;
-    const trace = await loadTrace(this.hass, "script", this.scriptId, runId);
+    this._traceNotFound = false;
+    let trace: ScriptTraceExtended;
+    try {
+      trace = await loadTrace(this.hass.callWS, "script", this.scriptId, runId);
+    } catch (err: unknown) {
+      if ((err as { code?: string }).code !== "not_found") {
+        throw err;
+      }
+      if (
+        this._runNavigation.isLatestTraceRequest(request) &&
+        runId === this._runId
+      ) {
+        this._traceNotFound = true;
+      }
+      return;
+    }
     const logbookEntries = isComponentLoaded(this.hass.config, "logbook")
       ? await getLogbookDataForContext(
-          this.hass,
+          this.hass.callWS,
           trace.timestamp.start,
           trace.context.id
         )
@@ -649,7 +692,7 @@ export class HaScriptTrace extends LitElement {
 
   private _timelinePathPicked(ev: CustomEvent) {
     const path = ev.detail.value;
-    const nodes = this._graph!.trackedNodes;
+    const nodes = this._traceTree(this._trace!).trackedNodes;
     if (nodes[path]) {
       this._selected = nodes[path];
     }
@@ -721,6 +764,12 @@ export class HaScriptTrace extends LitElement {
 
         .container {
           padding: 16px;
+        }
+
+        .container ha-alert {
+          display: block;
+          max-width: var(--ha-content-width-narrow);
+          margin: 0 auto;
         }
 
         ha-split-panel.split {

@@ -273,7 +273,6 @@ export class LoRaWANDevices extends LitElement {
   protected render() {
     const labels = this._connectionLabels(this._connections);
     return html`<hass-tabs-subpage-data-table
-      .hass=${this.hass}
       .narrow=${this.narrow}
       .isWide=${this.isWide}
       .route=${this.route}

@@ -6,6 +6,7 @@ import { customElement, property, state } from "lit/decorators";
 import { keyed } from "lit/directives/keyed";
 import { styleMap } from "lit/directives/style-map";
 import { consume } from "../../common/decorators/consume";
+import { fitText } from "../../common/dom/fit-text-directive";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
 import { stateActive } from "../../common/entity/state_active";
 import { domainStateColorProperties } from "../../common/entity/state_color";
@@ -141,7 +142,7 @@ export class HaStateControlClimateHumidity extends LitElement {
   private _renderLabel() {
     if (this.stateObj.state === UNAVAILABLE) {
       return html`
-        <p class="label disabled">
+        <p class="label disabled" ${fitText()}>
           ${this._formatters.formatEntityState(this.stateObj, UNAVAILABLE)}
         </p>
       `;
@@ -149,14 +150,16 @@ export class HaStateControlClimateHumidity extends LitElement {
 
     if (!this._targetHumidity) {
       return html`
-        <p class="label">
+        <p class="label" ${fitText()}>
           ${this._formatters.formatEntityState(this.stateObj)}
         </p>
       `;
     }
 
     return html`
-      <p class="label">${this._localize("ui.card.climate.humidity_target")}</p>
+      <p class="label" ${fitText()}>
+        ${this._localize("ui.card.climate.humidity_target")}
+      </p>
     `;
   }
 

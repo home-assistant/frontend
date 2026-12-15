@@ -442,9 +442,12 @@ export const getEnergyInfo = (callWS: HomeAssistant["callWS"]) =>
     type: "energy/info",
   });
 
-export const getEnergyPreferenceValidation = async (hass: HomeAssistant) => {
-  await hass.loadBackendTranslation("issues", "energy");
-  return hass.callWS<EnergyPreferencesValidation>({
+export const getEnergyPreferenceValidation = async (
+  callWS: HomeAssistant["callWS"],
+  loadBackendTranslation: HomeAssistant["loadBackendTranslation"]
+) => {
+  await loadBackendTranslation("issues", "energy");
+  return callWS<EnergyPreferencesValidation>({
     type: "energy/validate",
   });
 };
@@ -455,14 +458,16 @@ export const getEnergyPreferences = (callWS: HomeAssistant["callWS"]) =>
   });
 
 export const saveEnergyPreferences = async (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
+  connection: Connection,
+  panelUrl: string,
   prefs: Partial<EnergyPreferences>
 ) => {
-  const newPrefs = hass.callWS<EnergyPreferences>({
+  const newPrefs = callWS<EnergyPreferences>({
     type: "energy/save_prefs",
     ...prefs,
   });
-  clearEnergyCollectionPreferences(hass.connection, hass.panelUrl);
+  clearEnergyCollectionPreferences(connection, panelUrl);
   return newPrefs;
 };
 
@@ -522,6 +527,27 @@ export const calculateFixedCostTotal = (
   return total;
 };
 
+/** Cost of one metered flow, or undefined without cost data. */
+const calculateFlowCost = (
+  energyStatId: string | null,
+  costStatId: string | null | undefined,
+  info: EnergyInfo,
+  stats: Statistics
+): number | undefined => {
+  if (!energyStatId) {
+    return undefined;
+  }
+  const statId = costStatId || info.cost_sensors[energyStatId];
+  if (!statId) {
+    return undefined;
+  }
+  const cost = calculateStatisticSumGrowth(stats[statId]);
+  if (calculateStatisticSumGrowth(stats[energyStatId]) === null && !cost) {
+    return undefined;
+  }
+  return cost ?? 0;
+};
+
 /** Import cost minus export compensation, or undefined without cost data. */
 export const calculateGridNetCost = (
   sources: GridSourceTypeEnergyPreference[],
@@ -529,29 +555,65 @@ export const calculateGridNetCost = (
   stats: Statistics
 ): number | undefined => {
   let total: number | undefined;
-  const add = (
-    energyStatId: string | null,
-    costStatId: string | null,
-    sign: 1 | -1
-  ) => {
-    if (!energyStatId) {
-      return;
-    }
-    const statId = costStatId || info.cost_sensors[energyStatId];
-    if (!statId) {
-      return;
-    }
-    const cost = calculateStatisticSumGrowth(stats[statId]);
-    if (calculateStatisticSumGrowth(stats[energyStatId]) === null && !cost) {
-      return;
-    }
-    total = (total ?? 0) + sign * (cost ?? 0);
-  };
   for (const source of sources) {
-    add(source.stat_energy_from, source.stat_cost, 1);
-    add(source.stat_energy_to, source.stat_compensation, -1);
+    const cost = calculateFlowCost(
+      source.stat_energy_from,
+      source.stat_cost,
+      info,
+      stats
+    );
+    const compensation = calculateFlowCost(
+      source.stat_energy_to,
+      source.stat_compensation,
+      info,
+      stats
+    );
+    if (cost !== undefined || compensation !== undefined) {
+      total = (total ?? 0) + (cost ?? 0) - (compensation ?? 0);
+    }
   }
   return total;
+};
+
+/**
+ * Cost of a source type plus its fixed costs, or undefined without cost data.
+ * Grid cost is net of export compensation.
+ */
+export const calculateSourceTypeCost = (
+  type: FixedCostType,
+  prefs: EnergyPreferences,
+  info: EnergyInfo,
+  stats: Statistics
+): number | undefined => {
+  const sources = energySourcesByType(prefs);
+  // Like the sources table, fixed costs only count next to a source
+  if (!sources[type]?.length) {
+    return undefined;
+  }
+  let total: number | undefined;
+  if (type === "grid") {
+    total = calculateGridNetCost(sources.grid!, info, stats);
+  } else {
+    for (const source of sources[type]!) {
+      const cost = calculateFlowCost(
+        source.stat_energy_from,
+        source.stat_cost,
+        info,
+        stats
+      );
+      if (cost !== undefined) {
+        total = (total ?? 0) + cost;
+      }
+    }
+  }
+  const fixedCost = calculateFixedCostTotal(
+    fixedCostsByType(prefs)[type] ?? [],
+    info,
+    stats
+  );
+  return total === undefined && fixedCost === undefined
+    ? undefined
+    : (total ?? 0) + (fixedCost ?? 0);
 };
 
 const ENERGY_DEVICE_NAME = [

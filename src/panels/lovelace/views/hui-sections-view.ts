@@ -202,7 +202,7 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
     if (!this.lovelace) return nothing;
 
     const sections = this.sections;
-    const editMode = this.lovelace.editMode;
+    const editMode = this.lovelace.editMode && !this.isStrategy;
     const hasSidebar =
       this._config?.sidebar && (this._sidebarVisible || editMode);
     const singleColumn = this._maxColumns <= 1;
@@ -250,6 +250,7 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
           .hass=${this.hass}
           .badges=${this.badges}
           .lovelace=${this.lovelace}
+          .editMode=${editMode}
           .path=${this.path!}
           .config=${this._config?.header}
         ></hui-view-header>
@@ -381,6 +382,7 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
                     .hass=${this.hass}
                     .badges=${this.badges}
                     .lovelace=${this.lovelace}
+                    .editMode=${editMode}
                     .path=${this.path!}
                     .config=${this._config.sidebar}
                     @sidebar-visibility-changed=${
@@ -394,6 +396,7 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
         <hui-view-footer
           .hass=${this.hass}
           .lovelace=${this.lovelace}
+          .editMode=${editMode}
           .path=${this.path!}
           .config=${this._config?.footer}
         ></hui-view-footer>

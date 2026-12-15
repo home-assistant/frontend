@@ -210,8 +210,8 @@ export const localizeBackupAgentError = (
 
 export type CloudBackupHealth = "success" | "failed" | "old" | "none";
 
-export const fetchBackupConfig = (hass: Pick<HomeAssistant, "callWS">) =>
-  hass.callWS<{ config: BackupConfig }>({ type: "backup/config/info" });
+export const fetchBackupConfig = (callWS: HomeAssistant["callWS"]) =>
+  callWS<{ config: BackupConfig }>({ type: "backup/config/info" });
 
 export const updateBackupConfig = (
   hass: HomeAssistant,
@@ -239,8 +239,10 @@ export const getBackupDownloadUrl = (
 ) =>
   `/api/backup/download/${id}?agent_id=${agentId}${password ? `&password=${password}` : ""}`;
 
-export const fetchBackupInfo = (hass: HomeAssistant): Promise<BackupInfo> =>
-  hass.callWS({
+export const fetchBackupInfo = (
+  callWS: HomeAssistant["callWS"]
+): Promise<BackupInfo> =>
+  callWS({
     type: "backup/info",
   });
 

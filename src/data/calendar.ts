@@ -164,25 +164,25 @@ export const getCalendars = (
 };
 
 export const createCalendarEvent = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entityId: string,
   event: CalendarEventMutableParams
 ) =>
-  hass.callWS<undefined>({
+  callWS<undefined>({
     type: "calendar/event/create",
     entity_id: entityId,
     event: event,
   });
 
 export const updateCalendarEvent = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entityId: string,
   uid: string,
   event: CalendarEventMutableParams,
   recurrence_id?: string,
   recurrence_range?: RecurrenceRange
 ) =>
-  hass.callWS<undefined>({
+  callWS<undefined>({
     type: "calendar/event/update",
     entity_id: entityId,
     uid,
@@ -192,13 +192,13 @@ export const updateCalendarEvent = (
   });
 
 export const deleteCalendarEvent = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entityId: string,
   uid: string,
   recurrence_id?: string,
   recurrence_range?: RecurrenceRange
 ) =>
-  hass.callWS<undefined>({
+  callWS<undefined>({
     type: "calendar/event/delete",
     entity_id: entityId,
     uid,

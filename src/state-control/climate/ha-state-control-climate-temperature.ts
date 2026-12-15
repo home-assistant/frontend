@@ -7,6 +7,7 @@ import { classMap } from "lit/directives/class-map";
 import { keyed } from "lit/directives/keyed";
 import { styleMap } from "lit/directives/style-map";
 import { consume } from "../../common/decorators/consume";
+import { fitText } from "../../common/dom/fit-text-directive";
 import { UNIT_F } from "../../common/const";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
 import { stateActive } from "../../common/entity/state_active";
@@ -227,7 +228,7 @@ export class HaStateControlClimateTemperature extends LitElement {
   private _renderLabel() {
     if (this.stateObj.state === UNAVAILABLE) {
       return html`
-        <p class="label disabled">
+        <p class="label disabled" ${fitText()}>
           ${this._formatters.formatEntityState(this.stateObj, UNAVAILABLE)}
         </p>
       `;
@@ -243,7 +244,7 @@ export class HaStateControlClimateTemperature extends LitElement {
         !this.showCurrentAsPrimary);
 
     return html`
-      <p class="label">
+      <p class="label" ${fitText()}>
         ${
           action && action !== "off"
             ? this._formatters.formatEntityAttributeValue(

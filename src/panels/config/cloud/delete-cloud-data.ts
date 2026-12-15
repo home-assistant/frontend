@@ -4,6 +4,7 @@ import {
   showAlertDialog,
   showConfirmationDialog,
 } from "../../../dialogs/generic/show-dialog-box";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import type { HomeAssistant } from "../../../types";
 
 // Confirms, then wipes every trace of the cloud account from this instance.
@@ -11,17 +12,15 @@ import type { HomeAssistant } from "../../../types";
 // before the data can.
 export const confirmDeleteCloudData = async (
   element: HTMLElement,
-  hass: HomeAssistant,
+  localize: LocalizeFunc,
+  callApi: HomeAssistant["callApi"],
+  callWS: HomeAssistant["callWS"],
   { signOutFirst = false }: { signOutFirst?: boolean } = {}
 ): Promise<boolean> => {
   const confirm = await showConfirmationDialog(element, {
-    title: hass.localize(
-      "ui.panel.config.cloud.account.reset_data_confirm_title"
-    ),
-    text: hass.localize(
-      "ui.panel.config.cloud.account.reset_data_confirm_text"
-    ),
-    confirmText: hass.localize("ui.panel.config.cloud.account.reset"),
+    title: localize("ui.panel.config.cloud.account.reset_data_confirm_title"),
+    text: localize("ui.panel.config.cloud.account.reset_data_confirm_text"),
+    confirmText: localize("ui.panel.config.cloud.account.reset"),
     destructive: true,
   });
 
@@ -31,12 +30,12 @@ export const confirmDeleteCloudData = async (
 
   try {
     if (signOutFirst) {
-      await cloudLogout(hass);
+      await cloudLogout(callApi);
     }
-    await removeCloudData(hass);
+    await removeCloudData(callWS);
   } catch (err: any) {
     showAlertDialog(element, {
-      title: hass.localize("ui.panel.config.cloud.account.reset_data_failed"),
+      title: localize("ui.panel.config.cloud.account.reset_data_failed"),
       text: err?.message,
     });
     return false;

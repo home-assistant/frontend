@@ -72,7 +72,6 @@ class ThreadNetworkInfoPage extends LitElement {
     if (this._loaded && !this._dataset) {
       return html`
         <hass-error-screen
-          .hass=${this.hass}
           .error=${
             this._error ??
             this.hass.localize("ui.panel.config.thread.network_info.not_found")
@@ -83,7 +82,6 @@ class ThreadNetworkInfoPage extends LitElement {
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .header=${this.hass.localize(
           "ui.panel.config.thread.network_info.title"

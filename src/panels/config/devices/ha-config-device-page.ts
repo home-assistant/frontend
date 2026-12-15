@@ -17,13 +17,19 @@ import {
   mdiTextureBox,
   mdiTools,
 } from "@mdi/js";
-import type { HassEntityState } from "home-assistant-js-websocket";
+import type { ContextType } from "@lit/context";
+import type {
+  HassEntityState,
+  HassEntityStates,
+} from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { ifDefined } from "lit/directives/if-defined";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../common/decorators/consume";
+import { preserveUnchangedEntityStatesRecord } from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import type { HASSDomCurrentTargetEvent } from "../../../common/dom/fire_event";
 import { computeDeviceNameDisplay } from "../../../common/entity/compute_device_name";
@@ -32,6 +38,7 @@ import { computeEntityEntryName } from "../../../common/entity/compute_entity_na
 import { computeStateDomain } from "../../../common/entity/compute_state_domain";
 import { getDeviceArea } from "../../../common/entity/context/get_device_context";
 import { goBack, navigate } from "../../../common/navigate";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import { stringCompare } from "../../../common/string/compare";
 import { slugify } from "../../../common/string/slugify";
 import { computeRTL } from "../../../common/util/compute_rtl";
@@ -63,7 +70,21 @@ import {
   disableConfigEntry,
   sortConfigEntries,
 } from "../../../data/config_entries";
-import { fireRelatedContext, fullEntitiesContext } from "../../../data/context";
+import {
+  apiContext,
+  areasContext,
+  brandsAccessTokenContext,
+  configContext,
+  connectionContext,
+  devicesContext,
+  entitiesContext,
+  fireRelatedContext,
+  formattersContext,
+  fullEntitiesContext,
+  internationalizationContext,
+  statesContext,
+  uiContext,
+} from "../../../data/context";
 import {
   DEVICE_ENTITY_CATEGORIES,
   computeDeviceEntityCategory,
@@ -100,7 +121,7 @@ import { showVoiceAssistantSetupDialog } from "../../../dialogs/voice-assistant-
 import "../../../layouts/hass-error-screen";
 import "../../../layouts/hass-subpage";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
+import type { HomeAssistant, HomeAssistantFormatters } from "../../../types";
 import { isHelperDomain } from "../helpers/const";
 import {
   isHomeAssistantUrl,
@@ -191,8 +212,6 @@ const MAX_COLUMNS = 3;
 
 @customElement("ha-config-device-page")
 export class HaConfigDevicePage extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public entries!: ConfigEntry[];
 
   @property({ attribute: false }) public manifests!: IntegrationManifest[];
@@ -219,9 +238,77 @@ export class HaConfigDevicePage extends LitElement {
 
   private _esphomeSetupRequest = 0;
 
+  private _deviceEntityIds = memoizeOne(
+    (deviceId: string, entities: EntityRegistryEntry[]): string[] =>
+      entities
+        .filter((entity) => entity.device_id === deviceId)
+        .map((entity) => entity.entity_id)
+  );
+
   @state()
   @consume({ context: fullEntitiesContext, subscribe: true })
   _entityReg: EntityRegistryEntry[] = [];
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: devicesContext, subscribe: true })
+  private _devices!: ContextType<typeof devicesContext>;
+
+  @state()
+  @consume({ context: areasContext, subscribe: true })
+  private _areas!: ContextType<typeof areasContext>;
+
+  @consume({ context: entitiesContext, subscribe: true })
+  private _displayEntities!: ContextType<typeof entitiesContext>;
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  @transform<HassEntityStates, HassEntityStates>({
+    transformer: function (this: HaConfigDevicePage, states) {
+      const picked: HassEntityStates = {};
+      if (states) {
+        [
+          ...this._deviceEntityIds(this.deviceId, this._entityReg ?? []),
+          ...(this._related?.automation ?? []),
+          ...(this._related?.scene ?? []),
+          ...(this._related?.script ?? []),
+        ].forEach((entityId) => {
+          if (states[entityId]) {
+            picked[entityId] = states[entityId];
+          }
+        });
+      }
+      return preserveUnchangedEntityStatesRecord(this._states, picked);
+    },
+    watch: ["deviceId", "_entityReg", "_related"],
+  })
+  private _states: HassEntityStates = {};
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: HomeAssistantFormatters;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: ContextType<typeof configContext>;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  private _ui!: ContextType<typeof uiContext>;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @state()
+  @consume({ context: brandsAccessTokenContext, subscribe: true })
+  // @ts-ignore re-render trigger only, its value is never read
+  private _brandsAccessToken?: string;
 
   private _logbookTime = { recent: 86400 };
 
@@ -253,43 +340,49 @@ export class HaConfigDevicePage extends LitElement {
     (
       deviceId: string,
       entities: EntityRegistryEntry[],
-      devices: HomeAssistant["devices"]
+      devices: HomeAssistant["devices"],
+      localize: LocalizeFunc,
+      language: string
     ): EntityRegistryStateEntry[] =>
       entities
         .filter((entity) => entity.device_id === deviceId)
         .map((entity) => ({
           ...entity,
-          stateName: this._computeEntityName(entity, devices),
+          stateName: this._computeEntityName(entity, devices, localize),
         }))
         .sort((ent1, ent2) =>
           stringCompare(
             ent1.stateName || `zzz${ent1.entity_id}`,
             ent2.stateName || `zzz${ent2.entity_id}`,
-            this.hass.locale.language
+            language
           )
         )
   );
 
-  private _getEntitiesSorted = (entities: HassEntityState[]) =>
-    entities.sort((ent1, ent2) =>
-      stringCompare(
-        this.hass.formatEntityName(ent1) || `zzz${ent1.entity_id}`,
-        this.hass.formatEntityName(ent2) || `zzz${ent2.entity_id}`,
-        this.hass.locale.language
-      )
-    );
-
-  private _getRelated = memoizeOne((related?: RelatedResult) => ({
-    automation: this._getEntitiesSorted(
-      (related?.automation ?? []).map((entityId) => this.hass.states[entityId])
-    ),
-    scene: this._getEntitiesSorted(
-      (related?.scene ?? []).map((entityId) => this.hass.states[entityId])
-    ),
-    script: this._getEntitiesSorted(
-      (related?.script ?? []).map((entityId) => this.hass.states[entityId])
-    ),
-  }));
+  private _getRelated = memoizeOne(
+    (
+      related: RelatedResult | undefined,
+      states: HassEntityStates,
+      formatEntityName: HomeAssistantFormatters["formatEntityName"],
+      language: string
+    ) => {
+      const sorted = (entityIds: string[] = []) =>
+        entityIds
+          .map((entityId) => states[entityId])
+          .sort((ent1: HassEntityState, ent2: HassEntityState) =>
+            stringCompare(
+              formatEntityName(ent1) || `zzz${ent1.entity_id}`,
+              formatEntityName(ent2) || `zzz${ent2.entity_id}`,
+              language
+            )
+          );
+      return {
+        automation: sorted(related?.automation),
+        scene: sorted(related?.scene),
+        script: sorted(related?.script),
+      };
+    }
+  );
 
   private _getQuickLinkCounts = memoizeOne(
     (entities: EntityRegistryEntry[], related?: RelatedResult) => ({
@@ -327,13 +420,18 @@ export class HaConfigDevicePage extends LitElement {
   );
 
   private _batteryEntity = memoizeOne(
-    (entities: EntityRegistryEntry[]): EntityRegistryEntry | undefined =>
-      findBatteryEntity(this.hass.states, entities)
+    (
+      entities: EntityRegistryEntry[],
+      states: HassEntityStates
+    ): EntityRegistryEntry | undefined => findBatteryEntity(states, entities)
   );
 
   private _batteryChargingEntity = memoizeOne(
-    (entities: EntityRegistryEntry[]): EntityRegistryEntry | undefined =>
-      findBatteryChargingEntity(this.hass.states, entities)
+    (
+      entities: EntityRegistryEntry[],
+      states: HassEntityStates
+    ): EntityRegistryEntry | undefined =>
+      findBatteryChargingEntity(states, entities)
   );
 
   public willUpdate(changedProps: PropertyValues<this>) {
@@ -375,23 +473,22 @@ export class HaConfigDevicePage extends LitElement {
   }
 
   protected render() {
-    if (!this.hass || !this.deviceId) {
+    if (!this.deviceId || !this._devices) {
       return nothing;
     }
-    const device = this.hass.devices[this.deviceId];
+    const device = this._devices[this.deviceId];
 
     if (!device) {
       return html`
         <hass-error-screen
-          .hass=${this.hass}
-          .error=${this.hass.localize(
+          .error=${this._i18n.localize(
             "ui.panel.config.devices.device_not_found"
           )}
         ></hass-error-screen>
       `;
     }
 
-    const deviceName = computeDeviceNameDisplay(device, this.hass.localize);
+    const deviceName = computeDeviceNameDisplay(device, this._i18n.localize);
     const integrations = this._integrations(
       device,
       this.entries,
@@ -400,26 +497,31 @@ export class HaConfigDevicePage extends LitElement {
     const entities = this._entities(
       this.deviceId,
       this._entityReg,
-      this.hass.devices
+      this._devices,
+      this._i18n.localize,
+      this._i18n.locale.language
     );
     const sceneEntityIds = filterAddToSceneEntityIds(
       this._entityIds(entities),
       this._entityReg,
-      this.hass.states
+      this._states
     );
     const entitiesByCategory = this._entitiesByCategory(entities);
     const quickLinkCounts = this._getQuickLinkCounts(entities, this._related);
-    const batteryEntity = this._batteryEntity(entities);
-    const batteryChargingEntity = this._batteryChargingEntity(entities);
+    const batteryEntity = this._batteryEntity(entities, this._states);
+    const batteryChargingEntity = this._batteryChargingEntity(
+      entities,
+      this._states
+    );
     const battery = batteryEntity
-      ? this.hass.states[batteryEntity.entity_id]
+      ? this._states[batteryEntity.entity_id]
       : undefined;
     const batteryDomain = battery ? computeStateDomain(battery) : undefined;
 
     const batteryChargingState = batteryChargingEntity
-      ? this.hass.states[batteryChargingEntity.entity_id]
+      ? this._states[batteryChargingEntity.entity_id]
       : undefined;
-    const area = getDeviceArea(device, this.hass.areas, this.hass.devices);
+    const area = getDeviceArea(device, this._areas, this._devices);
 
     const deviceInfo: TemplateResult[] = integrations.length
       ? [
@@ -429,20 +531,20 @@ export class HaConfigDevicePage extends LitElement {
                 html`<ha-list-item-button
                   href=${`/config/integrations/integration/${integration.domain}#config_entry=${integration.entry_id}`}
                   .headline=${domainToName(
-                    this.hass.localize,
+                    this._i18n.localize,
                     integration.domain
                   )}
                 >
                   <img
                     slot="start"
-                    alt=${domainToName(this.hass.localize, integration.domain)}
+                    alt=${domainToName(this._i18n.localize, integration.domain)}
                     src=${brandsUrl(
                       {
                         domain: integration.domain,
                         type: "icon",
-                        darkOptimized: this.hass.themes?.darkMode,
+                        darkOptimized: this._ui?.themes?.darkMode,
                       },
-                      this.hass.auth.data.hassUrl
+                      this._connection.hassUrl()
                     )}
                     crossorigin="anonymous"
                     referrerpolicy="no-referrer"
@@ -482,11 +584,11 @@ export class HaConfigDevicePage extends LitElement {
     if (device.disabled_by) {
       deviceInfo.push(html`
         <ha-alert alert-type="warning">
-          ${this.hass.localize("ui.panel.config.devices.enabled_cause", {
-            type: this.hass.localize(
+          ${this._i18n.localize("ui.panel.config.devices.enabled_cause", {
+            type: this._i18n.localize(
               `ui.panel.config.devices.type.${device.entry_type || "device"}`
             ),
-            cause: this.hass.localize(
+            cause: this._i18n.localize(
               `ui.panel.config.devices.disabled_by.${device.disabled_by}`
             ),
           })}
@@ -500,7 +602,7 @@ export class HaConfigDevicePage extends LitElement {
                     size="s"
                     @click=${this._enableDevice}
                   >
-                    ${this.hass.localize("ui.common.enable")}
+                    ${this._i18n.localize("ui.common.enable")}
                   </ha-button>
                 </div>
               `
@@ -512,17 +614,18 @@ export class HaConfigDevicePage extends LitElement {
     this._renderIntegrationInfo(device, integrations, deviceInfo);
 
     const add_prompt = device.disabled_by
-      ? this.hass.localize("ui.panel.config.devices.add_prompt_disabled")
-      : this.hass.localize("ui.panel.config.devices.add_prompt_enabled");
+      ? this._i18n.localize("ui.panel.config.devices.add_prompt_disabled")
+      : this._i18n.localize("ui.panel.config.devices.add_prompt_enabled");
 
     const hasSceneSupport =
-      isComponentLoaded(this.hass.config, "scene") && sceneEntityIds.length;
+      isComponentLoaded(this._hassConfig.config, "scene") &&
+      sceneEntityIds.length;
 
     const relatedCard = html`
       <ha-card outlined>
         <div class="card-header">
           <h1>
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.devices.automation.related_heading"
             )}
           </h1>
@@ -533,7 +636,7 @@ export class HaConfigDevicePage extends LitElement {
             .disabled=${device.disabled_by}
           >
             <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
-            ${this.hass.localize("ui.dialogs.more_info_control.add_to.item")}
+            ${this._i18n.localize("ui.dialogs.more_info_control.add_to.item")}
           </ha-button>
         </div>
         ${
@@ -548,73 +651,80 @@ export class HaConfigDevicePage extends LitElement {
                 this._related.scene?.length
               ? html`
                   ${
-                    isComponentLoaded(this.hass.config, "automation") &&
+                    isComponentLoaded(this._hassConfig.config, "automation") &&
                     this._related.automation?.length
                       ? html`
                           <h3 class="section-header">
-                            ${this.hass.localize(
+                            ${this._i18n.localize(
                               "ui.panel.config.devices.automation.automations_heading"
                             )}
                           </h3>
                           <ha-list-nav
-                            .ariaLabel=${this.hass.localize(
+                            .ariaLabel=${this._i18n.localize(
                               "ui.panel.config.devices.automation.automations_heading"
                             )}
                           >
-                            ${this._getRelated(this._related).automation.map(
-                              (automation) =>
-                                automation
-                                  ? html`<ha-list-item-button
-                                      .headline=${this.hass.formatEntityName(automation)}
-                                      .href=${
-                                        automation.attributes.id
-                                          ? `/config/automation/edit/${encodeURIComponent(automation.attributes.id)}`
-                                          : `/config/automation/show/${automation.entity_id}`
-                                      }
-                                    >
-                                      <ha-icon-next slot="end"></ha-icon-next>
-                                    </ha-list-item-button>`
-                                  : nothing
+                            ${this._getRelated(
+                              this._related,
+                              this._states,
+                              this._formatters.formatEntityName,
+                              this._i18n.locale.language
+                            ).automation.map((automation) =>
+                              automation
+                                ? html`<ha-list-item-button
+                                    .headline=${this._formatters.formatEntityName(automation)}
+                                    .href=${
+                                      automation.attributes.id
+                                        ? `/config/automation/edit/${encodeURIComponent(automation.attributes.id)}`
+                                        : `/config/automation/show/${automation.entity_id}`
+                                    }
+                                  >
+                                    <ha-icon-next slot="end"></ha-icon-next>
+                                  </ha-list-item-button>`
+                                : nothing
                             )}
                           </ha-list-nav>
                         `
                       : nothing
                   }
                   ${
-                    isComponentLoaded(this.hass.config, "script") &&
+                    isComponentLoaded(this._hassConfig.config, "script") &&
                     this._related.script?.length
                       ? html`
                           <h3 class="section-header">
-                            ${this.hass.localize(
+                            ${this._i18n.localize(
                               "ui.panel.config.devices.script.scripts_heading"
                             )}
                           </h3>
                           <ha-list-nav
-                            .ariaLabel=${this.hass.localize(
+                            .ariaLabel=${this._i18n.localize(
                               "ui.panel.config.devices.script.scripts_heading"
                             )}
                           >
-                            ${this._getRelated(this._related).script.map(
-                              (script) => {
-                                if (!script) {
-                                  return nothing;
-                                }
-                                const entry = this._entityReg.find(
-                                  (e) => e.entity_id === script.entity_id
-                                );
-                                const url = entry
-                                  ? `/config/script/edit/${entry.unique_id}`
-                                  : `/config/script/show/${script.entity_id}`;
-                                return html`
-                                  <ha-list-item-button
-                                    .headline=${this.hass.formatEntityName(script)}
-                                    .href=${url}
-                                  >
-                                    <ha-icon-next slot="end"></ha-icon-next>
-                                  </ha-list-item-button>
-                                `;
+                            ${this._getRelated(
+                              this._related,
+                              this._states,
+                              this._formatters.formatEntityName,
+                              this._i18n.locale.language
+                            ).script.map((script) => {
+                              if (!script) {
+                                return nothing;
                               }
-                            )}
+                              const entry = this._entityReg.find(
+                                (e) => e.entity_id === script.entity_id
+                              );
+                              const url = entry
+                                ? `/config/script/edit/${entry.unique_id}`
+                                : `/config/script/show/${script.entity_id}`;
+                              return html`
+                                <ha-list-item-button
+                                  .headline=${this._formatters.formatEntityName(script)}
+                                  .href=${url}
+                                >
+                                  <ha-icon-next slot="end"></ha-icon-next>
+                                </ha-list-item-button>
+                              `;
+                            })}
                           </ha-list-nav>
                         `
                       : nothing
@@ -623,60 +733,63 @@ export class HaConfigDevicePage extends LitElement {
                     hasSceneSupport && this._related.scene?.length
                       ? html`
                           <h3 class="section-header">
-                            ${this.hass.localize(
+                            ${this._i18n.localize(
                               "ui.panel.config.devices.scene.scenes_heading"
                             )}
                           </h3>
                           <ha-list-nav
-                            .ariaLabel=${this.hass.localize(
+                            .ariaLabel=${this._i18n.localize(
                               "ui.panel.config.devices.scene.scenes_heading"
                             )}
                           >
-                            ${this._getRelated(this._related).scene.map(
-                              (scene) => {
-                                if (!scene) {
-                                  return nothing;
-                                }
-
-                                const sceneId = `scene-${slugify(
-                                  scene.entity_id
-                                )}`;
-
-                                return scene.attributes.id
-                                  ? html`
-                                      <ha-list-item-button
-                                        .headline=${this.hass.formatEntityName(scene)}
-                                        .href=${`/config/scene/edit/${scene.attributes.id}`}
-                                      >
-                                        <ha-icon-next slot="end"></ha-icon-next>
-                                      </ha-list-item-button>
-                                    `
-                                  : html`
-                                      <ha-list-item-base
-                                        id=${sceneId}
-                                        .headline=${this.hass.formatEntityName(scene)}
-                                      >
-                                        <ha-icon-next slot="end"></ha-icon-next>
-                                      </ha-list-item-base>
-                                      <ha-tooltip
-                                        .for=${sceneId}
-                                        placement=${
-                                          computeRTL(
-                                            this.hass.language,
-                                            this.hass.translationMetadata
-                                              .translations
-                                          )
-                                            ? "left"
-                                            : "right"
-                                        }
-                                      >
-                                        ${this.hass.localize(
-                                          "ui.panel.config.devices.cant_edit"
-                                        )}
-                                      </ha-tooltip>
-                                    `;
+                            ${this._getRelated(
+                              this._related,
+                              this._states,
+                              this._formatters.formatEntityName,
+                              this._i18n.locale.language
+                            ).scene.map((scene) => {
+                              if (!scene) {
+                                return nothing;
                               }
-                            )}
+
+                              const sceneId = `scene-${slugify(
+                                scene.entity_id
+                              )}`;
+
+                              return scene.attributes.id
+                                ? html`
+                                    <ha-list-item-button
+                                      .headline=${this._formatters.formatEntityName(scene)}
+                                      .href=${`/config/scene/edit/${scene.attributes.id}`}
+                                    >
+                                      <ha-icon-next slot="end"></ha-icon-next>
+                                    </ha-list-item-button>
+                                  `
+                                : html`
+                                    <ha-list-item-base
+                                      id=${sceneId}
+                                      .headline=${this._formatters.formatEntityName(scene)}
+                                    >
+                                      <ha-icon-next slot="end"></ha-icon-next>
+                                    </ha-list-item-base>
+                                    <ha-tooltip
+                                      .for=${sceneId}
+                                      placement=${
+                                        computeRTL(
+                                          this._i18n.language,
+                                          this._i18n.translationMetadata
+                                            .translations
+                                        )
+                                          ? "left"
+                                          : "right"
+                                      }
+                                    >
+                                      ${this._i18n.localize(
+                                        "ui.panel.config.devices.cant_edit"
+                                      )}
+                                    </ha-tooltip>
+                                  `;
+                            })}
                           </ha-list-nav>
                         `
                       : nothing
@@ -684,16 +797,19 @@ export class HaConfigDevicePage extends LitElement {
                 `
               : html`
                   <div class="card-content">
-                    ${this.hass.localize("ui.panel.config.devices.add_prompt", {
-                      name: this.hass.localize(
-                        "ui.panel.config.devices.automation.automations_scripts_or_scenes"
-                      ),
-                      type: this.hass.localize(
-                        `ui.panel.config.devices.type.${
-                          device.entry_type || "device"
-                        }`
-                      ),
-                    })}
+                    ${this._i18n.localize(
+                      "ui.panel.config.devices.add_prompt",
+                      {
+                        name: this._i18n.localize(
+                          "ui.panel.config.devices.automation.automations_scripts_or_scenes"
+                        ),
+                        type: this._i18n.localize(
+                          `ui.panel.config.devices.type.${
+                            device.entry_type || "device"
+                          }`
+                        ),
+                      }
+                    )}
                     ${add_prompt}
                   </div>
                 `
@@ -717,7 +833,7 @@ export class HaConfigDevicePage extends LitElement {
             `
           : ""
       }
-      <ha-device-info-card .hass=${this.hass} .device=${device}>
+      <ha-device-info-card .device=${device}>
         ${deviceInfo}
         ${
           firstDeviceAction || actions.length
@@ -772,7 +888,7 @@ export class HaConfigDevicePage extends LitElement {
                           >
                             <ha-icon-button
                               slot="trigger"
-                              .label=${this.hass.localize("ui.common.menu")}
+                              .label=${this._i18n.localize("ui.common.menu")}
                               .path=${mdiDotsVertical}
                             ></ha-icon-button>
                             ${actions.map((deviceAction, idx) => {
@@ -831,11 +947,9 @@ export class HaConfigDevicePage extends LitElement {
       </ha-device-info-card>
       ${this._esphomeSetup?.renderReminder() ?? nothing}
       <ha-device-child-devices-card
-        .hass=${this.hass}
         .deviceId=${this.deviceId}
       ></ha-device-child-devices-card>
       <ha-device-linked-devices-card
-        .hass=${this.hass}
         .deviceId=${this.deviceId}
         .entries=${this.entries}
       ></ha-device-linked-devices-card>
@@ -848,8 +962,7 @@ export class HaConfigDevicePage extends LitElement {
         (entities.length === 0 && category === "control")
           ? html`
               <ha-device-entities-card
-                .hass=${this.hass}
-                .header=${this.hass.localize(
+                .header=${this._i18n.localize(
                   `ui.panel.config.devices.entities.${category}`
                 )}
                 .deviceName=${deviceName}
@@ -861,16 +974,15 @@ export class HaConfigDevicePage extends LitElement {
           : ""
       )}
       <ha-device-via-devices-card
-        .hass=${this.hass}
         .deviceId=${this.deviceId}
       ></ha-device-via-devices-card>
     `;
 
-    const logbookColumn = isComponentLoaded(this.hass.config, "logbook")
+    const logbookColumn = isComponentLoaded(this._hassConfig.config, "logbook")
       ? html`
           <ha-card outlined>
             <div class="card-header">
-              <span>${this.hass.localize("panel.logbook")}</span>
+              <span>${this._i18n.localize("panel.logbook")}</span>
               <a
                 href="/logbook?${createSearchParam({
                   device_id: this.deviceId,
@@ -879,7 +991,7 @@ export class HaConfigDevicePage extends LitElement {
                 })}"
               >
                 <ha-icon-button-next
-                  .label=${this.hass.localize(
+                  .label=${this._i18n.localize(
                     "ui.dialogs.more_info_control.show_more"
                   )}
                 ></ha-icon-button-next>
@@ -909,13 +1021,12 @@ export class HaConfigDevicePage extends LitElement {
           : [[infoColumn, entitiesColumn, relatedCard, logbookColumn]];
 
     return html`<hass-subpage
-      .hass=${this.hass}
       .narrow=${this.narrow}
       back-path="/config/devices/dashboard"
       .header=${deviceName}
     >
       <ha-tooltip for="edit-settings-button" slot="toolbar-icon">
-        ${this.hass.localize("ui.panel.config.devices.edit_settings")}
+        ${this._i18n.localize("ui.panel.config.devices.edit_settings")}
       </ha-tooltip>
       <ha-icon-button
         id="edit-settings-button"
@@ -923,7 +1034,7 @@ export class HaConfigDevicePage extends LitElement {
         .path=${mdiPencil}
         @click=${this._showSettings}
         hide-title
-        .label=${this.hass.localize("ui.panel.config.devices.edit_settings")}
+        .label=${this._i18n.localize("ui.panel.config.devices.edit_settings")}
       ></ha-icon-button>
       <ha-dropdown
         slot="toolbar-icon"
@@ -931,7 +1042,7 @@ export class HaConfigDevicePage extends LitElement {
       >
         <ha-icon-button
           slot="trigger"
-          .label=${this.hass.localize("ui.common.menu")}
+          .label=${this._i18n.localize("ui.common.menu")}
           .path=${mdiDotsVertical}
         ></ha-icon-button>
 
@@ -941,7 +1052,7 @@ export class HaConfigDevicePage extends LitElement {
           (action) => html`
             <ha-dropdown-item value=${action.value}>
               <ha-svg-icon slot="icon" .path=${action.icon}></ha-svg-icon>
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 `ui.panel.config.devices.quick_links.${action.countKey}`,
                 { count: quickLinkCounts[action.countKey] }
               )}
@@ -957,7 +1068,7 @@ export class HaConfigDevicePage extends LitElement {
 
         <ha-dropdown-item value="reset_entity_ids">
           <ha-svg-icon slot="icon" .path=${mdiRestore}></ha-svg-icon>
-          ${this.hass.localize("ui.panel.config.devices.restore_entity_ids")}
+          ${this._i18n.localize("ui.panel.config.devices.restore_entity_ids")}
         </ha-dropdown-item>
       </ha-dropdown>
 
@@ -982,7 +1093,7 @@ export class HaConfigDevicePage extends LitElement {
                             .path=${mdiTextureBox}
                           ></ha-svg-icon>`
                     }
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       "ui.panel.config.integrations.config_entry.area",
                       { area: area.name || "Unnamed Area" }
                     )}
@@ -998,14 +1109,14 @@ export class HaConfigDevicePage extends LitElement {
                 ? html`
                     <button
                       class="battery"
-                      aria-label=${`${this.hass.formatEntityName(
+                      aria-label=${`${this._formatters.formatEntityName(
                         battery
-                      )} ${this.hass.formatEntityState(battery)}`}
+                      )} ${this._formatters.formatEntityState(battery)}`}
                       @click=${this._showBatteryMoreInfo}
                     >
                       ${
                         batteryDomain === "sensor"
-                          ? this.hass.formatEntityState(battery)
+                          ? this._formatters.formatEntityState(battery)
                           : nothing
                       }
                       <ha-battery-icon
@@ -1021,16 +1132,16 @@ export class HaConfigDevicePage extends LitElement {
                 ? html`
                     <img
                       alt=${domainToName(
-                        this.hass.localize,
+                        this._i18n.localize,
                         integrations[0].domain
                       )}
                       src=${brandsUrl(
                         {
                           domain: integrations[0].domain,
                           type: "logo",
-                          darkOptimized: this.hass.themes?.darkMode,
+                          darkOptimized: this._ui?.themes?.darkMode,
                         },
-                        this.hass.auth.data.hassUrl
+                        this._connection.hassUrl()
                       )}
                       crossorigin="anonymous"
                       referrerpolicy="no-referrer"
@@ -1064,7 +1175,7 @@ export class HaConfigDevicePage extends LitElement {
   private async _updateESPHomeSetup() {
     const request = ++this._esphomeSetupRequest;
     const deviceId = this.deviceId;
-    const device = this.hass.devices[deviceId];
+    const device = this._devices?.[deviceId];
     if (
       !device ||
       !this._integrations(device, this.entries, this.manifests).some(
@@ -1091,11 +1202,11 @@ export class HaConfigDevicePage extends LitElement {
 
   private async _getDiagnosticButtons(): Promise<void> {
     const deviceId = this.deviceId;
-    if (!isComponentLoaded(this.hass.config, "diagnostics")) {
+    if (!isComponentLoaded(this._hassConfig.config, "diagnostics")) {
       return;
     }
 
-    const device = this.hass.devices[this.deviceId];
+    const device = this._devices?.[this.deviceId];
 
     if (!device) {
       return;
@@ -1109,7 +1220,7 @@ export class HaConfigDevicePage extends LitElement {
           }
           let info: DiagnosticInfo;
           try {
-            info = await fetchDiagnosticHandler(this.hass, entry.domain);
+            info = await fetchDiagnosticHandler(this._api.callWS, entry.domain);
           } catch (err: unknown) {
             if (isWsErrorCode(err, "not_found")) {
               return false;
@@ -1144,13 +1255,13 @@ export class HaConfigDevicePage extends LitElement {
         action: () => this._signUrl(link.link),
         label:
           links.length > 1
-            ? this.hass.localize(
+            ? this._i18n.localize(
                 `ui.panel.config.devices.download_diagnostics_integration`,
                 {
-                  integration: domainToName(this.hass.localize, link.domain),
+                  integration: domainToName(this._i18n.localize, link.domain),
                 }
               )
-            : this.hass.localize(
+            : this._i18n.localize(
                 `ui.panel.config.devices.download_diagnostics`
               ),
       }));
@@ -1159,7 +1270,7 @@ export class HaConfigDevicePage extends LitElement {
 
   private _getDeleteActions() {
     const deviceId = this.deviceId;
-    const device = this.hass.devices[this.deviceId];
+    const device = this._devices?.[this.deviceId];
 
     if (!device) {
       return;
@@ -1174,26 +1285,26 @@ export class HaConfigDevicePage extends LitElement {
         buttons.push({
           action: async () => {
             const confirmed = await showConfirmationDialog(this, {
-              title: this.hass.localize(
+              title: this._i18n.localize(
                 "ui.panel.config.devices.confirm_delete_title"
               ),
               text:
                 this._integrations(device, this.entries, this.manifests)
                   .length > 1
-                  ? this.hass.localize(
+                  ? this._i18n.localize(
                       `ui.panel.config.devices.confirm_delete_integration`,
                       {
                         integration: domainToName(
-                          this.hass.localize,
+                          this._i18n.localize,
                           entry.domain
                         ),
                       }
                     )
-                  : this.hass.localize(
+                  : this._i18n.localize(
                       `ui.panel.config.devices.confirm_delete`
                     ),
-              confirmText: this.hass.localize("ui.common.remove"),
-              dismissText: this.hass.localize("ui.common.cancel"),
+              confirmText: this._i18n.localize("ui.common.remove"),
+              dismissText: this._i18n.localize("ui.common.cancel"),
               destructive: true,
             });
 
@@ -1202,15 +1313,15 @@ export class HaConfigDevicePage extends LitElement {
             }
 
             try {
-              await removeDeviceFromRegistry(this.hass, this.deviceId);
+              await removeDeviceFromRegistry(this._api.callWS, this.deviceId);
             } catch (err: unknown) {
               showAlertDialog(this, {
-                title: this.hass.localize(
+                title: this._i18n.localize(
                   "ui.panel.config.devices.error_delete"
                 ),
                 text:
                   getWsErrorMessage(err) ??
-                  this.hass.localize("ui.common.unknown_error"),
+                  this._i18n.localize("ui.common.unknown_error"),
               });
               return;
             }
@@ -1220,13 +1331,16 @@ export class HaConfigDevicePage extends LitElement {
           icon: mdiDelete,
           label:
             this._integrations(device, this.entries, this.manifests).length > 1
-              ? this.hass.localize(
+              ? this._i18n.localize(
                   `ui.panel.config.devices.delete_device_integration`,
                   {
-                    integration: domainToName(this.hass.localize, entry.domain),
+                    integration: domainToName(
+                      this._i18n.localize,
+                      entry.domain
+                    ),
                   }
                 )
-              : this.hass.localize(`ui.panel.config.devices.delete_device`),
+              : this._i18n.localize(`ui.panel.config.devices.delete_device`),
         });
       }
     );
@@ -1243,7 +1357,12 @@ export class HaConfigDevicePage extends LitElement {
 
   private async _getDeviceActions() {
     const deviceId = this.deviceId;
-    const device = this.hass.devices[this.deviceId];
+    // The picked entity states follow a new device only once this update ran
+    await this.updateComplete;
+    if (this.deviceId !== deviceId) {
+      return;
+    }
+    const device = this._devices?.[deviceId];
 
     if (!device) {
       return;
@@ -1262,7 +1381,7 @@ export class HaConfigDevicePage extends LitElement {
         href: configurationUrl,
         target: configurationUrlIsHomeAssistant ? undefined : "_blank",
         icon: mdiCog,
-        label: this.hass.localize(
+        label: this._i18n.localize(
           "ui.panel.config.devices.open_configuration_url"
         ),
         trailingIcon: mdiOpenInNew,
@@ -1272,7 +1391,9 @@ export class HaConfigDevicePage extends LitElement {
     const entities = this._entities(
       this.deviceId,
       this._entityReg,
-      this.hass.devices
+      this._devices,
+      this._i18n.localize,
+      this._i18n.locale.language
     );
 
     const assistSatellite = entities.find(
@@ -1288,13 +1409,11 @@ export class HaConfigDevicePage extends LitElement {
     if (
       !domains.includes("voip") &&
       assistSatellite &&
-      assistSatelliteSupportsSetupFlow(
-        this.hass.states[assistSatellite.entity_id]
-      )
+      assistSatelliteSupportsSetupFlow(this._states[assistSatellite.entity_id])
     ) {
       deviceActions.push({
         action: this._voiceAssistantSetup,
-        label: this.hass.localize(
+        label: this._i18n.localize(
           "ui.panel.config.devices.set_up_voice_assistant"
         ),
         icon: mdiMicrophone,
@@ -1310,7 +1429,12 @@ export class HaConfigDevicePage extends LitElement {
     if (domains.includes("zha")) {
       const zha =
         await import("./device-detail/integration-elements/zha/device-actions");
-      const actions = await zha.getZHADeviceActions(this, this.hass, device);
+      const actions = await zha.getZHADeviceActions(
+        this,
+        this._api,
+        this._i18n.localize,
+        device
+      );
       deviceActions.push(...actions);
     }
     if (domains.includes("zwave_js")) {
@@ -1318,7 +1442,10 @@ export class HaConfigDevicePage extends LitElement {
         await import("./device-detail/integration-elements/zwave_js/device-actions");
       const actions = await zwave.getZwaveDeviceActions(
         this,
-        this.hass,
+        this._api,
+        this._connection.connection,
+        this._i18n.localize,
+        this._displayEntities,
         device
       );
       deviceActions.push(...actions);
@@ -1328,7 +1455,8 @@ export class HaConfigDevicePage extends LitElement {
         await import("./device-detail/integration-elements/esphome/device-actions");
       const actions = await esphome.getESPHomeDeviceActions(
         this,
-        this.hass,
+        this._api,
+        this._i18n.localize,
         device
       );
       deviceActions.push(...actions);
@@ -1338,19 +1466,28 @@ export class HaConfigDevicePage extends LitElement {
         await import("./device-detail/integration-elements/matter/device-actions");
       const defaultActions = matter.getMatterDeviceDefaultActions(
         this,
-        this.hass,
+        this._i18n.localize,
         device
       );
       deviceActions.push(...defaultActions);
 
       // load matter device actions async to avoid an UI with 0 actions when the matter integration needs very long to get node diagnostics
-      matter.getMatterDeviceActions(this, this.hass, device).then((actions) => {
-        if (this.deviceId !== deviceId) {
-          // abort if the device has changed
-          return;
-        }
-        this._deviceActions = [...actions, ...(this._deviceActions || [])];
-      });
+      matter
+        .getMatterDeviceActions(
+          this,
+          this._api.callWS,
+          this._i18n.localize,
+          this._hassConfig.config,
+          this._displayEntities,
+          device
+        )
+        .then((actions) => {
+          if (this.deviceId !== deviceId) {
+            // abort if the device has changed
+            return;
+          }
+          this._deviceActions = [...actions, ...(this._deviceActions || [])];
+        });
     }
 
     if (this.deviceId !== deviceId) {
@@ -1364,7 +1501,7 @@ export class HaConfigDevicePage extends LitElement {
   private async _getDeviceAlerts() {
     const deviceId = this.deviceId;
 
-    const device = this.hass.devices[this.deviceId];
+    const device = this._devices?.[this.deviceId];
 
     if (!device) {
       return;
@@ -1382,7 +1519,11 @@ export class HaConfigDevicePage extends LitElement {
       const zwave =
         await import("./device-detail/integration-elements/zwave_js/device-alerts");
 
-      const alerts = await zwave.getZwaveDeviceAlerts(this.hass, device);
+      const alerts = await zwave.getZwaveDeviceAlerts(
+        this._api.callWS,
+        this._i18n.localize,
+        device
+      );
       deviceAlerts.push(...alerts);
     }
 
@@ -1402,7 +1543,14 @@ export class HaConfigDevicePage extends LitElement {
 
   private _showBatteryMoreInfo() {
     const batteryEntity = this._batteryEntity(
-      this._entities(this.deviceId, this._entityReg, this.hass.devices)
+      this._entities(
+        this.deviceId,
+        this._entityReg,
+        this._devices,
+        this._i18n.localize,
+        this._i18n.locale.language
+      ),
+      this._states
     );
     if (batteryEntity) {
       showMoreInfoDialog(this, { entityId: batteryEntity.entity_id });
@@ -1411,12 +1559,13 @@ export class HaConfigDevicePage extends LitElement {
 
   private _computeEntityName(
     entity: EntityRegistryEntry,
-    devices: HomeAssistant["devices"]
+    devices: HomeAssistant["devices"],
+    localize: LocalizeFunc
   ) {
     const device = devices[this.deviceId];
     return (
       computeEntityEntryName(entity) ||
-      computeDeviceNameDisplay(device, this.hass.localize)
+      computeDeviceNameDisplay(device, localize)
     );
   }
 
@@ -1429,27 +1578,29 @@ export class HaConfigDevicePage extends LitElement {
   }
 
   private async _findRelated() {
-    this._related = await findRelated(this.hass, "device", this.deviceId);
+    this._related = await findRelated(this._api, "device", this.deviceId);
   }
 
   private _showAddToDialog() {
-    const device = this.hass.devices[this.deviceId];
+    const device = this._devices[this.deviceId];
     if (!device) return;
     const entityIds = this._entities(
       this.deviceId,
       this._entityReg,
-      this.hass.devices
+      this._devices,
+      this._i18n.localize,
+      this._i18n.locale.language
     ).map((entity) => entity.entity_id);
     const sceneEntityIds = filterAddToSceneEntityIds(
       entityIds,
       this._entityReg,
-      this.hass.states
+      this._states
     );
     showDeviceAddToDialog(this, {
       device,
       entityIds: sceneEntityIds,
       canCreateScene:
-        isComponentLoaded(this.hass.config, "scene") &&
+        isComponentLoaded(this._hassConfig.config, "scene") &&
         sceneEntityIds.length > 0,
       addToDashboard: () => this._addToDashboard(),
     });
@@ -1457,11 +1608,19 @@ export class HaConfigDevicePage extends LitElement {
 
   private _addToDashboard() {
     const deviceId = this.deviceId;
-    addEntitiesToLovelaceView(this, this.hass, {
-      sectionStrategy: { type: "device", device_id: deviceId },
-      showCardDialog: (params) =>
-        showAddDeviceCardDialog(this, { ...params, deviceId }),
-    });
+    addEntitiesToLovelaceView(
+      this,
+      this._api.callWS,
+      this._connection.connection,
+      this._i18n.localize,
+      this._i18n.loadFragmentTranslation,
+      this._ui.panels,
+      {
+        sectionStrategy: { type: "device", device_id: deviceId },
+        showCardDialog: (params) =>
+          showAddDeviceCardDialog(this, { ...params, deviceId }),
+      }
+    );
   }
 
   private _renderIntegrationInfo(
@@ -1471,7 +1630,7 @@ export class HaConfigDevicePage extends LitElement {
   ) {
     const domains = integrations.map((int) => int.domain);
     if (
-      this.hass.user?.is_admin &&
+      this._hassConfig.user?.is_admin &&
       this.manifests.some(
         (manifest) =>
           domains.includes(manifest.domain) &&
@@ -1481,7 +1640,6 @@ export class HaConfigDevicePage extends LitElement {
       import("./device-detail/integration-elements/lorawan/ha-device-info-lorawan");
       deviceInfo.push(
         html`<ha-device-info-lorawan
-          .hass=${this.hass}
           .device=${device}
         ></ha-device-info-lorawan>`
       );
@@ -1489,28 +1647,19 @@ export class HaConfigDevicePage extends LitElement {
     if (domains.includes("zha")) {
       import("./device-detail/integration-elements/zha/ha-device-info-zha");
       deviceInfo.push(html`
-        <ha-device-info-zha
-          .hass=${this.hass}
-          .device=${device}
-        ></ha-device-info-zha>
+        <ha-device-info-zha .device=${device}></ha-device-info-zha>
       `);
     }
     if (domains.includes("zwave_js")) {
       import("./device-detail/integration-elements/zwave_js/ha-device-info-zwave_js");
       deviceInfo.push(html`
-        <ha-device-info-zwave_js
-          .hass=${this.hass}
-          .device=${device}
-        ></ha-device-info-zwave_js>
+        <ha-device-info-zwave_js .device=${device}></ha-device-info-zwave_js>
       `);
     }
     if (domains.includes("matter")) {
       import("./device-detail/integration-elements/matter/ha-device-info-matter");
       deviceInfo.push(html`
-        <ha-device-info-matter
-          .hass=${this.hass}
-          .device=${device}
-        ></ha-device-info-matter>
+        <ha-device-info-matter .device=${device}></ha-device-info-matter>
       `);
     }
   }
@@ -1531,13 +1680,15 @@ export class HaConfigDevicePage extends LitElement {
     const entities = this._entities(
       this.deviceId,
       this._entityReg,
-      this.hass.devices
+      this._devices,
+      this._i18n.localize,
+      this._i18n.locale.language
     ).map((e) => e.entity_id);
-    regenerateEntityIds(this, this.hass, entities);
+    regenerateEntityIds(this, this._api.callWS, this._i18n.localize, entities);
   };
 
   private _showSettings = async () => {
-    const device = this.hass.devices[this.deviceId];
+    const device = this._devices[this.deviceId];
     showDeviceRegistryDetailDialog(this, {
       device,
       updateEntry: async (updates) => {
@@ -1547,7 +1698,7 @@ export class HaConfigDevicePage extends LitElement {
         if (disabled) {
           for (const cnfg_entry of device.config_entries) {
             if (
-              !Object.values(this.hass.devices).some(
+              !Object.values(this._devices).some(
                 (dvc) =>
                   dvc.id !== device.id &&
                   dvc.config_entries.includes(cnfg_entry)
@@ -1561,36 +1712,39 @@ export class HaConfigDevicePage extends LitElement {
                 !config_entry.disabled_by &&
                 // eslint-disable-next-line no-await-in-loop
                 (await showConfirmationDialog(this, {
-                  title: this.hass.localize(
+                  title: this._i18n.localize(
                     "ui.panel.config.devices.confirm_disable_config_entry_title"
                   ),
-                  text: this.hass.localize(
+                  text: this._i18n.localize(
                     "ui.panel.config.devices.confirm_disable_config_entry_message",
                     { name: config_entry.title }
                   ),
                   destructive: true,
-                  confirmText: this.hass.localize("ui.common.yes"),
-                  dismissText: this.hass.localize("ui.common.no"),
+                  confirmText: this._i18n.localize("ui.common.yes"),
+                  dismissText: this._i18n.localize("ui.common.no"),
                 }))
               ) {
                 let result: DisableConfigEntryResult;
                 try {
                   // eslint-disable-next-line no-await-in-loop
-                  result = await disableConfigEntry(this.hass, cnfg_entry);
+                  result = await disableConfigEntry(
+                    this._api.callWS,
+                    cnfg_entry
+                  );
                 } catch (err: unknown) {
                   showAlertDialog(this, {
-                    title: this.hass.localize(
+                    title: this._i18n.localize(
                       "ui.panel.config.integrations.config_entry.disable_error"
                     ),
                     text:
                       getWsErrorMessage(err) ??
-                      this.hass.localize("ui.common.unknown_error"),
+                      this._i18n.localize("ui.common.unknown_error"),
                   });
                   return;
                 }
                 if (result.require_restart) {
                   showAlertDialog(this, {
-                    text: this.hass.localize(
+                    text: this._i18n.localize(
                       "ui.panel.config.integrations.config_entry.disable_restart_confirm"
                     ),
                   });
@@ -1607,18 +1761,18 @@ export class HaConfigDevicePage extends LitElement {
         }
         try {
           await updateDeviceRegistryEntry(
-            this.hass.callWS,
+            this._api.callWS,
             this.deviceId,
             updates
           );
         } catch (err: unknown) {
           showAlertDialog(this, {
-            title: this.hass.localize(
+            title: this._i18n.localize(
               "ui.panel.config.devices.update_device_error"
             ),
             text:
               getWsErrorMessage(err) ??
-              this.hass.localize("ui.common.unknown_error"),
+              this._i18n.localize("ui.common.unknown_error"),
           });
         }
       },
@@ -1626,13 +1780,13 @@ export class HaConfigDevicePage extends LitElement {
   };
 
   private async _enableDevice(): Promise<void> {
-    await updateDeviceRegistryEntry(this.hass.callWS, this.deviceId, {
+    await updateDeviceRegistryEntry(this._api.callWS, this.deviceId, {
       disabled_by: null,
     });
   }
 
   private async _signUrl(link: string) {
-    const signedUrl = await getSignedPath(this.hass.callWS, link);
+    const signedUrl = await getSignedPath(this._api.callWS, link);
     fileDownload(signedUrl.path);
   }
 

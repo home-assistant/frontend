@@ -379,8 +379,11 @@ class DialogZWaveJSUpdateFirmwareNode extends DirtyStateProviderMixin<FirmwareFo
 
   private async _fetchData(): Promise<void> {
     [this._nodeStatus, this._updateInProgress] = await Promise.all([
-      fetchZwaveNodeStatus(this.hass, this.device!.id),
-      fetchZwaveIsNodeFirmwareUpdateInProgress(this.hass, this.device!.id),
+      fetchZwaveNodeStatus(this.hass.callWS, this.device!.id),
+      fetchZwaveIsNodeFirmwareUpdateInProgress(
+        this.hass.callWS,
+        this.device!.id
+      ),
     ]);
     if (this._updateInProgress) {
       this._subscribeNodeFirmwareUpdate();

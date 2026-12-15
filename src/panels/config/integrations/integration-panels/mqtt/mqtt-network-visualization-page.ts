@@ -445,7 +445,6 @@ export class MQTTNetworkVisualizationPage extends MobileAwareMixin(LitElement) {
   protected render() {
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config/mqtt/dashboard"
         .header=${this.hass.localize(

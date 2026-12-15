@@ -45,7 +45,6 @@ export class CloudBackupPref extends LitElement {
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .header=${this.hass.localize(
           "ui.panel.config.cloud.account.backup.title"
@@ -267,8 +266,8 @@ export class CloudBackupPref extends LitElement {
     }
     try {
       const [configResult, info] = await Promise.all([
-        fetchBackupConfig(this.hass),
-        fetchBackupInfo(this.hass),
+        fetchBackupConfig(this.hass.callWS),
+        fetchBackupInfo(this.hass.callWS),
       ]);
       this._backupConfig = configResult.config;
       this._backupInfo = info;

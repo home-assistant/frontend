@@ -757,7 +757,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
       return;
     }
 
-    fetchLovelaceInfo(this.hass).then((info) => {
+    fetchLovelaceInfo(this.hass.callWS).then((info) => {
       this._resourceMode = info.resource_mode;
     });
 
@@ -1059,7 +1059,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
     showPersonDetailDialog(this, {
       users: [],
       createEntry: async (values) => {
-        await createPerson(this.hass!, values);
+        await createPerson(this.hass!.callWS, values);
         showToast(this, {
           message: this.hass.localize(
             "ui.panel.lovelace.menu.add_person_success"
@@ -1159,7 +1159,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
             return false;
           }
           try {
-            await deleteDashboard(this.hass!, dashboard!.id);
+            await deleteDashboard(this.hass!.callWS, dashboard!.id);
             return true;
           } catch (_err: any) {
             return false;
@@ -1202,7 +1202,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
         ? { lovelaceConfig, saveConfig: lovelace.saveConfig }
         : {}),
       updateDashboard: async (values) => {
-        await updateDashboard(this.hass!, dashboard!.id, values);
+        await updateDashboard(this.hass!.callWS, dashboard!.id, values);
       },
       removeDashboard: async () => {
         const confirm = await showConfirmationDialog(this, {
@@ -1220,7 +1220,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
           return false;
         }
         try {
-          await deleteDashboard(this.hass!, dashboard!.id);
+          await deleteDashboard(this.hass!.callWS, dashboard!.id);
           return true;
         } catch (_err: any) {
           return false;
@@ -1477,10 +1477,10 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
       const title = [this.hass!.localize(item.key), item.suffix].join(" ");
       showListItemsDialog(this, {
         title: title,
-        mode: this.narrow ? "bottom-sheet" : "dialog",
         items: item.subItems!.map((si) => ({
           iconPath: si.icon,
           label: this.hass!.localize(si.key),
+          next: true,
           action: si.action,
         })),
       });

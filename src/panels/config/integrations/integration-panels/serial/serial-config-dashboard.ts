@@ -489,7 +489,6 @@ export class SerialConfigDashboard extends LitElement {
   protected render(): TemplateResult {
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .header=${this.hass.localize("ui.panel.config.serial.title")}
         back-path="/config/connectivity"

@@ -1,9 +1,9 @@
-import type { HaFormSchema } from "../../../../components/ha-form/types";
-import { ACTION_RELATED_CONTEXT } from "../../components/hui-action-editor";
+import type { HaFormSchema } from "../../../components/ha-form/types";
+import { ACTION_RELATED_CONTEXT } from "../components/hui-action-editor";
 import type {
   LovelaceConfigEditorAction,
   LovelaceConfigEditorActions,
-} from "../../types";
+} from "../types";
 
 const actionSchema = (
   name: string,

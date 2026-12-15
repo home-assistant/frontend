@@ -318,7 +318,6 @@ export class ModbusConfigDashboard extends LitElement {
   protected render(): TemplateResult {
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .header=${this.hass.localize("ui.panel.config.modbus.title")}
         back-path="/config/connectivity"

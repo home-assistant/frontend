@@ -74,7 +74,6 @@ class HaConfigBackupDetails extends LitElement {
     return html`
       <hass-subpage
         back-path="/config/backup/settings"
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .header=${agentName}
       >
@@ -139,7 +138,6 @@ class HaConfigBackupDetails extends LitElement {
                                   `ui.panel.config.backup.location.retention_for_${isLocalAgent(this.agentId) ? "this_system" : "location"}`,
                                   { location: agentName }
                                 )}
-                                .hass=${this.hass}
                                 .retention=${
                                   !this.config
                                     ? undefined

@@ -140,7 +140,7 @@ class MoreInfoUpdate extends LitElement {
     }
 
     const backupEventsUnsub = subscribeBackupEvents(
-      this._connection,
+      this._connection.connection,
       (event) => {
         this._backupState = event.manager_state;
       }

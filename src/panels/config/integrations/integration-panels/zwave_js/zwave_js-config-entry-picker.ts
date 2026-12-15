@@ -37,7 +37,6 @@ class ZWaveJSConfigEntryPicker extends LitElement {
         <hass-subpage
           header="Z-Wave"
           .narrow=${this.narrow}
-          .hass=${this.hass}
           back-path="/config/integrations/integration/zwave_js"
         >
           <div class="content">
@@ -59,7 +58,6 @@ class ZWaveJSConfigEntryPicker extends LitElement {
       <hass-subpage
         header="Z-Wave"
         .narrow=${this.narrow}
-        .hass=${this.hass}
         back-path="/config/integrations/integration/zwave_js"
       >
         <div class="content">

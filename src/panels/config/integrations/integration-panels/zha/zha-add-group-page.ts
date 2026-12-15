@@ -53,7 +53,6 @@ export class ZHAAddGroupPage extends LitElement {
   protected render() {
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .header=${this.hass.localize("ui.panel.config.zha.groups.create_group")}
         back-path="/config/zha/groups"

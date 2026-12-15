@@ -1,9 +1,16 @@
+import type { ContextType } from "@lit/context";
 import { mdiInformationOutline } from "@mdi/js";
-import type { HassEvent } from "home-assistant-js-websocket";
+import type {
+  Connection,
+  HassConfig,
+  HassEvent,
+} from "home-assistant-js-websocket";
 import type { TemplateResult, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { formatTimeWithSeconds } from "../../../../common/datetime/format_time";
+import { consume } from "../../../../common/decorators/consume";
+import { transform } from "../../../../common/decorators/transform";
 import type { HASSDomTargetEvent } from "../../../../common/dom/fire_event";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-button";
@@ -18,7 +25,15 @@ import "../../../../components/ha-tooltip";
 import "../../../../components/ha-yaml-editor";
 import "../../../../components/input/ha-input";
 import type { HaInput } from "../../../../components/input/ha-input";
-import type { HomeAssistant } from "../../../../types";
+import {
+  configContext,
+  connectionContext,
+  internationalizationContext,
+} from "../../../../data/context";
+import type {
+  HomeAssistantConfig,
+  HomeAssistantConnection,
+} from "../../../../types";
 
 const MAX_BUFFERED_EVENTS = 100;
 
@@ -29,7 +44,22 @@ interface SubscribedEvent {
 
 @customElement("event-subscribe-card")
 class EventSubscribeCard extends LitElement {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig>({
+    transformer: (value) => value?.config,
+  })
+  private _hassConfig!: HassConfig;
+
+  @consume({ context: connectionContext, subscribe: true })
+  @transform<HomeAssistantConnection, Connection>({
+    transformer: (value) => value?.connection,
+  })
+  private _connection!: Connection;
 
   @property({ type: Boolean, reflect: true }) public narrow = false;
 
@@ -74,7 +104,7 @@ class EventSubscribeCard extends LitElement {
   protected render(): TemplateResult {
     return html`
       <ha-card
-        header=${this.hass!.localize(
+        header=${this._i18n.localize(
           "ui.panel.config.tools.tabs.events.listen_to_events"
         )}
       >
@@ -82,10 +112,10 @@ class EventSubscribeCard extends LitElement {
           <ha-input
             .label=${
               this._subscribed
-                ? this.hass!.localize(
+                ? this._i18n.localize(
                     "ui.panel.config.tools.tabs.events.listening_to"
                   )
-                : this.hass!.localize(
+                : this._i18n.localize(
                     "ui.panel.config.tools.tabs.events.subscribe_to"
                   )
             }
@@ -94,12 +124,12 @@ class EventSubscribeCard extends LitElement {
             @input=${this._valueChanged}
           ></ha-input>
           <ha-input
-            .label=${this.hass!.localize(
+            .label=${this._i18n.localize(
               "ui.panel.config.tools.tabs.events.filter_events"
             )}
             .value=${this._eventFilter}
             .disabled=${this._subscribed !== undefined}
-            .hint=${`${this.hass!.localize("ui.panel.config.tools.tabs.events.filter_helper")}${this._ignoredEventsCount ? ` ${this.hass!.localize("ui.panel.config.tools.tabs.events.filter_ignored", { count: this._ignoredEventsCount })}` : ""}`}
+            .hint=${`${this._i18n.localize("ui.panel.config.tools.tabs.events.filter_helper")}${this._ignoredEventsCount ? ` ${this._i18n.localize("ui.panel.config.tools.tabs.events.filter_ignored", { count: this._ignoredEventsCount })}` : ""}`}
             @input=${this._filterChanged}
           ></ha-input>
           ${
@@ -116,10 +146,10 @@ class EventSubscribeCard extends LitElement {
           >
             ${
               this._subscribed
-                ? this.hass!.localize(
+                ? this._i18n.localize(
                     "ui.panel.config.tools.tabs.events.stop_listening"
                   )
-                : this.hass!.localize(
+                : this._i18n.localize(
                     "ui.panel.config.tools.tabs.events.start_listening"
                   )
             }
@@ -129,7 +159,7 @@ class EventSubscribeCard extends LitElement {
             .disabled=${this._eventType === ""}
             @click=${this._clearEvents}
           >
-            ${this.hass!.localize(
+            ${this._i18n.localize(
               "ui.panel.config.tools.tabs.events.clear_events"
             )}
           </ha-button>
@@ -142,10 +172,10 @@ class EventSubscribeCard extends LitElement {
   private _renderEventsCard(): TemplateResult {
     if (!this._events.length) {
       const message = this._subscribed
-        ? this.hass!.localize(
+        ? this._i18n.localize(
             "ui.panel.config.tools.tabs.events.waiting_for_events"
           )
-        : this.hass!.localize(
+        : this._i18n.localize(
             "ui.panel.config.tools.tabs.events.subscribe_prompt"
           );
       return html`
@@ -169,27 +199,27 @@ class EventSubscribeCard extends LitElement {
         <div class="events-toolbar">
           <ha-icon-button-first
             .disabled=${index >= bufferTotal - 1}
-            .label=${this.hass!.localize(
+            .label=${this._i18n.localize(
               "ui.panel.config.tools.tabs.events.oldest_event"
             )}
             @click=${this._showOldest}
           ></ha-icon-button-first>
           <ha-icon-button-prev
             .disabled=${index >= bufferTotal - 1}
-            .label=${this.hass!.localize(
+            .label=${this._i18n.localize(
               "ui.panel.config.tools.tabs.events.older_event"
             )}
             @click=${this._showOlder}
           ></ha-icon-button-prev>
           <div class="event-info">
-            ${this.hass!.localize(
+            ${this._i18n.localize(
               "ui.panel.config.tools.tabs.events.event_fired",
               {
                 name: position,
                 time: formatTimeWithSeconds(
                   new Date(event.event.time_fired),
-                  this.hass!.locale,
-                  this.hass!.config
+                  this._i18n.locale,
+                  this._hassConfig
                 ),
               }
             )}
@@ -204,7 +234,7 @@ class EventSubscribeCard extends LitElement {
                     ></ha-svg-icon>
                     <ha-tooltip for="buffer-info" placement="bottom">
                       <span class="buffer-tooltip">
-                        ${this.hass!.localize(
+                        ${this._i18n.localize(
                           "ui.panel.config.tools.tabs.events.buffer_disclaimer",
                           { count: MAX_BUFFERED_EVENTS }
                         )}
@@ -216,14 +246,14 @@ class EventSubscribeCard extends LitElement {
           </div>
           <ha-icon-button-next
             .disabled=${atNewest}
-            .label=${this.hass!.localize(
+            .label=${this._i18n.localize(
               "ui.panel.config.tools.tabs.events.newer_event"
             )}
             @click=${this._showNewer}
           ></ha-icon-button-next>
           <ha-icon-button-last
             .disabled=${atNewest}
-            .label=${this.hass!.localize(
+            .label=${this._i18n.localize(
               "ui.panel.config.tools.tabs.events.newest_event"
             )}
             @click=${this._showNewest}
@@ -333,8 +363,8 @@ class EventSubscribeCard extends LitElement {
       this._error = undefined;
     } else {
       try {
-        this._subscribed =
-          await this.hass!.connection.subscribeEvents<HassEvent>((event) => {
+        this._subscribed = await this._connection.subscribeEvents<HassEvent>(
+          (event) => {
             if (!this._testEventFilter(event)) {
               this._ignoredEventsCount++;
               return;
@@ -354,15 +384,17 @@ class EventSubscribeCard extends LitElement {
             if (this._viewedEventId === undefined) {
               this._viewedEventId = id;
             }
-          }, this._eventType);
+          },
+          this._eventType
+        );
       } catch (error) {
-        this._error = this.hass!.localize(
+        this._error = this._i18n.localize(
           "ui.panel.config.tools.tabs.events.subscribe_failed",
           {
             error:
               error instanceof Error
                 ? error.message
-                : this.hass!.localize(
+                : this._i18n.localize(
                     "ui.panel.config.tools.tabs.events.unknown_error"
                   ),
           }

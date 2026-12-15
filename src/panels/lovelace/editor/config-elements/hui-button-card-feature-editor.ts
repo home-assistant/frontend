@@ -15,7 +15,6 @@ import "../../../../components/ha-service-control";
 import "../../../../components/ha-svg-icon";
 import { servicesContext } from "../../../../data/context";
 import { hasScriptFields } from "../../../../data/script";
-import type { HomeAssistant } from "../../../../types";
 import type {
   ButtonCardFeatureConfig,
   LovelaceCardFeatureContext,
@@ -28,8 +27,6 @@ export class HuiButtonCardFeatureEditor
   extends LitElement
   implements LovelaceCardFeatureEditor
 {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public context?: LovelaceCardFeatureContext;
 
   @state() private _config?: ButtonCardFeatureConfig;
@@ -65,7 +62,7 @@ export class HuiButtonCardFeatureEditor
   );
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 

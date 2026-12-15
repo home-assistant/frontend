@@ -1,7 +1,9 @@
 import { html, nothing } from "lit";
 import { differenceInDays } from "date-fns";
 import { mdiPencilOff } from "@mdi/js";
+import type { HassConfig } from "home-assistant-js-websocket";
 import type { HomeAssistant } from "../../../types";
+import type { FrontendLocaleData } from "../../../data/translation";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import type { DataTableColumnData } from "../../../components/data-table/ha-data-table";
 import { slugify } from "../../../common/string/slugify";
@@ -131,7 +133,7 @@ export function getLabelsTableColumn<T>(): DataTableColumnData<T> {
 
 export function getTriggeredAtTableColumn<T>(
   localize: LocalizeFunc,
-  hass: HomeAssistant
+  hass: Pick<HomeAssistant, "locale" | "config">
 ): DataTableColumnData<T> {
   return {
     title: localize("ui.card.automation.last_triggered"),
@@ -152,7 +154,7 @@ export const renderRelativeTimeColumn = (
   valueName: string,
   entity_id: string,
   localize: LocalizeFunc,
-  hass: HomeAssistant
+  hass: Pick<HomeAssistant, "locale" | "config">
 ) => {
   if (
     !valueRelativeTime ||
@@ -184,35 +186,43 @@ export const renderRelativeTimeColumn = (
 
 export function getCreatedAtTableColumn<T>(
   localize: LocalizeFunc,
-  hass: HomeAssistant
+  locale: FrontendLocaleData,
+  config: HassConfig
 ): DataTableColumnData<T> {
   return {
     title: localize("ui.panel.config.generic.headers.created_at"),
     defaultHidden: true,
     sortable: true,
     minWidth: "128px",
-    template: (entry: any) => renderDateTimeColumn(entry.created_at, hass),
+    template: (entry: any) =>
+      renderDateTimeColumn(entry.created_at, locale, config),
   };
 }
 
 export function getModifiedAtTableColumn<T>(
   localize: LocalizeFunc,
-  hass: HomeAssistant
+  locale: FrontendLocaleData,
+  config: HassConfig
 ): DataTableColumnData<T> {
   return {
     title: localize("ui.panel.config.generic.headers.modified_at"),
     defaultHidden: true,
     sortable: true,
     minWidth: "128px",
-    template: (entry: any) => renderDateTimeColumn(entry.modified_at, hass),
+    template: (entry: any) =>
+      renderDateTimeColumn(entry.modified_at, locale, config),
   };
 }
 
-const renderDateTimeColumn = (valueDateTime: number, hass: HomeAssistant) =>
+const renderDateTimeColumn = (
+  valueDateTime: number,
+  locale: FrontendLocaleData,
+  config: HassConfig
+) =>
   valueDateTime
     ? formatShortDateTimeWithConditionalYear(
         new Date(valueDateTime * 1000),
-        hass.locale,
-        hass.config
+        locale,
+        config
       )
     : nothing;

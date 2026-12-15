@@ -25,7 +25,6 @@ import type {
   UrlActionConfig,
 } from "../../../data/lovelace/config/action";
 import type { ServiceAction } from "../../../data/script";
-import type { HomeAssistant } from "../../../types";
 import { canToggleState } from "../../../common/entity/can_toggle_state";
 import { canToggleDomain } from "../../../common/entity/can_toggle_domain";
 import { computeDomain } from "../../../common/entity/compute_domain";
@@ -92,8 +91,6 @@ export class HuiActionEditor extends LitElement {
 
   @property({ attribute: false }) public tooltipText?: string;
 
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property({ type: Boolean }) public required?: boolean;
 
   @property({ attribute: false })
@@ -105,6 +102,7 @@ export class HuiActionEditor extends LitElement {
   @consume({ context: servicesContext, subscribe: true })
   private _services!: ContextType<typeof servicesContext>;
 
+  @state()
   @consume({ context: statesContext, subscribe: true })
   private _states!: ContextType<typeof statesContext>;
 
@@ -157,10 +155,6 @@ export class HuiActionEditor extends LitElement {
   );
 
   protected render() {
-    if (!this.hass) {
-      return nothing;
-    }
-
     let action = this.config?.action || (this.required ? "" : "default");
 
     let actions = this.actions ?? DEFAULT_ACTIONS;
@@ -285,9 +279,6 @@ export class HuiActionEditor extends LitElement {
 
   private _actionPicked(ev: HaSelectSelectEvent): void {
     ev.stopPropagation();
-    if (!this.hass) {
-      return;
-    }
     let action = this.config?.action;
 
     if (action === "call-service") {
@@ -329,9 +320,6 @@ export class HuiActionEditor extends LitElement {
     ev: InputEvent & { target: HaInput & { configValue?: string } }
   ): void {
     ev.stopPropagation();
-    if (!this.hass) {
-      return;
-    }
     const { configValue } = ev.target;
     const value = ev.target.value ?? "";
     if (this[`_${configValue}`] === value) {

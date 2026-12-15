@@ -1,6 +1,9 @@
+import type { ContextType } from "@lit/context";
 import { mdiPencil, mdiPencilOff, mdiPlus } from "@mdi/js";
 import type {
+  Connection,
   HassEntityState,
+  HassEntityStates,
   UnsubscribeFunc,
 } from "home-assistant-js-websocket";
 import type { PropertyValues, TemplateResult } from "lit";
@@ -8,6 +11,9 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../common/decorators/consume";
+import { preserveUnchangedEntityStatesRecord } from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
 import type { HASSDomCurrentTargetEvent } from "../../../common/dom/fire_event";
 import { computeStateDomain } from "../../../common/entity/compute_state_domain";
 import { navigate } from "../../../common/navigate";
@@ -25,6 +31,15 @@ import type {
   HaLocationsEditor,
   MarkerLocation,
 } from "../../../components/map/ha-locations-editor";
+import {
+  apiContext,
+  configContext,
+  connectionContext,
+  formattersContext,
+  internationalizationContext,
+  statesContext,
+  uiContext,
+} from "../../../data/context";
 import { saveCoreConfig } from "../../../data/core";
 import type { EntityRegistryEntry } from "../../../data/entity/entity_registry";
 import { subscribeMapEntityRegistry } from "../../../data/entity/entity_registry";
@@ -53,8 +68,15 @@ import {
 } from "../../../dialogs/generic/show-dialog-box";
 import "../../../layouts/hass-loading-screen";
 import "../../../layouts/hass-tabs-subpage";
-import { SubscribeMixin } from "../../../mixins/subscribe-mixin";
-import type { HomeAssistant, Route } from "../../../types";
+import type { Themes } from "../../../data/ws-themes";
+import type {
+  HomeAssistantConfig,
+  HomeAssistantConnection,
+  HomeAssistantFormatters,
+  HomeAssistantInternationalization,
+  HomeAssistantUI,
+  Route,
+} from "../../../types";
 import "../ha-config-section";
 import { configSections } from "../config-sections";
 import { showHomeZoneDetailDialog } from "./show-dialog-home-zone-detail";
@@ -74,9 +96,7 @@ const PENDING_TOLERANCE: Record<keyof PendingEdit, number> = {
 };
 
 @customElement("ha-config-zone")
-export class HaConfigZone extends SubscribeMixin(LitElement) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
+export class HaConfigZone extends LitElement {
   @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
 
   @property({ type: Boolean }) public narrow = false;
@@ -94,6 +114,53 @@ export class HaConfigZone extends SubscribeMixin(LitElement) {
 
   @state() private _canEditCore = false;
 
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  @transform<
+    HomeAssistantFormatters,
+    HomeAssistantFormatters["formatEntityName"]
+  >({ transformer: ({ formatEntityName }) => formatEntityName })
+  private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: HomeAssistantConfig;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @state()
+  @consume({ context: connectionContext, subscribe: true })
+  @transform<HomeAssistantConnection, Connection>({
+    transformer: ({ connection }) => connection,
+  })
+  private _connection?: Connection;
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  @transform<HassEntityStates, HassEntityStates>({
+    transformer: function (this: HaConfigZone, states) {
+      const zones: HassEntityStates = {};
+      for (const stateObj of Object.values(states ?? {})) {
+        if (computeStateDomain(stateObj) === "zone") {
+          zones[stateObj.entity_id] = stateObj;
+        }
+      }
+      return preserveUnchangedEntityStatesRecord(this._zoneStates, zones);
+    },
+  })
+  private _zoneStates?: HassEntityStates;
+
+  // Zone colors come from theme variables
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, Themes>({ transformer: ({ themes }) => themes })
+  private _themes!: Themes;
+
   @query("ha-locations-editor") private _map?: HaLocationsEditor;
 
   private _regEntities: string[] = [];
@@ -104,15 +171,14 @@ export class HaConfigZone extends SubscribeMixin(LitElement) {
   // Storage zone id (its unique id) to entity id
   @state() private _zoneEntityIds: Record<string, string> = {};
 
-  // Bumped on a theme change to recompute the memoized locations
-  @state() private _colorVersion = 0;
+  private _unsubEntityRegistry?: UnsubscribeFunc;
 
   // Home first, then alphabetical, for UI and YAML zones alike
   private _sortedItems = memoizeOne(
     (
       storageItems: Zone[],
       stateItems: HassEntityState[],
-      formatEntityName: HomeAssistant["formatEntityName"],
+      formatEntityName: HomeAssistantFormatters["formatEntityName"],
       language: string
     ): ({ entry: Zone } | { stateObject: HassEntityState })[] => {
       const items = [
@@ -138,7 +204,6 @@ export class HaConfigZone extends SubscribeMixin(LitElement) {
   );
 
   private _renderStorageItem(entry: Zone) {
-    const hass = this.hass;
     return html`
       <ha-list-item-button
         .entry=${entry}
@@ -162,7 +227,7 @@ export class HaConfigZone extends SubscribeMixin(LitElement) {
                   .entry=${entry}
                   @click=${this._openEditEntry}
                   .path=${mdiPencil}
-                  .label=${hass.localize("ui.common.edit_item", {
+                  .label=${this._i18n.localize("ui.common.edit_item", {
                     name: entry.name,
                   })}
                 ></ha-icon-button>
@@ -174,8 +239,7 @@ export class HaConfigZone extends SubscribeMixin(LitElement) {
   }
 
   private _renderStateItem(stateObject: HassEntityState) {
-    const hass = this.hass;
-    const name = hass.formatEntityName(stateObject) || stateObject.entity_id;
+    const name = this._formatEntityName(stateObject) || stateObject.entity_id;
     return html`
       <ha-list-item-button
         .id=${this.narrow ? stateObject.entity_id : ""}
@@ -203,8 +267,8 @@ export class HaConfigZone extends SubscribeMixin(LitElement) {
                       ? mdiPencil
                       : mdiPencilOff
                   }
-                  .label=${hass.localize("ui.common.edit_item", {
-                    name: hass.config.location_name,
+                  .label=${this._i18n.localize("ui.common.edit_item", {
+                    name: this._hassConfig.config.location_name,
                   })}
                   @click=${this._editHomeZone}
                   slot="end"
@@ -216,7 +280,9 @@ export class HaConfigZone extends SubscribeMixin(LitElement) {
                   .disabled=${stateObject.entity_id === "zone.home"}
                   hoist
                 >
-                  ${hass.localize("ui.panel.config.zone.configured_in_yaml")}
+                  ${this._i18n.localize(
+                    "ui.panel.config.zone.configured_in_yaml"
+                  )}
                 </ha-tooltip>`
         }
       </ha-list-item-button>
@@ -254,11 +320,12 @@ export class HaConfigZone extends SubscribeMixin(LitElement) {
     (
       storageItems: Zone[],
       stateItems: HassEntityState[],
-      formatEntityName: HomeAssistant["formatEntityName"],
+      formatEntityName: HomeAssistantFormatters["formatEntityName"],
       zoneEntityIds: Record<string, string>,
       pendingEdits: Record<string, PendingEdit>,
       entityReg: EntityRegistryEntry[],
-      _colorVersion: number
+      canEditCore: boolean,
+      _themes: Themes
     ): MarkerLocation[] => {
       const computedStyles = getComputedStyle(this);
 
@@ -278,9 +345,9 @@ export class HaConfigZone extends SubscribeMixin(LitElement) {
             computedStyles
           ),
           location_editable:
-            entityState.entity_id === HOME_ZONE_ENTITY_ID && this._canEditCore,
+            entityState.entity_id === HOME_ZONE_ENTITY_ID && canEditCore,
           radius_editable:
-            entityState.entity_id === HOME_ZONE_ENTITY_ID && this._canEditCore,
+            entityState.entity_id === HOME_ZONE_ENTITY_ID && canEditCore,
           fit: !entityState.attributes.passive,
         })
       );
@@ -301,9 +368,25 @@ export class HaConfigZone extends SubscribeMixin(LitElement) {
     }
   );
 
-  public hassSubscribe(): (UnsubscribeFunc | Promise<UnsubscribeFunc>)[] {
-    return [
-      subscribeMapEntityRegistry(this.hass.connection!, (entities) => {
+  public connectedCallback(): void {
+    super.connectedCallback();
+    if (this.hasUpdated && !this._unsubEntityRegistry) {
+      this._subscribe();
+    }
+  }
+
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._unsubscribe();
+  }
+
+  private _subscribe(): void {
+    if (!this._connection || !this.isConnected) {
+      return;
+    }
+    this._unsubEntityRegistry = subscribeMapEntityRegistry(
+      this._connection,
+      (entities) => {
         this._entityReg = entities;
         this._regEntities = entities.map(
           (registryEntry) => registryEntry.entity_id
@@ -317,39 +400,40 @@ export class HaConfigZone extends SubscribeMixin(LitElement) {
             ])
         );
         this._filterStates();
-      }),
-    ];
+      }
+    );
+  }
+
+  private _unsubscribe(): void {
+    this._unsubEntityRegistry?.();
+    this._unsubEntityRegistry = undefined;
   }
 
   protected render(): TemplateResult {
-    if (
-      !this.hass ||
-      this._storageItems === undefined ||
-      this._stateItems === undefined
-    ) {
+    if (this._storageItems === undefined || this._stateItems === undefined) {
       return html`<hass-loading-screen></hass-loading-screen>`;
     }
-    const hass = this.hass;
+    const localize = this._i18n.localize;
     const listBox =
       this._storageItems.length === 0 && this._stateItems.length === 0
         ? html`
             <div class="empty">
-              ${hass.localize("ui.panel.config.zone.no_zones_created_yet")}
+              ${localize("ui.panel.config.zone.no_zones_created_yet")}
               <br />
               <ha-button size="s" @click=${this._createZone}>
-                ${hass.localize("ui.panel.config.zone.create_zone")}</ha-button
+                ${localize("ui.panel.config.zone.create_zone")}</ha-button
               >
             </div>
           `
         : html`
             <ha-list-base
-              aria-label=${hass.localize("ui.panel.config.zone.caption")}
+              aria-label=${localize("ui.panel.config.zone.caption")}
             >
               ${this._sortedItems(
                 this._storageItems,
                 this._stateItems,
-                hass.formatEntityName,
-                hass.locale.language
+                this._formatEntityName,
+                this._i18n.locale.language
               ).map((item) =>
                 "entry" in item
                   ? this._renderStorageItem(item.entry)
@@ -360,7 +444,6 @@ export class HaConfigZone extends SubscribeMixin(LitElement) {
 
     return html`
       <hass-tabs-subpage
-        .hass=${this.hass}
         .route=${this.route}
         back-path="/config"
         .tabs=${configSections.areas}
@@ -371,7 +454,7 @@ export class HaConfigZone extends SubscribeMixin(LitElement) {
             ? html`
                 <ha-config-section .isWide=${this.isWide}>
                   <span slot="introduction">
-                    ${hass.localize("ui.panel.config.zone.introduction")}
+                    ${localize("ui.panel.config.zone.introduction")}
                   </span>
                   <ha-card outlined>${listBox}</ha-card>
                 </ha-config-section>
@@ -386,11 +469,12 @@ export class HaConfigZone extends SubscribeMixin(LitElement) {
                     .locations=${this._getZones(
                       this._storageItems,
                       this._stateItems,
-                      hass.formatEntityName,
+                      this._formatEntityName,
                       this._zoneEntityIds,
                       this._pendingEdits,
                       this._entityReg,
-                      this._colorVersion
+                      this._canEditCore,
+                      this._themes
                     )}
                     @location-updated=${this._locationUpdated}
                     @radius-updated=${this._radiusUpdated}
@@ -402,7 +486,7 @@ export class HaConfigZone extends SubscribeMixin(LitElement) {
         }
         <ha-button slot="fab" size="l" @click=${this._createZone}>
           <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
-          ${hass.localize("ui.panel.config.zone.create_zone")}
+          ${localize("ui.panel.config.zone.create_zone")}
         </ha-button>
       </hass-tabs-subpage>
     `;
@@ -410,14 +494,17 @@ export class HaConfigZone extends SubscribeMixin(LitElement) {
 
   protected firstUpdated(changedProps: PropertyValues<this>) {
     super.firstUpdated(changedProps);
-    this._canEditCore =
-      Boolean(this.hass.user?.is_admin) &&
-      ["storage", "default"].includes(this.hass.config.config_source);
     this._fetchData();
   }
 
-  protected updated(changedProps: PropertyValues<this>) {
+  protected updated(changedProps: PropertyValues) {
     super.updated(changedProps);
+    if (changedProps.has("_connection")) {
+      this._unsubscribe();
+    }
+    if (!this._unsubEntityRegistry) {
+      this._subscribe();
+    }
     // The page is kept between visits, so routes are handled on every change
     if (changedProps.has("route") && this.route.path === "/new") {
       this._openNewZone();
@@ -439,15 +526,17 @@ export class HaConfigZone extends SubscribeMixin(LitElement) {
     this._zoomZone(id);
   }
 
-  public willUpdate(changedProps: PropertyValues<this>) {
+  public willUpdate(changedProps: PropertyValues) {
     super.willUpdate(changedProps);
-    const oldHass = changedProps.get("hass") as HomeAssistant | undefined;
-    if (oldHass && this._stateItems) {
-      this._getStates(oldHass);
+    if (changedProps.has("_hassConfig")) {
+      this._canEditCore =
+        Boolean(this._hassConfig?.user?.is_admin) &&
+        ["storage", "default"].includes(
+          this._hassConfig?.config?.config_source
+        );
     }
-    // Zone colors come from theme variables
-    if (oldHass && oldHass.themes !== this.hass.themes) {
-      this._colorVersion++;
+    if (changedProps.has("_zoneStates") && this._stateItems) {
+      this._getStates();
     }
     this._settlePendingEdits();
   }
@@ -457,7 +546,7 @@ export class HaConfigZone extends SubscribeMixin(LitElement) {
     for (const [id, pending] of Object.entries(this._pendingEdits)) {
       const saved =
         this._storageItems?.find((zone) => zone.id === id) ??
-        this.hass.states[id]?.attributes;
+        this._zoneStates?.[id]?.attributes;
       if (
         saved &&
         (Object.keys(pending) as (keyof PendingEdit)[]).every(
@@ -500,7 +589,7 @@ export class HaConfigZone extends SubscribeMixin(LitElement) {
   private async _performSave(id: string, pending: PendingEdit) {
     try {
       if (id === HOME_ZONE_ENTITY_ID) {
-        await saveCoreConfig(this.hass, pending);
+        await saveCoreConfig(this._api.callWS, pending);
         return;
       }
       const entry = this._storageItems!.find((item) => item.id === id);
@@ -512,7 +601,7 @@ export class HaConfigZone extends SubscribeMixin(LitElement) {
       // a later edit of other values stays pending for its own save
       this._dropPendingValues(id, pending);
       showAlertDialog(this, {
-        title: this.hass.localize("ui.panel.config.zone.can_not_edit"),
+        title: this._i18n.localize("ui.panel.config.zone.can_not_edit"),
         text: err.message,
       });
     }
@@ -536,30 +625,17 @@ export class HaConfigZone extends SubscribeMixin(LitElement) {
   }
 
   private async _fetchData() {
-    this._storageItems = (await fetchZones(this.hass!)).sort((ent1, ent2) =>
-      stringCompare(ent1.name, ent2.name, this.hass!.locale.language)
+    this._storageItems = (await fetchZones(this._api.callWS)).sort(
+      (ent1, ent2) =>
+        stringCompare(ent1.name, ent2.name, this._i18n.locale.language)
     );
     this._getStates();
   }
 
-  private _getStates(oldHass?: HomeAssistant) {
-    let changed = false;
-    const tempStates = Object.values(this.hass!.states).filter((entity) => {
-      if (computeStateDomain(entity) !== "zone") {
-        return false;
-      }
-      if (oldHass?.states[entity.entity_id] !== entity) {
-        changed = true;
-      }
-      if (this._regEntities.includes(entity.entity_id)) {
-        return false;
-      }
-      return true;
-    });
-
-    if (changed) {
-      this._stateItems = tempStates;
-    }
+  private _getStates() {
+    this._stateItems = Object.values(this._zoneStates ?? {}).filter(
+      (entity) => !this._regEntities.includes(entity.entity_id)
+    );
   }
 
   private _filterStates() {
@@ -640,8 +716,8 @@ export class HaConfigZone extends SubscribeMixin(LitElement) {
     ev.stopPropagation();
     if (ev.currentTarget.noEdit) {
       showAlertDialog(this, {
-        title: this.hass.localize("ui.panel.config.zone.can_not_edit"),
-        text: this.hass.localize("ui.panel.config.zone.configured_in_yaml"),
+        title: this._i18n.localize("ui.panel.config.zone.can_not_edit"),
+        text: this._i18n.localize("ui.panel.config.zone.configured_in_yaml"),
       });
       return;
     }
@@ -651,10 +727,10 @@ export class HaConfigZone extends SubscribeMixin(LitElement) {
   }
 
   private async _createEntry(values: ZoneMutableParams) {
-    const created = await createZone(this.hass!, values);
+    const created = await createZone(this._api.callWS, values);
     this._storageItems = this._storageItems!.concat(created).sort(
       (ent1, ent2) =>
-        stringCompare(ent1.name, ent2.name, this.hass!.locale.language)
+        stringCompare(ent1.name, ent2.name, this._i18n.locale.language)
     );
     if (this.narrow) {
       return;
@@ -665,7 +741,7 @@ export class HaConfigZone extends SubscribeMixin(LitElement) {
   }
 
   private async _updateHomeZoneEntry(values: HomeZoneMutableParams) {
-    await saveCoreConfig(this.hass, {
+    await saveCoreConfig(this._api.callWS, {
       latitude: values.latitude,
       longitude: values.longitude,
       radius: values.radius,
@@ -678,7 +754,7 @@ export class HaConfigZone extends SubscribeMixin(LitElement) {
     values: Partial<ZoneMutableParams>,
     fitMap = false
   ) {
-    const updated = await updateZone(this.hass!, entry!.id, values);
+    const updated = await updateZone(this._api.callWS, entry!.id, values);
     this._storageItems = this._storageItems!.map((ent) =>
       ent === entry ? updated : ent
     );
@@ -693,9 +769,9 @@ export class HaConfigZone extends SubscribeMixin(LitElement) {
   private async _removeEntry(entry: Zone) {
     if (
       !(await showConfirmationDialog(this, {
-        title: this.hass!.localize("ui.panel.config.zone.confirm_delete"),
-        dismissText: this.hass!.localize("ui.common.cancel"),
-        confirmText: this.hass!.localize("ui.common.delete"),
+        title: this._i18n.localize("ui.panel.config.zone.confirm_delete"),
+        dismissText: this._i18n.localize("ui.common.cancel"),
+        confirmText: this._i18n.localize("ui.common.delete"),
         destructive: true,
       }))
     ) {
@@ -703,7 +779,7 @@ export class HaConfigZone extends SubscribeMixin(LitElement) {
     }
 
     try {
-      await deleteZone(this.hass!, entry!.id);
+      await deleteZone(this._api.callWS, entry!.id);
       this._storageItems = this._storageItems!.filter((ent) => ent !== entry);
       if (!this.narrow) {
         this._map?.fitMap();

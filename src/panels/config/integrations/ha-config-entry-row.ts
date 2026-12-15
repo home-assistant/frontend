@@ -623,8 +623,9 @@ export class HaConfigEntryRow extends LitElement {
   // if the integration isn't loaded or there is some other error.
   private async _applicationCredentialForRemove(entryId: string) {
     try {
-      return (await fetchApplicationCredentialsConfigEntry(this.hass, entryId))
-        .application_credentials_id;
+      return (
+        await fetchApplicationCredentialsConfigEntry(this.hass.callWS, entryId)
+      ).application_credentials_id;
     } catch (_err: any) {
       // We won't prompt the user to remove credentials
       return null;
@@ -668,7 +669,10 @@ export class HaConfigEntryRow extends LitElement {
       return;
     }
     try {
-      await deleteApplicationCredential(this.hass, applicationCredentialsId);
+      await deleteApplicationCredential(
+        this.hass.callWS,
+        applicationCredentialsId
+      );
     } catch (err: any) {
       showAlertDialog(this, {
         title: this.hass.localize(
@@ -728,7 +732,7 @@ export class HaConfigEntryRow extends LitElement {
     if (newName === null) {
       return;
     }
-    await updateConfigEntry(this.hass, this.data.entry.entry_id, {
+    await updateConfigEntry(this.hass.callWS, this.data.entry.entry_id, {
       title: newName,
     });
   };
@@ -764,7 +768,7 @@ export class HaConfigEntryRow extends LitElement {
     }
     let result: DisableConfigEntryResult;
     try {
-      result = await disableConfigEntry(this.hass, entryId);
+      result = await disableConfigEntry(this.hass.callWS, entryId);
     } catch (err: any) {
       showAlertDialog(this, {
         title: this.hass.localize(
@@ -788,7 +792,7 @@ export class HaConfigEntryRow extends LitElement {
 
     let result: DisableConfigEntryResult;
     try {
-      result = await enableConfigEntry(this.hass, entryId);
+      result = await enableConfigEntry(this.hass.callWS, entryId);
     } catch (err: any) {
       showAlertDialog(this, {
         title: this.hass.localize(

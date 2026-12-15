@@ -1,14 +1,17 @@
 import { mdiPuzzle } from "@mdi/js";
 import { LitElement, css, html } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../../common/decorators/consume";
+import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { stringCompare } from "../../../../common/string/compare";
 import "../../../../components/ha-app-icon";
 import "../../../../components/ha-checkbox";
 import type { HaCheckbox } from "../../../../components/ha-checkbox";
 import "../../../../components/ha-svg-icon";
-import type { HomeAssistant } from "../../../../types";
+import { internationalizationContext } from "../../../../data/context";
+import type { HomeAssistantInternationalization } from "../../../../types";
 import "./ha-backup-formfield-label";
 
 export interface BackupAddonItem {
@@ -21,8 +24,6 @@ export interface BackupAddonItem {
 
 @customElement("ha-backup-addons-picker")
 export class HaBackupAddonsPicker extends LitElement {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property({ attribute: false }) public addons!: BackupAddonItem[];
 
   @property({ attribute: false }) public value?: string[];
@@ -32,16 +33,22 @@ export class HaBackupAddonsPicker extends LitElement {
 
   @property({ type: Boolean }) public disabled = false;
 
-  private _addons = memoizeOne((addons: BackupAddonItem[]) =>
-    addons.sort((a, b) =>
-      stringCompare(a.name, b.name, this.hass?.locale?.language)
-    )
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  @transform<HomeAssistantInternationalization, string | undefined>({
+    transformer: ({ locale }) => locale?.language,
+  })
+  private _language?: string;
+
+  private _addons = memoizeOne(
+    (addons: BackupAddonItem[], language: string | undefined) =>
+      addons.sort((a, b) => stringCompare(a.name, b.name, language))
   );
 
   protected render() {
     return html`
       <div class="items">
-        ${this._addons(this.addons).map(
+        ${this._addons(this.addons, this._language).map(
           (item) => html`
             <ha-checkbox
               .id=${item.slug}

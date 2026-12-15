@@ -438,7 +438,6 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config/integrations/dashboard"
       >
@@ -1175,7 +1174,7 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
     }
     try {
       this._diagnosticHandler = await fetchDiagnosticHandler(
-        this.hass,
+        this.hass.callWS,
         this.domain
       );
     } catch (_err: any) {
@@ -1524,7 +1523,7 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
       return;
     }
     const logFileDownloadUnavailableReason =
-      getCoreLogFileDownloadUnavailableReason(this.hass);
+      getCoreLogFileDownloadUnavailableReason(this.hass.config);
     if (logFileDownloadUnavailableReason) {
       showAlertDialog(this, {
         title: this.hass.localize(
@@ -1551,7 +1550,7 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
     const logFileName = `home-assistant_${integration}_${timeString}.log`;
     const signedUrl = await getSignedPath(
       this.hass.callWS,
-      getErrorLogDownloadUrl(this.hass)
+      getErrorLogDownloadUrl(this.hass.config)
     );
     fileDownload(signedUrl.path, logFileName);
   }

@@ -1,16 +1,17 @@
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, query, state } from "lit/decorators";
+import { customElement, query, state } from "lit/decorators";
+import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../common/translations/localize";
 import "../../components/ha-dialog";
 import "../../components/ha-hls-player";
 import { haStyleDialog } from "../../resources/styles";
-import type { HomeAssistant } from "../../types";
 import type { WebBrowserPlayMediaDialogParams } from "./show-media-player-dialog";
 
 @customElement("hui-dialog-web-browser-play-media")
 export class HuiDialogWebBrowserPlayMedia extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _params?: WebBrowserPlayMediaDialogParams;
 
@@ -49,7 +50,7 @@ export class HuiDialogWebBrowserPlayMedia extends LitElement {
         width="large"
         header-title=${
           this._params.title ||
-          this.hass.localize("ui.components.media-browser.media_player")
+          this._localize("ui.components.media-browser.media_player")
         }
         @closed=${this._dialogClosed}
       >
@@ -61,7 +62,7 @@ export class HuiDialogWebBrowserPlayMedia extends LitElement {
                     src=${this._params.sourceUrl}
                     type=${this._params.sourceType}
                   />
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.components.media-browser.audio_not_supported"
                   )}
                 </audio>
@@ -73,7 +74,7 @@ export class HuiDialogWebBrowserPlayMedia extends LitElement {
                       src=${this._params.sourceUrl}
                       type=${this._params.sourceType}
                     />
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.components.media-browser.video_not_supported"
                     )}
                   </video>
@@ -92,7 +93,7 @@ export class HuiDialogWebBrowserPlayMedia extends LitElement {
                       alt=${this._params.title || nothing}
                       src=${this._params.sourceUrl}
                     />`
-                  : html`${this.hass.localize(
+                  : html`${this._localize(
                       "ui.components.media-browser.media_not_supported"
                     )}`
         }

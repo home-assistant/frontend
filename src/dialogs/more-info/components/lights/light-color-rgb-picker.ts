@@ -303,6 +303,17 @@ class LightRgbColorPicker extends LitElement {
         const brightnessPercentage = Math.round(
           ((this.stateObj!.attributes.brightness || 0) * brightnessAdjust) / 255
         );
+        if (brightnessPercentage === 0) {
+          // Keep the original channel peak when the intensity is too low to
+          // represent as a percentage. Sending zero would turn the light off.
+          this._applyColor({
+            rgb_color: this._adjustColorBrightness(
+              rgb_color,
+              this._brightnessAdjusted
+            ),
+          });
+          return;
+        }
         const ajustedRgbColor = this._adjustColorBrightness(
           rgb_color,
           this._brightnessAdjusted,

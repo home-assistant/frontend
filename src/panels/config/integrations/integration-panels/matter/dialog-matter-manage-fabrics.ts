@@ -105,7 +105,7 @@ class DialogMatterManageFabrics extends LitElement {
 
     try {
       this._nodeDiagnostics = await getMatterNodeDiagnostics(
-        this.hass,
+        this.hass.callWS,
         this.device_id
       );
     } catch (_err: any) {

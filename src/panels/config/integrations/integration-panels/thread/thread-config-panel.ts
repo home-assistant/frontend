@@ -84,7 +84,6 @@ export class ThreadConfigPanel extends SubscribeMixin(LitElement) {
     return html`
       <hass-subpage
         .narrow=${this.narrow}
-        .hass=${this.hass}
         header="Thread"
         back-path="/config/connectivity"
       >

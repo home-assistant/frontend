@@ -382,7 +382,7 @@ export class BarMediaPlayer extends SubscribeMixin(LitElement) {
               ${
                 isBrowser
                   ? this.hass.localize(
-                      "ui.components.media-browser.web-browser"
+                      "ui.components.media-browser.this_device"
                     )
                   : stateObj
                     ? (() => {

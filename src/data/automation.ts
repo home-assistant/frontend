@@ -127,7 +127,8 @@ export interface GeoLocationTrigger extends BaseTrigger {
   trigger: "geo_location";
   source: string;
   zone: string;
-  event: "enter" | "leave";
+  // Home Assistant defaults to "enter"
+  event?: "enter" | "leave";
 }
 
 export interface MqttTrigger extends BaseTrigger {
@@ -186,7 +187,8 @@ export interface ZoneTrigger extends BaseTrigger {
   trigger: "zone";
   entity_id: string | string[];
   zone: string;
-  event: "enter" | "leave";
+  // Home Assistant defaults to "enter"
+  event?: "enter" | "leave";
 }
 
 export interface TagTrigger extends BaseTrigger {
@@ -405,16 +407,20 @@ export const triggerAutomationActions = (
   });
 };
 
-export const deleteAutomation = (hass: HomeAssistant, id: string) =>
-  hass.callApi("DELETE", `config/automation/config/${id}`);
+export const deleteAutomation = (
+  hass: Pick<HomeAssistant, "callApi">,
+  id: string
+) => hass.callApi("DELETE", `config/automation/config/${id}`);
 
 let initialAutomationEditorData: Partial<AutomationConfig> | undefined;
 
-export const fetchAutomationFileConfig = (hass: HomeAssistant, id: string) =>
-  hass.callApi<AutomationConfig>("GET", `config/automation/config/${id}`);
+export const fetchAutomationFileConfig = (
+  hass: Pick<HomeAssistant, "callApi">,
+  id: string
+) => hass.callApi<AutomationConfig>("GET", `config/automation/config/${id}`);
 
 export const getAutomationStateConfig = (
-  hass: HomeAssistant,
+  hass: Pick<HomeAssistant, "callWS">,
   entity_id: string
 ) =>
   hass.callWS<{ config: AutomationConfig }>({

@@ -36,7 +36,6 @@ export class HaConfigVoiceAssistantsAssistants extends LitElement {
 
     return html`
       <hass-tabs-subpage
-        .hass=${this.hass}
         back-path="/config"
         .route=${this.route}
         .tabs=${voiceAssistantTabs}
