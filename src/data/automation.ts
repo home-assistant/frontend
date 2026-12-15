@@ -429,7 +429,7 @@ export const getAutomationStateConfig = (
   });
 
 export const saveAutomationConfig = (
-  hass: HomeAssistant,
+  hass: Pick<HomeAssistant, "callApi">,
   id: string,
   config: AutomationConfig
 ) => hass.callApi<undefined>("POST", `config/automation/config/${id}`, config);

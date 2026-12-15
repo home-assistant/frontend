@@ -22,6 +22,7 @@ import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
+import type { HomeAssistant } from "../../../types";
 import { UndoRedoController } from "../../../common/controllers/undo-redo-controller";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { goBack, navigate } from "../../../common/navigate";
@@ -84,6 +85,8 @@ export class HaScriptEditor extends SubscribeMixin(
     PreventUnsavedMixin(KeyboardShortcutMixin(LitElement))
   )
 ) {
+  @property({ attribute: false }) public hass!: HomeAssistant;
+
   @property({ attribute: false }) public scriptId: string | null = null;
 
   @query("manual-script-editor")

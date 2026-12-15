@@ -1,3 +1,5 @@
+import type { ContextType } from "@lit/context";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type {
   CSSResult,
   LitElement,
@@ -7,6 +9,7 @@ import type {
 import { css, html } from "lit";
 import { property, query, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
+import { consumeEntityState } from "../../../common/decorators/consume-context-entry";
 import { transform } from "../../../common/decorators/transform";
 import { goBack, navigate } from "../../../common/navigate";
 import { debounce } from "../../../common/util/debounce";
@@ -20,7 +23,12 @@ import {
   type ConfigValidationError,
   type ValidationSectionKeys,
 } from "../../../data/config";
-import { fireRelatedContext, fullEntitiesContext } from "../../../data/context";
+import {
+  apiContext,
+  fireRelatedContext,
+  fullEntitiesContext,
+  internationalizationContext,
+} from "../../../data/context";
 import { UNAVAILABLE } from "../../../data/entity/entity";
 import type { EntityRegistryEntry } from "../../../data/entity/entity_registry";
 import {
@@ -109,7 +117,10 @@ export const automationScriptEditorStyles: CSSResult = css`
 `;
 
 export interface EditorDomainHooks<TConfig> {
-  fetchFileConfig(hass: HomeAssistant, id: string): Promise<TConfig>;
+  fetchFileConfig(
+    api: Pick<HomeAssistant, "callApi">,
+    id: string
+  ): Promise<TConfig>;
   normalizeConfig(raw: TConfig, report?: AutomationMigrationReport): TConfig;
   /** The parts of the config `validate_config` checks, none for blueprints. */
   validationSections(
@@ -130,7 +141,12 @@ export const AutomationScriptEditorMixin = <TConfig extends BaseEditorConfig>(
   class AutomationScriptEditorClass extends DirtyStateProviderMixin<
     AutomationEditorConfig<TConfig>
   >()(superClass) {
-    @property({ attribute: false }) public hass!: HomeAssistant;
+    @state()
+    @consume({ context: internationalizationContext, subscribe: true })
+    protected i18n!: ContextType<typeof internationalizationContext>;
+
+    @consume({ context: apiContext, subscribe: true })
+    protected api!: ContextType<typeof apiContext>;
 
     @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
 
@@ -147,6 +163,10 @@ export const AutomationScriptEditorMixin = <TConfig extends BaseEditorConfig>(
     @state() protected yamlErrors?: string;
 
     @state() protected currentEntityId?: string;
+
+    @state()
+    @consumeEntityState({ entityIdPath: ["currentEntityId"] })
+    protected currentStateObj?: HassEntityState;
 
     @state() protected mode: "gui" | "yaml" = "gui";
 
@@ -257,8 +277,8 @@ export const AutomationScriptEditorMixin = <TConfig extends BaseEditorConfig>(
       // Shown before revalidating, so a later save that succeeds closes it
       this._showSaveFailedToast(
         errors.length === 1
-          ? errorMessage(this.hass.localize, errors[0])
-          : this.hass.localize(
+          ? errorMessage(this.i18n.localize, errors[0])
+          : this.i18n.localize(
               "ui.panel.config.automation.editor.errors.problems_found",
               { count: errors.length }
             )
@@ -273,7 +293,7 @@ export const AutomationScriptEditorMixin = <TConfig extends BaseEditorConfig>(
       if (!this.currentEntityId || !this.config) {
         return;
       }
-      if (this.hass.states[this.currentEntityId]?.state !== UNAVAILABLE) {
+      if (this.currentStateObj?.state !== UNAVAILABLE) {
         return;
       }
       const config = this.config;
@@ -285,7 +305,7 @@ export const AutomationScriptEditorMixin = <TConfig extends BaseEditorConfig>(
       let errors: ConfigValidationError[];
       try {
         errors = await validateConfigErrors(
-          this.hass.callWS,
+          this.api.callWS,
           sections,
           this.domainHooks.validationSectionKeys
         );
@@ -345,7 +365,7 @@ export const AutomationScriptEditorMixin = <TConfig extends BaseEditorConfig>(
     /** All errors, for the editors that have no rows to show them on. */
     protected renderConfigErrorsAlert(slot?: string) {
       return renderErrorsAlert(
-        this.hass.localize,
+        this.i18n.localize,
         this.configErrors,
         BLUEPRINT_PATH,
         slot
@@ -355,7 +375,7 @@ export const AutomationScriptEditorMixin = <TConfig extends BaseEditorConfig>(
     private _showSaveFailedToast(problems: string) {
       showEditorToast(this, {
         id: CONFIG_ERRORS_TOAST_ID,
-        message: this.hass.localize(
+        message: this.i18n.localize(
           "ui.panel.config.automation.editor.errors.save_failed",
           { problems }
         ),
@@ -403,7 +423,7 @@ export const AutomationScriptEditorMixin = <TConfig extends BaseEditorConfig>(
       let sectionErrors: ConfigValidationError[];
       try {
         sectionErrors = await validateConfigErrors(
-          this.hass.callWS,
+          this.api.callWS,
           sections,
           sectionKeys
         );
@@ -473,12 +493,12 @@ export const AutomationScriptEditorMixin = <TConfig extends BaseEditorConfig>(
     protected async switchUiMode() {
       if (this.yamlErrors) {
         const result = await showConfirmationDialog(this, {
-          text: html`${this.hass.localize(
+          text: html`${this.i18n.localize(
               "ui.panel.config.automation.editor.switch_ui_yaml_error"
             )}<br /><br />${this.yamlErrors}`,
-          confirmText: this.hass!.localize("ui.common.continue"),
+          confirmText: this.i18n.localize("ui.common.continue"),
           destructive: true,
-          dismissText: this.hass!.localize("ui.common.cancel"),
+          dismissText: this.i18n.localize("ui.common.cancel"),
         });
         if (!result) {
           return;
@@ -544,7 +564,7 @@ export const AutomationScriptEditorMixin = <TConfig extends BaseEditorConfig>(
       const domain = hooks.domain;
       this.clearConfigErrors();
       try {
-        const config = await hooks.fetchFileConfig(this.hass, id);
+        const config = await hooks.fetchFileConfig(this.api, id);
         if (!this.isConnected) {
           return;
         }
@@ -571,7 +591,7 @@ export const AutomationScriptEditorMixin = <TConfig extends BaseEditorConfig>(
           const alertText =
             err.body?.message || err.body || err.error || "Unknown error";
           await showAlertDialog(this, {
-            title: this.hass.localize(
+            title: this.i18n.localize(
               `ui.panel.config.${domain}.editor.load_error_unknown`,
               { err_no: err.status_code ?? "unknown" }
             ),
@@ -590,7 +610,7 @@ export const AutomationScriptEditorMixin = <TConfig extends BaseEditorConfig>(
           return;
         }
         await showAlertDialog(this, {
-          text: this.hass.localize(
+          text: this.i18n.localize(
             `ui.panel.config.${domain}.editor.load_error_not_editable`
           ),
         });
