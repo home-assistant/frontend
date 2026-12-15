@@ -1974,6 +1974,9 @@ export class HaDataTable extends LitElement {
     }
     this._tableElement?.classList.add("measuring-fit");
     this._rows.forEach((row) => {
+      if (row.classList.contains("group-header-row")) {
+        return;
+      }
       const value = row.children[index];
       if (!(value instanceof HTMLElement)) {
         return;
@@ -2001,6 +2004,8 @@ export class HaDataTable extends LitElement {
     // reaches the document, where it closes an open resize menu
     ev.preventDefault();
     this._pressedHandle = undefined;
+    // A menu still waiting on a double click doesn't open over a new drag
+    clearTimeout(this._pendingMenu);
     const handle = ev.currentTarget;
     handle.setPointerCapture(ev.pointerId);
     window.addEventListener("keydown", this._escapeResize);
