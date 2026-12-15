@@ -808,7 +808,7 @@ export class HaScriptEditor extends SubscribeMixin(
 
     try {
       const result = await substituteBlueprint(
-        this.hass,
+        this.hass.callWS,
         "script",
         config.use_blueprint.path,
         config.use_blueprint.input || {}

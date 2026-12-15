@@ -147,7 +147,7 @@ export class HaAutomationEditor extends AutomationScriptEditorMixin<AutomationCo
     },
     fetchBlueprintTriggers: async ({ path, input }) => {
       const result = await substituteBlueprint(
-        this.api,
+        this.api.callWS,
         "automation",
         path,
         input || {}
@@ -729,7 +729,7 @@ export class HaAutomationEditor extends AutomationScriptEditorMixin<AutomationCo
     }
 
     if (changedProps.has("entityId") && this.entityId) {
-      getAutomationStateConfig(this.api, this.entityId).then((c) => {
+      getAutomationStateConfig(this.api.callWS, this.entityId).then((c) => {
         this.config = normalizeAutomationConfig(c.config);
         this._initDirtyTracking(
           { type: "deep", compareKeyOrder: true },
@@ -843,7 +843,10 @@ export class HaAutomationEditor extends AutomationScriptEditorMixin<AutomationCo
     if (!this.currentStateObj) {
       return;
     }
-    triggerAutomationActions(this.api, this.currentStateObj.entity_id);
+    triggerAutomationActions(
+      this.api.callService,
+      this.currentStateObj.entity_id
+    );
   }
 
   private async _toggle(): Promise<void> {
@@ -942,7 +945,7 @@ export class HaAutomationEditor extends AutomationScriptEditorMixin<AutomationCo
 
     try {
       const result = await substituteBlueprint(
-        this.api,
+        this.api.callWS,
         "automation",
         config.use_blueprint.path,
         config.use_blueprint.input || {}
@@ -1004,7 +1007,7 @@ export class HaAutomationEditor extends AutomationScriptEditorMixin<AutomationCo
 
   private async _delete() {
     if (this.automationId) {
-      await deleteAutomation(this.api, this.automationId);
+      await deleteAutomation(this.api.callApi, this.automationId);
       goBack(this.dashboardPath);
     }
   }
@@ -1086,7 +1089,7 @@ export class HaAutomationEditor extends AutomationScriptEditorMixin<AutomationCo
     }
 
     try {
-      await saveAutomationConfig(this.api, id, config);
+      await saveAutomationConfig(this.api.callApi, id, config);
 
       if (this.entityRegistryUpdate !== undefined) {
         let entityId = this.currentEntityId;

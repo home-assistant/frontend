@@ -118,7 +118,7 @@ export const automationScriptEditorStyles: CSSResult = css`
 
 export interface EditorDomainHooks<TConfig> {
   fetchFileConfig(
-    api: Pick<HomeAssistant, "callApi">,
+    callApi: HomeAssistant["callApi"],
     id: string
   ): Promise<TConfig>;
   normalizeConfig(raw: TConfig, report?: AutomationMigrationReport): TConfig;
@@ -564,7 +564,7 @@ export const AutomationScriptEditorMixin = <TConfig extends BaseEditorConfig>(
       const domain = hooks.domain;
       this.clearConfigErrors();
       try {
-        const config = await hooks.fetchFileConfig(this.api, id);
+        const config = await hooks.fetchFileConfig(this.api.callApi, id);
         if (!this.isConnected) {
           return;
         }

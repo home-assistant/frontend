@@ -108,12 +108,12 @@ export const getBlueprintSourceType = (
 export const substituteBlueprint = <
   T extends BlueprintDomain = BlueprintDomain,
 >(
-  hass: Pick<HomeAssistant, "callWS">,
+  callWS: HomeAssistant["callWS"],
   domain: T,
   path: string,
   input: Record<string, any>
 ) =>
-  hass.callWS<BlueprintSubstituteResults[T]>({
+  callWS<BlueprintSubstituteResults[T]>({
     type: "blueprint/substitute",
     domain,
     path,

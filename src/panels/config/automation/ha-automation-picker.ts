@@ -403,10 +403,8 @@ class HaAutomationPicker extends LitElement {
     ): DataTableColumnContainer<AutomationItem> => {
       const triggeredAtColumn = getTriggeredAtTableColumn<AutomationItem>(
         localize,
-        {
-          locale: this._i18n.locale,
-          config: this._config.config,
-        }
+        this._i18n.locale,
+        this._config.config
       );
 
       const columns: DataTableColumnContainer<AutomationItem> = {
@@ -1170,7 +1168,7 @@ class HaAutomationPicker extends LitElement {
   };
 
   private _runActions = (automation: AutomationItem) => {
-    triggerAutomationActions(this._api, automation.entity_id);
+    triggerAutomationActions(this._api.callService, automation.entity_id);
   };
 
   private _editCategory = (automation: AutomationItem) => {
@@ -1240,7 +1238,7 @@ class HaAutomationPicker extends LitElement {
 
   private async _delete(automation: AutomationItem) {
     try {
-      await deleteAutomation(this._api, automation.attributes.id!);
+      await deleteAutomation(this._api.callApi, automation.attributes.id!);
       this._selected = this._selected.filter(
         (entityId) => entityId !== automation.entity_id
       );
@@ -1282,7 +1280,7 @@ class HaAutomationPicker extends LitElement {
       action: async () => {
         const results = await Promise.allSettled(
           automations.map((automation) =>
-            deleteAutomation(this._api, automation.attributes.id!)
+            deleteAutomation(this._api.callApi, automation.attributes.id!)
           )
         );
         failedCount = rejectedItems(results).length;
@@ -1306,14 +1304,14 @@ class HaAutomationPicker extends LitElement {
   private _duplicate = async (automation: AutomationItem) => {
     try {
       const config = await fetchAutomationFileConfig(
-        this._api,
+        this._api.callApi,
         automation.attributes.id!
       );
       duplicateAutomation(config);
     } catch (err: any) {
       if (err.status_code === 404) {
         const response = await getAutomationStateConfig(
-          this._api,
+          this._api.callWS,
           automation.entity_id
         );
         duplicateAutomation(response.config);
@@ -1519,7 +1517,7 @@ ${rejected
   private _handleBulkEnable = async () => {
     const promises: Promise<ServiceCallResponse>[] = [];
     this._selected.forEach((entityId) => {
-      promises.push(turnOnOffEntity(this._api, entityId, true));
+      promises.push(turnOnOffEntity(this._api.callService, entityId, true));
     });
     const result = await Promise.allSettled(promises);
     if (hasRejectedItems(result)) {
@@ -1542,7 +1540,7 @@ ${rejected
   private _handleBulkDisable = async () => {
     const promises: Promise<ServiceCallResponse>[] = [];
     this._selected.forEach((entityId) => {
-      promises.push(turnOnOffEntity(this._api, entityId, false));
+      promises.push(turnOnOffEntity(this._api.callService, entityId, false));
     });
     const result = await Promise.allSettled(promises);
     if (hasRejectedItems(result)) {
