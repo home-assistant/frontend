@@ -22,8 +22,10 @@ import "../../../../components/ha-form/ha-form";
 import type { HaFormSchema } from "../../../../components/ha-form/types";
 import type { ValueChangedEvent } from "../../../../types";
 import type { VisibilityCondition } from "../../common/validate-condition";
-import { migrateEntityHeadingBadgeConfig } from "../../heading-badges/entity-heading-badge-helpers";
-import { DEFAULT_CONFIG } from "../../heading-badges/hui-entity-heading-badge";
+import {
+  DEFAULT_CONFIG,
+  migrateEntityHeadingBadgeConfig,
+} from "../../heading-badges/entity-heading-badge-helpers";
 import type { EntityHeadingBadgeConfig } from "../../heading-badges/types";
 import type { LovelaceGenericElementEditor } from "../../types";
 import { ACTION_RELATED_CONTEXT } from "../../components/hui-action-editor";

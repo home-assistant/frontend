@@ -1,6 +1,11 @@
 import { stateContentWithNameToContent } from "../../../common/entity/legacy_state_content";
 import type { EntityHeadingBadgeConfig } from "./types";
 
+export const DEFAULT_CONFIG: Partial<EntityHeadingBadgeConfig> = {
+  type: "entity",
+  show_icon: true,
+};
+
 export const migrateEntityHeadingBadgeConfig = (
   config: EntityHeadingBadgeConfig
 ): EntityHeadingBadgeConfig => {

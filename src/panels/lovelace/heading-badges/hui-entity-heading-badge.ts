@@ -27,13 +27,11 @@ import type {
   LovelaceHeadingBadge,
   LovelaceHeadingBadgeEditor,
 } from "../types";
-import { migrateEntityHeadingBadgeConfig } from "./entity-heading-badge-helpers";
+import {
+  DEFAULT_CONFIG,
+  migrateEntityHeadingBadgeConfig,
+} from "./entity-heading-badge-helpers";
 import type { EntityHeadingBadgeConfig } from "./types";
-
-export const DEFAULT_CONFIG: Partial<EntityHeadingBadgeConfig> = {
-  type: "entity",
-  show_icon: true,
-};
 
 const DEFAULT_ACTIONS: Pick<
   EntityHeadingBadgeConfig,
