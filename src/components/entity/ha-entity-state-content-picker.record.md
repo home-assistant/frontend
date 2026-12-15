@@ -97,7 +97,7 @@ Built on `LitElement`. Picks an ordered list of things to show for an entity's s
 
 - A `LitElement` that renders `ha-generic-picker`, `ha-chip-set`, `ha-input-chip`, `ha-button` and `ha-sortable`.
 - The field's underline animates its height and colour.
-- Mismatch: the disabled underline is styled with `:host([disabled])`, but `disabled` isn't reflected, so that style only applies when the attribute is set by hand.
+- When disabled, the underline uses the disabled line colour, like `ha-clock-date-format-picker`.
 
 ## 4. Usage
 
@@ -109,3 +109,4 @@ Built on `LitElement`. Picks an ordered list of things to show for an entity's s
 | ------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------- |
 | before record | The no items placeholder is removed while searching | Custom values are allowed, so a search always has a result.                                                                 | code comment   |
 | 2026-12-08    | Invalid CSS fixed                                   | `transform` changed to `transition`. The underline uses the same transition token as `ha-input`, and follows reduced motion | matthiasdebaat |
+| 2026-12-15    | Style that never applied fixed                      | `disabled` is now reflected, so the disabled underline style applies                                                        | matthiasdebaat |

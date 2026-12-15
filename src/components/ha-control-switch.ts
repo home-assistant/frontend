@@ -18,9 +18,9 @@ import "./ha-svg-icon";
 export class HaControlSwitch extends LitElement {
   @property({ type: Boolean }) public disabled = false;
 
-  @property({ type: Boolean }) public vertical = false;
+  @property({ type: Boolean, reflect: true }) public vertical = false;
 
-  @property({ type: Boolean }) public reversed = false;
+  @property({ type: Boolean, reflect: true }) public reversed = false;
 
   @property({ type: Boolean }) public checked = false;
 

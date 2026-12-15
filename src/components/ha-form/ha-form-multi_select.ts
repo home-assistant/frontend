@@ -199,20 +199,6 @@ export class HaFormMultiSelect extends LitElement implements HaFormElement {
       justify-content: center;
       direction: var(--direction);
     }
-    ha-icon-button {
-      color: var(--input-dropdown-icon-color);
-      position: absolute;
-      right: 1em;
-      top: 4px;
-      cursor: pointer;
-      inset-inline-end: 1em;
-      inset-inline-start: initial;
-      direction: var(--direction);
-    }
-    :host([opened]) ha-icon-button {
-      color: var(--primary-color);
-    }
-
     ha-dropdown::part(menu) {
       border-top-left-radius: 0;
       border-top-right-radius: 0;
