@@ -24,7 +24,7 @@ import {
 import { deleteConfigEntry } from "../../../data/config_entries";
 import {
   ATTENTION_SOURCES,
-  DISCOVERY_SOURCES,
+  canIgnoreConfigFlow,
   ignoreConfigFlow,
   localizeConfigFlowTitle,
 } from "../../../data/config_flow";
@@ -70,8 +70,7 @@ export class HaConfigFlowCard extends LitElement {
         .label=${this.flow.localized_title ?? ""}
       >
         ${
-          DISCOVERY_SOURCES.includes(this.flow.context.source) &&
-          this.flow.context.unique_id
+          canIgnoreConfigFlow(this.flow)
             ? html`<ha-button appearance="plain" @click=${this._ignoreFlow}
                 >${this.hass.localize(
                   "ui.panel.config.integrations.ignore.ignore"
@@ -227,8 +226,9 @@ export class HaConfigFlowCard extends LitElement {
   // if the integration isn't loaded or there is some other error.
   private async _fetchApplicationCredentials(entryId: string) {
     try {
-      return (await fetchApplicationCredentialsConfigEntry(this.hass, entryId))
-        .application_credentials_id;
+      return (
+        await fetchApplicationCredentialsConfigEntry(this.hass.callWS, entryId)
+      ).application_credentials_id;
     } catch (_err: any) {
       // We won't prompt the user to remove credentials
       return null;
@@ -269,7 +269,10 @@ export class HaConfigFlowCard extends LitElement {
     }
 
     try {
-      await deleteApplicationCredential(this.hass, applicationCredentialsId);
+      await deleteApplicationCredential(
+        this.hass.callWS,
+        applicationCredentialsId
+      );
     } catch (err: any) {
       showAlertDialog(this, {
         title: this.hass.localize(

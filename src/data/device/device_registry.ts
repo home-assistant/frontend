@@ -242,10 +242,10 @@ export const updateDeviceRegistryEntry = (
   });
 
 export const removeDeviceFromRegistry = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   deviceId: string
 ) =>
-  hass.callWS<null>({
+  callWS<null>({
     type: "config/device_registry/remove",
     device_id: deviceId,
   });

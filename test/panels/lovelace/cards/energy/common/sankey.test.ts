@@ -19,10 +19,7 @@ import type {
 import type { DeviceConsumptionEnergyPreference } from "../../../../../../src/data/energy";
 import type { HomeAssistantRegistries } from "../../../../../../src/types";
 import { createMockComputedStyle } from "../../../../../fixtures/computed-style";
-import {
-  createMockEntityState,
-  mockLocalize,
-} from "../../../../../fixtures/hass";
+import { mockLocalize } from "../../../../../fixtures/hass";
 
 const computedStyle = createMockComputedStyle();
 
@@ -943,7 +940,6 @@ describe("buildSankeyDeviceNodes", () => {
 
       // flow conservation: every device node plus untracked accounts for home
       const { nodes } = buildSankeyLayout({
-        states: {},
         registries: emptyRegistries,
         computedStyle,
         localize: mockLocalize,
@@ -964,18 +960,12 @@ describe("buildSankeyDeviceNodes", () => {
 });
 
 describe("groupSankeyDevicesByFloorAndArea", () => {
-  const states = {
-    "sensor.a": createMockEntityState("sensor.a", "1"),
-    "sensor.b": createMockEntityState("sensor.b", "2"),
-  };
-
-  it("buckets devices by their entity's area and floor, unknown ones under no_area", () => {
+  it("buckets historical device nodes using registry entries alone", () => {
     const nodes: Node[] = [
       { id: "sensor.a", value: 3, index: 4 },
       { id: "sensor.b", value: 2, index: 4 },
     ];
     const { areas, floors } = groupSankeyDevicesByFloorAndArea(
-      states,
       kitchenRegistries,
       nodes
     );
@@ -992,7 +982,6 @@ describe("buildSankeyLayout", () => {
   it("links top-level devices to the root and emits the untracked node above the floor", () => {
     const deviceNodes: SankeyDeviceNode[] = [{ id: "a", value: 10, index: 4 }];
     const { nodes, links } = buildSankeyLayout({
-      states: {},
       registries: emptyRegistries,
       computedStyle,
       localize: mockLocalize,
@@ -1016,7 +1005,6 @@ describe("buildSankeyLayout", () => {
 
   it("omits the untracked node when showUntracked is false", () => {
     const { nodes, links } = buildSankeyLayout({
-      states: {},
       registries: emptyRegistries,
       computedStyle,
       localize: mockLocalize,
@@ -1035,7 +1023,6 @@ describe("buildSankeyLayout", () => {
 
   it("suppresses the untracked node at or below the floor", () => {
     const { nodes } = buildSankeyLayout({
-      states: {},
       registries: emptyRegistries,
       computedStyle,
       localize: mockLocalize,
@@ -1052,7 +1039,6 @@ describe("buildSankeyLayout", () => {
 
   it("honors a non-home root node id (single-source water-flow case)", () => {
     const { links } = buildSankeyLayout({
-      states: {},
       registries: emptyRegistries,
       computedStyle,
       localize: mockLocalize,
@@ -1073,7 +1059,6 @@ describe("buildSankeyLayout", () => {
 
   it("numbers device sections and the untracked node by section depth", () => {
     const { nodes } = buildSankeyLayout({
-      states: {},
       registries: emptyRegistries,
       computedStyle,
       localize: mockLocalize,
@@ -1097,10 +1082,6 @@ describe("buildSankeyLayout", () => {
 
   it("builds floor and area nodes and links devices through them", () => {
     const { nodes, links } = buildSankeyLayout({
-      states: {
-        "sensor.a": createMockEntityState("sensor.a", "3"),
-        "sensor.b": createMockEntityState("sensor.b", "2"),
-      },
       registries: kitchenRegistries,
       computedStyle,
       localize: mockLocalize,

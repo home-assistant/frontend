@@ -386,14 +386,14 @@ export class AssistPref extends LitElement {
         this.cloudStatus?.logged_in && this.cloudStatus.active_subscription,
       pipeline,
       createPipeline: async (values) => {
-        const created = await createAssistPipeline(this.hass!, values);
+        const created = await createAssistPipeline(this.hass.callWS, values);
         this._pipelines = this._pipelines!.concat(created);
       },
       ...(pipeline && "id" in pipeline
         ? {
             updatePipeline: async (values) => {
               const updated = await updateAssistPipeline(
-                this.hass,
+                this.hass.callWS,
                 pipeline.id,
                 values
               );

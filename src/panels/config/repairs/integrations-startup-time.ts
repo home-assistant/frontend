@@ -1,9 +1,20 @@
+import type { ContextType } from "@lit/context";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-card";
 import "../../../components/item/ha-list-item-button";
 import "../../../components/list/ha-list-base";
+import {
+  apiContext,
+  brandsAccessTokenContext,
+  configContext,
+  uiContext,
+} from "../../../data/context";
 import type {
   IntegrationManifest,
   IntegrationSetup,
@@ -13,15 +24,34 @@ import {
   fetchIntegrationManifests,
   fetchIntegrationSetups,
 } from "../../../data/integration";
-import type { HomeAssistant } from "../../../types";
+import type { HomeAssistantConfig, HomeAssistantUI } from "../../../types";
 import { brandsUrl } from "../../../util/brands-url";
-import { documentationUrl } from "../../../util/documentation-url";
+import { documentationUrlForVersion } from "../../../util/documentation-url";
 
 @customElement("integrations-startup-time")
 class IntegrationsStartupTime extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean }) public narrow = false;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _config!: HomeAssistantConfig;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, boolean | undefined>({
+    transformer: ({ themes }) => themes?.darkMode,
+  })
+  private _darkMode?: boolean;
+
+  @state()
+  @consume({ context: brandsAccessTokenContext, subscribe: true })
+  // @ts-ignore re-render trigger only, its value is never read
+  private _brandsAccessToken?: string;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _manifests?: Record<string, IntegrationManifest>;
 
@@ -45,8 +75,8 @@ class IntegrationsStartupTime extends LitElement {
           const docLink =
             (manifest
               ? manifest.is_built_in
-                ? documentationUrl(
-                    this.hass,
+                ? documentationUrlForVersion(
+                    this._config.config.version,
                     `/integrations/${manifest.domain}`
                   )
                 : manifest.documentation
@@ -62,16 +92,16 @@ class IntegrationsStartupTime extends LitElement {
                   {
                     domain: setup.domain,
                     type: "icon",
-                    darkOptimized: this.hass.themes?.darkMode,
+                    darkOptimized: this._darkMode,
                   },
-                  this.hass.auth.data.hassUrl
+                  this._config.auth?.data.hassUrl
                 )}
                 crossorigin="anonymous"
                 referrerpolicy="no-referrer"
                 slot="start"
               />
               <span slot="headline">
-                ${domainToName(this.hass.localize, setup.domain, manifest)}
+                ${domainToName(this._localize, setup.domain, manifest)}
               </span>
               <span slot="supporting-text">${setup.domain}</span>
               <span slot="end">
@@ -86,14 +116,14 @@ class IntegrationsStartupTime extends LitElement {
 
   private async _fetchManifests() {
     const manifests = {};
-    for (const manifest of await fetchIntegrationManifests(this.hass)) {
+    for (const manifest of await fetchIntegrationManifests(this._api.callWS)) {
       manifests[manifest.domain] = manifest;
     }
     this._manifests = manifests;
   }
 
   private async _fetchSetups() {
-    const setups = await fetchIntegrationSetups(this.hass.callWS);
+    const setups = await fetchIntegrationSetups(this._api.callWS);
     this._setups = setups.sort((a, b) => {
       if (a.seconds === b.seconds) {
         return 0;

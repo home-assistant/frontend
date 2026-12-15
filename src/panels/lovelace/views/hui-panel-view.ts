@@ -12,10 +12,7 @@ import "../../../components/ha-button";
 import type { LovelaceViewElement } from "../../../data/lovelace";
 import { internationalizationContext } from "../../../data/context";
 import type { LovelaceViewConfig } from "../../../data/lovelace/config/view";
-import type {
-  HomeAssistant,
-  HomeAssistantInternationalization,
-} from "../../../types";
+import type { HomeAssistantInternationalization } from "../../../types";
 import type { HuiCard } from "../cards/hui-card";
 import type { HuiCardOptions } from "../components/hui-card-options";
 import type { Lovelace } from "../types";
@@ -24,8 +21,6 @@ let editCodeLoaded = false;
 
 @customElement("hui-panel-view")
 export class PanelView extends LitElement implements LovelaceViewElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public lovelace?: Lovelace;
 
   @property({ attribute: false }) public path?: ConfigPath;
@@ -125,7 +120,6 @@ export class PanelView extends LitElement implements LovelaceViewElement {
     }
 
     const wrapper = document.createElement("hui-card-options");
-    wrapper.hass = this.hass;
     wrapper.lovelace = this.lovelace;
     wrapper.path = [...this.path!, "cards", 0];
     wrapper.hidePosition = true;

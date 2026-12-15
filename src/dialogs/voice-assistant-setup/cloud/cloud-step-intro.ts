@@ -1,26 +1,38 @@
 import { mdiEarth, mdiMicrophoneMessage, mdiOpenInNew } from "@mdi/js";
 import { LitElement, css, html } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-button";
 import "../../../components/ha-svg-icon";
-import type { HomeAssistant } from "../../../types";
+import { uiContext } from "../../../data/context";
+import type { HomeAssistantUI } from "../../../types";
 import { AssistantSetupStyles } from "../styles";
 import "../../../components/voice-assistant-brand-icon";
 
 @customElement("cloud-step-intro")
 export class CloudStepIntro extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, boolean | undefined>({
+    transformer: ({ themes }) => themes?.darkMode,
+  })
+  private _darkMode?: boolean;
 
   render() {
     return html`<div class="content">
         <img
           class="nabu-casa-logo"
-          src=${`/static/images/logo_nabu_casa${this.hass.themes?.darkMode ? "_dark" : ""}.png`}
+          src=${`/static/images/logo_nabu_casa${this._darkMode ? "_dark" : ""}.png`}
           alt="Nabu Casa logo"
         />
         <h1>
-          ${this.hass.localize(
+          ${this._localize(
             "ui.panel.config.voice_assistants.satellite_wizard.cloud.title"
           )}
         </h1>
@@ -32,13 +44,13 @@ export class CloudStepIntro extends LitElement {
               </div>
             </div>
             <h2>
-              ${this.hass.localize(
+              ${this._localize(
                 "ui.panel.config.voice_assistants.assistants.cloud.features.speech.title"
               )}
               <span class="no-wrap"></span>
             </h2>
             <p>
-              ${this.hass.localize(
+              ${this._localize(
                 "ui.panel.config.voice_assistants.assistants.cloud.features.speech.text"
               )}
             </p>
@@ -50,13 +62,13 @@ export class CloudStepIntro extends LitElement {
               </div>
             </div>
             <h2>
-              ${this.hass.localize(
+              ${this._localize(
                 "ui.panel.config.voice_assistants.assistants.cloud.features.remote_access.title"
               )}
               <span class="no-wrap"></span>
             </h2>
             <p>
-              ${this.hass.localize(
+              ${this._localize(
                 "ui.panel.config.voice_assistants.assistants.cloud.features.remote_access.text"
               )}
             </p>
@@ -71,12 +83,12 @@ export class CloudStepIntro extends LitElement {
               </voice-assistant-brand-icon>
             </div>
             <h2>
-              ${this.hass.localize(
+              ${this._localize(
                 "ui.panel.config.voice_assistants.assistants.cloud.features.assistants.title"
               )}
             </h2>
             <p>
-              ${this.hass.localize(
+              ${this._localize(
                 "ui.panel.config.voice_assistants.assistants.cloud.features.assistants.text"
               )}
             </p>
@@ -94,7 +106,7 @@ export class CloudStepIntro extends LitElement {
           nabucasa.com
         </ha-button>
         <ha-button @click=${this._signUp}
-          >${this.hass.localize(
+          >${this._localize(
             "ui.panel.config.cloud.register.headline"
           )}</ha-button
         >

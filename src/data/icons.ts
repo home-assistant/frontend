@@ -500,17 +500,18 @@ export const entityIcon = async (
 };
 
 export const entryIcon = async (
-  hass: HomeAssistant,
-  entry: EntityRegistryEntry | EntityRegistryDisplayEntry
+  hassConfig: HomeAssistant["config"],
+  hassConnection: Connection,
+  entry: EntityRegistryEntry | EntityRegistryDisplayEntry,
+  stateObj?: HassEntityState
 ) => {
   if (entry.icon) {
     return entry.icon;
   }
-  const stateObj = hass.states[entry.entity_id] as HassEntityState | undefined;
   const domain = computeDomain(entry.entity_id);
   return getEntityIcon(
-    hass.config,
-    hass.connection,
+    hassConfig,
+    hassConnection,
     domain,
     stateObj,
     undefined,

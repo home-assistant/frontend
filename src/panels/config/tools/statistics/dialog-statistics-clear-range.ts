@@ -230,10 +230,14 @@ class DialogStatisticsClearRange extends DialogMixin<DialogStatisticsClearRangeP
     this._busy = true;
     this._error = undefined;
     try {
-      await clearStatistics(this._api, [this.params!.statistic.statistic_id], {
-        start: this._start,
-        end: this._end,
-      });
+      await clearStatistics(
+        this._api.callWS,
+        [this.params!.statistic.statistic_id],
+        {
+          start: this._start,
+          end: this._end,
+        }
+      );
     } catch (err: any) {
       this._busy = false;
       this._error = err.message || err;

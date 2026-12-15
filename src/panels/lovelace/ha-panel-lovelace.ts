@@ -137,7 +137,6 @@ export class LovelacePanel extends LitElement {
     if (panelState === "error") {
       return html`
         <hass-error-screen
-          .hass=${this.hass}
           title=${domainToName(this.hass!.localize, "lovelace")}
           .error=${this._errorMsg}
         >
@@ -159,11 +158,7 @@ export class LovelacePanel extends LitElement {
     }
 
     return html`
-      <hass-loading-screen
-        rootnav
-        .hass=${this.hass}
-        .narrow=${this.narrow}
-      ></hass-loading-screen>
+      <hass-loading-screen rootnav .narrow=${this.narrow}></hass-loading-screen>
     `;
   }
 
@@ -327,7 +322,7 @@ export class LovelacePanel extends LitElement {
         preloadWindow.llResProm?.catch(fetchDashboardResources) ??
         fetchDashboardResources();
       resourcesProm.then((resources) =>
-        loadLovelaceResources(resources, this.hass!)
+        loadLovelaceResources(resources, this.hass!.hassUrl)
       );
     }
     // Refreshing a YAML config can trigger an update event. We will ignore
@@ -367,7 +362,7 @@ export class LovelacePanel extends LitElement {
 
       // If there is no dashboard called "lovelace", redirect to /home
       if (this.urlPath === "lovelace") {
-        const dashboards = await fetchDashboards(this.hass!);
+        const dashboards = await fetchDashboards(this.hass!.callWS);
         const dashboard = dashboards.find((d) => d.url_path === "lovelace");
         if (!dashboard) {
           this._redirectToHome();
@@ -467,7 +462,7 @@ export class LovelacePanel extends LitElement {
             mode: "storage",
           });
           this._ignoreNextUpdateEvent = true;
-          await saveConfig(this.hass!, urlPath, newConfig);
+          await saveConfig(this.hass!.callWS, urlPath, newConfig);
         } catch (err: any) {
           // eslint-disable-next-line
           console.error(err);
@@ -497,7 +492,7 @@ export class LovelacePanel extends LitElement {
             mode: "storage",
           });
           this._ignoreNextUpdateEvent = true;
-          await saveConfig(this.hass!, urlPath, defaultConfig);
+          await saveConfig(this.hass!.callWS, urlPath, defaultConfig);
         } catch (err: any) {
           // eslint-disable-next-line
           console.error(err);

@@ -430,7 +430,6 @@ class HaConfigBackupBackups extends SubscribeMixin(LitElement) {
             path: `/config/backup/list`,
           },
         ]}
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config/backup/overview"
         clickable

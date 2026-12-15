@@ -170,7 +170,6 @@ export class HaScriptEditor extends SubscribeMixin(
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .route=${this.route}
         .backCallback=${this.backTapped}
@@ -420,7 +419,6 @@ export class HaScriptEditor extends SubscribeMixin(
                       useBlueprint
                         ? html`
                             <blueprint-script-editor
-                              .hass=${this.hass}
                               .narrow=${this.narrow}
                               .isWide=${this.isWide}
                               .config=${this.config}
@@ -434,7 +432,6 @@ export class HaScriptEditor extends SubscribeMixin(
                           `
                         : html`
                             <manual-script-editor
-                              .hass=${this.hass}
                               .narrow=${this.narrow}
                               .isWide=${this.isWide}
                               .config=${this.config}

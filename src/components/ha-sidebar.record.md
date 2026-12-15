@@ -49,7 +49,7 @@ Built on `LitElement` with `SubscribeMixin` and `ScrollableFadeMixin`. The app's
 - `function.1` Shows the panels in the user's order, without hidden panels. The default panel always shows.
 - `function.2` Holding the header opens the dialog to edit the sidebar.
 - `function.3` The toggle button fires `hass-toggle-menu`. Notifications fires `hass-show-notifications`.
-- `function.4` Admins get settings with a badge for updates and repairs. Others get the companion app settings when the app has them.
+- `function.4` Admins get settings with a badge for updates, repairs and a pending restart or reboot, which counts as one. Others get the companion app settings when the app has them.
 
 **Variants** `[review]`
 

@@ -158,7 +158,6 @@ class ZWaveJSConfigDashboard extends LitElement {
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .header=${this.hass.localize(
           "ui.panel.config.zwave_js.navigation.general"
@@ -682,7 +681,7 @@ class ZWaveJSConfigDashboard extends LitElement {
       fetchZwaveNetworkStatus(this.hass!.connection, {
         entry_id: this.configEntryId,
       }),
-      fetchZwaveProvisioningEntries(this.hass!, this.configEntryId),
+      fetchZwaveProvisioningEntries(this.hass!.callWS, this.configEntryId),
     ]);
 
     this._provisioningEntries = provisioningEntries;
@@ -693,7 +692,7 @@ class ZWaveJSConfigDashboard extends LitElement {
 
     try {
       const status = await fetchZwaveDataCollectionStatus(
-        this.hass,
+        this.hass.callWS,
         this.configEntryId
       );
       this._dataCollectionOptIn =

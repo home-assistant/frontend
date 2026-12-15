@@ -2,12 +2,17 @@ import { mdiOpenInNew } from "@mdi/js";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-dialog-footer";
 import { showConfirmationDialog } from "../../../../dialogs/generic/show-dialog-box";
+import { configContext } from "../../../../data/context";
 import { haStyle, haStyleDialog } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
-import { documentationUrl } from "../../../../util/documentation-url";
+import type { HomeAssistantConfig } from "../../../../types";
+import { documentationUrlForVersion } from "../../../../util/documentation-url";
 import type { WebhookDialogParams } from "./show-dialog-manage-cloudhook";
 
 import "../../../../components/ha-button";
@@ -16,7 +21,14 @@ import "../../../../components/input/ha-input-copy";
 
 @customElement("dialog-manage-cloudhook")
 export class DialogManageCloudhook extends LitElement {
-  protected hass?: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, string>({
+    transformer: ({ config }) => config?.version ?? "",
+  })
+  private _version!: string;
 
   @state() private _params?: WebhookDialogParams;
 
@@ -44,15 +56,18 @@ export class DialogManageCloudhook extends LitElement {
     const { webhook, cloudhook } = this._params;
     const docsUrl =
       webhook.domain === "automation"
-        ? documentationUrl(
-            this.hass!,
+        ? documentationUrlForVersion(
+            this._version,
             "/docs/automation/trigger/#webhook-trigger"
           )
-        : documentationUrl(this.hass!, `/integrations/${webhook.domain}/`);
+        : documentationUrlForVersion(
+            this._version,
+            `/integrations/${webhook.domain}/`
+          );
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${this.hass!.localize(
+        header-title=${this._localize(
           "ui.panel.config.cloud.dialog_cloudhook.webhook_for",
           { name: webhook.name }
         )}
@@ -63,16 +78,16 @@ export class DialogManageCloudhook extends LitElement {
             ${
               cloudhook.managed
                 ? html`
-                    ${this.hass!.localize(
+                    ${this._localize(
                       "ui.panel.config.cloud.dialog_cloudhook.managed_by_integration"
                     )}
                   `
                 : html`
-                    ${this.hass!.localize(
+                    ${this._localize(
                       "ui.panel.config.cloud.dialog_cloudhook.info_disable_webhook"
                     )}
                     <button class="link" @click=${this._disableWebhook}>
-                      ${this.hass!.localize(
+                      ${this._localize(
                         "ui.panel.config.cloud.dialog_cloudhook.link_disable_webhook"
                       )}</button
                     >.
@@ -83,7 +98,7 @@ export class DialogManageCloudhook extends LitElement {
           <ha-input-copy
             readonly
             .value=${cloudhook.cloudhook_url}
-            .label=${this.hass!.localize("ui.panel.config.common.copy_link")}
+            .label=${this._localize("ui.panel.config.common.copy_link")}
           ></ha-input-copy>
         </div>
 
@@ -95,15 +110,13 @@ export class DialogManageCloudhook extends LitElement {
             rel="noreferrer"
             appearance="plain"
           >
-            ${this.hass!.localize(
+            ${this._localize(
               "ui.panel.config.cloud.dialog_cloudhook.view_documentation"
             )}
             <ha-svg-icon slot="end" .path=${mdiOpenInNew}></ha-svg-icon>
           </ha-button>
           <ha-button slot="primaryAction" @click=${this.closeDialog}>
-            ${this.hass!.localize(
-              "ui.panel.config.cloud.dialog_cloudhook.close"
-            )}
+            ${this._localize("ui.panel.config.cloud.dialog_cloudhook.close")}
           </ha-button>
         </ha-dialog-footer>
       </ha-dialog>
@@ -112,15 +125,15 @@ export class DialogManageCloudhook extends LitElement {
 
   private async _disableWebhook() {
     const confirmed = await showConfirmationDialog(this, {
-      title: this.hass!.localize(
+      title: this._localize(
         "ui.panel.config.cloud.dialog_cloudhook.confirm_disable_title"
       ),
-      text: this.hass!.localize(
+      text: this._localize(
         "ui.panel.config.cloud.dialog_cloudhook.confirm_disable_text",
         { name: this._params!.webhook.name }
       ),
-      dismissText: this.hass!.localize("ui.common.cancel"),
-      confirmText: this.hass!.localize("ui.common.disable"),
+      dismissText: this._localize("ui.common.cancel"),
+      confirmText: this._localize("ui.common.disable"),
       destructive: true,
     });
     if (confirmed) {

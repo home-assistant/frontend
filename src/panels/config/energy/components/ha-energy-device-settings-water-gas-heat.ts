@@ -11,12 +11,17 @@ import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { repeat } from "lit/directives/repeat";
 import memoizeOne from "memoize-one";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import type { ContextType } from "@lit/context";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { stopPropagation } from "../../../../common/dom/stop_propagation";
-import type { LocalizeKeys } from "../../../../common/translations/localize";
-import { computeAreaName } from "../../../../common/entity/compute_area_name";
-import { getEntityAreaId } from "../../../../common/entity/context/get_entity_context";
+import type {
+  LocalizeFunc,
+  LocalizeKeys,
+} from "../../../../common/translations/localize";
 import "../../../../components/automation/ha-automation-row";
 import "../../../../components/ha-card";
 import "../../../../components/ha-button";
@@ -33,9 +38,10 @@ import type {
 } from "../../../../data/energy";
 import {
   computeEnergyDeviceLabels,
+  computeEnergyStatisticArea,
   getEnergyGasUnitClass,
-  getWaterGasDevices,
-  getWaterGasDevicesKey,
+  getWaterGasHeatDevices,
+  getWaterGasHeatDevicesKey,
   saveEnergyPreferences,
 } from "../../../../data/energy";
 import type { StatisticsMetaData } from "../../../../data/recorder";
@@ -43,9 +49,21 @@ import {
   showAlertDialog,
   showConfirmationDialog,
 } from "../../../../dialogs/generic/show-dialog-box";
+import {
+  apiContext,
+  configContext,
+  connectionContext,
+  formattersContext,
+  registriesContext,
+  statesContext,
+  uiContext,
+} from "../../../../data/context";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
-import { documentationUrl } from "../../../../util/documentation-url";
+import type {
+  HomeAssistantConfig,
+  HomeAssistantFormatters,
+} from "../../../../types";
+import { documentationUrlForVersion } from "../../../../util/documentation-url";
 import { showEnergySettingsDialog } from "../dialogs/show-dialogs-energy";
 import type { EnergyEditorConfig } from "../editors/energy-editor";
 import "../ha-energy-editor-page";
@@ -59,10 +77,8 @@ const ICONS: Record<DeviceResource, string> = {
   heat: mdiRadiator,
 };
 
-@customElement("ha-energy-device-settings-water-gas")
-export class EnergyDeviceSettingsWaterGas extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
+@customElement("ha-energy-device-settings-water-gas-heat")
+export class EnergyDeviceSettingsWaterGasHeat extends LitElement {
   @property({ attribute: false }) public resource!: DeviceResource;
 
   @property({ attribute: false })
@@ -82,8 +98,44 @@ export class EnergyDeviceSettingsWaterGas extends LitElement {
 
   @property({ type: Boolean }) public narrow = false;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: ContextType<typeof statesContext>;
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  @transform<
+    HomeAssistantFormatters,
+    HomeAssistantFormatters["formatEntityName"]
+  >({
+    transformer: ({ formatEntityName }) => formatEntityName,
+  })
+  private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
+
+  @state()
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries!: ContextType<typeof registriesContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, string | undefined>({
+    transformer: (value) => value?.config?.version,
+  })
+  private _haVersion?: string;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
+
+  @consume({ context: uiContext, subscribe: true })
+  private _ui!: ContextType<typeof uiContext>;
+
   private get _devices(): DeviceConsumptionEnergyPreference[] {
-    return getWaterGasDevices(this.preferences, this.resource);
+    return getWaterGasHeatDevices(this.preferences, this.resource);
   }
 
   private _withDevices(
@@ -91,12 +143,12 @@ export class EnergyDeviceSettingsWaterGas extends LitElement {
   ): EnergyPreferences {
     return {
       ...this.preferences,
-      [getWaterGasDevicesKey(this.resource)]: devices,
+      [getWaterGasHeatDevicesKey(this.resource)]: devices,
     } as EnergyPreferences;
   }
 
   private _t(key: string): string {
-    return this.hass.localize(
+    return this._localize(
       `ui.panel.config.energy.device_consumption_${this.resource}.${key}` as LocalizeKeys
     );
   }
@@ -104,7 +156,6 @@ export class EnergyDeviceSettingsWaterGas extends LitElement {
   protected render(): TemplateResult {
     if (this.listPath && this.editKey !== undefined) {
       return html`<ha-energy-editor-page
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .backPath=${this.listPath}
         .config=${this._editorPage(this.editKey)}
@@ -113,7 +164,7 @@ export class EnergyDeviceSettingsWaterGas extends LitElement {
 
     const devices = this._devices;
     const validation =
-      this.validationResult?.[getWaterGasDevicesKey(this.resource)];
+      this.validationResult?.[getWaterGasHeatDevicesKey(this.resource)];
 
     return html`
       <ha-card>
@@ -128,8 +179,8 @@ export class EnergyDeviceSettingsWaterGas extends LitElement {
             <a
               target="_blank"
               rel="noopener noreferrer"
-              href=${documentationUrl(
-                this.hass,
+              href=${documentationUrlForVersion(
+                this._haVersion ?? "",
                 `/docs/energy/${this.resource}/#individual-${this.resource}-devices`
               )}
               >${this._t("learn_more")}</a
@@ -138,7 +189,6 @@ export class EnergyDeviceSettingsWaterGas extends LitElement {
           ${validation?.map(
             (result) => html`
               <ha-energy-validation-result
-                .hass=${this.hass}
                 .issues=${result}
               ></ha-energy-validation-result>
             `
@@ -179,14 +229,11 @@ export class EnergyDeviceSettingsWaterGas extends LitElement {
     device: DeviceConsumptionEnergyPreference,
     index: number
   ) {
-    const entityState = this.hass.states[device.stat_consumption];
-    const areaId = getEntityAreaId(
-      device.stat_consumption,
-      this.hass.entities,
-      this.hass.devices
+    const entityState = this._states[device.stat_consumption];
+    const areaName = computeEnergyStatisticArea(
+      this._registries,
+      device.stat_consumption
     );
-    const area = areaId ? this.hass.areas[areaId] : undefined;
-    const areaName = area ? computeAreaName(area) : undefined;
     return html`
       <ha-card outlined>
         <ha-automation-row
@@ -214,14 +261,14 @@ export class EnergyDeviceSettingsWaterGas extends LitElement {
             }
           </div>
           ${this._renderIssueIndicator(
-            this.validationResult?.[getWaterGasDevicesKey(this.resource)]?.[
+            this.validationResult?.[getWaterGasHeatDevicesKey(this.resource)]?.[
               index
             ],
             index
           )}
           <ha-icon-button
             slot="icons"
-            .label=${this.hass.localize("ui.common.delete")}
+            .label=${this._localize("ui.common.delete")}
             .path=${mdiDelete}
             .device=${device}
             @click=${this._deleteDeviceClicked}
@@ -239,8 +286,8 @@ export class EnergyDeviceSettingsWaterGas extends LitElement {
 
   private _deviceName(device: DeviceConsumptionEnergyPreference) {
     return this._deviceLabels(
-      this.hass.states,
-      this.hass.formatEntityName,
+      this._states,
+      this._formatEntityName,
       this._devices,
       this.statsMetadata
     )[device.stat_consumption];
@@ -255,7 +302,7 @@ export class EnergyDeviceSettingsWaterGas extends LitElement {
     }
     const titles = issues.map(
       (issue) =>
-        this.hass.localize(`component.energy.issues.${issue.type}.title`) ||
+        this._localize(`component.energy.issues.${issue.type}.title`) ||
         issue.type
     );
     const label = titles.join("\n");
@@ -311,7 +358,7 @@ export class EnergyDeviceSettingsWaterGas extends LitElement {
     const params = {
       statsMetadata: this.statsMetadata,
       device: device ? { ...device } : undefined,
-      device_consumptions: getWaterGasDevices(preferences, this.resource),
+      device_consumptions: getWaterGasHeatDevices(preferences, this.resource),
       saveCallback: (newDevice: DeviceConsumptionEnergyPreference) =>
         this._saveDevice(newDevice, device),
     };
@@ -381,7 +428,7 @@ export class EnergyDeviceSettingsWaterGas extends LitElement {
       editor,
       title: this._deviceName(device),
       delete: {
-        label: this.hass.localize("ui.common.delete"),
+        label: this._localize("ui.common.delete"),
         action: () => this._deleteDevice(device),
       },
     };
@@ -404,11 +451,11 @@ export class EnergyDeviceSettingsWaterGas extends LitElement {
   }
 
   private _sanitizeParents(prefs: EnergyPreferences): EnergyPreferences {
-    const devices = getWaterGasDevices(prefs, this.resource);
+    const devices = getWaterGasHeatDevices(prefs, this.resource);
     const statIds = devices.map((d) => d.stat_consumption);
     return {
       ...prefs,
-      [getWaterGasDevicesKey(this.resource)]: devices.map((d) =>
+      [getWaterGasHeatDevicesKey(this.resource)]: devices.map((d) =>
         d.included_in_stat && !statIds.includes(d.included_in_stat)
           ? { ...d, included_in_stat: undefined }
           : d
@@ -426,7 +473,7 @@ export class EnergyDeviceSettingsWaterGas extends LitElement {
   ): Promise<boolean> {
     if (
       !(await showConfirmationDialog(this, {
-        title: this.hass.localize("ui.panel.config.energy.delete_source"),
+        title: this._localize("ui.panel.config.energy.delete_source"),
       }))
     ) {
       return false;
@@ -446,7 +493,7 @@ export class EnergyDeviceSettingsWaterGas extends LitElement {
       );
     } catch (err: any) {
       showAlertDialog(this, {
-        title: this.hass.localize("ui.panel.config.energy.save_config_failed", {
+        title: this._localize("ui.panel.config.energy.save_config_failed", {
           error: err.message,
         }),
       });
@@ -456,7 +503,12 @@ export class EnergyDeviceSettingsWaterGas extends LitElement {
   }
 
   private async _savePreferences(preferences: EnergyPreferences) {
-    const result = await saveEnergyPreferences(this.hass, preferences);
+    const result = await saveEnergyPreferences(
+      this._api.callWS,
+      this._connection.connection,
+      this._ui.panelUrl,
+      preferences
+    );
     fireEvent(this, "value-changed", { value: result });
     return result;
   }
@@ -476,6 +528,6 @@ export class EnergyDeviceSettingsWaterGas extends LitElement {
 
 declare global {
   interface HTMLElementTagNameMap {
-    "ha-energy-device-settings-water-gas": EnergyDeviceSettingsWaterGas;
+    "ha-energy-device-settings-water-gas-heat": EnergyDeviceSettingsWaterGasHeat;
   }
 }

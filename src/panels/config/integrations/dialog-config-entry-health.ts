@@ -164,7 +164,7 @@ class DialogConfigEntryHealth extends DialogMixin<ConfigEntryHealthDialogParams>
     // are loaded again when the language changes.
     this._i18n.loadBackendTranslation("system_health");
     this._systemHealthUnsub = subscribeSystemHealthInfo(
-      this._connection,
+      this._connection.connection,
       (info: SystemHealthInfo | undefined) => {
         // Undefined marks the end of the updates, keep what was received.
         if (info) {

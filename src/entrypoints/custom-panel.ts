@@ -1,10 +1,18 @@
+import { ContextProvider } from "@lit/context";
 import type { Connection } from "home-assistant-js-websocket";
 import type { CSSResult } from "lit";
 import { fireEvent } from "../common/dom/fire_event";
 import { isNavigationClick } from "../common/dom/is-navigation-click";
 import { navigate } from "../common/navigate";
+import {
+  configContext,
+  internationalizationContext,
+  uiContext,
+} from "../data/context";
+import { updateHassGroups } from "../data/context/updateContext";
 import type { CustomPanelInfo } from "../data/panel_custom";
 import { baseEntrypointStyles } from "../resources/styles";
+import type { HomeAssistant } from "../types";
 import { createCustomPanelElement } from "../util/custom-panel/create-custom-panel-element";
 import { dropRealmCollections } from "../util/custom-panel/drop-realm-collections";
 import { loadCustomPanel } from "../util/custom-panel/load-custom-panel";
@@ -86,7 +94,21 @@ function initialize(
       errorStyle.innerHTML = (baseEntrypointStyles as CSSResult).cssText;
       document.body.appendChild(errorStyle);
 
-      errorScreen.hass = properties.hass;
+      const hass = properties.hass as HomeAssistant | undefined;
+      if (hass) {
+        new ContextProvider(document.body, {
+          context: internationalizationContext,
+          initialValue: updateHassGroups.internationalization(hass),
+        });
+        new ContextProvider(document.body, {
+          context: configContext,
+          initialValue: updateHassGroups.config(hass),
+        });
+        new ContextProvider(document.body, {
+          context: uiContext,
+          initialValue: updateHassGroups.ui(hass),
+        });
+      }
       document.body.appendChild(errorScreen);
     }
   );

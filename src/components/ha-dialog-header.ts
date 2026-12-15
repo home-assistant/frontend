@@ -18,6 +18,7 @@ import { customElement, property } from "lit/decorators";
  * @cssprop --ha-dialog-header-title-height - Height of the title, set to `auto` when it wraps.
  * @cssprop --ha-dialog-header-title-color - Color of the title.
  * @cssprop --ha-dialog-header-subtitle-color - Color of the subtitle.
+ * @cssprop --mdc-dialog-scroll-divider-color - Color of the border below the header. Deprecated, legacy.
  *
  * @attr {("above"|"below")} subtitle-position - Position of the subtitle relative to the title. Defaults to "below".
  * @attr {boolean} show-border - Shows a border below the header.

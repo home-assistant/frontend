@@ -295,7 +295,7 @@ export default <T extends Constructor<HassElement>>(superClass: T) =>
           ]);
         const [info, repos] = await Promise.all([
           fetchHassioAddonInfo(this.hass!.callWS, myParams.get("app")!),
-          fetchStoreRepositories(this.hass!),
+          fetchStoreRepositories(this.hass!.callWS),
         ]);
         const repo = repos.find((r) => r.slug === info.repository);
 

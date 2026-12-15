@@ -53,15 +53,12 @@ import {
   internationalizationContext,
 } from "../data/context";
 import { KeyboardShortcutMixin } from "../mixins/keyboard-shortcut-mixin";
-import type { HomeAssistant, Route } from "../types";
+import type { Route } from "../types";
 import "./hass-tabs-subpage";
 import type { PageNavigation } from "./hass-tabs-subpage";
 
 @customElement("hass-tabs-subpage-data-table")
 export class HaTabsSubpageDataTable extends KeyboardShortcutMixin(LitElement) {
-  // Unread, kept for callers that still pass it until they move to contexts
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @state()
   @consume({ context: configContext, subscribe: true })
   private _hassConfig!: ContextType<typeof configContext>;
@@ -291,7 +288,7 @@ export class HaTabsSubpageDataTable extends KeyboardShortcutMixin(LitElement) {
     ) {
       this.showTabs =
         this.tabs.filter((page) =>
-          canShowPage({ ...this._hassConfig, entities: this._entities }, page)
+          canShowPage(this._hassConfig.config, this._entities, page)
         ).length > 1;
     }
 

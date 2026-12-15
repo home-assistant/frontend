@@ -155,10 +155,10 @@ export const subscribeMQTTTopic = (
   });
 
 export const fetchMQTTDebugInfo = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   deviceId: string
 ): Promise<MQTTDeviceDebugInfo> =>
-  hass.callWS<MQTTDeviceDebugInfo>({
+  callWS<MQTTDeviceDebugInfo>({
     type: "mqtt/device/debug_info",
     device_id: deviceId,
   });

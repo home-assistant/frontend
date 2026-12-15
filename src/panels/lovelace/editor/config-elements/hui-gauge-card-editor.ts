@@ -1,6 +1,6 @@
 import { mdiGestureTap } from "@mdi/js";
 import { html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import {
   array,
@@ -12,11 +12,11 @@ import {
   optional,
   string,
 } from "superstruct";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import "../../../../components/ha-form/ha-form";
 import { NON_NUMERIC_ATTRIBUTES } from "../../../../data/entity/entity_attributes";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
-import type { HomeAssistant } from "../../../../types";
 import {
   DEFAULT_MAX,
   DEFAULT_MIN,
@@ -232,7 +232,7 @@ export class HuiGaugeCardEditor
   extends LitElement
   implements LovelaceCardEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _config?: GaugeCardConfig;
 
@@ -246,11 +246,11 @@ export class HuiGaugeCardEditor
   );
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
-    const translations = this._translations(this.hass.localize);
+    const translations = this._translations(this._localize);
     const data = {
       color_mode: this._colorMode(this._config!),
       ...this._config,
@@ -259,7 +259,6 @@ export class HuiGaugeCardEditor
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
         .schema=${SCHEMA}
         .computeLabel=${translations.computeLabel}

@@ -1,64 +1,70 @@
 import { mdiCellphone, mdiEarth, mdiLock, mdiMonitor, mdiTune } from "@mdi/js";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
+import { consume } from "../../common/decorators/consume";
+import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../common/translations/localize";
 import "../../components/ha-button";
 import "../../components/ha-card";
 import "../../components/ha-config-navigation-list";
 import "../../components/user/ha-user-badge";
 import "./ha-pick-theme-row";
+import { configContext } from "../../data/context";
 import { isExternal } from "../../data/external";
 import { showConfirmationDialog } from "../../dialogs/generic/show-dialog-box";
 import "../../layouts/hass-subpage";
 import type { PageNavigation } from "../../layouts/hass-tabs-subpage";
 import { haStyle } from "../../resources/styles";
-import type { HomeAssistant, Route } from "../../types";
+import type { HomeAssistantConfig, Route } from "../../types";
 import { showEditProfileDialog } from "./show-dialog-edit-profile";
 
 @customElement("ha-profile-dashboard")
 class HaProfileDashboard extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean }) public narrow = false;
 
   @property({ attribute: false }) public route!: Route;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: HomeAssistantConfig;
 
   protected render(): TemplateResult {
     const pages: PageNavigation[] = [
       {
         path: "/profile/preferences",
-        name: this.hass.localize("ui.panel.profile.user_preferences_header"),
-        description: this.hass.localize(
+        name: this._localize("ui.panel.profile.user_preferences_header"),
+        description: this._localize(
           "ui.panel.profile.user_preferences_description"
         ),
         iconPath: mdiTune,
       },
       {
         path: "/profile/localization",
-        name: this.hass.localize("ui.panel.profile.localization_header"),
-        description: this.hass.localize(
+        name: this._localize("ui.panel.profile.localization_header"),
+        description: this._localize(
           "ui.panel.profile.localization_description"
         ),
         iconPath: mdiEarth,
       },
       {
         path: "/profile/browser",
-        name: this.hass.localize(
+        name: this._localize(
           isExternal
             ? "ui.panel.profile.mobile_app_settings"
             : "ui.panel.profile.browser_settings"
         ),
-        description: this.hass.localize("ui.panel.profile.browser_description"),
+        description: this._localize("ui.panel.profile.browser_description"),
         iconPath: isExternal ? mdiCellphone : mdiMonitor,
       },
       {
         path: "/profile/security",
-        name: this.hass.localize("ui.panel.profile.tabs.security"),
-        description: this.hass.localize(
-          "ui.panel.profile.security_description"
-        ),
+        name: this._localize("ui.panel.profile.tabs.security"),
+        description: this._localize("ui.panel.profile.security_description"),
         iconPath: mdiLock,
       },
     ];
@@ -66,21 +72,20 @@ class HaProfileDashboard extends LitElement {
     return html`
       <hass-subpage
         main-page
-        .hass=${this.hass}
         .narrow=${this.narrow}
-        .header=${this.hass.localize("panel.profile")}
+        .header=${this._localize("panel.profile")}
       >
         <div class="container">
           <ha-card>
             <div class="card-content">
               <div class="heading">
-                <ha-user-badge .user=${this.hass.user}></ha-user-badge>
+                <ha-user-badge .user=${this._hassConfig.user}></ha-user-badge>
                 <div class="details">
-                  ${this.hass.user!.name}
+                  ${this._hassConfig.user!.name}
                   ${
-                    this.hass.user!.is_owner
+                    this._hassConfig.user!.is_owner
                       ? html`<br /><small
-                            >${this.hass.localize(
+                            >${this._localize(
                               "ui.panel.profile.is_owner"
                             )}</small
                           >`
@@ -89,12 +94,12 @@ class HaProfileDashboard extends LitElement {
                 </div>
                 <div class="actions">
                   ${
-                    isComponentLoaded(this.hass.config, "person")
+                    isComponentLoaded(this._hassConfig.config, "person")
                       ? html`<ha-button
                           appearance="plain"
                           @click=${this._handleEditProfile}
                         >
-                          ${this.hass.localize(
+                          ${this._localize(
                             "ui.panel.profile.edit_profile.button"
                           )}
                         </ha-button>`
@@ -105,25 +110,20 @@ class HaProfileDashboard extends LitElement {
                     appearance="plain"
                     @click=${this._handleLogOut}
                   >
-                    ${this.hass.localize("ui.panel.profile.logout")}
+                    ${this._localize("ui.panel.profile.logout")}
                   </ha-button>
                 </div>
               </div>
             </div>
           </ha-card>
-          <ha-card
-            .header=${this.hass.localize("ui.panel.profile.themes.header")}
-          >
-            <ha-pick-theme-row
-              .narrow=${this.narrow}
-              .hass=${this.hass}
-            ></ha-pick-theme-row>
+          <ha-card .header=${this._localize("ui.panel.profile.themes.header")}>
+            <ha-pick-theme-row .narrow=${this.narrow}></ha-pick-theme-row>
           </ha-card>
           <ha-card outlined>
             <ha-config-navigation-list
               .pages=${pages}
               has-secondary
-              .label=${this.hass.localize("panel.profile")}
+              .label=${this._localize("panel.profile")}
             ></ha-config-navigation-list>
           </ha-card>
         </div>
@@ -137,9 +137,9 @@ class HaProfileDashboard extends LitElement {
 
   private _handleLogOut() {
     showConfirmationDialog(this, {
-      title: this.hass.localize("ui.panel.profile.logout_title"),
-      text: this.hass.localize("ui.panel.profile.logout_text"),
-      confirmText: this.hass.localize("ui.panel.profile.logout"),
+      title: this._localize("ui.panel.profile.logout_title"),
+      text: this._localize("ui.panel.profile.logout_text"),
+      confirmText: this._localize("ui.panel.profile.logout"),
       confirm: () => fireEvent(this, "hass-logout"),
       destructive: true,
     });

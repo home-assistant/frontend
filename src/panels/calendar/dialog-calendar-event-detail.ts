@@ -1,12 +1,17 @@
 import { mdiCalendarClock } from "@mdi/js";
 import { TZDate } from "@date-fns/tz";
+import type { ContextType } from "@lit/context";
 import { addDays, isSameDay } from "date-fns";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import { formatDate } from "../../common/datetime/format_date";
 import { formatDateTime } from "../../common/datetime/format_date_time";
 import { formatTime } from "../../common/datetime/format_time";
+import { consume } from "../../common/decorators/consume";
+import { consumeEntityState } from "../../common/decorators/consume-context-entry";
+import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import { isDate } from "../../common/string/is_date";
 import "../../components/entity/state-info";
@@ -16,8 +21,14 @@ import "../../components/ha-dialog-footer";
 import "../../components/ha-dialog";
 import type { CalendarEventMutableParams } from "../../data/calendar";
 import { deleteCalendarEvent } from "../../data/calendar";
+import {
+  apiContext,
+  configContext,
+  internationalizationContext,
+} from "../../data/context";
 import { haStyleDialog } from "../../resources/styles";
-import type { HomeAssistant } from "../../types";
+import type { HomeAssistantConfig } from "../../types";
+import { getCalendarEventTitle } from "./event-title";
 import { renderRRuleAsText } from "./recurrence";
 import { showConfirmEventDialog } from "./show-confirm-event-dialog-box";
 import type { CalendarEventDetailDialogParams } from "./show-dialog-calendar-event-detail";
@@ -26,13 +37,29 @@ import { resolveTimeZone } from "../../common/datetime/resolve-time-zone";
 
 @customElement("dialog-calendar-event-detail")
 class DialogCalendarEventDetail extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @state() private _params?: CalendarEventDetailDialogParams;
 
   @state() private _open = false;
 
   @state() private _calendarId?: string;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["_calendarId"] })
+  private _stateObj?: HassEntityState;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig>({
+    transformer: (value) => value?.config,
+  })
+  private _config!: HassConfig;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _submitting = false;
 
@@ -60,11 +87,13 @@ class DialogCalendarEventDetail extends LitElement {
     if (!this._params) {
       return nothing;
     }
-    const stateObj = this.hass.states[this._calendarId!];
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${this._data!.summary}
+        header-title=${getCalendarEventTitle(
+          this._data.summary,
+          this._i18n.localize("ui.components.calendar.event.untitled")
+        )}
         @closed=${this._dialogClosed}
       >
         <div class="content">
@@ -85,7 +114,7 @@ class DialogCalendarEventDetail extends LitElement {
               ${
                 this._params.entry.status === "tentative"
                   ? html`<div class="status">
-                      ${this.hass.localize(
+                      ${this._i18n.localize(
                         "ui.components.calendar.event.tentative"
                       )}
                     </div>`
@@ -107,7 +136,7 @@ class DialogCalendarEventDetail extends LitElement {
 
           <div class="attribute">
             <state-info
-              .stateObj=${stateObj}
+              .stateObj=${this._stateObj}
               .color=${this._params.color}
               in-dialog
             ></state-info>
@@ -124,7 +153,7 @@ class DialogCalendarEventDetail extends LitElement {
                     @click=${this._deleteEvent}
                     .disabled=${this._submitting}
                   >
-                    ${this.hass.localize("ui.components.calendar.event.delete")}
+                    ${this._i18n.localize("ui.components.calendar.event.delete")}
                   </ha-button>
                 `
               : ""
@@ -136,7 +165,7 @@ class DialogCalendarEventDetail extends LitElement {
                   @click=${this._editEvent}
                   .disabled=${this._submitting}
                 >
-                  ${this.hass.localize("ui.components.calendar.event.edit")}
+                  ${this._i18n.localize("ui.components.calendar.event.edit")}
                 </ha-button>`
               : ""
           }
@@ -157,7 +186,12 @@ class DialogCalendarEventDetail extends LitElement {
       return "";
     }
     try {
-      const ruleText = renderRRuleAsText(this.hass, value);
+      const ruleText = renderRRuleAsText(
+        this._i18n.localize,
+        this._i18n.locale,
+        this._config,
+        value
+      );
       if (ruleText !== undefined) {
         return html`<div id="text">${ruleText}</div>`;
       }
@@ -169,8 +203,8 @@ class DialogCalendarEventDetail extends LitElement {
 
   private _formatDateRange() {
     const timeZone = resolveTimeZone(
-      this.hass.locale.time_zone,
-      this.hass.config.time_zone
+      this._i18n.locale.time_zone,
+      this._config.time_zone
     );
     // For all-day events (date-only strings), parse without timezone to avoid offset issues
     const start = isDate(this._data!.dtstart)
@@ -185,28 +219,28 @@ class DialogCalendarEventDetail extends LitElement {
     if (isSameDay(start, end)) {
       if (isDate(this._data.dtstart)) {
         // Single date string only
-        return formatDate(start, this.hass.locale, this.hass.config);
+        return formatDate(start, this._i18n.locale, this._config);
       }
       // Single day with a start/end time range
       return `${formatDate(
         start,
-        this.hass.locale,
-        this.hass.config
+        this._i18n.locale,
+        this._config
       )} ${formatTime(
         start,
-        this.hass.locale,
-        this.hass.config
-      )} - ${formatTime(end, this.hass.locale, this.hass.config)}`;
+        this._i18n.locale,
+        this._config
+      )} - ${formatTime(end, this._i18n.locale, this._config)}`;
     }
     // An event across multiple dates, optionally with a time range
     return `${
       isDate(this._data.dtstart)
-        ? formatDate(start, this.hass.locale, this.hass.config)
-        : formatDateTime(start, this.hass.locale, this.hass.config)
+        ? formatDate(start, this._i18n.locale, this._config)
+        : formatDateTime(start, this._i18n.locale, this._config)
     } - ${
       isDate(this._data.dtend)
-        ? formatDate(end, this.hass.locale, this.hass.config)
-        : formatDateTime(end, this.hass.locale, this.hass.config)
+        ? formatDate(end, this._i18n.locale, this._config)
+        : formatDateTime(end, this._i18n.locale, this._config)
     }`;
   }
 
@@ -219,17 +253,17 @@ class DialogCalendarEventDetail extends LitElement {
     this._submitting = true;
     const entry = this._params!.entry!;
     const range = await showConfirmEventDialog(this, {
-      title: this.hass.localize(
+      title: this._i18n.localize(
         "ui.components.calendar.event.confirm_delete.delete"
       ),
       text: entry.recurrence_id
-        ? this.hass.localize(
+        ? this._i18n.localize(
             "ui.components.calendar.event.confirm_delete.recurring_prompt"
           )
-        : this.hass.localize(
+        : this._i18n.localize(
             "ui.components.calendar.event.confirm_delete.prompt"
           ),
-      confirmText: this.hass.localize("ui.common.delete"),
+      confirmText: this._i18n.localize("ui.common.delete"),
       recurring: !!entry.recurrence_id,
       destructive: true,
     });
@@ -240,7 +274,7 @@ class DialogCalendarEventDetail extends LitElement {
     }
     try {
       await deleteCalendarEvent(
-        this.hass!,
+        this._api.callWS,
         this._calendarId!,
         entry.uid!,
         entry.recurrence_id || "",

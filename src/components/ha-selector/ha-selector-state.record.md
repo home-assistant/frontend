@@ -83,7 +83,7 @@ Built on `LitElement`. Renders `ha-entity-state-picker`, or `ha-entity-states-pi
 
 `[review]`
 
-Built on `LitElement`. Resolves the entities and renders the single or multiple state picker. No custom properties of its own.
+Built on `LitElement`. Resolves the entities when the selector or its context changes, with the states and registries from the states and registries contexts at that moment, and renders the single or multiple state picker. No custom properties of its own.
 
 ## 4. Usage
 

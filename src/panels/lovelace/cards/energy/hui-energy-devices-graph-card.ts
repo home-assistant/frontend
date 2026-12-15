@@ -31,7 +31,7 @@ import {
   computeEnergyStatisticArea,
   energySourcesByType,
   getSummedData,
-  getWaterGasDevices,
+  getWaterGasHeatDevices,
   validateEnergyCollectionKey,
 } from "../../../../data/energy";
 import { EnergyCollectionController } from "../../../../data/energy-collection-controller";
@@ -431,7 +431,7 @@ export class HuiEnergyDevicesGraphCard
     const devices =
       this.resource === "electricity"
         ? energyData.prefs.device_consumption
-        : getWaterGasDevices(energyData.prefs, this.resource);
+        : getWaterGasHeatDevices(energyData.prefs, this.resource);
 
     this._compoundStats = devices
       .map((d) => d.included_in_stat)

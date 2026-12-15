@@ -244,7 +244,6 @@ export class HaSceneEditor extends DirtyStateProviderMixin<number>()(
     }
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .route=${this.route}
         .backCallback=${this._backTapped}

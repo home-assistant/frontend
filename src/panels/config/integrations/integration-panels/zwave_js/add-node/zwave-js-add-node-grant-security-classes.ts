@@ -1,16 +1,17 @@
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../../../common/translations/localize";
 import type { HaCheckbox } from "../../../../../../components/ha-checkbox";
 import { SecurityClass } from "../../../../../../data/zwave_js";
-import type { HomeAssistant } from "../../../../../../types";
 
 import "../../../../../../components/ha-alert";
 import "../../../../../../components/ha-checkbox";
 
 @customElement("zwave-js-add-node-grant-security-classes")
 export class ZWaveJsAddNodeGrantSecurityClasses extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property() public error?: string;
 
@@ -27,7 +28,7 @@ export class ZWaveJsAddNodeGrantSecurityClasses extends LitElement {
           : nothing
       }
       <p>
-        ${this.hass.localize(
+        ${this._localize(
           "ui.panel.config.zwave_js.add_node.grant_security_classes.description"
         )}
       </p>
@@ -47,12 +48,12 @@ export class ZWaveJsAddNodeGrantSecurityClasses extends LitElement {
                 .checked=${this.selectedSecurityClasses.includes(securityClass)}
               >
                 <b
-                  >${this.hass.localize(
+                  >${this._localize(
                     `ui.panel.config.zwave_js.security_classes.${SecurityClass[securityClass]}.title`
                   )}</b
                 >
                 <div class="secondary">
-                  ${this.hass.localize(
+                  ${this._localize(
                     `ui.panel.config.zwave_js.security_classes.${SecurityClass[securityClass]}.description`
                   )}
                 </div>

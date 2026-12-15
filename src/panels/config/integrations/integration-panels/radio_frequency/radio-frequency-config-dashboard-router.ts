@@ -1,7 +1,7 @@
 import type { PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators";
-import type { RadioFrequencyTransmitter } from "../../../../../data/radio_frequency";
-import { fetchRadioFrequencyTransmitters } from "../../../../../data/radio_frequency";
+import type { RadioFrequencyDevice } from "../../../../../data/radio_frequency";
+import { fetchRadioFrequencyDevices } from "../../../../../data/radio_frequency";
 import { showAlertDialog } from "../../../../../dialogs/generic/show-dialog-box";
 import type { RouterOptions } from "../../../../../layouts/hass-router-page";
 import { HassRouterPage } from "../../../../../layouts/hass-router-page";
@@ -15,7 +15,7 @@ class RadioFrequencyConfigDashboardRouter extends HassRouterPage {
 
   @property({ type: Boolean }) public narrow = false;
 
-  @state() private _transmitters: RadioFrequencyTransmitter[] = [];
+  @state() private _devices: RadioFrequencyDevice[] = [];
 
   private _fetched = false;
 
@@ -38,14 +38,13 @@ class RadioFrequencyConfigDashboardRouter extends HassRouterPage {
     super.willUpdate(changedProps);
     if (!this._fetched && this.hass) {
       this._fetched = true;
-      this._fetchTransmitters();
+      this._fetchDevices();
     }
   }
 
-  private async _fetchTransmitters(): Promise<void> {
+  private async _fetchDevices(): Promise<void> {
     try {
-      const result = await fetchRadioFrequencyTransmitters(this.hass);
-      this._transmitters = result.transmitters;
+      this._devices = await fetchRadioFrequencyDevices(this.hass);
     } catch (err: any) {
       showAlertDialog(this, {
         title: this.hass.localize(
@@ -61,7 +60,7 @@ class RadioFrequencyConfigDashboardRouter extends HassRouterPage {
     el.hass = this.hass;
     el.isWide = this.isWide;
     el.narrow = this.narrow;
-    el.transmitters = this._transmitters;
+    el.devices = this._devices;
   }
 }
 

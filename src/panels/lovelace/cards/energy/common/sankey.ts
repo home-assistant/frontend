@@ -1,6 +1,6 @@
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import { getGraphColorByIndex } from "../../../../../common/color/colors";
-import { getEntityContext } from "../../../../../common/entity/context/get_entity_context";
+import { getEntityEntryContext } from "../../../../../common/entity/context/get_entity_context";
 import type {
   Link,
   Node,
@@ -453,7 +453,6 @@ export const buildSankeyDeviceNodes = (
 
 /** Bucket device nodes by their entity's area and floor. */
 export const groupSankeyDevicesByFloorAndArea = (
-  states: HomeAssistant["states"],
   registries: HomeAssistantRegistries,
   deviceNodes: Node[]
 ): {
@@ -473,9 +472,9 @@ export const groupSankeyDevicesByFloorAndArea = (
     },
   };
   deviceNodes.forEach((deviceNode) => {
-    const entity = states[deviceNode.id];
+    const entity = registries.entities[deviceNode.id];
     const { area, floor } = entity
-      ? getEntityContext(
+      ? getEntityEntryContext(
           entity,
           registries.entities,
           registries.devices,
@@ -589,7 +588,6 @@ export const getSankeyDeviceSections = (
 };
 
 export interface BuildSankeyLayoutOptions {
-  states: HomeAssistant["states"];
   registries: HomeAssistantRegistries;
   computedStyle: CSSStyleDeclaration;
   localize: HomeAssistant["localize"];
@@ -612,7 +610,6 @@ export const buildSankeyLayout = (
   options: BuildSankeyLayoutOptions
 ): { nodes: Node[]; links: Link[] } => {
   const {
-    states,
     registries,
     computedStyle,
     localize,
@@ -636,7 +633,6 @@ export const buildSankeyLayout = (
 
   if (groupByArea || groupByFloor) {
     const { areas, floors } = groupSankeyDevicesByFloorAndArea(
-      states,
       registries,
       devicesWithoutParent
     );

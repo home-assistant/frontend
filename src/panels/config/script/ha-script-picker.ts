@@ -241,7 +241,7 @@ class HaScriptPicker extends SubscribeMixin(LitElement) {
   });
 
   private get _availableAssistants() {
-    return getAvailableAssistants(this.cloudStatus, this.hass);
+    return getAvailableAssistants(this.cloudStatus, this.hass.config);
   }
 
   private _scripts = memoizeOne(
@@ -408,7 +408,6 @@ class HaScriptPicker extends SubscribeMixin(LitElement) {
         },
         assistants: getAssistantsTableColumn(
           localize,
-          this.hass,
           this._availableAssistants,
           entitiesToCheck
         ),
@@ -449,7 +448,6 @@ class HaScriptPicker extends SubscribeMixin(LitElement) {
     );
     return html`
       <hass-tabs-subpage-data-table
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config"
         .route=${this.route}

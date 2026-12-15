@@ -117,7 +117,6 @@ export class ZHAGroupsDashboard extends LitElement {
       <hass-tabs-subpage-data-table
         .tabs=${groupsTab}
         back-path="/config/zha/dashboard"
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .route=${this.route}
         .columns=${this._columns(this.hass.localize)}

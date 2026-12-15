@@ -1,4 +1,4 @@
-import type { HomeAssistant } from "../../types";
+import type { CallWS } from "../../types";
 
 export interface SupervisorApiCallOptions {
   method?: "get" | "post" | "delete";
@@ -7,11 +7,11 @@ export interface SupervisorApiCallOptions {
 }
 
 export const supervisorApiCall = async <T>(
-  hass: HomeAssistant,
+  callWS: CallWS,
   endpoint: string,
   options?: SupervisorApiCallOptions
 ): Promise<T> =>
-  hass.callWS<T>({
+  callWS<T>({
     type: "supervisor/api",
     endpoint,
     method: options?.method || "get",

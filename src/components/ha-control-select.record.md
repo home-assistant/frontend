@@ -79,7 +79,7 @@ Built on `LitElement`.
 - `accessibility.2` Only the selected option, or the first one, is in the tab order.
 - `accessibility.3` Arrow keys move focus between options and wrap around. Space or Enter selects the focused option.
 - `accessibility.4` An option's name comes from its aria label or its label, also when the label is hidden. It is also set as `title`.
-- `accessibility.5` Mismatch: arrow keys only move focus and do not select, unlike a standard radio group.
+- `accessibility.5` Unlike a standard radio group, arrow keys don't select. This is on purpose, see the decision log.
 - `accessibility.7` Mismatch: the container listens for focus and blur, but it has no tabindex and these events do not bubble, so those handlers do not run.
 - `accessibility.8` A disabled control select keeps one option in the tab order.
 
@@ -124,8 +124,9 @@ Built on `LitElement`.
 
 ## 5. Decision log
 
-| Date          | Decision                                                               | Reason                                                                                                             | By                |
-| ------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ----------------- |
-| before record | A radio group with no selection puts its first option in the tab order | So the group can still be reached with the keyboard                                                                | code comment      |
-| before record | Options set a stacking context                                         | So Safari clips the background to the rounded corners                                                              | code comment      |
-| before record | Migrated from the contributors site                                    | [Controls](https://contributors.home-assistant.io/design/components/controls/), contributors site commit `270b5a8` | contributors site |
+| Date          | Decision                                                               | Reason                                                                                                                                                      | By                |
+| ------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| before record | A radio group with no selection puts its first option in the tab order | So the group can still be reached with the keyboard                                                                                                         | code comment      |
+| before record | Options set a stacking context                                         | So Safari clips the background to the rounded corners                                                                                                       | code comment      |
+| before record | Migrated from the contributors site                                    | [Controls](https://contributors.home-assistant.io/design/components/controls/), contributors site commit `270b5a8`                                          | contributors site |
+| 2026-12-08    | Arrow keys only move focus, on purpose                                 | Selecting sends a command to the device right away. Selecting on every arrow key would run a fan through all its speeds or change an alarm mode on the way. | matthiasdebaat    |

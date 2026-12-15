@@ -70,7 +70,7 @@ A Web Awesome button group with one `ha-button` per option.
 
 **Integration** `[review]`
 
-- `integration.1` Mismatch: the JSDoc lists `buttons` as an attribute. It is set as a property only.
+- `integration.1` `buttons` is set as a property only, not as an attribute.
 
 ### Ruled out
 
@@ -93,5 +93,6 @@ A Web Awesome button group with one `ha-button` per option.
 
 ## 5. Decision log
 
-| Date | Decision | Reason | By  |
-| ---- | -------- | ------ | --- |
+| Date       | Decision                          | Reason                                                 | By             |
+| ---------- | --------------------------------- | ------------------------------------------------------ | -------------- |
+| 2026-12-05 | JSDoc corrected to match the code | Mismatch fixed in the JSDoc: `integration.1` rewritten | matthiasdebaat |

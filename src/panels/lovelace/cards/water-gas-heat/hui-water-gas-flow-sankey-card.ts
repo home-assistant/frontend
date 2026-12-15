@@ -20,7 +20,7 @@ import {
   getFlowRateFromState,
   getFlowRateInUnit,
   getFlowRateUnit,
-  getWaterGasDevices,
+  getWaterGasHeatDevices,
   validateEnergyCollectionKey,
 } from "../../../../data/energy";
 import { EnergyCollectionController } from "../../../../data/energy-collection-controller";
@@ -83,7 +83,7 @@ abstract class HuiWaterGasFlowSankeyCard
           ...prefs.energy_sources.map((source) =>
             source.type === this.resource ? source.stat_rate : undefined
           ),
-          ...getWaterGasDevices(prefs, this.resource).map(
+          ...getWaterGasHeatDevices(prefs, this.resource).map(
             (device) => device.stat_rate
           ),
         ].forEach((entityId) => {
@@ -176,7 +176,7 @@ abstract class HuiWaterGasFlowSankeyCard
     const rateUnit = this._getRateUnit();
     const computedStyle = getComputedStyle(this);
 
-    const prefDevices = getWaterGasDevices(prefs, resource);
+    const prefDevices = getWaterGasHeatDevices(prefs, resource);
 
     // Collect sources with a live stat_rate
     const sources = prefs.energy_sources.filter(
@@ -338,7 +338,6 @@ abstract class HuiWaterGasFlowSankeyCard
 
     const { group_by_area, group_by_floor, layout, title } = this._config;
     const sankeyLayout = buildSankeyLayout({
-      states: this._states,
       registries: this._registries,
       computedStyle,
       localize: this._i18n.localize,

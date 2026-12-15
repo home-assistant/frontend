@@ -16,7 +16,7 @@ import {
 import type { DeviceResource, EnergyData } from "../../../../data/energy";
 import {
   computeEnergyDeviceLabels,
-  getWaterGasDevices,
+  getWaterGasHeatDevices,
   validateEnergyCollectionKey,
 } from "../../../../data/energy";
 import { EnergyCollectionController } from "../../../../data/energy-collection-controller";
@@ -57,7 +57,7 @@ const DEFAULT_CONFIG = {
   group_by_area: true,
 };
 
-abstract class HuiWaterGasSankeyCard
+abstract class HuiWaterGasHeatSankeyCard
   extends MobileAwareMixin(LitElement)
   implements LovelaceCard
 {
@@ -99,7 +99,7 @@ abstract class HuiWaterGasSankeyCard
   @consume({ context: registriesContext, subscribe: true })
   private _registries!: HomeAssistantRegistries;
 
-  // Not @state: labels and area grouping refresh with _data, not per state.
+  // Not @state: labels refresh with _data, not per state.
   @consume({ context: statesContext, subscribe: true })
   private _states!: HassEntityStates;
 
@@ -148,7 +148,7 @@ abstract class HuiWaterGasSankeyCard
     const sources = prefs.energy_sources.filter(
       (source) => source.type === resource
     );
-    const prefDevices = getWaterGasDevices(prefs, resource);
+    const prefDevices = getWaterGasHeatDevices(prefs, resource);
 
     const computedStyle = getComputedStyle(this);
 
@@ -294,7 +294,6 @@ abstract class HuiWaterGasSankeyCard
 
     const { group_by_area, group_by_floor } = this._config;
     const layout = buildSankeyLayout({
-      states: this._states,
       registries: this._registries,
       computedStyle,
       localize: this._i18n.localize,
@@ -385,7 +384,7 @@ abstract class HuiWaterGasSankeyCard
 }
 
 @customElement("hui-water-sankey-card")
-class HuiWaterSankeyCard extends HuiWaterGasSankeyCard {
+class HuiWaterSankeyCard extends HuiWaterGasHeatSankeyCard {
   protected readonly resource = "water";
 
   public static getStubConfig(): WaterSankeyCardConfig {
@@ -394,7 +393,7 @@ class HuiWaterSankeyCard extends HuiWaterGasSankeyCard {
 }
 
 @customElement("hui-gas-sankey-card")
-class HuiGasSankeyCard extends HuiWaterGasSankeyCard {
+class HuiGasSankeyCard extends HuiWaterGasHeatSankeyCard {
   protected readonly resource = "gas";
 
   public static getStubConfig(): GasSankeyCardConfig {
@@ -403,7 +402,7 @@ class HuiGasSankeyCard extends HuiWaterGasSankeyCard {
 }
 
 @customElement("hui-heat-sankey-card")
-class HuiHeatSankeyCard extends HuiWaterGasSankeyCard {
+class HuiHeatSankeyCard extends HuiWaterGasHeatSankeyCard {
   protected readonly resource = "heat";
 
   public static getStubConfig(): HeatSankeyCardConfig {

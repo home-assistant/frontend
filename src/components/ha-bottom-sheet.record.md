@@ -84,7 +84,7 @@ Built on the Web Awesome drawer, placed at the bottom, from the Home Assistant f
 
 - `integration.1` Registers itself as an open modal while open.
 - `integration.2` Nested sheets don't react to each other's hide events or touch gestures.
-- `integration.3` Mismatch: the code reads `--ha-bottom-sheet-padding`, `--ha-bottom-sheet-content-padding` and `--ha-bottom-sheet-handle-color`, which the JSDoc doesn't list.
+- `integration.3` The padding of the sheet and of its content, and the colour of the drag handle, can be set with custom properties.
 
 ### Ruled out
 
@@ -113,3 +113,4 @@ Built on the Web Awesome drawer, placed at the bottom, from the Home Assistant f
 | before record | Touch start stops propagation                           | So parent bottom sheets don't also track the same gesture                                                                        | code comment      |
 | before record | A second finger cancels the drag                        | It makes a pinch, like zooming a camera picture, which never moves the sheet                                                     | code comment      |
 | before record | Migrated from the contributors site                     | [Adaptive dialog](https://contributors.home-assistant.io/design/components/adaptive-dialog/), contributors site commit `270b5a8` | contributors site |
+| 2026-12-05    | JSDoc corrected to match the code                       | Mismatch fixed in the JSDoc: `integration.3` rewritten                                                                           | matthiasdebaat    |

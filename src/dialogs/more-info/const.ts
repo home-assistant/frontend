@@ -1,11 +1,10 @@
-import type { HassEntityState } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
 import { computeDomain } from "../../common/entity/compute_domain";
 import type { GroupEntity } from "../../data/group";
 import { computeGroupDomain } from "../../data/group";
 import { isNumericEntity } from "../../data/history";
 import { CONTINUOUS_DOMAINS } from "../../data/logbook";
-import type { HomeAssistant } from "../../types";
 
 export {
   isMoreInfoView,
@@ -109,26 +108,21 @@ export const computeShowUnavailableInfo = (stateObj?: HassEntityState) =>
   !stateObj || Boolean(stateObj.attributes.restored);
 
 export const computeShowHistoryComponent = (
-  hass: HomeAssistant,
+  config: HassConfig,
   entityId: string
 ) =>
-  isComponentLoaded(hass.config, "history") &&
+  isComponentLoaded(config, "history") &&
   !DOMAINS_MORE_INFO_NO_HISTORY.includes(computeDomain(entityId));
 
 export const computeShowLogBookComponent = (
-  hass: HomeAssistant,
-  entityId: string
+  config: HassConfig,
+  stateObj: HassEntityState | undefined
 ): boolean => {
-  if (!isComponentLoaded(hass.config, "logbook")) {
+  if (!stateObj || !isComponentLoaded(config, "logbook")) {
     return false;
   }
 
-  const stateObj = hass.states[entityId];
-  if (!stateObj) {
-    return false;
-  }
-
-  const domain = computeDomain(entityId);
+  const domain = computeDomain(stateObj.entity_id);
   if (
     CONTINUOUS_DOMAINS.includes(domain) ||
     (domain === "sensor" && isNumericEntity(domain, stateObj, undefined)) ||

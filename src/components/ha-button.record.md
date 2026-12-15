@@ -58,9 +58,7 @@ Built on the Web Awesome button, from the Home Assistant fork `@home-assistant/w
 - `variant.1` Size: `xs`, `s`, `m` (default), `l`.
 - `variant.2` Variant: `brand` (default), `neutral`, `success`, `warning`, `danger`.
 - `variant.3` Appearance: `accent` (default, from Web Awesome), `filled`, `outlined`, `plain`.
-- `variant.4` Mismatch: the JSDoc lists size `xl`, but the code has no style for it.
-- `variant.5` Mismatch: the JSDoc says "primary" is the default variant. The code uses `brand`.
-- `variant.6` Mismatch: Web Awesome also accepts the appearance `filled-outlined`. This file has no style for it, and its `Appearance` type leaves it out.
+- `variant.4` Size `xl` is not supported.
 - `variant.7` The appearance sets how much attention the button draws. Accent draws the most. Plain draws the least.
 - `variant.8` Accent has the loudest fill. Filled has a softer fill. Outlined has only a border. Plain has no fill and no border.
 - `variant.9` The variant sets the colour and its meaning. Brand is for most actions. Danger is for destructive actions. Warning and success are for actions that relate to a warning or a success state. Neutral carries no meaning through colour.
@@ -90,7 +88,7 @@ Built on the Web Awesome button, from the Home Assistant fork `@home-assistant/w
 **Accessibility** `[review]`
 
 - `accessibility.1` `aria-pressed` is set on the inner `<button>`, not only on the host.
-- `accessibility.2` Mismatch: the JSDoc says the caret is an `<sl-icon>`. Web Awesome renders a `<wa-icon>`.
+- `accessibility.2` The caret is a Web Awesome `<wa-icon>`.
 - `accessibility.3` Tab moves focus to the button and away from it.
 - `accessibility.4` Enter or Space selects the button. While loading, they do nothing.
 - `accessibility.5` The focus ring only shows for keyboard focus, not for mouse or touch.
@@ -101,11 +99,11 @@ Built on the Web Awesome button, from the Home Assistant fork `@home-assistant/w
 
 **Integration** `[review]`
 
-- `integration.1` Mismatch: the code reads custom properties that the JSDoc doesn't list: `--ha-button-box-shadow`, `--ha-button-label-overflow` and the older `--button-height`.
+- `integration.1` The box shadow and the label overflow can be set with custom properties. The older button height property still works.
 
 ### Ruled out
 
-`[open]`
+- The Web Awesome appearance `filled-outlined`. Four appearances keep the scale of attention clear, from accent to plain.
 
 ## 2. Design
 
@@ -145,8 +143,11 @@ Built on the Web Awesome button, from the Home Assistant fork `@home-assistant/w
 
 ## 5. Decision log
 
-| Date          | Decision                                                                    | Reason                                                                                                         | By                |
-| ------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ----------------- |
-| before record | Icons in an `xs` button are smaller than the default icon size              | A default-size icon would fill the whole button                                                                | code comment      |
-| before record | `aria-pressed` is set on the inner button, on every update while it is used | The inner element gets focus, so it carries the state, and the base class can render a new element             | code comment      |
-| before record | Migrated from the contributors site                                         | [Button](https://contributors.home-assistant.io/design/components/button/), contributors site commit `270b5a8` | contributors site |
+| Date          | Decision                                                                    | Reason                                                                                                         | By                           |
+| ------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| before record | Icons in an `xs` button are smaller than the default icon size              | A default-size icon would fill the whole button                                                                | code comment                 |
+| before record | `aria-pressed` is set on the inner button, on every update while it is used | The inner element gets focus, so it carries the state, and the base class can render a new element             | code comment                 |
+| before record | Migrated from the contributors site                                         | [Button](https://contributors.home-assistant.io/design/components/button/), contributors site commit `270b5a8` | contributors site            |
+| 2026-12-05    | JSDoc corrected to match the code                                           | Mismatch fixed in the JSDoc: `accessibility.2` rewritten, `integration.1` rewritten, `variant.5` removed       | matthiasdebaat               |
+| 2026-12-08    | Size `xl` dropped                                                           | No style and no use. If a need comes up, it gets designed first.                                               | matthiasdebaat and wendevlin |
+| 2026-12-08    | Appearance `filled-outlined` ruled out                                      | Four appearances keep the scale of attention clear, from accent to plain.                                      | matthiasdebaat and wendevlin |

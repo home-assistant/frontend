@@ -85,28 +85,37 @@ export const computeMJPEGStreamUrl = (
     ? `/api/camera_proxy_stream/${entity.entity_id}?token=${entity.attributes.access_token}`
     : undefined;
 
+const thumbnailCaches = new WeakMap<HomeAssistant["callWS"], object>();
+
 export const fetchThumbnailUrlWithCache = async (
-  hass: Pick<HomeAssistant, "callWS" | "hassUrl">,
+  callWS: HomeAssistant["callWS"],
+  hassUrl: HomeAssistant["hassUrl"],
   entityId: string,
   width: number,
   height: number
 ) => {
+  let cache = thumbnailCaches.get(callWS);
+  if (!cache) {
+    cache = {};
+    thumbnailCaches.set(callWS, cache);
+  }
   const base_url = await timeCacheEntityPromiseFunc(
     "_cameraTmbUrl",
     9000,
-    fetchThumbnailUrl,
-    hass,
+    (_cache, id) => fetchThumbnailUrl(callWS, hassUrl, id),
+    cache,
     entityId
   );
   return cameraUrlWithWidthHeight(base_url, width, height);
 };
 
 export const fetchThumbnailUrl = async (
-  hass: Pick<HomeAssistant, "callWS" | "hassUrl">,
+  callWS: HomeAssistant["callWS"],
+  hassUrl: HomeAssistant["hassUrl"],
   entityId: string
 ) => {
-  const path = await getSignedPath(hass, `/api/camera_proxy/${entityId}`);
-  return hass.hassUrl(path.path);
+  const path = await getSignedPath(callWS, `/api/camera_proxy/${entityId}`);
+  return hassUrl(path.path);
 };
 
 export const downloadCameraSnapshot = async (
@@ -152,24 +161,24 @@ export const fetchStreamUrl = async (
 };
 
 export const webRtcOffer = (
-  hass: Pick<HomeAssistant, "connection">,
+  connection: HomeAssistant["connection"],
   entity_id: string,
   offer: string,
   callback: (event: WebRtcOfferEvent) => void
 ) =>
-  hass.connection.subscribeMessage<WebRtcOfferEvent>(callback, {
+  connection.subscribeMessage<WebRtcOfferEvent>(callback, {
     type: "camera/webrtc/offer",
     entity_id,
     offer,
   });
 
 export const addWebRtcCandidate = (
-  hass: Pick<HomeAssistant, "callWS">,
+  callWS: HomeAssistant["callWS"],
   entity_id: string,
   session_id: string,
   candidate: RTCIceCandidateInit
 ) =>
-  hass.callWS({
+  callWS({
     type: "camera/webrtc/candidate",
     entity_id,
     session_id,
@@ -211,10 +220,9 @@ export interface CameraCapabilities {
 }
 
 export const fetchCameraCapabilities = async (
-  hass: Pick<HomeAssistant, "callWS">,
+  callWS: HomeAssistant["callWS"],
   entity_id: string
-) =>
-  hass.callWS<CameraCapabilities>({ type: "camera/capabilities", entity_id });
+) => callWS<CameraCapabilities>({ type: "camera/capabilities", entity_id });
 
 export interface WebRTCClientConfiguration {
   configuration: RTCConfiguration;
@@ -222,10 +230,10 @@ export interface WebRTCClientConfiguration {
 }
 
 export const fetchWebRtcClientConfiguration = async (
-  hass: Pick<HomeAssistant, "callWS">,
+  callWS: HomeAssistant["callWS"],
   entityId: string
 ) =>
-  hass.callWS<WebRTCClientConfiguration>({
+  callWS<WebRTCClientConfiguration>({
     type: "camera/webrtc/get_client_config",
     entity_id: entityId,
   });

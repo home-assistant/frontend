@@ -80,8 +80,6 @@ Built on the Web Awesome tooltip, from the Home Assistant fork `@home-assistant/
 
 **Integration** `[review]`
 
-- `integration.1` Mismatch: no animation is intended (`behaviour.2`), but the animation duration falls back to a unitless `0`. CSS times need a unit, so the fallback should be `0s`.
-
 ### Ruled out
 
 `[open]`
@@ -122,3 +120,4 @@ Built on the Web Awesome tooltip, from the Home Assistant fork `@home-assistant/
 | Date          | Decision                            | Reason                                                                                                           | By                |
 | ------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ----------------- |
 | before record | Migrated from the contributors site | [Tooltip](https://contributors.home-assistant.io/design/components/tooltip/), contributors site commit `270b5a8` | contributors site |
+| 2026-12-08    | Invalid CSS fixed                   | Fallback `0` changed to `0s`; `behaviour.2` already says there is no animation                                   | matthiasdebaat    |

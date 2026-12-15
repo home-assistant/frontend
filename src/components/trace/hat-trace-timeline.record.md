@@ -73,7 +73,7 @@ Built on `LitElement`. Lists what happened in a trace as `ha-timeline` entries: 
 
 **Integration** `[review]`
 
-- `integration.1` Takes the `hass` object for localisation and formatting.
+- `integration.1` Reads translations, config, states, entity registries, services and formatters from context, so it only works inside the app's context providers.
 - `integration.2` Rendered by `ha-trace-timeline`.
 
 ### Ruled out

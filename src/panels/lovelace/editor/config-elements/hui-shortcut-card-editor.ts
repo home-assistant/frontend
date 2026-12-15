@@ -1,15 +1,15 @@
 import { mdiGestureTap, mdiTextShort } from "@mdi/js";
 import { html, LitElement, nothing, type PropertyValues } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { assert, assign, boolean, object, optional, string } from "superstruct";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
 import type { HaFormSchema } from "../../../../components/ha-form/types";
 import { NavigationPathInfoController } from "../../../../data/navigation-path-controller";
 import { ServiceInfoController } from "../../../../data/service-info-controller";
-import type { HomeAssistant } from "../../../../types";
 import { getShortcutCardDefaults } from "../../cards/hui-shortcut-card-defaults";
 import type { ShortcutCardConfig } from "../../cards/types";
 import type { UiAction } from "../../components/hui-action-editor";
@@ -46,7 +46,7 @@ export class HuiShortcutCardEditor
   extends LitElement
   implements LovelaceCardEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _config?: ShortcutCardConfig;
 
@@ -186,18 +186,18 @@ export class HuiShortcutCardEditor
   );
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
     const defaults = getShortcutCardDefaults(
-      this.hass.localize,
+      this._localize,
       this._config.tap_action,
       this._navInfo.info,
       this._serviceInfo.info
     );
 
-    const translations = this._translations(this.hass.localize);
+    const translations = this._translations(this._localize);
 
     const data = {
       ...this._config,
@@ -206,7 +206,6 @@ export class HuiShortcutCardEditor
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
         .schema=${this._schema(defaults.label, defaults.icon)}
         .computeLabel=${translations.computeLabel}
@@ -219,7 +218,7 @@ export class HuiShortcutCardEditor
 
   private _valueChanged(ev: CustomEvent): void {
     ev.stopPropagation();
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return;
     }
 

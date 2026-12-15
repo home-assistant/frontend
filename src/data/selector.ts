@@ -6,6 +6,10 @@ import type {
 import { ensureArray } from "../common/array/ensure-array";
 import type { DurationUnits } from "../common/datetime/normalize_duration";
 import type { EntityNameItem } from "../common/entity/compute_entity_name_display";
+import type {
+  EntityContentDefault,
+  EntityContentType,
+} from "../common/entity/entity_content";
 import { computeStateDomain } from "../common/entity/compute_state_domain";
 import { supportsFeature } from "../common/entity/supports-feature";
 import { isHelperDomain } from "../panels/config/helpers/const";
@@ -92,6 +96,7 @@ export type Selector =
   | UiClockTimeFormatSelector
   | UiColorSelector
   | UiConditionSelector
+  | UiEntityContentSelector
   | UiStateContentSelector
   | UiTimeFormatSelector
   | UnitOfMeasurementSelector
@@ -704,6 +709,15 @@ export interface UiColorSelector {
   } | null;
 }
 
+export interface UiEntityContentSelector {
+  ui_entity_content: {
+    entity_id?: string;
+    types?: readonly EntityContentType[];
+    default_content?: EntityContentDefault;
+    drag_group?: string;
+  } | null;
+}
+
 export interface UiStateContentSelector {
   ui_state_content: {
     entity_id?: string;
@@ -758,15 +772,8 @@ export const resolveSelectorContext = (
   return context;
 };
 
-export type TargetHass = Pick<HomeAssistant, "states" | "entities" | "devices">;
-
-export type TargetRegistries = Pick<
-  HomeAssistant,
-  "states" | "entities" | "devices" | "areas"
->;
-
 export const expandLabelTarget = (
-  hass: TargetHass,
+  states: HomeAssistant["states"],
   labelId: string,
   areas: HomeAssistant["areas"],
   devices: HomeAssistant["devices"],
@@ -781,7 +788,7 @@ export const expandLabelTarget = (
     if (
       area.labels.includes(labelId) &&
       areaMeetsTargetSelector(
-        hass,
+        states,
         entities,
         devices,
         area.area_id,
@@ -796,7 +803,7 @@ export const expandLabelTarget = (
     if (
       device.labels.includes(labelId) &&
       deviceMeetsTargetSelector(
-        hass.states,
+        states,
         Object.values(entities),
         device,
         targetSelector
@@ -810,11 +817,11 @@ export const expandLabelTarget = (
     if (
       entity.labels.includes(labelId) &&
       entityMeetsTargetSelector(
-        hass.states[entity.entity_id],
+        states[entity.entity_id],
         targetSelector,
         undefined,
-        hass.entities,
-        hass.devices
+        entities,
+        devices
       )
     ) {
       newEntities.push(entity.entity_id);
@@ -825,9 +832,11 @@ export const expandLabelTarget = (
 };
 
 export const expandFloorTarget = (
-  hass: TargetHass,
+  states: HomeAssistant["states"],
   floorId: string,
   areas: HomeAssistant["areas"],
+  devices: HomeAssistant["devices"],
+  entities: HomeAssistant["entities"],
   targetSelector: TargetSelector
 ) => {
   const newAreas: string[] = [];
@@ -835,9 +844,9 @@ export const expandFloorTarget = (
     if (
       area.floor_id === floorId &&
       areaMeetsTargetSelector(
-        hass,
-        hass.entities,
-        hass.devices,
+        states,
+        entities,
+        devices,
         area.area_id,
         targetSelector
       )
@@ -849,7 +858,7 @@ export const expandFloorTarget = (
 };
 
 export const expandAreaTarget = (
-  hass: TargetHass,
+  states: HomeAssistant["states"],
   areaId: string,
   devices: HomeAssistant["devices"],
   entities: HomeAssistant["entities"],
@@ -862,7 +871,7 @@ export const expandAreaTarget = (
   devicesInEffectiveArea(devices, areaId).forEach((device) => {
     if (
       deviceMeetsTargetSelector(
-        hass.states,
+        states,
         Object.values(entities),
         device,
         targetSelector
@@ -875,11 +884,11 @@ export const expandAreaTarget = (
     if (
       entity.area_id === areaId &&
       entityMeetsTargetSelector(
-        hass.states[entity.entity_id],
+        states[entity.entity_id],
         targetSelector,
         undefined,
-        hass.entities,
-        hass.devices
+        entities,
+        devices
       )
     ) {
       newEntities.push(entity.entity_id);
@@ -889,8 +898,9 @@ export const expandAreaTarget = (
 };
 
 export const expandDeviceTarget = (
-  hass: TargetHass,
+  states: HomeAssistant["states"],
   deviceId: string,
+  devices: HomeAssistant["devices"],
   entities: HomeAssistant["entities"],
   targetSelector: TargetSelector
 ) => {
@@ -899,11 +909,11 @@ export const expandDeviceTarget = (
     if (
       entity.device_id === deviceId &&
       entityMeetsTargetSelector(
-        hass.states[entity.entity_id],
+        states[entity.entity_id],
         targetSelector,
         undefined,
-        hass.entities,
-        hass.devices
+        entities,
+        devices
       )
     ) {
       newEntities.push(entity.entity_id);
@@ -913,7 +923,7 @@ export const expandDeviceTarget = (
 };
 
 export const areaMeetsTargetSelector = (
-  hass: TargetHass,
+  states: HomeAssistant["states"],
   entities: HomeAssistant["entities"],
   devices: HomeAssistant["devices"],
   areaId: string,
@@ -922,7 +932,7 @@ export const areaMeetsTargetSelector = (
   const hasMatchingdevice = devicesInEffectiveArea(devices, areaId).some(
     (device) =>
       deviceMeetsTargetSelector(
-        hass.states,
+        states,
         Object.values(entities),
         device,
         targetSelector
@@ -935,11 +945,11 @@ export const areaMeetsTargetSelector = (
     if (
       entity.area_id === areaId &&
       entityMeetsTargetSelector(
-        hass.states[entity.entity_id],
+        states[entity.entity_id],
         targetSelector,
         undefined,
-        hass.entities,
-        hass.devices
+        entities,
+        devices
       )
     ) {
       return true;
@@ -1010,9 +1020,11 @@ export const entityMeetsTargetSelector = (
 export const filterTargetForSelector = (
   target: HassServiceTargetWithExclude,
   targetSelector: TargetSelector,
-  registries: TargetRegistries
+  states: HomeAssistant["states"],
+  entities: HomeAssistant["entities"],
+  devices: HomeAssistant["devices"],
+  areas: HomeAssistant["areas"]
 ): HassServiceTargetWithExclude => {
-  const { states, entities, devices, areas } = registries;
   const entityIds = getServiceCallEntityIds(undefined, target).filter((id) =>
     entityMeetsTargetSelector(
       states[id],
@@ -1033,15 +1045,16 @@ export const filterTargetForSelector = (
       )
   );
   const areaIds = ensureArray(target.area_id)?.filter((id) =>
-    areaMeetsTargetSelector(registries, entities, devices, id, targetSelector)
+    areaMeetsTargetSelector(states, entities, devices, id, targetSelector)
   );
   const floorIds = ensureArray(target.floor_id)?.filter(
     (id) =>
-      expandFloorTarget(registries, id, areas, targetSelector).areas.length > 0
+      expandFloorTarget(states, id, areas, devices, entities, targetSelector)
+        .areas.length > 0
   );
   const labelIds = ensureArray(target.label_id)?.filter((id) => {
     const expanded = expandLabelTarget(
-      registries,
+      states,
       id,
       areas,
       devices,
@@ -1343,7 +1356,7 @@ export const computeCreateDomains = (
 };
 
 export const resolveEntityIDs = (
-  hass: TargetHass,
+  states: HomeAssistant["states"],
   targetPickerValue: HassServiceTargetWithExclude,
   entities: HomeAssistant["entities"],
   devices: HomeAssistant["devices"],
@@ -1355,7 +1368,7 @@ export const resolveEntityIDs = (
   }
 
   const included = resolveIncludedEntityIDs(
-    hass,
+    states,
     targetPickerValue,
     entities,
     devices,
@@ -1372,7 +1385,7 @@ export const resolveEntityIDs = (
   // than the selector allows can't add anything back.
   const excluded = new Set(
     resolveIncludedEntityIDs(
-      hass,
+      states,
       targetPickerValue.exclude,
       entities,
       devices,
@@ -1384,7 +1397,7 @@ export const resolveEntityIDs = (
 };
 
 const resolveIncludedEntityIDs = (
-  hass: TargetHass,
+  states: HomeAssistant["states"],
   targetPickerValue: HassServiceTarget,
   entities: HomeAssistant["entities"],
   devices: HomeAssistant["devices"],
@@ -1404,7 +1417,7 @@ const resolveIncludedEntityIDs = (
 
   targetLabels.forEach((labelId) => {
     const expanded = expandLabelTarget(
-      hass,
+      states,
       labelId,
       areas,
       devices,
@@ -1417,7 +1430,14 @@ const resolveIncludedEntityIDs = (
   });
 
   targetFloors.forEach((floorId) => {
-    const expanded = expandFloorTarget(hass, floorId, areas, targetSelector);
+    const expanded = expandFloorTarget(
+      states,
+      floorId,
+      areas,
+      devices,
+      entities,
+      targetSelector
+    );
     expanded.areas.forEach((id) => targetAreas.add(id));
   });
 
@@ -1427,7 +1447,7 @@ const resolveIncludedEntityIDs = (
 
   targetAreas.forEach((areaId) => {
     const expanded = expandAreaTarget(
-      hass,
+      states,
       areaId,
       devices,
       entities,
@@ -1449,8 +1469,9 @@ const resolveIncludedEntityIDs = (
 
   targetDevices.forEach((deviceId) => {
     const expanded = expandDeviceTarget(
-      hass,
+      states,
       deviceId,
+      devices,
       entities,
       targetSelector
     );

@@ -67,7 +67,6 @@ Built on the Web Awesome switch, from the Home Assistant fork `@home-assistant/w
 - `state.3` Focus: a focus ring around the track, not the thumb.
 - `state.4` Disabled: only the control is dimmed and the label uses the disabled text colour.
 - `state.5` Required: a marker after the label.
-- `state.6` Mismatch: the JSDoc and the code give different defaults for the disabled opacity.
 - `state.7` Off: the thumb sits at the start of the track, and the track has a quiet fill.
 - `state.8` On: the thumb sits at the end of the track.
 - `state.9` Required: the switch must be on for the form to be valid.
@@ -142,3 +141,4 @@ Built on the Web Awesome switch, from the Home Assistant fork `@home-assistant/w
 | before record | The label has a minimum height      | So a wrapping or multi-line label grows the host                                                               | code comment      |
 | before record | Disabled dims only the control      | So a slotted label stays legible                                                                               | code comment      |
 | before record | Migrated from the contributors site | [Switch](https://contributors.home-assistant.io/design/components/switch/), contributors site commit `270b5a8` | contributors site |
+| 2026-12-05    | JSDoc corrected to match the code   | Mismatch fixed in the JSDoc: `state.6` removed                                                                 | matthiasdebaat    |

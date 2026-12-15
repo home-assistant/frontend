@@ -74,10 +74,9 @@ export const showRepairsFlowDialog = (
         return hass.localize("ui.dialogs.repair_flow.form.header");
       },
 
-      renderAbortSubheader(hass) {
+      renderAbortSubheader() {
         return html`
           <dialog-repairs-issue-subtitle
-            .hass=${hass}
             .issue=${issue}
           ></dialog-repairs-issue-subtitle>
         `;
@@ -116,10 +115,9 @@ export const showRepairsFlowDialog = (
         );
       },
 
-      renderShowFormStepSubheader(hass) {
+      renderShowFormStepSubheader() {
         return html`
           <dialog-repairs-issue-subtitle
-            .hass=${hass}
             .issue=${issue}
           ></dialog-repairs-issue-subtitle>
         `;
@@ -245,10 +243,9 @@ export const showRepairsFlowDialog = (
         );
       },
 
-      renderShowFormProgressSubheader(hass) {
+      renderShowFormProgressSubheader() {
         return html`
           <dialog-repairs-issue-subtitle
-            .hass=${hass}
             .issue=${issue}
           ></dialog-repairs-issue-subtitle>
         `;
@@ -285,10 +282,9 @@ export const showRepairsFlowDialog = (
         );
       },
 
-      renderMenuSubheader(hass) {
+      renderMenuSubheader() {
         return html`
           <dialog-repairs-issue-subtitle
-            .hass=${hass}
             .issue=${issue}
           ></dialog-repairs-issue-subtitle>
         `;

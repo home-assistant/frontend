@@ -73,7 +73,9 @@ class HaConfigBackupSettings extends LitElement {
 
   private async _getSupervisorUpdateConfig() {
     try {
-      this._supervisorUpdateConfig = await getSupervisorUpdateConfig(this.hass);
+      this._supervisorUpdateConfig = await getSupervisorUpdateConfig(
+        this.hass.callWS
+      );
     } catch (err: any) {
       // eslint-disable-next-line no-console
       console.error(err);
@@ -132,7 +134,6 @@ class HaConfigBackupSettings extends LitElement {
     return html`
       <hass-subpage
         back-path="/config/backup"
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .header=${this.hass.localize("ui.panel.config.backup.settings.header")}
       >
@@ -219,7 +220,6 @@ class HaConfigBackupSettings extends LitElement {
                 )}
               </p>
               <ha-backup-config-agents
-                .hass=${this.hass}
                 .value=${this._config.create_backup.agent_ids}
                 .agentsConfig=${this._config.agents}
                 .cloudStatus=${this.cloudStatus}

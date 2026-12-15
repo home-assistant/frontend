@@ -78,7 +78,6 @@ Built on `LitElement`. The base list with roving-tabindex keyboard navigation fo
 **Accessibility** `[review]`
 
 - `accessibility.1` Has the role `list` on the host.
-- `accessibility.2` Mismatch: the JSDoc says the base part is a `<div role="list">`. The role is set on the host, not on that div.
 
 **Integration**
 
@@ -131,3 +130,4 @@ Built on `LitElement`. The base list with roving-tabindex keyboard navigation fo
 | before record | Enter and Space from controls nested in a row are ignored   | So those controls handle their own keys                                                                                          | code comment      |
 | before record | Held arrow, Home and End keys are not ignored               | So navigation repeats while the key is held                                                                                      | code comment      |
 | before record | Migrated from the contributors site                         | [List](https://contributors.home-assistant.io/design/components/list/), contributors site commit `270b5a8`                       | contributors site |
+| 2026-12-05    | JSDoc corrected to match the code                           | Mismatch fixed in the JSDoc: `accessibility.2` removed                                                                           | matthiasdebaat    |

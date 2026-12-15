@@ -82,6 +82,11 @@ import type { HaIntegrationCard } from "./ha-integration-card";
 import "./ha-integration-overflow-menu";
 import { showAddIntegrationDialog } from "./show-add-integration-dialog";
 import { showSingleConfigEntryWarning } from "./show-single-config-entry-warning";
+import {
+  canIgnoreConfigFlow,
+  ignoreConfigFlow,
+} from "../../../data/config_flow";
+import { hasRejectedItems } from "../../../common/util/promise-all-settled-results";
 
 export interface ConfigEntryExtended extends Omit<ConfigEntry, "entry_id"> {
   entry_id?: string;
@@ -491,7 +496,6 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
   protected render() {
     if (!this.configEntries || !this.configEntriesInProgress) {
       return html`<hass-loading-screen
-        .hass=${this.hass}
         .narrow=${this.narrow}
       ></hass-loading-screen>`;
     }
@@ -509,6 +513,7 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
       this._improvDiscovered,
       this._filter
     );
+    const ignorableFlows = configEntriesInProgress.filter(canIgnoreConfigFlow);
 
     const showDisabledBadge =
       !this._showDisabled && this.narrow && disabledConfigEntries.length > 0;
@@ -561,7 +566,6 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
           this.narrow
             ? html`
                 <ha-integration-overflow-menu
-                  .hass=${this.hass}
                   slot="toolbar-icon"
                 ></ha-integration-overflow-menu>
               `
@@ -572,7 +576,6 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
 
     return html`
       <hass-tabs-subpage
-        .hass=${this.hass}
         back-path="/config"
         .route=${this.route}
         .tabs=${configSections.devices}
@@ -600,7 +603,6 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
               `
             : html`
                 <ha-integration-overflow-menu
-                  .hass=${this.hass}
                   slot="toolbar-icon"
                 ></ha-integration-overflow-menu>
                 <div class="search">
@@ -671,9 +673,26 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
         }
         ${
           configEntriesInProgress.length
-            ? html`<h2 class="section-header">
-                  ${this.hass.localize("ui.panel.config.integrations.discovered")}
-                </h2>
+            ? html`<div class="section-header-row">
+                  <h2 class="section-header">
+                    ${this.hass.localize(
+                      "ui.panel.config.integrations.discovered"
+                    )}
+                  </h2>
+                  ${
+                    ignorableFlows.length >= 2
+                      ? html`<ha-button
+                          appearance="plain"
+                          size="s"
+                          @click=${this._ignoreAll}
+                        >
+                          ${this.hass.localize(
+                            "ui.panel.config.integrations.ignore.ignore_all"
+                          )}
+                        </ha-button>`
+                      : nothing
+                  }
+                </div>
                 <div class="container">
                   ${configEntriesInProgress.map(
                     (flow: DataEntryFlowProgressExtended) => html`
@@ -884,7 +903,10 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
   }
 
   private async _fetchManifests(integrations?: string[]) {
-    const fetched = await fetchIntegrationManifests(this.hass, integrations);
+    const fetched = await fetchIntegrationManifests(
+      this.hass.callWS,
+      integrations
+    );
     // Make a copy so we can keep track of previously loaded manifests
     // for discovered flows (which are not part of these results)
     const manifests = { ...this._manifests };
@@ -918,6 +940,50 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
   private _handleFlowUpdated() {
     this._reScanImprovDevices();
     this._fetchManifests();
+  }
+
+  private async _ignoreAll() {
+    const ignorable = this._filterConfigEntriesInProgress(
+      this.configEntriesInProgress!,
+      this._improvDiscovered,
+      this._filter
+    ).filter(canIgnoreConfigFlow);
+    let ignoreFailed = false;
+    const confirmed = await showConfirmationDialog(this, {
+      title: this.hass.localize(
+        "ui.panel.config.integrations.ignore.ignore_all_title"
+      ),
+      text: this.hass.localize(
+        "ui.panel.config.integrations.ignore.ignore_all_text",
+        { number: ignorable.length }
+      ),
+      confirmText: this.hass.localize(
+        "ui.panel.config.integrations.ignore.ignore_all"
+      ),
+      action: async () => {
+        const results = await Promise.allSettled(
+          ignorable.map((flow) =>
+            ignoreConfigFlow(
+              this.hass,
+              flow.flow_id,
+              flow.localized_title || flow.handler
+            )
+          )
+        );
+        ignoreFailed = hasRejectedItems(results);
+        this._handleFlowUpdated();
+      },
+    });
+    if (confirmed && ignoreFailed) {
+      showAlertDialog(this, {
+        title: this.hass.localize(
+          "ui.panel.config.integrations.ignore.ignore_all_failed_title"
+        ),
+        text: this.hass.localize(
+          "ui.panel.config.integrations.ignore.ignore_all_failed_text"
+        ),
+      });
+    }
   }
 
   private _createFlow() {
@@ -1280,6 +1346,16 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
           line-height: var(--ha-line-height-condensed);
           white-space: normal;
           overflow: visible;
+        }
+        .section-header-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          margin: var(--ha-space-6) var(--ha-space-4) 0;
+          gap: var(--ha-space-4);
+        }
+        .section-header-row .section-header {
+          margin: 0;
         }
         .visually-hidden {
           position: absolute;

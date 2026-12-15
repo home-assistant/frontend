@@ -20,13 +20,13 @@ export interface LabPreviewFeaturesResponse {
 
 /**
  * Fetch all lab features
- * @param hass - The Home Assistant instance
+ * @param callWS - The websocket call function
  * @returns A promise to fetch the lab features
  */
 export const fetchLabFeatures = async (
-  hass: HomeAssistant
+  callWS: HomeAssistant["callWS"]
 ): Promise<LabPreviewFeature[]> => {
-  const response = await hass.callWS<LabPreviewFeaturesResponse>({
+  const response = await callWS<LabPreviewFeaturesResponse>({
     type: "labs/list",
   });
   return response.features;
@@ -34,7 +34,7 @@ export const fetchLabFeatures = async (
 
 /**
  * Update a specific lab feature
- * @param hass - The Home Assistant instance
+ * @param callWS - The websocket call function
  * @param domain - The domain of the lab feature
  * @param preview_feature - The preview feature of the lab feature
  * @param enabled - Whether the lab feature is enabled
@@ -42,13 +42,13 @@ export const fetchLabFeatures = async (
  * @returns A promise to update the lab feature
  */
 export const labsUpdatePreviewFeature = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   domain: string,
   preview_feature: string,
   enabled: boolean,
   create_backup?: boolean
 ): Promise<void> =>
-  hass.callWS({
+  callWS({
     type: "labs/update",
     domain,
     preview_feature,

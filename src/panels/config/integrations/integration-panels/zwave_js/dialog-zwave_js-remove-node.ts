@@ -81,7 +81,10 @@ class DialogZWaveJSRemoveNode extends LitElement {
     this._metadata = undefined;
     this._open = true;
     if (this._deviceId) {
-      const nodeStatus = await fetchZwaveNodeStatus(this.hass, this._deviceId!);
+      const nodeStatus = await fetchZwaveNodeStatus(
+        this.hass.callWS,
+        this._deviceId!
+      );
       this._device = this.hass.devices[this._deviceId];
       this._step =
         nodeStatus.status === NodeStatus.Dead ? "start_removal" : "start";
