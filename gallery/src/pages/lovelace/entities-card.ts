@@ -281,7 +281,7 @@ type GalleryEntitiesCardConfig = Omit<EntitiesCardConfig, "entities"> & {
   type: EntitiesCardConfig["type"];
   entities: (
     | EntitiesCardConfig["entities"][number]
-    | Pick<EntitiesCardEntityConfig, "entity" | "secondary_info">
+    | Pick<EntitiesCardEntityConfig, "entity" | "secondary">
     | Omit<CallServiceConfig, "entity">
   )[];
 };
@@ -422,11 +422,11 @@ const CONFIGS = [
         { entity: "scene.romantic_lights", name: "¯\\_(ツ)_/¯" },
         {
           entity: "device_tracker.demo_paulus",
-          secondary_info: "entity-id",
+          secondary: [{ type: "entity_id" }],
         },
         {
           entity: "cover.kitchen_window",
-          secondary_info: "last-changed",
+          secondary: [{ type: "state", state: "last_changed" }],
         },
         { entity: "group.kitchen", icon: "mdi:home-assistant" },
         "lock.kitchen_door",

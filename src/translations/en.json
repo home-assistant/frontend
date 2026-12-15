@@ -12064,7 +12064,7 @@
               "description": "This card allows you to define a list of entities that you want to track only when in a certain state."
             },
             "entity-row": {
-              "secondary_info": "Secondary information"
+              "secondary": "[%key:ui::panel::lovelace::editor::card::tile::secondary%]"
             },
             "gauge": {
               "name": "Gauge",
