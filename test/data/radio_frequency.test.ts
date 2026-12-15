@@ -112,7 +112,7 @@ describe("fetchRadioFrequencyDevices", () => {
   ])("handles $name", async ({ response, expected }) => {
     const callWS = vi.fn().mockResolvedValue(response);
 
-    expect(await fetchRadioFrequencyDevices({ callWS })).toEqual(expected);
+    expect(await fetchRadioFrequencyDevices(callWS)).toEqual(expected);
     expect(callWS).toHaveBeenCalledWith({ type: "radio_frequency/list" });
   });
 });
