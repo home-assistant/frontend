@@ -26,7 +26,9 @@ class EntityRowDirective extends Directive {
     ) {
       this._element = createRowElement(deviceRowConfig(entityId, name));
     } else if (this._entityId !== entityId || this._name !== name) {
-      (this._element as LovelaceRow).setConfig?.(deviceRowConfig(entityId, name));
+      (this._element as LovelaceRow).setConfig?.(
+        deviceRowConfig(entityId, name)
+      );
     }
     this._entityId = entityId;
     this._name = name;
