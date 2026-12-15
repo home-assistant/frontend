@@ -662,7 +662,7 @@ class MoreInfoMediaPlayer extends LitElement {
 
   private _handleClick(e: MouseEvent): void {
     handleMediaControlClick(
-      this._api,
+      this._api.callService,
       this.stateObj!,
       (e.currentTarget as HTMLElement).getAttribute("action")!
     );
@@ -736,7 +736,7 @@ class MoreInfoMediaPlayer extends LitElement {
       entityId: this.stateObj!.entity_id,
       mediaPickedCallback: (pickedMedia: MediaPickedEvent) =>
         mediaPlayerPlayMedia(
-          this._api,
+          this._api.callService,
           this.stateObj!.entity_id,
           pickedMedia.item.media_content_id,
           pickedMedia.item.media_content_type

@@ -4,13 +4,17 @@ import {
   mdiGrid,
   mdiListBoxOutline,
 } from "@mdi/js";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
+import { consume } from "../../common/decorators/consume";
+import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import { storage } from "../../common/decorators/storage";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
 import { fireEvent } from "../../common/dom/fire_event";
 import { navigate } from "../../common/navigate";
+import type { LocalizeFunc } from "../../common/translations/localize";
 import "../../components/ha-dropdown";
 import "../../components/ha-dropdown-item";
 import "../../components/ha-icon-button";
@@ -26,6 +30,7 @@ import {
   getEntityIdFromCameraMediaSource,
   isCameraMediaSource,
 } from "../../data/camera";
+import { apiContext, statesContext } from "../../data/context";
 import type {
   MediaPickedEvent,
   MediaPlayerItem,
@@ -36,7 +41,7 @@ import type { ResolvedMediaSource } from "../../data/media_source";
 import { resolveMediaSource } from "../../data/media_source";
 import { showAlertDialog } from "../../dialogs/generic/show-dialog-box";
 import { haStyle } from "../../resources/styles";
-import type { HomeAssistant, Route } from "../../types";
+import type { HomeAssistantApi, Route } from "../../types";
 import "./ha-bar-media-player";
 import type { BarMediaPlayer } from "./ha-bar-media-player";
 import { showWebBrowserPlayMediaDialog } from "./show-media-player-dialog";
@@ -54,13 +59,19 @@ const createMediaPanelUrl = (entityId: string, items: MediaPlayerItemId[]) => {
 
 @customElement("ha-panel-media-browser")
 class PanelMediaBrowser extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean, reflect: true }) public narrow = false;
 
   @property({ attribute: false }) public route!: Route;
 
   @state() _currentItem?: MediaPlayerItem;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states?: HassEntityStates;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @state()
   @storage({
@@ -105,7 +116,7 @@ class PanelMediaBrowser extends LitElement {
         <h1 class="page-title" slot="title">
           ${
             !this._currentItem
-              ? this.hass.localize(
+              ? this._localize(
                   "ui.components.media-browser.media-player-browser"
                 )
               : this._currentItem.title
@@ -119,7 +130,7 @@ class PanelMediaBrowser extends LitElement {
         <ha-dropdown slot="actionItems" @wa-select=${this._handleMenuAction}>
           <ha-icon-button
             slot="trigger"
-            .label=${this.hass.localize("ui.common.menu")}
+            .label=${this._localize("ui.common.menu")}
             .path=${mdiDotsVertical}
           ></ha-icon-button>
           <ha-dropdown-item
@@ -128,7 +139,7 @@ class PanelMediaBrowser extends LitElement {
               this._preferredLayout === "auto" ? "selected_menu_item" : ""
             }
           >
-            ${this.hass.localize("ui.components.media-browser.auto")}
+            ${this._localize("ui.components.media-browser.auto")}
             <ha-svg-icon slot="icon" .path=${mdiAlphaABoxOutline}></ha-svg-icon>
           </ha-dropdown-item>
           <ha-dropdown-item
@@ -137,7 +148,7 @@ class PanelMediaBrowser extends LitElement {
               this._preferredLayout === "grid" ? "selected_menu_item" : ""
             }
           >
-            ${this.hass.localize("ui.components.media-browser.grid")}
+            ${this._localize("ui.components.media-browser.grid")}
             <ha-svg-icon slot="icon" .path=${mdiGrid}></ha-svg-icon>
           </ha-dropdown-item>
           <ha-dropdown-item
@@ -146,7 +157,7 @@ class PanelMediaBrowser extends LitElement {
               this._preferredLayout === "list" ? "selected_menu_item" : ""
             }
           >
-            ${this.hass.localize("ui.components.media-browser.list")}
+            ${this._localize("ui.components.media-browser.list")}
             <ha-svg-icon slot="icon" .path=${mdiListBoxOutline}></ha-svg-icon>
           </ha-dropdown-item>
         </ha-dropdown>
@@ -159,7 +170,6 @@ class PanelMediaBrowser extends LitElement {
         ></ha-media-player-browse>
       </ha-top-app-bar-fixed>
       <ha-bar-media-player
-        .hass=${this.hass}
         .entityId=${this._entityId}
         .narrow=${this.narrow}
         @player-picked=${this._playerPicked}
@@ -181,7 +191,8 @@ class PanelMediaBrowser extends LitElement {
     if (
       !this.hasUpdated &&
       this._entityId !== BROWSER_PLAYER &&
-      !(this._entityId in this.hass.states)
+      this._states &&
+      !(this._entityId in this._states)
     ) {
       this._entityId = BROWSER_PLAYER;
     }
@@ -207,11 +218,12 @@ class PanelMediaBrowser extends LitElement {
       // Can happen if URL bookmarked or stored in local storage
       if (
         routePlayer !== BROWSER_PLAYER &&
-        this.hass.states[routePlayer] === undefined
+        this._states &&
+        this._states[routePlayer] === undefined
       ) {
         navigate(`/media-browser/${BROWSER_PLAYER}`, { replace: true });
         showAlertDialog(this, {
-          text: this.hass.localize(
+          text: this._localize(
             "ui.panel.media-browser.error.player_not_exist",
             {
               name: routePlayer,
@@ -267,7 +279,7 @@ class PanelMediaBrowser extends LitElement {
       this._player.showResolvingNewMediaPicked();
       try {
         await mediaPlayerPlayMedia(
-          this.hass,
+          this._api.callService,
           this._entityId,
           item.media_content_id,
           item.media_content_type
@@ -291,12 +303,12 @@ class PanelMediaBrowser extends LitElement {
     let resolvedUrl: ResolvedMediaSource;
     try {
       resolvedUrl = await resolveMediaSource(
-        this.hass.callWS,
+        this._api.callWS,
         item.media_content_id
       );
     } catch (err: any) {
       showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._localize(
           "ui.components.media-browser.media_browsing_error"
         ),
         text: err.message,
