@@ -3,9 +3,11 @@ import "@home-assistant/webawesome/dist/components/divider/divider";
 import {
   mdiDelete,
   mdiDotsVertical,
+  mdiFloorPlan,
   mdiHelpCircleOutline,
   mdiPencil,
   mdiPlus,
+  mdiSofa,
   mdiSort,
 } from "@mdi/js";
 import {
@@ -42,10 +44,6 @@ import {
   updateAreaRegistryEntry,
 } from "../../../data/area/area_registry";
 import {
-  loadAreasAddDialog,
-  showAreasAddDialog,
-} from "./show-dialog-areas-add";
-import {
   apiContext,
   internationalizationContext,
   registriesContext,
@@ -56,6 +54,10 @@ import {
   deleteFloorRegistryEntry,
   updateFloorRegistryEntry,
 } from "../../../data/floor_registry";
+import {
+  loadListItemsDialog,
+  showListItemsDialog,
+} from "../../../dialogs/dialog-list-items/show-list-items-dialog";
 import {
   showAlertDialog,
   showConfirmationDialog,
@@ -409,7 +411,7 @@ export class HaConfigAreasDashboard extends LitElement {
   protected firstUpdated(changedProps: PropertyValues<this>) {
     super.firstUpdated(changedProps);
     loadAreaRegistryDetailDialog();
-    loadAreasAddDialog();
+    loadListItemsDialog();
   }
 
   private _openAreaDetails(ev) {
@@ -567,9 +569,34 @@ export class HaConfigAreasDashboard extends LitElement {
   }
 
   private _showAddDialog() {
-    showAreasAddDialog(this, {
-      createFloor: () => this._createFloor(),
-      createArea: () => this._createArea(),
+    showListItemsDialog(this, {
+      title: this._i18n.localize(
+        "ui.panel.config.areas.picker.add_dialog.title"
+      ),
+      items: [
+        {
+          iconPath: mdiFloorPlan,
+          label: this._i18n.localize(
+            "ui.panel.config.areas.picker.add_dialog.floor"
+          ),
+          description: this._i18n.localize(
+            "ui.panel.config.areas.picker.add_dialog.floor_description"
+          ),
+          next: true,
+          action: () => this._createFloor(),
+        },
+        {
+          iconPath: mdiSofa,
+          label: this._i18n.localize(
+            "ui.panel.config.areas.picker.add_dialog.area"
+          ),
+          description: this._i18n.localize(
+            "ui.panel.config.areas.picker.add_dialog.area_description"
+          ),
+          next: true,
+          action: () => this._createArea(),
+        },
+      ],
     });
   }
 

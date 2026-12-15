@@ -3866,7 +3866,7 @@
               "floor": "Floor",
               "floor_description": "A group of areas, like the ground floor.",
               "area": "Area",
-              "area_description": "A room or an area, like the kitchen."
+              "area_description": "A room or space, like the kitchen."
             },
             "floor": {
               "edit_floor": "Edit floor",
