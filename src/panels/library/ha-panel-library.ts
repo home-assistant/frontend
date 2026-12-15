@@ -2,6 +2,8 @@ import {
   mdiBell,
   mdiCellphoneCog,
   mdiDotsVertical,
+  mdiMagnify,
+  mdiMessageProcessingOutline,
   mdiPower,
   mdiRefresh,
 } from "@mdi/js";
@@ -10,6 +12,7 @@ import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { isComponentLoaded } from "../../common/config/is_component_loaded";
 import { fireEvent } from "../../common/dom/fire_event";
 import "../../components/ha-card";
 import "../../components/ha-dropdown";
@@ -39,7 +42,9 @@ import {
   checkForEntityUpdates,
   filterUpdateEntitiesParameterized,
 } from "../../data/update";
+import { showQuickBar } from "../../dialogs/quick-bar/show-dialog-quick-bar";
 import { showRestartDialog } from "../../dialogs/restart/show-dialog-restart";
+import { showVoiceCommandDialog } from "../../dialogs/voice-command-dialog/show-ha-voice-command-dialog";
 import "../../layouts/hass-subpage";
 import { SubscribeMixin } from "../../mixins/subscribe-mixin";
 import { haStyle } from "../../resources/styles";
@@ -130,7 +135,7 @@ class HaPanelLibrary extends SubscribeMixin(LitElement) {
         ${this.hass.user?.is_admin ? this._renderMenu() : nothing}
         <div class="content">
           ${this.hass.user?.is_admin ? this._renderAttention() : nothing}
-          ${this.narrow ? this._renderAccount() : nothing}
+          ${this.narrow ? this._renderRailItems() : nothing}
           ${NAVIGATION_GROUPS.map((group) => {
             const inGroup = destinations.filter((d) => d.group === group);
             const extra =
@@ -257,9 +262,9 @@ class HaPanelLibrary extends SubscribeMixin(LitElement) {
     }
   }
 
-  /** On narrow screens the rail is gone, so the account and notifications
-   * live at the top of the Library. */
-  private _renderAccount() {
+  /** On narrow screens the rail is gone, so what it holds besides the pins,
+   * like the account, notifications, Search and Assist, is in the Library. */
+  private _renderRailItems() {
     const localize = this.hass.localize;
     return html`
       <section>
@@ -289,6 +294,25 @@ class HaPanelLibrary extends SubscribeMixin(LitElement) {
                   : nothing
               }
             </ha-list-item-button>
+            <ha-list-item-button
+              .headline=${localize("ui.navigation.search")}
+              @click=${this._showSearch}
+            >
+              <ha-svg-icon slot="start" .path=${mdiMagnify}></ha-svg-icon>
+            </ha-list-item-button>
+            ${
+              isComponentLoaded(this.hass.config, "conversation")
+                ? html`<ha-list-item-button
+                    .headline=${localize("ui.navigation.assist")}
+                    @click=${this._showAssist}
+                  >
+                    <ha-svg-icon
+                      slot="start"
+                      .path=${mdiMessageProcessingOutline}
+                    ></ha-svg-icon>
+                  </ha-list-item-button>`
+                : nothing
+            }
           </ha-list-nav>
         </ha-card>
       </section>
@@ -323,6 +347,14 @@ class HaPanelLibrary extends SubscribeMixin(LitElement) {
         <ha-svg-icon slot="start" .path=${mdiCellphoneCog}></ha-svg-icon>
       </ha-list-item-button>
     `;
+  }
+
+  private _showSearch() {
+    showQuickBar(this, { showHint: this.hass.enableShortcuts });
+  }
+
+  private _showAssist() {
+    showVoiceCommandDialog(this, this.hass, { pipeline_id: "last_used" });
   }
 
   private _showNotifications() {

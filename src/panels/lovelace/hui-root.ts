@@ -303,8 +303,8 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
           },
         ],
       },
-      // Search and Assist live in the navigation rail. Narrow screens and
-      // kiosk mode have no rail, so Assist stays here for them.
+      // Search and Assist live in the navigation: the rail, or on narrow
+      // screens All pages. Kiosk mode has no navigation, so Assist stays here.
       {
         icon: mdiCommentProcessingOutline,
         key: "ui.panel.lovelace.menu.assist_tooltip",
@@ -314,7 +314,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
           this.hass.enableShortcuts && !isMobileClient ? "(A)" : undefined,
         visible:
           !this._editMode &&
-          (this.narrow || this.hass.kioskMode) &&
+          this.hass.kioskMode &&
           this._conversation(this.hass.config.components),
         overflow: this.narrow,
       },

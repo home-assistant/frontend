@@ -57,6 +57,15 @@ export const mockAssist = (hass: MockHomeAssistant) => {
     preferred_pipeline: "01home_assistant_cloud",
   }));
 
+  // Stub for loading one pipeline, used when the Assist dialog opens. Ids it
+  // does not know, like the last used one, get the preferred pipeline.
+  hass.mockWS(
+    "assist_pipeline/pipeline/get",
+    (msg) =>
+      pipelines.find((pipeline) => pipeline.id === msg.pipeline_id) ??
+      pipelines[0]
+  );
+
   // Stub for assist pipeline run — immediately sends run-end event so
   // the UI does not hang waiting for a response.
   hass.mockWS("assist_pipeline/run", (_msg, _hass, onChange) => {
