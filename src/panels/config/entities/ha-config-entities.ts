@@ -244,9 +244,6 @@ export class HaConfigEntities extends LitElement {
   // is read on demand
   private _allStates: HassEntityStates = {};
 
-  // The states the last update saw, to find the entities added since
-  private _updatedStates?: HassEntityStates;
-
   // Changes only when an entity is added, for the entities without unique id
   @state()
   @consume({ context: statesContext, subscribe: true })
@@ -1378,8 +1375,6 @@ export class HaConfigEntities extends LitElement {
     }
 
     let changed = false;
-    const oldStates = this._updatedStates;
-    this._updatedStates = this._allStates;
     if (!this._entities) {
       return;
     }
@@ -1409,10 +1404,7 @@ export class HaConfigEntities extends LitElement {
         if (regEntityIds.has(entityId)) {
           continue;
         }
-        if (
-          changedProps.has("_entitySources") ||
-          (stateEntityAdded && !oldStates?.[entityId])
-        ) {
+        if (changedProps.has("_entitySources") || stateEntityAdded) {
           changed = true;
         }
         entitiesWithoutUniqueId.push({
