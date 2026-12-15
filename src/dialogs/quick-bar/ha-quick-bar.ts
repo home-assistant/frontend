@@ -771,7 +771,7 @@ export class QuickBar extends LitElement {
 
       if (item && "assistPrompt" in item) {
         this.closeDialog();
-        showVoiceCommandDialog(this, this.hass, {
+        showVoiceCommandDialog(this, this.hass.auth.external, {
           pipeline_id: "last_used",
           start_listening: false,
           prompt: item.assistPrompt,

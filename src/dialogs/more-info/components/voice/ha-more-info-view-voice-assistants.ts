@@ -6,12 +6,9 @@ import type { ExtEntityRegistryEntry } from "../../../../data/entity/entity_regi
 import type { ExposeEntitySettings } from "../../../../data/expose";
 import { voiceAssistants } from "../../../../data/expose";
 import "../../../../panels/config/voice-assistants/entity-voice-settings";
-import type { HomeAssistant } from "../../../../types";
 
 @customElement("ha-more-info-view-voice-assistants")
 class MoreInfoViewVoiceAssistants extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public entry!: ExtEntityRegistryEntry;
 
   @property() public params?;
@@ -29,7 +26,6 @@ class MoreInfoViewVoiceAssistants extends LitElement {
       return nothing;
     }
     return html`<entity-voice-settings
-      .hass=${this.hass}
       .entityId=${this.entry.entity_id}
       .entry=${this.entry}
       .exposed=${this._calculateExposed(this.entry)}

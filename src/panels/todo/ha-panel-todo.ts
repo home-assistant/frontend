@@ -406,7 +406,9 @@ class PanelTodo extends LitElement {
   }
 
   private _showVoiceCommandDialog(): void {
-    showVoiceCommandDialog(this, this.hass, { pipeline_id: "last_used" });
+    showVoiceCommandDialog(this, this.hass.auth.external, {
+      pipeline_id: "last_used",
+    });
   }
 
   private _addItem() {

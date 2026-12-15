@@ -278,7 +278,7 @@ export class CloudRemotePref extends LitElement {
     const toggle = ev.target;
 
     try {
-      await updateCloudPref(this.hass, {
+      await updateCloudPref(this.hass.callWS, {
         remote_allow_remote_enable: toggle.checked,
       });
       fireEvent(this, "ha-refresh-cloud-status");
