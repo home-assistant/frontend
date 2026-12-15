@@ -124,6 +124,11 @@ class HuiTimerPresetsCardFeature
     });
   }
 
+  public disconnectedCallback() {
+    super.disconnectedCallback();
+    window.clearTimeout(this._entryTimeout);
+  }
+
   protected willUpdate(changedProps: PropertyValues): void {
     if (changedProps.has("_entry")) {
       this._presets = normalizeTimerPresets(

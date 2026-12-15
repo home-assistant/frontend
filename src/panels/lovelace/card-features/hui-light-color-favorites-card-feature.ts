@@ -128,6 +128,11 @@ class HuiLightColorFavoritesCardFeature
     });
   }
 
+  public disconnectedCallback() {
+    super.disconnectedCallback();
+    window.clearTimeout(this._entryTimeout);
+  }
+
   private get _maxVisible() {
     return this._resizeController.value ?? 0;
   }
