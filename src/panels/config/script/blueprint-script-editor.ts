@@ -50,7 +50,7 @@ export class HaBlueprintScriptEditor extends HaBlueprintGenericEditor {
         @click=${this._saveScript}
       >
         <ha-svg-icon slot="start" .path=${mdiContentSave}></ha-svg-icon>
-        ${this.hass.localize("ui.common.save")}
+        ${this._i18n.localize("ui.common.save")}
       </ha-button>
     `;
   }
@@ -60,7 +60,7 @@ export class HaBlueprintScriptEditor extends HaBlueprintGenericEditor {
   }
 
   protected async _getBlueprints() {
-    this._blueprints = await fetchBlueprints(this.hass.callWS, "script");
+    this._blueprints = await fetchBlueprints(this._api.callWS, "script");
   }
 
   static get styles(): CSSResultGroup {

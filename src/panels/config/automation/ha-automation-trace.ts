@@ -41,12 +41,16 @@ import "../../../components/trace/hat-script-graph";
 import type { NodeInfo } from "../../../components/trace/hat-script-graph";
 import type { AutomationEntity } from "../../../data/automation";
 import {
+  apiContext,
   configContext,
+  entitiesContext,
   fireRelatedContext,
   formattersContext,
   fullEntitiesContext,
   internationalizationContext,
   manifestsContext,
+  servicesContext,
+  statesContext,
 } from "../../../data/context";
 import type { DomainManifestLookup } from "../../../data/integration";
 import { buildTraceLabels } from "../../../data/trace-labels";
@@ -63,11 +67,7 @@ import { TraceTree } from "../../../data/trace-tree";
 import { showAlertDialog } from "../../../dialogs/generic/show-dialog-box";
 import "../../../layouts/hass-subpage";
 import { haStyle } from "../../../resources/styles";
-import type {
-  HomeAssistant,
-  HomeAssistantFormatters,
-  Route,
-} from "../../../types";
+import type { HomeAssistantFormatters, Route } from "../../../types";
 import { fileDownload } from "../../../util/file_download";
 import "../../../components/ha-trace-picker";
 import "../../../components/ha-split-panel";
@@ -80,8 +80,6 @@ const DEFAULT_SPLIT_POSITION = 20;
 
 @customElement("ha-automation-trace")
 export class HaAutomationTrace extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: ContextType<typeof internationalizationContext>;
@@ -93,6 +91,18 @@ export class HaAutomationTrace extends LitElement {
   @state()
   @consumeEntityState({ entityIdPath: ["_entityId"] })
   private _stateObj?: HassEntityState;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: ContextType<typeof statesContext>;
+
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities!: ContextType<typeof entitiesContext>;
+
+  @consume({ context: servicesContext, subscribe: true })
+  private _services!: ContextType<typeof servicesContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @property({ attribute: false }) public automationId!: string;
 
@@ -380,9 +390,9 @@ export class HaAutomationTrace extends LitElement {
                   this._i18n.localize,
                   this._i18n.locale,
                   this._config.config,
-                  this.hass.states,
-                  this.hass.entities,
-                  this.hass.services,
+                  this._states,
+                  this._entities,
+                  this._services,
                   this._formatters,
                   this._manifests
                 )
@@ -617,7 +627,11 @@ export class HaAutomationTrace extends LitElement {
 
   private async _loadTraces(runId?: string) {
     const request = this._runNavigation.startListRequest(runId);
-    const traces = await loadTraces(this.hass, "automation", this.automationId);
+    const traces = await loadTraces(
+      this._api.callWS,
+      "automation",
+      this.automationId
+    );
     if (!this._runNavigation.isLatestListRequest(request)) {
       return;
     }
@@ -668,7 +682,7 @@ export class HaAutomationTrace extends LitElement {
     let trace: AutomationTraceExtended;
     try {
       trace = await loadTrace(
-        this.hass,
+        this._api.callWS,
         "automation",
         this.automationId,
         runId
@@ -687,7 +701,7 @@ export class HaAutomationTrace extends LitElement {
     }
     const logbookEntries = isComponentLoaded(this._config.config, "logbook")
       ? await getLogbookDataForContext(
-          this.hass,
+          this._api.callWS,
           trace.timestamp.start,
           trace.context.id
         )
@@ -760,7 +774,7 @@ export class HaAutomationTrace extends LitElement {
   }
 
   private _showInfo() {
-    if (!this.hass || !this._entityId) {
+    if (!this._entityId) {
       return;
     }
     fireEvent(this, "hass-more-info", { entityId: this._entityId });

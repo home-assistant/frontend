@@ -275,7 +275,7 @@ export class HaConfigEntities extends LitElement {
   private _activeHiddenColumns?: string[];
 
   private get _availableAssistants() {
-    return getAvailableAssistants(this.cloudStatus, this.hass);
+    return getAvailableAssistants(this.cloudStatus, this.hass.config);
   }
 
   @query("hass-tabs-subpage-data-table", true)
@@ -546,7 +546,6 @@ export class HaConfigEntities extends LitElement {
       labels: getLabelsTableColumn(),
       assistants: getAssistantsTableColumn(
         localize,
-        this.hass,
         this._availableAssistants,
         entitiesToCheck
       ),
@@ -1775,7 +1774,7 @@ ${rejected
   // are configured manually in YAML, same as on the voice assistants expose page
   private _exposableAssistants = memoize(
     (cloudStatus: CloudStatus | undefined, hass: HomeAssistant) =>
-      getAvailableAssistants(cloudStatus, hass).filter(
+      getAvailableAssistants(cloudStatus, hass.config).filter(
         (assistant) =>
           !(
             cloudStatus?.logged_in &&

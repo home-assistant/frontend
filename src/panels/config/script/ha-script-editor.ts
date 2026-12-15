@@ -419,7 +419,6 @@ export class HaScriptEditor extends SubscribeMixin(
                       useBlueprint
                         ? html`
                             <blueprint-script-editor
-                              .hass=${this.hass}
                               .narrow=${this.narrow}
                               .isWide=${this.isWide}
                               .config=${this.config}
