@@ -4,6 +4,8 @@
 
 - `hac-info-button`: icon button that opens help text, which can contain
   links, in a popover.
+- `hac-input`: text field with its label above the box, help text behind an
+  (i), and a hint or error below. Takes part in forms like a native input.
 
 ## 0.1.0-beta.0
 
