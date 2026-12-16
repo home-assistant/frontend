@@ -44,7 +44,9 @@ const HUE_GRADIENT = Array.from(
   (_, i) => `hsl(${i * 60} 100% 50%)`
 ).join(", ");
 
-const supportsLightColorCardFeatureFromState = (stateObj: HassEntityState) => {
+export const supportsLightColorCardFeatureFromState = (
+  stateObj: HassEntityState
+) => {
   const domain = computeDomain(stateObj.entity_id);
   return domain === "light" && lightSupportsColor(stateObj);
 };
