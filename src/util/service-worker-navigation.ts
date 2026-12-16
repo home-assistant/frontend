@@ -3,11 +3,10 @@ import type { WorkboxPlugin } from "workbox-core";
 export const noFallBackRegEx =
   /\/(api|static|auth|frontend_latest|frontend_es5|local)\/.*/;
 
-// Paths that should bypass the service worker completely rather than being
-// relayed via Workbox's NetworkOnly strategy. Calling event.respondWith(fetch)
-// keeps transfers tied to the service worker lifecycle, so Firefox aborts
-// long-running downloads and streams (such as backups, media, or MJPEG feeds)
-// after its 30s idle timeout.
+// Bypass the service worker completely (no event.respondWith): relaying via
+// fetch() ties transfers to the worker lifecycle, causing Firefox to abort
+// long downloads and streams at its 30s idle timeout, and signed URLs
+// (authSig) are unique per request so catching them would fill Cache Storage.
 const bypassPathRegEx =
   /^\/(?:api|auth)\/|\/(?:manifest\.json|onboarding\.html)(?:$|\/)/;
 

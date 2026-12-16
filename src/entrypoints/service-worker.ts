@@ -147,12 +147,6 @@ const initRouting = () => {
       })
   );
 
-  // API, auth, signed URLs (e.g. /media/ with authSig), manifest.json, and
-  // onboarding.html are excluded from the catch-all routes below instead of
-  // using NetworkOnly so Workbox never calls event.respondWith() for them.
-  // Otherwise Firefox aborts long downloads/streams after its 30s SW idle
-  // timeout, and signed URLs would fill Cache Storage if caught below.
-
   // A stale index imports deleted bundles, so the cache is only a fallback;
   // keyed by path so query params don't add entries. Only a 200 may replace
   // the cached shell: a proxy redirect is status 0 and would be replayed.
