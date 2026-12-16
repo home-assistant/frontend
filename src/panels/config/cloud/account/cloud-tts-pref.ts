@@ -10,7 +10,6 @@ import {
   preserveUnchangedEntityStatesRecord,
 } from "../../../../common/decorators/consume-context-entry";
 import { storage } from "../../../../common/decorators/storage";
-import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { computeStateDomain } from "../../../../common/entity/compute_state_domain";
 import { supportsFeature } from "../../../../common/entity/supports-feature";
@@ -53,7 +52,6 @@ import "../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../resources/styles";
 import type {
   HomeAssistantApi,
-  HomeAssistantConfig,
   HomeAssistantFormatters,
 } from "../../../../types";
 import { showToast } from "../../../../util/toast";
@@ -93,26 +91,26 @@ export class CloudTTSPref extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string | undefined>({
-    transformer: (value) => value?.user?.name,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.user?.name,
   })
   private _userName?: string;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: ({ formatEntityName }) => formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, HassEntityStates>({
-    transformer: function (this: CloudTTSPref, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: CloudTTSPref, states) {
       const players: HassEntityStates = {};
       for (const [entityId, stateObj] of Object.entries(states ?? {})) {
         if (

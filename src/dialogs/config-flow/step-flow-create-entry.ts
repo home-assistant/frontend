@@ -6,7 +6,6 @@ import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../common/decorators/consume";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import {
   computeDeviceName,
@@ -42,11 +41,7 @@ import {
 } from "../../data/entity/entity_registry";
 import { domainToName, type IntegrationManifest } from "../../data/integration";
 import { findRelated } from "../../data/search";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantUI,
-  ValueChangedEvent,
-} from "../../types";
+import type { ValueChangedEvent } from "../../types";
 import { brandsUrl } from "../../util/brands-url";
 import { showAlertDialog } from "../generic/show-dialog-box";
 import { showMoreInfoDialog } from "../more-info/show-ha-more-info-dialog";
@@ -101,9 +96,10 @@ class StepFlowCreateEntry extends LitElement {
   private _entities!: ContextType<typeof entitiesContext>;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates | null, boolean>({
-    transformer: function (this: StepFlowCreateEntry, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: StepFlowCreateEntry, states) {
       return this._supportsSatelliteSetup(states);
     },
     watch: ["devices", "_entities"],
@@ -111,16 +107,18 @@ class StepFlowCreateEntry extends LitElement {
   private _satelliteSetup?: boolean;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: (ui) => ui?.themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: (ui) => ui?.themes?.darkMode,
   })
   private _darkMode?: boolean;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string | undefined>({
-    transformer: (config) => config?.auth?.data.hassUrl,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (config) => config?.auth?.data.hassUrl,
   })
   private _hassUrl?: string;
 

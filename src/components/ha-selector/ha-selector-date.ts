@@ -1,20 +1,19 @@
 import { html, LitElement } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import type { DateSelector } from "../../data/selector";
 import { internationalizationContext } from "../../data/context";
 import type { FrontendLocaleData } from "../../data/translation";
-import type { HomeAssistantInternationalization } from "../../types";
 import "../ha-date-input";
 import type { HaDateInput } from "../ha-date-input";
 
 @customElement("ha-selector-date")
 export class HaDateSelector extends LitElement {
   @state()
-  @consume({ context: internationalizationContext, subscribe: true })
-  @transform<HomeAssistantInternationalization, FrontendLocaleData>({
-    transformer: ({ locale }) => locale,
+  @consume({
+    context: internationalizationContext,
+    subscribe: true,
+    transform: ({ locale }) => locale,
   })
   private _locale!: FrontendLocaleData;
 

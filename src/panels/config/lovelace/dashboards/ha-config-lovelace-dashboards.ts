@@ -15,7 +15,6 @@ import memoize from "memoize-one";
 import { DataTableSettingsController } from "../../../../common/controllers/data-table-settings-controller";
 import { consume } from "../../../../common/decorators/consume";
 import { storage } from "../../../../common/decorators/storage";
-import { transform } from "../../../../common/decorators/transform";
 import type {
   HASSDomCurrentTargetEvent,
   HASSDomEvent,
@@ -87,7 +86,6 @@ import type { HaTabsSubpageDataTable } from "../../../../layouts/hass-tabs-subpa
 import type {
   HomeAssistant,
   HomeAssistantApi,
-  HomeAssistantConfig,
   HomeAssistantConnection,
   HomeAssistantInternationalization,
   HomeAssistantUI,
@@ -145,16 +143,18 @@ export class HaConfigLovelaceDashboards extends LitElement {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, HomeAssistantUI["panels"]>({
-    transformer: (value) => value?.panels ?? {},
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: (value) => value?.panels ?? {},
   })
   private _panels: HomeAssistantUI["panels"] = {};
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, CoreFrontendSystemData | undefined>({
-    transformer: (value) => value?.systemData,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.systemData,
   })
   private _systemData?: CoreFrontendSystemData;
 

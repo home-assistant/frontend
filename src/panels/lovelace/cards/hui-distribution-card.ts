@@ -18,7 +18,6 @@ import {
   consumeEntityStates,
   consumeLocalize,
 } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { getGraphColorByIndex } from "../../../common/color/colors";
 import { computeCssColor } from "../../../common/color/compute-color";
@@ -37,12 +36,7 @@ import {
   uiContext,
 } from "../../../data/context";
 import type { Themes } from "../../../data/ws-themes";
-import type {
-  HomeAssistant,
-  HomeAssistantConfig,
-  HomeAssistantFormatters,
-  HomeAssistantUI,
-} from "../../../types";
+import type { HomeAssistant, HomeAssistantFormatters } from "../../../types";
 import { createEntityNotFoundWarning } from "../components/hui-warning";
 import { processConfigEntities } from "../common/process-config-entities";
 import { findEntities } from "../common/find-entities";
@@ -159,16 +153,18 @@ export class HuiDistributionCard extends LitElement implements LovelaceCard {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, Themes>({
-    transformer: ({ themes }) => themes,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes,
   })
   // @ts-ignore re-render trigger only, its value is never read
   private _themes!: Themes;

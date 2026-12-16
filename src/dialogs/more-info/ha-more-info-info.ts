@@ -3,11 +3,10 @@ import { css, html, LitElement } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { consume } from "../../common/decorators/consume";
 import { consumeEntityState } from "../../common/decorators/consume-context-entry";
-import { transform } from "../../common/decorators/transform";
 import { computeDomain } from "../../common/entity/compute_domain";
 import { configContext } from "../../data/context";
 import type { ExtEntityRegistryEntry } from "../../data/entity/entity_registry";
-import type { HomeAssistant, HomeAssistantConfig } from "../../types";
+import type { HomeAssistant } from "../../types";
 import {
   computeShowHistoryComponent,
   computeShowLogBookComponent,
@@ -52,9 +51,10 @@ export class MoreInfoInfo extends LitElement {
   private _stateObj?: HassEntityState;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig | undefined>({
-    transformer: (value) => value?.config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config,
   })
   private _hassConfig?: HassConfig;
 

@@ -11,7 +11,6 @@ import {
   consumeEntityStates,
   consumeLocalize,
 } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import { createSearchParam } from "../../../common/url/search-params";
 import "../../../components/chart/statistics-chart";
@@ -110,12 +109,10 @@ export class HuiStatisticsGraphCard extends LitElement implements LovelaceCard {
   private _stateObjs?: Record<string, HassEntityState>;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: ({ formatEntityName }) => formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 

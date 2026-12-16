@@ -4,7 +4,6 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, query, state } from "lit/decorators";
 import { isComponentLoaded } from "../common/config/is_component_loaded";
 import { consume } from "../common/decorators/consume";
-import { transform } from "../common/decorators/transform";
 import { fireEvent } from "../common/dom/fire_event";
 import { stringCompare } from "../common/string/compare";
 import "../components/ha-button";
@@ -20,10 +19,7 @@ import {
 } from "../data/context";
 import { domainToName } from "../data/integration";
 import { scanUSBDevices } from "../data/usb";
-import type {
-  HomeAssistantInternationalization,
-  HomeAssistantUI,
-} from "../types";
+import type { HomeAssistantInternationalization } from "../types";
 import "./integration-badge";
 import { onBoardingStyles } from "./styles";
 
@@ -45,9 +41,10 @@ class OnboardingIntegrations extends LitElement {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean>({
-    transformer: (value) => value?.themes?.darkMode ?? false,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: (value) => value?.themes?.darkMode ?? false,
   })
   private _darkMode = false;
 

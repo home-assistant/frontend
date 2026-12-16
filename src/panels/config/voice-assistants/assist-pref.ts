@@ -9,13 +9,11 @@ import {
   mdiStar,
   mdiTrashCan,
 } from "@mdi/js";
-import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { LitElement, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../common/decorators/consume";
-import { transform } from "../../../common/decorators/transform";
 import type { HASSDomTargetEvent } from "../../../common/dom/fire_event";
 import { stopPropagation } from "../../../common/dom/stop_propagation";
 import { computeDomain } from "../../../common/entity/compute_domain";
@@ -102,9 +100,10 @@ export class AssistPref extends LitElement {
   private _entities?: HomeAssistant["entities"];
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates | null, AssistPrefCounts>({
-    transformer: function (this: AssistPref, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: AssistPref, states) {
       const exposed =
         this.exposedEntities && states
           ? Object.entries(this.exposedEntities).filter(

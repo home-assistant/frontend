@@ -44,7 +44,7 @@ const createPicker = async (
   el.minimal = true;
   Object.assign(el, props);
   (el as any)._i18n = createI18n(localize);
-  // _hassConfig is wrapped by @transform, whose setter picks `.config` off
+  // _hassConfig has a consume transform, whose setter picks `.config` off
   // the assigned value, so assign the pre-transform shape.
   (el as any)._hassConfig = { config: mockConfig };
   document.body.appendChild(el);
