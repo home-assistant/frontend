@@ -78,18 +78,22 @@ const energyPreferencesPromises = new WeakMap<
   Promise<EnergyPreferences | undefined>
 >();
 
-export const preloadHomeEnergyPreferences = (hass: HomeAssistant) => {
-  if (!isComponentLoaded(hass.config, "energy")) {
+export const preloadHomeEnergyPreferences = (
+  config: HomeAssistant["config"],
+  connection: HomeAssistant["connection"],
+  callWS: HomeAssistant["callWS"]
+) => {
+  if (!isComponentLoaded(config, "energy")) {
     return Promise.resolve(undefined);
   }
 
-  const existing = energyPreferencesPromises.get(hass.connection);
+  const existing = energyPreferencesPromises.get(connection);
   if (existing) {
     return existing;
   }
 
-  const request = getEnergyPreferences(hass.callWS).catch(() => undefined);
-  energyPreferencesPromises.set(hass.connection, request);
+  const request = getEnergyPreferences(callWS).catch(() => undefined);
+  energyPreferencesPromises.set(connection, request);
   return request;
 };
 
@@ -357,7 +361,11 @@ export class HomeOverviewViewStrategy extends ReactiveElement {
         )
     );
 
-    const energyPrefs = await preloadHomeEnergyPreferences(hass);
+    const energyPrefs = await preloadHomeEnergyPreferences(
+      hass.config,
+      hass.connection,
+      hass.callWS
+    );
     energyPreferencesPromises.delete(hass.connection);
 
     const hasLights =
