@@ -1,4 +1,5 @@
-import { mdiInformationOutline, mdiPowerSleep } from "@mdi/js";
+import "@home-assistant/components/info-button";
+import { mdiPowerSleep } from "@mdi/js";
 import { startOfDay } from "date-fns";
 import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
@@ -184,6 +185,7 @@ export class HuiEnergyStandbyPowerCard
       compareWindow?.start.getTime(),
       compareWindow?.end.getTime(),
       ...statIds,
+      JSON.stringify(data.prefs.device_consumption),
     ].join();
     if (fetchKey === this._fetchKey) {
       return;
@@ -367,14 +369,19 @@ export class HuiEnergyStandbyPowerCard
             ),
           })
         )}
-        <ha-svg-icon id="info" .path=${mdiInformationOutline}></ha-svg-icon>
-        <ha-tooltip trigger="hover focus click" for="info" placement="left">
+        <hac-info-button
+          id="info"
+          placement="bottom-end"
+          .accessibleLabel=${localize(
+            "ui.panel.lovelace.cards.energy.standby_power.about"
+          )}
+        >
           ${localize("ui.panel.lovelace.cards.energy.standby_power.info", {
             hours: STANDBY_LOWEST_HOURS,
             min_days: STANDBY_MIN_PERIOD_DAYS,
             fallback_days: STANDBY_FALLBACK_DAYS,
           })}
-        </ha-tooltip>
+        </hac-info-button>
 
         <div class="value">
           <span class="power">${formatPower(standby.power)}</span>
@@ -416,7 +423,7 @@ export class HuiEnergyStandbyPowerCard
           ${
             price === undefined
               ? nothing
-              : html`<div class="fact" id="cost">
+              : html`<div class="fact" id="cost" tabindex="0">
                     <span class="fact-value">
                       ${formatCurrency(standby.energyPerYear * price, 0)}
                     </span>
@@ -513,7 +520,6 @@ export class HuiEnergyStandbyPowerCard
       position: absolute;
       top: var(--ha-space-1);
       inset-inline-end: var(--ha-space-1);
-      color: var(--secondary-text-color);
     }
 
     ha-alert {
@@ -566,6 +572,12 @@ export class HuiEnergyStandbyPowerCard
       min-width: 0;
       display: flex;
       flex-direction: column;
+    }
+
+    #cost:focus-visible {
+      outline: 2px solid var(--primary-color);
+      outline-offset: 2px;
+      border-radius: var(--ha-border-radius-sm);
     }
 
     .fact-value {
