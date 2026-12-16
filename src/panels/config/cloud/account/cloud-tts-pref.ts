@@ -1,12 +1,20 @@
 import { mdiContentCopy, mdiPlayCircleOutline, mdiRobot } from "@mdi/js";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../../common/decorators/consume";
+import {
+  consumeLocalize,
+  preserveUnchangedEntityStatesRecord,
+} from "../../../../common/decorators/consume-context-entry";
 import { storage } from "../../../../common/decorators/storage";
+import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { computeStateDomain } from "../../../../common/entity/compute_state_domain";
 import { supportsFeature } from "../../../../common/entity/supports-feature";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import { copyToClipboard } from "../../../../common/util/copy-clipboard";
 import "../../../../components/ha-button";
 import "../../../../components/ha-card";
@@ -32,12 +40,22 @@ import {
   getCloudTTSInfo,
   getCloudTtsLanguages,
 } from "../../../../data/cloud/tts";
+import {
+  apiContext,
+  configContext,
+  formattersContext,
+  statesContext,
+} from "../../../../data/context";
 import { MediaPlayerEntityFeature } from "../../../../data/media-player";
 import { convertTextToSpeech } from "../../../../data/tts";
 import { showAlertDialog } from "../../../../dialogs/generic/show-dialog-box";
 import "../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
+import type {
+  HomeAssistantApi,
+  HomeAssistantConfig,
+  HomeAssistantFormatters,
+} from "../../../../types";
 import { showToast } from "../../../../util/toast";
 import { cloudSubpageStyle } from "./cloud-subpage-style";
 
@@ -62,8 +80,6 @@ export const getCloudTtsSupportedVoices = (
 
 @customElement("cloud-tts-pref")
 export class CloudTTSPref extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public cloudStatus?: CloudStatusLoggedIn;
 
   @property({ type: Boolean, reflect: true }) public narrow = false;
@@ -73,6 +89,46 @@ export class CloudTTSPref extends LitElement {
   @state() private ttsInfo?: CloudTTSInfo;
 
   @state() private _loadingExample = false;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, string | undefined>({
+    transformer: (value) => value?.user?.name,
+  })
+  private _userName?: string;
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  @transform<
+    HomeAssistantFormatters,
+    HomeAssistantFormatters["formatEntityName"]
+  >({
+    transformer: ({ formatEntityName }) => formatEntityName,
+  })
+  private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  @transform<HassEntityStates, HassEntityStates>({
+    transformer: function (this: CloudTTSPref, states) {
+      const players: HassEntityStates = {};
+      for (const [entityId, stateObj] of Object.entries(states ?? {})) {
+        if (
+          computeStateDomain(stateObj) === "media_player" &&
+          supportsFeature(stateObj, MediaPlayerEntityFeature.PLAY_MEDIA)
+        ) {
+          players[entityId] = stateObj;
+        }
+      }
+      return preserveUnchangedEntityStatesRecord(this._mediaPlayers, players);
+    },
+  })
+  private _mediaPlayers: HassEntityStates = {};
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @query("#message") private _messageInput?: HaTextArea;
 
@@ -93,17 +149,15 @@ export class CloudTTSPref extends LitElement {
 
     const target = this._target || "browser";
     const targetOptions = this._getTargetOptions(
-      this.hass.states,
-      this.hass.formatEntityName,
-      this.hass.localize(
-        "ui.panel.config.cloud.account.tts.dialog.target_browser"
-      )
+      this._mediaPlayers,
+      this._formatEntityName,
+      this._localize("ui.panel.config.cloud.account.tts.dialog.target_browser")
     );
 
     return html`
       <hass-subpage
         .narrow=${this.narrow}
-        .header=${this.hass.localize("ui.panel.config.cloud.account.tts.title")}
+        .header=${this._localize("ui.panel.config.cloud.account.tts.title")}
         back-path="/config/cloud/account"
       >
         <div class="content">
@@ -112,13 +166,13 @@ export class CloudTTSPref extends LitElement {
               <voice-assistant-brand-icon
                 .voiceAssistantId=${"conversation"}
               ></voice-assistant-brand-icon>
-              ${this.hass.localize(
+              ${this._localize(
                 "ui.panel.config.cloud.account.assist.card_title"
               )}
             </div>
             <div class="card-content">
               <p>
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.cloud.account.assist.description"
                 )}
               </p>
@@ -130,7 +184,7 @@ export class CloudTTSPref extends LitElement {
                 target="_blank"
                 rel="noreferrer"
               >
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.cloud.account.assist.link_learn_more"
                 )}
               </ha-button>
@@ -138,7 +192,7 @@ export class CloudTTSPref extends LitElement {
                 appearance="filled"
                 href="/config/voice-assistants/assistants"
               >
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.cloud.account.assist.configure"
                 )}
               </ha-button>
@@ -146,7 +200,7 @@ export class CloudTTSPref extends LitElement {
           </ha-card>
           <ha-card
             outlined
-            header=${this.hass.localize(
+            header=${this._localize(
               "ui.panel.config.cloud.account.tts.card_title"
             )}
           >
@@ -154,12 +208,12 @@ export class CloudTTSPref extends LitElement {
               <ha-list-base>
                 <ha-list-item-base>
                   <span slot="headline">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.cloud.account.tts.default_language"
                     )}
                   </span>
                   <span slot="supporting-text">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.cloud.account.tts.default_language_description"
                     )}
                   </span>
@@ -176,12 +230,12 @@ export class CloudTTSPref extends LitElement {
                 </ha-list-item-base>
                 <ha-list-item-base>
                   <span slot="headline">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.cloud.account.tts.default_voice"
                     )}
                   </span>
                   <span slot="supporting-text">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.cloud.account.tts.default_voice_description"
                     )}
                   </span>
@@ -199,7 +253,7 @@ export class CloudTTSPref extends LitElement {
                 </ha-list-item-base>
                 <ha-list-item-base>
                   <span slot="headline">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.components.media-browser.tts.selected_voice_id"
                     )}
                   </span>
@@ -207,7 +261,7 @@ export class CloudTTSPref extends LitElement {
                   <ha-icon-button
                     slot="end"
                     .path=${mdiContentCopy}
-                    .label=${this.hass.localize(
+                    .label=${this._localize(
                       "ui.components.media-browser.tts.copy_voice_id"
                     )}
                     @click=${this._copyVoiceId}
@@ -216,27 +270,27 @@ export class CloudTTSPref extends LitElement {
               </ha-list-base>
               <div class="try-tts">
                 <span class="try-heading">
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.cloud.account.tts.dialog.header"
                   )}
                 </span>
                 <ha-textarea
                   id="message"
                   resize="auto"
-                  .label=${this.hass.localize(
+                  .label=${this._localize(
                     "ui.panel.config.cloud.account.tts.dialog.message"
                   )}
                   .value=${
                     this._message ||
-                    this.hass.localize(
+                    this._localize(
                       "ui.panel.config.cloud.account.tts.dialog.example_message",
-                      { name: this.hass.user!.name }
+                      { name: this._userName ?? "" }
                     )
                   }
                 ></ha-textarea>
                 <ha-select
                   id="target"
-                  .label=${this.hass.localize(
+                  .label=${this._localize(
                     "ui.panel.config.cloud.account.tts.dialog.target"
                   )}
                   .value=${target}
@@ -250,7 +304,7 @@ export class CloudTTSPref extends LitElement {
                     @click=${this._createAutomation}
                   >
                     <ha-svg-icon slot="start" .path=${mdiRobot}></ha-svg-icon>
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.cloud.account.tts.dialog.create_automation"
                     )}
                   </ha-button>
@@ -263,7 +317,7 @@ export class CloudTTSPref extends LitElement {
                       slot="start"
                       .path=${mdiPlayCircleOutline}
                     ></ha-svg-icon>
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.cloud.account.tts.dialog.play"
                     )}
                   </ha-button>
@@ -277,7 +331,7 @@ export class CloudTTSPref extends LitElement {
                 target="_blank"
                 rel="noreferrer"
               >
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.cloud.account.tts.link_learn_more"
                 )}
               </ha-button>
@@ -285,13 +339,13 @@ export class CloudTTSPref extends LitElement {
           </ha-card>
           <ha-card
             outlined
-            header=${this.hass.localize(
+            header=${this._localize(
               "ui.panel.config.cloud.account.stt.card_title"
             )}
           >
             <div class="card-content">
               <p>
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.cloud.account.stt.description"
                 )}
               </p>
@@ -303,14 +357,14 @@ export class CloudTTSPref extends LitElement {
                 target="_blank"
                 rel="noreferrer"
               >
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.cloud.account.stt.link_learn_more"
                 )}
               </ha-button>
             </div>
           </ha-card>
           <ha-tip>
-            ${this.hass.localize("ui.panel.config.cloud.account.tts.tip")}
+            ${this._localize("ui.panel.config.cloud.account.tts.tip")}
           </ha-tip>
         </div>
       </hass-subpage>
@@ -320,7 +374,7 @@ export class CloudTTSPref extends LitElement {
   protected willUpdate(changedProps: PropertyValues<this>) {
     super.willUpdate(changedProps);
     if (!this.hasUpdated) {
-      getCloudTTSInfo(this.hass).then((info) => {
+      getCloudTTSInfo(this._api.callWS).then((info) => {
         this.ttsInfo = info;
       });
     }
@@ -333,26 +387,17 @@ export class CloudTTSPref extends LitElement {
 
   private getSupportedVoices = memoizeOne(getCloudTtsSupportedVoices);
 
-  // Memoized on hass.states identity: rebuilt when states change (so a media
-  // player rename is picked up) and reused across self-triggered re-renders
-  // (target selection, saving, loading example) where states is unchanged.
   private _getTargetOptions = memoizeOne(
     (
-      states: HomeAssistant["states"],
-      formatEntityName: HomeAssistant["formatEntityName"],
+      mediaPlayers: HassEntityStates,
+      formatEntityName: HomeAssistantFormatters["formatEntityName"],
       browserLabel: string
     ): HaSelectOption[] => [
       { value: "browser", label: browserLabel },
-      ...Object.values(states)
-        .filter(
-          (entity) =>
-            computeStateDomain(entity) === "media_player" &&
-            supportsFeature(entity, MediaPlayerEntityFeature.PLAY_MEDIA)
-        )
-        .map((entity) => ({
-          value: entity.entity_id,
-          label: formatEntityName(entity),
-        })),
+      ...Object.values(mediaPlayers).map((entity) => ({
+        value: entity.entity_id,
+        label: formatEntityName(entity),
+      })),
     ]
   );
 
@@ -360,7 +405,7 @@ export class CloudTTSPref extends LitElement {
     ev.preventDefault();
     await copyToClipboard(this.cloudStatus!.prefs.tts_default_voice[1]);
     showToast(this, {
-      message: this.hass.localize("ui.common.copied_clipboard"),
+      message: this._localize("ui.common.copied_clipboard"),
     });
   }
 
@@ -383,7 +428,7 @@ export class CloudTTSPref extends LitElement {
       audio.play();
       this._playBrowser(message, audio);
     } else {
-      this.hass.callService("tts", "cloud_say", {
+      this._api.callService("tts", "cloud_say", {
         entity_id: target,
         message,
       });
@@ -409,7 +454,7 @@ export class CloudTTSPref extends LitElement {
 
     let url: string;
     try {
-      const result = await convertTextToSpeech(this.hass.callApi, {
+      const result = await convertTextToSpeech(this._api.callApi, {
         platform: "cloud",
         message,
         language,
@@ -419,7 +464,7 @@ export class CloudTTSPref extends LitElement {
     } catch (err: any) {
       this._loadingExample = false;
       showAlertDialog(this, {
-        text: this.hass.localize(
+        text: this._localize(
           "ui.panel.config.cloud.account.tts.unable_load_example",
           { error: err.error || err.body || err }
         ),
@@ -436,7 +481,7 @@ export class CloudTTSPref extends LitElement {
     });
     audio.addEventListener("error", () => {
       showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._localize(
           "ui.panel.config.cloud.account.tts.error_playing_audio"
         ),
       });
@@ -458,7 +503,7 @@ export class CloudTTSPref extends LitElement {
       : voices[0].voiceId;
 
     try {
-      await updateCloudPref(this.hass.callWS, {
+      await updateCloudPref(this._api.callWS, {
         tts_default_voice: [language, newVoice],
       });
       fireEvent(this, "ha-refresh-cloud-status");
@@ -482,7 +527,7 @@ export class CloudTTSPref extends LitElement {
     const language = this.cloudStatus!.prefs.tts_default_voice[0];
 
     try {
-      await updateCloudPref(this.hass.callWS, {
+      await updateCloudPref(this._api.callWS, {
         tts_default_voice: [language, voice],
       });
       fireEvent(this, "ha-refresh-cloud-status");

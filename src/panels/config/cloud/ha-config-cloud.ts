@@ -1,12 +1,18 @@
 import type { PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { navigate } from "../../../common/navigate";
 import type { CloudStatus } from "../../../data/cloud";
 import { cancelCloudAutoLogin } from "../../../data/cloud";
+import { apiContext } from "../../../data/context";
 import type { RouterOptions } from "../../../layouts/hass-router-page";
 import { HassRouterPage } from "../../../layouts/hass-router-page";
-import type { ValueChangedEvent, HomeAssistant, Route } from "../../../types";
+import type {
+  HomeAssistantApi,
+  Route,
+  ValueChangedEvent,
+} from "../../../types";
 import "./account/cloud-account";
 import "./start/cloud-start";
 
@@ -32,8 +38,6 @@ type CloudPage =
 
 @customElement("ha-config-cloud")
 class HaConfigCloud extends HassRouterPage {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
 
   @property({ type: Boolean }) public narrow = false;
@@ -119,6 +123,9 @@ class HaConfigCloud extends HassRouterPage {
 
   @state() private _loginEmail = "";
 
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
+
   private _autoLoginCancelled = false;
 
   private _lastPage = "";
@@ -179,7 +186,7 @@ class HaConfigCloud extends HassRouterPage {
 
   private async _cancelAutoLogin() {
     try {
-      await cancelCloudAutoLogin(this.hass.callWS);
+      await cancelCloudAutoLogin(this._api.callWS);
     } catch (_err) {
       // Both callers are fire-and-forget navigations with nowhere to report
       // this; the refresh below still reconciles whatever the backend kept.
@@ -199,7 +206,6 @@ class HaConfigCloud extends HassRouterPage {
       return;
     }
 
-    el.hass = this.hass;
     el.email = this._loginEmail;
     el.isWide = this.isWide;
     el.narrow = this.narrow;
