@@ -7,8 +7,10 @@ import {
   watchForNewMatterDevice,
 } from "../../src/data/matter";
 import { subscribeDeviceRegistry } from "../../src/data/ws-device_registry";
-import type { ExternalConfig } from "../../src/external_app/external_messaging";
-import type { HomeAssistant } from "../../src/types";
+import type {
+  ExternalConfig,
+  ExternalMessaging,
+} from "../../src/external_app/external_messaging";
 
 // The device registry collection unsubscribes from its updates once no
 // subscriber is left, so an extra unsubscribe silently breaks every other one.
@@ -66,10 +68,7 @@ describe("watchForNewMatterDevice", () => {
 
   const watch = async (registry: ReturnType<typeof fakeRegistry>) => {
     const found = vi.fn();
-    watchForNewMatterDevice(
-      { connection: registry.connection } as HomeAssistant,
-      found
-    );
+    watchForNewMatterDevice(registry.connection, found);
     await vi.advanceTimersByTimeAsync(10);
     return found;
   };
@@ -99,11 +98,10 @@ describe("watchForNewMatterDevice", () => {
 
   it("keeps the registry subscribed when the caller unsubscribes after a find", async () => {
     const registry = fakeRegistry();
-    const hass = { connection: registry.connection } as HomeAssistant;
     subscribeDeviceRegistry(registry.connection, () => undefined);
 
     const found = vi.fn();
-    const unsub = watchForNewMatterDevice(hass, found);
+    const unsub = watchForNewMatterDevice(registry.connection, found);
     await vi.advanceTimersByTimeAsync(10);
 
     registry.addDevice("new");
@@ -135,34 +133,37 @@ const withFields: MatterCommissioningParameters = {
   commissioning_timeout: 300,
 };
 
-const hassWith = (config?: Partial<ExternalConfig>): HomeAssistant =>
-  ({
-    auth: { external: config ? { config } : undefined },
-  }) as unknown as HomeAssistant;
+const externalWith = (
+  config?: Partial<ExternalConfig>
+): ExternalMessaging | undefined =>
+  config ? ({ config } as unknown as ExternalMessaging) : undefined;
 
 describe("matterShareTargetExternal", () => {
   it("shares to Apple Home with the setup code alone", () => {
-    const hass = hassWith({ canShareMatterDeviceToAppleHome: true });
-    expect(matterShareTargetExternal(hass, codesOnly)).toBe("apple_home");
-    expect(matterShareTargetExternal(hass, withFields)).toBe("apple_home");
+    const external = externalWith({ canShareMatterDeviceToAppleHome: true });
+    expect(matterShareTargetExternal(external, codesOnly)).toBe("apple_home");
+    expect(matterShareTargetExternal(external, withFields)).toBe("apple_home");
   });
 
   it("needs the window's fields for the app chooser", () => {
-    const hass = hassWith({ canShareMatterDeviceToOtherApps: true });
-    expect(matterShareTargetExternal(hass, codesOnly)).toBe(undefined);
+    const external = externalWith({ canShareMatterDeviceToOtherApps: true });
+    expect(matterShareTargetExternal(external, codesOnly)).toBe(undefined);
     expect(
-      matterShareTargetExternal(hass, { ...codesOnly, discriminator: null })
+      matterShareTargetExternal(external, { ...codesOnly, discriminator: null })
     ).toBe(undefined);
-    expect(matterShareTargetExternal(hass, withFields)).toBe("app_chooser");
+    expect(matterShareTargetExternal(external, withFields)).toBe("app_chooser");
   });
 
   it("needs the window's discriminator for the app chooser", () => {
-    const hass = hassWith({ canShareMatterDeviceToOtherApps: true });
+    const external = externalWith({ canShareMatterDeviceToOtherApps: true });
     expect(
-      matterShareTargetExternal(hass, { ...withFields, discriminator: null })
+      matterShareTargetExternal(external, {
+        ...withFields,
+        discriminator: null,
+      })
     ).toBe(undefined);
     expect(
-      matterShareTargetExternal(hass, {
+      matterShareTargetExternal(external, {
         ...withFields,
         discriminator: undefined,
       })
@@ -170,15 +171,15 @@ describe("matterShareTargetExternal", () => {
   });
 
   it("needs the window's timeout for the app chooser", () => {
-    const hass = hassWith({ canShareMatterDeviceToOtherApps: true });
+    const external = externalWith({ canShareMatterDeviceToOtherApps: true });
     expect(
-      matterShareTargetExternal(hass, {
+      matterShareTargetExternal(external, {
         ...withFields,
         commissioning_timeout: null,
       })
     ).toBe(undefined);
     expect(
-      matterShareTargetExternal(hass, {
+      matterShareTargetExternal(external, {
         ...withFields,
         commissioning_timeout: undefined,
       })
@@ -188,7 +189,7 @@ describe("matterShareTargetExternal", () => {
   it("still offers Apple Home without the window's timeout", () => {
     expect(
       matterShareTargetExternal(
-        hassWith({ canShareMatterDeviceToAppleHome: true }),
+        externalWith({ canShareMatterDeviceToAppleHome: true }),
         { ...withFields, commissioning_timeout: null }
       )
     ).toBe("apple_home");
@@ -198,7 +199,7 @@ describe("matterShareTargetExternal", () => {
   it("offers the app chooser for a discriminator of zero", () => {
     expect(
       matterShareTargetExternal(
-        hassWith({ canShareMatterDeviceToOtherApps: true }),
+        externalWith({ canShareMatterDeviceToOtherApps: true }),
         { ...withFields, discriminator: 0 }
       )
     ).toBe("app_chooser");
@@ -208,7 +209,7 @@ describe("matterShareTargetExternal", () => {
   it("prefers Apple Home when an app reports both capabilities", () => {
     expect(
       matterShareTargetExternal(
-        hassWith({
+        externalWith({
           canShareMatterDeviceToAppleHome: true,
           canShareMatterDeviceToOtherApps: true,
         }),
@@ -218,11 +219,15 @@ describe("matterShareTargetExternal", () => {
   });
 
   it("offers nothing without an app, a capability or an open window", () => {
-    expect(matterShareTargetExternal(hassWith(), withFields)).toBe(undefined);
-    expect(matterShareTargetExternal(hassWith({}), withFields)).toBe(undefined);
+    expect(matterShareTargetExternal(externalWith(), withFields)).toBe(
+      undefined
+    );
+    expect(matterShareTargetExternal(externalWith({}), withFields)).toBe(
+      undefined
+    );
     expect(
       matterShareTargetExternal(
-        hassWith({ canShareMatterDeviceToAppleHome: true }),
+        externalWith({ canShareMatterDeviceToAppleHome: true }),
         undefined
       )
     ).toBe(undefined);

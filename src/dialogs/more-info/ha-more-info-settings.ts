@@ -53,7 +53,6 @@ export class HaMoreInfoSettings extends LitElement {
 
     return html`
       ${dynamicElement(this._settingsElementTag, {
-        hass: this.hass,
         entry: this.entry,
         entityId: this.entityId,
       })}

@@ -105,7 +105,7 @@ export class HaTargetPickerItemRow extends LitElement {
 
   @property({ attribute: "item-id" }) public itemId!: string;
 
-  @property({ type: Boolean }) public expand = false;
+  @property({ type: Boolean, reflect: true }) public expand = false;
 
   @property({ type: Boolean, attribute: "sub-entry", reflect: true })
   public subEntry = false;

@@ -288,7 +288,7 @@ export class HaTabsSubpageDataTable extends KeyboardShortcutMixin(LitElement) {
     ) {
       this.showTabs =
         this.tabs.filter((page) =>
-          canShowPage({ ...this._hassConfig, entities: this._entities }, page)
+          canShowPage(this._hassConfig.config, this._entities, page)
         ).length > 1;
     }
 

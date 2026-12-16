@@ -1,4 +1,3 @@
-import { customElement } from "lit/decorators";
 import { assert, assign, boolean, object, optional, string } from "superstruct";
 import type {
   EntityBadgeConfig,
@@ -6,7 +5,7 @@ import type {
 } from "../../badges/types";
 import { actionConfigStruct } from "../structs/action-struct";
 import { baseLovelaceBadgeConfig } from "../structs/base-badge-struct";
-import { HuiEntityBadgeEditor } from "./hui-entity-badge-editor";
+import { EntityBadgeEditor } from "./hui-entity-badge-editor";
 
 const badgeConfigStruct = assign(
   baseLovelaceBadgeConfig,
@@ -22,25 +21,21 @@ const badgeConfigStruct = assign(
   })
 );
 
-@customElement("hui-state-label-badge-editor")
-export class HuiStateLabelBadgeEditor extends HuiEntityBadgeEditor {
-  // @ts-ignore
-  public override setConfig(config: StateLabelBadgeConfig): void {
+export class StateLabelBadgeEditor extends EntityBadgeEditor {
+  public override assertConfig(
+    config: StateLabelBadgeConfig | EntityBadgeConfig
+  ): void {
     assert(config, badgeConfigStruct);
+  }
 
-    const entityBadgeConfig: EntityBadgeConfig = {
+  public override configToData(
+    config: StateLabelBadgeConfig | EntityBadgeConfig
+  ): EntityBadgeConfig {
+    return super.configToData({
       type: "entity",
       entity: config.entity,
       color: config.color,
       show_name: config.show_name ?? true,
-    };
-
-    super.setConfig(entityBadgeConfig);
-  }
-}
-
-declare global {
-  interface HTMLElementTagNameMap {
-    "hui-state-label-badge-editor": HuiStateLabelBadgeEditor;
+    });
   }
 }

@@ -119,7 +119,11 @@ export class HaConversationAgentPicker extends LitElement {
     let configFlow: EntityConfigFlow | undefined;
     try {
       configFlow = entityId
-        ? await fetchEntityConfigFlow(this._api, this._entities, entityId)
+        ? await fetchEntityConfigFlow(
+            this._api.callWS,
+            this._entities,
+            entityId
+          )
         : undefined;
     } catch (_err) {
       configFlow = undefined;

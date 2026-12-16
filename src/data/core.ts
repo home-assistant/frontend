@@ -36,5 +36,5 @@ export const detectCoreConfig = (hass: HomeAssistant) =>
     type: "config/core/detect",
   });
 
-export const checkCoreConfig = (hass: HomeAssistant) =>
-  hass.callApi<CheckConfigResult>("POST", "config/core/check_config");
+export const checkCoreConfig = (callApi: HomeAssistant["callApi"]) =>
+  callApi<CheckConfigResult>("POST", "config/core/check_config");

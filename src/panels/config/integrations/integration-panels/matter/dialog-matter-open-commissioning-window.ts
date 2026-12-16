@@ -1,9 +1,14 @@
+import type { ContextType } from "@lit/context";
 import { mdiCloseCircle } from "@mdi/js";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, query, state } from "lit/decorators";
+import { customElement, query, state } from "lit/decorators";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import { computeDeviceName } from "../../../../../common/entity/compute_device_name";
+import { transform } from "../../../../../common/decorators/transform";
 import { copyToClipboard } from "../../../../../common/util/copy-clipboard";
 import "../../../../../components/ha-alert";
 import "../../../../../components/ha-button";
@@ -12,6 +17,13 @@ import "../../../../../components/ha-dialog";
 import "../../../../../components/ha-qr-code";
 import "../../../../../components/ha-spinner";
 import "../../../../../components/ha-svg-icon";
+import {
+  apiContext,
+  brandsAccessTokenContext,
+  configContext,
+  devicesContext,
+  uiContext,
+} from "../../../../../data/context";
 import { domainToName } from "../../../../../data/integration";
 import type {
   MatterCommissioningParameters,
@@ -24,7 +36,7 @@ import {
   shareMatterDeviceExternal,
 } from "../../../../../data/matter";
 import { haStyleDialog } from "../../../../../resources/styles";
-import type { HomeAssistant } from "../../../../../types";
+import type { HomeAssistant, HomeAssistantUI } from "../../../../../types";
 import { brandsUrl } from "../../../../../util/brands-url";
 import type { MatterOpenCommissioningWindowDialogParams } from "./show-dialog-matter-open-commissioning-window";
 
@@ -33,7 +45,29 @@ const EXPIRY_MARGIN_SECONDS = 30;
 
 @customElement("dialog-matter-open-commissioning-window")
 class DialogMatterOpenCommissioningWindow extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: ContextType<typeof configContext>;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, boolean | undefined>({
+    transformer: (value) => value?.themes?.darkMode,
+  })
+  private _darkMode?: boolean;
+
+  @state()
+  @consume({ context: brandsAccessTokenContext, subscribe: true })
+  // @ts-ignore re-render trigger only, its value is never read
+  private _brandsAccessToken?: string;
+
+  @consume({ context: devicesContext, subscribe: true })
+  private _devices!: HomeAssistant["devices"];
 
   @state() private device_id?: string;
 
@@ -77,7 +111,7 @@ class DialogMatterOpenCommissioningWindow extends LitElement {
       return nothing;
     }
     const shareTarget = matterShareTargetExternal(
-      this.hass,
+      this._hassConfig.auth.external,
       this._commissionParams
     );
     // Apple Home only helps Apple Home users, so there the code, which works with any app, stays primary.
@@ -88,7 +122,7 @@ class DialogMatterOpenCommissioningWindow extends LitElement {
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${this.hass.localize(
+        header-title=${this._localize(
           "ui.panel.config.matter.open_commissioning_window.title"
         )}
         @closed=${this._dialogClosed}
@@ -96,11 +130,11 @@ class DialogMatterOpenCommissioningWindow extends LitElement {
         ${
           this._commissionParams && expired
             ? html`<ha-alert class="share-alert" alert-type="error">
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.matter.open_commissioning_window.share_expired"
                 )}
                 <ha-button slot="action" size="s" @click=${this._start}>
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.matter.open_commissioning_window.new_code"
                   )}
                 </ha-button>
@@ -108,7 +142,7 @@ class DialogMatterOpenCommissioningWindow extends LitElement {
             : this._commissionParams
               ? html`
                   <p>
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.matter.open_commissioning_window.success"
                     )}
                     <br />
@@ -117,7 +151,7 @@ class DialogMatterOpenCommissioningWindow extends LitElement {
                   ${
                     this._shareFailed
                       ? html`<ha-alert class="share-alert" alert-type="error">
-                          ${this.hass.localize(
+                          ${this._localize(
                             "ui.panel.config.matter.open_commissioning_window.share_failed"
                           )}
                         </ha-alert>`
@@ -128,14 +162,14 @@ class DialogMatterOpenCommissioningWindow extends LitElement {
                       <img
                         crossorigin="anonymous"
                         referrerpolicy="no-referrer"
-                        alt=${domainToName(this.hass.localize, "matter")}
+                        alt=${domainToName(this._localize, "matter")}
                         src=${brandsUrl(
                           {
                             domain: "matter",
                             type: "logo",
-                            darkOptimized: this.hass.themes?.darkMode,
+                            darkOptimized: this._darkMode,
                           },
-                          this.hass.auth.data.hassUrl
+                          this._hassConfig.auth.data.hassUrl
                         )}
                       />
                       <ha-qr-code
@@ -165,7 +199,7 @@ class DialogMatterOpenCommissioningWindow extends LitElement {
                       <div class="status">
                         <p>
                           <b>
-                            ${this.hass.localize(
+                            ${this._localize(
                               "ui.panel.config.matter.open_commissioning_window.in_progress"
                             )}
                           </b>
@@ -182,7 +216,7 @@ class DialogMatterOpenCommissioningWindow extends LitElement {
                         ></ha-svg-icon>
                         <div class="status">
                           <p>
-                            ${this.hass.localize(
+                            ${this._localize(
                               "ui.panel.config.matter.open_commissioning_window.failed"
                             )}
                           </p>
@@ -191,11 +225,11 @@ class DialogMatterOpenCommissioningWindow extends LitElement {
                     `
                   : html`
                       <p>
-                        ${this.hass.localize(
+                        ${this._localize(
                           "ui.panel.config.matter.open_commissioning_window.description",
                           {
                             startCommissioning: html`<b
-                              >${this.hass.localize(
+                              >${this._localize(
                                 "ui.panel.config.matter.open_commissioning_window.start_commissioning"
                               )}</b
                             >`,
@@ -203,7 +237,7 @@ class DialogMatterOpenCommissioningWindow extends LitElement {
                         )}
                       </p>
                       <p class="note">
-                        ${this.hass.localize(
+                        ${this._localize(
                           "ui.panel.config.matter.open_commissioning_window.prevent_misuse_description"
                         )}
                       </p>
@@ -220,7 +254,7 @@ class DialogMatterOpenCommissioningWindow extends LitElement {
                       appearance=${copyIsPrimary ? "accent" : "plain"}
                       @click=${this._copyCode}
                     >
-                      ${this.hass.localize(
+                      ${this._localize(
                         "ui.panel.config.matter.open_commissioning_window.copy_code"
                       )}
                     </ha-button>
@@ -235,7 +269,7 @@ class DialogMatterOpenCommissioningWindow extends LitElement {
                   `
                 : html`
                     <ha-button slot="primaryAction" @click=${this._copyCode}>
-                      ${this.hass.localize(
+                      ${this._localize(
                         "ui.panel.config.matter.open_commissioning_window.copy_code"
                       )}
                     </ha-button>
@@ -243,12 +277,12 @@ class DialogMatterOpenCommissioningWindow extends LitElement {
               : this._status === "started" || this._status === "failed"
                 ? html`
                     <ha-button slot="primaryAction" @click=${this.closeDialog}>
-                      ${this.hass.localize("ui.common.close")}
+                      ${this._localize("ui.common.close")}
                     </ha-button>
                   `
                 : html`
                     <ha-button slot="primaryAction" @click=${this._start}>
-                      ${this.hass.localize(
+                      ${this._localize(
                         "ui.panel.config.matter.open_commissioning_window.start_commissioning"
                       )}
                     </ha-button>
@@ -274,9 +308,6 @@ class DialogMatterOpenCommissioningWindow extends LitElement {
   }
 
   private async _start(): Promise<void> {
-    if (!this.hass) {
-      return;
-    }
     this._status = "started";
     this._commissionParams = undefined;
     clearTimeout(this._expiryTimer);
@@ -288,7 +319,10 @@ class DialogMatterOpenCommissioningWindow extends LitElement {
       // Before the request, so the remaining time is never overstated. Not `performance.now()`: it
       // stops while the device sleeps, and a locked screen is how a window usually runs out.
       const requestedAt = Date.now();
-      const params = await openMatterCommissioningWindow(this.hass, deviceId);
+      const params = await openMatterCommissioningWindow(
+        this._api.callWS,
+        deviceId
+      );
       // Closed or switched device meanwhile. Same device keeps it, or the open window is orphaned.
       if (this.device_id !== deviceId) {
         return;
@@ -317,17 +351,17 @@ class DialogMatterOpenCommissioningWindow extends LitElement {
   // The QR code dominates the dialog, so say the button skips the scan.
   private _scanPrompt(target: MatterShareTarget | undefined) {
     if (!target) {
-      return this.hass.localize(
+      return this._localize(
         "ui.panel.config.matter.open_commissioning_window.scan_code"
       );
     }
     const button = this._shareLabel(target);
     return target === "apple_home"
-      ? this.hass.localize(
+      ? this._localize(
           "ui.panel.config.matter.open_commissioning_window.scan_code_add_to_apple_home",
           { button }
         )
-      : this.hass.localize(
+      : this._localize(
           "ui.panel.config.matter.open_commissioning_window.scan_code_share_with_app",
           { button }
         );
@@ -335,10 +369,10 @@ class DialogMatterOpenCommissioningWindow extends LitElement {
 
   private _shareLabel(target: MatterShareTarget) {
     return target === "apple_home"
-      ? this.hass.localize(
+      ? this._localize(
           "ui.panel.config.matter.open_commissioning_window.add_to_apple_home"
         )
-      : this.hass.localize(
+      : this._localize(
           "ui.panel.config.matter.open_commissioning_window.share_with_app"
         );
   }
@@ -361,9 +395,9 @@ class DialogMatterOpenCommissioningWindow extends LitElement {
       return;
     }
     this._sharing = true;
-    const device = this.hass.devices[this.device_id!];
+    const device = this._devices[this.device_id!];
     try {
-      await shareMatterDeviceExternal(this.hass, {
+      await shareMatterDeviceExternal(this._hassConfig.auth.external!, {
         setup_qr_code: params.setup_qr_code,
         setup_pin_code: params.setup_pin_code,
         discriminator: params.discriminator ?? undefined,

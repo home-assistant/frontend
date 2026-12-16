@@ -9,6 +9,10 @@ import {
 } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { computeDomain } from "../../../../common/entity/compute_domain";
+import {
+  entityContentToParts,
+  isEmptyEntityContent,
+} from "../../../../common/entity/entity_content";
 import "../../../../components/ha-form/ha-form";
 import type { SchemaUnion } from "../../../../components/ha-form/types";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
@@ -18,10 +22,9 @@ import type { LovelaceRowEditor } from "../../types";
 import { entitiesConfigStruct } from "../structs/entities-struct";
 import { DOMAIN_TO_ELEMENT_TYPE } from "../../create-element/create-row-element";
 import { TIMESTAMP_STATE_DOMAINS } from "../../../../common/const";
-import {
-  stateContentHasDate,
-  stateContentHasTimestamp,
-} from "../../../../state-display/state-display";
+import { stateContentHasDate } from "../../../../state-display/state-display";
+import { entityContentHasTimestamp } from "../../../../components/entity/render-entity-value";
+import { migrateSecondaryInfoConfig } from "../../common/entity-secondary-info-config";
 
 @customElement("hui-generic-entity-row-editor")
 export class HuiGenericEntityRowEditor
@@ -41,8 +44,9 @@ export class HuiGenericEntityRowEditor
   private _localize!: LocalizeFunc;
 
   public setConfig(config: EntitiesCardEntityConfig): void {
-    assert(config, entitiesConfigStruct);
-    this._config = config;
+    const migratedConfig = migrateSecondaryInfoConfig(config);
+    assert(migratedConfig, entitiesConfigStruct);
+    this._config = migratedConfig;
   }
 
   private _schema = memoizeOne((showTimeFormat?: boolean, dateOnly = false) => {
@@ -78,15 +82,9 @@ export class HuiGenericEntityRowEditor
         ],
       },
       {
-        name: "secondary_info",
-        selector: {
-          ui_state_content: {
-            allow_context: true,
-          },
-        },
-        context: {
-          filter_entity: "entity",
-        },
+        name: "secondary",
+        selector: { ui_entity_content: {} },
+        context: { entity: "entity" },
       },
       {
         name: "time_format",
@@ -110,13 +108,9 @@ export class HuiGenericEntityRowEditor
       const simpleEntity =
         (DOMAIN_TO_ELEMENT_TYPE[domain] ||
           DOMAIN_TO_ELEMENT_TYPE["_domain_not_found"]) === "simple";
+      const secondaryParts = entityContentToParts(this._config.secondary, []);
       const showTimeFormat =
-        (this._config.secondary_info &&
-          stateContentHasTimestamp(
-            entity,
-            this._stateObj,
-            this._config.secondary_info
-          )) ||
+        entityContentHasTimestamp(entity, this._stateObj, secondaryParts) ||
         (simpleEntity
           ? TIMESTAMP_STATE_DOMAINS.has(domain)
           : domain === "event" ||
@@ -144,13 +138,20 @@ export class HuiGenericEntityRowEditor
   }
 
   private _valueChanged(ev: CustomEvent): void {
-    fireEvent(this, "config-changed", { config: ev.detail.value });
+    const config: EntitiesCardEntityConfig = { ...ev.detail.value };
+    if (
+      config.secondary === undefined ||
+      isEmptyEntityContent(config.secondary)
+    ) {
+      delete config.secondary;
+    }
+    fireEvent(this, "config-changed", { config });
   }
 
   private _computeLabelCallback = memoizeOne(
     (localize: LocalizeFunc) =>
       (schema: SchemaUnion<ReturnType<typeof this._schema>>) =>
-        schema.name === "secondary_info"
+        schema.name === "secondary"
           ? localize(`ui.panel.lovelace.editor.card.entity-row.${schema.name}`)
           : localize(`ui.panel.lovelace.editor.card.generic.${schema.name}`)
   );

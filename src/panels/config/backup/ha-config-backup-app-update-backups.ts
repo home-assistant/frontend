@@ -2,21 +2,36 @@ import { css, html, LitElement, nothing } from "lit";
 import type { PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import { debounce } from "../../../common/util/debounce";
 import "../../../components/ha-alert";
 import "../../../components/ha-card";
+import { apiContext, configContext } from "../../../data/context";
 import {
   getSupervisorUpdateConfig,
   updateSupervisorUpdateConfig,
   type SupervisorUpdateConfig,
 } from "../../../data/supervisor/update";
 import "../../../layouts/hass-subpage";
-import type { HomeAssistant } from "../../../types";
+import type { HomeAssistantApi, HomeAssistantConfig } from "../../../types";
 import "./components/config/ha-backup-config-addon";
 
 @customElement("ha-config-backup-app-update-backups")
 class HaConfigBackupAppUpdateBackups extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, boolean>({
+    transformer: ({ config }) => isComponentLoaded(config, "hassio"),
+  })
+  private _isHassio!: boolean;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @property({ type: Boolean }) public narrow = false;
 
@@ -27,11 +42,7 @@ class HaConfigBackupAppUpdateBackups extends LitElement {
   protected willUpdate(changedProps: PropertyValues<this>): void {
     super.willUpdate(changedProps);
 
-    if (
-      !this.hasUpdated &&
-      this.hass &&
-      isComponentLoaded(this.hass.config, "hassio")
-    ) {
+    if (!this.hasUpdated && this._isHassio) {
       this._getSupervisorUpdateConfig();
     }
   }
@@ -41,7 +52,7 @@ class HaConfigBackupAppUpdateBackups extends LitElement {
       <hass-subpage
         back-path="/config/backup/overview"
         .narrow=${this.narrow}
-        .header=${this.hass.localize(
+        .header=${this._localize(
           "ui.panel.config.backup.app_update_backups.header"
         )}
       >
@@ -49,12 +60,12 @@ class HaConfigBackupAppUpdateBackups extends LitElement {
           <ha-card>
             <div class="card-content">
               <p>
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.backup.settings.app_update_backup.description"
                 )}
               </p>
               <p>
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.backup.settings.app_update_backup.local_only"
                 )}
               </p>
@@ -77,13 +88,13 @@ class HaConfigBackupAppUpdateBackups extends LitElement {
   private async _getSupervisorUpdateConfig() {
     try {
       this._supervisorUpdateConfig = await getSupervisorUpdateConfig(
-        this.hass.callWS
+        this._api.callWS
       );
       this._error = undefined;
     } catch (err: any) {
       // eslint-disable-next-line no-console
       console.error(err);
-      this._error = this.hass.localize(
+      this._error = this._localize(
         "ui.panel.config.backup.settings.app_update_backup.error_load",
         {
           error: err?.message || err,
@@ -112,14 +123,14 @@ class HaConfigBackupAppUpdateBackups extends LitElement {
     }
     try {
       await updateSupervisorUpdateConfig(
-        this.hass,
+        this._api.callWS,
         this._supervisorUpdateConfig
       );
       this._error = undefined;
     } catch (err: any) {
       // eslint-disable-next-line no-console
       console.error(err);
-      this._error = this.hass.localize(
+      this._error = this._localize(
         "ui.panel.config.backup.settings.app_update_backup.error_save",
         {
           error: err?.message || err?.toString(),

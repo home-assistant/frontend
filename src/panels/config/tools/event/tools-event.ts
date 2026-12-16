@@ -1,22 +1,40 @@
+import type { ContextType } from "@lit/context";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { LitElement, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-button";
 import "../../../../components/ha-card";
 import "../../../../components/ha-yaml-editor";
 import "../../../../components/input/ha-input";
+import { apiContext, configContext } from "../../../../data/context";
 import type { HaInput } from "../../../../components/input/ha-input";
 import { showAlertDialog } from "../../../../dialogs/generic/show-dialog-box";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
-import { documentationUrl } from "../../../../util/documentation-url";
+import type { HomeAssistantConfig } from "../../../../types";
+import { documentationUrlForVersion } from "../../../../util/documentation-url";
 import "./event-subscribe-card";
 import "./events-list";
 
 @customElement("tools-event")
 class HaPanelDevEvent extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, string | undefined>({
+    transformer: (value) => value?.config?.version,
+  })
+  private _haVersion?: string;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @property({ type: Boolean, reflect: true }) public narrow = false;
 
@@ -39,25 +57,25 @@ class HaPanelDevEvent extends LitElement {
           <ha-card>
             <div class="card-content">
               <p>
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.tools.tabs.events.description"
                 )}
                 <a
-                  href=${documentationUrl(
-                    this.hass,
+                  href=${documentationUrlForVersion(
+                    this._haVersion ?? "",
                     "/docs/configuration/events/"
                   )}
                   target="_blank"
                   rel="noreferrer"
                 >
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.tools.tabs.events.documentation"
                   )}
                 </a>
               </p>
               <div class="inputs">
                 <ha-input
-                  .label=${this.hass.localize(
+                  .label=${this._localize(
                     "ui.panel.config.tools.tabs.events.type"
                   )}
                   autofocus
@@ -66,9 +84,7 @@ class HaPanelDevEvent extends LitElement {
                   @change=${this._eventTypeChanged}
                 ></ha-input>
                 <p>
-                  ${this.hass.localize(
-                    "ui.panel.config.tools.tabs.events.data"
-                  )}
+                  ${this._localize("ui.panel.config.tools.tabs.events.data")}
                 </p>
               </div>
               <div class="code-editor">
@@ -84,7 +100,7 @@ class HaPanelDevEvent extends LitElement {
                 @click=${this._fireEvent}
                 appearance="filled"
                 .disabled=${!this._isValid}
-                >${this.hass.localize(
+                >${this._localize(
                   "ui.panel.config.tools.tabs.events.fire_event"
                 )}</ha-button
               >
@@ -92,7 +108,6 @@ class HaPanelDevEvent extends LitElement {
           </ha-card>
 
           <event-subscribe-card
-            .hass=${this.hass}
             .narrow=${this.narrow}
             .selectedEventType=${this._selectedEventType}
           ></event-subscribe-card>
@@ -100,14 +115,11 @@ class HaPanelDevEvent extends LitElement {
 
         <div>
           <h2>
-            ${this.hass.localize(
+            ${this._localize(
               "ui.panel.config.tools.tabs.events.active_listeners"
             )}
           </h2>
-          <events-list
-            @event-selected=${this._eventSelected}
-            .hass=${this.hass}
-          ></events-list>
+          <events-list @event-selected=${this._eventSelected}></events-list>
         </div>
       </div>
     `;
@@ -130,19 +142,19 @@ class HaPanelDevEvent extends LitElement {
   private async _fireEvent() {
     if (!this._eventType) {
       showAlertDialog(this, {
-        text: this.hass.localize(
+        text: this._localize(
           "ui.panel.config.tools.tabs.events.alert_event_type"
         ),
       });
       return;
     }
-    await this.hass.callApi(
+    await this._api.callApi(
       "POST",
       `events/${this._eventType}`,
       this._eventData
     );
     fireEvent(this, "hass-notification", {
-      message: this.hass.localize(
+      message: this._localize(
         "ui.panel.config.tools.tabs.events.notification_event_fired",
         { type: this._eventType }
       ),

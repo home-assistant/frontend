@@ -884,13 +884,7 @@
             "area_missing": "No area assigned",
             "floor_missing": "No floor assigned",
             "device_missing": "No related device"
-          },
-          "mode_composed": "Composed",
-          "mode_custom": "Custom",
-          "search": "Search name",
-          "custom_name": "Custom name",
-          "no_more_parts": "Nothing left to add",
-          "restore": "[%key:ui::dialogs::entity_registry::editor::restore_name%]"
+          }
         },
         "entity-attribute-picker": {
           "attribute": "Attribute",
@@ -2135,6 +2129,7 @@
             "backups_link": "View backups"
           },
           "install_failed": "The update could not be started: {error}",
+          "open_marketplace": "Open in {marketplace}",
           "supervisor_logs": "[%key:ui::panel::config::logs::supervisor_logs%]",
           "create_backup": {
             "automatic": "Automatic backup before update",
@@ -3179,20 +3174,36 @@
       "security": {
         "editor": {
           "title": "Edit security and safety page",
-          "description": "Configure your security and safety display preferences.",
           "favorite_entities": "[%key:ui::panel::lovelace::editor::strategy::home::favorite_entities%]",
           "favorite_entities_description": "Pin entities to the top of the page.",
           "add_favorite_entity": "[%key:ui::panel::lovelace::editor::strategy::home::add_favorite_entity%]",
           "active_alert_entities": "Active alert entities",
           "active_alert_entities_description": "Display any entities that require attention.",
           "add_alert_entity": "Add entity",
+          "active_alert_entities_home": "While an entity here is active, it shows on this page and on the Home dashboard.",
           "severity": {
             "label": "Severity",
             "alert": "Alert",
-            "warning": "Warning"
+            "warning": "Warning",
+            "alert_description": "Shows in red, and gets its own card in the Home dashboard summaries.",
+            "warning_description": "Shows in amber, and counts toward the warnings in the Home security summary."
           },
           "load_failed": "Failed to load security and safety page configuration",
           "save_failed": "Failed to save security and safety page configuration"
+        }
+      },
+      "climate": {
+        "editor": {
+          "title": "Edit visible entities",
+          "load_failed": "Failed to load climate page configuration",
+          "save_failed": "Failed to save climate page configuration"
+        }
+      },
+      "light": {
+        "editor": {
+          "title": "Edit visible entities",
+          "load_failed": "Failed to load lights page configuration",
+          "save_failed": "Failed to save lights page configuration"
         }
       },
       "maintenance": {
@@ -3323,7 +3334,7 @@
           },
           "thread": {
             "main": "Thread",
-            "secondary": "Mesh network often used for Matter devices"
+            "secondary": "Mesh network for Matter, ESPHome, and other IoT devices"
           },
           "bluetooth": {
             "main": "Bluetooth",
@@ -3408,7 +3419,6 @@
           "leave_beta": "Leave beta channel",
           "skipped": "Skipped",
           "update_in_progress": "Update in progress",
-          "no_area": "No area",
           "backup_in_progress": {
             "title": {
               "create_backup": "[%key:ui::panel::config::backup::overview::progress::heading::create_backup%]",
@@ -3855,8 +3865,13 @@
             "integrations_page": "Integrations page",
             "no_areas": "Looks like you have no areas yet!",
             "other_areas": "Other areas",
-            "create_area": "Create area",
-            "create_floor": "Create floor",
+            "add_dialog": {
+              "title": "Add to your home",
+              "floor": "Floor",
+              "floor_description": "A group of areas, like the ground floor.",
+              "area": "Area",
+              "area_description": "A room or space, like the kitchen."
+            },
             "floor": {
               "edit_floor": "Edit floor",
               "delete_floor": "Delete floor",
@@ -6234,6 +6249,7 @@
             "rename": "[%key:ui::panel::config::automation::editor::triggers::rename%]",
             "show_trace": "Traces",
             "show_info": "More info",
+            "about_item": "About {name}",
             "default_name": "New automation",
             "missing_name": "Cannot save automation without a name",
             "traces_not_available": "Automations need an ID for history to be tracked. Add an ID to your automation to make it available in traces.",
@@ -10824,7 +10840,11 @@
             "other_devices": "Other devices",
             "active_alerts": "Active alerts",
             "favorites": "[%key:ui::panel::lovelace::strategy::home::favorites%]",
-            "activity": "Activity"
+            "activity": "Activity",
+            "edit_favorites": "Edit favorites",
+            "edit_alerts": "Edit active alerts",
+            "add_favorites": "Add favorites",
+            "add_alert_entities": "Add entities"
           },
           "climate": {
             "devices": "Devices",
@@ -11366,7 +11386,10 @@
             "replaced": "Badge replaced",
             "duplicate": "[%key:ui::panel::lovelace::editor::edit_card::duplicate%]",
             "tab_config": "[%key:ui::panel::lovelace::editor::edit_card::tab_config%]",
-            "tab_visibility": "[%key:ui::panel::lovelace::editor::edit_card::tab_visibility%]"
+            "tab_visibility": "[%key:ui::panel::lovelace::editor::edit_card::tab_visibility%]",
+            "tab_essentials": "[%key:ui::panel::lovelace::editor::edit_card::tab_essentials%]",
+            "tab_appearance": "[%key:ui::panel::lovelace::editor::edit_card::tab_appearance%]",
+            "tab_extras": "[%key:ui::panel::lovelace::editor::edit_card::tab_extras%]"
           },
           "suggest_badge": {
             "header": "[%key:ui::panel::lovelace::editor::suggest_card::header%]",
@@ -12042,7 +12065,7 @@
               "description": "This card allows you to define a list of entities that you want to track only when in a certain state."
             },
             "entity-row": {
-              "secondary_info": "Secondary information"
+              "secondary": "[%key:ui::panel::lovelace::editor::card::tile::secondary%]"
             },
             "gauge": {
               "name": "Gauge",
@@ -12845,19 +12868,11 @@
               "entity_config": {
                 "color": "[%key:ui::panel::lovelace::editor::card::tile::color%]",
                 "color_helper": "[%key:ui::panel::lovelace::editor::card::tile::color_helper%]",
-                "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
-                "name_helper": "Visible if selected in state content",
                 "visibility": "Visibility",
                 "visibility_explanation": "The entity will be shown when ALL conditions below are fulfilled. If no conditions are set, the entity will always be shown.",
-                "state_content": "State content",
-                "displayed_elements": "[%key:ui::panel::lovelace::editor::badge::entity::displayed_elements%]",
-                "displayed_elements_options": {
-                  "icon": "[%key:ui::panel::lovelace::editor::badge::entity::displayed_elements_options::icon%]",
-                  "state": "[%key:ui::panel::lovelace::editor::badge::entity::displayed_elements_options::state%]"
-                },
                 "sections": {
-                  "content": {
-                    "name": "[%key:ui::panel::lovelace::editor::card::generic::content%]"
+                  "icon_color": {
+                    "name": "[%key:ui::panel::lovelace::editor::card::tile::sections::icon_color::name%]"
                   },
                   "interactions": {
                     "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
@@ -12865,26 +12880,17 @@
                 },
                 "data": {
                   "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
-                  "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
+                  "content": "[%key:ui::panel::lovelace::editor::badge::entity::content%]",
                   "icon": "[%key:ui::panel::lovelace::editor::card::generic::icon%]",
                   "color": "[%key:ui::panel::lovelace::editor::card::tile::color%]",
-                  "displayed_elements": "[%key:ui::panel::lovelace::editor::badge::entity::displayed_elements%]",
-                  "state_content": "[%key:ui::panel::lovelace::editor::card::heading::entity_config::state_content%]",
+                  "show_icon": "[%key:ui::panel::lovelace::editor::card::generic::show_icon%]",
                   "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
                   "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
                   "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]"
                 },
                 "data_description": {
-                  "name": "[%key:ui::panel::lovelace::editor::card::heading::entity_config::name_helper%]",
-                  "color": "[%key:ui::panel::lovelace::editor::card::tile::color_helper%]"
-                },
-                "selector": {
-                  "displayed_elements": {
-                    "options": {
-                      "state": "[%key:ui::panel::lovelace::editor::badge::entity::displayed_elements_options::state%]",
-                      "icon": "[%key:ui::panel::lovelace::editor::badge::entity::displayed_elements_options::icon%]"
-                    }
-                  }
+                  "color": "[%key:ui::panel::lovelace::editor::card::tile::color_helper%]",
+                  "show_icon": "[%key:ui::panel::lovelace::editor::badge::entity::data_description::show_icon%]"
                 }
               },
               "button_config": {
@@ -13906,7 +13912,8 @@
               "color": "[%key:ui::panel::lovelace::editor::card::tile::color%]",
               "color_helper": "[%key:ui::panel::lovelace::editor::card::tile::color_helper%]",
               "show_entity_picture": "Show entity picture",
-              "state_content": "State content",
+              "label": "Label",
+              "content": "Content",
               "displayed_elements": "Displayed elements",
               "displayed_elements_options": {
                 "icon": "Icon",
@@ -13914,37 +13921,31 @@
                 "state": "State"
               },
               "sections": {
-                "content": {
-                  "name": "[%key:ui::panel::lovelace::editor::card::generic::content%]"
+                "icon_color": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::tile::sections::icon_color::name%]"
                 },
-                "interactions": {
-                  "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                "more": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::tile::sections::more::name%]"
                 }
               },
               "data": {
                 "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
-                "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
+                "label": "[%key:ui::panel::lovelace::editor::badge::entity::label%]",
+                "content": "[%key:ui::panel::lovelace::editor::badge::entity::content%]",
                 "color": "[%key:ui::panel::lovelace::editor::card::tile::color%]",
                 "icon": "[%key:ui::panel::lovelace::editor::card::generic::icon%]",
+                "show_icon": "[%key:ui::panel::lovelace::editor::card::generic::show_icon%]",
                 "show_entity_picture": "[%key:ui::panel::lovelace::editor::badge::entity::show_entity_picture%]",
-                "displayed_elements": "[%key:ui::panel::lovelace::editor::badge::entity::displayed_elements%]",
-                "state_content": "[%key:ui::panel::lovelace::editor::badge::entity::state_content%]",
                 "time_format": "[%key:ui::panel::lovelace::editor::card::generic::time_format%]",
                 "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
                 "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
                 "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]"
               },
               "data_description": {
-                "color": "[%key:ui::panel::lovelace::editor::card::tile::color_helper%]"
-              },
-              "selector": {
-                "displayed_elements": {
-                  "options": {
-                    "name": "[%key:ui::panel::lovelace::editor::badge::entity::displayed_elements_options::name%]",
-                    "state": "[%key:ui::panel::lovelace::editor::badge::entity::displayed_elements_options::state%]",
-                    "icon": "[%key:ui::panel::lovelace::editor::badge::entity::displayed_elements_options::icon%]"
-                  }
-                }
+                "label": "Small text shown above the content. It is not shown when the content is empty.",
+                "color": "[%key:ui::panel::lovelace::editor::card::tile::color_helper%]",
+                "show_icon": "When turned off, the badge only shows its text",
+                "show_entity_picture": "[%key:ui::panel::lovelace::editor::card::tile::data_description::show_entity_picture%]"
               }
             },
             "shortcut": {
@@ -15003,6 +15004,15 @@
         "reload_lovelace": "Reload UI"
       },
       "media-browser": {
+        "collection": {
+          "create": "Create collection",
+          "delete": "Delete collection",
+          "delete_confirm_title": "Delete collection?",
+          "delete_confirm_text": "{name} will be permanently deleted. Its media files will stay in their original locations.",
+          "delete_failed": "Failed to delete collection",
+          "edit": "Edit collection",
+          "open_failed": "Failed to open collection settings"
+        },
         "error": {
           "player_not_exist": "Media player {name} does not exist"
         }

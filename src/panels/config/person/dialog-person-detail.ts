@@ -520,6 +520,7 @@ class DialogPersonDetail
             label: this._localize(
               "ui.panel.config.person.detail.create_new_user"
             ),
+            next: true,
             action: addUserDialog,
           },
           ...eligibleUsers.map((user) => ({

@@ -11,12 +11,16 @@ import {
   mdiScriptText,
   mdiShape,
 } from "@mdi/js";
+import type { ContextType } from "@lit/context";
+import type { HassConfig } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { DataTableSettingsController } from "../../../common/controllers/data-table-settings-controller";
+import { consume } from "../../../common/decorators/consume";
 import { storage } from "../../../common/decorators/storage";
+import { transform } from "../../../common/decorators/transform";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
 import { navigate } from "../../../common/navigate";
 import type {
@@ -41,6 +45,12 @@ import "../../../components/ha-icon";
 import "../../../components/ha-icon-button";
 import { renderLabelColorBadge } from "../../../components/ha-label-picker";
 import "../../../components/ha-svg-icon";
+import {
+  apiContext,
+  configContext,
+  connectionContext,
+  internationalizationContext,
+} from "../../../data/context";
 import type {
   LabelRegistryEntry,
   LabelRegistryEntryMutableParams,
@@ -56,8 +66,13 @@ import {
   showConfirmationDialog,
 } from "../../../dialogs/generic/show-dialog-box";
 import "../../../layouts/hass-tabs-subpage-data-table";
+import type { FrontendLocaleData } from "../../../data/translation";
 import type { HaTabsSubpageDataTable } from "../../../layouts/hass-tabs-subpage-data-table";
-import type { HomeAssistant, Route, TranslationDict } from "../../../types";
+import type {
+  HomeAssistantConfig,
+  Route,
+  TranslationDict,
+} from "../../../types";
 import {
   getCreatedAtTableColumn,
   getModifiedAtTableColumn,
@@ -103,13 +118,28 @@ const NAVIGATION_ACTIONS: {
 
 @customElement("ha-config-labels")
 export class HaConfigLabels extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
 
   @property({ type: Boolean }) public narrow = false;
 
   @property({ attribute: false }) public route!: Route;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig | undefined>({
+    transformer: (value) => value?.config ?? undefined,
+  })
+  private _hassConfig?: HassConfig;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
 
   @state() private _labels: LabelRegistryEntry[] = [];
 
@@ -145,69 +175,76 @@ export class HaConfigLabels extends LitElement {
   @query("hass-tabs-subpage-data-table", true)
   private _dataTable!: HaTabsSubpageDataTable;
 
-  private _columns = memoizeOne((localize: LocalizeFunc, narrow: boolean) => {
-    const columns: DataTableColumnContainer<LabelRegistryEntry> = {
-      icon: {
-        title: "",
-        moveable: false,
-        showNarrow: true,
-        label: localize("ui.panel.config.labels.headers.icon"),
-        type: "icon",
-        template: (label) =>
-          label.icon
-            ? html`<ha-icon .icon=${label.icon}></ha-icon>`
-            : html`<ha-svg-icon .path=${mdiLabelOutline}></ha-svg-icon>`,
-      },
-      color: {
-        title: "",
-        showNarrow: true,
-        label: localize("ui.panel.config.labels.headers.color"),
-        type: "icon",
-        template: (label) => renderLabelColorBadge(label.color ?? undefined),
-      },
-      name: {
-        title: localize("ui.panel.config.labels.headers.name"),
-        main: true,
-        flex: 2,
-        sortable: true,
-        filterable: true,
-        template: narrow
-          ? undefined
-          : (label) => html`
-              <div>${label.name}</div>
-              ${
-                label.description
-                  ? html`<div class="secondary">${label.description}</div>`
-                  : nothing
-              }
-            `,
-      },
-      description: {
-        title: localize("ui.panel.config.labels.headers.description"),
-        hidden: !narrow,
-        filterable: true,
-        hideable: true,
-      },
-      created_at: getCreatedAtTableColumn(localize, this.hass),
-      modified_at: getModifiedAtTableColumn(localize, this.hass),
-      actions: {
-        lastFixed: true,
-        title: "",
-        label: localize("ui.panel.config.generic.headers.actions"),
-        showNarrow: true,
-        type: "overflow-menu",
-        template: (label) => html`
-          <ha-icon-button
-            .selectedLabel=${label}
-            .label=${this.hass.localize("ui.common.overflow_menu")}
-            .path=${mdiDotsVertical}
-            @click=${this._toggleOverflowMenu}
-          ></ha-icon-button>
-        `,
-      },
-    };
-    return columns;
-  });
+  private _columns = memoizeOne(
+    (
+      localize: LocalizeFunc,
+      locale: FrontendLocaleData,
+      config: HassConfig,
+      narrow: boolean
+    ) => {
+      const columns: DataTableColumnContainer<LabelRegistryEntry> = {
+        icon: {
+          title: "",
+          moveable: false,
+          showNarrow: true,
+          label: localize("ui.panel.config.labels.headers.icon"),
+          type: "icon",
+          template: (label) =>
+            label.icon
+              ? html`<ha-icon .icon=${label.icon}></ha-icon>`
+              : html`<ha-svg-icon .path=${mdiLabelOutline}></ha-svg-icon>`,
+        },
+        color: {
+          title: "",
+          showNarrow: true,
+          label: localize("ui.panel.config.labels.headers.color"),
+          type: "icon",
+          template: (label) => renderLabelColorBadge(label.color ?? undefined),
+        },
+        name: {
+          title: localize("ui.panel.config.labels.headers.name"),
+          main: true,
+          flex: 2,
+          sortable: true,
+          filterable: true,
+          template: narrow
+            ? undefined
+            : (label) => html`
+                <div>${label.name}</div>
+                ${
+                  label.description
+                    ? html`<div class="secondary">${label.description}</div>`
+                    : nothing
+                }
+              `,
+        },
+        description: {
+          title: localize("ui.panel.config.labels.headers.description"),
+          hidden: !narrow,
+          filterable: true,
+          hideable: true,
+        },
+        created_at: getCreatedAtTableColumn(localize, locale, config),
+        modified_at: getModifiedAtTableColumn(localize, locale, config),
+        actions: {
+          lastFixed: true,
+          title: "",
+          label: localize("ui.panel.config.generic.headers.actions"),
+          showNarrow: true,
+          type: "overflow-menu",
+          template: (label) => html`
+            <ha-icon-button
+              .selectedLabel=${label}
+              .label=${localize("ui.common.overflow_menu")}
+              .path=${mdiDotsVertical}
+              @click=${this._toggleOverflowMenu}
+            ></ha-icon-button>
+          `,
+        },
+      };
+      return columns;
+    }
+  );
 
   private _data = memoizeOne(
     (labels: LabelRegistryEntry[]): LabelRegistryEntry[] =>
@@ -256,10 +293,15 @@ export class HaConfigLabels extends LitElement {
         back-path="/config"
         .route=${this.route}
         .tabs=${configSections.areas}
-        .columns=${this._columns(this.hass.localize, this.narrow)}
+        .columns=${this._columns(
+          this._i18n.localize,
+          this._i18n.locale,
+          this._hassConfig!,
+          this.narrow
+        )}
         .data=${this._data(this._labels)}
         .loading=${this._loading}
-        .noDataText=${this.hass.localize("ui.panel.config.labels.no_labels")}
+        .noDataText=${this._i18n.localize("ui.panel.config.labels.no_labels")}
         has-fab
         .initialSorting=${this._tableSettings.sorting}
         .columnOrder=${this._activeColumnOrder}
@@ -279,18 +321,18 @@ export class HaConfigLabels extends LitElement {
         <ha-icon-button
           slot="toolbar-icon"
           @click=${this._showHelp}
-          .label=${this.hass.localize("ui.common.help")}
+          .label=${this._i18n.localize("ui.common.help")}
           .path=${mdiHelpCircleOutline}
         ></ha-icon-button>
         <ha-assist-chip
           slot="selection-bar"
-          .label=${this.hass.localize("ui.common.delete")}
+          .label=${this._i18n.localize("ui.common.delete")}
           .disabled=${!this._selected.length}
           @click=${this._deleteSelected}
         ></ha-assist-chip>
         <ha-button slot="fab" size="l" @click=${this._addLabel}>
           <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
-          ${this.hass.localize("ui.panel.config.labels.add_label")}
+          ${this._i18n.localize("ui.panel.config.labels.add_label")}
         </ha-button>
       </hass-tabs-subpage-data-table>
       <ha-dropdown
@@ -303,14 +345,14 @@ export class HaConfigLabels extends LitElement {
           (action) => html`
             <ha-dropdown-item value=${action.value}>
               <ha-svg-icon slot="icon" .path=${action.icon}></ha-svg-icon>
-              ${this.hass.localize(`ui.panel.config.${action.translationKey}`)}
+              ${this._i18n.localize(`ui.panel.config.${action.translationKey}`)}
             </ha-dropdown-item>
           `
         )}
         <wa-divider></wa-divider>
         <ha-dropdown-item variant="danger" value="delete">
           <ha-svg-icon slot="icon" .path=${mdiDelete}></ha-svg-icon>
-          ${this.hass.localize("ui.common.delete")}
+          ${this._i18n.localize("ui.common.delete")}
         </ha-dropdown-item>
       </ha-dropdown>
     `;
@@ -323,17 +365,17 @@ export class HaConfigLabels extends LitElement {
 
   private _showHelp() {
     showAlertDialog(this, {
-      title: this.hass.localize("ui.panel.config.labels.caption"),
+      title: this._i18n.localize("ui.panel.config.labels.caption"),
       text: html`
-        ${this.hass.localize("ui.panel.config.labels.introduction")}
-        <p>${this.hass.localize("ui.panel.config.labels.introduction2")}</p>
+        ${this._i18n.localize("ui.panel.config.labels.introduction")}
+        <p>${this._i18n.localize("ui.panel.config.labels.introduction2")}</p>
       `,
     });
   }
 
   private async _fetchLabels() {
     try {
-      this._labels = await fetchLabelRegistry(this.hass.connection);
+      this._labels = await fetchLabelRegistry(this._connection.connection);
     } finally {
       this._loading = false;
     }
@@ -357,7 +399,7 @@ export class HaConfigLabels extends LitElement {
   private async _createLabel(
     values: LabelRegistryEntryMutableParams
   ): Promise<LabelRegistryEntry> {
-    const newTag = await createLabelRegistryEntry(this.hass.callWS, values);
+    const newTag = await createLabelRegistryEntry(this._api.callWS, values);
     this._labels = [...this._labels, newTag];
     return newTag;
   }
@@ -367,7 +409,7 @@ export class HaConfigLabels extends LitElement {
     values: Partial<LabelRegistryEntryMutableParams>
   ): Promise<LabelRegistryEntry> {
     const updated = await updateLabelRegistryEntry(
-      this.hass.callWS,
+      this._api.callWS,
       selectedLabel.label_id,
       values
     );
@@ -384,21 +426,21 @@ export class HaConfigLabels extends LitElement {
   private async _deleteLabel(selectedLabel: LabelRegistryEntry) {
     if (
       !(await showConfirmationDialog(this, {
-        title: this.hass!.localize(
+        title: this._i18n.localize(
           "ui.panel.config.labels.confirm_delete_title"
         ),
-        text: this.hass.localize("ui.panel.config.labels.confirm_delete", {
+        text: this._i18n.localize("ui.panel.config.labels.confirm_delete", {
           label: selectedLabel.name || selectedLabel.label_id,
         }),
-        dismissText: this.hass!.localize("ui.common.cancel"),
-        confirmText: this.hass!.localize("ui.common.delete"),
+        dismissText: this._i18n.localize("ui.common.cancel"),
+        confirmText: this._i18n.localize("ui.common.delete"),
         destructive: true,
       }))
     ) {
       return false;
     }
     try {
-      await deleteLabelRegistryEntry(this.hass.callWS, selectedLabel.label_id);
+      await deleteLabelRegistryEntry(this._api.callWS, selectedLabel.label_id);
       this._labels = this._labels.filter(
         (label) => label.label_id !== selectedLabel.label_id
       );
@@ -417,20 +459,20 @@ export class HaConfigLabels extends LitElement {
   private _deleteSelected = () => {
     let deleteFailed = false;
     showConfirmationDialog(this, {
-      title: this.hass.localize(
+      title: this._i18n.localize(
         "ui.panel.config.labels.confirm_delete_selected_title"
       ),
-      text: this.hass.localize(
+      text: this._i18n.localize(
         "ui.panel.config.labels.confirm_delete_selected",
         { count: this._selected.length }
       ),
-      confirmText: this.hass.localize("ui.common.delete"),
-      dismissText: this.hass.localize("ui.common.cancel"),
+      confirmText: this._i18n.localize("ui.common.delete"),
+      dismissText: this._i18n.localize("ui.common.cancel"),
       destructive: true,
       action: async () => {
         const results = await Promise.allSettled(
           this._selected.map((labelId) =>
-            deleteLabelRegistryEntry(this.hass.callWS, labelId)
+            deleteLabelRegistryEntry(this._api.callWS, labelId)
           )
         );
         const deletedIds = new Set(
@@ -447,10 +489,10 @@ export class HaConfigLabels extends LitElement {
     }).then((confirmed) => {
       if (confirmed && deleteFailed) {
         showAlertDialog(this, {
-          title: this.hass.localize(
+          title: this._i18n.localize(
             "ui.panel.config.labels.delete_failed_title"
           ),
-          text: this.hass.localize("ui.panel.config.labels.delete_failed"),
+          text: this._i18n.localize("ui.panel.config.labels.delete_failed"),
         });
       }
     });

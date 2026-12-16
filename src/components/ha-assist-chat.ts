@@ -594,7 +594,7 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
 
     try {
       const unsub = await runAssistPipeline(
-        this._connection,
+        this._connection.connection,
         (event: PipelineRunEvent) => {
           if (event.type === "run-start") {
             this._stt_binary_handler_id =
@@ -732,7 +732,7 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
     hassMessageProcesser.addMessage();
     try {
       const unsub = await runAssistPipeline(
-        this._connection,
+        this._connection.connection,
         (event) => {
           if (event.type.startsWith("intent-")) {
             hassMessageProcesser.processEvent(event);

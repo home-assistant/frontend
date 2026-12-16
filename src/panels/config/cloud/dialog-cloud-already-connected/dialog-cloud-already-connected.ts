@@ -1,22 +1,41 @@
 import { mdiEye, mdiEyeOff } from "@mdi/js";
+import type { HassConfig } from "home-assistant-js-websocket";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { formatDateTime } from "../../../../common/datetime/format_date_time";
+import { consume } from "../../../../common/decorators/consume";
+import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-button";
 import "../../../../components/ha-dialog-footer";
 import "../../../../components/ha-icon-button";
 import "../../../../components/ha-dialog";
+import {
+  configContext,
+  internationalizationContext,
+} from "../../../../data/context";
 import { haStyleDialog } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
+import type {
+  HomeAssistantConfig,
+  HomeAssistantInternationalization,
+} from "../../../../types";
 import { obfuscateUrl } from "../../../../util/url";
 import type { CloudAlreadyConnectedParams as CloudAlreadyConnectedDialogParams } from "./show-dialog-cloud-already-connected";
 
 @customElement("dialog-cloud-already-connected")
 class DialogCloudAlreadyConnected extends LitElement {
-  public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig>({
+    transformer: ({ config }) => config,
+  })
+  private _hassConfig!: HassConfig;
 
   @state() private _params?: CloudAlreadyConnectedDialogParams;
 
@@ -50,19 +69,19 @@ class DialogCloudAlreadyConnected extends LitElement {
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${this.hass.localize(
+        header-title=${this._i18n.localize(
           "ui.panel.config.cloud.dialog_already_connected.heading"
         )}
         @closed=${this._dialogClosed}
       >
         <div class="intro">
           <span>
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.cloud.dialog_already_connected.description"
             )}
           </span>
           <b>
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.cloud.dialog_already_connected.other_home_assistant"
             )}
           </b>
@@ -72,7 +91,7 @@ class DialogCloudAlreadyConnected extends LitElement {
             details.name
               ? html`<div class="instance-detail">
                   <span>
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       "ui.panel.config.cloud.dialog_already_connected.instance_name"
                     )}:
                   </span>
@@ -84,7 +103,7 @@ class DialogCloudAlreadyConnected extends LitElement {
             details.version
               ? html`<div class="instance-detail">
                   <span>
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       "ui.panel.config.cloud.dialog_already_connected.instance_version"
                     )}:
                   </span>
@@ -94,7 +113,7 @@ class DialogCloudAlreadyConnected extends LitElement {
           }
           <div class="instance-detail">
             <span>
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.cloud.dialog_already_connected.ip_address"
               )}:
             </span>
@@ -109,7 +128,7 @@ class DialogCloudAlreadyConnected extends LitElement {
 
               <ha-icon-button
                 class="toggle-unmasked-url"
-                .label=${this.hass.localize(
+                .label=${this._i18n.localize(
                   `ui.panel.config.cloud.dialog_already_connected.obfuscated_ip.${this._obfuscateIp ? "hide" : "show"}`
                 )}
                 @click=${this._toggleObfuscateIp}
@@ -119,26 +138,26 @@ class DialogCloudAlreadyConnected extends LitElement {
           </div>
           <div class="instance-detail">
             <span>
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.cloud.dialog_already_connected.connected_at"
               )}:
             </span>
             <span>
               ${formatDateTime(
                 new Date(details.connected_at),
-                this.hass.locale,
-                this.hass.config
+                this._i18n.locale,
+                this._hassConfig
               )}
             </span>
           </div>
         </div>
         <ha-alert
           alert-type="info"
-          .title=${this.hass.localize(
+          .title=${this._i18n.localize(
             "ui.panel.config.cloud.dialog_already_connected.info_backups.title"
           )}
         >
-          ${this.hass.localize(
+          ${this._i18n.localize(
             "ui.panel.config.cloud.dialog_already_connected.info_backups.description"
           )}
         </ha-alert>
@@ -149,10 +168,10 @@ class DialogCloudAlreadyConnected extends LitElement {
             appearance="plain"
             @click=${this.closeDialog}
           >
-            ${this.hass!.localize("ui.common.cancel")}
+            ${this._i18n.localize("ui.common.cancel")}
           </ha-button>
           <ha-button slot="primaryAction" @click=${this._logInHere}>
-            ${this.hass!.localize(
+            ${this._i18n.localize(
               "ui.panel.config.cloud.dialog_already_connected.login_here"
             )}
           </ha-button>

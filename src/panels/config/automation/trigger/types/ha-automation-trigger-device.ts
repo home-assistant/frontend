@@ -133,7 +133,8 @@ export class HaDeviceTrigger extends LitElement {
 
   private async _resolveReplacements(compositeSplits: DeviceCompositeSplits) {
     this._replacementDeviceIds = await fetchReplacementDevices(
-      { devices: this._devices, callWS: this._api.callWS },
+      this._devices,
+      this._api.callWS,
       this._entityReg,
       this.trigger,
       compositeSplits,

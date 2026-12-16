@@ -4,7 +4,7 @@ import "../../../../src/panels/config/automation/ha-automation-editor";
 import type { HaAutomationEditor } from "../../../../src/panels/config/automation/ha-automation-editor";
 import "../../../../src/panels/config/script/ha-script-editor";
 import type { HaScriptEditor } from "../../../../src/panels/config/script/ha-script-editor";
-import { createMockHass } from "../../../fixtures/hass";
+import { mockLocalize } from "../../../fixtures/hass";
 
 const AUTOMATION = {
   id: "kitchen",
@@ -45,9 +45,8 @@ const loadEditor = async <T extends HaAutomationEditor | HaScriptEditor>(
   config: unknown
 ): Promise<T> => {
   const el = document.createElement(tag) as T;
-  const hass = createMockHass();
-  (hass as any).callApi = vi.fn(async () => structuredClone(config));
-  el.hass = hass;
+  (el as any).api = { callApi: vi.fn(async () => structuredClone(config)) };
+  (el as any).i18n = { localize: mockLocalize };
   Object.defineProperty(el, "isConnected", {
     configurable: true,
     get: () => true,

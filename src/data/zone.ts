@@ -35,28 +35,31 @@ export interface ZoneMutableParams {
 export const computeZoneTrackerState = (zone: HassEntityState): string =>
   zone.entity_id === HOME_ZONE_ENTITY_ID ? "home" : computeStateName(zone);
 
-export const fetchZones = (hass: HomeAssistant) =>
-  hass.callWS<Zone[]>({ type: "zone/list" });
+export const fetchZones = (callWS: HomeAssistant["callWS"]) =>
+  callWS<Zone[]>({ type: "zone/list" });
 
-export const createZone = (hass: HomeAssistant, values: ZoneMutableParams) =>
-  hass.callWS<Zone>({
+export const createZone = (
+  callWS: HomeAssistant["callWS"],
+  values: ZoneMutableParams
+) =>
+  callWS<Zone>({
     type: "zone/create",
     ...values,
   });
 
 export const updateZone = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   zoneId: string,
   updates: Partial<ZoneMutableParams>
 ) =>
-  hass.callWS<Zone>({
+  callWS<Zone>({
     type: "zone/update",
     zone_id: zoneId,
     ...updates,
   });
 
-export const deleteZone = (hass: HomeAssistant, zoneId: string) =>
-  hass.callWS({
+export const deleteZone = (callWS: HomeAssistant["callWS"], zoneId: string) =>
+  callWS({
     type: "zone/delete",
     zone_id: zoneId,
   });

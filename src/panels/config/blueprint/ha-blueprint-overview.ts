@@ -8,12 +8,16 @@ import {
   mdiPlus,
   mdiShareVariant,
 } from "@mdi/js";
+import type { ContextType } from "@lit/context";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { DataTableSettingsController } from "../../../common/controllers/data-table-settings-controller";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { storage } from "../../../common/decorators/storage";
+import { transform } from "../../../common/decorators/transform";
 import type {
   HASSDomCurrentTargetEvent,
   HASSDomEvent,
@@ -46,6 +50,12 @@ import {
   importBlueprint,
   saveBlueprint,
 } from "../../../data/blueprint";
+import {
+  apiContext,
+  configContext,
+  formattersContext,
+  statesContext,
+} from "../../../data/context";
 import { showScriptEditor } from "../../../data/script";
 import { findRelated } from "../../../data/search";
 import "../../../components/chips/ha-assist-chip";
@@ -56,8 +66,8 @@ import {
 import "../../../layouts/hass-tabs-subpage-data-table";
 import type { HaTabsSubpageDataTable } from "../../../layouts/hass-tabs-subpage-data-table";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistant, Route } from "../../../types";
-import { documentationUrl } from "../../../util/documentation-url";
+import type { HomeAssistantConfig, Route } from "../../../types";
+import { documentationUrlForVersion } from "../../../util/documentation-url";
 import { showToast } from "../../../util/toast";
 import { configSections } from "../config-sections";
 import { showAddBlueprintDialog } from "./show-dialog-import-blueprint";
@@ -91,8 +101,6 @@ const createNewFunctions = {
 
 @customElement("ha-blueprint-overview")
 class HaBlueprintOverview extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
 
   @property({ type: Boolean }) public narrow = false;
@@ -130,6 +138,24 @@ class HaBlueprintOverview extends LitElement {
     subscribe: false,
   })
   private _activeHiddenColumns?: string[];
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, string | undefined>({
+    transformer: (value) => value?.config?.version,
+  })
+  private _haVersion?: string;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: ContextType<typeof statesContext>;
+
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: ContextType<typeof formattersContext>;
 
   @state() private _usageCounts: Record<string, number> = {};
 
@@ -228,7 +254,7 @@ class HaBlueprintOverview extends LitElement {
               title=${
                 blueprint.error
                   ? String(count)
-                  : this.hass.localize(
+                  : localize(
                       `ui.panel.config.blueprint.overview.view_${blueprint.type}`
                     )
               }
@@ -265,7 +291,7 @@ class HaBlueprintOverview extends LitElement {
         actions: {
           lastFixed: true,
           title: "",
-          label: this.hass.localize("ui.panel.config.generic.headers.actions"),
+          label: localize("ui.panel.config.generic.headers.actions"),
           type: "overflow-menu",
           showNarrow: true,
           template: (blueprint) =>
@@ -280,14 +306,14 @@ class HaBlueprintOverview extends LitElement {
                     .items=${[
                       {
                         path: mdiPlus,
-                        label: this.hass.localize(
+                        label: localize(
                           `ui.panel.config.blueprint.overview.create_${blueprint.type}`
                         ),
                         action: () => this._createNew(blueprint),
                       },
                       {
                         path: mdiEye,
-                        label: this.hass.localize(
+                        label: localize(
                           `ui.panel.config.blueprint.overview.view_${blueprint.domain}`
                         ),
                         action: () => this._showUsed(blueprint),
@@ -295,7 +321,7 @@ class HaBlueprintOverview extends LitElement {
                       {
                         path: mdiShareVariant,
                         disabled: !blueprint.source_url,
-                        label: this.hass.localize(
+                        label: localize(
                           blueprint.source_url
                             ? "ui.panel.config.blueprint.overview.share_blueprint"
                             : "ui.panel.config.blueprint.overview.share_blueprint_no_url"
@@ -305,7 +331,7 @@ class HaBlueprintOverview extends LitElement {
                       {
                         path: mdiDownload,
                         disabled: !blueprint.source_url,
-                        label: this.hass.localize(
+                        label: localize(
                           blueprint.source_url
                             ? "ui.panel.config.blueprint.overview.re_import_blueprint"
                             : "ui.panel.config.blueprint.overview.re_import_blueprint_no_url"
@@ -316,7 +342,7 @@ class HaBlueprintOverview extends LitElement {
                         divider: true,
                       },
                       {
-                        label: this.hass.localize(
+                        label: localize(
                           "ui.panel.config.blueprint.overview.delete_blueprint"
                         ),
                         path: mdiDelete,
@@ -387,15 +413,15 @@ class HaBlueprintOverview extends LitElement {
         back-path="/config"
         .route=${this.route}
         .tabs=${configSections.automations}
-        .columns=${this._columns(this.hass.localize, this.narrow)}
+        .columns=${this._columns(this._localize, this.narrow)}
         .data=${this._processedBlueprints(
           this.blueprints,
-          this.hass.localize,
+          this._localize,
           this._usageCounts,
           this._deletedFullpaths
         )}
         id="fullpath"
-        .noDataText=${this.hass.localize(
+        .noDataText=${this._localize(
           "ui.panel.config.blueprint.overview.no_blueprints"
         )}
         has-fab
@@ -411,12 +437,15 @@ class HaBlueprintOverview extends LitElement {
         >
           <ha-button
             appearance="plain"
-            href=${documentationUrl(this.hass, "/get-blueprints")}
+            href=${documentationUrlForVersion(
+              this._haVersion ?? "",
+              "/get-blueprints"
+            )}
             target="_blank"
             rel="noreferrer noopener"
             size="s"
           >
-            ${this.hass.localize(
+            ${this._localize(
               "ui.panel.config.blueprint.overview.discover_more"
             )}
             <ha-svg-icon slot="end" .path=${mdiOpenInNew}></ha-svg-icon>
@@ -437,21 +466,19 @@ class HaBlueprintOverview extends LitElement {
       >
         <ha-icon-button
           slot="toolbar-icon"
-          .label=${this.hass.localize("ui.common.help")}
+          .label=${this._localize("ui.common.help")}
           .path=${mdiHelpCircleOutline}
           @click=${this._showHelp}
         ></ha-icon-button>
         <ha-assist-chip
           slot="selection-bar"
-          .label=${this.hass.localize("ui.common.delete")}
+          .label=${this._localize("ui.common.delete")}
           .disabled=${this._usageCountsLoading || !this._selected.length}
           @click=${this._removeSelected}
         ></ha-assist-chip>
         <ha-button slot="fab" size="l" @click=${this._addBlueprintClicked}>
           <ha-svg-icon slot="start" .path=${mdiDownload}></ha-svg-icon>
-          ${this.hass.localize(
-            "ui.panel.config.blueprint.overview.add_blueprint"
-          )}
+          ${this._localize("ui.panel.config.blueprint.overview.add_blueprint")}
         </ha-button>
       </hass-tabs-subpage-data-table>
     `;
@@ -459,21 +486,19 @@ class HaBlueprintOverview extends LitElement {
 
   private _showHelp() {
     showAlertDialog(this, {
-      title: this.hass.localize("ui.panel.config.blueprint.caption"),
+      title: this._localize("ui.panel.config.blueprint.caption"),
       text: html`
-        ${this.hass.localize("ui.panel.config.blueprint.overview.introduction")}
+        ${this._localize("ui.panel.config.blueprint.overview.introduction")}
         <p>
           <a
-            href=${documentationUrl(
-              this.hass,
+            href=${documentationUrlForVersion(
+              this._haVersion ?? "",
               "/docs/automation/using_blueprints/"
             )}
             target="_blank"
             rel="noreferrer"
           >
-            ${this.hass.localize(
-              "ui.panel.config.blueprint.overview.learn_more"
-            )}
+            ${this._localize("ui.panel.config.blueprint.overview.learn_more")}
           </a>
         </p>
       `,
@@ -506,7 +531,7 @@ class HaBlueprintOverview extends LitElement {
 
     const blueprintList = this._processedBlueprints(
       this.blueprints,
-      this.hass.localize,
+      this._localize,
       {},
       this._deletedFullpaths
     );
@@ -519,7 +544,7 @@ class HaBlueprintOverview extends LitElement {
         }
         try {
           const related = await findRelated(
-            this.hass,
+            this._api,
             `${blueprint.domain}_blueprint`,
             blueprint.path
           );
@@ -541,13 +566,13 @@ class HaBlueprintOverview extends LitElement {
   private _handleRowClicked(ev: HASSDomEvent<RowClickedEvent>) {
     const blueprint = this._processedBlueprints(
       this.blueprints,
-      this.hass.localize,
+      this._localize,
       this._usageCounts,
       this._deletedFullpaths
     ).find((b) => b.fullpath === ev.detail.id)!;
     if (blueprint.error) {
       showAlertDialog(this, {
-        title: this.hass.localize("ui.panel.config.blueprint.overview.error", {
+        title: this._localize("ui.panel.config.blueprint.overview.error", {
           path: blueprint.path,
         }),
         text: blueprint.name,
@@ -567,7 +592,7 @@ class HaBlueprintOverview extends LitElement {
     }
     const blueprint = this._processedBlueprints(
       this.blueprints,
-      this.hass.localize,
+      this._localize,
       this._usageCounts,
       this._deletedFullpaths
     ).find((item) => item.fullpath === fullpath);
@@ -600,15 +625,15 @@ class HaBlueprintOverview extends LitElement {
 
   private _reImport = async (blueprint: BlueprintMetaDataPath) => {
     const result = await showConfirmationDialog(this, {
-      title: this.hass.localize(
+      title: this._localize(
         "ui.panel.config.blueprint.overview.re_import_confirm_title"
       ),
       text: html`
-        ${this.hass.localize(
+        ${this._localize(
           "ui.panel.config.blueprint.overview.re_import_confirm_text"
         )}
       `,
-      confirmText: this.hass.localize(
+      confirmText: this._localize(
         "ui.panel.config.blueprint.overview.re_import_confirm_action"
       ),
       warning: true,
@@ -620,10 +645,13 @@ class HaBlueprintOverview extends LitElement {
 
     let importResult: BlueprintImportResult;
     try {
-      importResult = await importBlueprint(this.hass, blueprint.source_url!);
+      importResult = await importBlueprint(
+        this._api.callWS,
+        blueprint.source_url!
+      );
     } catch (err) {
       showToast(this, {
-        message: this.hass.localize(
+        message: this._localize(
           "ui.panel.config.blueprint.overview.re_import_error_source_not_found"
         ),
       });
@@ -632,7 +660,7 @@ class HaBlueprintOverview extends LitElement {
 
     try {
       await saveBlueprint(
-        this.hass,
+        this._api.callWS,
         blueprint.domain,
         blueprint.path,
         importResult!.raw_data,
@@ -641,7 +669,7 @@ class HaBlueprintOverview extends LitElement {
       );
     } catch (err: any) {
       showToast(this, {
-        message: this.hass.localize(
+        message: this._localize(
           "ui.panel.config.blueprint.overview.re_import_error_save",
           { error: err.message }
         ),
@@ -652,7 +680,7 @@ class HaBlueprintOverview extends LitElement {
     fireEvent(this, "reload-blueprints");
 
     showToast(this, {
-      message: this.hass.localize(
+      message: this._localize(
         "ui.panel.config.blueprint.overview.re_import_success",
         { name: importResult!.blueprint.metadata.name }
       ),
@@ -661,30 +689,30 @@ class HaBlueprintOverview extends LitElement {
 
   private _delete = async (blueprint: BlueprintMetaDataPath) => {
     const related = await findRelated(
-      this.hass,
+      this._api,
       `${blueprint.domain}_blueprint`,
       blueprint.path
     );
     if (related.automation?.length || related.script?.length) {
-      const type = this.hass.localize(
+      const type = this._localize(
         `ui.panel.config.blueprint.overview.types_plural.${blueprint.domain}`
       );
       const result = await showConfirmationDialog(this, {
-        title: this.hass.localize(
+        title: this._localize(
           "ui.panel.config.blueprint.overview.blueprint_in_use_title"
         ),
-        text: this.hass.localize(
+        text: this._localize(
           "ui.panel.config.blueprint.overview.blueprint_in_use_text",
           {
             type,
             list: html`<ul>
               ${[...(related.automation || []), ...(related.script || [])].map(
                 (item) => {
-                  const automationState = this.hass.states[item];
+                  const automationState = this._states?.[item];
                   return html`<li>
                     ${
                       automationState
-                        ? `${this.hass.formatEntityName(automationState)} (${item})`
+                        ? `${this._formatters.formatEntityName(automationState)} (${item})`
                         : item
                     }
                   </li>`;
@@ -693,7 +721,7 @@ class HaBlueprintOverview extends LitElement {
             </ul>`,
           }
         ),
-        confirmText: this.hass!.localize(
+        confirmText: this._localize(
           `ui.panel.config.blueprint.overview.blueprint_in_use_view_${blueprint.domain}`
         ),
       });
@@ -708,21 +736,21 @@ class HaBlueprintOverview extends LitElement {
     }
     if (
       !(await showConfirmationDialog(this, {
-        title: this.hass.localize(
+        title: this._localize(
           "ui.panel.config.blueprint.overview.confirm_delete_title"
         ),
-        text: this.hass.localize(
+        text: this._localize(
           "ui.panel.config.blueprint.overview.confirm_delete_text",
           { name: blueprint.name }
         ),
-        confirmText: this.hass!.localize("ui.common.delete"),
-        dismissText: this.hass!.localize("ui.common.cancel"),
+        confirmText: this._localize("ui.common.delete"),
+        dismissText: this._localize("ui.common.cancel"),
         destructive: true,
       }))
     ) {
       return;
     }
-    await deleteBlueprint(this.hass, blueprint.domain, blueprint.path);
+    await deleteBlueprint(this._api.callWS, blueprint.domain, blueprint.path);
     fireEvent(this, "reload-blueprints");
   };
 
@@ -735,7 +763,7 @@ class HaBlueprintOverview extends LitElement {
   private _removeSelected = async () => {
     const rows = this._processedBlueprints(
       this.blueprints,
-      this.hass.localize,
+      this._localize,
       this._usageCounts,
       this._deletedFullpaths
     );
@@ -744,15 +772,15 @@ class HaBlueprintOverview extends LitElement {
     );
     const usageChecks = await Promise.allSettled(
       selectedRows.map((row) =>
-        findRelated(this.hass, `${row.type}_blueprint`, row.path)
+        findRelated(this._api, `${row.type}_blueprint`, row.path)
       )
     );
     if (usageChecks.some((check) => check.status === "rejected")) {
       showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._localize(
           "ui.panel.config.blueprint.overview.delete_check_failed_title"
         ),
-        text: this.hass.localize(
+        text: this._localize(
           "ui.panel.config.blueprint.overview.delete_check_failed"
         ),
       });
@@ -768,10 +796,10 @@ class HaBlueprintOverview extends LitElement {
     });
     if (!deletable.length) {
       showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._localize(
           "ui.panel.config.blueprint.overview.delete_none_deletable_title"
         ),
-        text: this.hass.localize(
+        text: this._localize(
           "ui.panel.config.blueprint.overview.delete_none_deletable"
         ),
       });
@@ -780,10 +808,10 @@ class HaBlueprintOverview extends LitElement {
     const allDeletable = deletable.length === selectedRows.length;
     let deleteFailed = false;
     showConfirmationDialog(this, {
-      title: this.hass.localize(
+      title: this._localize(
         "ui.panel.config.blueprint.overview.confirm_delete_selected_title"
       ),
-      text: this.hass.localize(
+      text: this._localize(
         allDeletable
           ? "ui.panel.config.blueprint.overview.confirm_delete_selected"
           : "ui.panel.config.blueprint.overview.confirm_delete_selected_partly",
@@ -791,12 +819,14 @@ class HaBlueprintOverview extends LitElement {
           ? { count: deletable.length }
           : { deletable: deletable.length, selected: selectedRows.length }
       ),
-      confirmText: this.hass.localize("ui.common.delete"),
-      dismissText: this.hass.localize("ui.common.cancel"),
+      confirmText: this._localize("ui.common.delete"),
+      dismissText: this._localize("ui.common.cancel"),
       destructive: true,
       action: async () => {
         const results = await Promise.allSettled(
-          deletable.map((row) => deleteBlueprint(this.hass, row.type, row.path))
+          deletable.map((row) =>
+            deleteBlueprint(this._api.callWS, row.type, row.path)
+          )
         );
         const deleted = new Set(
           deletable
@@ -811,10 +841,10 @@ class HaBlueprintOverview extends LitElement {
     }).then((confirmed) => {
       if (confirmed && deleteFailed) {
         showAlertDialog(this, {
-          title: this.hass.localize(
+          title: this._localize(
             "ui.panel.config.blueprint.overview.delete_failed_title"
           ),
-          text: this.hass.localize(
+          text: this._localize(
             "ui.panel.config.blueprint.overview.delete_failed"
           ),
         });
