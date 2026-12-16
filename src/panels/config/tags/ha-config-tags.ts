@@ -1,6 +1,7 @@
 import type { ContextType } from "@lit/context";
 import {
   mdiDelete,
+  mdiDotsVertical,
   mdiHelpCircleOutline,
   mdiMemoryArrowDown,
   mdiPlus,
@@ -15,7 +16,10 @@ import { DataTableSettingsController } from "../../../common/controllers/data-ta
 import { consume } from "../../../common/decorators/consume";
 import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { transform } from "../../../common/decorators/transform";
-import type { HASSDomEvent } from "../../../common/dom/fire_event";
+import type {
+  HASSDomCurrentTargetEvent,
+  HASSDomEvent,
+} from "../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import { hasRejectedItems } from "../../../common/util/promise-all-settled-results";
 import "../../../components/chips/ha-assist-chip";
@@ -25,9 +29,16 @@ import type {
   SelectionChangedEvent,
 } from "../../../components/data-table/ha-data-table";
 import "../../../components/ha-button";
+import "../../../components/ha-dropdown";
+import type {
+  HaDropdown,
+  HaDropdownSelectEvent,
+} from "../../../components/ha-dropdown";
+import "../../../components/ha-dropdown-item";
 import "../../../components/ha-icon-button";
-import "../../../components/ha-icon-overflow-menu";
+import type { HaIconButton } from "../../../components/ha-icon-button";
 import "../../../components/ha-relative-time";
+import "../../../components/ha-svg-icon";
 import type { TagTrigger } from "../../../data/automation";
 import { showAutomationEditor } from "../../../data/automation";
 import {
@@ -82,6 +93,22 @@ export class HaConfigTags extends LitElement {
 
   @query("hass-tabs-subpage-data-table", true)
   private _dataTable!: HaTabsSubpageDataTable;
+
+  @query("#overflow-menu") private _overflowMenu?: HaDropdown;
+
+  private _overflowTagId?: string;
+
+  private _pendingOverflow?: { anchor: HaIconButton; tagId: string };
+
+  private _overflowMenuShown = false;
+
+  private _hidingOverflow = false;
+
+  private _activeOverflowHides = 0;
+
+  private _overflowAnchorObserver?: MutationObserver;
+
+  private _listeningPendingDismiss = false;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
@@ -174,28 +201,250 @@ export class HaConfigTags extends LitElement {
         hideable: false,
         type: "overflow-menu",
         template: (tag) => html`
-          <ha-icon-overflow-menu
-            narrow
-            .items=${[
-              {
-                label: localize("ui.panel.config.tag.create_automation"),
-                path: mdiRobot,
-                action: () => this._createAutomation(tag),
-              },
-              {
-                label: localize("ui.common.delete"),
-                path: mdiDelete,
-                action: () => this._removeTag(tag),
-                warning: true,
-              },
-            ]}
-          >
-          </ha-icon-overflow-menu>
+          <ha-icon-button
+            data-tag-id=${tag.id}
+            .ariaHasPopup=${"menu"}
+            .label=${localize("ui.common.overflow_menu")}
+            .path=${mdiDotsVertical}
+            @pointerdown=${this._handleOverflowPointerDown}
+            @keydown=${this._handleOverflowKeyDown}
+            @click=${this._toggleOverflowMenu}
+          ></ha-icon-button>
         `,
       };
       return columns;
     }
   );
+
+  private _handleOverflowPointerDown = (ev: PointerEvent) => {
+    if (this._overflowMenu?.open || this._hidingOverflow) {
+      ev.stopPropagation();
+    }
+  };
+
+  private _handleOverflowKeyDown = (ev: KeyboardEvent) => {
+    if (
+      ev.key === "Escape" &&
+      (this._overflowMenu?.open || this._hidingOverflow)
+    ) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      this._closeOverflowMenu(true);
+    }
+  };
+
+  private _handleDocumentPendingPointerDown = (ev: PointerEvent) => {
+    if (this._overflowMenu && ev.composedPath().includes(this._overflowMenu)) {
+      return;
+    }
+    this._clearPendingOverflow();
+  };
+
+  private _handleDocumentPendingKeyDown = (ev: KeyboardEvent) => {
+    if (ev.key === "Tab") {
+      this._clearPendingOverflow();
+    }
+  };
+
+  private _setPendingOverflow(pending?: {
+    anchor: HaIconButton;
+    tagId: string;
+  }) {
+    this._pendingOverflow = pending;
+    if (pending && !this._listeningPendingDismiss) {
+      document.addEventListener(
+        "pointerdown",
+        this._handleDocumentPendingPointerDown
+      );
+      document.addEventListener("keydown", this._handleDocumentPendingKeyDown);
+      this._listeningPendingDismiss = true;
+    } else if (!pending && this._listeningPendingDismiss) {
+      document.removeEventListener(
+        "pointerdown",
+        this._handleDocumentPendingPointerDown
+      );
+      document.removeEventListener(
+        "keydown",
+        this._handleDocumentPendingKeyDown
+      );
+      this._listeningPendingDismiss = false;
+    }
+  }
+
+  private _clearPendingOverflow() {
+    this._setPendingOverflow(undefined);
+  }
+
+  private _toggleOverflowMenu = (
+    ev: HASSDomCurrentTargetEvent<HaIconButton>
+  ) => {
+    const menu = this._overflowMenu;
+    const tagId = ev.currentTarget.dataset.tagId;
+    if (!menu || !tagId) {
+      return;
+    }
+
+    const anchor = ev.currentTarget;
+
+    if (this._hidingOverflow) {
+      if (this._pendingOverflow?.anchor === anchor) {
+        this._clearPendingOverflow();
+      } else {
+        this._setPendingOverflow({ anchor, tagId });
+      }
+      return;
+    }
+
+    if (menu.open) {
+      if (menu.anchorElement === anchor) {
+        this._closeOverflowMenu(true);
+      } else {
+        this._setPendingOverflow({ anchor, tagId });
+        this._closeOverflowMenu(false);
+      }
+      return;
+    }
+
+    this._openOverflowMenu(anchor, tagId);
+  };
+
+  private _openOverflowMenu(anchor: HaIconButton, tagId: string) {
+    if (!this._overflowMenu || !anchor.isConnected) {
+      return;
+    }
+
+    this._clearPendingOverflow();
+    this._disconnectOverflowAnchorObserver();
+    this._hidingOverflow = false;
+    this._overflowMenu.anchorElement = anchor;
+    this._overflowTagId = tagId;
+    this._overflowMenu.open = true;
+    this._observeOverflowAnchor(anchor);
+  }
+
+  private _closeOverflowMenu(clearPending = true) {
+    if (clearPending) {
+      this._clearPendingOverflow();
+    }
+    this._disconnectOverflowAnchorObserver();
+
+    if (!this._overflowMenu) {
+      this._overflowMenuShown = false;
+      this._hidingOverflow = false;
+      this._activeOverflowHides = 0;
+      this._overflowTagId = undefined;
+      return;
+    }
+
+    if (this._overflowMenu.open) {
+      if (this._overflowMenuShown) {
+        this._hidingOverflow = true;
+        this._overflowMenu.open = false;
+        return;
+      }
+      this._overflowMenu.open = false;
+    }
+
+    if (!this._hidingOverflow) {
+      const pending = this._pendingOverflow;
+      this._clearPendingOverflow();
+      if (
+        pending &&
+        pending.anchor.isConnected &&
+        this._tags.some((tag) => tag.id === pending.tagId)
+      ) {
+        this._openOverflowMenu(pending.anchor, pending.tagId);
+        return;
+      }
+      this._overflowMenu.anchorElement = undefined;
+      this._overflowTagId = undefined;
+    }
+  }
+
+  private _observeOverflowAnchor(anchor: HaIconButton) {
+    const container =
+      anchor.closest(".mdc-data-table__content") ?? anchor.parentElement;
+    if (!container) {
+      return;
+    }
+
+    this._overflowAnchorObserver = new MutationObserver(() => {
+      if (!anchor.isConnected) {
+        this._closeOverflowMenu(true);
+      }
+    });
+    this._overflowAnchorObserver.observe(container, {
+      childList: true,
+      subtree: true,
+    });
+  }
+
+  private _disconnectOverflowAnchorObserver() {
+    this._overflowAnchorObserver?.disconnect();
+    this._overflowAnchorObserver = undefined;
+  }
+
+  private _overflowMenuShowing = (ev: Event) => {
+    if (!ev.defaultPrevented) {
+      this._overflowMenuShown = true;
+    }
+  };
+
+  private _overflowMenuHiding = (ev: Event) => {
+    if (!this.isConnected || ev.defaultPrevented) {
+      return;
+    }
+    this._activeOverflowHides += 1;
+    this._hidingOverflow = true;
+    queueMicrotask(() => {
+      if (ev.defaultPrevented) {
+        this._activeOverflowHides = Math.max(0, this._activeOverflowHides - 1);
+        if (this._activeOverflowHides === 0) {
+          this._hidingOverflow = false;
+        }
+      }
+    });
+  };
+
+  private _overflowMenuClosed = () => {
+    if (!this.isConnected) {
+      return;
+    }
+    this._activeOverflowHides = Math.max(0, this._activeOverflowHides - 1);
+    if (this._activeOverflowHides > 0) {
+      return;
+    }
+
+    if (this._overflowMenu?.open) {
+      this._hidingOverflow = false;
+      return;
+    }
+
+    this._overflowMenuShown = false;
+    this._hidingOverflow = false;
+    this._disconnectOverflowAnchorObserver();
+
+    if (!this._overflowMenu) {
+      this._clearPendingOverflow();
+      this._overflowTagId = undefined;
+      return;
+    }
+
+    const pending = this._pendingOverflow;
+    this._clearPendingOverflow();
+
+    if (
+      pending &&
+      pending.anchor.isConnected &&
+      this._tags.some((tag) => tag.id === pending.tagId)
+    ) {
+      this._openOverflowMenu(pending.anchor, pending.tagId);
+      return;
+    }
+
+    this._overflowMenu.anchorElement = undefined;
+    this._overflowTagId = undefined;
+  };
 
   private _data = memoizeOne((tags: Tag[]): TagRowData[] =>
     tags.map((tag) => ({
@@ -217,6 +466,28 @@ export class HaConfigTags extends LitElement {
   public disconnectedCallback(): void {
     super.disconnectedCallback();
     this._unsubscribe();
+    this._clearPendingOverflow();
+    this._disconnectOverflowAnchorObserver();
+    const menu = this._overflowMenu;
+    const wasOpen = Boolean(menu?.open);
+    if (menu) {
+      menu.open = false;
+      menu.anchorElement = undefined;
+    }
+    this._overflowMenuShown = false;
+    this._activeOverflowHides = 0;
+    this._overflowTagId = undefined;
+    this._hidingOverflow = wasOpen;
+    if (wasOpen && menu) {
+      menu.updateComplete.then(() => {
+        if (this._activeOverflowHides === 0 && !this._overflowMenu?.open) {
+          this._hidingOverflow = false;
+          if (this.isConnected) {
+            this._overflowMenuClosed();
+          }
+        }
+      });
+    }
   }
 
   protected firstUpdated(changedProperties: PropertyValues<this>) {
@@ -231,6 +502,20 @@ export class HaConfigTags extends LitElement {
     }
     if (!this._unsubTagScanned) {
       this._subscribe();
+    }
+    if (changedProps.has("_tags")) {
+      if (
+        this._pendingOverflow &&
+        !this._tags.some((tag) => tag.id === this._pendingOverflow!.tagId)
+      ) {
+        this._clearPendingOverflow();
+      }
+      if (
+        this._overflowTagId &&
+        !this._tags.some((tag) => tag.id === this._overflowTagId)
+      ) {
+        this._closeOverflowMenu(true);
+      }
     }
   }
 
@@ -302,8 +587,52 @@ export class HaConfigTags extends LitElement {
           ${this._localize("ui.panel.config.tag.add_tag")}
         </ha-button>
       </hass-tabs-subpage-data-table>
+      <ha-dropdown
+        id="overflow-menu"
+        @wa-select=${this._handleOverflowAction}
+        @wa-show=${this._overflowMenuShowing}
+        @wa-hide=${this._overflowMenuHiding}
+        @wa-after-hide=${this._overflowMenuClosed}
+      >
+        <ha-dropdown-item value="create_automation">
+          <ha-svg-icon slot="icon" .path=${mdiRobot}></ha-svg-icon>
+          ${this._localize("ui.panel.config.tag.create_automation")}
+        </ha-dropdown-item>
+        <ha-dropdown-item variant="danger" value="delete">
+          <ha-svg-icon slot="icon" .path=${mdiDelete}></ha-svg-icon>
+          ${this._localize("ui.common.delete")}
+        </ha-dropdown-item>
+      </ha-dropdown>
     `;
   }
+
+  private _handleOverflowAction = (ev: HaDropdownSelectEvent) => {
+    const action = ev.detail.item.value;
+
+    if (
+      !action ||
+      !this._overflowTagId ||
+      this._hidingOverflow ||
+      !this._overflowMenu?.open ||
+      !this._overflowMenu.anchorElement?.isConnected
+    ) {
+      return;
+    }
+
+    const tag = this._tags.find((t) => t.id === this._overflowTagId);
+    if (!tag) {
+      return;
+    }
+
+    switch (action) {
+      case "create_automation":
+        this._createAutomation(tag);
+        break;
+      case "delete":
+        this._removeTag(tag);
+        break;
+    }
+  };
 
   private _handleWriteClick = (ev: Event) =>
     this._openWrite((ev.currentTarget as any).tag);
