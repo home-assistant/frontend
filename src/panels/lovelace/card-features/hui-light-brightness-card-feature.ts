@@ -27,7 +27,7 @@ import type {
   LovelaceCardFeatureContext,
 } from "./types";
 
-const supportsLightBrightnessCardFeatureFromState = (
+export const supportsLightBrightnessCardFeatureFromState = (
   stateObj: HassEntityState
 ) => {
   const domain = computeDomain(stateObj.entity_id);

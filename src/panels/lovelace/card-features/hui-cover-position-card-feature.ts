@@ -37,7 +37,7 @@ import type {
   LovelaceCardFeatureContext,
 } from "./types";
 
-const supportsCoverPositionCardFeatureFromState = (
+export const supportsCoverPositionCardFeatureFromState = (
   stateObj: HassEntityState
 ) => {
   const domain = computeDomain(stateObj.entity_id);
