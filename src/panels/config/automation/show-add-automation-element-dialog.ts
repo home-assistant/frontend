@@ -18,11 +18,30 @@ export interface AddAutomationElementDialogParams {
   clipboardItem: string | undefined;
   clipboardPasteToastBottomOffset?: number;
   replacingItemKey?: string;
-  /** Target to start with, ignored when replacing. */
+  /** Target to start with, ignored when replacing or when it doesn't exist. */
   target?: SingleHassServiceTarget;
   /** Only offer actions that perform a service, for callers that call the service directly, like dashboards. */
   servicesOnly?: boolean;
 }
+
+/** Whether the entity, device or area of the target exists. */
+export const isExistingTarget = (
+  target: SingleHassServiceTarget,
+  states: HomeAssistant["states"],
+  devices: HomeAssistant["devices"],
+  areas: HomeAssistant["areas"]
+): boolean => {
+  if (target.entity_id) {
+    return !!states[target.entity_id];
+  }
+  if (target.device_id) {
+    return !!devices[target.device_id];
+  }
+  if (target.area_id) {
+    return !!areas[target.area_id];
+  }
+  return !!(target.floor_id || target.label_id);
+};
 
 /** Get the target from the query parameters. */
 export const getAddAutomationElementTargetFromQuery = (
@@ -68,6 +87,7 @@ export const showAddAutomationElementDialog = (
     dialogImport: loadDialog,
     dialogParams,
     addHistory:
+      !!dialogParams.target ||
       params.get(ADD_AUTOMATION_ELEMENT_QUERY_PARAM) !== dialogParams.type,
   });
 };

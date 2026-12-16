@@ -21,6 +21,7 @@ import { constructUrlCurrentPath } from "../../../common/url/construct-url";
 import { debounce } from "../../../common/util/debounce";
 import { deepEqual } from "../../../common/util/deep-equal";
 import { ADAPTIVE_DIALOG_MEDIA_QUERY } from "../../../components/ha-adaptive-dialog";
+import "../../../components/animation/ha-fade-in";
 import "../../../components/ha-bottom-sheet";
 import "../../../components/ha-button-toggle-group";
 import "../../../components/ha-dialog";
@@ -28,6 +29,7 @@ import "../../../components/ha-dialog-header";
 import "../../../components/ha-icon-button";
 import "../../../components/ha-icon-button-prev";
 import "../../../components/ha-paste-bar";
+import "../../../components/ha-spinner";
 import "../../../components/input/ha-input-search";
 import type { HaInputSearch } from "../../../components/input/ha-input-search";
 import {
@@ -122,6 +124,7 @@ import {
   ADD_AUTOMATION_ELEMENT_QUERY_PARAM,
   PASTE_VALUE,
   getAddAutomationElementTargetFromQuery,
+  isExistingTarget,
 } from "./show-add-automation-element-dialog";
 import {
   RECENT_TARGETS_STORAGE_KEY,
@@ -292,10 +295,20 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
   }
 
   private _initialize(type: AddElementType) {
-    const replacing = this.params!.replacingItemKey;
-    const paramTarget = replacing ? undefined : this.params!.target;
+    const { replacingItemKey: replacing, target } = this.params!;
+    const paramTarget =
+      !replacing &&
+      target &&
+      isExistingTarget(
+        target,
+        this._states,
+        this._registries.devices,
+        this._registries.areas
+      )
+        ? target
+        : undefined;
     const queryTarget =
-      replacing || paramTarget
+      replacing || target
         ? undefined
         : getAddAutomationElementTargetFromQuery(
             this._states,
@@ -404,6 +417,9 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
     group?: string;
     collectionIndex?: number;
   } {
+    if (this.params!.servicesOnly && !isDynamic(key)) {
+      return { tab: "groups" };
+    }
     if (key in BUILDING_BLOCKS[type]) {
       return { tab: "blocks" };
     }
@@ -460,11 +476,18 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
   // #region render
 
   protected render() {
-    if (!this.params || !this._translationsLoaded) {
+    if (!this.params) {
       return nothing;
     }
 
-    const title = this._getDialogTitle(this.params.type);
+    const title = this._translationsLoaded
+      ? this._getDialogTitle(this.params.type)
+      : this._i18n.localize("ui.common.loading");
+    const content = this._translationsLoaded
+      ? this._renderContent(this.params)
+      : html`<ha-fade-in class="loading" .delay=${500}>
+          <ha-spinner></ha-spinner>
+        </ha-fade-in>`;
 
     if (this._bottomSheetMode) {
       return html`
@@ -474,7 +497,7 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
           @after-show=${this._handleAfterShow}
           flexcontent
         >
-          ${this._renderContent(this.params)}
+          ${content}
         </ha-bottom-sheet>
       `;
     }
@@ -487,7 +510,7 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
         @after-show=${this._handleAfterShow}
         flexcontent
       >
-        ${this._renderContent(this.params)}
+        ${content}
       </ha-dialog>
     `;
   }
@@ -1411,6 +1434,13 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
 
         ha-automation-add-search {
           flex: 1;
+        }
+
+        .loading {
+          flex: 1;
+          display: flex;
+          align-items: center;
+          justify-content: center;
         }
       `,
     ];
