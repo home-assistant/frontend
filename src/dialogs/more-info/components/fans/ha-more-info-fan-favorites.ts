@@ -8,7 +8,6 @@ import {
   indexAfterRemove,
 } from "../../../../common/array/track-index";
 import { consume } from "../../../../common/decorators/consume";
-import { transform } from "../../../../common/decorators/transform";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import "../../../../components/fan/ha-fan-favorite-button";
@@ -45,7 +44,7 @@ import {
 } from "../../../../data/fan";
 import { applyScene } from "../../../../data/scene";
 import { showToast } from "../../../../util/toast";
-import type { HomeAssistant, HomeAssistantConfig } from "../../../../types";
+import type { HomeAssistant } from "../../../../types";
 import { showConfirmationDialog } from "../../../generic/show-dialog-box";
 import "../ha-more-info-favorites";
 import type { HaMoreInfoFavorites } from "../ha-more-info-favorites";
@@ -93,9 +92,10 @@ export class HaMoreInfoFanFavorites extends LitElement {
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HomeAssistant["user"]>({
-    transformer: ({ user }) => user,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ user }) => user,
   })
   private _user!: HomeAssistant["user"];
 

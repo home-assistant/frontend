@@ -12,7 +12,6 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
 import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { stateActive } from "../../../common/entity/state_active";
 import { supportsFeature } from "../../../common/entity/supports-feature";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
@@ -40,7 +39,6 @@ import {
   configContext,
   formattersContext,
 } from "../../../data/context";
-import type { HomeAssistantConfig } from "../../../types";
 import "../components/fans/ha-more-info-fan-favorites";
 import "../components/ha-more-info-control-select-container";
 import "../components/ha-more-info-state-header";
@@ -62,9 +60,10 @@ class MoreInfoFan extends LitElement {
   private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, boolean>({
-    transformer: ({ user }) => Boolean(user?.is_admin),
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ user }) => Boolean(user?.is_admin),
   })
   private _isAdmin!: boolean;
 
