@@ -1,6 +1,6 @@
 import type { ContextType } from "@lit/context";
 import deepFreeze from "deep-freeze";
-import type { HassConfig, UnsubscribeFunc } from "home-assistant-js-websocket";
+import type { UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { PropertyValues, TemplateResult } from "lit";
 import { html, LitElement } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
@@ -18,7 +18,6 @@ import { debounce } from "../../common/util/debounce";
 import "../../components/ha-button";
 import {
   apiContext,
-  configContext,
   connectionContext,
   internationalizationContext,
 } from "../../data/context";
@@ -89,14 +88,6 @@ export class LovelacePanel extends LitElement {
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: HomeAssistantInternationalization;
-
-  @state()
-  @consume({
-    context: configContext,
-    subscribe: true,
-    transform: (value) => value?.config?.state,
-  })
-  private _coreState?: HassConfig["state"];
 
   @consume({ context: connectionContext, subscribe: true })
   private _connection!: ContextType<typeof connectionContext>;
@@ -227,21 +218,18 @@ export class LovelacePanel extends LitElement {
 
   protected updated(changedProperties: PropertyValues): void {
     super.updated(changedProperties);
-    if (
-      this._coreState !== "RUNNING" ||
-      !this.lovelace ||
-      !isStrategyDashboard(this.lovelace.rawConfig)
-    ) {
+    if (!changedProperties.has("hass")) {
       return;
     }
 
-    const oldCoreState = changedProperties.get("_coreState") as
-      HassConfig["state"] | undefined;
     const oldHass = changedProperties.get("hass") as HomeAssistant | undefined;
     if (
-      (oldCoreState && oldCoreState !== "RUNNING") ||
-      (oldHass &&
-        this.hass &&
+      oldHass &&
+      this.hass &&
+      this.lovelace &&
+      isStrategyDashboard(this.lovelace.rawConfig) &&
+      this.hass.config.state === "RUNNING" &&
+      (oldHass.config.state !== "RUNNING" ||
         checkStrategyShouldRegenerate(
           "dashboard",
           this.lovelace.rawConfig.strategy,
