@@ -23,8 +23,19 @@
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { parseArgs } from "node:util";
-import { load as loadYaml } from "js-yaml";
-import { array, defaulted, mask, object, record, string } from "superstruct";
+import { load as loadYaml, YAMLException } from "js-yaml";
+import {
+  array,
+  coerce,
+  mask,
+  object,
+  omit,
+  record,
+  string,
+  unknown,
+  validate,
+} from "superstruct";
+import type { Struct } from "superstruct";
 import {
   fail,
   findRepoRoot,
@@ -40,16 +51,25 @@ import {
 const COMPONENTS_DIR = "src/components";
 const TEMPLATE_REL = "src/components/component-record.template.md";
 
+// An empty YAML value (`figma:`) loads as null: read it as unset.
+const optionalField = <T, S>(struct: Struct<T, S>, fallback: T) =>
+  coerce(struct, unknown(), (value) => value ?? fallback);
+
 const RECORD_FRONTMATTER = object({
-  component: defaulted(string(), ""),
-  element: defaulted(string(), ""),
-  code: defaulted(array(string()), []),
-  figma: defaulted(string(), ""),
-  related: defaulted(array(string()), []),
-  lifecycle: defaulted(string(), ""),
-  status: defaulted(record(string(), string()), {}),
-  editors: defaulted(array(string()), []),
+  component: optionalField(string(), ""),
+  element: optionalField(string(), ""),
+  code: optionalField(array(string()), []),
+  figma: optionalField(string(), ""),
+  related: optionalField(array(string()), []),
+  lifecycle: optionalField(string(), ""),
+  status: optionalField(record(string(), optionalField(string(), "")), {}),
+  editors: optionalField(array(string()), []),
 });
+
+const isFrontmatterField = (
+  key: PropertyKey
+): key is keyof typeof RECORD_FRONTMATTER.schema =>
+  key in RECORD_FRONTMATTER.schema;
 
 export interface ComponentRecord {
   path: string;
@@ -62,6 +82,7 @@ export interface ComponentRecord {
   lifecycle: string;
   status: Record<string, string>;
   editors: string[];
+  frontmatterErrors: string[];
   openItems: string[];
   driftItems: string[];
   mismatchItems: string[];
@@ -134,7 +155,7 @@ export function analyzeRecordBody(body: string) {
       driftItems.push(`${ctx}: ${line.slice(0, 120)}`);
     }
 
-    if (/(?:^-\s+`[^`]+`\s+|^)Mismatch:/i.test(line)) {
+    if (/^(?:-\s+(?:`[^`]+`\s+)?)?Mismatch:/i.test(line)) {
       mismatchItems.push(`${ctx}: ${line.slice(0, 120)}`);
     }
 
@@ -165,9 +186,61 @@ const STATUS_FIELDS = [
   "usage",
 ] as const;
 
+const readFrontmatter = (relPath: string, yamlText: string) => {
+  if (!yamlText.trim()) {
+    return { loaded: {}, error: undefined };
+  }
+
+  try {
+    return { loaded: loadYaml(yamlText), error: undefined };
+  } catch (err) {
+    // The frontmatter starts on line 2, after the opening `---`.
+    return {
+      loaded: {},
+      error:
+        err instanceof YAMLException
+          ? `${relPath}${err.mark ? `:${err.mark.line + 2}` : ""}: invalid YAML frontmatter (${err.reason})`
+          : `${relPath}: invalid YAML frontmatter (${String(err)})`,
+    };
+  }
+};
+
 export function parseRecord(relPath: string, content: string): ComponentRecord {
   const { yamlText, body } = splitFrontmatter(content);
-  const data = mask(yamlText ? loadYaml(yamlText) : {}, RECORD_FRONTMATTER);
+  const { loaded, error: yamlError } = readFrontmatter(relPath, yamlText);
+  const frontmatterErrors = yamlError ? [yamlError] : [];
+
+  const [error, valid] = validate(loaded, RECORD_FRONTMATTER, {
+    coerce: true,
+    mask: true,
+  });
+
+  const failures = error?.failures() ?? [];
+  const notMapping = failures.some((failure) => !failure.path.length);
+
+  const invalid = failures
+    .map((failure) => failure.path[0])
+    .filter(isFrontmatterField);
+
+  frontmatterErrors.push(
+    ...failures.map((failure) =>
+      failure.path.length
+        ? `${relPath}: frontmatter ${failure.path.join(".")} should be a ${failure.type}, got ${JSON.stringify(failure.value)}`
+        : `${relPath}: frontmatter is not a YAML mapping`
+    )
+  );
+
+  const defaults = mask({}, RECORD_FRONTMATTER);
+
+  // Keep the fields that are valid when others are not.
+  const data =
+    valid ??
+    (notMapping
+      ? defaults
+      : {
+          ...defaults,
+          ...mask(loaded, omit(RECORD_FRONTMATTER, invalid)),
+        });
 
   return {
     path: relPath,
@@ -180,6 +253,7 @@ export function parseRecord(relPath: string, content: string): ComponentRecord {
     lifecycle: data.lifecycle,
     status: data.status,
     editors: data.editors,
+    frontmatterErrors,
     ...analyzeRecordBody(body),
   };
 }
@@ -471,7 +545,10 @@ function cmdValidate(args: string[], root: string, index: RecordsIndex): void {
     options: { "fail-on-findings": { type: "boolean", default: false } },
   });
 
-  const issues = index.records.flatMap((r) => validateRecordLinks(r, root));
+  const issues = index.records.flatMap((r) => [
+    ...r.frontmatterErrors,
+    ...validateRecordLinks(r, root),
+  ]);
 
   const tsFiles = globSync(`${COMPONENTS_DIR}/**/*.ts`, { cwd: root }).map(
     (p) => p.replaceAll("\\", "/")
@@ -547,6 +624,9 @@ function cmdCheckDiff(args: string[], root: string, index: RecordsIndex): void {
       removed.push(pathA);
       renamedFrom.set(pathB, pathA);
       track(pathB, status);
+    } else if (status.startsWith("C")) {
+      // A copy (`diff.renames=copies`) leaves its source in place.
+      track(pathB, status);
     } else if (status === "D") {
       removed.push(pathA);
     } else {
@@ -554,11 +634,9 @@ function cmdCheckDiff(args: string[], root: string, index: RecordsIndex): void {
     }
   }
 
-  if (base === "HEAD") {
-    for (const rel of listUntracked(root, [COMPONENTS_DIR])) {
-      if (!touchedTs.has(rel) && !touchedRecs.has(rel)) {
-        track(rel, "A");
-      }
+  for (const rel of listUntracked(root, [COMPONENTS_DIR])) {
+    if (!touchedTs.has(rel) && !touchedRecs.has(rel)) {
+      track(rel, "A");
     }
   }
 
@@ -633,7 +711,7 @@ function cmdCheckDiff(args: string[], root: string, index: RecordsIndex): void {
       continue;
     }
 
-    findings.push(...validateRecordLinks(rec, root));
+    findings.push(...rec.frontmatterErrors, ...validateRecordLinks(rec, root));
 
     const prevRec =
       status === "A"
