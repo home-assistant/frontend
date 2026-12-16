@@ -11,13 +11,13 @@ const hass = createMockHass();
 const historyArgs = [
   hass.states,
   hass.entities,
+  hass.devices,
   hass.config,
   hass.locale,
   hass.localize,
   hass.formatEntityName,
   false,
 ] as const;
-
 const medium = generateMixedHistory(1, "medium");
 const large = generateMixedHistory(2, "large");
 const singleDense: HistoryStates = {

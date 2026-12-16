@@ -447,7 +447,15 @@ class HaPanelHistory extends LitElement {
       if (this._statisticsHistory && this._stateHistory) {
         this._mungedStateHistory = mergeHistoryResults(
           this._stateHistory,
-          this._statisticsHistory
+          this._statisticsHistory,
+          this.hass.states,
+          this.hass.entities,
+          this.hass.devices,
+          this.hass.formatEntityName,
+          computeRTL(
+            this.hass.language,
+            this.hass.translationMetadata.translations
+          )
         );
       } else {
         this._mungedStateHistory =
@@ -633,6 +641,7 @@ class HaPanelHistory extends LitElement {
     this._statisticsHistory = convertStatisticsToHistory(
       this.hass.states,
       this.hass.entities,
+      this.hass.devices,
       this.hass.config,
       this.hass.locale,
       this.hass.localize,
@@ -684,6 +693,7 @@ class HaPanelHistory extends LitElement {
       this._stateHistory = computeHistory(
         this.hass.states,
         this.hass.entities,
+        this.hass.devices,
         this.hass.config,
         this.hass.locale,
         this.hass.localize,

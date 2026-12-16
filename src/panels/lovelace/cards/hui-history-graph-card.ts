@@ -26,6 +26,7 @@ import {
   apiContext,
   configContext,
   connectionContext,
+  devicesContext,
   entitiesContext,
   formattersContext,
   internationalizationContext,
@@ -77,6 +78,9 @@ export class HuiHistoryGraphCard extends LitElement implements LovelaceCard {
 
   @consume({ context: entitiesContext, subscribe: true })
   private _entityRegistry?: ContextType<typeof entitiesContext>;
+
+  @consume({ context: devicesContext, subscribe: true })
+  private _devices?: ContextType<typeof devicesContext>;
 
   @state()
   @consume({ context: formattersContext, subscribe: true })
@@ -276,6 +280,7 @@ export class HuiHistoryGraphCard extends LitElement implements LovelaceCard {
     this._stateHistory = computeHistory(
       this._stateObjs ?? {},
       this._entityRegistry,
+      this._devices ?? {},
       this._hassConfig,
       this._i18n.locale,
       this._i18n.localize,
@@ -300,6 +305,7 @@ export class HuiHistoryGraphCard extends LitElement implements LovelaceCard {
     this._statisticsHistory = convertStatisticsToHistory(
       this._stateObjs ?? {},
       this._entityRegistry,
+      this._devices ?? {},
       this._hassConfig,
       this._i18n.locale,
       this._i18n.localize,
@@ -310,12 +316,16 @@ export class HuiHistoryGraphCard extends LitElement implements LovelaceCard {
       this._config?.split_device_classes
     );
   }
-
   private _mergeHistory() {
     if (this._stateHistory) {
       this._history = mergeHistoryResults(
         this._stateHistory,
         this._statisticsHistory,
+        this._stateObjs ?? {},
+        this._entityRegistry ?? {},
+        this._devices ?? {},
+        this._formatters!.formatEntityName,
+        this._rtl,
         this._config?.split_device_classes
       );
     }

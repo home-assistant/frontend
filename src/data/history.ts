@@ -6,7 +6,9 @@ import type {
   MessageBase,
 } from "home-assistant-js-websocket";
 import { computeDomain } from "../common/entity/compute_domain";
+import { getEntityAreaId } from "../common/entity/context/get_entity_context";
 import { DEFAULT_ENTITY_NAME } from "../common/entity/compute_entity_name_display";
+import type { EntityNameItem } from "../common/entity/entity_name_config";
 import { computeStateDisplayFromEntityAttributes } from "../common/entity/compute_state_display";
 import { computeStateNameFromEntityAttributes } from "../common/entity/compute_state_name";
 import type { FormatEntityNameFunc } from "../common/translations/entity-state";
@@ -366,6 +368,27 @@ const equalState = (obj1: LineChartState, obj2: LineChartState) =>
       (attr) => obj1.attributes![attr] === obj2.attributes![attr]
     ));
 
+const getHistoryEntityName = (
+  entityIds: string[],
+  entities: HomeAssistant["entities"],
+  devices: HomeAssistant["devices"]
+): EntityNameItem[] => {
+  const areaIds = new Set(
+    entityIds
+      .map((entityId) => getEntityAreaId(entityId, entities, devices))
+      .filter((areaId): areaId is string => !!areaId)
+  );
+
+  return areaIds.size > 1
+    ? [
+        { type: "area" },
+        { type: "parent_device" },
+        { type: "device" },
+        { type: "entity" },
+      ]
+    : DEFAULT_ENTITY_NAME;
+};
+
 const processTimelineEntity = (
   localize: LocalizeFunc,
   locale: FrontendLocaleData,
@@ -373,6 +396,7 @@ const processTimelineEntity = (
   entities: HomeAssistant["entities"],
   formatEntityName: FormatEntityNameFunc,
   nameSeparator: string,
+  entityName: EntityNameItem[],
   entityId: string,
   states: EntityHistoryState[],
   current_state: HassEntityState | undefined
@@ -411,7 +435,7 @@ const processTimelineEntity = (
 
   return {
     name: current_state
-      ? formatEntityName(current_state, DEFAULT_ENTITY_NAME, {
+      ? formatEntityName(current_state, entityName, {
           separator: nameSeparator,
         }) || current_state.entity_id
       : computeStateNameFromEntityAttributes(entityId, first.a ?? {}),
@@ -426,11 +450,13 @@ const processLineChartEntities = (
   entities: HistoryStates,
   currentStates: HassEntityStates,
   formatEntityName: FormatEntityNameFunc,
-  nameSeparator: string
+  nameSeparator: string,
+  entityName: EntityNameItem[]
 ): LineChartUnit => {
   const data: LineChartEntity[] = [];
 
   const entityIds = Object.keys(entities);
+
   entityIds.forEach((entityId) => {
     const states = entities[entityId];
     const first: EntityHistoryState = states[0];
@@ -477,7 +503,7 @@ const processLineChartEntities = (
 
     const name =
       entityId in currentStates
-        ? formatEntityName(currentStates[entityId], DEFAULT_ENTITY_NAME, {
+        ? formatEntityName(currentStates[entityId], entityName, {
             separator: nameSeparator,
           }) || entityId
         : computeStateNameFromEntityAttributes(
@@ -537,6 +563,7 @@ const statisticAttributes = (
 export const convertStatisticsToHistory = (
   states: HassEntityStates,
   entities: HomeAssistant["entities"],
+  devices: HomeAssistant["devices"],
   config: HassConfig,
   locale: FrontendLocaleData,
   localize: LocalizeFunc,
@@ -575,6 +602,7 @@ export const convertStatisticsToHistory = (
   const statisticsHistory = computeHistory(
     states,
     entities,
+    devices,
     config,
     locale,
     localize,
@@ -609,6 +637,7 @@ export const limitedHistoryFromStateObj = (
 export const computeHistory = (
   states: HassEntityStates,
   entities: HomeAssistant["entities"],
+  devices: HomeAssistant["devices"],
   config: HassConfig,
   locale: FrontendLocaleData,
   localize: LocalizeFunc,
@@ -634,6 +663,14 @@ export const computeHistory = (
       localStateHistory[entity] = limitedHistoryFromStateObj(states[entity]);
     }
   });
+
+  const entityName = getHistoryEntityName(
+    Object.keys(localStateHistory).filter(
+      (entityId) => localStateHistory[entityId].length > 0
+    ),
+    entities,
+    devices
+  );
 
   if (!localStateHistory) {
     return { line: [], timeline: [] };
@@ -692,6 +729,7 @@ export const computeHistory = (
           entities,
           formatEntityName,
           nameSeparator,
+          entityName,
           entityId,
           stateInfo,
           currentState
@@ -721,7 +759,8 @@ export const computeHistory = (
       lineChartDevices[key],
       states,
       formatEntityName,
-      nameSeparator
+      nameSeparator,
+      entityName
     );
   });
 
@@ -807,13 +846,33 @@ export const expectedHistoryCharts = (
 
 export const mergeHistoryResults = (
   historyResult: HistoryResult,
-  ltsResult?: HistoryResult,
+  ltsResult: HistoryResult | undefined,
+  states: HassEntityStates,
+  entities: HomeAssistant["entities"],
+  devices: HomeAssistant["devices"],
+  formatEntityName: FormatEntityNameFunc,
+  rtl: boolean,
   splitDeviceClasses = true
 ): HistoryResult => {
   if (!ltsResult) {
     return historyResult;
   }
   const result: HistoryResult = { ...historyResult, line: [] };
+
+  const entityIds = [
+    ...historyResult.line.flatMap((item) =>
+      item.data.map((data) => data.entity_id)
+    ),
+    ...ltsResult.line.flatMap((item) =>
+      item.data.map((data) => data.entity_id)
+    ),
+    ...historyResult.timeline.map((item) => item.entity_id),
+    ...ltsResult.timeline.map((item) => item.entity_id),
+  ];
+
+  const entityName = getHistoryEntityName(entityIds, entities, devices);
+
+  const nameSeparator = rtl ? " ◂ " : " ▸ ";
 
   const lookup: Record<
     string,
@@ -880,12 +939,12 @@ export const mergeHistoryResults = (
       historyItem.data.map((d) => [d.entity_id, d])
     );
     const ltsDataByEntity = new Map(ltsItem.data.map((d) => [d.entity_id, d]));
-    const entities = new Set([
+    const entityIdsToMerge = new Set([
       ...historyDataByEntity.keys(),
       ...ltsDataByEntity.keys(),
     ]);
 
-    for (const entity of entities) {
+    for (const entity of entityIdsToMerge) {
       const historyDataItem = historyDataByEntity.get(entity);
       const ltsDataItem = ltsDataByEntity.get(entity);
 
@@ -921,5 +980,37 @@ export const mergeHistoryResults = (
     }
     result.line.push(newLineItem);
   }
+
+  result.line = result.line.map((item) => ({
+    ...item,
+    data: item.data.map((data) => {
+      const state = states[data.entity_id];
+
+      return {
+        ...data,
+        ...(state && {
+          name:
+            formatEntityName(state, entityName, {
+              separator: nameSeparator,
+            }) || data.entity_id,
+        }),
+      };
+    }),
+  }));
+
+  result.timeline = result.timeline.map((item) => {
+    const state = states[item.entity_id];
+
+    return {
+      ...item,
+      ...(state && {
+        name:
+          formatEntityName(state, entityName, {
+            separator: nameSeparator,
+          }) || item.entity_id,
+      }),
+    };
+  });
+
   return result;
 };
