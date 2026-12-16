@@ -592,16 +592,36 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
 
     const hassMessageProcesser = this._createAddHassMessageProcessor();
 
+    let speechStarted = false;
+    let audioFailed = false;
+    const showAudioError = () =>
+      showAlertDialog(this, {
+        title: this._localize("ui.dialogs.voice_command.error_playing_audio"),
+      });
+
     try {
       const unsub = await runAssistPipeline(
         this._connection.connection,
         (event: PipelineRunEvent) => {
+          if (
+            !speechStarted &&
+            (event.type === "tts-start" ||
+              (event.type === "intent-progress" &&
+                event.data.tts_start_streaming))
+          ) {
+            speechStarted = true;
+            if (audioFailed) {
+              showAudioError();
+            }
+          }
+
           if (event.type === "run-start") {
             this._stt_binary_handler_id =
               event.data.runner_data.stt_binary_handler_id;
-            this._audio = new Audio(
+            const audio = new Audio(
               this._connection.hassUrl(event.data.tts_output!.url)
             );
+            this._audio = audio;
             this._audio.play();
             this._audio.addEventListener("ended", () => {
               this._unloadAudio();
@@ -614,12 +634,14 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
               this._audio?.play()
             );
             this._audio.addEventListener("error", () => {
+              if (this._audio !== audio) {
+                return;
+              }
               this._unloadAudio();
-              showAlertDialog(this, {
-                title: this._localize(
-                  "ui.dialogs.voice_command.error_playing_audio"
-                ),
-              });
+              audioFailed = true;
+              if (speechStarted) {
+                showAudioError();
+              }
             });
           }
 
