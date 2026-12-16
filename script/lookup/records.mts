@@ -158,6 +158,46 @@ export function analyzeRecordBody(body: string) {
   };
 }
 
+const STATUS_FIELDS = [
+  "requirements",
+  "design",
+  "implementation",
+  "usage",
+] as const;
+
+export function parseRecord(relPath: string, content: string): ComponentRecord {
+  const { yamlText, body } = splitFrontmatter(content);
+  const data = mask(yamlText ? loadYaml(yamlText) : {}, RECORD_FRONTMATTER);
+
+  return {
+    path: relPath,
+    stem: basename(relPath, ".record.md"),
+    component: data.component,
+    element: data.element,
+    code: data.code,
+    figma: data.figma,
+    related: data.related,
+    lifecycle: data.lifecycle,
+    status: data.status,
+    editors: data.editors,
+    ...analyzeRecordBody(body),
+  };
+}
+
+function countOpenMarkers(rec: ComponentRecord): Map<string, number> {
+  const counts = new Map<string, number>();
+
+  for (const item of rec.openItems) {
+    counts.set(item, (counts.get(item) ?? 0) + 1);
+  }
+
+  if (rec.figma === "[open]") {
+    counts.set("frontmatter figma", 1);
+  }
+
+  return counts;
+}
+
 export function loadRecordsIndex(root: string): RecordsIndex {
   const relPaths = globSync(`${COMPONENTS_DIR}/**/*.record.md`, { cwd: root })
     .map((p) => p.replaceAll("\\", "/"))
@@ -171,25 +211,7 @@ export function loadRecordsIndex(root: string): RecordsIndex {
   const reverseUseElse = new Map<string, string[]>();
 
   for (const relPath of relPaths) {
-    const { yamlText, body } = splitFrontmatter(
-      readFileSync(join(root, relPath), "utf8")
-    );
-
-    const data = mask(yamlText ? loadYaml(yamlText) : {}, RECORD_FRONTMATTER);
-
-    const rec: ComponentRecord = {
-      path: relPath,
-      stem: basename(relPath, ".record.md"),
-      component: data.component,
-      element: data.element,
-      code: data.code,
-      figma: data.figma,
-      related: data.related,
-      lifecycle: data.lifecycle,
-      status: data.status,
-      editors: data.editors,
-      ...analyzeRecordBody(body),
-    };
+    const rec = parseRecord(relPath, readFileSync(join(root, relPath), "utf8"));
 
     records.push(rec);
     byPath.set(relPath, rec);
@@ -507,6 +529,7 @@ function cmdCheckDiff(args: string[], root: string, index: RecordsIndex): void {
 
   const touchedTs = new Map<string, string>();
   const touchedRecs = new Map<string, string>();
+  const renamedFrom = new Map<string, string>();
   const removed: string[] = [];
 
   const track = (path: string, status: string) => {
@@ -522,6 +545,7 @@ function cmdCheckDiff(args: string[], root: string, index: RecordsIndex): void {
 
     if (status.startsWith("R")) {
       removed.push(pathA);
+      renamedFrom.set(pathB, pathA);
       track(pathB, status);
     } else if (status === "D") {
       removed.push(pathA);
@@ -544,6 +568,16 @@ function cmdCheckDiff(args: string[], root: string, index: RecordsIndex): void {
   );
 
   const findings: string[] = [];
+  const checkedMissingTs = new Set<string>();
+  const orphanedTsCandidates = new Set<string>();
+
+  const readBaseRecord = (relPath: string): ComponentRecord | undefined => {
+    try {
+      return parseRecord(relPath, runGit(root, ["show", `${base}:${relPath}`]));
+    } catch {
+      return undefined;
+    }
+  };
 
   const summaries: {
     tsPath: string;
@@ -567,6 +601,7 @@ function cmdCheckDiff(args: string[], root: string, index: RecordsIndex): void {
           definesCustomElement(content) &&
           !isDialogComponent(tsPath, content)
         ) {
+          checkedMissingTs.add(tsPath);
           findings.push(
             `${tsPath} (${status}): defines a custom element but has no .record.md`
           );
@@ -600,38 +635,44 @@ function cmdCheckDiff(args: string[], root: string, index: RecordsIndex): void {
 
     findings.push(...validateRecordLinks(rec, root));
 
-    if (status !== "A") {
-      const diffLines = runGit(root, [
-        "diff",
-        "--no-ext-diff",
-        "--no-color",
-        "-U0",
-        base,
-        "--",
-        recPath,
-      ]).split("\n");
+    const prevRec =
+      status === "A"
+        ? undefined
+        : readBaseRecord(renamedFrom.get(recPath) ?? recPath);
 
+    for (const field of STATUS_FIELDS) {
       if (
-        diffLines.some(
-          (l) =>
-            l.startsWith("-") && !l.startsWith("---") && l.includes("[open]")
-        )
+        rec.status[field] === "approved" &&
+        prevRec?.status[field] !== "approved"
       ) {
         findings.push(
-          `${recPath}: removes [open] marker (requires editor approval)`
+          `${recPath}: sets status.${field} to approved (requires editor approval)`
+        );
+      }
+    }
+
+    if (prevRec) {
+      const currOpen = countOpenMarkers(rec);
+      const removedOpen: string[] = [];
+
+      for (const [item, prevCount] of countOpenMarkers(prevRec)) {
+        if ((currOpen.get(item) ?? 0) < prevCount) {
+          removedOpen.push(item);
+        }
+      }
+
+      if (removedOpen.length) {
+        findings.push(
+          `${recPath}: removes [open] marker (${removedOpen.join(", ")}) (requires editor approval)`
         );
       }
 
-      if (
-        diffLines.some((l) =>
-          /^\+\s+(requirements|design|implementation|usage):\s*approved\b/.test(
-            l
-          )
-        )
-      ) {
-        findings.push(
-          `${recPath}: sets a status field to approved (requires editor approval)`
-        );
+      const currentCode = new Set(rec.code);
+
+      for (const codePath of prevRec.code) {
+        if (codePath.endsWith(".ts") && !currentCode.has(codePath)) {
+          orphanedTsCandidates.add(codePath);
+        }
       }
     }
   }
@@ -649,6 +690,44 @@ function cmdCheckDiff(args: string[], root: string, index: RecordsIndex): void {
     if (stillCode) {
       findings.push(
         `${stillCode.path}: frontmatter code still points to deleted/renamed ${path}`
+      );
+    }
+
+    if (path.endsWith(".record.md")) {
+      const prevRec = readBaseRecord(path);
+
+      for (const codePath of [
+        ...(prevRec?.code ?? []),
+        path.replace(/\.record\.md$/, ".ts"),
+      ]) {
+        if (codePath.endsWith(".ts")) {
+          orphanedTsCandidates.add(codePath);
+        }
+      }
+    }
+  }
+
+  for (const tsPath of orphanedTsCandidates) {
+    if (
+      checkedMissingTs.has(tsPath) ||
+      index.byCode.has(tsPath) ||
+      index.byPath.has(tsPath.replace(/\.ts$/, ".record.md"))
+    ) {
+      continue;
+    }
+
+    const abs = join(root, tsPath);
+
+    if (!existsSync(abs)) {
+      continue;
+    }
+
+    const content = readFileSync(abs, "utf8");
+
+    if (definesCustomElement(content) && !isDialogComponent(tsPath, content)) {
+      checkedMissingTs.add(tsPath);
+      findings.push(
+        `${tsPath}: surviving custom element has no .record.md after record change`
       );
     }
   }
