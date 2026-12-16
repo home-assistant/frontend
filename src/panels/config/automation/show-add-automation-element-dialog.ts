@@ -14,9 +14,14 @@ export const ADD_AUTOMATION_ELEMENT_AREA_TARGET_PARAM = "target_area_id";
 export interface AddAutomationElementDialogParams {
   type: "trigger" | "condition" | "action";
   add: (key: string, target?: HassServiceTarget) => void;
+  /** Element type in the clipboard, offered to paste. Pass it only when the caller can take that element. */
   clipboardItem: string | undefined;
   clipboardPasteToastBottomOffset?: number;
   replacingItemKey?: string;
+  /** Target to start with, ignored when replacing. */
+  target?: SingleHassServiceTarget;
+  /** Only offer actions that perform a service, for callers that call the service directly, like dashboards. */
+  servicesOnly?: boolean;
 }
 
 /** Get the target from the query parameters. */

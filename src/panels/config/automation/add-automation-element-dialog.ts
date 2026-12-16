@@ -134,6 +134,8 @@ const DOCUMENTATION_PATHS: Record<AddElementType, string> = {
   action: "/docs/automation/action/",
 };
 
+const DASHBOARD_ACTIONS_DOCUMENTATION_PATH = "/dashboards/actions/";
+
 @customElement("add-automation-element-dialog")
 class DialogAddAutomationElement extends DialogHistoryMixin<
   AddAutomationElementDialogParams,
@@ -234,6 +236,8 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
 
   @state() private _loadItemsError = false;
 
+  @state() private _translationsLoaded = false;
+
   @storage({ key: RECENT_TARGETS_STORAGE_KEY, state: true, subscribe: false })
   private _recentTargets?: string[];
 
@@ -289,14 +293,16 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
 
   private _initialize(type: AddElementType) {
     const replacing = this.params!.replacingItemKey;
-    const queryTarget = replacing
-      ? undefined
-      : getAddAutomationElementTargetFromQuery(
-          this._states,
-          this._registries.devices,
-          this._registries.areas,
-          type
-        );
+    const paramTarget = replacing ? undefined : this.params!.target;
+    const queryTarget =
+      replacing || paramTarget
+        ? undefined
+        : getAddAutomationElementTargetFromQuery(
+            this._states,
+            this._registries.devices,
+            this._registries.areas,
+            type
+          );
     this._openedFromQuery = !!queryTarget;
 
     if (replacing) {
@@ -329,6 +335,14 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
       }
     }
 
+    // The dialog's strings live in the config fragment, which dashboards don't load
+    this._i18n
+      .loadFragmentTranslation("config")
+      .catch(() => undefined)
+      .then(() => {
+        this._translationsLoaded = true;
+      });
+
     const { connection } = this._connection;
     const { config } = this._hassConfig;
     if (type === "action") {
@@ -342,8 +356,10 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
       getConditionIcons(connection, config);
     }
 
-    if (queryTarget) {
-      this._selectedTarget = queryTarget;
+    // The target tree selects it once loaded, which adds its history level
+    const startTarget = queryTarget ?? paramTarget;
+    if (startTarget) {
+      this._selectedTarget = startTarget;
       this._tab = "targets";
       this._fetchTargetElements();
     }
@@ -444,7 +460,7 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
   // #region render
 
   protected render() {
-    if (!this.params) {
+    if (!this.params || !this._translationsLoaded) {
       return nothing;
     }
 
@@ -486,7 +502,8 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
       this._services,
       this._triggerDescriptions,
       this._conditionDescriptions,
-      this._manifests
+      this._manifests,
+      !!params.servicesOnly
     );
     const systemDomains = this._systemDomains;
 
@@ -558,7 +575,11 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
             ? html`<ha-button-toggle-group
                 variant="neutral"
                 active-variant="brand"
-                .buttons=${this._getTabButtons(type, localize)}
+                .buttons=${this._getTabButtons(
+                  type,
+                  localize,
+                  !!params.servicesOnly
+                )}
                 .active=${this._tab}
                 size="s"
                 full-width
@@ -585,6 +606,7 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
                 .addElementType=${type}
                 .replacingItemKey=${params.replacingItemKey}
                 .items=${this._getAllItems(sources)}
+                .hideBlocks=${!!params.servicesOnly}
                 @search-element-picked=${this._searchItemSelected}
               >
               </ha-automation-add-search>`
@@ -716,7 +738,9 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
                   slot="actionItems"
                   href=${documentationUrl(
                     this._hassConfig,
-                    DOCUMENTATION_PATHS[type]
+                    this.params!.servicesOnly
+                      ? DASHBOARD_ACTIONS_DOCUMENTATION_PATH
+                      : DOCUMENTATION_PATHS[type]
                   )}
                   target="_blank"
                   rel="noreferrer"
@@ -805,7 +829,8 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
       services: ElementSources["services"],
       triggerDescriptions: ElementSources["triggerDescriptions"],
       conditionDescriptions: ElementSources["conditionDescriptions"],
-      manifests: ElementSources["manifests"]
+      manifests: ElementSources["manifests"],
+      servicesOnly: boolean
     ): ElementSources => ({
       type,
       localize,
@@ -814,6 +839,7 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
       triggerDescriptions,
       conditionDescriptions,
       manifests,
+      servicesOnly,
     })
   );
 
@@ -864,7 +890,11 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
   private _getTimeLocationGroups = memoizeOne(getTimeLocationGroups);
 
   private _getTabButtons = memoizeOne(
-    (type: AddElementType, localize: ElementSources["localize"]) => {
+    (
+      type: AddElementType,
+      localize: ElementSources["localize"],
+      servicesOnly: boolean
+    ) => {
       const tabButtons = [
         {
           label: localize("ui.panel.config.automation.editor.tabs.target"),
@@ -875,7 +905,7 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
           value: "groups",
         },
       ];
-      if (type !== "trigger") {
+      if (type !== "trigger" && !servicesOnly) {
         tabButtons.push({
           label: localize("ui.panel.config.automation.editor.blocks"),
           value: "blocks",
