@@ -85,9 +85,8 @@ export class InfraredDevicesPage extends LitElement {
       devices: InfraredDevice[],
       localize: LocalizeFunc
     ): InfraredDeviceRow[] => {
-      // The emitter is the default device class, stored under the "_" key
       const emitterLabel = localize(
-        "component.infrared.entity_component._.name"
+        "component.infrared.entity_component.emitter.name"
       );
       const receiverLabel = localize(
         "component.infrared.entity_component.receiver.name"
