@@ -29,7 +29,10 @@ import { QueryParamsController } from "../../../common/controllers/query-params-
 import { consume } from "../../../common/decorators/consume";
 import { storage } from "../../../common/decorators/storage";
 import { transform } from "../../../common/decorators/transform";
-import type { HASSDomEvent } from "../../../common/dom/fire_event";
+import type {
+  HASSDomCurrentTargetEvent,
+  HASSDomEvent,
+} from "../../../common/dom/fire_event";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { navigate } from "../../../common/navigate";
 import type { LocalizeFunc } from "../../../common/translations/localize";
@@ -49,10 +52,14 @@ import type {
   RowClickedEvent,
   SelectionChangedEvent,
 } from "../../../components/data-table/ha-data-table";
+import "../../../components/chips/ha-assist-chip";
 import "../../../components/data-table/ha-data-table-labels";
 import "../../../components/ha-button";
 import "../../../components/ha-dropdown";
-import type { HaDropdownSelectEvent } from "../../../components/ha-dropdown";
+import type {
+  HaDropdown,
+  HaDropdownSelectEvent,
+} from "../../../components/ha-dropdown";
 import "../../../components/ha-dropdown-item";
 import "../../../components/ha-filter-blueprints";
 import "../../../components/ha-filter-categories";
@@ -61,10 +68,12 @@ import "../../../components/ha-filter-entities";
 import "../../../components/ha-filter-floor-areas";
 import "../../../components/ha-filter-labels";
 import "../../../components/ha-filter-voice-assistants";
+import "../../../components/ha-icon";
 import "../../../components/ha-icon-button";
-import "../../../components/ha-icon-overflow-menu";
+import type { HaIconButton } from "../../../components/ha-icon-button";
+import "../../../components/ha-label";
+import "../../../components/ha-state-icon";
 import "../../../components/ha-svg-icon";
-import "../../../components/ha-tooltip";
 import { createAreaRegistryEntry } from "../../../data/area/area_registry";
 import type { CategoryRegistryEntry } from "../../../data/category_registry";
 import {
@@ -224,6 +233,12 @@ class HaScriptPicker extends LitElement {
 
   @query("hass-tabs-subpage-data-table", true)
   private _dataTable!: HaTabsSubpageDataTable;
+
+  @query("#overflow-menu") private _overflowMenu?: HaDropdown;
+
+  @state() private _overflowScript?: ScriptItem;
+
+  private _openingOverflow = false;
 
   @state() private _activeFilters?: string[];
 
@@ -410,65 +425,12 @@ class HaScriptPicker extends LitElement {
           type: "overflow-menu",
           showNarrow: true,
           template: (script) => html`
-            <ha-icon-overflow-menu
-              narrow
-              .items=${[
-                {
-                  path: mdiInformationOutline,
-                  label: this._i18n.localize(
-                    "ui.panel.config.script.picker.show_info"
-                  ),
-                  action: () => this._showInfo(script),
-                },
-                {
-                  path: mdiCog,
-                  label: this._i18n.localize(
-                    "ui.panel.config.automation.picker.show_settings"
-                  ),
-                  action: () => this._openSettings(script),
-                },
-                {
-                  path: mdiTag,
-                  label: this._i18n.localize(
-                    `ui.panel.config.script.picker.${script.category ? "edit_category" : "assign_category"}`
-                  ),
-                  action: () => this._editCategory(script),
-                },
-                {
-                  path: mdiPlay,
-                  label: this._i18n.localize(
-                    "ui.panel.config.script.picker.run"
-                  ),
-                  action: () => this._runScript(script),
-                },
-                {
-                  path: mdiTransitConnection,
-                  label: this._i18n.localize(
-                    "ui.panel.config.script.picker.show_trace"
-                  ),
-                  action: () => this._showTrace(script),
-                },
-                {
-                  divider: true,
-                },
-                {
-                  path: mdiContentDuplicate,
-                  label: this._i18n.localize(
-                    "ui.panel.config.script.picker.duplicate"
-                  ),
-                  action: () => this._duplicate(script),
-                },
-                {
-                  label: this._i18n.localize(
-                    "ui.panel.config.script.picker.delete"
-                  ),
-                  path: mdiDelete,
-                  action: () => this._deleteConfirm(script),
-                  warning: true,
-                },
-              ]}
-            >
-            </ha-icon-overflow-menu>
+            <ha-icon-button
+              .script=${script}
+              .label=${localize("ui.common.overflow_menu")}
+              .path=${mdiDotsVertical}
+              @click=${this._toggleOverflowMenu}
+            ></ha-icon-button>
           `,
         },
         assistants: getAssistantsTableColumn(
@@ -480,6 +442,37 @@ class HaScriptPicker extends LitElement {
       return columns;
     }
   );
+
+  private _toggleOverflowMenu = (
+    ev: HASSDomCurrentTargetEvent<HaIconButton & { script: ScriptItem }>
+  ) => {
+    if (!this._overflowMenu) {
+      return;
+    }
+
+    if (this._overflowMenu.anchorElement === ev.currentTarget) {
+      this._overflowMenu.anchorElement = undefined;
+      return;
+    }
+    this._openingOverflow = true;
+    this._overflowMenu.anchorElement = ev.currentTarget;
+    this._overflowScript = ev.currentTarget.script;
+    this._overflowMenu.open = true;
+  };
+
+  private _overflowMenuOpened = () => {
+    this._openingOverflow = false;
+  };
+
+  private _overflowMenuClosed = () => {
+    // changing the anchorElement triggers a close event, ignore it
+    if (this._openingOverflow || !this._overflowMenu) {
+      return;
+    }
+
+    this._overflowMenu.anchorElement = undefined;
+    this._overflowScript = undefined;
+  };
 
   public connectedCallback() {
     super.connectedCallback();
@@ -805,8 +798,80 @@ class HaScriptPicker extends LitElement {
           ${this._i18n.localize("ui.panel.config.script.picker.add_script")}
         </ha-button>
       </hass-tabs-subpage-data-table>
+      <ha-dropdown
+        id="overflow-menu"
+        @wa-select=${this._handleOverflowAction}
+        @wa-after-show=${this._overflowMenuOpened}
+        @wa-after-hide=${this._overflowMenuClosed}
+      >
+        <ha-dropdown-item value="show_info">
+          <ha-svg-icon .path=${mdiInformationOutline} slot="icon"></ha-svg-icon>
+          ${this._i18n.localize("ui.panel.config.script.picker.show_info")}
+        </ha-dropdown-item>
+        <ha-dropdown-item value="show_settings">
+          <ha-svg-icon .path=${mdiCog} slot="icon"></ha-svg-icon>
+          ${this._i18n.localize(
+            "ui.panel.config.automation.picker.show_settings"
+          )}
+        </ha-dropdown-item>
+        <ha-dropdown-item value="edit_category">
+          <ha-svg-icon .path=${mdiTag} slot="icon"></ha-svg-icon>
+          ${this._i18n.localize(
+            `ui.panel.config.script.picker.${this._overflowScript?.category ? "edit_category" : "assign_category"}`
+          )}
+        </ha-dropdown-item>
+        <ha-dropdown-item value="run">
+          <ha-svg-icon .path=${mdiPlay} slot="icon"></ha-svg-icon>
+          ${this._i18n.localize("ui.panel.config.script.picker.run")}
+        </ha-dropdown-item>
+        <ha-dropdown-item value="show_trace">
+          <ha-svg-icon .path=${mdiTransitConnection} slot="icon"></ha-svg-icon>
+          ${this._i18n.localize("ui.panel.config.script.picker.show_trace")}
+        </ha-dropdown-item>
+        <wa-divider></wa-divider>
+        <ha-dropdown-item value="duplicate">
+          <ha-svg-icon .path=${mdiContentDuplicate} slot="icon"></ha-svg-icon>
+          ${this._i18n.localize("ui.panel.config.script.picker.duplicate")}
+        </ha-dropdown-item>
+        <ha-dropdown-item value="delete" variant="danger">
+          <ha-svg-icon .path=${mdiDelete} slot="icon"></ha-svg-icon>
+          ${this._i18n.localize("ui.panel.config.script.picker.delete")}
+        </ha-dropdown-item>
+      </ha-dropdown>
     `;
   }
+
+  private _handleOverflowAction = (ev: HaDropdownSelectEvent) => {
+    const action = ev.detail.item.value;
+
+    if (!action || !this._overflowScript) {
+      return;
+    }
+
+    switch (action) {
+      case "show_info":
+        this._showInfo(this._overflowScript);
+        break;
+      case "show_settings":
+        this._openSettings(this._overflowScript);
+        break;
+      case "edit_category":
+        this._editCategory(this._overflowScript);
+        break;
+      case "run":
+        this._runScript(this._overflowScript);
+        break;
+      case "show_trace":
+        this._showTrace(this._overflowScript);
+        break;
+      case "duplicate":
+        this._duplicate(this._overflowScript);
+        break;
+      case "delete":
+        this._deleteConfirm(this._overflowScript);
+        break;
+    }
+  };
 
   private _filterExpanded(ev) {
     if (ev.detail.expanded) {
@@ -1526,8 +1591,8 @@ ${rejected
         ha-assist-chip {
           --ha-assist-chip-container-shape: 10px;
         }
-        ha-dropdown::part(menu),
-        ha-dropdown::part(submenu) {
+        ha-dropdown[slot="selection-bar"]::part(menu),
+        ha-dropdown[slot="selection-bar"]::part(submenu) {
           --auto-size-available-width: calc(50vw - var(--ha-space-4));
         }
         ha-dropdown ha-assist-chip {
