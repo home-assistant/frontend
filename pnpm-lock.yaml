@@ -525,8 +525,8 @@ importers:
         specifier: workspace:*
         version: link:packages/components
       '@html-eslint/eslint-plugin':
-        specifier: 0.69.0
-        version: 0.69.0(eslint@10.17.0(supports-color@8.1.1))
+        specifier: 0.70.0
+        version: 0.70.0(eslint@10.17.0(supports-color@8.1.1))
       '@lokalise/node-api':
         specifier: 17.0.2
         version: 17.0.2
@@ -2268,27 +2268,27 @@ packages:
     resolution: {integrity: sha512-XmsWXoxxwJ+3GZE1mf81OXVrJEAiRHNFH4q6S4qqmCbabsYNcqufyfKBUbaqKQF/j6b6F3gW6D855qmqK71HgA==}
     engines: {node: '>=14.17.0'}
 
-  '@html-eslint/core@0.69.0':
-    resolution: {integrity: sha512-iRKWw9NADbJ4nyZSPKQOlLrWail1cPHFRzTTfYKID9YCkIEwfSFdWOAS+dxL2pG7XcU+XBufvouYZQaJ+L5K8Q==}
+  '@html-eslint/core@0.70.0':
+    resolution: {integrity: sha512-/fiVF4JUKgkSl4C8KyTqs8FqZvTXfnf2EZsdGUODe3cO9eo68IAhq70RKakYr3GrePRokmOh0iDLNHV8qsWzWA==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
 
-  '@html-eslint/eslint-plugin@0.69.0':
-    resolution: {integrity: sha512-YJo4rF+lwzXXgPyf7Pq/H0qsW0VkOq52dUqhXyP3K+OHc/h84MzR2kZBF2SqbEXNLjGJGd0kv1upLHGA4OQiXQ==}
+  '@html-eslint/eslint-plugin@0.70.0':
+    resolution: {integrity: sha512-I9w4LcwA29xyn5NgcqWO+PWShIafz4HNpdDmPLojuHBSu5Ka2oAHRZ/MF4fhN+fOVe+C5u6KSpypALZsugoQkQ==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
     peerDependencies:
       eslint: '>=8.0.0 || ^10.0.0-0'
 
-  '@html-eslint/parser@0.69.0':
-    resolution: {integrity: sha512-ueODnrY9N0I5pglHOXY+X3nvwh9FAbkXS7XTrGNUpk+TQW5AIbcpj8DR8KnzM/0Of0/lBdYtxXB6lgyIsKqy1A==}
+  '@html-eslint/parser@0.70.0':
+    resolution: {integrity: sha512-XjTueJ9pn/3UqrndZe6CRM/JOl4icDnSfoi6BMcu1qDdhXHOpbNLGw9tjs0XTgLqq2hR4rAzry1hsLJBG3i3VQ==}
 
-  '@html-eslint/template-parser@0.69.0':
-    resolution: {integrity: sha512-vNxrx7B9lLom4K7vrCQzzbIaspdOa+M30NW8yRVnowKRvHMsLR9Qw3OZ6LhUynNQ8QdrhXT9e8AoXZstSHZv7A==}
+  '@html-eslint/template-parser@0.70.0':
+    resolution: {integrity: sha512-tmCmQE1/pAcNQ5OAdeyU540wuqi2Y57rxm4mGQp9i0gfeJBKsd9eP8TNQD9aLnQeiq6V35P8UCoNFU3AL/ebkw==}
 
-  '@html-eslint/template-syntax-parser@0.69.0':
-    resolution: {integrity: sha512-ZinGi4xjgM1evokVb7qVvaJGbpgspw7qSajSyFopl5CN61awDSYD2V0mlhJcqy4DTO+SZDdm47f9y1D5ru5EKg==}
+  '@html-eslint/template-syntax-parser@0.70.0':
+    resolution: {integrity: sha512-DCv3hDkIWJwpenDcK665/ObNcYojnD7zPGsSIeUsDy3t0jXMH5aP6UgDW3zlt4t1WouUYtinbLAWHbP2Mc08bA==}
 
-  '@html-eslint/types@0.69.0':
-    resolution: {integrity: sha512-7UWvjxcvXLwFWNm/QL2ZgeQbDsAQmX7DHmfQ4sAf/rlKyRtEzdEhVYVmIPU94VInMmLUXiT60ewy0RY8R3bPxg==}
+  '@html-eslint/types@0.70.0':
+    resolution: {integrity: sha512-4iQk6wRp8uiNVmUtkNLRkvZ7sM1fsHbccXb/gnRoMKdJTjBNhbqXw8155wOP/VefnDuLI5vi5Hdn8CDrcJ1K0g==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -10928,40 +10928,40 @@ snapshots:
       - '@types/node'
       - '@types/react'
 
-  '@html-eslint/core@0.69.0':
+  '@html-eslint/core@0.70.0':
     dependencies:
-      '@html-eslint/types': 0.69.0
+      '@html-eslint/types': 0.70.0
       html-standard: 0.0.14
 
-  '@html-eslint/eslint-plugin@0.69.0(eslint@10.17.0(supports-color@8.1.1))':
+  '@html-eslint/eslint-plugin@0.70.0(eslint@10.17.0(supports-color@8.1.1))':
     dependencies:
       '@eslint/plugin-kit': 0.4.1
-      '@html-eslint/core': 0.69.0
-      '@html-eslint/parser': 0.69.0
-      '@html-eslint/template-parser': 0.69.0
-      '@html-eslint/template-syntax-parser': 0.69.0
-      '@html-eslint/types': 0.69.0
+      '@html-eslint/core': 0.70.0
+      '@html-eslint/parser': 0.70.0
+      '@html-eslint/template-parser': 0.70.0
+      '@html-eslint/template-syntax-parser': 0.70.0
+      '@html-eslint/types': 0.70.0
       '@rviscomi/capo.js': 2.2.1
       eslint: 10.17.0(supports-color@8.1.1)
       html-standard: 0.0.14
 
-  '@html-eslint/parser@0.69.0':
+  '@html-eslint/parser@0.70.0':
     dependencies:
-      '@html-eslint/template-syntax-parser': 0.69.0
-      '@html-eslint/types': 0.69.0
+      '@html-eslint/template-syntax-parser': 0.70.0
+      '@html-eslint/types': 0.70.0
       css-tree: 3.2.1
       es-html-parser: 0.3.2
 
-  '@html-eslint/template-parser@0.69.0':
+  '@html-eslint/template-parser@0.70.0':
     dependencies:
-      '@html-eslint/types': 0.69.0
+      '@html-eslint/types': 0.70.0
       es-html-parser: 0.3.2
 
-  '@html-eslint/template-syntax-parser@0.69.0':
+  '@html-eslint/template-syntax-parser@0.70.0':
     dependencies:
-      '@html-eslint/types': 0.69.0
+      '@html-eslint/types': 0.70.0
 
-  '@html-eslint/types@0.69.0':
+  '@html-eslint/types@0.70.0':
     dependencies:
       '@types/css-tree': 2.3.11
       '@types/estree': 1.0.9
