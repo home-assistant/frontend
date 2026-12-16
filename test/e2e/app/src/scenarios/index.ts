@@ -516,10 +516,12 @@ const systemLogReportingScenario: Scenario = async (hass) => {
 // Heat-only preferences exercise the dashboard without electricity sources.
 const energyHeatScenario = (
   hass: MockHomeAssistant,
-  sources?: EnergyPreferences["energy_sources"]
+  sources?: EnergyPreferences["energy_sources"],
+  heatDevices: EnergyPreferences["device_consumption_heat"] = []
 ): void => {
   let prefs: EnergyPreferences = {
     ...EMPTY_PREFERENCES,
+    device_consumption_heat: heatDevices,
     energy_sources: sources ?? [
       {
         type: "heat",
@@ -642,11 +644,59 @@ const energyHeatScenario = (
   );
 };
 
+const energyHeatNowScenario = (hass: MockHomeAssistant): void => {
+  energyHeatScenario(
+    hass,
+    [
+      {
+        type: "heat",
+        stat_energy_from: "sensor.district_heat",
+        stat_rate: "sensor.district_heat_power",
+      },
+    ],
+    [
+      {
+        stat_consumption: "sensor.space_heating_energy",
+        stat_rate: "sensor.space_heating_power",
+        name: "Space heating",
+      },
+      {
+        stat_consumption: "sensor.hot_water_energy",
+        stat_rate: "sensor.hot_water_power",
+        name: "Hot water",
+      },
+    ]
+  );
+  hass.addEntities([
+    {
+      entity_id: "sensor.space_heating_power",
+      state: "2500",
+      attributes: {
+        friendly_name: "Space heating",
+        device_class: "power",
+        state_class: "measurement",
+        unit_of_measurement: "W",
+      },
+    },
+    {
+      entity_id: "sensor.hot_water_power",
+      state: "0.5",
+      attributes: {
+        friendly_name: "Hot water",
+        device_class: "power",
+        state_class: "measurement",
+        unit_of_measurement: "kW",
+      },
+    },
+  ]);
+};
+
 // ── Registry ──────────────────────────────────────────────────────────────
 
 export const scenarios: Record<string, Scenario> = {
   default: defaultScenario,
   "energy-heat": energyHeatScenario,
+  "energy-heat-now": energyHeatNowScenario,
   "energy-heat-external": (hass) =>
     energyHeatScenario(hass, [
       {

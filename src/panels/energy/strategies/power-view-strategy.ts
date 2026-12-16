@@ -10,6 +10,7 @@ import type { HomeAssistant } from "../../../types";
 import type { EnergyViewStrategyConfig } from "./energy-cards";
 import {
   hasGasRateSource,
+  hasHeatPowerSource,
   hasNowViewContent,
   hasPowerSources,
   hasWaterRateSource,
@@ -62,6 +63,7 @@ export class PowerViewStrategy extends ReactiveElement {
     const hasPowerSrc = !!prefs && hasPowerSources(prefs);
     const hasWaterSrc = !!prefs && hasWaterRateSource(prefs);
     const hasGasSrc = !!prefs && hasGasRateSource(prefs);
+    const hasHeatSrc = !!prefs && hasHeatPowerSource(prefs);
 
     // No live power or flow-rate sources configured
     if (!prefs || !hasNowViewContent(prefs)) {
@@ -98,6 +100,10 @@ export class PowerViewStrategy extends ReactiveElement {
         type: "water-total",
         collection_key: collectionKey,
       });
+    }
+
+    if (hasHeatSrc) {
+      badges.push({ type: "heat-total", collection_key: collectionKey });
     }
 
     const batterySources = prefs.energy_sources.filter(
@@ -166,6 +172,22 @@ export class PowerViewStrategy extends ReactiveElement {
         grid_options: {
           columns: 36,
         },
+      });
+    }
+
+    if (isEnergyCardVisible("now", "heat-power-sankey", prefs, hidden)) {
+      const showFloorsAndAreas = shouldShowFloorsAndAreas(
+        prefs.device_consumption_heat,
+        hass,
+        (d) => d.stat_rate
+      );
+      chartsSection.cards!.push({
+        title: hass.localize("ui.panel.energy.cards.heat_power_sankey_title"),
+        type: "heat-power-sankey",
+        collection_key: collectionKey,
+        group_by_floor: showFloorsAndAreas,
+        group_by_area: showFloorsAndAreas,
+        grid_options: { columns: 36 },
       });
     }
 

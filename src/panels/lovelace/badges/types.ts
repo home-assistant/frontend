@@ -98,3 +98,7 @@ export interface WaterTotalBadgeConfig extends EnergyTotalBadgeConfig {
 export interface GasTotalBadgeConfig extends EnergyTotalBadgeConfig {
   type: "gas-total";
 }
+
+export interface HeatTotalBadgeConfig extends EnergyTotalBadgeConfig {
+  type: "heat-total";
+}

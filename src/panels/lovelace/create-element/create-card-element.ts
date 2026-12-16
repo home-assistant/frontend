@@ -63,8 +63,10 @@ const LAZY_LOAD_TYPES = {
     import("../cards/water-gas-heat/hui-water-gas-heat-devices-graph-card"),
   "gas-sankey": () =>
     import("../cards/water-gas-heat/hui-water-gas-heat-sankey-card"),
+  "heat-power-sankey": () =>
+    import("../cards/water-gas-heat/hui-water-gas-heat-flow-sankey-card"),
   "gas-flow-sankey": () =>
-    import("../cards/water-gas-heat/hui-water-gas-flow-sankey-card"),
+    import("../cards/water-gas-heat/hui-water-gas-heat-flow-sankey-card"),
   "heat-devices-detail-graph": () =>
     import("../cards/water-gas-heat/hui-water-gas-heat-devices-detail-graph-card"),
   "heat-devices-graph": () =>
@@ -91,7 +93,7 @@ const LAZY_LOAD_TYPES = {
   "water-sankey": () =>
     import("../cards/water-gas-heat/hui-water-gas-heat-sankey-card"),
   "water-flow-sankey": () =>
-    import("../cards/water-gas-heat/hui-water-gas-flow-sankey-card"),
+    import("../cards/water-gas-heat/hui-water-gas-heat-flow-sankey-card"),
   "power-sources-graph": () =>
     import("../cards/energy/hui-power-sources-graph-card"),
   "power-sankey": () => import("../cards/energy/hui-power-sankey-card"),

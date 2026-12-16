@@ -33,6 +33,7 @@ const NON_STANDARD_CARD_URLS = {
   "gas-devices-detail-graph": "energy/#gas-devices-detail-graph",
   "gas-devices-graph": "energy/#gas-devices-graph",
   "gas-sankey": "energy/#gas-sankey-graph",
+  "heat-power-sankey": "energy/#heat-power-sankey-graph",
   "gas-flow-sankey": "energy/#gas-flow-sankey-graph",
   "heat-devices-detail-graph": "energy/#heat-devices-detail-graph",
   "heat-devices-graph": "energy/#heat-devices-graph",
@@ -43,6 +44,7 @@ const NON_STANDARD_CARD_URLS = {
 const NON_STANDARD_BADGE_URLS = {
   "power-total": "energy/#power-consumption-badge",
   "water-total": "energy/#water-flow-rate-badge",
+  "heat-total": "energy/#heat-power-badge",
   "gas-total": "energy/#gas-flow-rate-badge",
 };
 
