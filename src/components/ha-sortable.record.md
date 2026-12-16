@@ -89,7 +89,15 @@ A `LitElement` that renders into the light DOM and loads SortableJS on demand. I
 
 ## 5. Decision log
 
-| Date          | Decision                                             | Reason                                                                                                  | By           |
-| ------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------ |
-| before record | Destroying the sortable on disconnect waits a moment | When a sortable with sortable children is dragged, it is connected again right after being disconnected | code comment |
-| before record | The auto-scroll fallback is forced                   | It works better than the native one                                                                     | code comment |
+| Date          | Decision                                             | Reason                                                                                                                                                                                                                                      | By             |
+| ------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| before record | Destroying the sortable on disconnect waits a moment | When a sortable with sortable children is dragged, it is connected again right after being disconnected                                                                                                                                     | code comment   |
+| before record | The auto-scroll fallback is forced                   | It works better than the native one                                                                                                                                                                                                         | code comment   |
+| 2026-12-08    | Drag handles in sortable lists kept as is for now    | Hiding it could break current flows. The real fix is a way to reorder without dragging, designed in [ux-design#131](https://github.com/OpenHomeFoundation/ux-design/issues/131). [More](#drag-handles-in-sortable-lists-kept-as-is-for-now) | matthiasdebaat |
+
+### Drag handles in sortable lists kept as is for now
+
+- **Why:** hiding the handle could break current flows.
+- **Considered:** hiding it from assistive technology; Move up and Move down in a menu per row; visible up and down buttons; picking an item up with the keyboard.
+- **Gave up:** keyboard and screen reader users can't reorder these lists.
+- **Reopen when:** [ux-design#131](https://github.com/OpenHomeFoundation/ux-design/issues/131) is built.

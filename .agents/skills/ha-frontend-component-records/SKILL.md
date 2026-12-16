@@ -98,6 +98,7 @@ Keep record findings separate from the code review. A record finding is not a re
 - Use the names from the anatomy, the same way every time.
 - No measurements, usage counts or API lists. They go out of date or live elsewhere.
 - In the decision log, give the source for every decision: a PR, a discussion or a code comment. Use "before record" when the date is not known.
+- For a decision people may challenge, that is hard to reverse, or that will outlive the people who made it, add a section below the decision log table with Why, Considered, Gave up and Reopen when, and link it from the row's Reason with `[More](#heading-anchor)`. Leave it out for small corrections.
 - Ruled out items need a reason and, if possible, the PR or discussion where it was ruled out.
 
 ## Don't
