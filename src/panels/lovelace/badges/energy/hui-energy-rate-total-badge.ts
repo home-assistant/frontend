@@ -76,8 +76,11 @@ export class HuiEnergyRateTotalBadge
     const resource =
       ("resource" in config ? config.resource : undefined) ??
       this.defaultResource;
-    if (!resource) {
-      throw new Error("Missing resource");
+    if (
+      !resource ||
+      ENERGY_RESOURCE_MAP[resource]?.rateUnitClass !== "volume_flow_rate"
+    ) {
+      throw new Error(`Unsupported resource: ${resource}`);
     }
     this._resource = resource;
     this._config = config;

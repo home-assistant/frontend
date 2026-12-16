@@ -154,8 +154,11 @@ export class HuiEnergyResourceFlowSankeyCard
     const resource =
       ("resource" in config ? config.resource : undefined) ??
       this.defaultResource;
-    if (!resource) {
-      throw new Error("Missing resource");
+    if (
+      !resource ||
+      ENERGY_RESOURCE_MAP[resource]?.rateUnitClass !== "volume_flow_rate"
+    ) {
+      throw new Error(`Unsupported resource: ${resource}`);
     }
     this.resource = resource;
     if (config.collection_key) {

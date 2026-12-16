@@ -11055,8 +11055,7 @@
             },
             "power_total_title": "Power usage",
             "water_total_title": "[%key:ui::panel::config::energy::water::dialog::water_flow_rate%]",
-            "gas_total_title": "[%key:ui::panel::config::energy::gas::dialog::gas_flow_rate%]",
-            "heat_total_title": "[%key:ui::panel::config::energy::heat::dialog::heat_power%]"
+            "gas_total_title": "[%key:ui::panel::config::energy::gas::dialog::gas_flow_rate%]"
           },
           "distribution": {
             "no_entities": "No entities specified",
@@ -13750,7 +13749,6 @@
             },
             "energy-resource-graph": {
               "name": "Consumption graph",
-              "description": "This card shows the amount of a resource consumed per source.",
               "data": {
                 "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
                 "combine_sources": "[%key:ui::panel::lovelace::editor::card::generic::combine_sources%]",
@@ -13759,6 +13757,12 @@
               "data_description": {
                 "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key_description%]"
               }
+            },
+            "energy-resource-sankey": {
+              "name": "Consumption Sankey graph"
+            },
+            "energy-resource-flow-sankey": {
+              "name": "Flow Sankey graph"
             }
           },
           "elements": {
@@ -13980,6 +13984,9 @@
                 "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
                 "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]"
               }
+            },
+            "energy-rate-total": {
+              "name": "Flow rate total"
             },
             "generic": {
               "manual": "Manual",
