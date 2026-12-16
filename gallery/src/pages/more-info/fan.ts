@@ -113,6 +113,16 @@ const ENTITIES = [
     },
   },
   {
+    entity_id: "fan.unavailable_fan",
+    state: "unavailable",
+    attributes: {
+      friendly_name: "Unavailable fan with favorites",
+      percentage_step: 25,
+      supported_features:
+        FanEntityFeature.SET_SPEED + FanEntityFeature.DIRECTION,
+    },
+  },
+  {
     entity_id: "fan.bedroom_fan",
     state: "off",
     attributes: {
@@ -138,6 +148,10 @@ const FAVORITES: Record<string, FanFavorite[]> = {
     // Saved before the fan supported oscillation: applying it leaves the
     // oscillation unchanged.
     { percentage: 45, direction: "reverse" },
+  ],
+  "fan.unavailable_fan": [
+    { percentage: 25, direction: "forward" },
+    { percentage: 100, direction: "reverse" },
   ],
   "fan.bedroom_fan": [],
 };
