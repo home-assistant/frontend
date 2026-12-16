@@ -18,7 +18,8 @@ export const shouldBypassServiceWorker = (url: URL): boolean =>
 // requests (signature expired, token missing) never reach the server and
 // don't trigger spurious "Login attempt" warnings from http.ban after BFCache
 // restore, tab resume, network change, or any other browser-initiated replay
-// of a stale `<img>` URL.
+// of a stale `<img>` URL. This only covers subresources: navigation preload
+// sends a navigation to core before the worker runs.
 const proxyPathRegEx =
   /^\/api\/(camera_proxy_stream|camera_proxy|image_proxy)\//;
 
@@ -82,8 +83,8 @@ export const navigationCacheKey = (request: Request) => {
 const rootCacheKey = (request: Request) => new URL("/", request.url).href;
 
 // Core 404s panel paths until their integration loads and proxies 5xx during
-// a restart; serve the cached shell so the app reconnects. A 404 for a /local/
-// file is real and passes through.
+// a restart; serve the cached shell so the app reconnects. Runs on preloaded
+// responses too. A 404 for a /local/ file is real and passes through.
 // Install seeds only the root, so a deep link that 404s, times out or fails
 // before it was ever cached falls back to that shell.
 export const createNavigationFallbackPlugin = (

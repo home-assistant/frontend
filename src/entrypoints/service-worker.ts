@@ -320,11 +320,6 @@ self.addEventListener("install", (event) => {
       await Promise.all([
         caches.delete(cacheNames.runtime),
         caches.delete(NAVIGATION_CACHE),
-        self.registration.active
-          ? self.registration.navigationPreload
-              ?.disable()
-              .catch(() => undefined)
-          : undefined,
       ]);
       try {
         const cache = await caches.open(NAVIGATION_CACHE);
@@ -339,10 +334,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     Promise.all([
-      // Disable navigation preload so bypassed navigations (such as backup
-      // downloads or auth flows) don't fire a discarded preload GET before the
-      // browser falls back to a second native GET without respondWith().
-      self.registration.navigationPreload?.disable(),
+      self.registration.navigationPreload?.enable(),
       clients.claim(),
     ])
   );
