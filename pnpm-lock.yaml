@@ -603,8 +603,8 @@ importers:
         specifier: 4.29.6
         version: 4.29.6
       browserslist-useragent-regexp:
-        specifier: 5.0.0
-        version: 5.0.0(browserslist@4.29.6)
+        specifier: 5.0.1
+        version: 5.0.1(browserslist@4.29.6)
       core-js-compat:
         specifier: 3.51.0
         version: 3.51.0
@@ -4976,8 +4976,8 @@ packages:
     resolution: {integrity: sha512-3NV13pCv0wmPxxZZcekHAG6vt8rQ94w2c4/UBe3ZU3NDUm5TP+QFK3rjS6XeKWSHWpnPYNfQzlhnljka0BrEOA==}
     hasBin: true
 
-  browserslist-useragent-regexp@5.0.0:
-    resolution: {integrity: sha512-ITn29LWwOYFAMSwch6ZSUt4UowzFTteVcg5Qo4DISEEATQnGkXUM2eFXd8INJfA3P48t+x34/TkEZHyZWmr20A==}
+  browserslist-useragent-regexp@5.0.1:
+    resolution: {integrity: sha512-0E3xnF+MODUI6W3PqhgXDzzHTtrVZOqzvghIZwc8S5B+ZSfjyy0zgpVNuukDyEySnLZCt0ghgHlwFEfwIfLvzw==}
     engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
@@ -13517,7 +13517,7 @@ snapshots:
     dependencies:
       browserslist: 4.29.6
 
-  browserslist-useragent-regexp@5.0.0(browserslist@4.29.6):
+  browserslist-useragent-regexp@5.0.1(browserslist@4.29.6):
     dependencies:
       argue-cli: 3.2.1
       browserslist: 4.29.6
