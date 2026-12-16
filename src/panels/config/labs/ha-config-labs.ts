@@ -1,8 +1,12 @@
+import type { ContextType } from "@lit/context";
 import { mdiFlask, mdiHelpCircleOutline, mdiOpenInNew } from "@mdi/js";
+import type { Connection, UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../common/decorators/consume";
+import { transform } from "../../../common/decorators/transform";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import { sanitizeHttpUrl } from "../../../common/url/sanitize-http-url";
 import { extractSearchParam } from "../../../common/url/search-params";
@@ -12,6 +16,14 @@ import "../../../components/ha-card";
 import "../../../components/ha-icon-button";
 import "../../../components/ha-markdown";
 import "../../../components/ha-switch";
+import {
+  apiContext,
+  brandsAccessTokenContext,
+  configContext,
+  connectionContext,
+  internationalizationContext,
+  uiContext,
+} from "../../../data/context";
 import { domainToName } from "../../../data/integration";
 import type { LabPreviewFeature } from "../../../data/labs";
 import {
@@ -21,11 +33,10 @@ import {
 import { showConfirmationDialog } from "../../../dialogs/generic/show-dialog-box";
 import "../../../layouts/hass-loading-screen";
 import "../../../layouts/hass-subpage";
-import { SubscribeMixin } from "../../../mixins/subscribe-mixin";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
+import type { HomeAssistantConfig, HomeAssistantUI } from "../../../types";
 import { brandsUrl } from "../../../util/brands-url";
-import { documentationUrl } from "../../../util/documentation-url";
+import { documentationUrlForVersion } from "../../../util/documentation-url";
 import { showToast } from "../../../util/toast";
 import { showLabsPreviewFeatureEnableDialog } from "./show-dialog-labs-preview-feature-enable";
 import {
@@ -34,10 +45,38 @@ import {
 } from "./show-dialog-labs-progress";
 
 @customElement("ha-config-labs")
-class HaConfigLabs extends SubscribeMixin(LitElement) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
+class HaConfigLabs extends LitElement {
   @property({ type: Boolean }) public narrow = false;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @state()
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, string | undefined>({
+    transformer: (value) => value?.config?.version,
+  })
+  private _haVersion?: string;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, boolean | undefined>({
+    transformer: (value) => value?.themes?.darkMode,
+  })
+  private _darkMode?: boolean;
+
+  @state()
+  @consume({ context: brandsAccessTokenContext, subscribe: true })
+  // @ts-ignore re-render trigger only, its value is never read
+  private _brandsAccessToken?: string;
 
   @state() private _preview_features?: LabPreviewFeature[];
 
@@ -64,24 +103,58 @@ class HaConfigLabs extends SubscribeMixin(LitElement) {
     }
   );
 
-  public hassSubscribe() {
-    return [
-      subscribeLabFeatures(this.hass.connection, (features) => {
-        // Load title and preview_features translations for integrations with preview features
-        const domains = [...new Set(features.map((f) => f.domain))];
-        this.hass.loadBackendTranslation("title", domains);
-        this.hass.loadBackendTranslation("preview_features", domains);
+  private _labsConnection?: Connection;
 
-        this._preview_features = features;
-      }),
-    ];
+  private _unsubLabFeatures?: UnsubscribeFunc;
+
+  public connectedCallback() {
+    super.connectedCallback();
+    this._subscribeLabFeatures();
+  }
+
+  public disconnectedCallback() {
+    super.disconnectedCallback();
+    this._unsubscribeLabFeatures();
   }
 
   protected firstUpdated(changedProps: PropertyValues<this>): void {
     super.firstUpdated(changedProps);
     // Load preview_features translations
-    this.hass.loadBackendTranslation("preview_features");
+    this._i18n.loadBackendTranslation("preview_features");
     this._handleUrlParams();
+  }
+
+  protected updated(changedProps: PropertyValues): void {
+    super.updated(changedProps);
+    if (changedProps.has("_connection")) {
+      this._subscribeLabFeatures();
+    }
+  }
+
+  private _subscribeLabFeatures() {
+    const connection = this._connection?.connection;
+    if (connection === this._labsConnection) {
+      return;
+    }
+    this._unsubscribeLabFeatures();
+    if (!connection || !this.isConnected) {
+      return;
+    }
+    this._labsConnection = connection;
+    this._unsubLabFeatures = subscribeLabFeatures(connection, (features) => {
+      // Load title and preview_features translations for integrations with preview features
+      const domains = [...new Set(features.map((f) => f.domain))];
+      this._i18n.loadBackendTranslation("title", domains);
+      this._i18n.loadBackendTranslation("preview_features", domains);
+
+      this._preview_features = features;
+    });
+  }
+
+  private _unsubscribeLabFeatures() {
+    this._unsubLabFeatures?.();
+    this._unsubLabFeatures = undefined;
+    this._labsConnection = undefined;
   }
 
   private _handleUrlParams(): void {
@@ -104,27 +177,30 @@ class HaConfigLabs extends SubscribeMixin(LitElement) {
     }
 
     const sortedFeatures = this._sortedPreviewFeatures(
-      this.hass.localize,
+      this._i18n.localize,
       this._preview_features
+    );
+    const docsUrl = documentationUrlForVersion(
+      this._haVersion ?? "",
+      "/integrations/labs/"
     );
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config/system"
-        .header=${this.hass.localize("ui.panel.config.labs.caption")}
+        .header=${this._i18n.localize("ui.panel.config.labs.caption")}
       >
         ${
           sortedFeatures.length
             ? html`
                 <ha-icon-button
                   slot="toolbar-icon"
-                  .href=${documentationUrl(this.hass, "/integrations/labs/")}
+                  .href=${docsUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  .title=${this.hass.localize("ui.common.help")}
-                  .label=${this.hass.localize("ui.common.help")}
+                  .title=${this._i18n.localize("ui.common.help")}
+                  .label=${this._i18n.localize("ui.common.help")}
                   .path=${mdiHelpCircleOutline}
                 ></ha-icon-button>
               `
@@ -137,17 +213,17 @@ class HaConfigLabs extends SubscribeMixin(LitElement) {
                   <div class="empty">
                     <ha-svg-icon .path=${mdiFlask}></ha-svg-icon>
                     <h1>
-                      ${this.hass.localize("ui.panel.config.labs.empty.title")}
+                      ${this._i18n.localize("ui.panel.config.labs.empty.title")}
                     </h1>
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       "ui.panel.config.labs.empty.description"
                     )}
                     <a
-                      href=${documentationUrl(this.hass, "/integrations/labs/")}
+                      href=${docsUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      ${this.hass.localize("ui.panel.config.labs.learn_more")}
+                      ${this._i18n.localize("ui.panel.config.labs.learn_more")}
                       <ha-svg-icon .path=${mdiOpenInNew}></ha-svg-icon>
                     </a>
                   </div>
@@ -156,15 +232,15 @@ class HaConfigLabs extends SubscribeMixin(LitElement) {
                   <ha-card outlined>
                     <div class="card-content intro-card">
                       <h1>
-                        ${this.hass.localize("ui.panel.config.labs.intro_title")}
+                        ${this._i18n.localize("ui.panel.config.labs.intro_title")}
                       </h1>
                       <p class="intro-text">
-                        ${this.hass.localize(
+                        ${this._i18n.localize(
                           "ui.panel.config.labs.intro_description"
                         )}
                       </p>
                       <ha-alert alert-type="warning">
-                        ${this.hass.localize(
+                        ${this._i18n.localize(
                           "ui.panel.config.labs.intro_warning"
                         )}
                       </ha-alert>
@@ -186,21 +262,21 @@ class HaConfigLabs extends SubscribeMixin(LitElement) {
   ): TemplateResult {
     const previewFeatureId = `${preview_feature.domain}.${preview_feature.preview_feature}`;
 
-    const featureName = this.hass.localize(
+    const featureName = this._i18n.localize(
       `component.${preview_feature.domain}.preview_features.${preview_feature.preview_feature}.name`
     );
 
-    const description = this.hass.localize(
+    const description = this._i18n.localize(
       `component.${preview_feature.domain}.preview_features.${preview_feature.preview_feature}.description`
     );
 
     const integrationName = domainToName(
-      this.hass.localize,
+      this._i18n.localize,
       preview_feature.domain
     );
 
     const integrationNameWithCustomLabel = !preview_feature.is_built_in
-      ? `${integrationName} • ${this.hass.localize("ui.panel.config.labs.custom_integration")}`
+      ? `${integrationName} • ${this._i18n.localize("ui.panel.config.labs.custom_integration")}`
       : integrationName;
 
     const isHighlighted = this._highlightedPreviewFeature === previewFeatureId;
@@ -210,7 +286,7 @@ class HaConfigLabs extends SubscribeMixin(LitElement) {
 
     // Build description with learn more link if available
     const descriptionWithLink = preview_feature.learn_more_url
-      ? `${description}\n\n[${this.hass.localize("ui.panel.config.labs.learn_more")}](${preview_feature.learn_more_url})`
+      ? `${description}\n\n[${this._i18n.localize("ui.panel.config.labs.learn_more")}](${preview_feature.learn_more_url})`
       : description;
 
     return html`
@@ -227,9 +303,9 @@ class HaConfigLabs extends SubscribeMixin(LitElement) {
                 {
                   domain: preview_feature.domain,
                   type: "icon",
-                  darkOptimized: this.hass.themes?.darkMode,
+                  darkOptimized: this._darkMode,
                 },
-                this.hass.auth.data.hassUrl
+                this._connection.hassUrl()
               )}
               crossorigin="anonymous"
               referrerpolicy="no-referrer"
@@ -254,7 +330,7 @@ class HaConfigLabs extends SubscribeMixin(LitElement) {
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      ${this.hass.localize(
+                      ${this._i18n.localize(
                         "ui.panel.config.labs.provide_feedback"
                       )}
                     </ha-button>
@@ -270,7 +346,7 @@ class HaConfigLabs extends SubscribeMixin(LitElement) {
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      ${this.hass.localize("ui.panel.config.labs.report_issue")}
+                      ${this._i18n.localize("ui.panel.config.labs.report_issue")}
                     </ha-button>
                   `
                 : nothing
@@ -282,7 +358,7 @@ class HaConfigLabs extends SubscribeMixin(LitElement) {
             @click=${this._handleToggle}
             .preview_feature=${preview_feature}
           >
-            ${this.hass.localize(
+            ${this._i18n.localize(
               preview_feature.enabled
                 ? "ui.panel.config.labs.disable"
                 : "ui.panel.config.labs.enable"
@@ -333,13 +409,13 @@ class HaConfigLabs extends SubscribeMixin(LitElement) {
 
     // Show simple confirmation dialog for disable
     const confirmed = await showConfirmationDialog(this, {
-      title: this.hass.localize("ui.panel.config.labs.disable_title"),
+      title: this._i18n.localize("ui.panel.config.labs.disable_title"),
       text:
-        this.hass.localize(
+        this._i18n.localize(
           `component.${preview_feature.domain}.preview_features.${preview_feature.preview_feature}.disable_confirmation`
-        ) || this.hass.localize("ui.panel.config.labs.disable_confirmation"),
-      confirmText: this.hass.localize("ui.panel.config.labs.disable"),
-      dismissText: this.hass.localize("ui.common.cancel"),
+        ) || this._i18n.localize("ui.panel.config.labs.disable_confirmation"),
+      confirmText: this._i18n.localize("ui.panel.config.labs.disable"),
+      dismissText: this._i18n.localize("ui.common.cancel"),
       destructive: true,
     });
 
@@ -362,7 +438,7 @@ class HaConfigLabs extends SubscribeMixin(LitElement) {
     const parts = previewFeatureId.split(".", 2);
     if (parts.length !== 2) {
       showToast(this, {
-        message: this.hass.localize("ui.common.unknown_error"),
+        message: this._i18n.localize("ui.common.unknown_error"),
       });
       return;
     }
@@ -370,7 +446,7 @@ class HaConfigLabs extends SubscribeMixin(LitElement) {
 
     try {
       await labsUpdatePreviewFeature(
-        this.hass,
+        this._api.callWS,
         domain,
         preview_feature,
         enabled,
@@ -381,9 +457,9 @@ class HaConfigLabs extends SubscribeMixin(LitElement) {
         closeLabsProgressDialog();
       }
       const errorMessage =
-        err?.message || this.hass.localize("ui.common.unknown_error");
+        err?.message || this._i18n.localize("ui.common.unknown_error");
       showToast(this, {
-        message: this.hass.localize(
+        message: this._i18n.localize(
           enabled
             ? "ui.panel.config.labs.enable_failed"
             : "ui.panel.config.labs.disable_failed",
@@ -400,7 +476,7 @@ class HaConfigLabs extends SubscribeMixin(LitElement) {
 
     // Show success toast - collection will auto-update via labs_updated event
     showToast(this, {
-      message: this.hass.localize(
+      message: this._i18n.localize(
         enabled
           ? "ui.panel.config.labs.enabled_success"
           : "ui.panel.config.labs.disabled_success"

@@ -1,13 +1,13 @@
 import type {
-  HassEntityAttributeBase,
-  HassEntityBase,
+  HassEntityStateAttributeBase,
+  HassEntityStateBase,
 } from "home-assistant-js-websocket";
 
-interface ImageEntityAttributes extends HassEntityAttributeBase {
+interface ImageEntityAttributes extends HassEntityStateAttributeBase {
   access_token?: string;
 }
 
-export interface ImageEntity extends HassEntityBase {
+export interface ImageEntity extends HassEntityStateBase {
   attributes: ImageEntityAttributes;
 }
 

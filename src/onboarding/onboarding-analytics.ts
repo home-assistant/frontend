@@ -1,7 +1,7 @@
 import { mdiOpenInNew } from "@mdi/js";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
 import { consumeLocalize } from "../common/decorators/consume-context-entry";
 import { fireEvent, type HASSDomEvent } from "../common/dom/fire_event";
 import type { LocalizeFunc } from "../common/translations/localize";
@@ -35,9 +35,13 @@ class OnboardingAnalytics extends LitElement {
 
   private _retryTimeout?: number;
 
+  @query("h1", true) private _heading?: HTMLElement;
+
   protected render(): TemplateResult {
     return html`
-      <h1>${this._localize("ui.panel.page-onboarding.analytics.header")}</h1>
+      <h1 tabindex="-1">
+        ${this._localize("ui.panel.page-onboarding.analytics.header")}
+      </h1>
       <p>${this._localize("ui.panel.page-onboarding.analytics.intro")}</p>
       <p>
         <a
@@ -79,8 +83,9 @@ class OnboardingAnalytics extends LitElement {
 
   protected firstUpdated(changedProps: PropertyValues<this>) {
     super.firstUpdated(changedProps);
+    this._heading?.focus();
     this.addEventListener("keypress", (ev) => {
-      if (ev.key === "Enter") {
+      if (ev.key === "Enter" && ev.composedPath()[0] !== this._heading) {
         this._save(ev);
       }
     });
@@ -101,7 +106,7 @@ class OnboardingAnalytics extends LitElement {
       // setup, but only stores its data once the config entry is set up. On a
       // fresh install we can reach this step before that happened, so keep
       // retrying until it is ready instead of failing on save.
-      this._analyticsDetails = await getAnalyticsDetails(this.hass);
+      this._analyticsDetails = await getAnalyticsDetails(this.hass.callWS);
       this._error = undefined;
     } catch (err: any) {
       if (err.code === "not_found") {
@@ -131,7 +136,7 @@ class OnboardingAnalytics extends LitElement {
     }
     try {
       await setAnalyticsPreferences(
-        this.hass,
+        this.hass.callWS,
         this._analyticsDetails!.preferences
       );
 

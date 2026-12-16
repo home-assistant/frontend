@@ -56,7 +56,6 @@ export class CloudRemotePref extends LitElement {
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .header=${this.hass.localize(
           "ui.panel.config.cloud.account.remote.title"
@@ -93,13 +92,13 @@ export class CloudRemotePref extends LitElement {
                   <ha-card
                     outlined
                     header=${this.hass.localize(
-                      "ui.panel.config.cloud.account.remote.card_title"
+                      "ui.panel.config.cloud.account.remote.title"
                     )}
                   >
                     <div class="header-actions">
                       <ha-switch
                         .accessibleLabel=${this.hass.localize(
-                          "ui.panel.config.cloud.account.remote.card_title"
+                          "ui.panel.config.cloud.account.remote.title"
                         )}
                         .checked=${remote_enabled}
                         @change=${this._toggleChanged}
@@ -279,7 +278,7 @@ export class CloudRemotePref extends LitElement {
     const toggle = ev.target;
 
     try {
-      await updateCloudPref(this.hass, {
+      await updateCloudPref(this.hass.callWS, {
         remote_allow_remote_enable: toggle.checked,
       });
       fireEvent(this, "ha-refresh-cloud-status");

@@ -1,34 +1,56 @@
+import type { ContextType } from "@lit/context";
 import { mdiCogOutline } from "@mdi/js";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import { transform } from "../../../../common/decorators/transform";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-icon-button";
+import {
+  apiContext,
+  areasContext,
+  configContext,
+} from "../../../../data/context";
 import { getExtendedEntityRegistryEntry } from "../../../../data/entity/entity_registry";
-import type { HomeAssistant } from "../../../../types";
 import { showVacuumSegmentMappingView } from "./show-view-vacuum-segment-mapping";
 
 @customElement("ha-more-info-view-vacuum-clean-areas-header-action")
 export class HaMoreInfoViewVacuumCleanAreasHeaderAction extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public params!: { entityId: string };
 
   @state() private _hasMapping = false;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<ContextType<typeof configContext>, boolean>({
+    transformer: ({ user }) => Boolean(user?.is_admin),
+  })
+  private _isAdmin = false;
+
+  @consume({ context: areasContext, subscribe: true })
+  private _areas?: ContextType<typeof areasContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   protected firstUpdated() {
     this._loadMapping();
   }
 
   private async _loadMapping() {
-    if (!this.params.entityId || !this.hass.user?.is_admin) return;
+    if (!this.params.entityId || !this._isAdmin) return;
     try {
       const entry = await getExtendedEntityRegistryEntry(
-        this.hass.callWS,
+        this._api.callWS,
         this.params.entityId
       );
       const areaMapping = entry?.options?.vacuum?.area_mapping;
       this._hasMapping =
         !!areaMapping &&
-        Object.keys(areaMapping).some((areaId) => this.hass.areas[areaId]);
+        Object.keys(areaMapping).some((areaId) => this._areas?.[areaId]);
     } catch (err) {
       this._hasMapping = false;
       // eslint-disable-next-line no-console
@@ -37,12 +59,12 @@ export class HaMoreInfoViewVacuumCleanAreasHeaderAction extends LitElement {
   }
 
   protected render() {
-    if (!this.hass.user?.is_admin || !this._hasMapping) {
+    if (!this._isAdmin || !this._hasMapping) {
       return nothing;
     }
     return html`
       <ha-icon-button
-        .label=${this.hass.localize(
+        .label=${this._localize(
           "ui.dialogs.more_info_control.vacuum.configure_area_mapping"
         )}
         .path=${mdiCogOutline}
@@ -52,11 +74,7 @@ export class HaMoreInfoViewVacuumCleanAreasHeaderAction extends LitElement {
   }
 
   private _handleClick() {
-    showVacuumSegmentMappingView(
-      this,
-      this.hass.localize,
-      this.params.entityId
-    );
+    showVacuumSegmentMappingView(this, this._localize, this.params.entityId);
   }
 }
 

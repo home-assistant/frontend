@@ -3,8 +3,10 @@ import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { cache } from "lit/directives/cache";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { storage } from "../../../../common/decorators/storage";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-dialog";
 import "../../../../components/ha-dialog-header";
 import "../../../../components/ha-paste-bar";
@@ -26,6 +28,8 @@ export class HuiCreateDialogBadge
   implements HassDialog<CreateBadgeDialogParams>
 {
   @property({ attribute: false }) public hass!: HomeAssistant;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _params?: CreateBadgeDialogParams;
 
@@ -85,11 +89,10 @@ export class HuiCreateDialogBadge
     }
 
     const title = this._containerConfig.title
-      ? this.hass!.localize(
-          "ui.panel.lovelace.editor.edit_badge.pick_badge_title",
-          { name: this._containerConfig.title }
-        )
-      : this.hass!.localize("ui.panel.lovelace.editor.edit_badge.pick_badge");
+      ? this._localize("ui.panel.lovelace.editor.edit_badge.pick_badge_title", {
+          name: this._containerConfig.title,
+        })
+      : this._localize("ui.panel.lovelace.editor.edit_badge.pick_badge");
 
     return html`
       <ha-dialog
@@ -104,7 +107,7 @@ export class HuiCreateDialogBadge
           <ha-icon-button
             slot="navigationIcon"
             @click=${this._cancel}
-            .label=${this.hass.localize("ui.common.close")}
+            .label=${this._localize("ui.common.close")}
             .path=${mdiClose}
           ></ha-icon-button>
           <span slot="title">${title}</span>
@@ -114,7 +117,7 @@ export class HuiCreateDialogBadge
               .active=${this._currTab === "entity"}
               panel="entity"
               ?autofocus=${this._narrow}
-              >${this.hass!.localize(
+              >${this._localize(
                 "ui.panel.lovelace.editor.badge_picker.by_entity"
               )}</ha-tab-group-tab
             >
@@ -123,7 +126,7 @@ export class HuiCreateDialogBadge
               .active=${this._currTab === "badge"}
               panel="badge"
             >
-              ${this.hass!.localize(
+              ${this._localize(
                 "ui.panel.lovelace.editor.badge_picker.by_badge"
               )}
             </ha-tab-group-tab>
@@ -166,7 +169,7 @@ export class HuiCreateDialogBadge
     }
 
     return html`<ha-paste-bar
-      .label=${this.hass.localize(
+      .label=${this._localize(
         "ui.panel.lovelace.editor.badge_picker.paste_badge"
       )}
       @paste-element=${this._paste}

@@ -11,7 +11,10 @@ import { provideHass } from "../../../src/fake_data/provide_hass";
 import { deferred } from "./dialog-host";
 import { markdownWithRepositoryContext } from "../../../src/panels/marketplace/tools/markdown";
 import type * as MarkdownModule from "../../../src/panels/marketplace/tools/markdown";
-import { getIntegrationCategoryIcons } from "../../../src/data/icons";
+import {
+  getIntegrationCategoryIcons,
+  getIntegrationConnectivityIcons,
+} from "../../../src/data/icons";
 import type * as IconsModule from "../../../src/data/icons";
 
 // The real components need more browser than jsdom has, the page only hands
@@ -44,6 +47,7 @@ vi.mock(
 vi.mock("../../../src/data/icons", async (importOriginal) => ({
   ...(await importOriginal<typeof IconsModule>()),
   getIntegrationCategoryIcons: vi.fn(async () => ({})),
+  getIntegrationConnectivityIcons: vi.fn(async () => ({})),
 }));
 vi.mock("../../../src/components/chips/ha-assist-chip", () =>
   stubElement("ha-assist-chip")
@@ -240,6 +244,30 @@ describe("ha-marketplace-repository-dashboard", () => {
     await settle(page);
 
     expect(getIntegrationCategoryIcons).toHaveBeenCalledTimes(1);
+  });
+
+  it("loads the connectivity icons once, only for repositories with a connectivity", async () => {
+    const { page } = await openRepositoryPage(
+      async (repositoryId) =>
+        repositoryInfo(
+          repositoryId,
+          repositoryId === "theme"
+            ? { category: "theme" }
+            : { category: "integration", connectivity: ["zigbee"] }
+        ),
+      repositoryRoute("theme")
+    );
+    await settle(page);
+    expect(getIntegrationConnectivityIcons).not.toHaveBeenCalled();
+
+    page.route = repositoryRoute("1");
+    await settle(page);
+    page.route = repositoryRoute("2");
+    await settle(page);
+    page.reloadRepository();
+    await settle(page);
+
+    expect(getIntegrationConnectivityIcons).toHaveBeenCalledTimes(1);
   });
 
   it("clears the error of the previous repository", async () => {

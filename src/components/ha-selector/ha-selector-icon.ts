@@ -2,7 +2,7 @@ import type { ContextType } from "@lit/context";
 import { initialState } from "@lit/task";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { consume } from "../../common/decorators/consume";
 import { AsyncValueTask } from "../../common/controllers/async-value-task";
 import { consumeEntityState } from "../../common/decorators/consume-context-entry";
@@ -37,7 +37,7 @@ export class HaIconSelector extends LitElement {
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "icon_entity"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState;
 
   @state()
   @consume({ context: entitiesContext, subscribe: true })

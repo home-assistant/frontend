@@ -1,4 +1,4 @@
-import type { UnsubscribeFunc } from "home-assistant-js-websocket";
+import type { Connection, UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { HomeAssistant } from "../types";
 import type { IntegrationType } from "./integration";
 
@@ -102,7 +102,7 @@ export interface ConfigEntryUpdate {
 }
 
 export const subscribeConfigEntries = (
-  hass: HomeAssistant,
+  connection: Connection,
   callbackFunction: (message: ConfigEntryUpdate[]) => void,
   filters?: {
     type?: IntegrationType[];
@@ -114,7 +114,7 @@ export const subscribeConfigEntries = (
   if (filters && filters.type) {
     params.type_filter = filters.type;
   }
-  return hass.connection.subscribeMessage<ConfigEntryUpdate[]>((message) => {
+  return connection.subscribeMessage<ConfigEntryUpdate[]>((message) => {
     callbackFunction(message);
   }, params);
 };
@@ -151,11 +151,11 @@ export const getConfigEntry = (
   });
 
 export const updateConfigEntry = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   configEntryId: string,
   updatedValues: ConfigEntryMutableParams
 ) =>
-  hass.callWS<{ require_restart: boolean; config_entry: ConfigEntry }>({
+  callWS<{ require_restart: boolean; config_entry: ConfigEntry }>({
     type: "config_entries/update",
     entry_id: configEntryId,
     ...updatedValues,
@@ -179,17 +179,20 @@ export interface DisableConfigEntryResult {
 }
 
 export const disableConfigEntry = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   configEntryId: string
 ) =>
-  hass.callWS<DisableConfigEntryResult>({
+  callWS<DisableConfigEntryResult>({
     type: "config_entries/disable",
     entry_id: configEntryId,
     disabled_by: "user",
   });
 
-export const enableConfigEntry = (hass: HomeAssistant, configEntryId: string) =>
-  hass.callWS<{
+export const enableConfigEntry = (
+  callWS: HomeAssistant["callWS"],
+  configEntryId: string
+) =>
+  callWS<{
     require_restart: boolean;
   }>({
     type: "config_entries/disable",

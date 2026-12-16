@@ -1,9 +1,13 @@
+import type { ContextType } from "@lit/context";
 import memoizeOne from "memoize-one";
-import type { CSSResultGroup } from "lit";
+import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { computeDeviceNameDisplay } from "../../../../common/entity/compute_device_name";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/chips/ha-chip-set";
 import "../../../../components/chips/ha-filter-chip";
 import type { HaFilterChip } from "../../../../components/chips/ha-filter-chip";
@@ -12,6 +16,7 @@ import "../../../../components/ha-dialog";
 import "../../../../components/ha-dialog-footer";
 import "../../../../components/ha-yaml-editor";
 import type { HaYamlEditor } from "../../../../components/ha-yaml-editor";
+import { registriesContext } from "../../../../data/context";
 import { computeDeviceEntityCategory } from "../../../../data/device/device_entity_category";
 import type { LovelaceCardConfig } from "../../../../data/lovelace/config/card";
 import type { HassDialog } from "../../../../dialogs/make-dialog-manager";
@@ -37,6 +42,12 @@ export class HuiDialogAddDeviceCard
 {
   @property({ attribute: false }) public hass!: HomeAssistant;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries!: ContextType<typeof registriesContext>;
+
   @state() private _params?: AddDeviceCardDialogParams;
 
   @state() private _open = false;
@@ -53,9 +64,16 @@ export class HuiDialogAddDeviceCard
   public showDialog(params: AddDeviceCardDialogParams): void {
     this._params = params;
     this._open = true;
+  }
+
+  protected willUpdate(changedProps: PropertyValues): void {
+    super.willUpdate(changedProps);
+    if (!changedProps.has("_params") || !this._params || !this._registries) {
+      return;
+    }
     const available = this._availableCategories(
-      params.deviceId,
-      this.hass.entities
+      this._params.deviceId,
+      this._registries.entities
     );
     const categories = DEFAULT_DEVICE_SECTION_CATEGORIES.filter((category) =>
       available.includes(category)
@@ -66,7 +84,7 @@ export class HuiDialogAddDeviceCard
   private _availableCategories = memoizeOne(
     (
       deviceId: string,
-      entities: HomeAssistant["entities"]
+      entities: ContextType<typeof registriesContext>["entities"]
     ): DeviceSectionCategory[] => {
       const categories = new Set(
         Object.values(entities)
@@ -95,19 +113,19 @@ export class HuiDialogAddDeviceCard
       return nothing;
     }
 
-    const device = this.hass.devices[this._params.deviceId];
+    const device = this._registries.devices[this._params.deviceId];
     const deviceName = device
-      ? computeDeviceNameDisplay(device, this.hass.localize)
+      ? computeDeviceNameDisplay(device, this._localize)
       : this._params.deviceId;
     const availableCategories = this._availableCategories(
       this._params.deviceId,
-      this.hass.entities
+      this._registries.entities
     );
 
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${this.hass.localize(
+        header-title=${this._localize(
           "ui.panel.lovelace.editor.add_device_card.header",
           { device: deviceName }
         )}
@@ -117,7 +135,7 @@ export class HuiDialogAddDeviceCard
           availableCategories.length > 1
             ? html`
                 <p class="label">
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.lovelace.editor.strategy.device.categories"
                   )}
                 </p>
@@ -127,7 +145,7 @@ export class HuiDialogAddDeviceCard
                       <ha-filter-chip
                         .value=${category}
                         .selected=${this._categories.includes(category)}
-                        .label=${this.hass.localize(
+                        .label=${this._localize(
                           `ui.panel.lovelace.strategy.device.categories.${category}`
                         )}
                         @click=${this._categoryToggled}
@@ -167,7 +185,7 @@ export class HuiDialogAddDeviceCard
             @click=${this.closeDialog}
             appearance="plain"
           >
-            ${this.hass.localize(
+            ${this._localize(
               this._params.yaml ? "ui.common.close" : "ui.common.cancel"
             )}
           </ha-button>
@@ -181,7 +199,7 @@ export class HuiDialogAddDeviceCard
                     .loading=${this._saving}
                     @click=${this._save}
                   >
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.lovelace.editor.add_device_card.add"
                     )}
                   </ha-button>
@@ -198,7 +216,7 @@ export class HuiDialogAddDeviceCard
     this._updateCategories(
       this._availableCategories(
         this._params!.deviceId,
-        this.hass.entities
+        this._registries.entities
       ).filter((item) =>
         item === category ? chip.selected : this._categories.includes(item)
       )
@@ -227,9 +245,9 @@ export class HuiDialogAddDeviceCard
     ) {
       return;
     }
-    const device = this.hass.devices[deviceId];
+    const device = this._registries.devices[deviceId];
     const title = device
-      ? computeDeviceNameDisplay(device, this.hass.localize)
+      ? computeDeviceNameDisplay(device, this._localize)
       : undefined;
     this._cardConfig = (section.cards ?? []).map((card) => ({
       ...card,

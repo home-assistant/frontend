@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
@@ -14,7 +14,7 @@ import "./state-badge";
 
 @customElement("state-info")
 class StateInfo extends LitElement {
-  @property({ attribute: false }) public stateObj?: HassEntity;
+  @property({ attribute: false }) public stateObj?: HassEntityState;
 
   @property({ attribute: "in-dialog", type: Boolean }) public inDialog = false;
 
@@ -136,7 +136,7 @@ class StateInfo extends LitElement {
     .row {
       display: flex;
       flex-direction: row;
-      flex-wrap: no-wrap;
+      flex-wrap: nowrap;
       width: 100%;
       justify-content: space-between;
       margin: 0 2px 4px 0;

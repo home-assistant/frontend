@@ -12,27 +12,18 @@ import {
   optional,
   string,
 } from "superstruct";
-import type { HASSDomEvent } from "../../../../common/dom/fire_event";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
-import "../../../../components/ha-expansion-panel";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
-import type {
-  HaFormSchema,
-  SchemaUnion,
-} from "../../../../components/ha-form/types";
-import "../../../../components/ha-svg-icon";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import type { HomeAssistant } from "../../../../types";
-import type {
-  LovelaceCardFeatureConfig,
-  LovelaceCardFeatureContext,
-} from "../../card-features/types";
 import type { HumidifierCardConfig } from "../../cards/types";
 import type { LovelaceCardEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
 import { entityNameStruct } from "../structs/entity-name-struct";
-import type { EditDetailElementEvent, EditSubElementEvent } from "../types";
 import { configElementStyle } from "./config-elements-style";
-import "./hui-card-features-editor";
 import type { FeatureType } from "./hui-card-features-editor";
 
 const COMPATIBLE_FEATURES_TYPES: FeatureType[] = [
@@ -75,6 +66,21 @@ const SCHEMA = [
       boolean: {},
     },
   },
+  {
+    name: "features",
+    type: "expandable",
+    flatten: true,
+    iconPath: mdiListBox,
+    schema: [
+      {
+        name: "features",
+        selector: {
+          ui_card_features: { types: COMPATIBLE_FEATURES_TYPES },
+        },
+        context: { entity_id: "entity" },
+      },
+    ],
+  },
 ] as const satisfies readonly HaFormSchema[];
 
 @customElement("hui-humidifier-card-editor")
@@ -86,114 +92,46 @@ export class HuiHumidifierCardEditor
 
   @state() private _config?: HumidifierCardConfig;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
   public setConfig(config: HumidifierCardConfig): void {
     assert(config, cardConfigStruct);
     this._config = config;
   }
 
-  private _featureContext = memoizeOne(
-    (entityId?: string): LovelaceCardFeatureContext => ({
-      entity_id: entityId,
-    })
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(localize, "ui.panel.lovelace.editor.card.humidifier")
   );
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
-    const entityId = this._config.entity;
-    const featureContext = this._featureContext(entityId);
+    const translations = this._translations(this._localize);
 
     return html`
       <ha-form
         .hass=${this.hass}
         .data=${this._config}
         .schema=${SCHEMA}
-        .computeLabel=${this._computeLabelCallback}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
-      <ha-expansion-panel outlined>
-        <ha-svg-icon slot="leading-icon" .path=${mdiListBox}></ha-svg-icon>
-        <h3 slot="header">
-          ${this.hass!.localize(
-            "ui.panel.lovelace.editor.card.generic.features"
-          )}
-        </h3>
-        <div class="content">
-          <hui-card-features-editor
-            .hass=${this.hass}
-            .context=${featureContext}
-            .featuresTypes=${COMPATIBLE_FEATURES_TYPES}
-            .features=${this._config!.features ?? []}
-            @features-changed=${this._featuresChanged}
-            @edit-detail-element=${this._editDetailElement}
-          ></hui-card-features-editor>
-        </div>
-      </ha-expansion-panel>
     `;
   }
 
   private _valueChanged(ev: CustomEvent): void {
-    fireEvent(this, "config-changed", { config: ev.detail.value });
-  }
+    const config = { ...ev.detail.value } as HumidifierCardConfig;
 
-  private _featuresChanged(ev: CustomEvent) {
-    ev.stopPropagation();
-    if (!this._config || !this.hass) {
-      return;
-    }
-
-    const features = ev.detail.features as LovelaceCardFeatureConfig[];
-    const config: HumidifierCardConfig = {
-      ...this._config,
-      features,
-    };
-
-    if (features.length === 0) {
+    if (!config.features) {
       delete config.features;
     }
 
     fireEvent(this, "config-changed", { config });
   }
-
-  private _editDetailElement(ev: HASSDomEvent<EditDetailElementEvent>): void {
-    const index = ev.detail.subElementConfig.index;
-    const config = this._config!.features![index!];
-
-    fireEvent(this, "edit-sub-element", {
-      config: config,
-      saveConfig: (newConfig) => this._updateFeature(index!, newConfig),
-      context: {
-        entity_id: this._config!.entity,
-      },
-      type: "feature",
-    } as EditSubElementEvent<
-      LovelaceCardFeatureConfig,
-      LovelaceCardFeatureContext
-    >);
-  }
-
-  private _updateFeature(index: number, feature: LovelaceCardFeatureConfig) {
-    const features = this._config!.features!.concat();
-    features[index] = feature;
-    const config = { ...this._config!, features };
-    fireEvent(this, "config-changed", {
-      config: config,
-    });
-  }
-
-  private _computeLabelCallback = (schema: SchemaUnion<typeof SCHEMA>) => {
-    if (schema.name === "show_current_as_primary") {
-      return this.hass!.localize(
-        "ui.panel.lovelace.editor.card.humidifier.show_current_as_primary"
-      );
-    }
-
-    return this.hass!.localize(
-      `ui.panel.lovelace.editor.card.generic.${schema.name}`
-    );
-  };
 
   static get styles() {
     return [

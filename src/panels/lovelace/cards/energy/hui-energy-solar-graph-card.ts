@@ -1,5 +1,5 @@
 import { endOfToday, isToday, startOfToday } from "date-fns";
-import type { HassConfig, HassEntities } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
@@ -107,7 +107,7 @@ export class HuiEnergySolarGraphCard
   private _api!: HomeAssistantApi;
 
   @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntities;
+  private _states!: HassEntityStates;
 
   @consume({ context: formattersContext, subscribe: true })
   private _formatters!: HomeAssistantFormatters;
@@ -120,6 +120,7 @@ export class HuiEnergySolarGraphCard
     new EnergyCollectionController(this, {
       config: () => this._config,
       onData: (data) => this._fetchForecasts(data),
+      loading: () => !this._data,
     });
   }
 
@@ -184,9 +185,10 @@ export class HuiEnergySolarGraphCard
               this._yAxisFractionDigits
             )}
             chart-type="bar"
+            ?loading=${!this._data}
           ></ha-chart-base>
           ${
-            !this._chartData.length
+            this._data && !this._chartData.length
               ? html`<div class="no-data">
                   ${
                     isToday(this._start)

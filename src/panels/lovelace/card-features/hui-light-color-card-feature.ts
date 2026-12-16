@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
@@ -44,7 +44,7 @@ const HUE_GRADIENT = Array.from(
   (_, i) => `hsl(${i * 60} 100% 50%)`
 ).join(", ");
 
-const supportsLightColorCardFeatureFromState = (stateObj: HassEntity) => {
+const supportsLightColorCardFeatureFromState = (stateObj: HassEntityState) => {
   const domain = computeDomain(stateObj.entity_id);
   return domain === "light" && lightSupportsColor(stateObj);
 };

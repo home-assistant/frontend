@@ -5,7 +5,6 @@ import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import punycode from "punycode";
 import { applyThemesOnElement } from "../common/dom/apply_themes_on_element";
-import { extractSearchParamsObject } from "../common/url/search-params";
 import "../components/ha-alert";
 import "../components/ha-button";
 import "../components/ha-svg-icon";
@@ -53,7 +52,9 @@ export class HaAuthorize extends provideLiteI18nMixin(
 
   constructor() {
     super();
-    const query = extractSearchParamsObject() as AuthUrlSearchParams;
+    const query = Object.fromEntries(
+      new URLSearchParams(window.location.search)
+    ) as AuthUrlSearchParams;
     if (query.client_id) {
       this.clientId = query.client_id;
     }

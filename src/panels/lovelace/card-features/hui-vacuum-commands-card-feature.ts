@@ -7,7 +7,7 @@ import {
   mdiStop,
   mdiTargetVariant,
 } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
@@ -66,7 +66,7 @@ export const VACUUM_DEFAULT_COMMANDS: VacuumCommand[] = [
 ];
 
 export const supportsVacuumCommand = (
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   command: VacuumCommand
 ): boolean =>
   VACUUM_COMMANDS_FEATURES[command].some((feature) =>
@@ -132,7 +132,9 @@ export const VACUUM_COMMANDS_BUTTONS: Record<
   }),
 };
 
-const supportsVacuumCommandsCardFeatureFromState = (stateObj: HassEntity) => {
+const supportsVacuumCommandsCardFeatureFromState = (
+  stateObj: HassEntityState
+) => {
   const domain = computeDomain(stateObj.entity_id);
   return (
     domain === "vacuum" &&

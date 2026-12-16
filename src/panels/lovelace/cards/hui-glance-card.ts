@@ -1,4 +1,4 @@
-import type { HassConfig, HassEntity } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
@@ -36,6 +36,7 @@ import {
   SENSOR_DEVICE_CLASS_UPTIME,
   SENSOR_TIMESTAMP_DEVICE_CLASSES,
 } from "../../../data/sensor";
+import { parseDateState } from "../../../common/entity/parse_date_state";
 import type { Themes } from "../../../data/ws-themes";
 import type {
   HomeAssistant,
@@ -89,7 +90,7 @@ export class HuiGlanceCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityStates({ entityIdPath: ["_entityIds"] })
-  private _stateObjs?: Record<string, HassEntity>;
+  private _stateObjs?: Record<string, HassEntityState>;
 
   @state()
   @consume({ context: entitiesContext, subscribe: true })
@@ -351,6 +352,7 @@ export class HuiGlanceCard extends LitElement implements LovelaceCard {
 
     const name = this._formatters.formatEntityName(stateObj, entityConf.name);
     const domain = computeDomain(entityConf.entity);
+    const date = entityConf.time_format ? parseDateState(stateObj) : undefined;
 
     return html`
       <div
@@ -389,7 +391,8 @@ export class HuiGlanceCard extends LitElement implements LovelaceCard {
             ? html`
                 <div>
                   ${
-                    (TIMESTAMP_STATE_DOMAINS.has(domain) ||
+                    (date ||
+                      TIMESTAMP_STATE_DOMAINS.has(domain) ||
                       (domain === "sensor" &&
                         SENSOR_TIMESTAMP_DEVICE_CLASSES.includes(
                           stateObj.attributes.device_class
@@ -398,7 +401,8 @@ export class HuiGlanceCard extends LitElement implements LovelaceCard {
                     stateObj.state !== UNKNOWN
                       ? html`
                           <hui-timestamp-display
-                            .ts=${new Date(stateObj.state)}
+                            .ts=${date ?? new Date(stateObj.state)}
+                            .dateOnly=${!!date}
                             .format=${
                               entityConf.time_format ??
                               (stateObj.attributes.device_class ===

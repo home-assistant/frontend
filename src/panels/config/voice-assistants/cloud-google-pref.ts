@@ -1,10 +1,14 @@
 import { mdiHelpCircleOutline } from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
-import memoizeOne from "memoize-one";
+import type { HassEntityStates } from "home-assistant-js-websocket";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
 import type { HASSDomTargetEvent } from "../../../common/dom/fire_event";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { isEmptyEntityDomainFilter } from "../../../common/entity/entity_domain_filter";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-alert";
 import "../../../components/ha-button";
 import "../../../components/ha-card";
@@ -18,18 +22,17 @@ import type { HaListItemSwitch } from "../../../components/item/ha-list-item-swi
 import "../../../components/voice-assistant-brand-icon";
 import type { CloudStatusLoggedIn } from "../../../data/cloud";
 import { updateCloudPref } from "../../../data/cloud";
+import { apiContext, statesContext } from "../../../data/context";
 import type { ExposeEntitySettings } from "../../../data/expose";
 import {
   getExposeNewEntities,
   setExposeNewEntities,
 } from "../../../data/expose";
-import type { HomeAssistant } from "../../../types";
+import type { HomeAssistantApi } from "../../../types";
 import { showSaveSuccessToast } from "../../../util/toast-saved-success";
 
 @customElement("cloud-google-pref")
 export class CloudGooglePref extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public exposedEntities?: Record<
     string,
     ExposeEntitySettings
@@ -39,23 +42,36 @@ export class CloudGooglePref extends LitElement {
 
   @state() private _exposeNew?: boolean;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  @transform<HassEntityStates | null, number>({
+    transformer: function (this: CloudGooglePref, states) {
+      if (!this.exposedEntities || !states) {
+        return 0;
+      }
+      return Object.entries(this.exposedEntities).filter(
+        ([entityId, expose]) =>
+          expose["cloud.google_assistant"] && entityId in states
+      ).length;
+    },
+    watch: ["exposedEntities"],
+  })
+  private _exposedEntitiesCount = 0;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
+
   protected willUpdate() {
     if (!this.hasUpdated) {
-      getExposeNewEntities(this.hass, "cloud.google_assistant").then(
+      getExposeNewEntities(this._api.callWS, "cloud.google_assistant").then(
         (value) => {
           this._exposeNew = value.expose_new;
         }
       );
     }
   }
-
-  private _exposedEntitiesCount = memoizeOne(
-    (exposedEntities: Record<string, ExposeEntitySettings>) =>
-      Object.entries(exposedEntities).filter(
-        ([entityId, expose]) =>
-          expose["cloud.google_assistant"] && entityId in this.hass.states
-      ).length
-  );
 
   protected render() {
     if (!this.cloudStatus) {
@@ -77,11 +93,11 @@ export class CloudGooglePref extends LitElement {
             .voiceAssistantId=${"cloud.google_assistant"}
           >
           </voice-assistant-brand-icon
-          >${this.hass.localize("ui.panel.config.cloud.account.google.title")}
+          >${this._localize("ui.panel.config.cloud.account.google.title")}
         </h1>
         <div class="header-actions">
           <ha-icon-button
-            .label=${this.hass.localize(
+            .label=${this._localize(
               "ui.panel.config.cloud.account.google.link_learn_how_it_works"
             )}
             .path=${mdiHelpCircleOutline}
@@ -91,7 +107,7 @@ export class CloudGooglePref extends LitElement {
             class="icon-link"
           ></ha-icon-button>
           <ha-switch
-            .accessibleLabel=${this.hass.localize(
+            .accessibleLabel=${this._localize(
               "ui.panel.config.cloud.account.google.title"
             )}
             .checked=${google_enabled}
@@ -99,13 +115,11 @@ export class CloudGooglePref extends LitElement {
           ></ha-switch>
         </div>
         <div class="card-content">
-          <p>
-            ${this.hass.localize("ui.panel.config.cloud.account.google.info")}
-          </p>
+          <p>${this._localize("ui.panel.config.cloud.account.google.info")}</p>
           ${
             manualConfig
               ? html`<ha-alert alert-type="warning">
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.cloud.account.google.manual_config"
                   )}
                 </ha-alert>`
@@ -119,11 +133,11 @@ export class CloudGooglePref extends LitElement {
                     !google_registered
                       ? html`
                           <ha-alert
-                            .title=${this.hass.localize(
+                            .title=${this._localize(
                               "ui.panel.config.cloud.account.google.not_configured_title"
                             )}
                           >
-                            ${this.hass.localize(
+                            ${this._localize(
                               "ui.panel.config.cloud.account.google.not_configured_text"
                             )}
 
@@ -134,7 +148,7 @@ export class CloudGooglePref extends LitElement {
                                   target="_blank"
                                   rel="noreferrer"
                                 >
-                                  ${this.hass.localize(
+                                  ${this._localize(
                                     "ui.panel.config.cloud.account.google.config_documentation"
                                   )}
                                 </a>
@@ -152,12 +166,12 @@ export class CloudGooglePref extends LitElement {
                     @change=${this._exposeNewToggleChanged}
                   >
                     <span slot="headline"
-                      >${this.hass!.localize(
+                      >${this._localize(
                         "ui.panel.config.cloud.account.google.expose_new_entities"
                       )}</span
                     >
                     <span slot="supporting-text"
-                      >${this.hass!.localize(
+                      >${this._localize(
                         "ui.panel.config.cloud.account.google.expose_new_entities_info"
                       )}</span
                     >
@@ -170,18 +184,18 @@ export class CloudGooglePref extends LitElement {
                               ? html`
                                   <ha-alert
                                     alert-type="warning"
-                                    .title=${this.hass.localize(
+                                    .title=${this._localize(
                                       "ui.panel.config.cloud.account.google.http_use_ssl_warning_title"
                                     )}
                                   >
-                                    ${this.hass.localize(
+                                    ${this._localize(
                                       "ui.panel.config.cloud.account.google.http_use_ssl_warning_text"
                                     )}
                                     <a
                                       href="https://www.nabucasa.com/config/google_assistant/#local-communication"
                                       target="_blank"
                                       rel="noreferrer"
-                                      >${this.hass.localize(
+                                      >${this._localize(
                                         "ui.panel.config.common.learn_more"
                                       )}</a
                                     >
@@ -196,12 +210,12 @@ export class CloudGooglePref extends LitElement {
                             @change=${this._reportToggleChanged}
                           >
                             <span slot="headline"
-                              >${this.hass!.localize(
+                              >${this._localize(
                                 "ui.panel.config.cloud.account.google.enable_state_reporting"
                               )}</span
                             >
                             <span slot="supporting-text"
-                              >${this.hass!.localize(
+                              >${this._localize(
                                 "ui.panel.config.cloud.account.google.info_state_reporting"
                               )}</span
                             >
@@ -209,12 +223,12 @@ export class CloudGooglePref extends LitElement {
 
                           <ha-row-item wrap-headline wrap-supporting-text>
                             <span slot="headline"
-                              >${this.hass.localize(
+                              >${this._localize(
                                 "ui.panel.config.cloud.account.google.security_devices"
                               )}</span
                             >
                             <span slot="supporting-text"
-                              >${this.hass.localize(
+                              >${this._localize(
                                 "ui.panel.config.cloud.account.google.enter_pin_info"
                               )}</span
                             >
@@ -222,10 +236,10 @@ export class CloudGooglePref extends LitElement {
 
                           <ha-input
                             id="google_secure_devices_pin"
-                            .label=${this.hass.localize(
+                            .label=${this._localize(
                               "ui.panel.config.cloud.account.google.devices_pin"
                             )}
-                            .placeholder=${this.hass.localize(
+                            .placeholder=${this._localize(
                               "ui.panel.config.cloud.account.google.enter_pin_hint"
                             )}
                             .value=${google_secure_devices_pin || ""}
@@ -247,15 +261,13 @@ export class CloudGooglePref extends LitElement {
                 >
                   ${
                     manualConfig
-                      ? this.hass!.localize(
+                      ? this._localize(
                           "ui.panel.config.cloud.account.google.show_entities"
                         )
-                      : this.hass.localize(
+                      : this._localize(
                           "ui.panel.config.cloud.account.google.exposed_entities",
                           {
-                            number: this.exposedEntities
-                              ? this._exposedEntitiesCount(this.exposedEntities)
-                              : 0,
+                            number: this._exposedEntitiesCount,
                           }
                         )
                   }
@@ -276,7 +288,7 @@ export class CloudGooglePref extends LitElement {
     }
     try {
       await setExposeNewEntities(
-        this.hass,
+        this._api.callWS,
         "cloud.google_assistant",
         toggle.checked
       );
@@ -288,7 +300,9 @@ export class CloudGooglePref extends LitElement {
   private async _enabledToggleChanged(ev) {
     const toggle = ev.target as HaSwitch;
     try {
-      await updateCloudPref(this.hass, { google_enabled: toggle.checked! });
+      await updateCloudPref(this._api.callWS, {
+        google_enabled: toggle.checked!,
+      });
       fireEvent(this, "ha-refresh-cloud-status");
     } catch (_err: any) {
       toggle.checked = !toggle.checked;
@@ -298,7 +312,7 @@ export class CloudGooglePref extends LitElement {
   private async _reportToggleChanged(ev: HASSDomTargetEvent<HaListItemSwitch>) {
     const toggle = ev.target;
     try {
-      await updateCloudPref(this.hass, {
+      await updateCloudPref(this._api.callWS, {
         google_report_state: toggle.checked!,
       });
       fireEvent(this, "ha-refresh-cloud-status");
@@ -315,14 +329,14 @@ export class CloudGooglePref extends LitElement {
   private async _pinChanged(ev: InputEvent) {
     const input = ev.target as HaInput;
     try {
-      await updateCloudPref(this.hass, {
+      await updateCloudPref(this._api.callWS, {
         [input.id]: input.value || null,
       });
-      showSaveSuccessToast(this, this.hass);
+      showSaveSuccessToast(this, this._localize);
       fireEvent(this, "ha-refresh-cloud-status");
     } catch (err: any) {
       alert(
-        `${this.hass.localize(
+        `${this._localize(
           "ui.panel.config.cloud.account.google.enter_pin_error"
         )} ${err.message}`
       );

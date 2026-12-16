@@ -63,7 +63,6 @@ export class CloudAccount extends SubscribeMixin(LitElement) {
   protected render() {
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config"
         header="Home Assistant Link"
@@ -245,7 +244,7 @@ export class CloudAccount extends SubscribeMixin(LitElement) {
       return;
     }
     try {
-      const result = await fetchBackupConfig(this.hass);
+      const result = await fetchBackupConfig(this.hass.callWS);
       this._backupConfig = result.config;
     } catch {
       // Best effort; leave the backup status unknown.
@@ -277,7 +276,7 @@ export class CloudAccount extends SubscribeMixin(LitElement) {
   }
 
   private async _logoutFromCloud() {
-    await cloudLogout(this.hass);
+    await cloudLogout(this.hass.callApi);
     fireEvent(this, "ha-refresh-cloud-status");
   }
 
@@ -294,7 +293,13 @@ export class CloudAccount extends SubscribeMixin(LitElement) {
   }
 
   private async _deleteCloudData() {
-    await confirmDeleteCloudData(this, this.hass, { signOutFirst: true });
+    await confirmDeleteCloudData(
+      this,
+      this.hass.localize,
+      this.hass.callApi,
+      this.hass.callWS,
+      { signOutFirst: true }
+    );
   }
 
   private async _downloadSupportPackage() {

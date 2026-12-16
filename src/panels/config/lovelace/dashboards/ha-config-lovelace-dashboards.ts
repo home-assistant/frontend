@@ -13,7 +13,9 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import memoize from "memoize-one";
 import { DataTableSettingsController } from "../../../../common/controllers/data-table-settings-controller";
+import { consume } from "../../../../common/decorators/consume";
 import { storage } from "../../../../common/decorators/storage";
+import { transform } from "../../../../common/decorators/transform";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
 import { navigate } from "../../../../common/navigate";
 import { stringCompare } from "../../../../common/string/compare";
@@ -34,6 +36,14 @@ import "../../../../components/ha-icon-button";
 import "../../../../components/ha-icon-overflow-menu";
 import "../../../../components/ha-svg-icon";
 import "../../../../components/ha-tooltip";
+import {
+  apiContext,
+  configContext,
+  connectionContext,
+  internationalizationContext,
+  uiContext,
+} from "../../../../data/context";
+import type { CoreFrontendSystemData } from "../../../../data/frontend";
 import { saveFrontendSystemData } from "../../../../data/frontend";
 import type { LovelaceRawConfig } from "../../../../data/lovelace/config/types";
 import {
@@ -67,7 +77,15 @@ import type { WindowWithPreloads } from "../../../../data/preloads";
 import "../../../../layouts/hass-loading-screen";
 import "../../../../layouts/hass-tabs-subpage-data-table";
 import type { HaTabsSubpageDataTable } from "../../../../layouts/hass-tabs-subpage-data-table";
-import type { HomeAssistant, Route } from "../../../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantApi,
+  HomeAssistantConfig,
+  HomeAssistantConnection,
+  HomeAssistantInternationalization,
+  HomeAssistantUI,
+  Route,
+} from "../../../../types";
 import { loadLovelaceResources } from "../../../lovelace/common/load-resources";
 import { loadDashboardStrategyWithCreateSuggestions } from "../../../lovelace/strategies/get-strategy";
 import type { NewDashboardSelection } from "../../dashboard/show-dialog-new-dashboard";
@@ -99,7 +117,7 @@ type DataTableItem = Pick<
 
 @customElement("ha-config-lovelace-dashboards")
 export class HaConfigLovelaceDashboards extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  public hass!: HomeAssistant;
 
   @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
 
@@ -114,6 +132,30 @@ export class HaConfigLovelaceDashboards extends LitElement {
   @state() private _loadFailed = false;
 
   @state() private _selected: string[] = [];
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, HomeAssistantUI["panels"]>({
+    transformer: (value) => value?.panels ?? {},
+  })
+  private _panels: HomeAssistantUI["panels"] = {};
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, CoreFrontendSystemData | undefined>({
+    transformer: (value) => value?.systemData,
+  })
+  private _systemData?: CoreFrontendSystemData;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: HomeAssistantConnection;
 
   @query("hass-tabs-subpage-data-table", true)
   private _dataTable!: HaTabsSubpageDataTable;
@@ -151,7 +193,7 @@ export class HaConfigLovelaceDashboards extends LitElement {
 
   public willUpdate() {
     if (!this.hasUpdated) {
-      this.hass.loadFragmentTranslation("lovelace");
+      this._i18n.loadFragmentTranslation("lovelace");
     }
   }
 
@@ -208,7 +250,7 @@ export class HaConfigLovelaceDashboards extends LitElement {
                             .for="default-icon-${dashboard.title}"
                             placement="right"
                           >
-                            ${this.hass.localize(
+                            ${localize(
                               `ui.panel.config.lovelace.dashboards.default_dashboard`
                             )}
                           </ha-tooltip>
@@ -238,7 +280,7 @@ export class HaConfigLovelaceDashboards extends LitElement {
         filterable: true,
         template: (dashboard) => html`
           ${
-            this.hass.localize(
+            localize(
               `ui.panel.config.lovelace.dashboards.conf_mode.${dashboard.mode}`
             ) || dashboard.mode
           }
@@ -283,7 +325,7 @@ export class HaConfigLovelaceDashboards extends LitElement {
 
       columns.actions = {
         title: "",
-        label: this.hass.localize("ui.panel.config.generic.headers.actions"),
+        label: localize("ui.panel.config.generic.headers.actions"),
         type: "overflow-menu",
         showNarrow: true,
         moveable: false,
@@ -304,7 +346,7 @@ export class HaConfigLovelaceDashboards extends LitElement {
                 ? [
                     {
                       path: mdiPencil,
-                      label: this.hass.localize(
+                      label: localize(
                         "ui.panel.config.lovelace.dashboards.picker.edit"
                       ),
                       action: () => this._handleEditPanel(dashboard),
@@ -316,20 +358,20 @@ export class HaConfigLovelaceDashboards extends LitElement {
                 ? [
                     {
                       path: mdiPencil,
-                      label: this.hass.localize(
+                      label: localize(
                         "ui.panel.config.lovelace.dashboards.picker.edit"
                       ),
                       action: () => this._handleEdit(dashboard),
                     },
                     {
                       path: mdiContentDuplicate,
-                      label: this.hass.localize(
+                      label: localize(
                         "ui.panel.config.lovelace.dashboards.picker.duplicate"
                       ),
                       action: () => this._handleDuplicate(dashboard),
                     },
                     {
-                      label: this.hass.localize(
+                      label: localize(
                         "ui.panel.config.lovelace.dashboards.picker.delete"
                       ),
                       path: mdiDelete,
@@ -352,7 +394,9 @@ export class HaConfigLovelaceDashboards extends LitElement {
     (
       dashboards: LovelaceDashboard[],
       defaultUrlPath: string | null,
-      panels: HomeAssistant["panels"]
+      panels: HomeAssistantUI["panels"],
+      localize: LocalizeFunc,
+      language: string
     ) => {
       const result: DataTableItem[] = [];
 
@@ -363,7 +407,7 @@ export class HaConfigLovelaceDashboards extends LitElement {
         }
         const item: DataTableItem = {
           icon: getPanelIcon(panelInfo),
-          title: getPanelTitle(this.hass, panelInfo) || panelInfo.url_path,
+          title: getPanelTitle(localize, panelInfo) || panelInfo.url_path,
           show_in_sidebar: panelInfo.show_in_sidebar || false,
           mode: "storage",
           url_path: panelInfo.url_path,
@@ -371,16 +415,14 @@ export class HaConfigLovelaceDashboards extends LitElement {
           default: defaultUrlPath === panelInfo.url_path,
           require_admin: panelInfo.require_admin || false,
           type: "built_in",
-          localized_type: this._localizeType("built_in"),
+          localized_type: this._localizeType(localize, "built_in"),
         };
         result.push(item);
       });
 
       result.push(
         ...dashboards
-          .sort((a, b) =>
-            stringCompare(a.title, b.title, this.hass.locale.language)
-          )
+          .sort((a, b) => stringCompare(a.title, b.title, language))
           .map(
             (dashboard) =>
               ({
@@ -388,7 +430,7 @@ export class HaConfigLovelaceDashboards extends LitElement {
                 ...dashboard,
                 default: defaultUrlPath === dashboard.url_path,
                 type: "user_created",
-                localized_type: this._localizeType("user_created"),
+                localized_type: this._localizeType(localize, "user_created"),
               }) satisfies DataTableItem
           )
       );
@@ -396,36 +438,41 @@ export class HaConfigLovelaceDashboards extends LitElement {
     }
   );
 
-  private _localizeType = (type: "user_created" | "built_in") =>
-    this.hass.localize(
-      `ui.panel.config.lovelace.dashboards.picker.type.${type}`
-    );
+  private _localizeType = (
+    localize: LocalizeFunc,
+    type: "user_created" | "built_in"
+  ) => localize(`ui.panel.config.lovelace.dashboards.picker.type.${type}`);
 
   protected render() {
-    if (!this.hass || this._dashboards === undefined) {
+    if (this._dashboards === undefined) {
       return html` <hass-loading-screen></hass-loading-screen> `;
     }
 
-    const defaultPanel = this.hass.systemData?.default_panel || DEFAULT_PANEL;
+    const defaultPanel = this._systemData?.default_panel || DEFAULT_PANEL;
 
     return html`
       <hass-tabs-subpage-data-table
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config"
         .route=${this.route}
         .tabs=${lovelaceTabs}
         .columns=${this._columns(
           this.narrow,
-          this.hass.language,
+          this._i18n.language,
           this._dashboards,
-          this.hass.localize
+          this._i18n.localize
         )}
         .loading=${this._loading}
         .data=${
           this._loading
             ? []
-            : this._getItems(this._dashboards, defaultPanel, this.hass.panels)
+            : this._getItems(
+                this._dashboards,
+                defaultPanel,
+                this._panels,
+                this._i18n.localize,
+                this._i18n.locale.language
+              )
         }
         .initialGroupColumn=${this._tableSettings.grouping}
         .initialCollapsedGroups=${this._activeCollapsed}
@@ -445,7 +492,7 @@ export class HaConfigLovelaceDashboards extends LitElement {
         @selection-changed=${this._handleSelectionChanged}
         .loadError=${
           this._loadFailed
-            ? this.hass.localize(
+            ? this._i18n.localize(
                 "ui.panel.config.lovelace.dashboards.picker.load_failed"
               )
             : undefined
@@ -458,12 +505,12 @@ export class HaConfigLovelaceDashboards extends LitElement {
         <ha-dropdown slot="toolbar-icon">
           <ha-icon-button
             slot="trigger"
-            .label=${this.hass.localize("ui.common.menu")}
+            .label=${this._i18n.localize("ui.common.menu")}
             .path=${mdiDotsVertical}
           ></ha-icon-button>
           <a href="/config/lovelace/resources">
             <ha-dropdown-item>
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.lovelace.resources.caption"
               )}
             </ha-dropdown-item>
@@ -471,13 +518,13 @@ export class HaConfigLovelaceDashboards extends LitElement {
         </ha-dropdown>
         <ha-assist-chip
           slot="selection-bar"
-          .label=${this.hass.localize("ui.common.delete")}
+          .label=${this._i18n.localize("ui.common.delete")}
           .disabled=${!this._deletableSelected().length}
           @click=${this._removeSelected}
         ></ha-assist-chip>
         <ha-button slot="fab" size="l" @click=${this._addDashboard}>
           <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
-          ${this.hass.localize(
+          ${this._i18n.localize(
             "ui.panel.config.lovelace.dashboards.picker.add_dashboard"
           )}
         </ha-button>
@@ -490,12 +537,12 @@ export class HaConfigLovelaceDashboards extends LitElement {
 
     const preloadWindow = window as WindowWithPreloads;
     if (!preloadWindow.llResProm) {
-      preloadWindow.llResProm = fetchResources(this.hass.connection);
+      preloadWindow.llResProm = fetchResources(this._connection.connection);
     }
 
     preloadWindow.llResProm
       .then((resources) => {
-        loadLovelaceResources(resources, this.hass);
+        loadLovelaceResources(resources, this._connection.hassUrl);
       })
       .catch((err: unknown) => {
         preloadWindow.llResProm = undefined;
@@ -508,7 +555,7 @@ export class HaConfigLovelaceDashboards extends LitElement {
 
   private async _getDashboards() {
     try {
-      this._dashboards = await fetchDashboards(this.hass);
+      this._dashboards = await fetchDashboards(this._api.callWS);
       this._loadFailed = false;
     } catch {
       this._loadFailed = true;
@@ -540,20 +587,21 @@ export class HaConfigLovelaceDashboards extends LitElement {
   }
 
   private _handleEditPanel(item: DataTableItem) {
-    const panelInfo = this.hass.panels[item.url_path];
+    const panelInfo = this._panels[item.url_path];
     if (!panelInfo) {
       return;
     }
-    const defaultPanel = this.hass.systemData?.default_panel || DEFAULT_PANEL;
+    const defaultPanel = this._systemData?.default_panel || DEFAULT_PANEL;
     showPanelDetailDialog(this, {
       urlPath: panelInfo.url_path,
-      title: getPanelTitle(this.hass, panelInfo) || panelInfo.url_path,
+      title:
+        getPanelTitle(this._i18n.localize, panelInfo) || panelInfo.url_path,
       icon: getPanelIcon(panelInfo),
       requireAdmin: panelInfo.require_admin || false,
       showInSidebar: panelInfo.show_in_sidebar || false,
       isDefault: panelInfo.url_path === defaultPanel,
       updatePanel: async (values) => {
-        await updatePanel(this.hass!, panelInfo.url_path, values);
+        await updatePanel(this._api.callWS, panelInfo.url_path, values);
       },
     });
   }
@@ -565,10 +613,10 @@ export class HaConfigLovelaceDashboards extends LitElement {
 
     if (item.require_admin) {
       showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._i18n.localize(
           "ui.panel.config.lovelace.dashboards.detail.set_default_admin_only_title"
         ),
-        text: this.hass.localize(
+        text: this._i18n.localize(
           "ui.panel.config.lovelace.dashboards.detail.set_default_admin_only_text"
         ),
       });
@@ -576,18 +624,18 @@ export class HaConfigLovelaceDashboards extends LitElement {
     }
 
     const confirm = await showConfirmationDialog(this, {
-      title: this.hass.localize(
+      title: this._i18n.localize(
         "ui.panel.config.lovelace.dashboards.detail.set_default_confirm_title"
       ),
-      text: html`${this.hass.localize(
+      text: html`${this._i18n.localize(
           "ui.panel.config.lovelace.dashboards.detail.set_default_confirm_text"
         )}<br /><br /><ha-alert alert-type="info"
-          >${this.hass.localize(
+          >${this._i18n.localize(
             "ui.panel.config.lovelace.dashboards.detail.set_default_confirm_note"
           )}</ha-alert
         >`,
-      confirmText: this.hass.localize("ui.common.ok"),
-      dismissText: this.hass.localize("ui.common.cancel"),
+      confirmText: this._i18n.localize("ui.common.ok"),
+      dismissText: this._i18n.localize("ui.common.cancel"),
       destructive: false,
     });
 
@@ -595,8 +643,8 @@ export class HaConfigLovelaceDashboards extends LitElement {
       return;
     }
 
-    await saveFrontendSystemData(this.hass.connection, "core", {
-      ...this.hass.systemData,
+    await saveFrontendSystemData(this._connection.connection, "core", {
+      ...this._systemData,
       default_panel: item.url_path,
     });
   };
@@ -614,7 +662,7 @@ export class HaConfigLovelaceDashboards extends LitElement {
   private _handleDuplicate = async (item: DataTableItem) => {
     try {
       const config = await fetchConfig(
-        this.hass.connection,
+        this._connection.connection,
         item.url_path,
         false
       ).catch((err) => {
@@ -624,7 +672,7 @@ export class HaConfigLovelaceDashboards extends LitElement {
         throw err;
       });
 
-      const title = this.hass.localize(
+      const title = this._i18n.localize(
         "ui.panel.config.lovelace.dashboards.duplicate_title",
         { title: item.title }
       );
@@ -638,7 +686,7 @@ export class HaConfigLovelaceDashboards extends LitElement {
       );
     } catch {
       showAlertDialog(this, {
-        text: this.hass.localize(
+        text: this._i18n.localize(
           "ui.panel.config.lovelace.dashboards.duplicate_failed"
         ),
       });
@@ -691,7 +739,7 @@ export class HaConfigLovelaceDashboards extends LitElement {
     fieldSuggestions?: LovelaceDashboardSuggestions,
     duplicateOfUrlPath?: string
   ): Promise<void> {
-    const defaultPanel = this.hass.systemData?.default_panel || DEFAULT_PANEL;
+    const defaultPanel = this._systemData?.default_panel || DEFAULT_PANEL;
     showDashboardDetailDialog(this, {
       dashboard,
       urlPath,
@@ -701,18 +749,18 @@ export class HaConfigLovelaceDashboards extends LitElement {
         ? undefined
         : this._collectTakenDashboardUrlPaths(),
       createDashboard: async (values: LovelaceDashboardCreateParams) => {
-        const created = await createDashboard(this.hass!, values);
+        const created = await createDashboard(this._api.callWS, values);
         this._dashboards = this._dashboards!.concat(created).sort(
           (res1, res2) =>
             stringCompare(
               res1.url_path,
               res2.url_path,
-              this.hass.locale.language
+              this._i18n.locale.language
             )
         );
         if (defaultConfig) {
           await saveConfig(
-            this.hass!,
+            this._api.callWS,
             created.url_path,
             duplicateOfUrlPath
               ? replaceDashboardLinks(
@@ -726,7 +774,7 @@ export class HaConfigLovelaceDashboards extends LitElement {
       },
       updateDashboard: async (values) => {
         const updated = await updateDashboard(
-          this.hass!,
+          this._api.callWS,
           dashboard!.id,
           values
         );
@@ -748,7 +796,7 @@ export class HaConfigLovelaceDashboards extends LitElement {
     for (const d of this._dashboards ?? []) {
       taken.add(d.url_path);
     }
-    for (const path of Object.keys(this.hass.panels)) {
+    for (const path of Object.keys(this._panels)) {
       taken.add(path);
     }
     taken.add("lovelace");
@@ -759,21 +807,21 @@ export class HaConfigLovelaceDashboards extends LitElement {
     dashboard: LovelaceDashboard
   ): Promise<boolean> {
     const confirm = await showConfirmationDialog(this, {
-      title: this.hass!.localize(
+      title: this._i18n.localize(
         "ui.panel.config.lovelace.dashboards.confirm_delete_title",
         { dashboard_title: dashboard.title }
       ),
-      text: this.hass!.localize(
+      text: this._i18n.localize(
         "ui.panel.config.lovelace.dashboards.confirm_delete_text"
       ),
-      confirmText: this.hass!.localize("ui.common.delete"),
+      confirmText: this._i18n.localize("ui.common.delete"),
       destructive: true,
     });
     if (!confirm) {
       return false;
     }
     try {
-      await deleteDashboard(this.hass!, dashboard.id);
+      await deleteDashboard(this._api.callWS, dashboard.id);
       this._dashboards = this._dashboards.filter((res) => res !== dashboard);
       return true;
     } catch (_err: any) {
@@ -799,10 +847,10 @@ export class HaConfigLovelaceDashboards extends LitElement {
     const allDeletable = deletable.length === this._selected.length;
     let deleteFailed = false;
     showConfirmationDialog(this, {
-      title: this.hass.localize(
+      title: this._i18n.localize(
         "ui.panel.config.lovelace.dashboards.confirm_delete_selected_title"
       ),
-      text: this.hass.localize(
+      text: this._i18n.localize(
         allDeletable
           ? "ui.panel.config.lovelace.dashboards.confirm_delete_selected"
           : "ui.panel.config.lovelace.dashboards.confirm_delete_selected_partly",
@@ -810,13 +858,13 @@ export class HaConfigLovelaceDashboards extends LitElement {
           ? { count: deletable.length }
           : { deletable: deletable.length, selected: this._selected.length }
       ),
-      confirmText: this.hass.localize("ui.common.delete"),
-      dismissText: this.hass.localize("ui.common.cancel"),
+      confirmText: this._i18n.localize("ui.common.delete"),
+      dismissText: this._i18n.localize("ui.common.cancel"),
       destructive: true,
       action: async () => {
         const results = await Promise.allSettled(
           deletable.map((dashboard) =>
-            deleteDashboard(this.hass!, dashboard.id)
+            deleteDashboard(this._api.callWS, dashboard.id)
           )
         );
         const deletedUrlPaths = new Set(
@@ -835,10 +883,10 @@ export class HaConfigLovelaceDashboards extends LitElement {
     }).then((confirmed) => {
       if (confirmed && deleteFailed) {
         showAlertDialog(this, {
-          title: this.hass.localize(
+          title: this._i18n.localize(
             "ui.panel.config.lovelace.dashboards.delete_failed_title"
           ),
-          text: this.hass.localize(
+          text: this._i18n.localize(
             "ui.panel.config.lovelace.dashboards.delete_failed"
           ),
         });

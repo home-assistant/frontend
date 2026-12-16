@@ -1,4 +1,4 @@
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { timeCachePromiseFunc } from "../../common/util/time-cache-function-promise";
 import type { HomeAssistant } from "../../types";
 
@@ -12,7 +12,7 @@ const caches = new WeakMap<HomeAssistant["callWS"], Record<string, unknown>>();
 
 export const fetchEntitySourcesWithCache = (
   callWS: HomeAssistant["callWS"],
-  states: HassEntities
+  states: HassEntityStates
 ): Promise<EntitySources> => {
   let cache = caches.get(callWS);
   if (!cache) {

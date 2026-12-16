@@ -13,14 +13,12 @@ import {
   string,
 } from "superstruct";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-expansion-panel";
 import "../../../../components/ha-form/ha-form";
-import type {
-  HaFormSchema,
-  SchemaUnion,
-} from "../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import "../../../../components/ha-svg-icon";
 import type { HomeAssistant } from "../../../../types";
 import { migrateHeadingCardConfig } from "../../cards/hui-heading-card";
@@ -34,6 +32,7 @@ import type {
   LovelaceHeadingBadgeConfig,
 } from "../../heading-badges/types";
 import type { LovelaceCardEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import { actionConfigStruct } from "../structs/action-struct";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
 import type { EditSubElementEvent } from "../types";
@@ -53,6 +52,44 @@ const cardConfigStruct = assign(
   })
 );
 
+const SCHEMA = [
+  {
+    name: "heading_style",
+    selector: {
+      select: {
+        mode: "list",
+        translation_key: "heading_style",
+        options: ["title", "subtitle"],
+      },
+    },
+  },
+  { name: "heading", selector: { text: {} } },
+  {
+    name: "icon",
+    selector: {
+      icon: {},
+    },
+  },
+  {
+    name: "interactions",
+    type: "expandable",
+    flatten: true,
+    iconPath: mdiGestureTap,
+    schema: [
+      {
+        name: "tap_action",
+        selector: {
+          ui_action: {
+            default_action: "none",
+            actions,
+          },
+        },
+        context: ACTION_RELATED_CONTEXT,
+      },
+    ],
+  },
+] as const satisfies readonly HaFormSchema[];
+
 @customElement("hui-heading-card-editor")
 export class HuiHeadingCardEditor
   extends LitElement
@@ -62,54 +99,15 @@ export class HuiHeadingCardEditor
 
   @state() private _config?: HeadingCardConfig;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
   public setConfig(config: HeadingCardConfig): void {
     this._config = migrateHeadingCardConfig(config);
     assert(this._config, cardConfigStruct);
   }
 
-  private _schema = memoizeOne(
-    (localize: LocalizeFunc) =>
-      [
-        {
-          name: "heading_style",
-          selector: {
-            select: {
-              mode: "list",
-              options: ["title", "subtitle"].map((value) => ({
-                label: localize(
-                  `ui.panel.lovelace.editor.card.heading.heading_style_options.${value}`
-                ),
-                value: value,
-              })),
-            },
-          },
-        },
-        { name: "heading", selector: { text: {} } },
-        {
-          name: "icon",
-          selector: {
-            icon: {},
-          },
-        },
-        {
-          name: "interactions",
-          type: "expandable",
-          flatten: true,
-          iconPath: mdiGestureTap,
-          schema: [
-            {
-              name: "tap_action",
-              selector: {
-                ui_action: {
-                  default_action: "none",
-                  actions,
-                },
-              },
-              context: ACTION_RELATED_CONTEXT,
-            },
-          ],
-        },
-      ] as const satisfies readonly HaFormSchema[]
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(localize, "ui.panel.lovelace.editor.card.heading")
   );
 
   private _badges = memoizeOne(
@@ -130,20 +128,21 @@ export class HuiHeadingCardEditor
       data.heading_style = "title";
     }
 
-    const schema = this._schema(this.hass!.localize);
+    const translations = this._translations(this._localize);
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
-        .schema=${schema}
-        .computeLabel=${this._computeLabelCallback}
+        .schema=${SCHEMA}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
       <ha-expansion-panel outlined>
         <ha-svg-icon slot="leading-icon" .path=${mdiListBox}></ha-svg-icon>
         <h3 slot="header">
-          ${this.hass!.localize("ui.panel.lovelace.editor.card.heading.badges")}
+          ${this._localize("ui.panel.lovelace.editor.card.heading.badges")}
         </h3>
         <div class="content">
           <hui-heading-badges-editor
@@ -160,7 +159,7 @@ export class HuiHeadingCardEditor
 
   private _badgesChanged(ev: CustomEvent): void {
     ev.stopPropagation();
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return;
     }
 
@@ -174,7 +173,7 @@ export class HuiHeadingCardEditor
 
   private _valueChanged(ev: CustomEvent): void {
     ev.stopPropagation();
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return;
     }
 
@@ -203,22 +202,6 @@ export class HuiHeadingCardEditor
       config: config,
     });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    switch (schema.name) {
-      case "heading_style":
-      case "heading":
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.heading.${schema.name}`
-        );
-      default:
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.generic.${schema.name}`
-        );
-    }
-  };
 
   static get styles() {
     return [

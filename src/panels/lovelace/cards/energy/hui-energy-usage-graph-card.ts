@@ -1,5 +1,5 @@
 import { endOfToday, isToday, startOfToday } from "date-fns";
-import type { HassConfig, HassEntities } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
@@ -30,7 +30,7 @@ import type {
   GridSourceTypeEnergyPreference,
 } from "../../../../data/energy";
 import {
-  calculateGridNetCost,
+  calculateSourceTypeCost,
   computeConsumptionData,
   energySourcesByType,
   getBatteryEnergyStatIds,
@@ -148,7 +148,7 @@ export class HuiEnergyUsageGraphCard
   private _hassConfig!: HassConfig;
 
   @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntities;
+  private _states!: HassEntityStates;
 
   @consume({ context: formattersContext, subscribe: true })
   private _formatters!: HomeAssistantFormatters;
@@ -253,8 +253,10 @@ export class HuiEnergyUsageGraphCard
             )}
             chart-type="bar"
             .expandLegend=${this._config.expand_legend}
+            ?loading=${!this._data}
           ></ha-chart-base>
           ${
+            this._data &&
             !this._chartData.some((dataset) => dataset.data!.length)
               ? html`<div class="no-data">
                   ${
@@ -630,8 +632,9 @@ export class HuiEnergyUsageGraphCard
     this._chartData = datasets;
     this._legendData = this._getLegendData(datasets);
     this._total = this._processTotal(consumption);
-    this._totalCost = calculateGridNetCost(
-      energySourcesByType(energyData.prefs).grid ?? [],
+    this._totalCost = calculateSourceTypeCost(
+      "grid",
+      energyData.prefs,
       energyData.info,
       energyData.stats
     );

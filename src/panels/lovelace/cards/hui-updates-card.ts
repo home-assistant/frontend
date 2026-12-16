@@ -1,5 +1,5 @@
 import { mdiPackageUp } from "@mdi/js";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
@@ -13,16 +13,14 @@ import "../../../components/tile/ha-tile-icon";
 import "../../../components/tile/ha-tile-info";
 import {
   configContext,
-  formattersContext,
   internationalizationContext,
   statesContext,
 } from "../../../data/context";
 import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
-import { filterUpdateEntities, updateCanInstall } from "../../../data/update";
+import { countInstallableUpdates } from "../../../data/update";
 import type {
   CurrentUser,
   HomeAssistantConfig,
-  HomeAssistantFormatters,
   HomeAssistantInternationalization,
 } from "../../../types";
 import { hasAction } from "../common/has-action";
@@ -41,10 +39,6 @@ export class HuiUpdatesCard extends LitElement implements LovelaceCard {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  private _formatters!: HomeAssistantFormatters;
-
-  @state()
   @consume({ context: configContext, subscribe: true })
   @transform<HomeAssistantConfig, CurrentUser | undefined>({
     transformer: ({ user }) => user,
@@ -53,19 +47,7 @@ export class HuiUpdatesCard extends LitElement implements LovelaceCard {
 
   @state()
   @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntities, number>({
-    transformer: function (this: HuiUpdatesCard, states) {
-      if (!this._formatters) {
-        return undefined;
-      }
-      return filterUpdateEntities(
-        states,
-        this._formatters.formatEntityName,
-        this._i18n?.locale.language
-      ).filter((entity) => updateCanInstall(entity, false)).length;
-    },
-    watch: ["_i18n", "_formatters"],
-  })
+  @transform<HassEntityStates, number>({ transformer: countInstallableUpdates })
   private _updateCount?: number;
 
   public setConfig(config: UpdatesCardConfig): void {
@@ -113,8 +95,6 @@ export class HuiUpdatesCard extends LitElement implements LovelaceCard {
     );
   }
 
-  // Runs after @transform has refreshed _updateCount, which happens after
-  // willUpdate.
   protected update(changedProps: PropertyValues): void {
     if (this._config) {
       this._updateVisibility();

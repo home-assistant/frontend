@@ -1,7 +1,8 @@
 import { html, nothing } from "lit";
 import { differenceInDays } from "date-fns";
 import { mdiPencilOff } from "@mdi/js";
-import type { HomeAssistant } from "../../../types";
+import type { HassConfig } from "home-assistant-js-websocket";
+import type { FrontendLocaleData } from "../../../data/translation";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import type { DataTableColumnData } from "../../../components/data-table/ha-data-table";
 import { slugify } from "../../../common/string/slugify";
@@ -131,7 +132,8 @@ export function getLabelsTableColumn<T>(): DataTableColumnData<T> {
 
 export function getTriggeredAtTableColumn<T>(
   localize: LocalizeFunc,
-  hass: HomeAssistant
+  locale: FrontendLocaleData,
+  config: HassConfig
 ): DataTableColumnData<T> {
   return {
     title: localize("ui.card.automation.last_triggered"),
@@ -142,7 +144,8 @@ export function getTriggeredAtTableColumn<T>(
         "last-triggered",
         entry.entity_id,
         localize,
-        hass
+        locale,
+        config
       ),
   };
 }
@@ -152,7 +155,8 @@ export const renderRelativeTimeColumn = (
   valueName: string,
   entity_id: string,
   localize: LocalizeFunc,
-  hass: HomeAssistant
+  locale: FrontendLocaleData,
+  config: HassConfig
 ) => {
   if (
     !valueRelativeTime ||
@@ -166,8 +170,8 @@ export const renderRelativeTimeColumn = (
   const dayDifference = differenceInDays(now, date);
   const formattedTime = formatShortDateTimeWithConditionalYear(
     date,
-    hass.locale,
-    hass.config
+    locale,
+    config
   );
   const elementId = valueName + "-" + slugify(entity_id);
   return html`
@@ -176,7 +180,7 @@ export const renderRelativeTimeColumn = (
         ? formattedTime
         : html`
             <ha-tooltip for=${elementId}>${formattedTime}</ha-tooltip>
-            <span id=${elementId}>${relativeTime(date, hass.locale)}</span>
+            <span id=${elementId}>${relativeTime(date, locale)}</span>
           `
     }
   `;
@@ -184,35 +188,43 @@ export const renderRelativeTimeColumn = (
 
 export function getCreatedAtTableColumn<T>(
   localize: LocalizeFunc,
-  hass: HomeAssistant
+  locale: FrontendLocaleData,
+  config: HassConfig
 ): DataTableColumnData<T> {
   return {
     title: localize("ui.panel.config.generic.headers.created_at"),
     defaultHidden: true,
     sortable: true,
     minWidth: "128px",
-    template: (entry: any) => renderDateTimeColumn(entry.created_at, hass),
+    template: (entry: any) =>
+      renderDateTimeColumn(entry.created_at, locale, config),
   };
 }
 
 export function getModifiedAtTableColumn<T>(
   localize: LocalizeFunc,
-  hass: HomeAssistant
+  locale: FrontendLocaleData,
+  config: HassConfig
 ): DataTableColumnData<T> {
   return {
     title: localize("ui.panel.config.generic.headers.modified_at"),
     defaultHidden: true,
     sortable: true,
     minWidth: "128px",
-    template: (entry: any) => renderDateTimeColumn(entry.modified_at, hass),
+    template: (entry: any) =>
+      renderDateTimeColumn(entry.modified_at, locale, config),
   };
 }
 
-const renderDateTimeColumn = (valueDateTime: number, hass: HomeAssistant) =>
+const renderDateTimeColumn = (
+  valueDateTime: number,
+  locale: FrontendLocaleData,
+  config: HassConfig
+) =>
   valueDateTime
     ? formatShortDateTimeWithConditionalYear(
         new Date(valueDateTime * 1000),
-        hass.locale,
-        hass.config
+        locale,
+        config
       )
     : nothing;

@@ -24,7 +24,7 @@ import { customElement } from "lit/decorators";
  * @cssprop --ha-radio-option-border-width - Border width of the radio control. Defaults to `--ha-border-width-md`.
  * @cssprop --ha-radio-option-border-color - Border color of the radio control. Defaults to `--ha-color-border-neutral-normal`.
  * @cssprop --ha-radio-option-border-color-hover - Border color of the radio control on hover. Defaults to `--ha-radio-option-border-color`, then `--ha-color-border-neutral-loud`.
- * @cssprop --ha-radio-option-background-color - Background color of the radio control. Defaults to `--wa-form-control-background-color`.
+ * @cssprop --ha-radio-option-background-color - Background color of the radio control. Defaults to `--wa-color-surface-raised`.
  * @cssprop --ha-radio-option-background-color-hover - Background color of the radio control on hover. Defaults to `--ha-color-fill-neutral-quiet-hover`.
  * @cssprop --ha-radio-option-checked-background-color - Background color of the radio control when checked. Defaults to `--ha-color-fill-primary-normal-resting`.
  * @cssprop --ha-radio-option-checked-icon-color - Color of the checked indicator dot. Defaults to `--ha-radio-option-active-color`.
@@ -62,7 +62,7 @@ export class HaRadioOption extends Radio {
           );
           --wa-form-control-background-color: var(
             --ha-radio-option-background-color,
-            var(--wa-form-control-background-color)
+            var(--wa-color-surface-raised)
           );
           --checked-icon-color: var(
             --ha-radio-option-checked-icon-color,

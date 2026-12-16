@@ -64,6 +64,9 @@ export const handleConfigFlowStep = (
     HEADERS
   );
 
+export const canIgnoreConfigFlow = (flow: DataEntryFlowProgress) =>
+  DISCOVERY_SOURCES.includes(flow.context.source) && !!flow.context.unique_id;
+
 export const ignoreConfigFlow = (
   hass: HomeAssistant,
   flowId: string,

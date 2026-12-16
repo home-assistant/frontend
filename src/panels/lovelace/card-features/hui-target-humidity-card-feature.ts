@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -36,7 +36,9 @@ import type {
 import "../../../components/ha-control-button-group";
 import "../../../components/ha-control-number-buttons";
 
-const supportsTargetHumidityCardFeatureFromState = (stateObj: HassEntity) => {
+const supportsTargetHumidityCardFeatureFromState = (
+  stateObj: HassEntityState
+) => {
   const domain = computeDomain(stateObj.entity_id);
   return (
     domain === "humidifier" ||
@@ -112,7 +114,8 @@ class HuiTargetHumidityCardFeature
     if (!changedProp.has("_stateObj")) {
       return;
     }
-    const oldStateObj = changedProp.get("_stateObj") as HassEntity | undefined;
+    const oldStateObj = changedProp.get("_stateObj") as
+      HassEntityState | undefined;
     if (oldStateObj?.entity_id !== this._stateObj?.entity_id) {
       this._pendingSync.reset();
       this._syncTargetHumidity();

@@ -1,4 +1,4 @@
-import type { HassConfig, HassEntity } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import {
   DOMAIN_ATTRIBUTES_FORMATERS,
   DOMAIN_ATTRIBUTES_UNITS,
@@ -25,7 +25,7 @@ import { computeStateDomain } from "./compute_state_domain";
 
 export const computeAttributeValueDisplay = (
   localize: LocalizeFunc,
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   locale: FrontendLocaleData,
   config: HassConfig,
   entities: HomeAssistant["entities"],
@@ -47,7 +47,7 @@ export const computeAttributeValueDisplay = (
 
 export const computeAttributeValueToParts = (
   localize: LocalizeFunc,
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   locale: FrontendLocaleData,
   config: HassConfig,
   entities: HomeAssistant["entities"],
@@ -205,7 +205,7 @@ export const computeAttributeValueToParts = (
 // effects of a light group, so use the translation of a member.
 const computeMemberAttributeValueDisplay = (
   localize: LocalizeFunc,
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   entities: HomeAssistant["entities"],
   attribute: string,
   attributeValue: string
@@ -224,7 +224,7 @@ const computeMemberAttributeValueDisplay = (
 
 export const computeAttributeNameDisplay = (
   localize: LocalizeFunc,
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   entities: HomeAssistant["entities"],
   attribute: string
 ): string => {

@@ -1,5 +1,6 @@
 import type { ContextType } from "@lit/context";
 import type { HassConfig, UnsubscribeFunc } from "home-assistant-js-websocket";
+import { ERR_CONNECTION_LOST } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
@@ -145,7 +146,7 @@ class MoreInfoUpdate extends LitElement {
     }
 
     const backupEventsUnsub = subscribeBackupEvents(
-      this._connection,
+      this._connection.connection,
       (event) => {
         this._backupState = event.manager_state;
       }
@@ -473,6 +474,11 @@ class MoreInfoUpdate extends LitElement {
         false
       );
     } catch (err: any) {
+      // The update keeps running when the connection drops during a long install.
+      if (err?.error?.code === ERR_CONNECTION_LOST) {
+        return;
+      }
+
       const marketplaceWarning =
         err?.translation_domain === "marketplace" &&
         err.translation_key === ERROR_WARNING_NOT_ACCEPTED;

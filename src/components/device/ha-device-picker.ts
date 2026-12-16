@@ -1,6 +1,6 @@
 import { mdiSwapHorizontal } from "@mdi/js";
 import type { RenderItemFunction } from "@lit-labs/virtualizer/virtualize";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 import type { ContextType } from "@lit/context";
 import { customElement, property, query, state } from "lit/decorators";
@@ -55,7 +55,9 @@ export type HaDevicePickerDeviceFilterFunc = (
   device: DeviceRegistryEntry
 ) => boolean;
 
-export type HaDevicePickerEntityFilterFunc = (entity: HassEntity) => boolean;
+export type HaDevicePickerEntityFilterFunc = (
+  entity: HassEntityState
+) => boolean;
 
 @customElement("ha-device-picker")
 export class HaDevicePicker extends LitElement {

@@ -1,5 +1,8 @@
 import type { Context } from "@lit/context";
-import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
+import type {
+  HassEntityStates,
+  HassEntityState,
+} from "home-assistant-js-websocket";
 import type {
   HomeAssistant,
   HomeAssistantInternationalization,
@@ -28,9 +31,9 @@ const resolveAtPath = (host: unknown, path: readonly string[]) => {
   return cur;
 };
 
-/** Reuse `previous` when every entry still references the same `HassEntity`. */
+/** Reuse `previous` when every entry still references the same `HassEntityState`. */
 export const preserveUnchangedEntityStatesRecord = <
-  T extends Record<string, HassEntity | undefined>,
+  T extends Record<string, HassEntityState | undefined>,
 >(
   previous: T | undefined,
   next: T
@@ -80,7 +83,7 @@ const composeDecorator = <T, V>(
 };
 
 /**
- * Consumes `statesContext` and narrows it to the `HassEntity` for the entity
+ * Consumes `statesContext` and narrows it to the `HassEntityState` for the entity
  * ID found at `entityIdPath` on the host (e.g. `["_config", "entity"]`).
  *
  * The first path segment is watched on the host — changes to it re-run the
@@ -88,7 +91,7 @@ const composeDecorator = <T, V>(
  * nullish values.
  */
 export const consumeEntityState = (config: ConsumeEntryConfig) =>
-  composeDecorator<HassEntities, HassEntity>(
+  composeDecorator<HassEntityStates, HassEntityState>(
     statesContext,
     config.entityIdPath[0],
     function (states) {
@@ -106,10 +109,10 @@ export const consumeEntityState = (config: ConsumeEntryConfig) =>
  */
 export const consumeEntityStates = (config: ConsumeEntryConfig) => {
   const watchKey = config.entityIdPath[0];
-  const buildRecord = function (this: unknown, states: HassEntities) {
+  const buildRecord = function (this: unknown, states: HassEntityStates) {
     const ids = ensureArray(resolveAtPath(this, config.entityIdPath));
     if (!ids || !states) return undefined;
-    const result: Record<string, HassEntity> = {};
+    const result: Record<string, HassEntityState> = {};
     for (const id of ids) {
       if (typeof id !== "string") continue;
       const state = states[id];
@@ -121,22 +124,22 @@ export const consumeEntityStates = (config: ConsumeEntryConfig) => {
   return (proto: unknown, propertyKey: string) => {
     const key = String(propertyKey);
     const transformDec = transform<
-      HassEntities,
-      Record<string, HassEntity> | undefined
+      HassEntityStates,
+      Record<string, HassEntityState> | undefined
     >({
-      transformer: function (this: unknown, states: HassEntities) {
+      transformer: function (this: unknown, states: HassEntityStates) {
         const next = buildRecord.call(this, states);
         if (next === undefined) {
           return undefined;
         }
         const previous = (this as Record<string, unknown>)[
           `__transform_${key}`
-        ] as Record<string, HassEntity> | undefined;
+        ] as Record<string, HassEntityState> | undefined;
         return preserveUnchangedEntityStatesRecord(previous, next);
       },
       watch: watchKey ? [watchKey] : [],
     });
-    const consumeDec = subscribeContext<HassEntities>(statesContext);
+    const consumeDec = subscribeContext<HassEntityStates>(statesContext);
     transformDec(proto as never, propertyKey);
     consumeDec(proto as never, propertyKey);
   };
@@ -166,5 +169,5 @@ export const consumeLocalize = () =>
   composeDecorator<HomeAssistantInternationalization, LocalizeFunc>(
     internationalizationContext,
     undefined,
-    ({ localize }) => localize
+    (i18n) => i18n?.localize
   );

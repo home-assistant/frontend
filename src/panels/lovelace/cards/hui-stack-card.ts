@@ -1,9 +1,15 @@
 import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { property, state } from "lit/decorators";
-import { computeRTLDirection } from "../../../common/util/compute_rtl";
+import { consume } from "../../../common/decorators/consume";
+import { transform } from "../../../common/decorators/transform";
+import { computeRTL, emitRTLDirection } from "../../../common/util/compute_rtl";
+import { internationalizationContext } from "../../../data/context";
 import type { LovelaceCardConfig } from "../../../data/lovelace/config/card";
-import type { HomeAssistant } from "../../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantInternationalization,
+} from "../../../types";
 import { createErrorCardElement } from "../create-element/create-element-base";
 import type { LovelaceCard, LovelaceCardEditor } from "../types";
 import "./hui-card";
@@ -35,6 +41,16 @@ export abstract class HuiStackCard<T extends StackCardConfig = StackCardConfig>
   @state() protected _config?: T;
 
   @property({ attribute: false }) public layout?: string;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  @transform<HomeAssistantInternationalization, boolean>({
+    transformer: (i18n) =>
+      i18n
+        ? computeRTL(i18n.language, i18n.translationMetadata.translations)
+        : false,
+  })
+  private _rtl = false;
 
   public getCardSize(): number | Promise<number> {
     return 1;
@@ -104,7 +120,7 @@ export abstract class HuiStackCard<T extends StackCardConfig = StackCardConfig>
           ? html`<h1 class="card-header">${this._config.title}</h1>`
           : ""
       }
-      <div id="root" dir=${this.hass ? computeRTLDirection(this.hass) : "ltr"}>
+      <div id="root" dir=${emitRTLDirection(this._rtl)}>
         ${this._cards}
         ${this.preview && this._errorCard ? this._errorCard : nothing}
       </div>

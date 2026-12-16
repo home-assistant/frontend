@@ -1,4 +1,4 @@
-import type { HomeAssistant } from "../types";
+import type { HomeAssistantApi } from "../types";
 import type { IntegrationType } from "./integration";
 
 export type IotStandards = "zwave" | "zigbee" | "homekit" | "matter";
@@ -46,9 +46,9 @@ export interface IntegrationFilter {
 }
 
 export const getIntegrationDescriptions = (
-  hass: HomeAssistant
+  callWS: HomeAssistantApi["callWS"]
 ): Promise<IntegrationDescriptions> =>
-  hass.callWS<IntegrationDescriptions>({
+  callWS<IntegrationDescriptions>({
     type: "integration/descriptions",
   });
 

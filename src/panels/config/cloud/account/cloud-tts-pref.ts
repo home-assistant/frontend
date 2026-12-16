@@ -102,7 +102,6 @@ export class CloudTTSPref extends LitElement {
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .header=${this.hass.localize("ui.panel.config.cloud.account.tts.title")}
         back-path="/config/cloud/account"
@@ -410,7 +409,7 @@ export class CloudTTSPref extends LitElement {
 
     let url: string;
     try {
-      const result = await convertTextToSpeech(this.hass, {
+      const result = await convertTextToSpeech(this.hass.callApi, {
         platform: "cloud",
         message,
         language,
@@ -459,7 +458,7 @@ export class CloudTTSPref extends LitElement {
       : voices[0].voiceId;
 
     try {
-      await updateCloudPref(this.hass, {
+      await updateCloudPref(this.hass.callWS, {
         tts_default_voice: [language, newVoice],
       });
       fireEvent(this, "ha-refresh-cloud-status");
@@ -483,7 +482,7 @@ export class CloudTTSPref extends LitElement {
     const language = this.cloudStatus!.prefs.tts_default_voice[0];
 
     try {
-      await updateCloudPref(this.hass, {
+      await updateCloudPref(this.hass.callWS, {
         tts_default_voice: [language, voice],
       });
       fireEvent(this, "ha-refresh-cloud-status");

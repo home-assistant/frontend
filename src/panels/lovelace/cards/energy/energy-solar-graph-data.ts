@@ -1,5 +1,5 @@
 import type { BarSeriesOption, LineSeriesOption } from "echarts/charts";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import { computeYAxisFractionDigits } from "../../../../components/chart/y-axis-fraction-digits";
 import type {
@@ -23,7 +23,7 @@ import {
 
 export interface EnergySolarGraphDataParams {
   localize: LocalizeFunc;
-  states: HassEntities;
+  states: HassEntityStates;
   formatEntityName: HomeAssistant["formatEntityName"];
   darkMode: boolean;
   energyData: EnergyData;

@@ -1,7 +1,7 @@
 import { svg } from "lit";
 import { clamp } from "../../../common/number/clamp";
 import type { CoverShape } from "./shared";
-import { FRAME, ghost, headrail, valueAxis } from "./shared";
+import { FRAME, headrail, valueAxis } from "./shared";
 
 const GATHERED = 22;
 const ROWS = 12;
@@ -103,8 +103,4 @@ export const curtainShape: CoverShape = {
   valueAt: (x) => freeEdge.valueAt(x),
   targetLine: (value) =>
     `M${freeEdge.coordAt(value).toFixed(1)} ${FRAME.top} V${FRAME.bottom}`,
-  targetShape: (value) =>
-    ghost(
-      svg`<rect x=${FRAME.left} y=${FRAME.top} width=${(freeEdge.coordAt(value) - FRAME.left).toFixed(1)} height=${FRAME.height}></rect>`
-    ),
 };

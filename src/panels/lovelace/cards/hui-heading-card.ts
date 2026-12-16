@@ -1,6 +1,6 @@
 import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, queryAll, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { ifDefined } from "lit/directives/if-defined";
 import { DragScrollController } from "../../../common/controllers/drag-scroll-controller";
@@ -8,6 +8,7 @@ import {
   ScrollFadeController,
   scrollFadeStyles,
 } from "../../../common/controllers/scroll-fade-controller";
+import { fireEvent } from "../../../common/dom/fire_event";
 import "../../../components/ha-card";
 import "../../../components/ha-icon";
 import "../../../components/ha-icon-next";
@@ -16,9 +17,9 @@ import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
 import "../../../state-display/state-display";
 import type { HomeAssistant } from "../../../types";
 import { actionHandler } from "../common/directives/action-handler-directive";
-import { handleAction } from "../common/handle-action";
 import { hasAction } from "../common/has-action";
 import "../heading-badges/hui-heading-badge";
+import type { HuiHeadingBadge } from "../heading-badges/hui-heading-badge";
 import type {
   LovelaceCard,
   LovelaceCardEditor,
@@ -52,11 +53,26 @@ export class HuiHeadingCard extends LitElement implements LovelaceCard {
     };
   }
 
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  private _hass?: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant | undefined {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant | undefined) {
+    this._hass = hass;
+    this._badges?.forEach((badge) => {
+      badge.hass = hass;
+    });
+  }
 
   @property({ type: Boolean }) public preview = false;
 
   @state() private _config?: HeadingCardConfig;
+
+  @queryAll("hui-heading-badge")
+  private _badges?: NodeListOf<HuiHeadingBadge>;
 
   private _dragScrollController = new DragScrollController(this, {
     selector: ".badges",
@@ -95,11 +111,14 @@ export class HuiHeadingCard extends LitElement implements LovelaceCard {
   }
 
   private _handleAction(ev: ActionHandlerEvent) {
-    handleAction(this, this.hass!, this._config!, ev.detail.action!);
+    fireEvent(this, "hass-action", {
+      config: this._config!,
+      action: ev.detail.action!,
+    });
   }
 
   protected render() {
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return nothing;
     }
 

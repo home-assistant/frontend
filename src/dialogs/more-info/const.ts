@@ -1,11 +1,10 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
 import { computeDomain } from "../../common/entity/compute_domain";
 import type { GroupEntity } from "../../data/group";
 import { computeGroupDomain } from "../../data/group";
 import { isNumericEntity } from "../../data/history";
 import { CONTINUOUS_DOMAINS } from "../../data/logbook";
-import type { HomeAssistant } from "../../types";
 
 export {
   isMoreInfoView,
@@ -46,7 +45,7 @@ export const DOMAINS_WITH_NEW_MORE_INFO = [
   "media_player",
 ];
 /** Domains with full height more info dialog */
-export const DOMAINS_FULL_HEIGHT_MORE_INFO = ["update"];
+export const DOMAINS_FULL_HEIGHT_MORE_INFO = ["camera", "update"];
 
 /** Domains with separate more info dialog. */
 export const DOMAINS_WITH_MORE_INFO = [
@@ -104,27 +103,26 @@ export const DOMAINS_HIDE_DEFAULT_MORE_INFO = [
 /** Domains that should have the history hidden in the more info dialog. */
 export const DOMAINS_MORE_INFO_NO_HISTORY = ["camera", "configurator"];
 
+/** Whether the info view explains why the entity isn't available instead of showing it. */
+export const computeShowUnavailableInfo = (stateObj?: HassEntityState) =>
+  !stateObj || Boolean(stateObj.attributes.restored);
+
 export const computeShowHistoryComponent = (
-  hass: HomeAssistant,
+  config: HassConfig,
   entityId: string
 ) =>
-  isComponentLoaded(hass.config, "history") &&
+  isComponentLoaded(config, "history") &&
   !DOMAINS_MORE_INFO_NO_HISTORY.includes(computeDomain(entityId));
 
 export const computeShowLogBookComponent = (
-  hass: HomeAssistant,
-  entityId: string
+  config: HassConfig,
+  stateObj: HassEntityState | undefined
 ): boolean => {
-  if (!isComponentLoaded(hass.config, "logbook")) {
+  if (!stateObj || !isComponentLoaded(config, "logbook")) {
     return false;
   }
 
-  const stateObj = hass.states[entityId];
-  if (!stateObj) {
-    return false;
-  }
-
-  const domain = computeDomain(entityId);
+  const domain = computeDomain(stateObj.entity_id);
   if (
     CONTINUOUS_DOMAINS.includes(domain) ||
     (domain === "sensor" && isNumericEntity(domain, stateObj, undefined)) ||
@@ -136,7 +134,7 @@ export const computeShowLogBookComponent = (
   return true;
 };
 
-export const computeShowNewMoreInfo = (stateObj: HassEntity): boolean => {
+export const computeShowNewMoreInfo = (stateObj: HassEntityState): boolean => {
   const domain = computeDomain(stateObj.entity_id);
   if (domain === "group") {
     const groupDomain = computeGroupDomain(stateObj as GroupEntity);

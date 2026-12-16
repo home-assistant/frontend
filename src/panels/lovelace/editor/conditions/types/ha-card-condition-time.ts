@@ -1,5 +1,5 @@
 import { html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import {
   literal,
   array,
@@ -10,19 +10,14 @@ import {
   enums,
 } from "superstruct";
 import memoizeOne from "memoize-one";
-import type { HomeAssistant } from "../../../../../types";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
-import {
-  WEEKDAY_SHORT_TO_LONG,
-  WEEKDAYS_SHORT,
-} from "../../../../../common/datetime/weekday";
+import { WEEKDAYS_SHORT } from "../../../../../common/datetime/weekday";
 import type { TimeCondition } from "../../../common/validate-condition";
 import { fireEvent } from "../../../../../common/dom/fire_event";
-import type {
-  HaFormSchema,
-  SchemaUnion,
-} from "../../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../../components/ha-form/types";
 import "../../../../../components/ha-form/ha-form";
+import { editorTranslations } from "../../editor-translations";
 
 const timeConditionStruct = object({
   condition: literal("time"),
@@ -31,13 +26,29 @@ const timeConditionStruct = object({
   weekdays: optional(array(enums(WEEKDAYS_SHORT))),
 });
 
+const SCHEMA = [
+  { name: "after", selector: { time: { no_second: true } } },
+  { name: "before", selector: { time: { no_second: true } } },
+  {
+    name: "weekdays",
+    selector: {
+      select: {
+        mode: "list",
+        multiple: true,
+        translation_key: "weekdays",
+        options: WEEKDAYS_SHORT,
+      },
+    },
+  },
+] as const satisfies HaFormSchema[];
+
 @customElement("ha-card-condition-time")
 export class HaCardConditionTime extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public condition!: TimeCondition;
 
   @property({ type: Boolean }) public disabled = false;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   public static get defaultConfig(): TimeCondition {
     return { condition: "time", after: "08:00", before: "17:00" };
@@ -47,34 +58,23 @@ export class HaCardConditionTime extends LitElement {
     return assert(condition, timeConditionStruct);
   }
 
-  private _schema = memoizeOne(
-    (localize: LocalizeFunc) =>
-      [
-        { name: "after", selector: { time: { no_second: true } } },
-        { name: "before", selector: { time: { no_second: true } } },
-        {
-          name: "weekdays",
-          selector: {
-            select: {
-              mode: "list",
-              multiple: true,
-              options: WEEKDAYS_SHORT.map((day) => ({
-                value: day,
-                label: localize(`ui.weekdays.${WEEKDAY_SHORT_TO_LONG[day]}`),
-              })),
-            },
-          },
-        },
-      ] as const satisfies HaFormSchema[]
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(
+      localize,
+      "ui.panel.lovelace.editor.condition-editor.condition.time"
+    )
   );
 
   protected render() {
+    const translations = this._translations(this._localize);
+
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${this.condition}
-        .computeLabel=${this._computeLabelCallback}
-        .schema=${this._schema(this.hass.localize)}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
+        .schema=${SCHEMA}
         .disabled=${this.disabled}
         @value-changed=${this._valueChanged}
       ></ha-form>
@@ -86,13 +86,6 @@ export class HaCardConditionTime extends LitElement {
     const data = ev.detail.value as TimeCondition;
     fireEvent(this, "value-changed", { value: data });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ): string =>
-    this.hass.localize(
-      `ui.panel.lovelace.editor.condition-editor.condition.time.${schema.name}`
-    );
 }
 
 declare global {

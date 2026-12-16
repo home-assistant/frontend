@@ -1,5 +1,5 @@
 import { endOfToday, isToday, startOfToday } from "date-fns";
-import type { HassConfig, HassEntities } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
@@ -25,6 +25,7 @@ import {
 } from "../../../../data/context";
 import type { EnergyData } from "../../../../data/energy";
 import {
+  calculateSourceTypeCost,
   energySourcesByType,
   validateEnergyCollectionKey,
 } from "../../../../data/energy";
@@ -80,6 +81,8 @@ export class HuiEnergyGasGraphCard extends LitElement implements LovelaceCard {
 
   @state() private _total?: number;
 
+  @state() private _totalCost?: number;
+
   @state() private _gasStatIds?: string[];
 
   private _data?: EnergyData;
@@ -97,7 +100,7 @@ export class HuiEnergyGasGraphCard extends LitElement implements LovelaceCard {
 
   @state()
   @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntities, Record<string, string>>({
+  @transform<HassEntityStates, Record<string, string>>({
     transformer: function (this: HuiEnergyGasGraphCard, states) {
       const units: Record<string, string> = {};
       this._gasStatIds?.forEach((statId) => {
@@ -134,7 +137,7 @@ export class HuiEnergyGasGraphCard extends LitElement implements LovelaceCard {
   private _gasPrecisions?: Record<string, number>;
 
   @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntities;
+  private _states!: HassEntityStates;
 
   @consume({ context: formattersContext, subscribe: true })
   private _formatters!: HomeAssistantFormatters;
@@ -206,21 +209,43 @@ export class HuiEnergyGasGraphCard extends LitElement implements LovelaceCard {
         )
       : undefined;
 
+    const totalCost =
+      this._totalCost !== undefined && this._hassConfig.currency
+        ? formatNumber(this._totalCost, this._i18n.locale, {
+            style: "currency",
+            currency: this._hassConfig.currency,
+          })
+        : undefined;
+
     return html`
       <ha-card>
         ${
           this._config.title
             ? html` <div class="card-header">
                 <span>${this._config.title}</span>
-                ${
-                  this._total
-                    ? html`<hui-energy-graph-chip
-                        .tooltip=${this._formatTotal(this._total)}
-                      >
-                        ${formattedTotal}
-                      </hui-energy-graph-chip>`
-                    : nothing
-                }
+                <div class="chips">
+                  ${
+                    this._total
+                      ? html`<hui-energy-graph-chip
+                          .tooltip=${this._formatTotal(this._total)}
+                        >
+                          ${formattedTotal}
+                        </hui-energy-graph-chip>`
+                      : nothing
+                  }
+                  ${
+                    totalCost
+                      ? html`<hui-energy-graph-chip
+                          .tooltip=${this._i18n.localize(
+                            "ui.panel.lovelace.cards.energy.energy_gas_graph.total_cost",
+                            { cost: totalCost }
+                          )}
+                        >
+                          ${totalCost}
+                        </hui-energy-graph-chip>`
+                      : nothing
+                  }
+                </div>
               </div>`
             : nothing
         }
@@ -242,9 +267,10 @@ export class HuiEnergyGasGraphCard extends LitElement implements LovelaceCard {
               this._displayPrecision ?? this._yAxisFractionDigits
             )}
             chart-type="bar"
+            ?loading=${!this._data}
           ></ha-chart-base>
           ${
-            !this._chartData.length
+            this._data && !this._chartData.length
               ? html`<div class="no-data">
                   ${
                     isToday(this._start)
@@ -325,6 +351,12 @@ export class HuiEnergyGasGraphCard extends LitElement implements LovelaceCard {
     this._yAxisFractionDigits = result.yAxisFractionDigits;
     this._chartData = result.chartData;
     this._total = result.total;
+    this._totalCost = calculateSourceTypeCost(
+      "gas",
+      energyData.prefs,
+      energyData.info,
+      energyData.stats
+    );
   }
 
   static styles = css`
@@ -336,6 +368,12 @@ export class HuiEnergyGasGraphCard extends LitElement implements LovelaceCard {
       justify-content: space-between;
       align-items: center;
       padding-bottom: 0;
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: var(--ha-space-2);
     }
     .content {
       padding: 16px;

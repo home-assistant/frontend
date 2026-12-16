@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import "../../../../src/panels/lovelace/cards/hui-sensor-card";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { SensorCardConfig } from "../../../../src/panels/lovelace/cards/types";
 
 vi.hoisted(() => {
@@ -52,13 +52,13 @@ describe("hui-sensor-card color and configuration", () => {
       entity_id: "sensor.temperature",
       state: "21.5",
       attributes: {},
-    } as HassEntity;
+    } as HassEntityState;
 
     const unavailableState = {
       entity_id: "sensor.temperature",
       state: "unavailable",
       attributes: {},
-    } as HassEntity;
+    } as HassEntityState;
 
     expect((card as any)._computeColor(activeState, "teal")).toBe(
       "var(--teal-color)"
@@ -75,7 +75,7 @@ describe("hui-sensor-card color and configuration", () => {
       entity_id: "sensor.battery",
       state: "15",
       attributes: { device_class: "battery" },
-    } as HassEntity;
+    } as HassEntityState;
 
     const color = (card as any)._computeColor(batteryState, "state");
     expect(color).toContain("--state-sensor-battery-low-color");
@@ -86,7 +86,7 @@ describe("hui-sensor-card color and configuration", () => {
       entity_id: "sensor.temperature",
       state: "21.5",
       attributes: {},
-    } as HassEntity;
+    } as HassEntityState;
 
     const defaultCard = makeCard();
     expect(

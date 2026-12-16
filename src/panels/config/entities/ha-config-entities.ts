@@ -90,6 +90,11 @@ import type {
   DataTableFiltersItems,
   DataTableFiltersValues,
 } from "../../../data/data_table_filters";
+import {
+  countActiveFilters,
+  hasFilterSelection,
+  matchesListFilter,
+} from "../../../data/data_table_filters";
 import { computeDeviceClassName } from "../../../data/entity/device_class";
 import { UNAVAILABLE } from "../../../data/entity/entity";
 import type {
@@ -270,7 +275,7 @@ export class HaConfigEntities extends LitElement {
   private _activeHiddenColumns?: string[];
 
   private get _availableAssistants() {
-    return getAvailableAssistants(this.cloudStatus, this.hass);
+    return getAvailableAssistants(this.cloudStatus, this.hass.config);
   }
 
   @query("hass-tabs-subpage-data-table", true)
@@ -507,8 +512,16 @@ export class HaConfigEntities extends LitElement {
               `
             : "—",
       },
-      created_at: getCreatedAtTableColumn(localize, this.hass),
-      modified_at: getModifiedAtTableColumn(localize, this.hass),
+      created_at: getCreatedAtTableColumn(
+        localize,
+        this.hass.locale,
+        this.hass.config
+      ),
+      modified_at: getModifiedAtTableColumn(
+        localize,
+        this.hass.locale,
+        this.hass.config
+      ),
       available: {
         title: localize("ui.panel.config.entities.picker.headers.availability"),
         sortable: true,
@@ -533,7 +546,6 @@ export class HaConfigEntities extends LitElement {
       labels: getLabelsTableColumn(),
       assistants: getAssistantsTableColumn(
         localize,
-        this.hass,
         this._availableAssistants,
         entitiesToCheck
       ),
@@ -669,13 +681,16 @@ export class HaConfigEntities extends LitElement {
           filter!.forEach((domain) => filteredDomains.add(domain));
         } else if (
           key === "ha-filter-device-classes" &&
-          Array.isArray(filter) &&
-          filter.length
+          hasFilterSelection(filter)
         ) {
-          filteredEntities = filteredEntities.filter((entry) => {
-            const deviceClass = this._getDeviceClass(entry);
-            return deviceClass != null && filter.includes(deviceClass);
-          });
+          // The device class comes from the state, so an entity without
+          // one, like a disabled entity, has an unknown class rather than
+          // none, and matches neither
+          filteredEntities = filteredEntities.filter(
+            (entry) =>
+              entry.entity_id in this.hass.states &&
+              matchesListFilter(filter, [this._getDeviceClass(entry)])
+          );
         } else if (
           key === "ha-filter-domains" &&
           Array.isArray(filter) &&
@@ -684,23 +699,23 @@ export class HaConfigEntities extends LitElement {
           filteredEntities = filteredEntities.filter((entity) =>
             (filter as string[]).includes(computeDomain(entity.entity_id))
           );
-        } else if (
-          key === "ha-filter-labels" &&
-          Array.isArray(filter) &&
-          filter.length
-        ) {
+        } else if (key === "ha-filter-labels" && hasFilterSelection(filter)) {
           filteredEntities = filteredEntities.filter((entity) =>
-            entity.labels.some((lbl) => (filter as string[]).includes(lbl))
+            matchesListFilter(filter, entity.labels)
           );
         } else if (
           key === "ha-filter-voice-assistants" &&
-          Array.isArray(filter) &&
-          filter.length
+          hasFilterSelection(filter)
         ) {
-          filteredEntities = filteredEntities.filter((entity) =>
-            getVoiceAssistantIds(exposedEntities, entity.entity_id).some((va) =>
-              (filter as string[]).includes(va)
-            )
+          // Until the exposure settings load, nothing is known to be
+          // exposed or not, so nothing matches
+          filteredEntities = filteredEntities.filter(
+            (entity) =>
+              !!exposedEntities &&
+              matchesListFilter(
+                filter,
+                getVoiceAssistantIds(exposedEntities, entity.entity_id)
+              )
           );
         }
       });
@@ -726,14 +741,15 @@ export class HaConfigEntities extends LitElement {
         const hidden = !!entry.hidden_by;
         const disabled = !!entry.disabled_by;
         const readonly = entry.readonly;
-        // Entities without a state (disabled ones) count as unavailable too,
-        // so the Available and Unavailable filters are exact opposites. An
-        // empty state, like that of a cleared text helper, is a valid one.
+        // An empty state, like that of a cleared text helper, is a valid one.
+        // Entities without a state (disabled ones) are neither available nor
+        // unavailable, so the Unavailable filter only lists entities that are
+        // enabled but not working, matching the Status column.
         const available = !!entity && entity.state !== UNAVAILABLE;
 
         if (!(
           (showAvailable && available) ||
-          (showUnavailable && !available) ||
+          (showUnavailable && unavailable) ||
           (showRestored && restored) ||
           (showVisible && !hidden) ||
           (showHidden && hidden) ||
@@ -884,7 +900,6 @@ export class HaConfigEntities extends LitElement {
 
     return html`
       <hass-tabs-subpage-data-table
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config"
         .route=${this.route}
@@ -896,16 +911,7 @@ export class HaConfigEntities extends LitElement {
           { number: filteredEntities.length }
         )}
         has-filters
-        .filters=${
-          Object.values(this._filters).filter((filter) =>
-            Array.isArray(filter)
-              ? filter.length
-              : filter &&
-                Object.values(filter).some((val) =>
-                  Array.isArray(val) ? val.length : val
-                )
-          ).length
-        }
+        .filters=${countActiveFilters(Object.values(this._filters))}
         selectable
         .selected=${this._selected.length}
         .initialGroupColumn=${this._tableSettings.grouping}
@@ -929,7 +935,6 @@ export class HaConfigEntities extends LitElement {
         class=${this.narrow ? "narrow" : ""}
       >
         <ha-integration-overflow-menu
-          .hass=${this.hass}
           slot="toolbar-icon"
         ></ha-integration-overflow-menu>
 
@@ -1278,12 +1283,13 @@ export class HaConfigEntities extends LitElement {
   private _fetchExposedEntities = async () => {
     try {
       this._exposedEntities = (
-        await listExposedEntities(this.hass)
+        await listExposedEntities(this.hass.callWS)
       ).exposed_entities;
     } catch (err) {
       // eslint-disable-next-line no-console
       console.error("Failed to fetch exposed entities", err);
-      this._exposedEntities = {};
+      // Unknown rather than empty, so "No voice assistant" doesn't match
+      this._exposedEntities = undefined;
     }
   };
 
@@ -1569,7 +1575,12 @@ ${rejected
   };
 
   private _restoreEntityIdSelected = () => {
-    regenerateEntityIds(this, this.hass, this._selected);
+    regenerateEntityIds(
+      this,
+      this.hass.callWS,
+      this.hass.localize,
+      this._selected
+    );
 
     this._clearSelection();
   };
@@ -1581,7 +1592,7 @@ ${rejected
 
     const manifestsProm = this._manifests
       ? undefined
-      : fetchIntegrationManifests(this.hass);
+      : fetchIntegrationManifests(this.hass.callWS);
     const helperDomains = [
       ...new Set(this._selected.map((s) => computeDomain(s))),
     ].filter((d) => isHelperDomain(d));
@@ -1686,9 +1697,17 @@ ${rejected
         [...filteredDomains][0]
       )
     ) {
-      protocolIntegrationPicked(this, this.hass, [...filteredDomains][0], {
-        config_entry: filteredConfigEntry?.entry_id,
-      });
+      protocolIntegrationPicked(
+        this,
+        this.hass.callWS,
+        this.hass.localize,
+        this.hass.loadBackendTranslation,
+        this.hass.config,
+        [...filteredDomains][0],
+        {
+          config_entry: filteredConfigEntry?.entry_id,
+        }
+      );
       return;
     }
 
@@ -1759,7 +1778,7 @@ ${rejected
   // are configured manually in YAML, same as on the voice assistants expose page
   private _exposableAssistants = memoize(
     (cloudStatus: CloudStatus | undefined, hass: HomeAssistant) =>
-      getAvailableAssistants(cloudStatus, hass).filter(
+      getAvailableAssistants(cloudStatus, hass.config).filter(
         (assistant) =>
           !(
             cloudStatus?.logged_in &&
@@ -1817,7 +1836,7 @@ ${rejected
           assistant,
           entityIds: (
             await exposeEntities(
-              this.hass,
+              this.hass.callWS,
               [assistant],
               entityIds,
               shouldExpose
@@ -1866,7 +1885,12 @@ ${rejected
         changedEntities
           .filter(({ entityIds }) => entityIds.length)
           .map(({ assistant, entityIds }) =>
-            exposeEntities(this.hass, [assistant], entityIds, !shouldExpose)
+            exposeEntities(
+              this.hass.callWS,
+              [assistant],
+              entityIds,
+              !shouldExpose
+            )
           )
       );
     } catch (err: any) {

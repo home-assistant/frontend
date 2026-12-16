@@ -10,6 +10,10 @@ import {
   isSameLogbookEntry,
 } from "../../../src/panels/logbook/logbook-entry-model";
 import type { LogbookEntry } from "../../../src/data/logbook";
+import type {
+  BuildLogbookItemOptions,
+  LogbookNameDetail,
+} from "../../../src/panels/logbook/logbook-entry-model";
 import type { HomeAssistant } from "../../../src/types";
 import {
   mockArea,
@@ -18,17 +22,61 @@ import {
   mockStateObj,
 } from "../../common/entity/context/context-mock";
 
-const baseHass = (partial: Partial<HomeAssistant>): HomeAssistant =>
-  ({
-    language: "en",
-    translationMetadata: { translations: {} },
-    states: {},
-    entities: {},
-    devices: {},
-    areas: {},
-    floors: {},
-    ...partial,
-  }) as unknown as HomeAssistant;
+const baseValues = ({
+  states = {},
+  entities = {},
+  devices = {},
+  areas = {},
+  floors = {},
+  localize = (() => "") as HomeAssistant["localize"],
+  formatEntityState = ((_stateObj, state) =>
+    state ?? "") as HomeAssistant["formatEntityState"],
+  formatEntityAttributeValue = (() =>
+    "") as HomeAssistant["formatEntityAttributeValue"],
+}: Partial<HomeAssistant>) => ({
+  states,
+  registries: { entities, devices, areas, floors },
+  localize,
+  formatters: { formatEntityState, formatEntityAttributeValue },
+});
+
+type TestValues = ReturnType<typeof baseValues>;
+
+const displayOf = (
+  values: TestValues,
+  entityId: string,
+  nameDetail?: LogbookNameDetail
+) =>
+  entityDisplay(values.states[entityId], values.registries, false, nameDetail);
+
+const causeOf = (
+  values: TestValues,
+  item: LogbookEntry,
+  userIdToName: Record<string, string>,
+  systemUserIds?: Set<string>
+) =>
+  computeLogbookCause(
+    values.states,
+    values.registries,
+    values.localize,
+    item,
+    userIdToName,
+    systemUserIds
+  );
+
+const itemOf = (
+  values: TestValues,
+  item: LogbookEntry,
+  opts?: BuildLogbookItemOptions
+) =>
+  computeLogbookItem(
+    values.states,
+    values.registries,
+    values.localize,
+    values.formatters,
+    item,
+    opts
+  );
 
 const entry = (partial: Partial<LogbookEntry>): LogbookEntry => ({
   when: 0,
@@ -76,7 +124,7 @@ describe("classifyLogbookEntry", () => {
 });
 
 describe("entityDisplay", () => {
-  const hass = baseHass({
+  const values = baseValues({
     states: {
       "sensor.allee_battery": mockStateObj({
         entity_id: "sensor.allee_battery",
@@ -102,42 +150,42 @@ describe("entityDisplay", () => {
   });
 
   it("shows 'Area ▸ Device' with no name detail (defaults to full)", () => {
-    expect(entityDisplay(hass, "sensor.allee_battery")).toEqual({
+    expect(displayOf(values, "sensor.allee_battery")).toEqual({
       primary: "Battery state",
       secondary: "Allée ▸ Caméra Allée",
     });
   });
 
   it("shows 'Area ▸ Device' for the 'area' name detail", () => {
-    expect(entityDisplay(hass, "sensor.allee_battery", "area")).toEqual({
+    expect(displayOf(values, "sensor.allee_battery", "area")).toEqual({
       primary: "Battery state",
       secondary: "Allée ▸ Caméra Allée",
     });
   });
 
   it("shows the device only for the 'device' name detail", () => {
-    expect(entityDisplay(hass, "sensor.allee_battery", "device")).toEqual({
+    expect(displayOf(values, "sensor.allee_battery", "device")).toEqual({
       primary: "Battery state",
       secondary: "Caméra Allée",
     });
   });
 
   it("shows no context for the 'entity' name detail", () => {
-    expect(entityDisplay(hass, "sensor.allee_battery", "entity")).toEqual({
+    expect(displayOf(values, "sensor.allee_battery", "entity")).toEqual({
       primary: "Battery state",
       secondary: undefined,
     });
   });
 
   it("shows no context for the 'none' name detail", () => {
-    expect(entityDisplay(hass, "sensor.allee_battery", "none")).toEqual({
+    expect(displayOf(values, "sensor.allee_battery", "none")).toEqual({
       primary: "Battery state",
       secondary: undefined,
     });
   });
 
   it("drops the device from context when the entity uses the device name", () => {
-    const h = baseHass({
+    const h = baseValues({
       states: { "sensor.desk": mockStateObj({ entity_id: "sensor.desk" }) },
       entities: {
         "sensor.desk": mockEntity({
@@ -156,14 +204,14 @@ describe("entityDisplay", () => {
       areas: { area_1: mockArea({ area_id: "area_1", name: "Office" }) },
     });
     // entity has no own name -> primary is the device name, context is area only
-    expect(entityDisplay(h, "sensor.desk")).toEqual({
+    expect(displayOf(h, "sensor.desk")).toEqual({
       primary: "Desk",
       secondary: "Office",
     });
   });
 
   describe("with a parent device", () => {
-    const h = baseHass({
+    const h = baseValues({
       states: {
         "sensor.outlet_1_power": mockStateObj({
           entity_id: "sensor.outlet_1_power",
@@ -194,21 +242,21 @@ describe("entityDisplay", () => {
     });
 
     it("shows 'Area ▸ Parent ▸ Device' by default", () => {
-      expect(entityDisplay(h, "sensor.outlet_1_power")).toEqual({
+      expect(displayOf(h, "sensor.outlet_1_power")).toEqual({
         primary: "Power",
         secondary: "Garage ▸ Power strip ▸ Outlet 1",
       });
     });
 
     it("shows 'Parent ▸ Device' for the 'device' name detail", () => {
-      expect(entityDisplay(h, "sensor.outlet_1_power", "device")).toEqual({
+      expect(displayOf(h, "sensor.outlet_1_power", "device")).toEqual({
         primary: "Power",
         secondary: "Power strip ▸ Outlet 1",
       });
     });
 
     it("shows no context for the 'entity' name detail", () => {
-      expect(entityDisplay(h, "sensor.outlet_1_power", "entity")).toEqual({
+      expect(displayOf(h, "sensor.outlet_1_power", "entity")).toEqual({
         primary: "Power",
         secondary: undefined,
       });
@@ -216,7 +264,7 @@ describe("entityDisplay", () => {
   });
 
   it("returns an empty display for a deleted entity", () => {
-    expect(entityDisplay(baseHass({}), "light.removed")).toEqual({});
+    expect(displayOf(baseValues({}), "light.removed")).toEqual({});
   });
 });
 
@@ -225,9 +273,9 @@ describe("computeLogbookCause", () => {
     ((key: string) => table[key] ?? "") as HomeAssistant["localize"];
 
   it("uses state kind and entity id as name when source names an entity", () => {
-    const hass = baseHass({ localize: localizeStub() });
-    const cause = computeLogbookCause(
-      hass,
+    const values = baseValues({ localize: localizeStub() });
+    const cause = causeOf(
+      values,
       entry({
         domain: "automation",
         source: "state of binary_sensor.porte",
@@ -235,19 +283,19 @@ describe("computeLogbookCause", () => {
       {}
     );
     expect(cause?.type).toBe("state");
-    // Entity not in hass.states — falls back to entity id
+    // Entity not in the states — falls back to entity id
     expect(cause?.name).toBe("binary_sensor.porte");
     expect(cause?.entityId).toBe("binary_sensor.porte");
   });
 
   it("labels a service call with the domain name and integration kind", () => {
-    const hass = baseHass({
+    const values = baseValues({
       localize: localizeStub({
         "component.light.title": "Light",
       }),
     });
-    const cause = computeLogbookCause(
-      hass,
+    const cause = causeOf(
+      values,
       entry({
         context_event_type: "call_service",
         context_domain: "light",
@@ -260,10 +308,10 @@ describe("computeLogbookCause", () => {
     expect(cause?.brandDomain).toBe("light");
   });
 
-  it("uses entity id as name when source entity is not in hass", () => {
-    const hass = baseHass({ localize: localizeStub() });
-    const cause = computeLogbookCause(
-      hass,
+  it("uses entity id as name when source entity has no state", () => {
+    const values = baseValues({ localize: localizeStub() });
+    const cause = causeOf(
+      values,
       entry({ domain: "automation", source: "numeric state of sensor.temp" }),
       {}
     );
@@ -272,9 +320,9 @@ describe("computeLogbookCause", () => {
   });
 
   it("uses scheduled kind for time-based triggers", () => {
-    const hass = baseHass({ localize: localizeStub() });
-    const cause = computeLogbookCause(
-      hass,
+    const values = baseValues({ localize: localizeStub() });
+    const cause = causeOf(
+      values,
       entry({ domain: "automation", source: "time pattern" }),
       {}
     );
@@ -282,9 +330,9 @@ describe("computeLogbookCause", () => {
   });
 
   it("flags a system user when its id is in the system set", () => {
-    const hass = baseHass({ localize: localizeStub() });
-    const cause = computeLogbookCause(
-      hass,
+    const values = baseValues({ localize: localizeStub() });
+    const cause = causeOf(
+      values,
       entry({ context_user_id: "cloud_user" }),
       { cloud_user: "Home Assistant Cloud" },
       new Set(["cloud_user"])
@@ -295,9 +343,9 @@ describe("computeLogbookCause", () => {
   });
 
   it("does not flag a regular user as a system user", () => {
-    const hass = baseHass({ localize: localizeStub() });
-    const cause = computeLogbookCause(
-      hass,
+    const values = baseValues({ localize: localizeStub() });
+    const cause = causeOf(
+      values,
       entry({ context_user_id: "person_1" }),
       { person_1: "Alice" },
       new Set(["cloud_user"])
@@ -353,7 +401,7 @@ describe("computeLogbookGlyph", () => {
 
 describe("computeLogbookItem", () => {
   it("builds an entity item (name, state as 'value', context, glyph)", () => {
-    const hass = baseHass({
+    const values = baseValues({
       localize: ((key: string) => key) as HomeAssistant["localize"],
       formatEntityState: ((_stateObj: any, state: string) =>
         state === "on"
@@ -382,8 +430,8 @@ describe("computeLogbookItem", () => {
       },
       areas: { area_1: mockArea({ area_id: "area_1", name: "Salon" }) },
     });
-    const model = computeLogbookItem(
-      hass,
+    const model = itemOf(
+      values,
       entry({ entity_id: "light.salon", state: "on", when: 1000 }),
       {}
     );
@@ -396,15 +444,15 @@ describe("computeLogbookItem", () => {
   });
 
   it("builds an automation item ('Triggered' value, automation glyph, trigger cause)", () => {
-    const hass = baseHass({
+    const values = baseValues({
       localize: ((key: string) =>
         ({
           "ui.components.logbook.automation_triggered": "Triggered",
           "ui.components.logbook.trigger_type.state": "State",
         })[key] ?? "") as HomeAssistant["localize"],
     });
-    const model = computeLogbookItem(
-      hass,
+    const model = itemOf(
+      values,
       entry({
         entity_id: "automation.x",
         domain: "automation",
@@ -423,11 +471,11 @@ describe("computeLogbookItem", () => {
   });
 
   it("builds an integration item (message as 'phrase', brand glyph)", () => {
-    const hass = baseHass({
+    const values = baseValues({
       localize: (() => "") as HomeAssistant["localize"],
     });
-    const model = computeLogbookItem(
-      hass,
+    const model = itemOf(
+      values,
       entry({ domain: "zha", name: "Remote", message: "button pressed" }),
       {}
     );
@@ -443,13 +491,13 @@ describe("computeLogbookItem", () => {
   });
 
   it("shows 'Ran' for a script started by something else (context, no source)", () => {
-    const hass = baseHass({
+    const values = baseValues({
       localize: ((key: string) =>
         ({ "ui.components.logbook.script_ran": "Ran" })[key] ??
         "") as HomeAssistant["localize"],
     });
-    const model = computeLogbookItem(
-      hass,
+    const model = itemOf(
+      values,
       entry({
         entity_id: "script.x",
         domain: "script",
@@ -596,12 +644,14 @@ describe("computeRunTraceLink", () => {
 });
 
 describe("computeLogbookItem cause", () => {
-  const hass = baseHass({ localize: (() => "") as HomeAssistant["localize"] });
+  const values = baseValues({
+    localize: (() => "") as HomeAssistant["localize"],
+  });
   const users = { user_1: "Alice" };
 
   it("prefers the automation over the user who ran it", () => {
-    const model = computeLogbookItem(
-      hass,
+    const model = itemOf(
+      values,
       entry({
         entity_id: "light.ceiling",
         state: "on",
@@ -617,8 +667,8 @@ describe("computeLogbookItem cause", () => {
   });
 
   it("keeps the user for a direct action call", () => {
-    const model = computeLogbookItem(
-      hass,
+    const model = itemOf(
+      values,
       entry({
         entity_id: "light.ceiling",
         state: "on",
@@ -634,8 +684,8 @@ describe("computeLogbookItem cause", () => {
   });
 
   it("falls back to the context cause without a user", () => {
-    const model = computeLogbookItem(
-      hass,
+    const model = itemOf(
+      values,
       entry({
         entity_id: "light.ceiling",
         state: "on",
@@ -648,8 +698,8 @@ describe("computeLogbookItem cause", () => {
   });
 
   it("leaves the cause empty without any context", () => {
-    const model = computeLogbookItem(
-      hass,
+    const model = itemOf(
+      values,
       entry({ entity_id: "light.ceiling", state: "on" }),
       { userIdToName: users }
     );
@@ -659,11 +709,11 @@ describe("computeLogbookItem cause", () => {
 
 describe("computeLogbookItem run rows", () => {
   it("uses the run label instead of the raw backend message", () => {
-    const hass = baseHass({
+    const values = baseValues({
       localize: ((key: string) => key) as HomeAssistant["localize"],
     });
-    const model = computeLogbookItem(
-      hass,
+    const model = itemOf(
+      values,
       entry({
         entity_id: "automation.wake_up",
         domain: "automation",
@@ -679,11 +729,11 @@ describe("computeLogbookItem run rows", () => {
   });
 
   it("keeps the custom message of a domain-only entry (logbook.log)", () => {
-    const hass = baseHass({
+    const values = baseValues({
       localize: ((key: string) => key) as HomeAssistant["localize"],
     });
-    const model = computeLogbookItem(
-      hass,
+    const model = itemOf(
+      values,
       entry({ domain: "script", name: "Backup", message: "Backup finished" }),
       {}
     );
@@ -691,11 +741,11 @@ describe("computeLogbookItem run rows", () => {
   });
 
   it("uses the run label for a run with a trigger source", () => {
-    const hass = baseHass({
+    const values = baseValues({
       localize: ((key: string) => key) as HomeAssistant["localize"],
     });
-    const model = computeLogbookItem(
-      hass,
+    const model = itemOf(
+      values,
       entry({
         entity_id: "automation.wake_up",
         domain: "automation",
@@ -711,11 +761,11 @@ describe("computeLogbookItem run rows", () => {
   });
 
   it("uses the run label for a started script", () => {
-    const hass = baseHass({
+    const values = baseValues({
       localize: ((key: string) => key) as HomeAssistant["localize"],
     });
-    const model = computeLogbookItem(
-      hass,
+    const model = itemOf(
+      values,
       entry({
         entity_id: "script.backup",
         domain: "script",
@@ -732,11 +782,11 @@ describe("computeLogbookItem run rows", () => {
 
   // logbook.log with an automation entity_id used to show "Triggered" (#53746)
   it("keeps a custom message logged for an automation", () => {
-    const hass = baseHass({
+    const values = baseValues({
       localize: ((key: string) => key) as HomeAssistant["localize"],
     });
-    const model = computeLogbookItem(
-      hass,
+    const model = itemOf(
+      values,
       entry({
         entity_id: "automation.wake_up",
         domain: "automation",
@@ -752,11 +802,11 @@ describe("computeLogbookItem run rows", () => {
   });
 
   it("only treats the domain's own run message as a run", () => {
-    const hass = baseHass({
+    const values = baseValues({
       localize: ((key: string) => key) as HomeAssistant["localize"],
     });
-    const automation = computeLogbookItem(
-      hass,
+    const automation = itemOf(
+      values,
       entry({
         entity_id: "automation.wake_up",
         domain: "automation",
@@ -765,8 +815,8 @@ describe("computeLogbookItem run rows", () => {
       }),
       {}
     );
-    const script = computeLogbookItem(
-      hass,
+    const script = itemOf(
+      values,
       entry({
         entity_id: "script.backup",
         domain: "script",

@@ -1,12 +1,27 @@
-import type { PropertyValues } from "lit";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
+import type { LocalizeFunc } from "../../../common/translations/localize";
+import {
+  apiContext,
+  configContext,
+  formattersContext,
+} from "../../../data/context";
 import { debounce } from "../../../common/util/debounce";
 import "../../../components/ha-slider";
 import "../../../components/entity/ha-entity-toggle";
 import { UNAVAILABLE, UNKNOWN } from "../../../data/entity/entity";
-import type { HomeAssistant } from "../../../types";
-import { hasConfigOrEntityChanged } from "../common/has-changed";
+import type {
+  HomeAssistantApi,
+  HomeAssistantConfig,
+  HomeAssistantFormatters,
+} from "../../../types";
 import "../components/hui-generic-entity-row";
 import { createEntityNotFoundWarning } from "../components/hui-warning";
 import type { EntityConfig, LovelaceRow } from "./types";
@@ -20,9 +35,33 @@ import type { HaSlider } from "../../../components/ha-slider";
 
 @customElement("hui-fan-entity-row")
 class HuiFanEntityRow extends LitElement implements LovelaceRow {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @state() private _config?: EntityConfig;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["_config", "entity"] })
+  private _stateObj?: HassEntityState;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  @transform<
+    HomeAssistantFormatters,
+    HomeAssistantFormatters["formatEntityState"]
+  >({
+    transformer: ({ formatEntityState }) => formatEntityState,
+  })
+  private _formatEntityState!: HomeAssistantFormatters["formatEntityState"];
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig>({
+    transformer: ({ config }) => config,
+  })
+  private _hassConfig!: HassConfig;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   private _loaded?: boolean;
 
@@ -58,21 +97,17 @@ class HuiFanEntityRow extends LitElement implements LovelaceRow {
     this._attachObserver();
   }
 
-  protected shouldUpdate(changedProps: PropertyValues<this>): boolean {
-    return hasConfigOrEntityChanged(this, changedProps);
-  }
-
   protected render() {
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return nothing;
     }
 
-    const stateObj = this.hass.states[this._config.entity];
+    const stateObj = this._stateObj;
 
     if (!stateObj) {
       return html`
         <hui-warning>
-          ${createEntityNotFoundWarning(this.hass.localize, this.hass.config)}
+          ${createEntityNotFoundWarning(this._localize, this._hassConfig)}
         </hui-warning>
       `;
     }
@@ -95,7 +130,7 @@ class HuiFanEntityRow extends LitElement implements LovelaceRow {
         stateObj.state === UNKNOWN);
 
     return html`
-      <hui-generic-entity-row .hass=${this.hass} .config=${this._config}>
+      <hui-generic-entity-row .stateObj=${stateObj} .config=${this._config}>
         ${
           supportSpeedPercentage && !supportsOnOff
             ? html`
@@ -110,7 +145,7 @@ class HuiFanEntityRow extends LitElement implements LovelaceRow {
                     @change=${this._selectedValueChanged}
                   ></ha-slider>
                   <span class="state">
-                    ${this.hass.formatEntityState(stateObj)}
+                    ${this._formatEntityState(stateObj)}
                   </span>
                 </div>
               `
@@ -124,7 +159,7 @@ class HuiFanEntityRow extends LitElement implements LovelaceRow {
                       `
                     : html`
                         <div class="text-content">
-                          ${this.hass.formatEntityState(stateObj)}
+                          ${this._formatEntityState(stateObj)}
                         </div>
                       `
                 }
@@ -186,11 +221,11 @@ class HuiFanEntityRow extends LitElement implements LovelaceRow {
   }
 
   private _selectedValueChanged(ev: Event): void {
-    const stateObj = this.hass!.states[this._config!.entity];
+    const stateObj = this._stateObj!;
     const value = Number((ev.target as HaSlider).value);
 
     if (value !== stateObj.attributes.percentage) {
-      this.hass!.callService("fan", "set_percentage", {
+      this._api.callService("fan", "set_percentage", {
         entity_id: stateObj.entity_id,
         percentage: value,
       });

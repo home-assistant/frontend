@@ -1,6 +1,6 @@
 import type {
-  HassEntityAttributeBase,
-  HassEntityBase,
+  HassEntityStateAttributeBase,
+  HassEntityStateBase,
 } from "home-assistant-js-websocket";
 import type { LocalizeFunc } from "../common/translations/localize";
 import { showEnterCodeDialog } from "../dialogs/enter-code/show-enter-code-dialog";
@@ -12,12 +12,12 @@ export enum LockEntityFeature {
   OPEN = 1,
 }
 
-interface LockEntityAttributes extends HassEntityAttributeBase {
+interface LockEntityAttributes extends HassEntityStateAttributeBase {
   code_format?: string;
   changed_by?: string | null;
 }
 
-export interface LockEntity extends HassEntityBase {
+export interface LockEntity extends HassEntityStateBase {
   attributes: LockEntityAttributes;
 }
 

@@ -57,7 +57,7 @@ const generateNavigationPanelCommands = (
     .map(([_panelKey, panel]) => {
       const icon = getPanelIcon(panel) || "mdi:view-dashboard";
 
-      const primary = getPanelTitle({ localize }, panel) || panel.url_path;
+      const primary = getPanelTitle(localize, panel) || panel.url_path;
 
       const panelApp = apps?.find(({ slug }) => slug === panel.url_path);
 
@@ -98,7 +98,12 @@ const generateNavigationConfigSectionCommands = (
 ): BaseNavigationCommand[] => {
   const items: NavigationInfo[] = [];
   const allPages = Object.values(configSections).flat();
-  const visiblePages = filterNavigationPages(hass, allPages, filterOptions);
+  const visiblePages = filterNavigationPages(
+    hass,
+    hass.entities,
+    allPages,
+    filterOptions
+  );
 
   for (const page of visiblePages) {
     const info = getNavigationInfoFromConfig(hass.localize, page);
@@ -199,7 +204,7 @@ const generateReloadCommands = (
   hass: HomeAssistant
 ): ActionCommandComboBoxItem[] => {
   // Get all domains that have a direct "reload" service
-  const reloadableDomains = componentsWithService(hass, "reload");
+  const reloadableDomains = componentsWithService(hass.services, "reload");
 
   const commands = reloadableDomains.map((domain) => ({
     primary:

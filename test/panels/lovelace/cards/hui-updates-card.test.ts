@@ -1,9 +1,8 @@
 import { ContextProvider } from "@lit/context";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   configContext,
-  formattersContext,
   internationalizationContext,
   statesContext,
 } from "../../../../src/data/context";
@@ -12,12 +11,11 @@ import type { HuiUpdatesCard } from "../../../../src/panels/lovelace/cards/hui-u
 import type { UpdatesCardConfig } from "../../../../src/panels/lovelace/cards/types";
 import type {
   HomeAssistantConfig,
-  HomeAssistantFormatters,
   HomeAssistantInternationalization,
 } from "../../../../src/types";
 
-const { filterUpdateEntities } = vi.hoisted(() => ({
-  filterUpdateEntities: vi.fn((): { entity_id: string }[] => []),
+const { countInstallableUpdates } = vi.hoisted(() => ({
+  countInstallableUpdates: vi.fn((): number => 0),
 }));
 
 // Bundler-defined globals the card's import graph reads at eval time.
@@ -34,25 +32,18 @@ vi.hoisted(() => {
 });
 
 vi.mock("../../../../src/data/update", () => ({
-  filterUpdateEntities,
-  updateCanInstall: vi.fn(() => true),
+  countInstallableUpdates,
 }));
 
 interface Mounted {
   element: HuiUpdatesCard;
   states: ContextProvider<typeof statesContext>;
-  formatters: ContextProvider<typeof formattersContext>;
 }
-
-const formatters = {
-  formatEntityName: vi.fn((stateObj) => stateObj.entity_id),
-} as unknown as HomeAssistantFormatters;
 
 let hosts: HTMLElement[] = [];
 
 const mount = async (
-  config: Partial<UpdatesCardConfig> = {},
-  withFormatters = true
+  config: Partial<UpdatesCardConfig> = {}
 ): Promise<Mounted> => {
   const host = document.createElement("div");
   new ContextProvider(host, {
@@ -66,15 +57,9 @@ const mount = async (
     context: configContext,
     initialValue: { user: { is_admin: true } } as HomeAssistantConfig,
   });
-  const formattersProvider = new ContextProvider(host, {
-    context: formattersContext,
-    initialValue: (withFormatters
-      ? formatters
-      : undefined) as HomeAssistantFormatters,
-  });
   const states = new ContextProvider(host, {
     context: statesContext,
-    initialValue: {} as HassEntities,
+    initialValue: {} as HassEntityStates,
   });
 
   const element = document.createElement("hui-updates-card") as HuiUpdatesCard;
@@ -88,7 +73,7 @@ const mount = async (
   hosts.push(host);
   await element.updateComplete;
 
-  return { element, states, formatters: formattersProvider };
+  return { element, states };
 };
 
 afterEach(() => {
@@ -98,34 +83,27 @@ afterEach(() => {
 });
 
 describe("hui-updates-card", () => {
-  // willUpdate() and render() previously each called _getUpdateEntities()
-  // independently; this pins the count to one call per states change so a
-  // future edit can't silently reintroduce the duplicate.
-  it("computes update entities once per states change", async () => {
+  // A changed count makes render() run, so a second call there would show.
+  it("counts updates once per states change", async () => {
     const { element, states } = await mount();
 
-    filterUpdateEntities.mockClear();
+    countInstallableUpdates.mockClear();
+    countInstallableUpdates.mockReturnValueOnce(1);
 
     states.setValue({ ...states.value });
 
     await element.updateComplete;
 
-    expect(filterUpdateEntities).toHaveBeenCalledTimes(1);
+    expect(countInstallableUpdates).toHaveBeenCalledTimes(1);
   });
 
-  // Contexts arrive in any order. The count is recomputed after willUpdate,
-  // so visibility evaluated there would keep the card hidden until the next
-  // states change.
-  it("shows the card when the formatters arrive after the states", async () => {
-    filterUpdateEntities.mockReturnValue([{ entity_id: "update.a" }]);
-    const { element, formatters: formattersProvider } = await mount(
-      { hide_empty: true },
-      false
-    );
+  it("shows the card once an update is found", async () => {
+    const { element, states } = await mount({ hide_empty: true });
 
     expect(element.hidden).toBe(true);
 
-    formattersProvider.setValue(formatters);
+    countInstallableUpdates.mockReturnValueOnce(1);
+    states.setValue({ ...states.value });
     await element.updateComplete;
 
     expect(element.hidden).toBe(false);

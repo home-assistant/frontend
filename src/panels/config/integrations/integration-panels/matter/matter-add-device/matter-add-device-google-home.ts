@@ -1,29 +1,28 @@
 import { LitElement, html } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../../../common/translations/localize";
 import "../../../../../../components/ha-icon-next";
-import type { HomeAssistant } from "../../../../../../types";
 import { sharedStyles } from "./matter-add-device-shared-styles";
 
 @customElement("matter-add-device-google-home")
 class MatterAddDeviceGoogleHome extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   render() {
     return html`
       <div class="content">
         <ol>
           <li>
-            ${this.hass.localize(
-              `ui.dialogs.matter-add-device.google_home.step_1`
-            )}
+            ${this._localize(`ui.dialogs.matter-add-device.google_home.step_1`)}
           </li>
           <li>
-            ${this.hass.localize(
+            ${this._localize(
               `ui.dialogs.matter-add-device.google_home.step_2`,
               {
                 linked_matter_apps_services: html`<b
-                  >${this.hass.localize(
+                  >${this._localize(
                     `ui.dialogs.matter-add-device.google_home.linked_matter_apps_services`
                   )}</b
                 >`,
@@ -31,11 +30,11 @@ class MatterAddDeviceGoogleHome extends LitElement {
             )}
           </li>
           <li>
-            ${this.hass.localize(
+            ${this._localize(
               `ui.dialogs.matter-add-device.google_home.step_3`,
               {
                 link_apps_services: html`<b
-                  >${this.hass.localize(
+                  >${this._localize(
                     `ui.dialogs.matter-add-device.google_home.link_apps_services`
                   )}</b
                 >`,
@@ -49,13 +48,13 @@ class MatterAddDeviceGoogleHome extends LitElement {
               @keydown=${this._nextStep}
               @click=${this._nextStep}
             >
-              ${this.hass.localize(
+              ${this._localize(
                 `ui.dialogs.matter-add-device.google_home.no_home_assistant`
               )}
             </span>
           </li>
           <li>
-            ${this.hass.localize(
+            ${this._localize(
               `ui.dialogs.matter-add-device.google_home.redirect`
             )}
           </li>

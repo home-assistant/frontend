@@ -39,15 +39,16 @@ export default <T extends Constructor<HassBaseEl>>(superClass: T) =>
         });
         this._applyTheme(mql.matches);
         storeState(this.hass!);
-        saveThemePreferences(this.hass!, this.hass!.selectedTheme!).catch(
-          () => {
-            fireEvent(this, "hass-notification", {
-              message: this.hass!.localize(
-                "ui.notification_toast.theme_save_failed"
-              ),
-            });
-          }
-        );
+        saveThemePreferences(
+          this.hass!.connection,
+          this.hass!.selectedTheme!
+        ).catch(() => {
+          fireEvent(this, "hass-notification", {
+            message: this.hass!.localize(
+              "ui.notification_toast.theme_save_failed"
+            ),
+          });
+        });
       });
       mql.addEventListener("change", (ev) => this._applyTheme(ev.matches));
       if (!this._themeApplied && mql.matches) {
@@ -77,7 +78,7 @@ export default <T extends Constructor<HassBaseEl>>(superClass: T) =>
         this._applyTheme(mql.matches);
       });
 
-      subscribeThemePreferences(this.hass!, ({ value }) => {
+      subscribeThemePreferences(this.hass!.connection, ({ value }) => {
         if (!value) {
           return;
         }

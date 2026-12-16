@@ -1,6 +1,8 @@
 import { html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
 import type {
   HaFormSchema,
@@ -10,7 +12,6 @@ import {
   DEFAULT_FOOTER_MAX_WIDTH_PX,
   type LovelaceViewFooterConfig,
 } from "../../../../data/lovelace/config/view";
-import type { HomeAssistant } from "../../../../types";
 
 const SCHEMA = [
   {
@@ -28,7 +29,7 @@ const SCHEMA = [
 
 @customElement("hui-view-footer-settings-editor")
 export class HuiViewFooterSettingsEditor extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public config?: LovelaceViewFooterConfig;
 
@@ -39,7 +40,6 @@ export class HuiViewFooterSettingsEditor extends LitElement {
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
         .schema=${SCHEMA}
         .computeLabel=${this._computeLabel}
@@ -61,7 +61,7 @@ export class HuiViewFooterSettingsEditor extends LitElement {
   }
 
   private _computeLabel = (schema: SchemaUnion<typeof SCHEMA>) =>
-    this.hass.localize(
+    this._localize(
       `ui.panel.lovelace.editor.edit_view_footer.settings.${schema.name}`
     );
 }

@@ -1,8 +1,7 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import type { EntityRegistryDisplayEntry } from "../../../data/entity/entity_registry";
 import type { HomeAssistant } from "../../../types";
-import { processConfigEntities } from "./process-config-entities";
 
 export function hasConfigChanged(
   element: any,
@@ -44,8 +43,8 @@ function compareEntityState(
   newHass: HomeAssistant,
   entityId: string
 ) {
-  const oldState = oldHass.states[entityId] as HassEntity | undefined;
-  const newState = newHass.states[entityId] as HassEntity | undefined;
+  const oldState = oldHass.states[entityId] as HassEntityState | undefined;
+  const newState = newHass.states[entityId] as HassEntityState | undefined;
 
   return oldState !== newState;
 }
@@ -83,34 +82,4 @@ export function hasConfigOrEntityChanged(
     compareEntityState(oldHass, newHass, element._config!.entity) ||
     compareEntityDisplayEntry(oldHass, newHass, element._config!.entity)
   );
-}
-
-// Check if config or Entities changed
-export function hasConfigOrEntitiesChanged(
-  element: any,
-  changedProps: PropertyValues
-): boolean {
-  if (hasConfigChanged(element, changedProps)) {
-    return true;
-  }
-
-  if (!changedProps.has("hass")) {
-    return false;
-  }
-
-  const oldHass = changedProps.get("hass") as HomeAssistant;
-  const newHass = element.hass as HomeAssistant;
-
-  const entities = processConfigEntities(element._config!.entities, false);
-
-  return entities.some((entity) => {
-    if (!("entity" in entity)) {
-      return false;
-    }
-
-    return (
-      compareEntityState(oldHass, newHass, entity.entity) ||
-      compareEntityDisplayEntry(oldHass, newHass, entity.entity)
-    );
-  });
 }

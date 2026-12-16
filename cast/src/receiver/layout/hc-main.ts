@@ -338,7 +338,7 @@ export class HcMain extends HassElement {
         ? await fetchResources(this.hass!.connection)
         : (this._lovelaceConfig as LegacyLovelaceConfig).resources;
       if (resources) {
-        loadLovelaceResources(resources, this.hass!);
+        loadLovelaceResources(resources, this.hass!.hassUrl);
       }
     }
 
@@ -355,7 +355,8 @@ export class HcMain extends HassElement {
 
   private _handleNewLovelaceConfig(lovelaceConfig: LovelaceConfig) {
     const title = getPanelTitleFromUrlPath(
-      this.hass!,
+      this.hass!.localize,
+      this.hass!.panels,
       this._urlPath || "lovelace"
     );
     castContext.setApplicationState(title || "");

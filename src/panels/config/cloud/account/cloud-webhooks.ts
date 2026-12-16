@@ -42,7 +42,6 @@ export class CloudWebhooks extends LitElement {
   protected render() {
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .header=${this.hass!.localize(
           "ui.panel.config.cloud.account.webhooks.title"
@@ -104,7 +103,7 @@ export class CloudWebhooks extends LitElement {
             <div class="card-actions">
               <ha-button
                 appearance="plain"
-                href="https://www.nabucasa.com/config/webhooks"
+                href="https://www.nabucasa.com/config/webhooks/"
                 target="_blank"
                 rel="noreferrer"
               >

@@ -1,7 +1,7 @@
 import { mdiClose, mdiPause, mdiPlay, mdiPlus } from "@mdi/js";
 import type {
   Connection,
-  HassEntity,
+  HassEntityState,
   UnsubscribeFunc,
 } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
@@ -59,7 +59,7 @@ export class HaTimerList extends LitElement {
 
   @state()
   @consumeEntityState({ entityIdPath: ["entityId"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState;
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })

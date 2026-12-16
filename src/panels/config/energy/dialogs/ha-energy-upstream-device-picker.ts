@@ -1,7 +1,7 @@
 import type { ContextType } from "@lit/context";
 import type { RenderItemFunction } from "@lit-labs/virtualizer/virtualize";
 import { mdiChartLine, mdiShape } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
@@ -41,7 +41,7 @@ import type {
 } from "../../../../types";
 
 interface UpstreamDeviceComboBoxItem extends PickerComboBoxItem {
-  stateObj?: HassEntity;
+  stateObj?: HassEntityState;
 }
 
 const SEARCH_KEYS = [

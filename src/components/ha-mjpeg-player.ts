@@ -42,6 +42,8 @@ export class HaMjpegPlayer extends LitElement {
 
   private _drawInterval?: number;
 
+  private _copyingFrame = false;
+
   /** The video for picture in picture, undefined when it can't be shown. */
   public get videoElement(): HTMLVideoElement | undefined {
     return this._canCopy ? this._videoEl : undefined;
@@ -66,12 +68,13 @@ export class HaMjpegPlayer extends LitElement {
     }
     try {
       if (!this._stream) {
-        this._drawFrame();
+        // The canvas already has a frame from the copy test
+        this._copyFrame();
         // Captures a frame whenever the canvas is drawn
         this._stream = this._canvas!.captureStream();
         video.srcObject = this._stream;
         this._drawInterval = window.setInterval(
-          () => this._drawFrame(),
+          () => this._copyFrame(),
           1000 / PICTURE_IN_PICTURE_FRAME_RATE
         );
       }
@@ -178,32 +181,45 @@ export class HaMjpegPlayer extends LitElement {
 
   /** An image from another origin can't be copied out of a canvas. */
   private _testCopy(): boolean {
+    const image = this._imageEl!;
     try {
-      this._drawFrame();
-      this._canvas?.getContext("2d")?.getImageData(0, 0, 1, 1);
-      return Boolean(this._canvas);
+      this._drawFrame(image, image.naturalWidth, image.naturalHeight);
+      this._canvas!.getContext("2d")?.getImageData(0, 0, 1, 1);
+      return true;
     } catch (_err: unknown) {
       return false;
     }
   }
 
-  private _drawFrame() {
+  // Firefox only draws the first frame of an MJPEG image, a bitmap of it
+  // has the current one
+  private async _copyFrame() {
     const image = this._imageEl;
-    if (!image?.naturalWidth) {
+    if (this._copyingFrame || !image?.naturalWidth) {
       return;
     }
+    this._copyingFrame = true;
+    try {
+      const bitmap = await createImageBitmap(image);
+      this._drawFrame(bitmap, bitmap.width, bitmap.height);
+      bitmap.close();
+    } catch (_err: unknown) {
+      // The stream is between frames or restarting, the next copy tries again
+    } finally {
+      this._copyingFrame = false;
+    }
+  }
+
+  private _drawFrame(frame: CanvasImageSource, width: number, height: number) {
     if (!this._canvas) {
       this._canvas = document.createElement("canvas");
     }
     const canvas = this._canvas;
-    if (
-      canvas.width !== image.naturalWidth ||
-      canvas.height !== image.naturalHeight
-    ) {
-      canvas.width = image.naturalWidth;
-      canvas.height = image.naturalHeight;
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
     }
-    canvas.getContext("2d")?.drawImage(image, 0, 0);
+    canvas.getContext("2d")?.drawImage(frame, 0, 0);
   }
 
   private _stopVideo = () => {

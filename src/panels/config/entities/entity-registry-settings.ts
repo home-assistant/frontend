@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
@@ -84,7 +84,7 @@ export class EntityRegistrySettings extends SubscribeMixin(LitElement) {
   }
 
   protected render() {
-    const stateObj: HassEntity | undefined =
+    const stateObj: HassEntityState | undefined =
       this.hass.states[this.entry.entity_id];
 
     const device = this.entry.device_id

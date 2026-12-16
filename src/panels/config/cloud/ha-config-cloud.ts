@@ -179,7 +179,7 @@ class HaConfigCloud extends HassRouterPage {
 
   private async _cancelAutoLogin() {
     try {
-      await cancelCloudAutoLogin(this.hass);
+      await cancelCloudAutoLogin(this.hass.callWS);
     } catch (_err) {
       // Both callers are fire-and-forget navigations with nowhere to report
       // this; the refresh below still reconciles whatever the backend kept.

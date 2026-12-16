@@ -1,23 +1,36 @@
 import { mdiMicrophoneMessage, mdiOpenInNew } from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import type { HassConfig } from "home-assistant-js-websocket";
+import { customElement, state } from "lit/decorators";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-button";
 import "../../../components/ha-card";
 import "../../../components/ha-svg-icon";
-import type { HomeAssistant } from "../../../types";
 import "../../../components/voice-assistant-brand-icon";
+import { configContext } from "../../../data/context";
+import type { HomeAssistantConfig } from "../../../types";
 
 @customElement("cloud-discover")
 export class CloudDiscover extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig>({
+    transformer: (value) => value?.config,
+  })
+  private _config!: HassConfig;
 
   protected render() {
     return html`
       <ha-card outlined>
         <div class="card-content">
           <h1 class="header">
-            ${this.hass.localize(
+            ${this._localize(
               "ui.panel.config.voice_assistants.assistants.cloud.title",
               {
                 home_assistant_cloud: html`
@@ -34,13 +47,13 @@ export class CloudDiscover extends LitElement {
                 </div>
               </div>
               <h2>
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.voice_assistants.assistants.cloud.features.speech.title"
                 )}
                 <span class="no-wrap"></span>
               </h2>
               <p>
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.voice_assistants.assistants.cloud.features.speech.text"
                 )}
               </p>
@@ -55,12 +68,12 @@ export class CloudDiscover extends LitElement {
                 </voice-assistant-brand-icon>
               </div>
               <h2>
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.voice_assistants.assistants.cloud.features.assistants.title"
                 )}
               </h2>
               <p>
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.voice_assistants.assistants.cloud.features.assistants.text"
                 )}
               </p>
@@ -74,7 +87,7 @@ export class CloudDiscover extends LitElement {
               target="_blank"
               rel="noreferrer"
             >
-              ${this.hass.localize(
+              ${this._localize(
                 "ui.panel.config.voice_assistants.assistants.cloud.and_more"
               )}
               <ha-svg-icon slot="end" .path=${mdiOpenInNew}></ha-svg-icon>
@@ -82,16 +95,16 @@ export class CloudDiscover extends LitElement {
           </div>
         </div>
         ${
-          isComponentLoaded(this.hass.config, "cloud")
+          isComponentLoaded(this._config, "cloud")
             ? html`
                 <div class="card-actions">
                   <ha-button appearance="plain" href="/config/cloud/login">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.voice_assistants.assistants.cloud.sign_in"
                     )}
                   </ha-button>
                   <ha-button href="/config/cloud/register" appearance="filled">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.voice_assistants.assistants.cloud.try_one_month"
                     )}
                   </ha-button>

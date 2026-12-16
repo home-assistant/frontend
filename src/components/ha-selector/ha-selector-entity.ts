@@ -1,5 +1,5 @@
 import type { ContextType } from "@lit/context";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -210,7 +210,7 @@ export class HaEntitySelector extends LitElement {
       entitySources: EntitySources | undefined,
       configEntries: ConfigEntry[] | undefined
     ) =>
-      (entity: HassEntity): boolean => {
+      (entity: HassEntityState): boolean => {
         if (!selector.entity?.filter) {
           return true;
         }

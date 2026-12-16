@@ -1,8 +1,10 @@
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { DataTableSettingsController } from "../../../../../common/controllers/data-table-settings-controller";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import type { HASSDomEvent } from "../../../../../common/dom/fire_event";
 import { navigate } from "../../../../../common/navigate";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
@@ -12,6 +14,7 @@ import type {
 } from "../../../../../components/data-table/ha-data-table";
 import "../../../../../components/ha-icon-button";
 import "../../../../../components/ha-relative-time";
+import { devicesContext } from "../../../../../data/context";
 import type { InfraredDevice } from "../../../../../data/infrared";
 import "../../../../../layouts/hass-tabs-subpage-data-table";
 import type { PageNavigation } from "../../../../../layouts/hass-tabs-subpage";
@@ -24,7 +27,10 @@ interface InfraredDeviceRow extends InfraredDevice {
 
 @customElement("infrared-devices-page")
 export class InfraredDevicesPage extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: devicesContext, subscribe: true })
+  private _registryDevices?: HomeAssistant["devices"];
 
   @property({ attribute: false }) public route!: Route;
 
@@ -101,15 +107,14 @@ export class InfraredDevicesPage extends LitElement {
   protected render(): TemplateResult {
     return html`
       <hass-tabs-subpage-data-table
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .route=${this.route}
         .tabs=${this._tabs}
         back-path="/config/infrared"
         clickable
-        .columns=${this._columns(this.hass.localize)}
-        .data=${this._data(this.devices, this.hass.localize)}
-        .noDataText=${this.hass.localize("ui.panel.config.infrared.no_devices")}
+        .columns=${this._columns(this._localize)}
+        .data=${this._data(this.devices, this._localize)}
+        .noDataText=${this._localize("ui.panel.config.infrared.no_devices")}
         .filter=${this._tableSettings.search}
         @search-changed=${this._tableSettings.searchChanged}
         @row-click=${this._handleRowClicked}
@@ -120,7 +125,7 @@ export class InfraredDevicesPage extends LitElement {
 
   private _handleRowClicked(ev: HASSDomEvent<RowClickedEvent>) {
     const deviceId = ev.detail.id;
-    if (this.hass.devices[deviceId]) {
+    if (this._registryDevices?.[deviceId]) {
       navigate(`/config/devices/device/${deviceId}`);
     }
   }

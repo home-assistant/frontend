@@ -1,3 +1,4 @@
+import type { ContextType } from "@lit/context";
 import {
   mdiAlertCircleOutline,
   mdiCheck,
@@ -17,6 +18,7 @@ import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../../../../common/config/is_component_loaded";
 import { consume } from "../../../../../common/decorators/consume";
+import { transform } from "../../../../../common/decorators/transform";
 import type { HASSDomCurrentTargetEvent } from "../../../../../common/dom/fire_event";
 import { navigate } from "../../../../../common/navigate";
 import "../../../../../components/buttons/ha-progress-button";
@@ -35,7 +37,17 @@ import "../../../../../components/list/ha-list-base";
 import "../../../../../components/list/ha-list-nav";
 import type { ConfigEntry } from "../../../../../data/config_entries";
 import { getConfigEntries } from "../../../../../data/config_entries";
-import { fullEntitiesContext } from "../../../../../data/context";
+import {
+  apiContext,
+  brandsAccessTokenContext,
+  configContext,
+  connectionContext,
+  devicesContext,
+  entitiesContext,
+  fullEntitiesContext,
+  internationalizationContext,
+  uiContext,
+} from "../../../../../data/context";
 import type { EntityRegistryEntry } from "../../../../../data/entity/entity_registry";
 import type {
   ZHAConfiguration,
@@ -52,10 +64,10 @@ import { showOptionsFlowDialog } from "../../../../../dialogs/config-flow/show-d
 import { showAlertDialog } from "../../../../../dialogs/generic/show-dialog-box";
 import "../../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant, Route } from "../../../../../types";
+import type { HomeAssistantUI, Route } from "../../../../../types";
 import { brandsUrl } from "../../../../../util/brands-url";
 import { fileDownload } from "../../../../../util/file_download";
-import { renderConfigEntryError } from "../../ha-config-integration-page";
+import { renderConfigEntryError } from "../../render-config-entry-error";
 import {
   attentionCount,
   devicesWithEntities,
@@ -65,8 +77,6 @@ import {
 
 @customElement("zha-config-dashboard")
 class ZHAConfigDashboard extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public route!: Route;
 
   @property({ type: Boolean }) public narrow = false;
@@ -81,7 +91,7 @@ class ZHAConfigDashboard extends LitElement {
 
   @state() private _devices?: ZHADevice[];
 
-  /** The full registry, as hass.entities leaves out disabled entities. */
+  /** The full registry, as the display registry leaves out disabled entities. */
   @state()
   @consume({ context: fullEntitiesContext, subscribe: true })
   private _entityReg?: EntityRegistryEntry[];
@@ -94,23 +104,60 @@ class ZHAConfigDashboard extends LitElement {
 
   @state() private _generatingBackup = false;
 
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: devicesContext, subscribe: true })
+  private _haDevices!: ContextType<typeof devicesContext>;
+
+  @state()
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities!: ContextType<typeof entitiesContext>;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, boolean | undefined>({
+    transformer: (ui) => ui?.themes?.darkMode,
+  })
+  private _darkMode?: boolean;
+
+  @state()
+  @consume({ context: brandsAccessTokenContext, subscribe: true })
+  // @ts-ignore re-render trigger only, its value is never read
+  private _brandsAccessToken?: string;
+
+  @consume({ context: configContext, subscribe: true })
+  private _config!: ContextType<typeof configContext>;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
   protected firstUpdated(changedProperties: PropertyValues<this>) {
     super.firstUpdated(changedProperties);
-    if (!this.hass) {
-      return;
-    }
-    if (!isComponentLoaded(this.hass.config, "zha")) {
+    if (!isComponentLoaded(this._config.config, "zha")) {
       navigate("/config/integrations", { replace: true });
       return;
     }
-    this.hass.loadBackendTranslation("config_panel", "zha", false);
+    this._i18n.loadBackendTranslation("config_panel", "zha", false);
     this._load();
   }
 
   private async _load(): Promise<void> {
     await this._fetchConfigEntry();
+    if (!this.isConnected) {
+      return;
+    }
+    if (!this._configEntry) {
+      navigate("/config/integrations/integration/zha", { replace: true });
+      return;
+    }
     // Core only has the ZHA commands once the config entry is loaded
-    if (!this._configEntry || this._configEntry.state !== "loaded") {
+    if (this._configEntry.state !== "loaded") {
       return;
     }
     this._fetchConfiguration();
@@ -121,9 +168,8 @@ class ZHAConfigDashboard extends LitElement {
     if (!this._configEntry) {
       return html`
         <hass-subpage
-          .hass=${this.hass}
           .narrow=${this.narrow}
-          .header=${this.hass.localize("ui.panel.config.zha.network.caption")}
+          .header=${this._i18n.localize("ui.panel.config.zha.network.caption")}
           back-path="/config/connectivity"
         >
           <div class="loading">
@@ -134,13 +180,13 @@ class ZHAConfigDashboard extends LitElement {
     }
 
     const configEntry = this._configEntry;
-    const devices = Object.values(this.hass.devices).filter((device) =>
+    const devices = Object.values(this._haDevices ?? {}).filter((device) =>
       device.config_entries.includes(configEntry.entry_id)
     );
     const deviceCount = devices.length;
 
     let entityCount = 0;
-    for (const entity of Object.values(this.hass.entities)) {
+    for (const entity of Object.values(this._entities ?? {})) {
       if (entity.platform === "zha") {
         entityCount++;
       }
@@ -150,9 +196,8 @@ class ZHAConfigDashboard extends LitElement {
       (this._offlineDevices < deviceCount || deviceCount === 0);
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
-        .header=${this.hass.localize("ui.panel.config.zha.network.caption")}
+        .header=${this._i18n.localize("ui.panel.config.zha.network.caption")}
         back-path="/config/connectivity"
         has-fab
       >
@@ -165,7 +210,7 @@ class ZHAConfigDashboard extends LitElement {
         <a href="/config/zha/add" slot="fab">
           <ha-button size="l">
             <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
-            ${this.hass.localize("ui.panel.config.zha.add_device")}
+            ${this._i18n.localize("ui.panel.config.zha.add_device")}
           </ha-button>
         </a>
       </hass-subpage>
@@ -178,10 +223,10 @@ class ZHAConfigDashboard extends LitElement {
         ${
           this._configEntry!.state !== "loaded"
             ? html`<ha-alert alert-type="error">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   `ui.panel.config.integrations.config_entry.state.${this._configEntry!.state}`
                 )}:
-                ${renderConfigEntryError(this.hass, this._configEntry!)}
+                ${renderConfigEntryError(this._i18n, this._configEntry!)}
               </ha-alert>`
             : this._error
               ? html`<ha-alert alert-type="error">${this._error}</ha-alert>`
@@ -195,11 +240,11 @@ class ZHAConfigDashboard extends LitElement {
               ></ha-svg-icon>
             </div>
             <div class="details">
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 `ui.panel.config.zha.configuration_page.status_${deviceOnline ? "online" : "offline"}`
               )}<br />
               <small>
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.zha.configuration_page.devices",
                   { count: totalDevices }
                 )}
@@ -207,7 +252,7 @@ class ZHAConfigDashboard extends LitElement {
               <small class="offline">
                 ${
                   this._asyncDataLoaded && this._offlineDevices > 0
-                    ? html`(${this.hass.localize(
+                    ? html`(${this._i18n.localize(
                         "ui.panel.config.zha.configuration_page.devices_offline",
                         { count: this._offlineDevices }
                       )})`
@@ -224,9 +269,9 @@ class ZHAConfigDashboard extends LitElement {
                 {
                   domain: "zha",
                   type: "icon",
-                  darkOptimized: this.hass.themes?.darkMode,
+                  darkOptimized: this._darkMode,
                 },
-                this.hass.auth.data.hassUrl
+                this._connection.hassUrl()
               )}
             />
           </div>
@@ -239,19 +284,19 @@ class ZHAConfigDashboard extends LitElement {
     return html`
       <ha-card class="nav-card">
         <div class="card-header">
-          ${this.hass.localize(
+          ${this._i18n.localize(
             "ui.panel.config.zha.configuration_page.my_network_title"
           )}
           <ha-button appearance="filled" href="/config/zha/visualization">
             <ha-svg-icon slot="start" .path=${mdiVectorPolyline}></ha-svg-icon>
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.zha.configuration_page.show_map"
             )}
           </ha-button>
         </div>
         <div class="card-content">
           <ha-list-nav
-            .ariaLabel=${this.hass.localize(
+            .ariaLabel=${this._i18n.localize(
               "ui.panel.config.zha.configuration_page.my_network_title"
             )}
           >
@@ -261,7 +306,7 @@ class ZHAConfigDashboard extends LitElement {
             >
               <ha-svg-icon slot="start" .path=${mdiDevices}></ha-svg-icon>
               <div slot="headline">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.zha.configuration_page.device_count",
                   { count: deviceCount }
                 )}
@@ -274,7 +319,7 @@ class ZHAConfigDashboard extends LitElement {
             >
               <ha-svg-icon slot="start" .path=${mdiShape}></ha-svg-icon>
               <div slot="headline">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.zha.configuration_page.entity_count",
                   { count: entityCount }
                 )}
@@ -296,11 +341,11 @@ class ZHAConfigDashboard extends LitElement {
               >
                 ${
                   this._asyncDataLoaded && this._totalGroups !== undefined
-                    ? this.hass.localize(
+                    ? this._i18n.localize(
                         "ui.panel.config.zha.configuration_page.group_count",
                         { count: this._totalGroups }
                       )
-                    : this.hass.localize(
+                    : this._i18n.localize(
                         "ui.panel.config.zha.groups.groups.caption"
                       )
                 }
@@ -319,7 +364,7 @@ class ZHAConfigDashboard extends LitElement {
         ? this._healthAttention(
             this._devices,
             this._entityReg,
-            this.hass.devices
+            this._haDevices ?? {}
           )
         : 0;
     const dynamicSections = this._configuration
@@ -332,7 +377,7 @@ class ZHAConfigDashboard extends LitElement {
       <ha-card class="nav-card">
         <div class="card-content">
           <ha-list-nav
-            .ariaLabel=${this.hass.localize(
+            .ariaLabel=${this._i18n.localize(
               "ui.panel.config.zha.configuration_page.options_title"
             )}
           >
@@ -343,12 +388,12 @@ class ZHAConfigDashboard extends LitElement {
             >
               <ha-svg-icon slot="start" .path=${mdiTune}></ha-svg-icon>
               <div slot="headline">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.zha.configuration_page.options_title"
                 )}
               </div>
               <div slot="supporting-text">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.zha.configuration_page.options_description"
                 )}
               </div>
@@ -364,12 +409,12 @@ class ZHAConfigDashboard extends LitElement {
                 .path=${mdiInformationOutline}
               ></ha-svg-icon>
               <div slot="headline">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.zha.configuration_page.network_info_title"
                 )}
               </div>
               <div slot="supporting-text">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.zha.configuration_page.network_info_description"
                 )}
               </div>
@@ -378,7 +423,7 @@ class ZHAConfigDashboard extends LitElement {
             <ha-list-item-button href="/config/zha/network-health">
               <ha-svg-icon slot="start" .path=${mdiHeartPulse}></ha-svg-icon>
               <div slot="headline">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.zha.configuration_page.network_health_title"
                 )}
               </div>
@@ -387,12 +432,12 @@ class ZHAConfigDashboard extends LitElement {
                   healthAttention
                     ? html`<span class="attention">
                         <span class="attention-dot"></span>
-                        ${this.hass.localize(
+                        ${this._i18n.localize(
                           "ui.panel.config.zha.configuration_page.network_health_attention",
                           { count: healthAttention }
                         )}
                       </span>`
-                    : this.hass.localize(
+                    : this._i18n.localize(
                         "ui.panel.config.zha.configuration_page.network_health_description"
                       )
                 }
@@ -408,7 +453,7 @@ class ZHAConfigDashboard extends LitElement {
                   <ha-svg-icon slot="start" .path=${mdiTune}></ha-svg-icon>
                   <div slot="headline">
                     ${
-                      this.hass.localize(
+                      this._i18n.localize(
                         `component.zha.config_panel.${section}.title`
                       ) || section
                     }
@@ -430,12 +475,12 @@ class ZHAConfigDashboard extends LitElement {
           <ha-list-base>
             <ha-list-item-base wrap-headline wrap-supporting-text>
               <span slot="headline">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.zha.configuration_page.download_backup"
                 )}
               </span>
               <span slot="supporting-text">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.zha.configuration_page.download_backup_description"
                 )}
               </span>
@@ -448,19 +493,19 @@ class ZHAConfigDashboard extends LitElement {
                 .disabled=${this._configEntry?.state !== "loaded"}
                 @click=${this._createAndDownloadBackup}
               >
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.zha.configuration_page.download_backup_action"
                 )}
               </ha-progress-button>
             </ha-list-item-base>
             <ha-list-item-base wrap-headline wrap-supporting-text>
               <span slot="headline">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.zha.configuration_page.migrate_radio"
                 )}
               </span>
               <span slot="supporting-text">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.zha.configuration_page.migrate_radio_description"
                 )}
               </span>
@@ -470,7 +515,7 @@ class ZHAConfigDashboard extends LitElement {
                 size="s"
                 @click=${this._openOptionFlow}
               >
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.zha.configuration_page.migrate_radio_action"
                 )}
               </ha-button>
@@ -482,7 +527,7 @@ class ZHAConfigDashboard extends LitElement {
   }
 
   private async _fetchConfigEntry(): Promise<void> {
-    const configEntries = await getConfigEntries(this.hass, {
+    const configEntries = await getConfigEntries(this._api, {
       domain: "zha",
     });
     this._configEntry = configEntries.find(
@@ -491,7 +536,7 @@ class ZHAConfigDashboard extends LitElement {
   }
 
   private async _fetchConfiguration(): Promise<void> {
-    this._configuration = await fetchZHAConfiguration(this.hass!);
+    this._configuration = await fetchZHAConfiguration(this._api.callWS);
   }
 
   private async _createAndDownloadBackup(
@@ -505,11 +550,11 @@ class ZHAConfigDashboard extends LitElement {
     this._generatingBackup = true;
 
     try {
-      backup_and_metadata = await createZHANetworkBackup(this.hass!);
+      backup_and_metadata = await createZHANetworkBackup(this._api.callWS);
     } catch (err: any) {
       button.actionError();
       showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._i18n.localize(
           "ui.panel.config.zha.configuration_page.backup_failed"
         ),
         text: err.message,
@@ -538,10 +583,10 @@ class ZHAConfigDashboard extends LitElement {
 
     if (!backup_and_metadata.is_complete) {
       showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._i18n.localize(
           "ui.panel.config.zha.configuration_page.backup_incomplete_title"
         ),
-        text: this.hass.localize(
+        text: this._i18n.localize(
           "ui.panel.config.zha.configuration_page.backup_incomplete_text"
         ),
       });
@@ -563,7 +608,7 @@ class ZHAConfigDashboard extends LitElement {
     (
       devices: ZHADevice[],
       entityReg: EntityRegistryEntry[],
-      haDevices: HomeAssistant["devices"]
+      haDevices: NonNullable<ContextType<typeof devicesContext>>
     ): number => {
       const withEntities = devicesWithEntities(entityReg);
       return attentionCount(
@@ -580,8 +625,8 @@ class ZHAConfigDashboard extends LitElement {
 
   private async _fetchDevicesAndGroups(): Promise<void> {
     const [devicesResult, groupsResult] = await Promise.allSettled([
-      fetchDevices(this.hass),
-      fetchGroups(this.hass),
+      fetchDevices(this._api.callWS),
+      fetchGroups(this._api.callWS),
     ]);
 
     if (devicesResult.status === "fulfilled") {

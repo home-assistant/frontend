@@ -1,24 +1,47 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { ContextType } from "@lit/context";
+import type {
+  HassConfig,
+  HassEntityState,
+  HassEntityStates,
+} from "home-assistant-js-websocket";
 import { mdiStateMachine } from "@mdi/js";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
 import { formatTimeWithMilliseconds } from "../../common/datetime/format_time";
+import { consume } from "../../common/decorators/consume";
+import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import { isNavigationClick } from "../../common/dom/is-navigation-click";
+import { computeRTL } from "../../common/util/compute_rtl";
 import { navigate } from "../../common/navigate";
 import "../../components/ha-icon-next";
 import "../../components/ha-state-icon";
 import "../../components/ha-svg-icon";
 import { computeServiceLabel } from "../../data/compute-service-info";
+import {
+  brandsAccessTokenContext,
+  configContext,
+  connectionContext,
+  formattersContext,
+  internationalizationContext,
+  registriesContext,
+  servicesContext,
+  statesContext,
+  uiContext,
+} from "../../data/context";
 import type { LogbookEntry } from "../../data/logbook";
 import { createHistoricState, localizeTriggerSource } from "../../data/logbook";
 import type { TraceContexts } from "../../data/trace";
 import { haStyle } from "../../resources/styles";
-import type { HomeAssistant } from "../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantConfig,
+  HomeAssistantUI,
+} from "../../types";
 import type { LogbookChain } from "./logbook-chain-resolver";
-import type { LogbookCause } from "./logbook-entry-model";
+import type { LogbookCause, LogbookGlyph } from "./logbook-entry-model";
 import {
   computeLogbookItem,
   computeRunTraceLink,
@@ -35,13 +58,53 @@ import {
 
 @customElement("ha-logbook-chain")
 class HaLogbookChain extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public chain!: LogbookChain;
 
   @property({ attribute: false }) public subject!: LogbookEntry;
 
   @property({ attribute: false }) public traceContexts: TraceContexts = {};
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: ContextType<typeof formattersContext>;
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: HassEntityStates;
+
+  @state()
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries!: ContextType<typeof registriesContext>;
+
+  @state()
+  @consume({ context: servicesContext, subscribe: true })
+  private _services!: HomeAssistant["services"];
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig>({
+    transformer: ({ config }) => config,
+  })
+  private _config!: HassConfig;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
+
+  @state()
+  @consume({ context: brandsAccessTokenContext, subscribe: true })
+  // @ts-ignore re-render trigger only, its value is never read
+  private _brandsAccessToken?: string;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, boolean | undefined>({
+    transformer: ({ themes }) => themes?.darkMode,
+  })
+  private _darkMode?: boolean;
 
   protected render() {
     const { rows, runRow, origins, syntheticRun, triggerRow } = this.chain;
@@ -49,7 +112,7 @@ class HaLogbookChain extends LitElement {
     if (!origins.length && !runRow && !syntheticRun && rows.length <= 1) {
       return html`
         <p class="no-cause">
-          ${this.hass.localize("ui.dialogs.logbook_detail.no_known_cause")}
+          ${this._i18n.localize("ui.dialogs.logbook_detail.no_known_cause")}
         </p>
       `;
     }
@@ -88,7 +151,7 @@ class HaLogbookChain extends LitElement {
 
   // A div rather than a button: a run row nests the trace link inside it.
   private _renderRow(entityId: string | undefined, content: TemplateResult) {
-    if (!entityId || !(entityId in this.hass.states)) {
+    if (!entityId || !(entityId in this._states)) {
       return html`<div class="chain-row">${content}</div>`;
     }
     return html`
@@ -114,14 +177,14 @@ class HaLogbookChain extends LitElement {
       class="trace-link"
       href=${traceLink}
       @click=${this._traceClicked}
-      >${this.hass.localize("ui.components.logbook.view_trace")}</a
+      >${this._i18n.localize("ui.components.logbook.view_trace")}</a
     >`;
   }
 
   private _renderSyntheticRunNode(cause: LogbookCause) {
     const mechanism = this.subject.context_source
-      ? localizeTriggerSource(this.hass.localize, this.subject.context_source)
-      : this.hass.localize(
+      ? localizeTriggerSource(this._i18n.localize, this.subject.context_source)
+      : this._i18n.localize(
           cause.type === "script"
             ? "ui.components.logbook.script_ran"
             : "ui.components.logbook.automation_triggered"
@@ -154,22 +217,26 @@ class HaLogbookChain extends LitElement {
   ) {
     const name =
       origin.name ||
-      this.hass.localize("ui.components.logbook.cause.scheduled");
+      this._i18n.localize("ui.components.logbook.cause.scheduled");
     const isState = origin.type === "state";
     const triggerState = isState
       ? (triggerRow?.state ?? originRow.context_state)
       : undefined;
     const stateObj = origin.entityId
-      ? this.hass.states[origin.entityId]
+      ? this._states[origin.entityId]
       : undefined;
     const triggerValue = triggerState
       ? stateObj
-        ? this.hass.formatEntityState(stateObj, triggerState)
+        ? this._formatters.formatEntityState(stateObj, triggerState)
         : triggerState
       : undefined;
     const secondary = isState
       ? origin.entityId
-        ? entityDisplay(this.hass, origin.entityId).secondary
+        ? entityDisplay(
+            this._states[origin.entityId],
+            this._registries,
+            this._isRTL()
+          ).secondary
         : undefined
       : this._actionUsedText(originRow);
     const isAvatar = origin.type === "user" && !origin.systemUser;
@@ -222,10 +289,10 @@ class HaLogbookChain extends LitElement {
       originRow.context_domain &&
       originRow.context_service
     ) {
-      return this.hass.localize("ui.dialogs.logbook_detail.action_used", {
+      return this._i18n.localize("ui.dialogs.logbook_detail.action_used", {
         name: computeServiceLabel(
-          this.hass.localize,
-          this.hass.services,
+          this._i18n.localize,
+          this._services,
           `${originRow.context_domain}.${originRow.context_service}`
         ),
       });
@@ -233,7 +300,7 @@ class HaLogbookChain extends LitElement {
     return "";
   }
 
-  private _renderOriginIcon(origin: LogbookCause, stateObj?: HassEntity) {
+  private _renderOriginIcon(origin: LogbookCause, stateObj?: HassEntityState) {
     if (origin.type === "state") {
       return stateObj
         ? html`<ha-state-icon .stateObj=${stateObj}></ha-state-icon>`
@@ -242,23 +309,51 @@ class HaLogbookChain extends LitElement {
     return renderLogbookCauseIcon(origin);
   }
 
+  private _isRTL() {
+    return computeRTL(
+      this._i18n.language,
+      this._i18n.translationMetadata.translations
+    );
+  }
+
+  private _computeItem(row: LogbookEntry) {
+    return computeLogbookItem(
+      this._states,
+      this._registries,
+      this._i18n.localize,
+      this._formatters,
+      row,
+      { isRTL: this._isRTL() }
+    );
+  }
+
+  private _renderGlyph(row: LogbookEntry, glyph: LogbookGlyph) {
+    return renderLogbookGlyph(
+      this._config,
+      this._connection.hassUrl(),
+      this._darkMode,
+      row,
+      glyph
+    );
+  }
+
   private _formatTimeWithMs(when: number) {
     return formatTimeWithMilliseconds(
       new Date(when),
-      this.hass.locale,
-      this.hass.config
+      this._i18n.locale,
+      this._config
     );
   }
 
   private _renderRunNode(row: LogbookEntry) {
-    const item = computeLogbookItem(this.hass, row);
+    const item = this._computeItem(row);
     const time = this._formatTimeWithMs(item.when);
     const traceLink = computeRunTraceLink(this.traceContexts, row);
     return this._renderRow(
       row.entity_id,
       html`
         <span class="chain-node run">
-          ${renderLogbookGlyph(this.hass, row, item.glyph)}
+          ${this._renderGlyph(row, item.glyph)}
         </span>
         <span class="chain-content">
           <span class="name">${item.name}</span>
@@ -277,10 +372,8 @@ class HaLogbookChain extends LitElement {
   }
 
   private _renderEffectNode(row: LogbookEntry) {
-    const item = computeLogbookItem(this.hass, row);
-    const stateObj = row.entity_id
-      ? this.hass.states[row.entity_id]
-      : undefined;
+    const item = this._computeItem(row);
+    const stateObj = row.entity_id ? this._states[row.entity_id] : undefined;
     const historicStateObj = stateObj
       ? createHistoricState(stateObj, row.state)
       : undefined;
@@ -293,7 +386,7 @@ class HaLogbookChain extends LitElement {
           class="chain-node"
           style=${color ? styleMap({ "--node-color": color }) : nothing}
         >
-          ${renderLogbookGlyph(this.hass, row, item.glyph)}
+          ${this._renderGlyph(row, item.glyph)}
         </span>
         <span class="chain-content">
           <span class="name">${item.name}</span>

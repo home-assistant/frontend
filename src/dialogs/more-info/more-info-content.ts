@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -37,7 +37,7 @@ type LightMainControl = HASSDomEvents["light-main-control-changed"]["control"];
 class MoreInfoContent extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
 
-  @property({ attribute: false }) public stateObj?: HassEntity;
+  @property({ attribute: false }) public stateObj?: HassEntityState;
 
   @property({ attribute: false }) public entry?: ExtEntityRegistryEntry | null;
 
@@ -106,7 +106,7 @@ class MoreInfoContent extends LitElement {
 
   private _getEntityMemberIds = memoizeOne(
     (
-      stateObj: HassEntity,
+      stateObj: HassEntityState,
       entry: ExtEntityRegistryEntry | null | undefined,
       entities: HomeAssistant["entities"]
     ): string[] | undefined => {

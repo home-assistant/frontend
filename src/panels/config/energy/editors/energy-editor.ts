@@ -9,7 +9,10 @@ import type {
   DeviceConsumptionEnergyPreference,
   EnergyGasUnitClass,
   EnergyInfo,
+  FixedCostEnergyPreference,
+  FixedCostType,
   GasSourceTypeEnergyPreference,
+  HeatSourceTypeEnergyPreference,
   GridSourceTypeEnergyPreference,
   HomeSourceTypeEnergyPreference,
   SolarSourceTypeEnergyPreference,
@@ -58,6 +61,13 @@ export interface EnergyGasSourceEditorParams {
   saveCallback: (source: GasSourceTypeEnergyPreference) => Promise<void>;
 }
 
+export interface EnergyHeatSourceEditorParams {
+  source?: HeatSourceTypeEnergyPreference;
+  heat_sources: HeatSourceTypeEnergyPreference[];
+  statsMetadata?: Record<string, StatisticsMetaData>;
+  saveCallback: (source: HeatSourceTypeEnergyPreference) => Promise<void>;
+}
+
 export interface EnergyWaterSourceEditorParams {
   source?: WaterSourceTypeEnergyPreference;
   water_sources: WaterSourceTypeEnergyPreference[];
@@ -66,15 +76,26 @@ export interface EnergyWaterSourceEditorParams {
 }
 
 export interface EnergyDeviceEditorParams {
+  /** Unset for electrical devices */
+  resource?: "heat";
   device?: DeviceConsumptionEnergyPreference;
   device_consumptions: DeviceConsumptionEnergyPreference[];
   statsMetadata?: Record<string, StatisticsMetaData>;
   saveCallback: (device: DeviceConsumptionEnergyPreference) => Promise<void>;
 }
 
-export interface EnergyWaterGasDeviceEditorParams extends EnergyDeviceEditorParams {
+export interface EnergyWaterGasDeviceEditorParams extends Omit<
+  EnergyDeviceEditorParams,
+  "resource"
+> {
   resource: WaterGasResource;
   allowedUnitClass?: EnergyGasUnitClass;
+}
+
+export interface EnergyFixedCostEditorParams {
+  cost?: FixedCostEnergyPreference;
+  type: FixedCostType;
+  saveCallback: (cost: FixedCostEnergyPreference) => Promise<void>;
 }
 
 export type EnergyEditorConfig =
@@ -84,8 +105,13 @@ export type EnergyEditorConfig =
   | { kind: "battery"; params: EnergyBatterySourceEditorParams }
   | { kind: "device"; params: EnergyDeviceEditorParams }
   | { kind: "gas"; params: EnergyGasSourceEditorParams }
+  | { kind: "heat"; params: EnergyHeatSourceEditorParams }
   | { kind: "water"; params: EnergyWaterSourceEditorParams }
-  | { kind: "water_gas_device"; params: EnergyWaterGasDeviceEditorParams };
+  | {
+      kind: "water_gas_device";
+      params: EnergyWaterGasDeviceEditorParams;
+    }
+  | { kind: "fixed_cost"; params: EnergyFixedCostEditorParams };
 
 type PreselectedStatistic =
   (typeof energyEditorQueryParamConfig)["string"][number];

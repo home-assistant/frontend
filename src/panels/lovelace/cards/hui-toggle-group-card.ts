@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
@@ -29,7 +29,7 @@ export class HuiToggleGroupCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityStates({ entityIdPath: ["_config", "entities"] })
-  private _stateObjs?: Record<string, HassEntity>;
+  private _stateObjs?: Record<string, HassEntityState>;
 
   @state()
   @consumeLocalize()
@@ -67,14 +67,14 @@ export class HuiToggleGroupCard extends LitElement implements LovelaceCard {
     };
   }
 
-  private _getOnEntities(): HassEntity[] {
+  private _getOnEntities(): HassEntityState[] {
     if (!this._config || !this._stateObjs) return [];
     // Walk the configured order: the states record keeps its identity when
     // only the order of the entities changed.
     return this._config.entities
       .map((entityId) => this._stateObjs![entityId])
       .filter(
-        (stateObj): stateObj is HassEntity =>
+        (stateObj): stateObj is HassEntityState =>
           stateObj !== undefined && stateActive(stateObj)
       );
   }

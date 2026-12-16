@@ -2,19 +2,24 @@ import { mdiHelpCircleOutline } from "@mdi/js";
 import type { CSSResultGroup } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-button";
 import "../../../components/ha-dialog";
 import "../../../components/ha-dialog-footer";
 import "../../../components/ha-icon-button";
 import "../../../components/ha-switch";
 import "../../../components/ha-yaml-editor";
+import { configContext } from "../../../data/context";
 import type { LovelaceConfig } from "../../../data/lovelace/config/types";
 import type { HassDialog } from "../../../dialogs/make-dialog-manager";
 import { DirtyStateProviderMixin } from "../../../mixins/dirty-state-provider-mixin";
 import { haStyleDialog } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
-import { documentationUrl } from "../../../util/documentation-url";
+import type { HomeAssistant, HomeAssistantConfig } from "../../../types";
+import { documentationUrlForVersion } from "../../../util/documentation-url";
 import { expandLovelaceConfigStrategies } from "../strategies/get-strategy";
 import type { SaveDialogParams } from "./show-save-config-dialog";
 
@@ -30,6 +35,15 @@ export class HuiSaveConfig
   implements HassDialog
 {
   @property({ attribute: false }) public hass?: HomeAssistant;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, string | undefined>({
+    transformer: (value) => value?.config?.version,
+  })
+  private _haVersion?: string;
 
   @state() private _params?: SaveDialogParams;
 
@@ -69,7 +83,7 @@ export class HuiSaveConfig
       return nothing;
     }
 
-    const heading = this.hass!.localize(
+    const heading = this._localize(
       "ui.panel.lovelace.editor.save_config.header"
     );
     return html`
@@ -81,9 +95,13 @@ export class HuiSaveConfig
       >
           <ha-icon-button
             .path=${mdiHelpCircleOutline}
-            .label=${this.hass!.localize("ui.common.help")}
-            .href=${documentationUrl(this.hass!, "/lovelace/")}
-            title=${this.hass!.localize("ui.panel.lovelace.menu.help")}
+            .label=${this._localize("ui.common.help")}
+            .href=${
+              this._haVersion
+                ? documentationUrlForVersion(this._haVersion, "/lovelace/")
+                : undefined
+            }
+            title=${this._localize("ui.panel.lovelace.menu.help")}
             target="_blank"
             rel="noreferrer"
             slot="headerActionItems"
@@ -91,14 +109,14 @@ export class HuiSaveConfig
         </a>
         <div>
           <p>
-            ${this.hass!.localize("ui.panel.lovelace.editor.save_config.para")}
+            ${this._localize("ui.panel.lovelace.editor.save_config.para")}
           </p>
 
           ${
             this._params.mode === "storage"
               ? html`
                   <p>
-                    ${this.hass!.localize(
+                    ${this._localize(
                       "ui.panel.lovelace.editor.save_config.para_sure"
                     )}
                   </p>
@@ -107,24 +125,24 @@ export class HuiSaveConfig
                     @change=${this._emptyConfigChanged}
                     autofocus
                   >
-                    ${this.hass!.localize(
+                    ${this._localize(
                       "ui.panel.lovelace.editor.save_config.empty_config"
                     )}
                   </ha-switch>
                 `
               : html`
                   <p>
-                    ${this.hass!.localize(
+                    ${this._localize(
                       "ui.panel.lovelace.editor.save_config.yaml_mode"
                     )}
                   </p>
                   <p>
-                    ${this.hass!.localize(
+                    ${this._localize(
                       "ui.panel.lovelace.editor.save_config.yaml_control"
                     )}
                   </p>
                   <p>
-                    ${this.hass!.localize(
+                    ${this._localize(
                       "ui.panel.lovelace.editor.save_config.yaml_config"
                     )}
                   </p>
@@ -145,14 +163,14 @@ export class HuiSaveConfig
                     appearance="plain"
                     @click=${this.closeDialog}
                   >
-                    ${this.hass!.localize("ui.common.cancel")}
+                    ${this._localize("ui.common.cancel")}
                   </ha-button>
                   <ha-button
                     slot="primaryAction"
                     @click=${this._saveConfig}
                     .loading=${this._saving}
                   >
-                    ${this.hass!.localize(
+                    ${this._localize(
                       "ui.panel.lovelace.editor.save_config.save"
                     )}
                   </ha-button>
@@ -161,7 +179,7 @@ export class HuiSaveConfig
             : html`
                 <ha-dialog-footer slot="footer">
                   <ha-button slot="primaryAction" @click=${this.closeDialog}>
-                    ${this.hass!.localize(
+                    ${this._localize(
                       "ui.panel.lovelace.editor.save_config.close"
                     )}
                   </ha-button>

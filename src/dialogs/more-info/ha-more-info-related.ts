@@ -1,9 +1,12 @@
+import type { ContextType } from "@lit/context";
 import { mdiDevices, mdiTextureBox } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../common/decorators/consume";
+import { consumeEntityState } from "../../common/decorators/consume-context-entry";
+import { transform } from "../../common/decorators/transform";
 import { computeAreaName } from "../../common/entity/compute_area_name";
 import { computeDeviceNameDisplay } from "../../common/entity/compute_device_name";
 import { computeDomain } from "../../common/entity/compute_domain";
@@ -19,12 +22,19 @@ import "../../components/ha-svg-icon";
 import "../../components/item/ha-list-item-button";
 import "../../components/item/ha-list-item-value";
 import "../../components/list/ha-grouped-list";
-import { labelsContext } from "../../data/context";
+import {
+  brandsAccessTokenContext,
+  connectionContext,
+  internationalizationContext,
+  labelsContext,
+  registriesContext,
+  uiContext,
+} from "../../data/context";
 import type { ExtEntityRegistryEntry } from "../../data/entity/entity_registry";
 import type { LabelRegistryEntry } from "../../data/label/label_registry";
 import type { ItemType, RelatedResult } from "../../data/search";
 import { SearchableDomains } from "../../data/search";
-import type { HomeAssistant } from "../../types";
+import type { HomeAssistantUI } from "../../types";
 import { brandsUrl } from "../../util/brands-url";
 
 interface RelatedViewParams {
@@ -48,13 +58,36 @@ const CONTEXT_SECTIONS: (keyof RelatedResult)[] = [
 
 @customElement("ha-more-info-related")
 class HaMoreInfoRelated extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public entry?: ExtEntityRegistryEntry | null;
 
   @property({ attribute: false }) public params?: RelatedViewParams;
 
-  @state() private _stateObj?: HassEntity;
+  @state()
+  @consumeEntityState({ entityIdPath: ["params", "entityId"] })
+  private _stateObj?: HassEntityState;
+
+  @state()
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries!: ContextType<typeof registriesContext>;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, boolean | undefined>({
+    transformer: ({ themes }) => themes?.darkMode,
+  })
+  private _darkMode?: boolean;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
+
+  @state()
+  @consume({ context: brandsAccessTokenContext, subscribe: true })
+  // @ts-ignore re-render trigger only, its value is never read
+  private _brandsAccessToken?: string;
 
   @consume({ context: labelsContext, subscribe: true })
   @state()
@@ -63,12 +96,7 @@ class HaMoreInfoRelated extends LitElement {
   protected willUpdate(changedProps: PropertyValues<this>): void {
     super.willUpdate(changedProps);
     if (changedProps.has("entry") && this.entry) {
-      this.hass.loadBackendTranslation("title", [this.entry.platform]);
-    }
-    if (changedProps.has("params") || changedProps.has("hass")) {
-      if (this.params?.entityId && this.hass) {
-        this._stateObj = this.hass.states[this.params.entityId];
-      }
+      this._i18n.loadBackendTranslation("title", [this.entry.platform]);
     }
   }
 
@@ -84,21 +112,21 @@ class HaMoreInfoRelated extends LitElement {
 
     const { floor, area, device, parentDevice } = getEntityContext(
       this._stateObj,
-      this.hass.entities,
-      this.hass.devices,
-      this.hass.areas,
-      this.hass.floors
+      this._registries.entities,
+      this._registries.devices,
+      this._registries.areas,
+      this._registries.floors
     );
     const floorName = floor ? computeFloorName(floor) : undefined;
     const areaName = area ? (computeAreaName(area) ?? area.area_id) : undefined;
     const parentDeviceName = parentDevice
-      ? computeDeviceNameDisplay(parentDevice, this.hass.localize)
+      ? computeDeviceNameDisplay(parentDevice, this._i18n.localize)
       : undefined;
     const deviceName = device
-      ? computeDeviceNameDisplay(device, this.hass.localize)
+      ? computeDeviceNameDisplay(device, this._i18n.localize)
       : undefined;
     const integrationName = this.entry?.platform
-      ? this.hass.localize(`component.${this.entry.platform}.title`) ||
+      ? this._i18n.localize(`component.${this.entry.platform}.title`) ||
         this.entry.platform
       : undefined;
     const labels =
@@ -159,9 +187,9 @@ class HaMoreInfoRelated extends LitElement {
             {
               domain: this.entry.platform,
               type: "icon",
-              darkOptimized: this.hass.themes?.darkMode,
+              darkOptimized: this._darkMode,
             },
-            this.hass.auth.data.hassUrl
+            this._connection.hassUrl()
           )}
         />`,
       });
@@ -197,7 +225,7 @@ class HaMoreInfoRelated extends LitElement {
           contextEntries.length
             ? html`
                 <ha-grouped-list
-                  .header=${this.hass.localize(
+                  .header=${this._i18n.localize(
                     "ui.dialogs.more_info_control.context"
                   )}
                 >
@@ -217,7 +245,7 @@ class HaMoreInfoRelated extends LitElement {
 
   private _renderEntries(entries: ContextEntry[]) {
     return entries.map((entry) => {
-      const label = this.hass.localize(entry.translationKey);
+      const label = this._i18n.localize(entry.translationKey);
 
       if (!entry.href) {
         return html`

@@ -1,5 +1,6 @@
 import "@home-assistant/webawesome/dist/components/divider/divider";
 import { ResizeController } from "@lit-labs/observers/resize-controller";
+import type { ContextType } from "@lit/context";
 import {
   mdiCancel,
   mdiDelete,
@@ -8,6 +9,7 @@ import {
   mdiPlus,
   mdiTextureBox,
 } from "@mdi/js";
+import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
@@ -15,7 +17,9 @@ import memoizeOne from "memoize-one";
 import { DataTableSettingsController } from "../../../common/controllers/data-table-settings-controller";
 import { QueryParamsController } from "../../../common/controllers/query-params-controller";
 import { consume } from "../../../common/decorators/consume";
+import { preserveUnchangedEntityStatesRecord } from "../../../common/decorators/consume-context-entry";
 import { storage } from "../../../common/decorators/storage";
+import { transform } from "../../../common/decorators/transform";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { computeAreaName } from "../../../common/entity/compute_area_name";
@@ -59,13 +63,31 @@ import "../../../components/ha-filter-states";
 import "../../../components/ha-icon-button";
 import "../../../components/skeleton/ha-skeleton-icon";
 import "../../../components/skeleton/ha-skeleton-text";
+import { skeletonOr } from "../../../components/skeleton/skeleton-arrival";
 import { createAreaRegistryEntry } from "../../../data/area/area_registry";
 import type { ConfigEntry, SubEntry } from "../../../data/config_entries";
 import { getSubEntries, sortConfigEntries } from "../../../data/config_entries";
-import { fullEntitiesContext, labelsContext } from "../../../data/context";
+import {
+  apiContext,
+  areasContext,
+  brandsAccessTokenContext,
+  configContext,
+  connectionContext,
+  devicesContext,
+  floorsContext,
+  formattersContext,
+  fullEntitiesContext,
+  internationalizationContext,
+  labelsContext,
+  statesContext,
+  uiContext,
+} from "../../../data/context";
 import type { DataTableFilters } from "../../../data/data_table_filters";
 import {
+  countActiveFilters,
   deserializeFilters,
+  isFilterUsed,
+  matchesListFilter,
   serializeFilters,
 } from "../../../data/data_table_filters";
 import type {
@@ -91,7 +113,13 @@ import {
 import "../../../layouts/hass-tabs-subpage-data-table";
 import type { HaTabsSubpageDataTable } from "../../../layouts/hass-tabs-subpage-data-table";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistant, Route } from "../../../types";
+import type { FrontendLocaleData } from "../../../data/translation";
+import type {
+  HomeAssistant,
+  HomeAssistantConfig,
+  HomeAssistantFormatters,
+  Route,
+} from "../../../types";
 import { brandsUrl } from "../../../util/brands-url";
 import { showAreaRegistryDetailDialog } from "../areas/show-dialog-area-registry-detail";
 import {
@@ -116,8 +144,6 @@ interface DeviceRowData extends DeviceRegistryEntry {
 
 @customElement("ha-config-devices-dashboard")
 export class HaConfigDeviceDashboard extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean }) public narrow = false;
 
   @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
@@ -168,6 +194,69 @@ export class HaConfigDeviceDashboard extends LitElement {
   @state()
   _labels?: LabelRegistryEntry[];
 
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: devicesContext, subscribe: true })
+  private _devices!: ContextType<typeof devicesContext>;
+
+  @state()
+  @consume({ context: areasContext, subscribe: true })
+  private _areas!: ContextType<typeof areasContext>;
+
+  @state()
+  @consume({ context: floorsContext, subscribe: true })
+  private _floors!: ContextType<typeof floorsContext>;
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  @transform<HassEntityStates, HassEntityStates>({
+    transformer: function (this: HaConfigDeviceDashboard, states) {
+      const picked: HassEntityStates = {};
+      for (const [entityId, stateObj] of Object.entries(states ?? {})) {
+        const deviceClass = stateObj.attributes.device_class;
+        if (deviceClass === "battery" || deviceClass === "battery_charging") {
+          picked[entityId] = stateObj;
+        }
+      }
+      return preserveUnchangedEntityStatesRecord(this._batteryStates, picked);
+    },
+  })
+  private _batteryStates: HassEntityStates = {};
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  @transform<
+    HomeAssistantFormatters,
+    HomeAssistantFormatters["formatEntityState"]
+  >({
+    transformer: ({ formatEntityState }) => formatEntityState,
+  })
+  private _formatEntityState!: HomeAssistantFormatters["formatEntityState"];
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig | undefined>({
+    transformer: (value) => value?.config ?? undefined,
+  })
+  private _hassConfig?: HassConfig;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  private _ui!: ContextType<typeof uiContext>;
+
+  @state()
+  @consume({ context: brandsAccessTokenContext, subscribe: true })
+  private _brandsAccessToken?: string;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
   @storage({ key: "devices-table-collapsed", state: false, subscribe: false })
   private _activeCollapsed?: string;
 
@@ -215,7 +304,7 @@ export class HaConfigDeviceDashboard extends LitElement {
     }
     if (changedProps.has("_selected") || changedProps.has("entries")) {
       this._selectedCanDelete = this._selected.filter((d) => {
-        const device = this.hass.devices[d];
+        const device = this._devices[d];
         const entries = device.config_entries;
         return entries.some(
           (entryId) =>
@@ -284,6 +373,8 @@ export class HaConfigDeviceDashboard extends LitElement {
       entriesFailed: boolean,
       entities: EntityRegistryEntry[] = [],
       areas: HomeAssistant["areas"],
+      floors: HomeAssistant["floors"],
+      batteryStates: HassEntityStates,
       manifests: IntegrationManifest[],
       filters: DataTableFilters,
       localize: LocalizeFunc,
@@ -393,15 +484,9 @@ export class HaConfigDeviceDashboard extends LitElement {
           (filter.value as string[]).forEach((domain) =>
             filteredDomains.add(domain)
           );
-        } else if (
-          key === "ha-filter-labels" &&
-          Array.isArray(filter.value) &&
-          filter.value.length
-        ) {
+        } else if (isFilterUsed(key, filter, "ha-filter-labels")) {
           outputDevices = outputDevices.filter((device) =>
-            device.labels.some((lbl) =>
-              (filter.value as string[]).includes(lbl)
-            )
+            matchesListFilter(filter.value, device.labels)
           );
         } else if (filter.items) {
           outputDevices = outputDevices.filter((device) =>
@@ -449,10 +534,10 @@ export class HaConfigDeviceDashboard extends LitElement {
           .filter((entry): entry is LabelRegistryEntry => entry !== undefined);
 
         const parentDevice = device.parent_device_id
-          ? this.hass.devices[device.parent_device_id]
+          ? devices[device.parent_device_id]
           : undefined;
         const viaDevice = device.via_device_id
-          ? this.hass.devices[device.via_device_id]
+          ? devices[device.via_device_id]
           : undefined;
         // The device that identifies this device's family: its parent for a
         // child device, itself for a device that has children.
@@ -460,18 +545,18 @@ export class HaConfigDeviceDashboard extends LitElement {
           parentDevice ??
           (deviceIdsWithChildren.has(device.id) ? device : undefined);
 
-        const area = getDeviceArea(device, areas, this.hass.devices);
+        const area = getDeviceArea(device, areas, devices);
         const areaName = area ? computeAreaName(area) : undefined;
 
         const floorId = area?.floor_id;
         const floorName =
-          floorId && this.hass.floors?.[floorId]
-            ? computeFloorName(this.hass.floors[floorId])
+          floorId && floors?.[floorId]
+            ? computeFloorName(floors[floorId])
             : undefined;
 
         return {
           ...device,
-          name: computeDeviceNameDisplay(device, this.hass.localize),
+          name: computeDeviceNameDisplay(device, localize),
           model:
             device.model ||
             device.model_id ||
@@ -493,15 +578,13 @@ export class HaConfigDeviceDashboard extends LitElement {
                         entry.domain
                     )
                     .join(", ")
-                : this.hass.localize(
-                    "ui.panel.config.devices.data_table.no_integration"
-                  ),
+                : localize("ui.panel.config.devices.data_table.no_integration"),
           domains: deviceEntries.map((entry) => entry.domain),
           parent_device_name: parentDevice
-            ? computeDeviceNameDisplay(parentDevice, this.hass.localize)
+            ? computeDeviceNameDisplay(parentDevice, localize)
             : "",
           via_device_name: viaDevice
-            ? computeDeviceNameDisplay(viaDevice, this.hass.localize)
+            ? computeDeviceNameDisplay(viaDevice, localize)
             : undefined,
           // Grouping key that keeps a device with its family: children group
           // under their parent's name, a parent groups under its own name, and
@@ -511,17 +594,25 @@ export class HaConfigDeviceDashboard extends LitElement {
           // floor columns, this groups on the display name rather than the id,
           // because the data table renders the raw group value as its header.
           device_family_name: familyParentDevice
-            ? computeDeviceNameDisplay(familyParentDevice, this.hass.localize)
+            ? computeDeviceNameDisplay(familyParentDevice, localize)
             : undefined,
           firmware_version: device.sw_version || undefined,
           serial_number: device.serial_number || undefined,
           battery_entity: [
-            this._batteryEntity(device.id, deviceEntityLookup),
-            this._batteryChargingEntity(device.id, deviceEntityLookup),
+            this._batteryEntity(device.id, deviceEntityLookup, batteryStates),
+            this._batteryChargingEntity(
+              device.id,
+              deviceEntityLookup,
+              batteryStates
+            ),
           ],
           battery_level:
-            this.hass.states[
-              this._batteryEntity(device.id, deviceEntityLookup) || ""
+            batteryStates[
+              this._batteryEntity(
+                device.id,
+                deviceEntityLookup,
+                batteryStates
+              ) || ""
             ]?.state,
           label_entries: labelsEntries,
         };
@@ -535,212 +626,239 @@ export class HaConfigDeviceDashboard extends LitElement {
     }
   );
 
-  private _columns = memoizeOne((localize: LocalizeFunc) => {
-    type DeviceItem = ReturnType<
-      typeof this._devicesAndFilterDomains
-    >["devicesOutput"][number];
+  private _columns = memoizeOne(
+    (
+      localize: LocalizeFunc,
+      locale: FrontendLocaleData,
+      config: HassConfig,
+      darkMode: boolean | undefined,
+      // Cache key only: the icon URLs carry the brands access token
+      _brandsAccessToken: string | undefined
+    ) => {
+      type DeviceItem = ReturnType<
+        typeof this._devicesAndFilterDomains
+      >["devicesOutput"][number];
 
-    return {
-      icon: {
-        title: "",
-        label: localize("ui.panel.config.devices.data_table.icon"),
-        type: "icon",
-        moveable: false,
-        showNarrow: true,
-        template: (device) =>
-          !this.entries
-            ? html`<ha-skeleton-icon></ha-skeleton-icon>`
-            : device.domains.length
-              ? html`<img
-                  alt=""
-                  crossorigin="anonymous"
-                  referrerpolicy="no-referrer"
-                  src=${brandsUrl(
-                    {
-                      domain: device.domains[0],
-                      type: "icon",
-                      darkOptimized: this.hass.themes?.darkMode,
-                    },
-                    this.hass.auth.data.hassUrl
-                  )}
-                />`
-              : "",
-      },
-      name: {
-        title: localize("ui.panel.config.devices.data_table.device"),
-        main: true,
-        sortable: true,
-        filterable: true,
-        direction: "asc",
-        grows: true,
-        flex: 2,
-        minWidth: "150px",
-        extraTemplate: (device) => html`
-          ${
-            device.parent_device_name
-              ? html`<div style="color: var(--secondary-text-color);">
-                  ${localize(
-                    "ui.panel.config.devices.data_table.part_of_device",
-                    { name: device.parent_device_name }
-                  )}
-                </div>`
-              : nothing
-          }
-          ${
-            device.label_entries.length
-              ? html`
-                  <ha-data-table-labels
-                    .labels=${device.label_entries}
-                  ></ha-data-table-labels>
-                `
-              : device.labels.length && !this._labels
-                ? html`<ha-skeleton-text></ha-skeleton-text>`
-                : nothing
-          }
-        `,
-      },
-      area: getAreaTableColumn(localize),
-      floor: getFloorTableColumn(localize),
-      integration: {
-        title: localize("ui.panel.config.devices.data_table.integration"),
-        sortable: true,
-        filterable: true,
-        groupable: true,
-        urlName: "integration",
-        minWidth: "120px",
-        template: (device) =>
-          !this.entries
-            ? html`<ha-skeleton-text></ha-skeleton-text>`
-            : device.integration,
-      },
-      device_family_name: {
-        title: localize("ui.panel.config.devices.data_table.parent_device"),
-        // Keyed on the family name so grouping/sorting keeps a parent together
-        // with its children (grouping uses the column key directly). The cell
-        // only shows the parent name for child devices. Filterable stays on
-        // even when hidden, so searching a parent's name surfaces its children.
-        sortable: true,
-        filterable: true,
-        groupable: true,
-        urlName: "parent",
-        defaultHidden: true,
-        minWidth: "120px",
-        template: (device) => device.parent_device_name || "",
-      },
-      via_device_name: {
-        title: localize("ui.panel.config.devices.data_table.connected_via"),
-        sortable: true,
-        filterable: true,
-        groupable: true,
-        urlName: "via",
-        defaultHidden: true,
-        minWidth: "120px",
-      },
-      manufacturer: {
-        title: localize("ui.panel.config.devices.data_table.manufacturer"),
-        sortable: true,
-        filterable: true,
-        groupable: true,
-        urlName: "manufacturer",
-        minWidth: "120px",
-      },
-      model: {
-        title: localize("ui.panel.config.devices.data_table.model"),
-        sortable: true,
-        filterable: true,
-        minWidth: "120px",
-      },
-      firmware_version: {
-        title: localize("ui.panel.config.devices.data_table.firmware_version"),
-        sortable: true,
-        filterable: true,
-        defaultHidden: true,
-        minWidth: "120px",
-      },
-      serial_number: {
-        title: localize("ui.panel.config.devices.data_table.serial_number"),
-        sortable: true,
-        filterable: true,
-        defaultHidden: true,
-        minWidth: "120px",
-      },
-      battery_entity: {
-        title: localize("ui.panel.config.devices.data_table.battery"),
-        showNarrow: true,
-        sortable: true,
-        type: "numeric",
-        maxWidth: "101px",
-        minWidth: "101px",
-        valueColumn: "battery_level",
-        template: (device) => {
-          if (!this.entities) {
-            return html`<ha-skeleton-text></ha-skeleton-text>`;
-          }
-          const batteryEntityPair = device.battery_entity;
-          const battery =
-            batteryEntityPair && batteryEntityPair[0]
-              ? this.hass.states[batteryEntityPair[0]]
-              : undefined;
-          const batteryDomain = battery
-            ? computeStateDomain(battery)
-            : undefined;
-          const batteryCharging =
-            batteryEntityPair && batteryEntityPair[1]
-              ? this.hass.states[batteryEntityPair[1]]
-              : undefined;
-
-          return battery &&
-            (batteryDomain === "binary_sensor" || !isNaN(battery.state as any))
-            ? html`
-                ${
-                  batteryDomain === "sensor"
-                    ? this.hass.formatEntityState(battery)
-                    : nothing
-                }
-                <ha-battery-icon
-                  .batteryStateObj=${battery}
-                  .batteryChargingStateObj=${batteryCharging}
-                ></ha-battery-icon>
-              `
-            : "—";
+      return {
+        icon: {
+          title: "",
+          label: localize("ui.panel.config.devices.data_table.icon"),
+          type: "icon",
+          moveable: false,
+          showNarrow: true,
+          template: (device) =>
+            skeletonOr(
+              !this.entries,
+              html`<ha-skeleton-icon></ha-skeleton-icon>`,
+              () =>
+                device.domains.length
+                  ? html`<img
+                      alt=""
+                      crossorigin="anonymous"
+                      referrerpolicy="no-referrer"
+                      src=${brandsUrl(
+                        {
+                          domain: device.domains[0],
+                          type: "icon",
+                          darkOptimized: darkMode,
+                        },
+                        this._connection.hassUrl()
+                      )}
+                    />`
+                  : ""
+            ),
         },
-      },
-      created_at: getCreatedAtTableColumn(localize, this.hass),
-      modified_at: getModifiedAtTableColumn(localize, this.hass),
-      disabled_by: {
-        title: localize("ui.panel.config.devices.picker.state"),
-        type: "icon",
-        defaultHidden: true,
-        sortable: true,
-        filterable: true,
-        minWidth: "80px",
-        maxWidth: "80px",
-        template: (device) =>
-          device.disabled_by
-            ? html`
-                <div
-                  tabindex="0"
-                  style="display:inline-block; position: relative;"
-                >
-                  <ha-svg-icon
-                    .id="svg-icon-${device.id}"
-                    .path=${mdiCancel}
-                  ></ha-svg-icon>
-                  <ha-tooltip .for="svg-icon-${device.id}" placement="left">
-                    ${this.hass.localize(
-                      "ui.panel.config.entities.picker.status.disabled"
+        name: {
+          title: localize("ui.panel.config.devices.data_table.device"),
+          main: true,
+          sortable: true,
+          filterable: true,
+          direction: "asc",
+          grows: true,
+          flex: 2,
+          minWidth: "150px",
+          extraTemplate: (device) => html`
+            ${
+              device.parent_device_name
+                ? html`<div style="color: var(--secondary-text-color);">
+                    ${localize(
+                      "ui.panel.config.devices.data_table.part_of_device",
+                      { name: device.parent_device_name }
                     )}
-                  </ha-tooltip>
-                </div>
-              `
-            : "—",
-      },
-      labels: getLabelsTableColumn(),
-    } as DataTableColumnContainer<DeviceItem>;
-  });
+                  </div>`
+                : nothing
+            }
+            ${skeletonOr(
+              !device.label_entries.length &&
+                device.labels.length > 0 &&
+                !this._labels,
+              html`<ha-skeleton-text></ha-skeleton-text>`,
+              () =>
+                device.label_entries.length
+                  ? html`
+                      <ha-data-table-labels
+                        .labels=${device.label_entries}
+                      ></ha-data-table-labels>
+                    `
+                  : nothing
+            )}
+          `,
+        },
+        area: getAreaTableColumn(localize),
+        floor: getFloorTableColumn(localize),
+        integration: {
+          title: localize("ui.panel.config.devices.data_table.integration"),
+          sortable: true,
+          filterable: true,
+          groupable: true,
+          urlName: "integration",
+          minWidth: "120px",
+          template: (device) =>
+            skeletonOr(
+              !this.entries,
+              html`<ha-skeleton-text></ha-skeleton-text>`,
+              () => device.integration
+            ),
+        },
+        device_family_name: {
+          title: localize("ui.panel.config.devices.data_table.parent_device"),
+          // Keyed on the family name so grouping/sorting keeps a parent together
+          // with its children (grouping uses the column key directly). The cell
+          // only shows the parent name for child devices. Filterable stays on
+          // even when hidden, so searching a parent's name surfaces its children.
+          sortable: true,
+          filterable: true,
+          groupable: true,
+          urlName: "parent",
+          defaultHidden: true,
+          minWidth: "120px",
+          template: (device) => device.parent_device_name || "",
+        },
+        via_device_name: {
+          title: localize("ui.panel.config.devices.data_table.connected_via"),
+          sortable: true,
+          filterable: true,
+          groupable: true,
+          urlName: "via",
+          defaultHidden: true,
+          minWidth: "120px",
+        },
+        manufacturer: {
+          title: localize("ui.panel.config.devices.data_table.manufacturer"),
+          sortable: true,
+          filterable: true,
+          groupable: true,
+          urlName: "manufacturer",
+          minWidth: "120px",
+        },
+        model: {
+          title: localize("ui.panel.config.devices.data_table.model"),
+          sortable: true,
+          filterable: true,
+          minWidth: "120px",
+        },
+        firmware_version: {
+          title: localize(
+            "ui.panel.config.devices.data_table.firmware_version"
+          ),
+          sortable: true,
+          filterable: true,
+          defaultHidden: true,
+          minWidth: "120px",
+        },
+        serial_number: {
+          title: localize("ui.panel.config.devices.data_table.serial_number"),
+          sortable: true,
+          filterable: true,
+          defaultHidden: true,
+          minWidth: "120px",
+        },
+        battery_entity: {
+          title: localize("ui.panel.config.devices.data_table.battery"),
+          showNarrow: true,
+          sortable: true,
+          type: "numeric",
+          maxWidth: "101px",
+          minWidth: "101px",
+          valueColumn: "battery_level",
+          template: (device) =>
+            skeletonOr(
+              !this.entities,
+              html`<ha-skeleton-text></ha-skeleton-text>`,
+              () => {
+                const batteryEntityPair = device.battery_entity;
+
+                const battery =
+                  batteryEntityPair && batteryEntityPair[0]
+                    ? this._batteryStates[batteryEntityPair[0]]
+                    : undefined;
+
+                const batteryDomain = battery
+                  ? computeStateDomain(battery)
+                  : undefined;
+
+                const batteryCharging =
+                  batteryEntityPair && batteryEntityPair[1]
+                    ? this._batteryStates[batteryEntityPair[1]]
+                    : undefined;
+
+                return battery &&
+                  (batteryDomain === "binary_sensor" ||
+                    !isNaN(Number(battery.state)))
+                  ? html`
+                      ${
+                        batteryDomain === "sensor"
+                          ? html`<span
+                              >${this._formatEntityState(battery)}</span
+                            >`
+                          : nothing
+                      }
+                      <ha-battery-icon
+                        .batteryStateObj=${battery}
+                        .batteryChargingStateObj=${batteryCharging}
+                      ></ha-battery-icon>
+                    `
+                  : "—";
+              }
+            ),
+        },
+        created_at: getCreatedAtTableColumn(localize, locale, config),
+        modified_at: getModifiedAtTableColumn(localize, locale, config),
+        disabled_by: {
+          title: localize("ui.panel.config.devices.picker.state"),
+          type: "icon",
+          defaultHidden: true,
+          sortable: true,
+          filterable: true,
+          minWidth: "80px",
+          maxWidth: "80px",
+          template: (device) =>
+            device.disabled_by
+              ? html`
+                  <div
+                    tabindex="0"
+                    style="display:inline-block; position: relative;"
+                  >
+                    <ha-svg-icon
+                      .id="svg-icon-${device.id}"
+                      .path=${mdiCancel}
+                    ></ha-svg-icon>
+                    <ha-tooltip .for="svg-icon-${device.id}" placement="left">
+                      ${localize(
+                        "ui.panel.config.entities.picker.status.disabled"
+                      )}
+                    </ha-tooltip>
+                  </div>
+                `
+              : "—",
+        },
+        labels: getLabelsTableColumn(),
+      } as DataTableColumnContainer<DeviceItem>;
+    }
+  );
 
   private _renderAreaItems = (slot = "") =>
-    html`${Object.values(this.hass.areas).map(
+    html`${Object.values(this._areas).map(
         (area) =>
           html`<ha-dropdown-item .value=${`area_${area.area_id}`} .slot=${slot}>
             ${
@@ -755,13 +873,13 @@ export class HaConfigDeviceDashboard extends LitElement {
           </ha-dropdown-item>`
       )}
       <ha-dropdown-item value="area_no" .slot=${slot}>
-        ${this.hass.localize(
+        ${this._i18n.localize(
           "ui.panel.config.devices.picker.bulk_actions.no_area"
         )}
       </ha-dropdown-item>
       <wa-divider .slot=${slot}></wa-divider>
       <ha-dropdown-item value="area_create" .slot=${slot}>
-        ${this.hass.localize(
+        ${this._i18n.localize(
           "ui.panel.config.devices.picker.bulk_actions.add_area"
         )}
       </ha-dropdown-item>`;
@@ -769,12 +887,12 @@ export class HaConfigDeviceDashboard extends LitElement {
   private _renderLabelItems = (slot = "") =>
     html`${this._labels?.map((label) => {
         const selected = this._selected.every((deviceId) =>
-          this.hass.devices[deviceId]?.labels.includes(label.label_id)
+          this._devices[deviceId]?.labels.includes(label.label_id)
         );
         const partial =
           !selected &&
           this._selected.some((deviceId) =>
-            this.hass.devices[deviceId]?.labels.includes(label.label_id)
+            this._devices[deviceId]?.labels.includes(label.label_id)
           );
         return html`<ha-dropdown-item
           .slot=${slot}
@@ -800,42 +918,49 @@ export class HaConfigDeviceDashboard extends LitElement {
       })}
       <wa-divider .slot=${slot}></wa-divider>
       <ha-dropdown-item value="label_create" .slot=${slot}>
-        ${this.hass.localize("ui.panel.config.labels.add_label")}
+        ${this._i18n.localize("ui.panel.config.labels.add_label")}
       </ha-dropdown-item>`;
 
   protected render(): TemplateResult {
     const { devicesOutput } = this._devicesAndFilterDomains(
-      this.hass.devices,
+      this._devices,
       this.entries,
       this.entriesFailed,
       this.entities,
-      this.hass.areas,
+      this._areas,
+      this._floors,
+      this._batteryStates,
       this.manifests,
       this._filters,
-      this.hass.localize,
+      this._i18n.localize,
       this._labels
     );
 
     const areasInOverflow =
       (this._sizeController.value && this._sizeController.value < 700) ||
-      (!this._sizeController.value && this.hass.dockedSidebar === "docked");
+      (!this._sizeController.value && this._ui.dockedSidebar === "docked");
 
     return html`
       <hass-tabs-subpage-data-table
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config"
         .tabs=${configSections.devices}
         .route=${this.route}
-        .searchLabel=${this.hass.localize(
+        .searchLabel=${this._i18n.localize(
           "ui.panel.config.devices.picker.search",
           { number: devicesOutput.length }
         )}
-        .columns=${this._columns(this.hass.localize)}
+        .columns=${this._columns(
+          this._i18n.localize,
+          this._i18n.locale,
+          this._hassConfig!,
+          this._ui?.themes?.darkMode,
+          this._brandsAccessToken
+        )}
         .data=${devicesOutput}
         .loadError=${
           this.entriesFailed
-            ? this.hass.localize(
+            ? this._i18n.localize(
                 "ui.panel.config.devices.config_entries_load_failed"
               )
             : undefined
@@ -846,16 +971,9 @@ export class HaConfigDeviceDashboard extends LitElement {
         @selection-changed=${this._handleSelectionChanged}
         .filter=${this._tableSettings.search}
         has-filters
-        .filters=${
-          Object.values(this._filters).filter((filter) =>
-            Array.isArray(filter.value)
-              ? filter.value.length
-              : filter.value &&
-                Object.values(filter.value).some((val) =>
-                  Array.isArray(val) ? val.length : val
-                )
-          ).length
-        }
+        .filters=${countActiveFilters(
+          Object.values(this._filters).map((filter) => filter.value)
+        )}
         .initialGroupColumn=${this._tableSettings.grouping}
         .initialCollapsedGroups=${this._activeCollapsed}
         .initialSorting=${this._tableSettings.sorting}
@@ -874,29 +992,28 @@ export class HaConfigDeviceDashboard extends LitElement {
         class=${this.narrow ? "narrow" : ""}
       >
         <ha-integration-overflow-menu
-          .hass=${this.hass}
           slot="toolbar-icon"
         ></ha-integration-overflow-menu>
         <ha-button slot="fab" size="l" @click=${this._addDevice}>
           <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
-          ${this.hass.localize("ui.panel.config.devices.add_device")}
+          ${this._i18n.localize("ui.panel.config.devices.add_device")}
         </ha-button>
         ${
           Array.isArray(this._filters.config_entry?.value) &&
           this._filters.config_entry?.value.length
             ? html`<ha-alert slot="filter-pane">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.devices.filtering_by_config_entry"
                 )}
-                ${
-                  !this.entries
-                    ? html`<ha-skeleton-text></ha-skeleton-text>`
-                    : this.entries.find(
-                        (entry) =>
-                          entry.entry_id ===
-                          this._filters.config_entry!.value![0]
-                      )?.title || this._filters.config_entry.value[0]
-                }${
+                ${skeletonOr(
+                  !this.entries,
+                  html`<ha-skeleton-text></ha-skeleton-text>`,
+                  () =>
+                    this.entries?.find(
+                      (entry) =>
+                        entry.entry_id === this._filters.config_entry!.value![0]
+                    )?.title || this._filters.config_entry!.value![0]
+                )}${
                   this._filters.config_entry.value.length === 1 &&
                   Array.isArray(this._filters.sub_entry?.value) &&
                   this._filters.sub_entry.value.length
@@ -931,8 +1048,8 @@ export class HaConfigDeviceDashboard extends LitElement {
         ></ha-filter-integrations>
         <ha-filter-states
           .value=${this._filters["ha-filter-states"]?.value}
-          .states=${this._states(this.hass.localize)}
-          .label=${this.hass.localize("ui.panel.config.devices.picker.state")}
+          .states=${this._states(this._i18n.localize)}
+          .label=${this._i18n.localize("ui.panel.config.devices.picker.state")}
           @data-table-filter-changed=${this._filterChanged}
           slot="filter-pane"
           .expanded=${this._expandedFilter === "ha-filter-states"}
@@ -956,7 +1073,7 @@ export class HaConfigDeviceDashboard extends LitElement {
                 >
                   <ha-assist-chip
                     slot="trigger"
-                    .label=${this.hass.localize(
+                    .label=${this._i18n.localize(
                       "ui.panel.config.automation.picker.bulk_actions.add_label"
                     )}
                   >
@@ -977,7 +1094,7 @@ export class HaConfigDeviceDashboard extends LitElement {
                       >
                         <ha-assist-chip
                           slot="trigger"
-                          .label=${this.hass.localize(
+                          .label=${this._i18n.localize(
                             "ui.panel.config.devices.picker.bulk_actions.move_area"
                           )}
                         >
@@ -995,7 +1112,7 @@ export class HaConfigDeviceDashboard extends LitElement {
           ${
             this.narrow
               ? html`<ha-assist-chip
-                  .label=${this.hass.localize(
+                  .label=${this._i18n.localize(
                     "ui.panel.config.automation.picker.bulk_action"
                   )}
                   slot="trigger"
@@ -1007,7 +1124,7 @@ export class HaConfigDeviceDashboard extends LitElement {
                 </ha-assist-chip>`
               : html`<ha-icon-button
                   .path=${mdiDotsVertical}
-                  .label=${this.hass.localize(
+                  .label=${this._i18n.localize(
                     "ui.panel.config.automation.picker.bulk_action"
                   )}
                   slot="trigger"
@@ -1016,7 +1133,7 @@ export class HaConfigDeviceDashboard extends LitElement {
           ${
             this.narrow
               ? html`<ha-dropdown-item>
-                  ${this.hass.localize(
+                  ${this._i18n.localize(
                     "ui.panel.config.automation.picker.bulk_actions.add_label"
                   )}
                   ${this._renderLabelItems("submenu")}
@@ -1026,7 +1143,7 @@ export class HaConfigDeviceDashboard extends LitElement {
           ${
             areasInOverflow
               ? html`<ha-dropdown-item>
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       "ui.panel.config.devices.picker.bulk_actions.move_area"
                     )}
                     ${this._renderAreaItems("submenu")}
@@ -1040,7 +1157,7 @@ export class HaConfigDeviceDashboard extends LitElement {
             variant="danger"
           >
             <ha-svg-icon slot="icon" .path=${mdiDelete}></ha-svg-icon>
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.devices.picker.bulk_actions.delete_selected.button"
             )}
           </ha-dropdown-item>
@@ -1050,7 +1167,7 @@ export class HaConfigDeviceDashboard extends LitElement {
   }
 
   private async _loadSubEntries(entryId: string) {
-    this._subEntries = await getSubEntries(this.hass.callWS, entryId);
+    this._subEntries = await getSubEntries(this._api.callWS, entryId);
   }
 
   private _filterExpanded(ev) {
@@ -1088,10 +1205,11 @@ export class HaConfigDeviceDashboard extends LitElement {
 
   private _batteryEntity(
     deviceId: string,
-    deviceEntityLookup: DeviceEntityLookup
+    deviceEntityLookup: DeviceEntityLookup,
+    states: HassEntityStates
   ): string | undefined {
     const batteryEntity = findBatteryEntity(
-      this.hass.states,
+      states,
       deviceEntityLookup[deviceId] || []
     );
     return batteryEntity ? batteryEntity.entity_id : undefined;
@@ -1099,10 +1217,11 @@ export class HaConfigDeviceDashboard extends LitElement {
 
   private _batteryChargingEntity(
     deviceId: string,
-    deviceEntityLookup: DeviceEntityLookup
+    deviceEntityLookup: DeviceEntityLookup,
+    states: HassEntityStates
   ): string | undefined {
     const batteryChargingEntity = findBatteryChargingEntity(
-      this.hass.states,
+      states,
       deviceEntityLookup[deviceId] || []
     );
     return batteryChargingEntity ? batteryChargingEntity.entity_id : undefined;
@@ -1116,14 +1235,16 @@ export class HaConfigDeviceDashboard extends LitElement {
   private _addDevice() {
     const { filteredConfigEntry, filteredDomains } =
       this._devicesAndFilterDomains(
-        this.hass.devices,
+        this._devices,
         this.entries,
         this.entriesFailed,
         this.entities,
-        this.hass.areas,
+        this._areas,
+        this._floors,
+        this._batteryStates,
         this.manifests,
         this._filters,
-        this.hass.localize,
+        this._i18n.localize,
         this._labels
       );
 
@@ -1133,9 +1254,17 @@ export class HaConfigDeviceDashboard extends LitElement {
         [...filteredDomains][0]
       )
     ) {
-      protocolIntegrationPicked(this, this.hass, [...filteredDomains][0], {
-        config_entry: filteredConfigEntry?.entry_id,
-      });
+      protocolIntegrationPicked(
+        this,
+        this._api.callWS,
+        this._i18n.localize,
+        this._i18n.loadBackendTranslation,
+        this._hassConfig!,
+        [...filteredDomains][0],
+        {
+          config_entry: filteredConfigEntry?.entry_id,
+        }
+      );
       return;
     }
 
@@ -1174,7 +1303,7 @@ export class HaConfigDeviceDashboard extends LitElement {
     const promises: Promise<DeviceRegistryEntry>[] = [];
     this._selected.forEach((deviceId) => {
       promises.push(
-        updateDeviceRegistryEntry(this.hass.callWS, deviceId, {
+        updateDeviceRegistryEntry(this._api.callWS, deviceId, {
           area_id: area,
         })
       );
@@ -1183,9 +1312,12 @@ export class HaConfigDeviceDashboard extends LitElement {
     if (hasRejectedItems(result)) {
       const rejected = rejectedItems(result);
       showAlertDialog(this, {
-        title: this.hass.localize("ui.panel.config.common.multiselect.failed", {
-          number: rejected.length,
-        }),
+        title: this._i18n.localize(
+          "ui.panel.config.common.multiselect.failed",
+          {
+            number: rejected.length,
+          }
+        ),
         text: html`<pre>
 ${rejected
             .map((r) => r.reason.message || r.reason.code || r.reason)
@@ -1197,7 +1329,7 @@ ${rejected
   private _bulkCreateArea = () => {
     showAreaRegistryDetailDialog(this, {
       createEntry: async (values) => {
-        const area = await createAreaRegistryEntry(this.hass, values);
+        const area = await createAreaRegistryEntry(this._api, values);
         this._bulkAddArea(area.area_id);
         return area;
       },
@@ -1226,13 +1358,11 @@ ${rejected
     const promises: Promise<DeviceRegistryEntry>[] = [];
     this._selected.forEach((deviceId) => {
       promises.push(
-        updateDeviceRegistryEntry(this.hass.callWS, deviceId, {
+        updateDeviceRegistryEntry(this._api.callWS, deviceId, {
           labels:
             action === "add"
-              ? this.hass.devices[deviceId].labels.concat(label)
-              : this.hass.devices[deviceId].labels.filter(
-                  (lbl) => lbl !== label
-                ),
+              ? this._devices[deviceId].labels.concat(label)
+              : this._devices[deviceId].labels.filter((lbl) => lbl !== label),
         })
       );
     });
@@ -1240,9 +1370,12 @@ ${rejected
     if (hasRejectedItems(result)) {
       const rejected = rejectedItems(result);
       showAlertDialog(this, {
-        title: this.hass.localize("ui.panel.config.common.multiselect.failed", {
-          number: rejected.length,
-        }),
+        title: this._i18n.localize(
+          "ui.panel.config.common.multiselect.failed",
+          {
+            number: rejected.length,
+          }
+        ),
         text: html`<pre>
 ${rejected
             .map((r) => r.reason.message || r.reason.code || r.reason)
@@ -1254,7 +1387,7 @@ ${rejected
   private _bulkCreateLabel = () => {
     showLabelDetailDialog(this, {
       createEntry: async (values) => {
-        const label = await createLabelRegistryEntry(this.hass.callWS, values);
+        const label = await createLabelRegistryEntry(this._api.callWS, values);
         this._bulkLabel(label.label_id, "add");
       },
     });
@@ -1262,36 +1395,36 @@ ${rejected
 
   private _deleteSelected = () => {
     showConfirmationDialog(this, {
-      title: this.hass.localize(
+      title: this._i18n.localize(
         "ui.panel.config.devices.picker.bulk_actions.delete_selected.confirm_title"
       ),
       text:
         this._selectedCanDelete.length === this._selected.length
-          ? this.hass.localize(
+          ? this._i18n.localize(
               "ui.panel.config.devices.picker.bulk_actions.delete_selected.confirm_text"
             )
-          : this.hass.localize(
+          : this._i18n.localize(
               "ui.panel.config.devices.picker.bulk_actions.delete_selected.confirm_partly_text",
               {
                 deletable: this._selectedCanDelete.length,
                 selected: this._selected.length,
               }
             ),
-      confirmText: this.hass.localize("ui.common.delete"),
-      dismissText: this.hass.localize("ui.common.cancel"),
+      confirmText: this._i18n.localize("ui.common.delete"),
+      dismissText: this._i18n.localize("ui.common.cancel"),
       destructive: true,
       confirm: async () => {
         const proms: Promise<null>[] = [];
         this._selectedCanDelete.forEach((deviceId) => {
-          proms.push(removeDeviceFromRegistry(this.hass!, deviceId));
+          proms.push(removeDeviceFromRegistry(this._api.callWS, deviceId));
         });
         const results = await Promise.allSettled(proms);
         if (hasRejectedItems(results)) {
           showAlertDialog(this, {
-            text: this.hass.localize(
+            text: this._i18n.localize(
               "ui.panel.config.devices.picker.bulk_actions.delete_selected.partial_failure"
             ),
-            title: this.hass.localize(
+            title: this._i18n.localize(
               "ui.panel.config.devices.picker.bulk_actions.delete_selected.partial_failure_title"
             ),
           });

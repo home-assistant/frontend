@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
@@ -37,7 +37,9 @@ import type {
   LovelaceCardFeatureContext,
 } from "./types";
 
-const supportsCoverPositionCardFeatureFromState = (stateObj: HassEntity) => {
+const supportsCoverPositionCardFeatureFromState = (
+  stateObj: HassEntityState
+) => {
   const domain = computeDomain(stateObj.entity_id);
   return domain === "cover" && coverSupportsPosition(stateObj);
 };

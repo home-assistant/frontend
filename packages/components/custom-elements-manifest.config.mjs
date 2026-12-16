@@ -41,7 +41,27 @@ const publicApiOnly = () => ({
       declaration.members = declaration.members?.filter(
         (member) => !member.privacy || member.privacy === "public"
       );
+      // Events dispatched with a computed name, like the popup base's, have no
+      // name here; the element documents them with @fires instead
+      declaration.events = declaration.events?.filter((event) => event.name);
     });
+  },
+});
+
+// Only elements and their base classes are documented. Module constants like
+// TAG_NAME are internal, as no entry point exports them.
+const classesOnly = () => ({
+  name: "classes-only",
+  packageLinkPhase({ customElementsManifest }) {
+    for (const module of customElementsManifest.modules) {
+      module.declarations = module.declarations?.filter(
+        (declaration) => declaration.kind === "class"
+      );
+      const names = new Set(module.declarations?.map(({ name }) => name));
+      module.exports = module.exports?.filter((entry) =>
+        names.has(entry.declaration.name)
+      );
+    }
   },
 });
 
@@ -72,13 +92,15 @@ const distPaths = () => {
 };
 
 export default {
-  globs: ["src/components/**/hac-*.ts"],
+  // Base classes are analyzed too, so elements list the members they inherit
+  globs: ["src/components/**/hac-*.ts", "src/utils/popup/*.ts"],
   outdir: "dist",
   litelement: true,
   plugins: [
     packageReadme(),
     summaryAsDescription(),
     publicApiOnly(),
+    classesOnly(),
     distPaths(),
   ],
 };

@@ -1,0 +1,92 @@
+---
+component: Theme picker
+element: ha-theme-picker
+code:
+  - src/components/ha-theme-picker.ts
+figma: "[open]"
+related:
+  - src/components/ha-generic-picker.record.md
+lifecycle: built
+status:
+  requirements: stub
+  design: stub
+  implementation: stub
+  usage: stub
+editors: []
+---
+
+# Theme picker
+
+## 1. Requirements
+
+### Purpose
+
+`[open]`
+
+### Scope
+
+`[review]`
+
+Built on `ha-generic-picker`. Picks one of the installed themes.
+
+### Out of scope
+
+`[open]`
+
+### Anatomy
+
+`[open]`
+
+### Statements
+
+**Function**
+
+`[open]`
+
+**Variants** `[review]`
+
+- `variant.1` Include default: adds the Home Assistant default theme to the list.
+
+**States** `[review]`
+
+- `state.1` Empty: shows a "no theme" placeholder.
+
+**Behaviour**
+
+`[open]`
+
+**Content** `[review]`
+
+- `content.1` Theme names are sorted for the user's language.
+- `content.2` Mismatch: the label falls back to the English word "Theme" when no localisation context is available.
+
+**Accessibility**
+
+`[open]`
+
+**Integration**
+
+`[open]`
+
+### Ruled out
+
+`[open]`
+
+## 2. Design
+
+`[open]`
+
+## 3. Implementation
+
+`[review]`
+
+A `LitElement` that renders `ha-generic-picker`. No custom properties of its own.
+
+## 4. Usage
+
+`[open]`
+
+## 5. Decision log
+
+| Date | Decision | Reason | By  |
+| ---- | -------- | ------ | --- |

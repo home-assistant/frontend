@@ -5,7 +5,7 @@ import {
   mdiRestart,
   mdiStop,
 } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { TemplateResult } from "lit";
 import { LitElement, html } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -33,7 +33,9 @@ import {
   type LovelaceCardFeatureContext,
 } from "./types";
 
-const supportsTimerActionsCardFeatureFromState = (stateObj: HassEntity) => {
+const supportsTimerActionsCardFeatureFromState = (
+  stateObj: HassEntityState
+) => {
   const domain = computeDomain(stateObj.entity_id);
   return domain === "timer";
 };
@@ -58,7 +60,7 @@ interface TimerButton {
 
 export const TIMER_ACTIONS_BUTTON: Record<
   string,
-  (stateObj: HassEntity) => TimerButton
+  (stateObj: HassEntityState) => TimerButton
 > = {
   // timer.start starts an idle timer, resumes a paused one, and restarts an
   // active one with its configured duration.
@@ -105,7 +107,7 @@ class HuiTimerActionsCardFeature
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState;
 
   @state()
   @consumeLocalize()

@@ -1044,11 +1044,11 @@ exports[`generatePowerSourcesGraphData > appends current state when showing toda
       "animation": false,
       "data": [
         [
-          1704067200000,
+          1704110400000,
           0,
         ],
         [
-          1704153600000,
+          1704110401000,
           0,
         ],
       ],
@@ -1065,7 +1065,7 @@ exports[`generatePowerSourcesGraphData > appends current state when showing toda
       "z": 6,
     },
   ],
-  "end": 2024-01-02T00:00:00.000Z,
+  "end": 2024-01-01T12:00:01.000Z,
   "legendData": [
     {
       "id": "solar",
@@ -1110,7 +1110,7 @@ exports[`generatePowerSourcesGraphData > appends current state when showing toda
       "value": "900 W",
     },
   ],
-  "start": 2024-01-01T00:00:00.000Z,
+  "start": 2024-01-01T12:00:00.000Z,
   "yAxisFractionDigits": 0,
 }
 `;
@@ -2115,11 +2115,11 @@ exports[`generatePowerSourcesGraphData > does not append current state when not 
       "animation": false,
       "data": [
         [
-          1704067200000,
+          1703289600000,
           0,
         ],
         [
-          1704153600000,
+          1703376000000,
           0,
         ],
       ],
@@ -2136,7 +2136,7 @@ exports[`generatePowerSourcesGraphData > does not append current state when not 
       "z": 6,
     },
   ],
-  "end": 2024-01-02T00:00:00.000Z,
+  "end": 2023-12-24T00:00:00.000Z,
   "legendData": [
     {
       "id": "solar",
@@ -2181,7 +2181,7 @@ exports[`generatePowerSourcesGraphData > does not append current state when not 
       "value": "9999 W",
     },
   ],
-  "start": 2024-01-01T00:00:00.000Z,
+  "start": 2023-12-23T00:00:00.000Z,
   "yAxisFractionDigits": 0,
 }
 `;

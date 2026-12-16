@@ -26,6 +26,7 @@ import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import memoizeOne from "memoize-one";
 import { navigate } from "../../../common/navigate";
+import { formatListWithAnds } from "../../../common/string/format-list";
 import { copyToClipboard } from "../../../common/util/copy-clipboard";
 import "../../../components/ha-dropdown";
 import type { HaDropdownSelectEvent } from "../../../components/ha-dropdown";
@@ -74,11 +75,9 @@ import {
   showPromptDialog,
 } from "../../lovelace/custom-card-helpers";
 import "./ha-config-entry-device-row";
-import {
-  renderConfigEntryError,
-  type ConfigEntryData,
-} from "./ha-config-integration-page";
+import type { ConfigEntryData } from "./ha-config-integration-page";
 import "./ha-config-sub-entry-row";
+import { renderConfigEntryError } from "./render-config-entry-error";
 import { offerMarketplaceUninstall } from "./offer-marketplace-uninstall";
 
 @customElement("ha-config-entry-row")
@@ -94,6 +93,9 @@ export class HaConfigEntryRow extends LitElement {
   @property({ attribute: false }) public entities!: EntityRegistryEntry[];
 
   @property({ attribute: false }) public data!: ConfigEntryData;
+
+  /** The loaded integrations that lose this integration with this entry. */
+  @property({ attribute: false }) public dependents?: IntegrationManifest[];
 
   @state() private _expanded = true;
 
@@ -621,8 +623,9 @@ export class HaConfigEntryRow extends LitElement {
   // if the integration isn't loaded or there is some other error.
   private async _applicationCredentialForRemove(entryId: string) {
     try {
-      return (await fetchApplicationCredentialsConfigEntry(this.hass, entryId))
-        .application_credentials_id;
+      return (
+        await fetchApplicationCredentialsConfigEntry(this.hass.callWS, entryId)
+      ).application_credentials_id;
     } catch (_err: any) {
       // We won't prompt the user to remove credentials
       return null;
@@ -666,7 +669,10 @@ export class HaConfigEntryRow extends LitElement {
       return;
     }
     try {
-      await deleteApplicationCredential(this.hass, applicationCredentialsId);
+      await deleteApplicationCredential(
+        this.hass.callWS,
+        applicationCredentialsId
+      );
     } catch (err: any) {
       showAlertDialog(this, {
         title: this.hass.localize(
@@ -726,7 +732,7 @@ export class HaConfigEntryRow extends LitElement {
     if (newName === null) {
       return;
     }
-    await updateConfigEntry(this.hass, this.data.entry.entry_id, {
+    await updateConfigEntry(this.hass.callWS, this.data.entry.entry_id, {
       title: newName,
     });
   };
@@ -735,7 +741,7 @@ export class HaConfigEntryRow extends LitElement {
     const anchor = ev.currentTarget;
     ev.preventDefault();
     const signedUrl = await getSignedPath(
-      this.hass,
+      this.hass.callWS,
       anchor.getAttribute("href")
     );
     fileDownload(signedUrl.path);
@@ -762,7 +768,7 @@ export class HaConfigEntryRow extends LitElement {
     }
     let result: DisableConfigEntryResult;
     try {
-      result = await disableConfigEntry(this.hass, entryId);
+      result = await disableConfigEntry(this.hass.callWS, entryId);
     } catch (err: any) {
       showAlertDialog(this, {
         title: this.hass.localize(
@@ -786,7 +792,7 @@ export class HaConfigEntryRow extends LitElement {
 
     let result: DisableConfigEntryResult;
     try {
-      result = await enableConfigEntry(this.hass, entryId);
+      result = await enableConfigEntry(this.hass.callWS, entryId);
     } catch (err: any) {
       showAlertDialog(this, {
         title: this.hass.localize(
@@ -812,14 +818,33 @@ export class HaConfigEntryRow extends LitElement {
     const applicationCredentialsId =
       await this._applicationCredentialForRemove(entryId);
 
+    const text = this.hass.localize(
+      "ui.panel.config.integrations.config_entry.delete_confirm_text"
+    );
     const confirmed = await showConfirmationDialog(this, {
       title: this.hass.localize(
         "ui.panel.config.integrations.config_entry.delete_confirm_title",
         { title: this.data.entry.title }
       ),
-      text: this.hass.localize(
-        "ui.panel.config.integrations.config_entry.delete_confirm_text"
-      ),
+      text: this.dependents?.length
+        ? html`${text}<br /><br />${this.hass.localize(
+              "ui.panel.config.integrations.config_entry.delete_confirm_dependents",
+              {
+                count: this.dependents.length,
+                integrations: formatListWithAnds(
+                  this.hass.locale,
+                  this.dependents.map((manifest) =>
+                    domainToName(this.hass.localize, manifest.domain, manifest)
+                  )
+                ),
+                name: domainToName(
+                  this.hass.localize,
+                  this.data.entry.domain,
+                  this.manifest
+                ),
+              }
+            )}`
+        : text,
       confirmText: this.hass!.localize("ui.common.delete"),
       dismissText: this.hass!.localize("ui.common.cancel"),
       destructive: true,

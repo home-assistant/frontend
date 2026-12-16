@@ -2,7 +2,7 @@ import type {
   CustomSeriesOption,
   CustomSeriesRenderItem,
 } from "echarts/types/dist/shared";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { hex2rgb } from "../../common/color/convert-color";
 import { luminosity } from "../../common/color/rgb";
 import type { TimelineEntity } from "../../data/history";
@@ -10,7 +10,7 @@ import { snapFrameSize } from "./down-sample";
 import { computeTimelineColor } from "./timeline-color";
 
 export interface StateHistoryChartTimelineDataParams {
-  states: HassEntities;
+  states: HassEntityStates;
   data: TimelineEntity[];
   startTime: Date;
   endTime: Date;

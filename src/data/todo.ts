@@ -1,4 +1,4 @@
-import type { Connection, HassEntities } from "home-assistant-js-websocket";
+import type { Connection, HassEntityStates } from "home-assistant-js-websocket";
 import { computeDomain } from "../common/entity/compute_domain";
 import { stringCompare } from "../common/string/compare";
 import type {
@@ -46,7 +46,7 @@ export enum TodoListEntityFeature {
 }
 
 export const getTodoLists = (
-  states: HassEntities,
+  states: HassEntityStates,
   entities: HomeAssistant["entities"],
   formatEntityName: HomeAssistantFormatters["formatEntityName"],
   language: string,

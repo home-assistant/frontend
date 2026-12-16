@@ -31,7 +31,6 @@ export class CloudICEServersPref extends LitElement {
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .header=${this.hass.localize(
           "ui.panel.config.cloud.account.ice_servers.title"
@@ -84,7 +83,7 @@ export class CloudICEServersPref extends LitElement {
     const toggle = ev.target as HaSwitch;
 
     try {
-      await updateCloudPref(this.hass, {
+      await updateCloudPref(this.hass.callWS, {
         cloud_ice_servers_enabled: toggle.checked,
       });
       fireEvent(this, "ha-refresh-cloud-status");

@@ -161,7 +161,7 @@ export class QuickBar extends LitElement {
       isComponentLoaded(this.hass.config, "hassio")
     ) {
       try {
-        const hassioAddonsInfo = await fetchHassioAddonsInfo(this.hass);
+        const hassioAddonsInfo = await fetchHassioAddonsInfo(this.hass.callWS);
         this._addons = hassioAddonsInfo.addons;
       } catch (err) {
         // eslint-disable-next-line no-console
@@ -771,7 +771,7 @@ export class QuickBar extends LitElement {
 
       if (item && "assistPrompt" in item) {
         this.closeDialog();
-        showVoiceCommandDialog(this, this.hass, {
+        showVoiceCommandDialog(this, this.hass.auth.external, {
           pipeline_id: "last_used",
           start_listening: false,
           prompt: item.assistPrompt,

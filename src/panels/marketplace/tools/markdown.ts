@@ -40,7 +40,7 @@ export const repositoryUrl =
     // A browser trims it, "https:" can follow a space
     const destination = rawGitHubFile(url.trim());
 
-    // Headings get no ids, so an anchor has nothing to point at on this page
+    // ha-markdown scrolls to an anchor in the README itself
     if (
       !repository ||
       destination.startsWith("#") ||

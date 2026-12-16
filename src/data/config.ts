@@ -29,10 +29,10 @@ type ValidKeys = "triggers" | "actions" | "conditions";
 export type ValidationSectionKeys = Partial<Record<ValidKeys, string>>;
 
 export const validateConfig = <T extends Partial<Record<ValidKeys, unknown>>>(
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   config: T
 ): Promise<Record<keyof T, ValidConfig | InvalidConfig>> =>
-  hass.callWS({
+  callWS({
     type: "validate_config",
     ...config,
   });
@@ -55,11 +55,11 @@ export const validationResultErrors = (
   });
 
 export const validateConfigErrors = async (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   config: Partial<Record<ValidKeys, unknown>>,
   sectionKeys?: ValidationSectionKeys
 ): Promise<ConfigValidationError[]> =>
-  validationResultErrors(await validateConfig(hass, config), sectionKeys);
+  validationResultErrors(await validateConfig(callWS, config), sectionKeys);
 
 export interface ConfigSaveError {
   message: string;

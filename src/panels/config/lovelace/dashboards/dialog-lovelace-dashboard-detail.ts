@@ -1,8 +1,9 @@
 import { mdiClose } from "@mdi/js";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../../common/decorators/consume";
 import {
   fireEvent,
   type HASSDomEvent,
@@ -18,6 +19,7 @@ import "../../../../components/ha-icon-button";
 import "../../../../components/ha-tab-group";
 import "../../../../components/ha-tab-group-tab";
 import type { SchemaUnion } from "../../../../components/ha-form/types";
+import { internationalizationContext } from "../../../../data/context";
 import type { LovelaceConfig } from "../../../../data/lovelace/config/types";
 import type { LovelaceDashboard } from "../../../../data/lovelace/dashboard";
 import { DirtyStateProviderMixin } from "../../../../mixins/dirty-state-provider-mixin";
@@ -25,7 +27,7 @@ import {
   haStyleDialog,
   haStyleDialogFixedTop,
 } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistantInternationalization } from "../../../../types";
 import "../../../lovelace/editor/view-editor/hui-view-background-editor";
 import type { LovelaceDashboardDetailsDialogParams } from "./show-dialog-lovelace-dashboard-detail";
 import { pickAvailableDashboardUrlPath } from "./pick-available-dashboard-url-path";
@@ -41,7 +43,9 @@ interface DashboardDetailState {
 export class DialogLovelaceDashboardDetail extends DirtyStateProviderMixin<DashboardDetailState>()(
   LitElement
 ) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
 
   @state() private _params?: LovelaceDashboardDetailsDialogParams;
 
@@ -121,10 +125,10 @@ export class DialogLovelaceDashboardDetail extends DirtyStateProviderMixin<Dashb
     const titleInvalid = !this._data.title || !this._data.title.trim();
     const dialogTitle = this._params.urlPath
       ? this._data.title ||
-        this.hass.localize(
+        this._i18n.localize(
           "ui.panel.config.lovelace.dashboards.detail.edit_dashboard"
         )
-      : this.hass.localize(
+      : this._i18n.localize(
           "ui.panel.config.lovelace.dashboards.detail.new_dashboard"
         );
     const showBackgroundTab =
@@ -138,7 +142,7 @@ export class DialogLovelaceDashboardDetail extends DirtyStateProviderMixin<Dashb
         slot="secondaryAction"
         @click=${this.closeDialog}
       >
-        ${this.hass.localize("ui.common.cancel")}
+        ${this._i18n.localize("ui.common.cancel")}
       </ha-button>
     `;
 
@@ -157,7 +161,7 @@ export class DialogLovelaceDashboardDetail extends DirtyStateProviderMixin<Dashb
                   <ha-icon-button
                     slot="navigationIcon"
                     @click=${this.closeDialog}
-                    .label=${this.hass.localize("ui.common.close")}
+                    .label=${this._i18n.localize("ui.common.close")}
                     .path=${mdiClose}
                   ></ha-icon-button>
                   <h2 slot="title">${dialogTitle}</h2>
@@ -169,7 +173,7 @@ export class DialogLovelaceDashboardDetail extends DirtyStateProviderMixin<Dashb
                           .panel=${tab}
                           .active=${this._currTab === tab}
                         >
-                          ${this.hass.localize(
+                          ${this._i18n.localize(
                             `ui.panel.lovelace.editor.edit_view.${tab.replace("-", "_")}`
                           )}
                         </ha-tab-group-tab>
@@ -197,7 +201,7 @@ export class DialogLovelaceDashboardDetail extends DirtyStateProviderMixin<Dashb
                             @click=${this._deleteDashboard}
                             .disabled=${this._submitting}
                           >
-                            ${this.hass.localize(
+                            ${this._i18n.localize(
                               "ui.panel.config.lovelace.dashboards.detail.delete"
                             )}
                           </ha-button>
@@ -222,11 +226,11 @@ export class DialogLovelaceDashboardDetail extends DirtyStateProviderMixin<Dashb
             ${
               this._params.urlPath
                 ? this._params.dashboard?.mode === "storage"
-                  ? this.hass.localize(
+                  ? this._i18n.localize(
                       "ui.panel.config.lovelace.dashboards.detail.update"
                     )
-                  : this.hass.localize("ui.common.close")
-                : this.hass.localize(
+                  : this._i18n.localize("ui.common.close")
+                : this._i18n.localize(
                     "ui.panel.config.lovelace.dashboards.detail.create"
                   )
             }
@@ -242,7 +246,7 @@ export class DialogLovelaceDashboardDetail extends DirtyStateProviderMixin<Dashb
     showBackgroundTab: boolean
   ): string | TemplateResult<1> | typeof nothing {
     if (params.dashboard?.mode === "yaml") {
-      return this.hass.localize(
+      return this._i18n.localize(
         "ui.panel.config.lovelace.dashboards.cant_edit_yaml"
       );
     }
@@ -255,7 +259,6 @@ export class DialogLovelaceDashboardDetail extends DirtyStateProviderMixin<Dashb
             : nothing
         }
         <hui-view-background-editor
-          .hass=${this.hass}
           .config=${this._backgroundConfig}
           @background-config-changed=${this._backgroundConfigChanged}
         ></hui-view-background-editor>
@@ -267,7 +270,6 @@ export class DialogLovelaceDashboardDetail extends DirtyStateProviderMixin<Dashb
         autofocus
         .schema=${this._schema(params, data.require_admin)}
         .data=${data}
-        .hass=${this.hass}
         .error=${this._error}
         .computeLabel=${this._computeLabel}
         .computeHelper=${this._computeHelper}
@@ -323,7 +325,7 @@ export class DialogLovelaceDashboardDetail extends DirtyStateProviderMixin<Dashb
   private _computeLabel = (
     entry: SchemaUnion<ReturnType<typeof this._schema>>
   ): string =>
-    this.hass.localize(
+    this._i18n.localize(
       `ui.panel.config.lovelace.dashboards.detail.${
         entry.name === "show_in_sidebar"
           ? "show_sidebar"
@@ -337,7 +339,7 @@ export class DialogLovelaceDashboardDetail extends DirtyStateProviderMixin<Dashb
     entry: SchemaUnion<ReturnType<typeof this._schema>>
   ): string =>
     entry.name === "require_admin" && entry.disabled
-      ? this.hass.localize(
+      ? this._i18n.localize(
           "ui.panel.config.lovelace.dashboards.panel_detail.require_admin_helper"
         )
       : "";
@@ -354,7 +356,7 @@ export class DialogLovelaceDashboardDetail extends DirtyStateProviderMixin<Dashb
         !/^[a-zA-Z0-9_-]+-[a-zA-Z0-9_-]+$/.test(ev.detail.value.url_path)
       ) {
         this._error = {
-          url_path: this.hass.localize(
+          url_path: this._i18n.localize(
             "ui.panel.config.lovelace.dashboards.detail.url_error_msg"
           ),
         };
@@ -450,7 +452,7 @@ export class DialogLovelaceDashboardDetail extends DirtyStateProviderMixin<Dashb
     } catch (err: any) {
       let localizedErrorMessage: string | undefined;
       if (err?.translation_domain && err?.translation_key) {
-        const localize = await this.hass.loadBackendTranslation(
+        const localize = await this._i18n.loadBackendTranslation(
           "exceptions",
           err.translation_domain
         );

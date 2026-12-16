@@ -24,6 +24,7 @@ declare const __WB_MANIFEST__: Parameters<typeof precacheAndRoute>[0];
 const NAVIGATION_CACHE = "navigation-cache";
 const NAVIGATION_TIMEOUT_SECONDS = 3;
 const NAVIGATION_MAX_ENTRIES = 50;
+const FILE_CACHE_MAX_ENTRIES = 500;
 
 // Camera / image proxy endpoints that carry credentials in the URL.
 // We pre-validate the credential in the service worker so obviously invalid
@@ -239,12 +240,15 @@ const initRouting = () => {
   // This includes "/states" response and user files from "/local".
   // First access might bring stale data from cache, but a single refresh will bring updated
   // file.
+  // Every distinct URL is a new entry, like a /local image with a
+  // cache-busting query, so cap the count rather than wait for the quota.
   registerRoute(
-    /\/.*/,
+    ({ url }) => url.origin === location.origin,
     new StaleWhileRevalidate({
       cacheName: "file-cache",
       plugins: [
         new ExpirationPlugin({
+          maxEntries: FILE_CACHE_MAX_ENTRIES,
           maxAgeSeconds: 60 * 60 * 24,
           purgeOnQuotaError: true,
         }),
