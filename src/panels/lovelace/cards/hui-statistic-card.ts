@@ -70,6 +70,21 @@ export const STATISTIC_CARD_DEFAULT_PERIOD = {
   calendar: { period: "month" },
 };
 
+const EMPTY_STATE_OBJ = {
+  state: "unavailable",
+  attributes: {
+    friendly_name: "",
+  },
+  entity_id: "___.empty",
+  context: {
+    id: "",
+    parent_id: null,
+    user_id: null,
+  },
+  last_changed: "",
+  last_updated: "",
+} satisfies HassEntityState;
+
 type StatisticCardUI = Pick<HomeAssistantUI, "themes" | "panelUrl">;
 
 @customElement("hui-statistic-card")
@@ -336,11 +351,9 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
     const stateObj = this._stateObj;
     const stateObjs = stateObj ? { [this._config.entity]: stateObj } : {};
     const name =
-      (this._config.name && stateObj
-        ? this._formatEntityName(stateObj, this._config.name)
-        : typeof this._config.name === "string"
-          ? this._config.name
-          : "") ||
+      (this._config.name
+        ? this._formatEntityName(stateObj || EMPTY_STATE_OBJ, this._config.name)
+        : "") ||
       getStatisticLabel(
         stateObjs,
         this._formatEntityName,
