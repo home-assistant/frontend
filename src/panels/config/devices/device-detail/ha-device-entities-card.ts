@@ -277,7 +277,8 @@ export class HaDeviceEntitiesCard extends LitElement {
       --ha-list-gap: var(--ha-space-2);
     }
     #entities > ha-list-base {
-      margin: 0 16px 0 8px;
+      --ha-list-padding: var(--ha-space-4) var(--ha-space-2);
+      margin-inline-end: var(--ha-space-2);
     }
     #entities ha-list-item-button {
       --ha-row-item-padding-inline: var(--ha-space-2) var(--ha-space-4);
