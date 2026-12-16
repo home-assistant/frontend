@@ -57,6 +57,10 @@ const STRATEGIES: Record<LovelaceStrategyConfigType, Record<string, any>> = {
     energy: () => import("../../energy/strategies/energy-view-strategy"),
     "energy-resource": () =>
       import("../../energy/strategies/energy-resource-view-strategy"),
+    gas: () => import("../../energy/strategies/energy-resource-view-strategy"),
+    water: () =>
+      import("../../energy/strategies/energy-resource-view-strategy"),
+    heat: () => import("../../energy/strategies/energy-resource-view-strategy"),
     power: () => import("../../energy/strategies/power-view-strategy"),
     map: () => import("./map/map-view-strategy"),
     iframe: () => import("./iframe/iframe-view-strategy"),

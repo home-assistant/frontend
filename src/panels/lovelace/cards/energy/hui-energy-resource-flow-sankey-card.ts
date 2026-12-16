@@ -111,7 +111,7 @@ export class HuiEnergyResourceFlowSankeyCard
       }
       return preserveUnchangedEntityStatesRecord(this._states, tracked);
     },
-    watch: ["_data"],
+    watch: ["_data", "resource"],
   })
   private _states: HassEntityStates = {};
 

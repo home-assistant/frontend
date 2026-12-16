@@ -6,6 +6,7 @@ import type {
 import { METERED_RESOURCES } from "../../../../src/data/energy-resources";
 import type { LovelaceSectionConfig } from "../../../../src/data/lovelace/config/section";
 import { EnergyResourceViewStrategy } from "../../../../src/panels/energy/strategies/energy-resource-view-strategy";
+import { getLovelaceStrategy } from "../../../../src/panels/lovelace/strategies/get-strategy";
 import type { HomeAssistant } from "../../../../src/types";
 import { createMockHass } from "../../../fixtures/hass";
 
@@ -119,4 +120,15 @@ describe("EnergyResourceViewStrategy", () => {
     const { view: single } = await generate("gas");
     expect(single.footer!.card!.show_combine_sources).toBeUndefined();
   });
+
+  it.each(METERED_RESOURCES.map(({ key }) => key))(
+    "keeps the %s view strategy type working",
+    async (resource) => {
+      collection.prefs = prefsFor(resource, 1);
+      const strategy = await getLovelaceStrategy("view", resource);
+      expect(await strategy.generate({ type: resource }, hass)).toEqual(
+        (await generate(resource)).view
+      );
+    }
+  );
 });

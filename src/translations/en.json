@@ -13737,7 +13737,27 @@
             },
             "energy-heat-graph": {
               "name": "Heat consumption graph",
-              "description": "This card shows the amount of heat consumed per source."
+              "description": "This card shows the amount of heat consumed per source.",
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "combine_sources": "[%key:ui::panel::lovelace::editor::card::generic::combine_sources%]",
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key%]"
+              },
+              "data_description": {
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key_description%]"
+              }
+            },
+            "energy-resource-graph": {
+              "name": "Consumption graph",
+              "description": "This card shows the amount of a resource consumed per source.",
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "combine_sources": "[%key:ui::panel::lovelace::editor::card::generic::combine_sources%]",
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key%]"
+              },
+              "data_description": {
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key_description%]"
+              }
             }
           },
           "elements": {

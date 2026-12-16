@@ -43,7 +43,10 @@ import type {
   EnergyWaterGraphCardConfig,
   ResourceGraphCardConfig,
 } from "../types";
-import { precisionFormatOptions } from "./common/display-precision";
+import {
+  getStatsDisplayPrecision,
+  precisionFormatOptions,
+} from "./common/display-precision";
 import { getCommonOptions } from "./common/energy-chart-options";
 import type { HaECOption } from "../../../../resources/echarts/echarts";
 import { generateEnergyResourceGraphData } from "./energy-resource-graph-data";
@@ -95,8 +98,6 @@ export class HuiEnergyResourceGraphCard
   @state() private _total?: number;
 
   @state() private _totalCost?: number;
-
-  @state() private _displayPrecision?: number;
 
   @state() private _statIds?: string[];
 
@@ -198,6 +199,15 @@ export class HuiEnergyResourceGraphCard
     ) {
       this._getStatistics(this._data);
     }
+  }
+
+  private get _displayPrecision(): number | undefined {
+    return getStatsDisplayPrecision(
+      this._statIds ?? [],
+      this._unit,
+      this._units,
+      this._precisions
+    );
   }
 
   private get _formatOptions(): Intl.NumberFormatOptions | undefined {
@@ -372,7 +382,6 @@ export class HuiEnergyResourceGraphCard
     this._chartData = result.chartData;
     this._total = result.total;
     this._totalCost = result.totalCost;
-    this._displayPrecision = result.displayPrecision;
   }
 
   static styles = css`

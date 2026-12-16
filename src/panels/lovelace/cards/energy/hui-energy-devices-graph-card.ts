@@ -184,6 +184,9 @@ export class HuiEnergyDevicesGraphCard
       if (!this._chartType || !allowedModes.includes(this._chartType)) {
         this._setChartType(allowedModes[0]);
       }
+      if (this._data) {
+        this._getStatistics(this._data);
+      }
     }
   }
 

@@ -167,8 +167,33 @@ export class EnergyResourceViewStrategy extends ReactiveElement {
   }
 }
 
+// Saved views may still use the strategy types from before the generic view
+const resourceViewStrategy = (resource: MeteredResourceType) =>
+  class extends ReactiveElement {
+    static registryDependencies: readonly LovelaceStrategyDependency[] = [];
+
+    static generate(
+      config: EnergyViewStrategyConfig,
+      hass: HomeAssistant
+    ): Promise<LovelaceViewConfig> {
+      return EnergyResourceViewStrategy.generate({ ...config, resource }, hass);
+    }
+  };
+
+@customElement("gas-view-strategy")
+export class GasViewStrategy extends resourceViewStrategy("gas") {}
+
+@customElement("water-view-strategy")
+export class WaterViewStrategy extends resourceViewStrategy("water") {}
+
+@customElement("heat-view-strategy")
+export class HeatViewStrategy extends resourceViewStrategy("heat") {}
+
 declare global {
   interface HTMLElementTagNameMap {
     "energy-resource-view-strategy": EnergyResourceViewStrategy;
+    "gas-view-strategy": GasViewStrategy;
+    "water-view-strategy": WaterViewStrategy;
+    "heat-view-strategy": HeatViewStrategy;
   }
 }
