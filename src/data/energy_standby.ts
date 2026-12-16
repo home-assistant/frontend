@@ -14,7 +14,6 @@ import {
   getSummedDataPartial,
 } from "./energy";
 import type { Statistics } from "./recorder";
-import { calculateStatisticSumGrowth } from "./recorder";
 import type { FrontendLocaleData } from "./translation";
 
 /** Hours of each day that count as the quiet hours. */
@@ -130,11 +129,15 @@ export const computeStandbyPower = (
   }
 
   const power = median(dayPower);
+  const deviceMedians = Object.entries(devicePower).map(
+    ([id, values]) => [id, median(values)] as const
+  );
+  const tracked = deviceMedians.reduce((sum, [_id, value]) => sum + value, 0);
+  // The medians of the devices can add up to more than the median of the home
+  const scale = tracked > power ? power / tracked : 1;
   const deviceResult: Record<string, number> = {};
-  let tracked = 0;
-  for (const [id, values] of Object.entries(devicePower)) {
-    deviceResult[id] = median(values);
-    tracked += deviceResult[id];
+  for (const [id, value] of deviceMedians) {
+    deviceResult[id] = value * scale;
   }
 
   return {
@@ -151,8 +154,8 @@ export const computeStandbyPower = (
 };
 
 /**
- * Average price paid per kWh imported from the grid, from the cost
- * statistics. Undefined when no grid source has a cost.
+ * Average price paid per kWh imported from the grid, over the hours that have
+ * both an import and a cost statistic. Undefined when there are none.
  */
 export const calculateGridImportPrice = (
   prefs: EnergyPreferences,
@@ -170,10 +173,24 @@ export const calculateGridImportPrice = (
     if (!costStatId) {
       continue;
     }
-    energy += calculateStatisticSumGrowth(stats[source.stat_energy_from]) ?? 0;
-    cost += calculateStatisticSumGrowth(stats[costStatId]) ?? 0;
+    const costByHour = new Map(
+      (stats[costStatId] ?? []).map((stat) => [stat.start, stat.change])
+    );
+    for (const stat of stats[source.stat_energy_from] ?? []) {
+      const hourCost = costByHour.get(stat.start);
+      if (
+        stat.change === null ||
+        stat.change === undefined ||
+        hourCost === null ||
+        hourCost === undefined
+      ) {
+        continue;
+      }
+      energy += stat.change;
+      cost += hourCost;
+    }
   }
-  return energy > 0 && cost > 0 ? cost / energy : undefined;
+  return energy > 0 ? cost / energy : undefined;
 };
 
 /**
@@ -257,6 +274,34 @@ export const computeStandbyPowerFromStatistics = (
   } as EnergyData);
   const consumption = computeConsumptionDataPartial(summedData);
 
+  // An hour that a grid import statistic misses would count as no import
+  const importHours = data.prefs.energy_sources.flatMap((source) => {
+    const values =
+      source.type === "grid" && source.stat_energy_from
+        ? stats[source.stat_energy_from]
+        : undefined;
+    return values?.length
+      ? [
+          new Set(
+            values
+              .filter(
+                (stat) => stat.change !== null && stat.change !== undefined
+              )
+              .map((stat) => stat.start)
+          ),
+        ]
+      : [];
+  });
+  const usedTotal: Record<number, number> = {};
+  for (const timestamp of summedData.timestamps) {
+    if (
+      summedData.home?.[timestamp] !== undefined ||
+      importHours.every((hours) => hours.has(timestamp))
+    ) {
+      usedTotal[timestamp] = consumption.used_total[timestamp];
+    }
+  }
+
   const devices: Record<string, Record<number, number>> = {};
   for (const id of getStandbyPowerDeviceIds(data.prefs)) {
     const values: Record<number, number> = {};
@@ -268,5 +313,5 @@ export const computeStandbyPowerFromStatistics = (
     devices[id] = values;
   }
 
-  return computeStandbyPower(consumption.used_total, devices, options);
+  return computeStandbyPower(usedTotal, devices, options);
 };

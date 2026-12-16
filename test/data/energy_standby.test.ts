@@ -119,6 +119,23 @@ describe("computeStandbyPower", () => {
     expect(result.devices.oven).toBe(0);
     expect(result.untracked).toBeCloseTo(110);
   });
+
+  it("scales the devices down to the standby power", () => {
+    // Each device is on in two of the three days, the home's median is 100 W
+    const used = hourly(3, (day) => (day === 2 ? 0.2 : 0.1));
+    const result = computeStandbyPower(
+      used,
+      {
+        fridge: hourly(3, (day) => (day === 1 ? 0 : 0.1)),
+        freezer: hourly(3, (day) => (day === 0 ? 0 : 0.1)),
+      },
+      { getDayKey }
+    )!;
+    expect(result.power).toBeCloseTo(100);
+    expect(result.devices.fridge).toBeCloseTo(50);
+    expect(result.devices.freezer).toBeCloseTo(50);
+    expect(result.untracked).toBe(0);
+  });
 });
 
 describe("computeStandbyPowerFromStatistics", () => {
@@ -168,6 +185,42 @@ describe("computeStandbyPowerFromStatistics", () => {
     expect(result.share).toBeCloseTo(1);
     expect(result.devices).toEqual({ fridge: expect.closeTo(50) });
     expect(result.untracked).toBeCloseTo(100);
+  });
+
+  it("leaves out the hours without grid import statistics", () => {
+    // The grid meter drops out for three hours each night, solar reports on
+    const prefs = makePrefs({
+      energy_sources: [
+        {
+          type: "grid",
+          stat_energy_from: "grid_in",
+          stat_energy_to: null,
+          stat_cost: null,
+          entity_energy_price: null,
+          number_energy_price: null,
+          stat_compensation: null,
+          entity_energy_price_export: null,
+          number_energy_price_export: null,
+        },
+        {
+          type: "solar",
+          stat_energy_from: "solar",
+          config_entry_solar_forecast: null,
+        },
+      ],
+    });
+    const result = computeStandbyPowerFromStatistics(
+      { info, prefs },
+      {
+        grid_in: toStats(
+          hourly(5, (_day, hour) => (hour >= 2 && hour < 5 ? undefined : 0.15))
+        ),
+        solar: toStats(hourly(5, () => 0)),
+      },
+      { getDayKey }
+    )!;
+    expect(result.power).toBeCloseTo(150);
+    expect(result.days).toBe(5);
   });
 });
 
@@ -263,6 +316,33 @@ describe("calculateGridImportPrice", () => {
 
   it("returns nothing without a cost", () => {
     expect(calculateGridImportPrice(grid(null), info, stats)).toBeUndefined();
+    expect(
+      calculateGridImportPrice(grid("cost"), info, { grid_in: stats.grid_in })
+    ).toBeUndefined();
+  });
+
+  it("only counts the hours that have a cost", () => {
+    expect(
+      calculateGridImportPrice(grid("cost"), info, {
+        grid_in: stats.grid_in,
+        cost: toStats(hourly(1, (_day, hour) => (hour < 12 ? 0.3 : undefined))),
+      })
+    ).toBeCloseTo(0.3);
+  });
+
+  it("returns a price of zero or lower", () => {
+    expect(
+      calculateGridImportPrice(grid("cost"), info, {
+        grid_in: stats.grid_in,
+        cost: toStats(hourly(1, () => 0)),
+      })
+    ).toBe(0);
+    expect(
+      calculateGridImportPrice(grid("cost"), info, {
+        grid_in: stats.grid_in,
+        cost: toStats(hourly(1, () => -0.05)),
+      })
+    ).toBeCloseTo(-0.05);
   });
 });
 
