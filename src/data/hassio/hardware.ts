@@ -1,4 +1,4 @@
-import type { CallWS, HomeAssistant } from "../../types";
+import type { CallWS } from "../../types";
 
 export interface HassioHardwareAudioDevice {
   device?: string | null;
@@ -36,9 +36,9 @@ export const fetchHassioHardwareAudio = async (
   });
 
 export const fetchHassioHardwareInfo = async (
-  hass: HomeAssistant
+  callWS: CallWS
 ): Promise<HassioHardwareInfo> =>
-  hass.callWS({
+  callWS({
     type: "supervisor/api",
     endpoint: `/hardware/info`,
     method: "get",
