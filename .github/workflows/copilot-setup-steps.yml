@@ -32,6 +32,7 @@ jobs:
         with:
           path: |
             node_modules
+            packages/*/node_modules
             ~/.local/share/pnpm/store
           key: >-
             node-modules-v1-${{ runner.os }}-${{ runner.arch }}-${{
@@ -61,6 +62,17 @@ jobs:
       - name: Install dependencies
         if: steps.dependency-cache.outputs.cache-hit != 'true'
         run: pnpm install --frozen-lockfile
+
+      - name: Restore lint cache
+        continue-on-error: true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            node_modules/.cache/prettier
+            node_modules/.cache/eslint
+            node_modules/.cache/typescript
+          key: lint-${{ github.sha }}
+          restore-keys: lint-
 
       - name: Skip fetching nightly translations
         run: echo "SKIP_FETCH_NIGHTLY_TRANSLATIONS=1" >> "$GITHUB_ENV"
