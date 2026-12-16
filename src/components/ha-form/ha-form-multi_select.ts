@@ -7,7 +7,6 @@ import "../ha-checkbox";
 import type { HaCheckbox } from "../ha-checkbox";
 import "../ha-dropdown";
 import "../ha-dropdown-item";
-import "../ha-icon-button";
 import "../ha-picker-field";
 
 import type { HaDropdown, HaDropdownSelectEvent } from "../ha-dropdown";

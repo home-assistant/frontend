@@ -104,7 +104,7 @@ Built on `LitElement`. One row for a picked entity, device, area, floor or label
 `[review]`
 
 - A `LitElement` that renders `ha-list-item-button` or `ha-list-item-base`, and itself again for sub rows.
-- Expanded rows show their name in smaller, secondary text, also when `expand` is set as a property.
+- Expanded rows show the entity count in smaller, secondary text, also when `expand` is set as a property.
 
 ## 4. Usage
 
