@@ -1,15 +1,21 @@
 import type { HassConfig } from "home-assistant-js-websocket";
-import { describe, expect, it } from "vitest";
-import type { EnergyInfo, EnergyPreferences } from "../../src/data/energy";
+import { describe, expect, it, vi } from "vitest";
+import type {
+  EnergyData,
+  EnergyInfo,
+  EnergyPreferences,
+} from "../../src/data/energy";
 import {
   calculateGridImportPrice,
   computeStandbyPower,
   computeStandbyPowerFromStatistics,
+  fetchStandbyPowerStatistics,
   getStandbyPowerWindow,
 } from "../../src/data/energy_standby";
 import type { Statistics, StatisticValue } from "../../src/data/recorder";
 import type { FrontendLocaleData } from "../../src/data/translation";
 import { TimeZone } from "../../src/data/translation";
+import type { HomeAssistant } from "../../src/types";
 
 const HOUR = 3600 * 1000;
 const DAY = 24 * HOUR;
@@ -221,6 +227,107 @@ describe("computeStandbyPowerFromStatistics", () => {
     )!;
     expect(result.power).toBeCloseTo(150);
     expect(result.days).toBe(5);
+  });
+
+  it.each([
+    ["no rows", { grid_in: [] }],
+    ["no statistics", {}],
+  ])(
+    "gives nothing when the grid import has %s",
+    (_name: string, gridStats: Statistics) => {
+      const prefs = makePrefs({
+        energy_sources: [
+          {
+            type: "grid",
+            stat_energy_from: "grid_in",
+            stat_energy_to: null,
+            stat_cost: null,
+            entity_energy_price: null,
+            number_energy_price: null,
+            stat_compensation: null,
+            entity_energy_price_export: null,
+            number_energy_price_export: null,
+          },
+          {
+            type: "solar",
+            stat_energy_from: "solar",
+            config_entry_solar_forecast: null,
+          },
+        ],
+      });
+      expect(
+        computeStandbyPowerFromStatistics(
+          { info, prefs },
+          { ...gridStats, solar: toStats(hourly(5, () => 0)) },
+          { getDayKey }
+        )
+      ).toBeUndefined();
+    }
+  );
+});
+
+describe("fetchStandbyPowerStatistics", () => {
+  const start = new Date(START);
+  const end = new Date(START + 30 * DAY);
+  const mockCallWS = () => {
+    const callWS = vi.fn();
+    return { callWS, typed: callWS as unknown as HomeAssistant["callWS"] };
+  };
+
+  it("shares a request between cards with the same energy data", async () => {
+    const { callWS, typed } = mockCallWS();
+    const stats: Statistics = { grid_in: [] };
+    callWS.mockResolvedValue(stats);
+    const data = {} as EnergyData;
+
+    const first = fetchStandbyPowerStatistics(typed, data, start, end, ["a"]);
+    const second = fetchStandbyPowerStatistics(typed, data, start, end, ["a"]);
+    expect(await first).toBe(stats);
+    expect(await second).toBe(stats);
+    // Also once the request is done
+    await fetchStandbyPowerStatistics(typed, data, start, end, ["a"]);
+    expect(callWS).toHaveBeenCalledTimes(1);
+    expect(callWS).toHaveBeenCalledWith({
+      type: "recorder/statistics_during_period",
+      start_time: start.toISOString(),
+      end_time: end.toISOString(),
+      statistic_ids: ["a"],
+      period: "hour",
+      units: { energy: "kWh" },
+      types: ["change"],
+    });
+  });
+
+  it("fetches again for another window, statistic or new energy data", async () => {
+    const { callWS, typed } = mockCallWS();
+    callWS.mockResolvedValue({});
+    const data = {} as EnergyData;
+
+    await fetchStandbyPowerStatistics(typed, data, start, end, ["a"]);
+    await fetchStandbyPowerStatistics(typed, data, start, new Date(START), [
+      "a",
+    ]);
+    await fetchStandbyPowerStatistics(typed, data, start, end, ["a", "b"]);
+    await fetchStandbyPowerStatistics(typed, {} as EnergyData, start, end, [
+      "a",
+    ]);
+    expect(callWS).toHaveBeenCalledTimes(4);
+  });
+
+  it("tries again after a failed request", async () => {
+    const { callWS, typed } = mockCallWS();
+    callWS.mockRejectedValueOnce(new Error("timeout"));
+    callWS.mockResolvedValue({ grid_in: [] });
+    const data = {} as EnergyData;
+
+    const first = fetchStandbyPowerStatistics(typed, data, start, end, ["a"]);
+    const second = fetchStandbyPowerStatistics(typed, data, start, end, ["a"]);
+    await expect(first).rejects.toThrow("timeout");
+    await expect(second).rejects.toThrow("timeout");
+    expect(
+      await fetchStandbyPowerStatistics(typed, data, start, end, ["a"])
+    ).toEqual({ grid_in: [] });
+    expect(callWS).toHaveBeenCalledTimes(2);
   });
 });
 

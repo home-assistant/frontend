@@ -14,7 +14,9 @@ import {
   getSummedDataPartial,
 } from "./energy";
 import type { Statistics } from "./recorder";
+import { fetchStatistics } from "./recorder";
 import type { FrontendLocaleData } from "./translation";
+import type { HomeAssistant } from "../types";
 
 /** Hours of each day that count as the quiet hours. */
 export const STANDBY_LOWEST_HOURS = 3;
@@ -253,6 +255,45 @@ export const getStandbyPowerStatisticIds = (
   ),
 ];
 
+const statisticsRequests = new WeakMap<
+  EnergyData,
+  Map<string, Promise<Statistics>>
+>();
+
+/**
+ * Hourly statistics for the standby power. Cards that show the same energy
+ * data share the request and its result, until the collection has new data.
+ */
+export const fetchStandbyPowerStatistics = (
+  callWS: HomeAssistant["callWS"],
+  data: EnergyData,
+  start: Date,
+  end: Date,
+  statIds: string[]
+): Promise<Statistics> => {
+  const requests =
+    statisticsRequests.get(data) ?? new Map<string, Promise<Statistics>>();
+  statisticsRequests.set(data, requests);
+  const key = [start.getTime(), end.getTime(), ...statIds].join();
+  const cached = requests.get(key);
+  if (cached) {
+    return cached;
+  }
+  const request = fetchStatistics(
+    callWS,
+    start,
+    end,
+    statIds,
+    "hour",
+    { energy: "kWh" },
+    ["change"]
+  );
+  requests.set(key, request);
+  // A failed request is not kept, so the next one tries again
+  request.catch(() => requests.delete(key));
+  return request;
+};
+
 /** Devices that are not part of another device's statistic. */
 export const getStandbyPowerDeviceIds = (prefs: EnergyPreferences): string[] =>
   prefs.device_consumption
@@ -275,23 +316,19 @@ export const computeStandbyPowerFromStatistics = (
   const consumption = computeConsumptionDataPartial(summedData);
 
   // An hour that a grid import statistic misses would count as no import
-  const importHours = data.prefs.energy_sources.flatMap((source) => {
-    const values =
-      source.type === "grid" && source.stat_energy_from
-        ? stats[source.stat_energy_from]
-        : undefined;
-    return values?.length
+  const importHours = data.prefs.energy_sources.flatMap((source) =>
+    source.type === "grid" && source.stat_energy_from
       ? [
           new Set(
-            values
+            (stats[source.stat_energy_from] ?? [])
               .filter(
                 (stat) => stat.change !== null && stat.change !== undefined
               )
               .map((stat) => stat.start)
           ),
         ]
-      : [];
-  });
+      : []
+  );
   const usedTotal: Record<number, number> = {};
   for (const timestamp of summedData.timestamps) {
     if (

@@ -37,6 +37,7 @@ import type { StandbyPower } from "../../../../data/energy_standby";
 import {
   calculateGridImportPrice,
   computeStandbyPowerFromStatistics,
+  fetchStandbyPowerStatistics,
   getStandbyPowerStatisticIds,
   getStandbyPowerWindow,
   STANDBY_FALLBACK_DAYS,
@@ -44,7 +45,6 @@ import {
   STANDBY_MIN_DAYS,
   STANDBY_MIN_PERIOD_DAYS,
 } from "../../../../data/energy_standby";
-import { fetchStatistics } from "../../../../data/recorder";
 import type {
   HomeAssistant,
   HomeAssistantApi,
@@ -100,6 +100,9 @@ export class HuiEnergyStandbyPowerCard
 
   private _fetchKey?: string;
 
+  // Stays subscribed while hidden, to show up once grid import is configured
+  public connectedWhileHidden = true;
+
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: HomeAssistantInternationalization;
@@ -129,7 +132,7 @@ export class HuiEnergyStandbyPowerCard
         this._data = data;
         this._fetchStandbyPower(data);
       },
-      loading: () => !this._hasGridImport() || !this._result,
+      loading: () => this._hasGridImport() && !this._result,
     });
   }
 
@@ -164,6 +167,11 @@ export class HuiEnergyStandbyPowerCard
   }
 
   private async _fetchStandbyPower(data: EnergyData): Promise<void> {
+    if (!this._hasGridImport()) {
+      this._fetchKey = undefined;
+      this._result = undefined;
+      return;
+    }
     const locale = this._i18n.locale;
     const config = this._hassConfig;
     const window = getStandbyPowerWindow(data.start, data.end, locale, config);
@@ -194,15 +202,7 @@ export class HuiEnergyStandbyPowerCard
     this._result = undefined;
 
     const fetch = (start: Date, end: Date) =>
-      fetchStatistics(
-        this._api.callWS,
-        start,
-        end,
-        statIds,
-        "hour",
-        { energy: "kWh" },
-        ["change"]
-      );
+      fetchStandbyPowerStatistics(this._api.callWS, data, start, end, statIds);
     const options = {
       getDayKey: (timestamp: number) =>
         calcDate(new Date(timestamp), startOfDay, locale, config).getTime(),
