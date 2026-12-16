@@ -46,6 +46,7 @@ export class PerformActionController {
     showAddAutomationElementDialog(this._host, {
       type: "action",
       servicesOnly: true,
+      documentationPath: "/dashboards/actions/",
       target: getPerformActionTarget(this._options.context()),
       clipboardItem: paste ? "service" : undefined,
       add: (key, target) => {
