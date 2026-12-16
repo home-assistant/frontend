@@ -68,11 +68,10 @@ export const canIgnoreConfigFlow = (flow: DataEntryFlowProgress) =>
   DISCOVERY_SOURCES.includes(flow.context.source) && !!flow.context.unique_id;
 
 export const ignoreConfigFlow = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   flowId: string,
   title: string
-) =>
-  hass.callWS({ type: "config_entries/ignore_flow", flow_id: flowId, title });
+) => callWS({ type: "config_entries/ignore_flow", flow_id: flowId, title });
 
 export const deleteConfigFlow = (
   hass: Pick<HomeAssistant, "callApi">,
@@ -108,10 +107,10 @@ export type ConfigFlowInProgressMessage =
     };
 
 export const subscribeConfigFlowInProgress = (
-  hass: { connection: Connection },
+  connection: Connection,
   onChange: (update: ConfigFlowInProgressMessage[]) => void
 ) =>
-  hass.connection.subscribeMessage<ConfigFlowInProgressMessage[]>(
+  connection.subscribeMessage<ConfigFlowInProgressMessage[]>(
     (message) => onChange(message),
     { type: "config_entries/flow/subscribe" }
   );

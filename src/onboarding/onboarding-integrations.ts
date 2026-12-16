@@ -49,7 +49,7 @@ class OnboardingIntegrations extends SubscribeMixin(LitElement) {
 
   public hassSubscribe(): (UnsubscribeFunc | Promise<UnsubscribeFunc>)[] {
     return [
-      subscribeConfigFlowInProgress(this.hass, (messages) => {
+      subscribeConfigFlowInProgress(this.hass.connection, (messages) => {
         messages.forEach((message) => {
           if (
             message.type === "removed" ||
@@ -205,7 +205,7 @@ class OnboardingIntegrations extends SubscribeMixin(LitElement) {
     if (!isComponentLoaded(this.hass.config, "usb")) {
       return;
     }
-    await scanUSBDevices(this.hass);
+    await scanUSBDevices(this.hass.callWS);
   }
 
   private async _finish() {
