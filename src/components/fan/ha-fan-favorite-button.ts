@@ -23,8 +23,17 @@ import "../ha-control-button";
 import "../ha-svg-icon";
 
 /**
+ * @element ha-fan-favorite-button
+ *
+ * @summary
  * One fan favorite rendered as a single button, with a segment for each
  * value it sets: speed, direction, and oscillation.
+ *
+ * @cssprop --favorite-item-active-background-color - Background of the button when it is active. Set by the favorites list.
+ *
+ * @attr {string} label - Accessible name of the button. The segments are hidden from assistive technology, so it should describe the whole favorite.
+ * @attr {boolean} active - Highlights the button when the favorite matches the current state of the fan.
+ * @attr {boolean} disabled - Disables the button.
  */
 @customElement("ha-fan-favorite-button")
 export class HaFanFavoriteButton extends LitElement {
@@ -36,6 +45,7 @@ export class HaFanFavoriteButton extends LitElement {
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: ContextType<typeof internationalizationContext>;
 
+  // The fan the favorite belongs to, used to filter and format its values.
   @property({ attribute: false }) public stateObj!: FanEntity;
 
   @property({ attribute: false }) public favorite!: FanFavorite;

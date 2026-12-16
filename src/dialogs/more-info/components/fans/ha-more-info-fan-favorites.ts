@@ -44,7 +44,6 @@ import {
 } from "../../../../data/fan";
 import { applyScene } from "../../../../data/scene";
 import { showToast } from "../../../../util/toast";
-import type { HomeAssistant } from "../../../../types";
 import { showConfirmationDialog } from "../../../generic/show-dialog-box";
 import "../ha-more-info-favorites";
 import type { HaMoreInfoFavorites } from "../ha-more-info-favorites";
@@ -95,9 +94,9 @@ export class HaMoreInfoFanFavorites extends LitElement {
   @consume({
     context: configContext,
     subscribe: true,
-    transform: ({ user }) => user,
+    transform: ({ user }) => Boolean(user?.is_admin),
   })
-  private _user!: HomeAssistant["user"];
+  private _isAdmin!: boolean;
 
   @property({ attribute: false }) public stateObj!: FanEntity;
 
@@ -405,7 +404,7 @@ export class HaMoreInfoFanFavorites extends LitElement {
 
     const { action, index } = ev.detail;
 
-    if (action === "hold" && this._user?.is_admin) {
+    if (action === "hold" && this._isAdmin) {
       fireEvent(this, "toggle-edit-mode", true);
       return;
     }
@@ -461,10 +460,8 @@ export class HaMoreInfoFanFavorites extends LitElement {
       return nothing;
     }
 
-    const isAdmin = Boolean(this._user?.is_admin);
-
     if (!this.editMode && this._favorites.length === 0) {
-      return isAdmin
+      return this._isAdmin
         ? html`
             <div class="empty">
               <ha-button
@@ -504,7 +501,7 @@ export class HaMoreInfoFanFavorites extends LitElement {
           .editMode=${this.editMode ?? false}
           .selectedIndex=${this.editMode ? this.selectedIndex : undefined}
           .disabled=${this.stateObj.state === UNAVAILABLE}
-          .isAdmin=${isAdmin}
+          .isAdmin=${this._isAdmin}
           .addIcon=${updating ? mdiContentSaveEditOutline : mdiStarPlusOutline}
           .addLabel=${this._localizeFavorite(updating ? "update" : "save")}
           .addDisabled=${
