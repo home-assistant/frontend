@@ -1,28 +1,15 @@
 import type { ContextType } from "@lit/context";
-import {
-  mdiContentCopy,
-  mdiDotsVertical,
-  mdiPencil,
-  mdiPlay,
-  mdiPlus,
-  mdiSwapHorizontal,
-} from "@mdi/js";
+import { mdiPlus } from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../common/decorators/consume";
-import { preventDefaultStopPropagation } from "../../../../common/dom/prevent_default_stop_propagation";
-import { stopPropagation } from "../../../../common/dom/stop_propagation";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { computeDomain } from "../../../../common/entity/compute_domain";
 import { computeObjectId } from "../../../../common/entity/compute_object_id";
 import "../../../../components/automation/ha-automation-row";
 import "../../../../components/ha-button";
 import "../../../../components/ha-card";
-import "../../../../components/ha-dropdown";
-import type { HaDropdownSelectEvent } from "../../../../components/ha-dropdown";
-import "../../../../components/ha-dropdown-item";
-import "../../../../components/ha-icon-button";
 import "../../../../components/ha-service-icon";
 import "../../../../components/ha-svg-icon";
 import {
@@ -43,8 +30,6 @@ import {
   type PerformActionConfig,
 } from "./perform-action-config";
 import { PerformActionController } from "./perform-action-controller";
-
-type MenuAction = "edit" | "replace" | "copy" | "run";
 
 /**
  * @element hui-perform-action-editor
@@ -143,35 +128,6 @@ export class HuiPerformActionEditor extends LitElement {
                 : nothing
             }
           </h3>
-          <ha-dropdown
-            slot="icons"
-            placement="bottom-end"
-            @click=${preventDefaultStopPropagation}
-            @keydown=${stopPropagation}
-            @wa-select=${this._menuSelected}
-          >
-            <ha-icon-button
-              slot="trigger"
-              .label=${localize("ui.common.menu")}
-              .path=${mdiDotsVertical}
-            ></ha-icon-button>
-            <ha-dropdown-item value="edit">
-              <ha-svg-icon slot="icon" .path=${mdiPencil}></ha-svg-icon>
-              ${localize("ui.common.edit")}
-            </ha-dropdown-item>
-            <ha-dropdown-item value="replace">
-              <ha-svg-icon slot="icon" .path=${mdiSwapHorizontal}></ha-svg-icon>
-              ${localize("ui.common.replace")}
-            </ha-dropdown-item>
-            <ha-dropdown-item value="copy">
-              <ha-svg-icon slot="icon" .path=${mdiContentCopy}></ha-svg-icon>
-              ${localize("ui.common.copy")}
-            </ha-dropdown-item>
-            <ha-dropdown-item value="run">
-              <ha-svg-icon slot="icon" .path=${mdiPlay}></ha-svg-icon>
-              ${localize("ui.panel.lovelace.editor.action-editor.run_action")}
-            </ha-dropdown-item>
-          </ha-dropdown>
         </ha-automation-row>
       </ha-card>
     `;
@@ -183,24 +139,6 @@ export class HuiPerformActionEditor extends LitElement {
 
   private _edit() {
     this._performAction.edit(this.config as CallServiceActionConfig);
-  }
-
-  private _menuSelected(ev: HaDropdownSelectEvent<MenuAction>) {
-    const config = this.config as CallServiceActionConfig;
-    switch (ev.detail.item.value) {
-      case "edit":
-        this._performAction.edit(config);
-        break;
-      case "replace":
-        this._performAction.replace(config);
-        break;
-      case "copy":
-        this._performAction.copy(config);
-        break;
-      case "run":
-        this._performAction.run(config);
-        break;
-    }
   }
 
   static styles = css`

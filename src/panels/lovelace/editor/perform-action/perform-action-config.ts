@@ -61,22 +61,6 @@ export const serviceActionToPerformAction = (
   };
 };
 
-/** Whether a value, like one written in YAML, is an action that performs a service. */
-export const isPerformActionConfig = (
-  value: unknown
-): value is PerformActionConfig => {
-  if (!value || typeof value !== "object") {
-    return false;
-  }
-  const config = value as Record<string, unknown>;
-  return (
-    (config.action === "perform-action" || config.action === "call-service") &&
-    (["perform_action", "service"] as const).every(
-      (key) => config[key] === undefined || typeof config[key] === "string"
-    )
-  );
-};
-
 const TARGET_KEYS = ["entity_id", "device_id", "area_id"] as const;
 
 /** The target of an action, with the IDs that older configs have in the data. */
