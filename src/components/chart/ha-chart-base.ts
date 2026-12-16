@@ -2206,12 +2206,20 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
         // @ts-ignore private method, getOption() would clone all series data
         ?.getModel()
         .queryComponents({ mainType: "dataZoom", id: "dataZoom" })[0] as
-        { getPercentRange(): [number, number] | undefined } | undefined;
+        | {
+            getPercentRange(): [number, number] | undefined;
+            setRawRange(opt: { start?: number; end?: number }): void;
+          }
+        | undefined;
       [start, end] = dataZoom?.getPercentRange() ?? [0, 100];
       const [prevStart, prevEnd] = this._zoomRange;
       const pixels =
         ((end - start) / (prevEnd - prevStart)) * this._getXAxisPixelWidth();
       if (pixels < MIN_DRAG_ZOOM_WIDTH) {
+        // Custom series skip stopping transitions when duration is 0
+        this.chart!.getZr().storage.traverse((el) => {
+          el.stopAnimation();
+        });
         this.chart!.dispatchAction(
           {
             type: "dataZoom",
@@ -2223,11 +2231,9 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
         );
         return;
       }
-      // In percent, like every other zoom, so it stays in step with _zoomRange
-      this.chart!.dispatchAction(
-        { type: "dataZoom", start, end },
-        { silent: true }
-      );
+      // Switch to percent mode in place; a second synchronous dataZoom action
+      // restarts update animations before frame 1 and reverses custom transitions
+      dataZoom?.setRawRange({ start, end });
     }
 
     this._setZoomRange(start, end);
