@@ -132,7 +132,7 @@ export function consume({
   subscribe?: boolean;
   transform?: Transformer;
   watch?: PropertyKey[];
-}) {
+}): unknown {
   return (proto: ReactiveElement, propertyKey: PropertyKey): undefined => {
     if (typeof propertyKey === "object") {
       throw new Error("This decorator does not support this compilation type.");
