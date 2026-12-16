@@ -22,9 +22,9 @@ import {
   STATE_DISPLAY_SPECIAL_CONTENT_DOMAINS,
 } from "../../state-display/state-display";
 import type { HomeAssistantFormatters, ValueChangedEvent } from "../../types";
-import "../chips/ha-assist-chip";
 import "../chips/ha-chip-set";
 import "../chips/ha-input-chip";
+import "../ha-button";
 import "../ha-combo-box-item";
 import "../ha-generic-picker";
 import type { HaGenericPicker } from "../ha-generic-picker";
@@ -34,59 +34,7 @@ import {
   type PickerComboBoxItem,
 } from "../ha-picker-combo-box";
 import "../ha-sortable";
-
-const HIDDEN_ATTRIBUTES = [
-  "access_token",
-  "available_modes",
-  "battery_icon",
-  "battery_level",
-  "code_arm_required",
-  "code_format",
-  "device_class",
-  "editable",
-  "effect_list",
-  "entity_id",
-  "entity_picture",
-  "event_types",
-  "fan_modes",
-  "fan_speed_list",
-  "friendly_name",
-  "frontend_stream_type",
-  "has_date",
-  "has_time",
-  "hvac_modes",
-  "icon",
-  "id",
-  "max_color_temp_kelvin",
-  "max_mireds",
-  "max_temp",
-  "max",
-  "min_color_temp_kelvin",
-  "min_mireds",
-  "min_temp",
-  "min",
-  "mode",
-  "operation_list",
-  "options",
-  "percentage_step",
-  "precipitation_unit",
-  "preset_modes",
-  "pressure_unit",
-  "remaining",
-  "sound_mode_list",
-  "source_list",
-  "state_class",
-  "step",
-  "supported_color_modes",
-  "supported_features",
-  "swing_modes",
-  "target_temp_step",
-  "temperature_unit",
-  "token",
-  "unit_of_measurement",
-  "visibility_unit",
-  "wind_speed_unit",
-];
+import { ENTITY_CONTENT_HIDDEN_ATTRIBUTES } from "./const";
 
 type FormatEntityAttributeName =
   HomeAssistantFormatters["formatEntityAttributeName"];
@@ -115,6 +63,8 @@ export class HaStateContentPicker extends LitElement {
   @property() public helper?: string;
 
   @query("ha-generic-picker", true) private _picker?: HaGenericPicker;
+
+  @query("ha-button.add") private _addButton?: HTMLElement;
 
   @state()
   @consumeEntityState({ entityIdPath: ["entityId"] })
@@ -251,7 +201,7 @@ export class HaStateContentPicker extends LitElement {
             )
           : []),
         ...Object.keys(stateObj?.attributes ?? {})
-          .filter((a) => !HIDDEN_ATTRIBUTES.includes(a))
+          .filter((a) => !ENTITY_CONTENT_HIDDEN_ATTRIBUTES.includes(a))
           .map(
             (attribute) =>
               ({
@@ -328,16 +278,20 @@ export class HaStateContentPicker extends LitElement {
                 this.disabled
                   ? nothing
                   : html`
-                      <ha-assist-chip
+                      <ha-button
+                        class="add"
+                        size="s"
+                        appearance="filled"
                         @click=${this._addItem}
-                        .disabled=${this.disabled}
-                        label=${this._localize(
+                      >
+                        <ha-svg-icon
+                          slot="start"
+                          .path=${mdiPlus}
+                        ></ha-svg-icon>
+                        ${this._localize(
                           "ui.components.entity.entity-state-content-picker.add"
                         )}
-                        class="add"
-                      >
-                        <ha-svg-icon slot="icon" .path=${mdiPlus}></ha-svg-icon>
-                      </ha-assist-chip>
+                      </ha-button>
                     `
               }
             </ha-chip-set>
@@ -476,6 +430,10 @@ export class HaStateContentPicker extends LitElement {
     const idx = parseInt((ev.target as HTMLElement).dataset.idx || "", 10);
     value.splice(idx, 1);
     this._setValue(value);
+    if (!value.length) {
+      await this.updateComplete;
+      this._addButton?.focus();
+    }
   }
 
   private _pickerValueChanged(ev: ValueChangedEvent<string>): void {
@@ -537,9 +495,9 @@ export class HaStateContentPicker extends LitElement {
         --mdc-text-field-idle-line-color,
         rgba(0, 0, 0, 0.42)
       );
-      transform:
-        height 180ms ease-in-out,
-        background-color 180ms ease-in-out;
+      transition:
+        height var(--wa-transition-normal) ease-in-out,
+        background-color var(--wa-transition-normal) ease-in-out;
     }
     :host([disabled]) .container:after {
       background-color: var(
@@ -562,7 +520,7 @@ export class HaStateContentPicker extends LitElement {
     }
 
     ha-chip-set {
-      padding: var(--ha-space-2) var(--ha-space-2);
+      padding: var(--ha-space-3);
     }
 
     .invalid {

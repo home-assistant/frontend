@@ -84,6 +84,8 @@ describe("DialogHistoryMixin", () => {
       expect(dialog.level).toBe(1);
       expect(dialog.isConnected).toBe(true);
 
+      // A dialog opened over this one takes over the entry of the level
+      window.history.replaceState({ dialog: "test-other-dialog" }, "");
       const closed = dialog.closeDialog();
       expect(dialog.isConnected).toBe(true);
       expect(await closed).toBe(true);

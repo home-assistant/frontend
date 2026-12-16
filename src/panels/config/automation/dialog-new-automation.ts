@@ -1,3 +1,4 @@
+import type { ContextType } from "@lit/context";
 import {
   mdiAccount,
   mdiFile,
@@ -8,13 +9,13 @@ import {
 import Fuse from "fuse.js";
 import type { CSSResultGroup } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../common/decorators/consume";
 import type {
   HASSDomCurrentTargetEvent,
   HASSDomTargetEvent,
 } from "../../../common/dom/fire_event";
-import { fireEvent } from "../../../common/dom/fire_event";
 import { stringCompare } from "../../../common/string/compare";
 import "../../../components/ha-adaptive-dialog";
 import "../../../components/ha-icon-next";
@@ -35,14 +36,19 @@ import {
   fetchBlueprints,
   getBlueprintSourceType,
 } from "../../../data/blueprint";
+import {
+  apiContext,
+  configContext,
+  internationalizationContext,
+} from "../../../data/context";
 import { showScriptEditor } from "../../../data/script";
+import { DialogMixin } from "../../../dialogs/dialog-mixin";
 import {
   type FuseWeightedKey,
   multiTermSearch,
 } from "../../../resources/fuseMultiTerm";
 import { mdiHomeAssistant } from "../../../resources/home-assistant-logo-svg";
 import { haStyle, haStyleDialog } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
 import { documentationUrl } from "../../../util/documentation-url";
 import type { NewAutomationDialogParams } from "./show-dialog-new-automation";
 
@@ -60,12 +66,19 @@ const BLUEPRINT_SEARCH_KEYS: FuseWeightedKey[] = [
 ];
 
 @customElement("ha-dialog-new-automation")
-class DialogNewAutomation extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+class DialogNewAutomation extends DialogMixin<NewAutomationDialogParams>(
+  LitElement
+) {
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
 
-  @state() private _open = false;
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _config!: ContextType<typeof configContext>;
 
-  @state() private _params?: NewAutomationDialogParams;
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _mode: BlueprintDomain = "automation";
 
@@ -75,33 +88,18 @@ class DialogNewAutomation extends LitElement {
 
   @state() private _filter = "";
 
-  public showDialog(params: NewAutomationDialogParams): void {
-    this._params = params;
-    this._open = true;
-    this._mode = params?.mode || "automation";
-    this._filter = "";
-    this.blueprints = undefined;
+  public connectedCallback(): void {
+    super.connectedCallback();
+    this._mode = this.params?.mode || "automation";
     this._loadingBlueprints = true;
 
-    fetchBlueprints(this.hass!.callWS, this._mode)
+    fetchBlueprints(this._api.callWS, this._mode)
       .then((blueprints) => {
         this.blueprints = blueprints;
       })
       .finally(() => {
         this._loadingBlueprints = false;
       });
-  }
-
-  public closeDialog(): void {
-    this._open = false;
-  }
-
-  private _dialogClosed(): void {
-    this._params = undefined;
-    this.blueprints = undefined;
-    this._loadingBlueprints = false;
-    this._filter = "";
-    fireEvent(this, "dialog-closed", { dialog: this.localName });
   }
 
   private _processedBlueprints = memoizeOne((blueprints?: Blueprints) => {
@@ -120,7 +118,7 @@ class DialogNewAutomation extends LitElement {
         };
       });
     return result.sort((a, b) =>
-      stringCompare(a.name, b.name, this.hass!.locale.language)
+      stringCompare(a.name, b.name, this._i18n.locale.language)
     );
   });
 
@@ -143,7 +141,7 @@ class DialogNewAutomation extends LitElement {
   );
 
   protected render() {
-    if (!this._params) {
+    if (!this.params) {
       return nothing;
     }
 
@@ -155,12 +153,11 @@ class DialogNewAutomation extends LitElement {
 
     return html`
       <ha-adaptive-dialog
-        .open=${this._open}
+        open
         flexcontent
-        header-title=${this.hass.localize(
+        header-title=${this._i18n.localize(
           `ui.panel.config.${this._mode}.dialog_new.header`
         )}
-        @closed=${this._dialogClosed}
       >
         <div class="content-wrapper">
           ${
@@ -169,17 +166,17 @@ class DialogNewAutomation extends LitElement {
                   appearance="outlined"
                   autofocus
                   .value=${this._filter}
-                  .placeholder=${this.hass.localize("ui.common.search")}
+                  .placeholder=${this._i18n.localize("ui.common.search")}
                   @input=${this._handleSearchChange}
                 ></ha-input-search>`
               : nothing
           }
           <ha-list-base>
             <ha-list-item-button
-              .headline=${this.hass.localize(
+              .headline=${this._i18n.localize(
                 `ui.panel.config.${this._mode}.dialog_new.create_empty`
               )}
-              .supportingText=${this.hass.localize(
+              .supportingText=${this._i18n.localize(
                 `ui.panel.config.${this._mode}.dialog_new.create_empty_description`
               )}
               @click=${this._blank}
@@ -203,11 +200,11 @@ class DialogNewAutomation extends LitElement {
                               .headline=${blueprint.name}
                               .supportingText=${
                                 blueprint.author
-                                  ? this.hass.localize(
+                                  ? this._i18n.localize(
                                       `ui.panel.config.${this._mode}.dialog_new.blueprint_source.author`,
                                       { author: blueprint.author }
                                     )
-                                  : this.hass.localize(
+                                  : this._i18n.localize(
                                       `ui.panel.config.${this._mode}.dialog_new.blueprint_source.${blueprint.sourceType}`
                                     )
                               }
@@ -226,15 +223,15 @@ class DialogNewAutomation extends LitElement {
                           processedBlueprints.length === 0
                             ? html`<ha-list-item-button
                                 .href=${documentationUrl(
-                                  this.hass,
+                                  this._config,
                                   "/get-blueprints"
                                 )}
                                 target="_blank"
                                 rel="noreferrer noopener"
-                                .headline=${this.hass.localize(
+                                .headline=${this._i18n.localize(
                                   `ui.panel.config.${this._mode}.dialog_new.create_blueprint`
                                 )}
-                                .supportingText=${this.hass.localize(
+                                .supportingText=${this._i18n.localize(
                                   `ui.panel.config.${this._mode}.dialog_new.create_blueprint_description`
                                 )}
                               >
@@ -255,7 +252,7 @@ class DialogNewAutomation extends LitElement {
                         filteredBlueprints.length === 0
                           ? html`
                               <div class="empty-search">
-                                ${this.hass.localize(
+                                ${this._i18n.localize(
                                   `ui.panel.config.${this._mode}.dialog_new.no_blueprints_match_search`
                                 )}
                               </div>
@@ -268,13 +265,13 @@ class DialogNewAutomation extends LitElement {
                               <ha-tip>
                                 <a
                                   href=${documentationUrl(
-                                    this.hass,
+                                    this._config,
                                     "/get-blueprints"
                                   )}
                                   target="_blank"
                                   rel="noreferrer noopener"
                                 >
-                                  ${this.hass.localize(
+                                  ${this._i18n.localize(
                                     `ui.panel.config.${this._mode}.dialog_new.discover_blueprint_tip`
                                   )}
                                 </a>

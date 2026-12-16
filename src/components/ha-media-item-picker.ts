@@ -14,7 +14,7 @@ import type { LocalizeFunc } from "../common/translations/localize";
 import { statesContext } from "../data/context";
 import type { MediaPickedEvent } from "../data/media-player";
 import {
-  MediaClassBrowserSettings,
+  getMediaItemIcon,
   MediaPlayerEntityFeature,
 } from "../data/media-player";
 import type { MediaSelector, MediaSelectorValue } from "../data/selector";
@@ -192,14 +192,13 @@ export class HaMediaItemPicker extends LitElement {
                                   !this.value?.media_content_id
                                     ? mdiPlus
                                     : this.value?.metadata?.media_class
-                                      ? MediaClassBrowserSettings[
-                                          this.value.metadata.media_class ===
-                                          "directory"
-                                            ? this.value.metadata
-                                                .children_media_class ||
-                                              this.value.metadata.media_class
-                                            : this.value.metadata.media_class
-                                        ].icon
+                                      ? getMediaItemIcon({
+                                          media_class:
+                                            this.value.metadata.media_class,
+                                          children_media_class:
+                                            this.value.metadata
+                                              .children_media_class,
+                                        })
                                       : mdiPlayBox
                                 }
                               ></ha-svg-icon>

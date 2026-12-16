@@ -275,7 +275,7 @@ export class HaConfigEntities extends LitElement {
   private _activeHiddenColumns?: string[];
 
   private get _availableAssistants() {
-    return getAvailableAssistants(this.cloudStatus, this.hass);
+    return getAvailableAssistants(this.cloudStatus, this.hass.config);
   }
 
   @query("hass-tabs-subpage-data-table", true)
@@ -512,8 +512,16 @@ export class HaConfigEntities extends LitElement {
               `
             : "—",
       },
-      created_at: getCreatedAtTableColumn(localize, this.hass),
-      modified_at: getModifiedAtTableColumn(localize, this.hass),
+      created_at: getCreatedAtTableColumn(
+        localize,
+        this.hass.locale,
+        this.hass.config
+      ),
+      modified_at: getModifiedAtTableColumn(
+        localize,
+        this.hass.locale,
+        this.hass.config
+      ),
       available: {
         title: localize("ui.panel.config.entities.picker.headers.availability"),
         sortable: true,
@@ -538,7 +546,6 @@ export class HaConfigEntities extends LitElement {
       labels: getLabelsTableColumn(),
       assistants: getAssistantsTableColumn(
         localize,
-        this.hass,
         this._availableAssistants,
         entitiesToCheck
       ),
@@ -893,7 +900,6 @@ export class HaConfigEntities extends LitElement {
 
     return html`
       <hass-tabs-subpage-data-table
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config"
         .route=${this.route}
@@ -929,7 +935,6 @@ export class HaConfigEntities extends LitElement {
         class=${this.narrow ? "narrow" : ""}
       >
         <ha-integration-overflow-menu
-          .hass=${this.hass}
           slot="toolbar-icon"
         ></ha-integration-overflow-menu>
 
@@ -1278,7 +1283,7 @@ export class HaConfigEntities extends LitElement {
   private _fetchExposedEntities = async () => {
     try {
       this._exposedEntities = (
-        await listExposedEntities(this.hass)
+        await listExposedEntities(this.hass.callWS)
       ).exposed_entities;
     } catch (err) {
       // eslint-disable-next-line no-console
@@ -1570,7 +1575,12 @@ ${rejected
   };
 
   private _restoreEntityIdSelected = () => {
-    regenerateEntityIds(this, this.hass, this._selected);
+    regenerateEntityIds(
+      this,
+      this.hass.callWS,
+      this.hass.localize,
+      this._selected
+    );
 
     this._clearSelection();
   };
@@ -1582,7 +1592,7 @@ ${rejected
 
     const manifestsProm = this._manifests
       ? undefined
-      : fetchIntegrationManifests(this.hass);
+      : fetchIntegrationManifests(this.hass.callWS);
     const helperDomains = [
       ...new Set(this._selected.map((s) => computeDomain(s))),
     ].filter((d) => isHelperDomain(d));
@@ -1768,7 +1778,7 @@ ${rejected
   // are configured manually in YAML, same as on the voice assistants expose page
   private _exposableAssistants = memoize(
     (cloudStatus: CloudStatus | undefined, hass: HomeAssistant) =>
-      getAvailableAssistants(cloudStatus, hass).filter(
+      getAvailableAssistants(cloudStatus, hass.config).filter(
         (assistant) =>
           !(
             cloudStatus?.logged_in &&
@@ -1826,7 +1836,7 @@ ${rejected
           assistant,
           entityIds: (
             await exposeEntities(
-              this.hass,
+              this.hass.callWS,
               [assistant],
               entityIds,
               shouldExpose
@@ -1875,7 +1885,12 @@ ${rejected
         changedEntities
           .filter(({ entityIds }) => entityIds.length)
           .map(({ assistant, entityIds }) =>
-            exposeEntities(this.hass, [assistant], entityIds, !shouldExpose)
+            exposeEntities(
+              this.hass.callWS,
+              [assistant],
+              entityIds,
+              !shouldExpose
+            )
           )
       );
     } catch (err: any) {

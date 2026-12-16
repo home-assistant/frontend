@@ -1,3 +1,4 @@
+import type { ContextType } from "@lit/context";
 import {
   mdiDelete,
   mdiHelpCircleOutline,
@@ -5,11 +6,15 @@ import {
   mdiPlus,
   mdiRobot,
 } from "@mdi/js";
+import type { Connection, UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { html, LitElement } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { DataTableSettingsController } from "../../../common/controllers/data-table-settings-controller";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import { hasRejectedItems } from "../../../common/util/promise-all-settled-results";
@@ -25,6 +30,11 @@ import "../../../components/ha-icon-overflow-menu";
 import "../../../components/ha-relative-time";
 import type { TagTrigger } from "../../../data/automation";
 import { showAutomationEditor } from "../../../data/automation";
+import {
+  apiContext,
+  configContext,
+  connectionContext,
+} from "../../../data/context";
 import type { Tag, TagScannedEvent, UpdateTagParams } from "../../../data/tag";
 import {
   createTag,
@@ -39,9 +49,12 @@ import {
 } from "../../../dialogs/generic/show-dialog-box";
 import "../../../layouts/hass-tabs-subpage-data-table";
 import type { HaTabsSubpageDataTable } from "../../../layouts/hass-tabs-subpage-data-table";
-import { SubscribeMixin } from "../../../mixins/subscribe-mixin";
-import type { HomeAssistant, Route } from "../../../types";
-import { documentationUrl } from "../../../util/documentation-url";
+import type {
+  HomeAssistantConfig,
+  HomeAssistantConnection,
+  Route,
+} from "../../../types";
+import { documentationUrlForVersion } from "../../../util/documentation-url";
 import { configSections } from "../config-sections";
 import { showTagDetailDialog } from "./show-dialog-tag-detail";
 import "./tag-image";
@@ -52,9 +65,7 @@ export interface TagRowData extends Tag {
 }
 
 @customElement("ha-config-tags")
-export class HaConfigTags extends SubscribeMixin(LitElement) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
+export class HaConfigTags extends LitElement {
   @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
 
   @property({ type: Boolean }) public narrow = false;
@@ -72,101 +83,119 @@ export class HaConfigTags extends SubscribeMixin(LitElement) {
   @query("hass-tabs-subpage-data-table", true)
   private _dataTable!: HaTabsSubpageDataTable;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: HomeAssistantConfig;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @state()
+  @consume({ context: connectionContext, subscribe: true })
+  @transform<HomeAssistantConnection, Connection>({
+    transformer: ({ connection }) => connection,
+  })
+  private _connection?: Connection;
+
+  private _unsubTagScanned?: Promise<UnsubscribeFunc>;
+
   private get _canWriteTags() {
-    return this.hass.auth.external?.config.canWriteTag;
+    return this._hassConfig.auth.external?.config.canWriteTag;
   }
 
   private _tableSettings = new DataTableSettingsController(this, {
     search: "tags-table-search",
   });
 
-  private _columns = memoizeOne((localize: LocalizeFunc) => {
-    const columns: DataTableColumnContainer<TagRowData> = {
-      icon: {
-        title: "",
-        moveable: false,
-        showNarrow: true,
-        label: localize("ui.panel.config.tag.headers.icon"),
-        type: "icon",
-        template: (tag) => html`<tag-image .tag=${tag}></tag-image>`,
-      },
-      display_name: {
-        title: localize("ui.panel.config.tag.headers.name"),
-        main: true,
-        sortable: true,
-        urlName: "name",
-        filterable: true,
-        flex: 2,
-      },
-      id: {
-        title: localize("ui.panel.config.tag.headers.tag_id"),
-        sortable: true,
-        filterable: true,
-        defaultHidden: true,
-      },
-      last_scanned_datetime: {
-        title: localize("ui.panel.config.tag.headers.last_scanned"),
-        sortable: true,
-        urlName: "last_scanned",
-        direction: "desc",
-        template: (tag) => html`
-          ${
-            tag.last_scanned_datetime
-              ? html`<ha-relative-time
-                  .datetime=${tag.last_scanned_datetime}
-                  capitalize
-                ></ha-relative-time>`
-              : this.hass.localize("ui.panel.config.tag.never_scanned")
-          }
-        `,
-      },
-    };
-    if (this._canWriteTags) {
-      columns.write = {
-        title: "",
-        label: localize("ui.panel.config.tag.headers.write"),
-        type: "icon-button",
-        showNarrow: true,
-        template: (tag) =>
-          html`<ha-icon-button
-            .tag=${tag}
-            @click=${this._handleWriteClick}
-            .label=${this.hass.localize("ui.panel.config.tag.write")}
-            .path=${mdiMemoryArrowDown}
-          ></ha-icon-button>`,
+  private _columns = memoizeOne(
+    (localize: LocalizeFunc, canWriteTags: boolean | undefined) => {
+      const columns: DataTableColumnContainer<TagRowData> = {
+        icon: {
+          title: "",
+          moveable: false,
+          showNarrow: true,
+          label: localize("ui.panel.config.tag.headers.icon"),
+          type: "icon",
+          template: (tag) => html`<tag-image .tag=${tag}></tag-image>`,
+        },
+        display_name: {
+          title: localize("ui.panel.config.tag.headers.name"),
+          main: true,
+          sortable: true,
+          urlName: "name",
+          filterable: true,
+          flex: 2,
+        },
+        id: {
+          title: localize("ui.panel.config.tag.headers.tag_id"),
+          sortable: true,
+          filterable: true,
+          defaultHidden: true,
+        },
+        last_scanned_datetime: {
+          title: localize("ui.panel.config.tag.headers.last_scanned"),
+          sortable: true,
+          urlName: "last_scanned",
+          direction: "desc",
+          template: (tag) => html`
+            ${
+              tag.last_scanned_datetime
+                ? html`<ha-relative-time
+                    .datetime=${tag.last_scanned_datetime}
+                    capitalize
+                  ></ha-relative-time>`
+                : localize("ui.panel.config.tag.never_scanned")
+            }
+          `,
+        },
       };
+      if (canWriteTags) {
+        columns.write = {
+          title: "",
+          label: localize("ui.panel.config.tag.headers.write"),
+          type: "icon-button",
+          showNarrow: true,
+          template: (tag) =>
+            html`<ha-icon-button
+              .tag=${tag}
+              @click=${this._handleWriteClick}
+              .label=${localize("ui.panel.config.tag.write")}
+              .path=${mdiMemoryArrowDown}
+            ></ha-icon-button>`,
+        };
+      }
+      columns.actions = {
+        title: "",
+        label: localize("ui.panel.config.generic.headers.actions"),
+        showNarrow: true,
+        moveable: false,
+        hideable: false,
+        type: "overflow-menu",
+        template: (tag) => html`
+          <ha-icon-overflow-menu
+            narrow
+            .items=${[
+              {
+                label: localize("ui.panel.config.tag.create_automation"),
+                path: mdiRobot,
+                action: () => this._createAutomation(tag),
+              },
+              {
+                label: localize("ui.common.delete"),
+                path: mdiDelete,
+                action: () => this._removeTag(tag),
+                warning: true,
+              },
+            ]}
+          >
+          </ha-icon-overflow-menu>
+        `,
+      };
+      return columns;
     }
-    columns.actions = {
-      title: "",
-      label: localize("ui.panel.config.generic.headers.actions"),
-      showNarrow: true,
-      moveable: false,
-      hideable: false,
-      type: "overflow-menu",
-      template: (tag) => html`
-        <ha-icon-overflow-menu
-          narrow
-          .items=${[
-            {
-              label: this.hass.localize(
-                "ui.panel.config.tag.create_automation"
-              ),
-              path: mdiRobot,
-              action: () => this._createAutomation(tag),
-            },
-            {
-              label: this.hass.localize("ui.common.delete"),
-              path: mdiDelete,
-              action: () => this._removeTag(tag),
-              warning: true,
-            },
-          ]}
-        >
-        </ha-icon-overflow-menu>
-      `,
-    };
-    return columns;
-  });
+  );
 
   private _data = memoizeOne((tags: Tag[]): TagRowData[] =>
     tags.map((tag) => ({
@@ -178,14 +207,39 @@ export class HaConfigTags extends SubscribeMixin(LitElement) {
     }))
   );
 
+  public connectedCallback(): void {
+    super.connectedCallback();
+    if (this.hasUpdated && !this._unsubTagScanned) {
+      this._subscribe();
+    }
+  }
+
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._unsubscribe();
+  }
+
   protected firstUpdated(changedProperties: PropertyValues<this>) {
     super.firstUpdated(changedProperties);
     this._fetchTags();
   }
 
-  protected hassSubscribe() {
-    return [
-      this.hass.connection.subscribeEvents<TagScannedEvent>((ev) => {
+  protected updated(changedProps: PropertyValues): void {
+    super.updated(changedProps);
+    if (changedProps.has("_connection")) {
+      this._unsubscribe();
+    }
+    if (!this._unsubTagScanned) {
+      this._subscribe();
+    }
+  }
+
+  private _subscribe(): void {
+    if (!this._connection || !this.isConnected) {
+      return;
+    }
+    this._unsubTagScanned = this._connection.subscribeEvents<TagScannedEvent>(
+      (ev) => {
         const foundTag = this._tags.find((tag) => tag.id === ev.data.tag_id);
         if (!foundTag) {
           this._fetchTags();
@@ -193,25 +247,30 @@ export class HaConfigTags extends SubscribeMixin(LitElement) {
         }
         foundTag.last_scanned = ev.time_fired;
         this._tags = [...this._tags];
-      }, EVENT_TAG_SCANNED),
-    ];
+      },
+      EVENT_TAG_SCANNED
+    );
+  }
+
+  private _unsubscribe(): void {
+    this._unsubTagScanned?.then((unsub) => unsub());
+    this._unsubTagScanned = undefined;
   }
 
   protected render() {
     return html`
       <hass-tabs-subpage-data-table
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config/connectivity"
         .route=${this.route}
         .tabs=${configSections.tags}
-        .columns=${this._columns(this.hass.localize)}
+        .columns=${this._columns(this._localize, this._canWriteTags)}
         .loading=${this._loading}
         .data=${this._data(this._tags)}
-        .noDataText=${this.hass.localize("ui.panel.config.tag.no_tags")}
+        .noDataText=${this._localize("ui.panel.config.tag.no_tags")}
         .loadError=${
           this._loadFailed
-            ? this.hass.localize("ui.panel.config.tag.load_failed")
+            ? this._localize("ui.panel.config.tag.load_failed")
             : undefined
         }
         @retry-load=${this._retryFetchTags}
@@ -229,18 +288,18 @@ export class HaConfigTags extends SubscribeMixin(LitElement) {
         <ha-icon-button
           slot="toolbar-icon"
           @click=${this._showHelp}
-          .label=${this.hass.localize("ui.common.help")}
+          .label=${this._localize("ui.common.help")}
           .path=${mdiHelpCircleOutline}
         ></ha-icon-button>
         <ha-assist-chip
           slot="selection-bar"
-          .label=${this.hass.localize("ui.common.delete")}
+          .label=${this._localize("ui.common.delete")}
           .disabled=${!this._selected.length}
           @click=${this._removeSelected}
         ></ha-assist-chip>
         <ha-button slot="fab" size="l" @click=${this._addTag}>
           <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
-          ${this.hass.localize("ui.panel.config.tag.add_tag")}
+          ${this._localize("ui.panel.config.tag.add_tag")}
         </ha-button>
       </hass-tabs-subpage-data-table>
     `;
@@ -251,7 +310,7 @@ export class HaConfigTags extends SubscribeMixin(LitElement) {
 
   private _createAutomation = (tag: Tag) => {
     const data = {
-      alias: this.hass.localize("ui.panel.config.tag.automation_title", {
+      alias: this._localize("ui.panel.config.tag.automation_title", {
         name: tag.name || tag.id,
       }),
       trigger: [{ trigger: "tag", tag_id: tag.id } as TagTrigger],
@@ -266,27 +325,28 @@ export class HaConfigTags extends SubscribeMixin(LitElement) {
 
   private _showHelp() {
     showAlertDialog(this, {
-      title: this.hass.localize("ui.panel.config.tag.caption"),
+      title: this._localize("ui.panel.config.tag.caption"),
       text: html`
         <p>
-          ${this.hass.localize("ui.panel.config.tag.detail.usage", {
+          ${this._localize("ui.panel.config.tag.detail.usage", {
             companion_link: html`<a
               href="https://companion.home-assistant.io/"
               target="_blank"
               rel="noreferrer"
-              >${this.hass!.localize(
-                "ui.panel.config.tag.detail.companion_apps"
-              )}</a
+              >${this._localize("ui.panel.config.tag.detail.companion_apps")}</a
             >`,
           })}
         </p>
         <p>
           <a
-            href=${documentationUrl(this.hass, "/integrations/tag/")}
+            href=${documentationUrlForVersion(
+              this._hassConfig.config.version,
+              "/integrations/tag/"
+            )}
             target="_blank"
             rel="noreferrer"
           >
-            ${this.hass.localize("ui.panel.config.tag.learn_more")}
+            ${this._localize("ui.panel.config.tag.learn_more")}
           </a>
         </p>
       `,
@@ -295,7 +355,7 @@ export class HaConfigTags extends SubscribeMixin(LitElement) {
 
   private async _fetchTags() {
     try {
-      this._tags = await fetchTags(this.hass);
+      this._tags = await fetchTags(this._api.callWS);
       this._loadFailed = false;
     } catch {
       this._loadFailed = true;
@@ -310,7 +370,7 @@ export class HaConfigTags extends SubscribeMixin(LitElement) {
   }
 
   private _openWrite(tag: Tag) {
-    this.hass.auth.external!.fireMessage({
+    this._hassConfig.auth.external!.fireMessage({
       type: "tag/write",
       payload: { name: tag.name || null, tag: tag.id },
     });
@@ -336,7 +396,7 @@ export class HaConfigTags extends SubscribeMixin(LitElement) {
     values: Partial<UpdateTagParams>,
     tagId?: string
   ): Promise<Tag> {
-    const newTag = await createTag(this.hass, values, tagId);
+    const newTag = await createTag(this._api.callWS, values, tagId);
     this._tags = [...this._tags, newTag];
     return newTag;
   }
@@ -345,7 +405,7 @@ export class HaConfigTags extends SubscribeMixin(LitElement) {
     selectedTag: Tag,
     values: Partial<UpdateTagParams>
   ): Promise<Tag> {
-    const updated = await updateTag(this.hass, selectedTag.id, values);
+    const updated = await updateTag(this._api.callWS, selectedTag.id, values);
     this._tags = this._tags.map((tag) =>
       tag.id === selectedTag.id ? updated : tag
     );
@@ -355,19 +415,19 @@ export class HaConfigTags extends SubscribeMixin(LitElement) {
   private async _removeTag(selectedTag: Tag) {
     if (
       !(await showConfirmationDialog(this, {
-        title: this.hass!.localize("ui.panel.config.tag.confirm_delete_title"),
-        text: this.hass.localize("ui.panel.config.tag.confirm_delete", {
+        title: this._localize("ui.panel.config.tag.confirm_delete_title"),
+        text: this._localize("ui.panel.config.tag.confirm_delete", {
           tag: selectedTag.name || selectedTag.id,
         }),
-        dismissText: this.hass!.localize("ui.common.cancel"),
-        confirmText: this.hass!.localize("ui.common.delete"),
+        dismissText: this._localize("ui.common.cancel"),
+        confirmText: this._localize("ui.common.delete"),
         destructive: true,
       }))
     ) {
       return false;
     }
     try {
-      await deleteTag(this.hass, selectedTag.id);
+      await deleteTag(this._api.callWS, selectedTag.id);
       this._tags = this._tags.filter((tag) => tag.id !== selectedTag.id);
       return true;
     } catch (_err: any) {
@@ -384,18 +444,18 @@ export class HaConfigTags extends SubscribeMixin(LitElement) {
   private _removeSelected = () => {
     let deleteFailed = false;
     showConfirmationDialog(this, {
-      title: this.hass.localize(
+      title: this._localize(
         "ui.panel.config.tag.confirm_delete_selected_title"
       ),
-      text: this.hass.localize("ui.panel.config.tag.confirm_delete_selected", {
+      text: this._localize("ui.panel.config.tag.confirm_delete_selected", {
         count: this._selected.length,
       }),
-      confirmText: this.hass.localize("ui.common.delete"),
-      dismissText: this.hass.localize("ui.common.cancel"),
+      confirmText: this._localize("ui.common.delete"),
+      dismissText: this._localize("ui.common.cancel"),
       destructive: true,
       action: async () => {
         const results = await Promise.allSettled(
-          this._selected.map((id) => deleteTag(this.hass, id))
+          this._selected.map((id) => deleteTag(this._api.callWS, id))
         );
         const deletedIds = new Set(
           this._selected.filter(
@@ -409,8 +469,8 @@ export class HaConfigTags extends SubscribeMixin(LitElement) {
     }).then((confirmed) => {
       if (confirmed && deleteFailed) {
         showAlertDialog(this, {
-          title: this.hass.localize("ui.panel.config.tag.delete_failed_title"),
-          text: this.hass.localize("ui.panel.config.tag.delete_failed"),
+          title: this._localize("ui.panel.config.tag.delete_failed_title"),
+          text: this._localize("ui.panel.config.tag.delete_failed"),
         });
       }
     });

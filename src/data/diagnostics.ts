@@ -16,10 +16,10 @@ export const fetchDiagnosticHandlers = (
   });
 
 export const fetchDiagnosticHandler = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   domain: string
 ): Promise<DiagnosticInfo> =>
-  hass.callWS<DiagnosticInfo>({
+  callWS<DiagnosticInfo>({
     type: "diagnostics/get",
     domain,
   });

@@ -4,6 +4,7 @@ import { css, html, LitElement } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { DataTableSettingsController } from "../../../common/controllers/data-table-settings-controller";
+import { consume } from "../../../common/decorators/consume";
 import { storage } from "../../../common/decorators/storage";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../common/translations/localize";
@@ -20,6 +21,7 @@ import {
   deleteApplicationCredential,
   fetchApplicationCredentials,
 } from "../../../data/application_credential";
+import { apiContext, internationalizationContext } from "../../../data/context";
 import { domainToName } from "../../../data/integration";
 import {
   showAlertDialog,
@@ -27,13 +29,22 @@ import {
 } from "../../../dialogs/generic/show-dialog-box";
 import "../../../layouts/hass-tabs-subpage-data-table";
 import type { HaTabsSubpageDataTable } from "../../../layouts/hass-tabs-subpage-data-table";
-import type { HomeAssistant, Route } from "../../../types";
+import type {
+  HomeAssistantApi,
+  HomeAssistantInternationalization,
+  Route,
+} from "../../../types";
 import { configSections } from "../config-sections";
 import { showAddApplicationCredentialDialog } from "./show-dialog-add-application-credential";
 
 @customElement("ha-config-application-credentials")
 export class HaConfigApplicationCredentials extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @state() public _applicationCredentials: ApplicationCredential[] = [];
 
@@ -111,7 +122,7 @@ export class HaConfigApplicationCredentials extends LitElement {
                 {
                   path: mdiDelete,
                   warning: true,
-                  label: this.hass.localize("ui.common.delete"),
+                  label: localize("ui.common.delete"),
                   action: () => this._deleteCredential(credential),
                 },
               ]}
@@ -142,20 +153,19 @@ export class HaConfigApplicationCredentials extends LitElement {
   protected render() {
     return html`
       <hass-tabs-subpage-data-table
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .route=${this.route}
         back-path="/config"
         .tabs=${configSections.devices}
-        .columns=${this._columns(this.hass.localize)}
+        .columns=${this._columns(this._i18n.localize)}
         .loading=${this._loading}
         .data=${this._getApplicationCredentials(
           this._applicationCredentials,
-          this.hass.localize
+          this._i18n.localize
         )}
         .loadError=${
           this._loadFailed
-            ? this.hass.localize(
+            ? this._i18n.localize(
                 "ui.panel.config.application_credentials.picker.load_failed"
               )
             : undefined
@@ -183,7 +193,7 @@ export class HaConfigApplicationCredentials extends LitElement {
                     size="s"
                     @click=${this._deleteSelected}
                     variant="danger"
-                    >${this.hass.localize(
+                    >${this._i18n.localize(
                       "ui.panel.config.application_credentials.picker.remove_selected.button"
                     )}</ha-button
                   >
@@ -194,10 +204,10 @@ export class HaConfigApplicationCredentials extends LitElement {
                     id="remove-btn"
                     @click=${this._deleteSelected}
                     .path=${mdiDelete}
-                    .label=${this.hass.localize("ui.common.remove")}
+                    .label=${this._i18n.localize("ui.common.remove")}
                   ></ha-icon-button>
                   <ha-help-tooltip
-                    .label=${this.hass.localize(
+                    .label=${this._i18n.localize(
                       "ui.panel.config.application_credentials.picker.remove_selected.button"
                     )}
                   >
@@ -207,7 +217,7 @@ export class HaConfigApplicationCredentials extends LitElement {
         </div>
         <ha-button slot="fab" size="l" @click=${this._addApplicationCredential}>
           <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
-          ${this.hass.localize(
+          ${this._i18n.localize(
             "ui.panel.config.application_credentials.picker.add_application_credential"
           )}
         </ha-button>
@@ -223,48 +233,48 @@ export class HaConfigApplicationCredentials extends LitElement {
 
   private _deleteCredential = async (credential) => {
     const confirm = await showConfirmationDialog(this, {
-      title: this.hass.localize(
+      title: this._i18n.localize(
         `ui.panel.config.application_credentials.picker.remove.confirm_title`
       ),
-      text: this.hass.localize(
+      text: this._i18n.localize(
         "ui.panel.config.application_credentials.picker.remove_selected.confirm_text"
       ),
-      confirmText: this.hass.localize("ui.common.delete"),
-      dismissText: this.hass.localize("ui.common.cancel"),
+      confirmText: this._i18n.localize("ui.common.delete"),
+      dismissText: this._i18n.localize("ui.common.cancel"),
       destructive: true,
     });
     if (!confirm) {
       return;
     }
-    await deleteApplicationCredential(this.hass, credential.id);
+    await deleteApplicationCredential(this._api.callWS, credential.id);
     await this._fetchApplicationCredentials();
   };
 
   private _deleteSelected() {
     showConfirmationDialog(this, {
-      title: this.hass.localize(
+      title: this._i18n.localize(
         `ui.panel.config.application_credentials.picker.remove_selected.confirm_title`,
         { number: this._selected.length }
       ),
-      text: this.hass.localize(
+      text: this._i18n.localize(
         "ui.panel.config.application_credentials.picker.remove_selected.confirm_text"
       ),
-      confirmText: this.hass.localize("ui.common.delete"),
-      dismissText: this.hass.localize("ui.common.cancel"),
+      confirmText: this._i18n.localize("ui.common.delete"),
+      dismissText: this._i18n.localize("ui.common.cancel"),
       destructive: true,
       confirm: async () => {
         try {
           await Promise.all(
             this._selected.map(async (applicationCredential) => {
               await deleteApplicationCredential(
-                this.hass,
+                this._api.callWS,
                 applicationCredential
               );
             })
           );
         } catch (err: any) {
           showAlertDialog(this, {
-            title: this.hass.localize(
+            title: this._i18n.localize(
               "ui.panel.config.application_credentials.picker.remove_selected.error_title"
             ),
             text: err.message,
@@ -278,13 +288,13 @@ export class HaConfigApplicationCredentials extends LitElement {
   }
 
   private async _loadTranslations() {
-    await this.hass.loadBackendTranslation("title", undefined, true);
+    await this._i18n.loadBackendTranslation("title", undefined, true);
   }
 
   private async _fetchApplicationCredentials() {
     try {
       this._applicationCredentials = await fetchApplicationCredentials(
-        this.hass
+        this._api.callWS
       );
       this._loadFailed = false;
     } catch {

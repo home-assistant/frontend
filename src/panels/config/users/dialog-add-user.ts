@@ -1,8 +1,11 @@
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import type { HASSDomTargetEvent } from "../../../common/dom/fire_event";
 import { fireEvent } from "../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-alert";
 import "../../../components/ha-button";
 import "../../../components/ha-dialog";
@@ -13,6 +16,7 @@ import type { HaInput } from "../../../components/input/ha-input";
 import "../../../components/item/ha-list-item-switch";
 import type { HaListItemSwitch } from "../../../components/item/ha-list-item-switch";
 import { createAuthForUser } from "../../../data/auth";
+import { apiContext } from "../../../data/context";
 import type { User } from "../../../data/user";
 import {
   SYSTEM_GROUP_ID_ADMIN,
@@ -22,7 +26,7 @@ import {
 } from "../../../data/user";
 import { DirtyStateProviderMixin } from "../../../mixins/dirty-state-provider-mixin";
 import { haStyleDialog } from "../../../resources/styles";
-import type { HomeAssistant, ValueChangedEvent } from "../../../types";
+import type { HomeAssistantApi, ValueChangedEvent } from "../../../types";
 import type { AddUserDialogParams } from "./show-dialog-add-user";
 
 interface AddUserFormState {
@@ -38,7 +42,10 @@ interface AddUserFormState {
 export class DialogAddUser extends DirtyStateProviderMixin<AddUserFormState>()(
   LitElement
 ) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @state() private _loading = false;
 
@@ -114,9 +121,7 @@ export class DialogAddUser extends DirtyStateProviderMixin<AddUserFormState>()(
       <ha-dialog
         .open=${this._open}
         .preventScrimClose=${this.isDirtyState}
-        header-title=${this.hass.localize(
-          "ui.panel.config.users.add_user.caption"
-        )}
+        header-title=${this._localize("ui.panel.config.users.add_user.caption")}
         @closed=${this._dialogClosed}
       >
         <div>
@@ -126,12 +131,10 @@ export class DialogAddUser extends DirtyStateProviderMixin<AddUserFormState>()(
               ? html`<ha-input
                   class="name"
                   name="name"
-                  .label=${this.hass.localize(
-                    "ui.panel.config.users.editor.name"
-                  )}
+                  .label=${this._localize("ui.panel.config.users.editor.name")}
                   .value=${this._name}
                   required
-                  .validationMessage=${this.hass.localize(
+                  .validationMessage=${this._localize(
                     "ui.common.error_required"
                   )}
                   @input=${this._handleValueChanged}
@@ -144,34 +147,30 @@ export class DialogAddUser extends DirtyStateProviderMixin<AddUserFormState>()(
             class="username"
             name="username"
             autocomplete="username"
-            .label=${this.hass.localize(
-              "ui.panel.config.users.editor.username"
-            )}
+            .label=${this._localize("ui.panel.config.users.editor.username")}
             .value=${this._username}
             required
             @input=${this._handleValueChanged}
-            .validationMessage=${this.hass.localize("ui.common.error_required")}
+            .validationMessage=${this._localize("ui.common.error_required")}
             ?autofocus=${!this._allowChangeName}
           ></ha-input>
 
           <ha-input
             type="password"
             password-toggle
-            .label=${this.hass.localize(
-              "ui.panel.config.users.add_user.password"
-            )}
+            .label=${this._localize("ui.panel.config.users.add_user.password")}
             name="password"
             autocomplete="new-password"
             .value=${this._password}
             required
             @input=${this._handleValueChanged}
-            .validationMessage=${this.hass.localize("ui.common.error_required")}
+            .validationMessage=${this._localize("ui.common.error_required")}
           ></ha-input>
 
           <ha-input
             type="password"
             password-toggle
-            .label=${this.hass.localize(
+            .label=${this._localize(
               "ui.panel.config.users.add_user.password_confirm"
             )}
             name="passwordConfirm"
@@ -184,7 +183,7 @@ export class DialogAddUser extends DirtyStateProviderMixin<AddUserFormState>()(
               this._passwordConfirm !== "" &&
               this._passwordConfirm !== this._password
             }
-            .errorMessage=${this.hass.localize(
+            .errorMessage=${this._localize(
               "ui.panel.config.users.add_user.password_not_match"
             )}
           ></ha-input>
@@ -193,12 +192,12 @@ export class DialogAddUser extends DirtyStateProviderMixin<AddUserFormState>()(
             @change=${this._localOnlyChanged}
           >
             <span slot="headline"
-              >${this.hass.localize(
+              >${this._localize(
                 "ui.panel.config.users.editor.local_access_only"
               )}</span
             >
             <span slot="supporting-text"
-              >${this.hass.localize(
+              >${this._localize(
                 "ui.panel.config.users.editor.local_access_only_description"
               )}</span
             >
@@ -208,10 +207,10 @@ export class DialogAddUser extends DirtyStateProviderMixin<AddUserFormState>()(
             @change=${this._adminChanged}
           >
             <span slot="headline"
-              >${this.hass.localize("ui.panel.config.users.editor.admin")}</span
+              >${this._localize("ui.panel.config.users.editor.admin")}</span
             >
             <span slot="supporting-text"
-              >${this.hass.localize(
+              >${this._localize(
                 "ui.panel.config.users.editor.admin_description"
               )}</span
             >
@@ -220,7 +219,7 @@ export class DialogAddUser extends DirtyStateProviderMixin<AddUserFormState>()(
             !this._isAdmin
               ? html`
                   <ha-alert alert-type="info">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.users.users_privileges_note"
                     )}
                   </ha-alert>
@@ -235,7 +234,7 @@ export class DialogAddUser extends DirtyStateProviderMixin<AddUserFormState>()(
             appearance="plain"
             @click=${this._close}
           >
-            ${this.hass!.localize("ui.common.cancel")}
+            ${this._localize("ui.common.cancel")}
           </ha-button>
           <ha-button
             slot="primaryAction"
@@ -248,7 +247,7 @@ export class DialogAddUser extends DirtyStateProviderMixin<AddUserFormState>()(
             @click=${this._createUser}
             .loading=${this._loading}
           >
-            ${this.hass.localize("ui.panel.config.users.add_user.create")}
+            ${this._localize("ui.panel.config.users.add_user.create")}
           </ha-button>
         </ha-dialog-footer>
       </ha-dialog>
@@ -321,7 +320,7 @@ export class DialogAddUser extends DirtyStateProviderMixin<AddUserFormState>()(
     let user: User;
     try {
       const userResponse = await createUser(
-        this.hass,
+        this._api.callWS,
         this._name,
         [this._isAdmin ? SYSTEM_GROUP_ID_ADMIN : SYSTEM_GROUP_ID_USER],
         this._localOnly
@@ -335,13 +334,13 @@ export class DialogAddUser extends DirtyStateProviderMixin<AddUserFormState>()(
 
     try {
       await createAuthForUser(
-        this.hass,
+        this._api.callWS,
         user.id,
         this._username,
         this._password
       );
     } catch (err: any) {
-      await deleteUser(this.hass, user.id);
+      await deleteUser(this._api.callWS, user.id);
       this._loading = false;
       this._error = err.message;
       return;

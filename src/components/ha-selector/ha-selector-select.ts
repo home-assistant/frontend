@@ -246,6 +246,7 @@ export class HaSelectSelector extends LitElement {
           .required=${this.required}
           .getItems=${this._getItems(options)}
           .value=${typeof this.value === "string" ? this.value : undefined}
+          .valueRenderer=${this._customValueRenderer(options)}
           @value-changed=${this._comboBoxValueChanged}
           allow-custom-value
         ></ha-generic-picker>
@@ -385,6 +386,14 @@ export class HaSelectSelector extends LitElement {
           id.slice(PICKER_ID_PREFIX.length)
         }</span
       >`
+  );
+
+  private _customValueRenderer = memoizeOne(
+    (options: SelectOption[]) => (value: string) => {
+      const label =
+        options.find((option) => option.value === value)?.label ?? value;
+      return html`<span slot="headline">${label}</span>`;
+    }
   );
 
   private get _mode(): "list" | "dropdown" | "box" {

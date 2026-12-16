@@ -10,6 +10,7 @@ import "./clean.js";
 import "./entry-html.js";
 import "./gather-static.js";
 import "./gen-icons-json.js";
+import "./gen-integration-collections.js";
 import "./service-worker.js";
 import "./translations.js";
 import "./rspack.js";
@@ -170,6 +171,7 @@ gulp.task(
     "translations-enable-merge-backend",
     gulp.parallel(
       "gen-icons-json",
+      "gen-integration-collections",
       "build-translations",
       "build-locale-data",
       "gather-gallery-pages"
@@ -202,6 +204,7 @@ gulp.task(
     "translations-enable-merge-backend",
     gulp.parallel(
       "gen-icons-json",
+      "gen-integration-collections",
       "build-translations",
       "build-locale-data",
       "gather-gallery-pages"

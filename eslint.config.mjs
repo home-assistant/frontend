@@ -239,6 +239,8 @@ export default tseslint.config(
       "ha/no-unused-element-import": "off",
       "lit/attribute-names": "error",
       "lit/attribute-value-entities": "off",
+      "lit/boolean-property-default-false": "off",
+      "lit/missing-accessor-keyword": "off",
       "lit/no-template-map": "off",
       "lit/no-native-attributes": "error",
       "lit/no-this-assign-in-render": "error",
@@ -303,9 +305,13 @@ export default tseslint.config(
     },
   },
   {
-    // Published as native ESM, where package subpath imports such as
-    // "lit/decorators.js" need their extension.
-    files: ["packages/*/src/**/*.ts"],
+    // Published as native ESM and run by Vite in Storybook, where package
+    // subpath imports such as "lit/decorators.js" need their extension.
+    files: [
+      "packages/*/src/**/*.ts",
+      "packages/*/stories/**/*.ts",
+      "packages/*/.storybook/**/*.ts",
+    ],
     rules: {
       "import-x/extensions": ["error", "ignorePackages", { ts: "never" }],
     },

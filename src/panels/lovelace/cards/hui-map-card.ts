@@ -453,6 +453,7 @@ class HuiMapCard extends LitElement implements LovelaceCard {
             .scaleRuler=${this._config.scale_ruler || false}
             @map-clicked=${this._handleMapClicked}
             interactive-zones
+            data-skeleton="block"
             .renderPassive=${this.layout !== PANEL_VIEW_LAYOUT}
           ></ha-map>
           <div id="buttons">
@@ -717,15 +718,9 @@ class HuiMapCard extends LitElement implements LovelaceCard {
     ) {
       return;
     }
-    // Read live so a resubscribe after a reconnect sees current states.
-    const currentStates = () => this._states ?? {};
     this._subscribed = subscribeHistoryStatesTimeWindow(
-      {
-        connection: this._connection,
-        get states() {
-          return currentStates();
-        },
-      },
+      this._connection,
+      () => this._states ?? {},
       (combinedHistory) => {
         if (!this._subscribed) {
           // Message came in before we had a chance to unload

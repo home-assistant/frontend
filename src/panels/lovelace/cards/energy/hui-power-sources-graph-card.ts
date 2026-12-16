@@ -215,8 +215,10 @@ export class HuiPowerSourcesGraphCard
               this._yAxisFractionDigits
             )}
             .expandLegend=${this._config.expand_legend}
+            ?loading=${!this._energyData}
           ></ha-chart-base>
           ${
+            this._energyData &&
             !this._chartData.some((dataset) => dataset.data!.length)
               ? html`<div class="no-data">
                   ${
@@ -278,8 +280,6 @@ export class HuiPowerSourcesGraphCard
       states: this._states,
       energyData,
       computedStyles: getComputedStyle(this),
-      start: this._start,
-      end: this._end,
       now: Date.now(),
       combineSources:
         this._config?.combine_sources ?? energyData.combineSources ?? true,

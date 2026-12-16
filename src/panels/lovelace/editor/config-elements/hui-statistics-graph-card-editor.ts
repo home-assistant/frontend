@@ -1,3 +1,7 @@
+import type {
+  HassEntityState,
+  HassEntityStates,
+} from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -15,6 +19,11 @@ import {
   union,
 } from "superstruct";
 import { ensureArray } from "../../../../common/array/ensure-array";
+import { consume } from "../../../../common/decorators/consume";
+import {
+  consumeEntityStates,
+  consumeLocalize,
+} from "../../../../common/decorators/consume-context-entry";
 import {
   type HASSDomEvent,
   fireEvent,
@@ -25,6 +34,7 @@ import { supportedStatTypeMap } from "../../../../components/chart/statistics-ch
 import "../../../../components/entity/ha-statistics-picker";
 import "../../../../components/ha-form/ha-form";
 import type { HaFormSchema } from "../../../../components/ha-form/types";
+import { apiContext, statesContext } from "../../../../data/context";
 import type {
   StatisticsMetaData,
   StatisticType,
@@ -36,7 +46,7 @@ import {
   statisticsMetaHasType,
 } from "../../../../data/recorder";
 import type { EntityConfig } from "../../entity-rows/types";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistant, HomeAssistantApi } from "../../../../types";
 import { DEFAULT_DAYS_TO_SHOW } from "../../cards/hui-statistics-graph-card";
 import type {
   GraphEntityConfig,
@@ -123,9 +133,23 @@ export class HuiStatisticsGraphCardEditor
 {
   @property({ attribute: false }) public hass?: HomeAssistant;
 
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states?: HassEntityStates;
+
   @state() private _config?: StatisticsGraphCardConfig;
 
   @state() private _configEntities?: string[];
+
+  @state()
+  @consumeEntityStates({ entityIdPath: ["_configEntities"] })
+  private _stateObjs?: Record<string, HassEntityState>;
 
   @state() private _metaDatas?: StatisticsMetaData[];
 
@@ -141,7 +165,7 @@ export class HuiStatisticsGraphCardEditor
 
   private _getStatisticsMetaData = async (statisticIds?: string[]) => {
     this._metaDatas = await getStatisticMetadata(
-      this.hass!.callWS,
+      this._api.callWS,
       statisticIds || []
     );
   };
@@ -162,12 +186,13 @@ export class HuiStatisticsGraphCardEditor
     (
       statisticIds: string[] | undefined,
       metaDatas: StatisticsMetaData[] | undefined,
-      enableDateSelect: boolean
+      enableDateSelect: boolean,
+      stateObjs: Record<string, HassEntityState> | undefined
     ) => {
       const units = new Set<string>();
       metaDatas?.forEach((metaData) => {
         const unit = getDisplayUnit(
-          this.hass!.states,
+          stateObjs ?? {},
           metaData.statistic_id,
           metaData
         );
@@ -386,7 +411,7 @@ export class HuiStatisticsGraphCardEditor
         <hui-sub-element-editor
           .hass=${this.hass}
           .config=${this._subElementEditorConfig}
-          .form=${this._subForm(this.hass.localize)}
+          .form=${this._subForm(this._localize)}
           @go-back=${this._goBack}
           @config-changed=${this._handleSubEntityChanged}
         >
@@ -397,7 +422,8 @@ export class HuiStatisticsGraphCardEditor
     const schema = this._schema(
       this._configEntities,
       this._metaDatas,
-      !!this._config!.energy_date_selection
+      !!this._config!.energy_date_selection,
+      this._stateObjs
     );
     const configured_stat_types = this._config!.stat_types
       ? ensureArray(this._config.stat_types)
@@ -412,7 +438,7 @@ export class HuiStatisticsGraphCardEditor
       ...this._config,
       stat_types: configured_stat_types,
     });
-    const translations = this._translations(this.hass.localize);
+    const translations = this._translations(this._localize);
     const unitClass = this._metaDatas?.[0]?.unit_class;
     const statisticsUnit = unitClass
       ? undefined
@@ -420,7 +446,6 @@ export class HuiStatisticsGraphCardEditor
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
         .schema=${schema}
         .computeLabel=${translations.computeLabel}
@@ -429,10 +454,10 @@ export class HuiStatisticsGraphCardEditor
         @value-changed=${this._valueChanged}
       ></ha-form>
       <ha-statistics-picker
-        .placeholder=${this.hass!.localize(
+        .placeholder=${this._localize(
           "ui.panel.lovelace.editor.card.statistics-graph.pick_statistic"
         )}
-        .label=${this.hass!.localize(
+        .label=${this._localize(
           "ui.panel.lovelace.editor.card.statistics-graph.picked_statistic"
         )}
         .includeStatisticsUnitOfMeasurement=${statisticsUnit}
@@ -548,7 +573,7 @@ export class HuiStatisticsGraphCardEditor
     }
     const metadata =
       config.stat_types || config.unit
-        ? await getStatisticMetadata(this.hass!.callWS, entityIds)
+        ? await getStatisticMetadata(this._api.callWS, entityIds)
         : undefined;
     if (config.stat_types && config.entities.length) {
       config.stat_types = ensureArray(config.stat_types).filter((stat_type) =>
@@ -563,7 +588,7 @@ export class HuiStatisticsGraphCardEditor
       !metadata!.some(
         (metaData) =>
           getDisplayUnit(
-            this.hass!.states,
+            this._states ?? {},
             metaData?.statistic_id,
             metaData
           ) === config.unit

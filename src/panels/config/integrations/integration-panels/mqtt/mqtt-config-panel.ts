@@ -6,11 +6,16 @@ import {
   mdiTune,
   mdiVectorPolyline,
 } from "@mdi/js";
+import type { ContextType } from "@lit/context";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { storage } from "../../../../../common/decorators/storage";
+import { transform } from "../../../../../common/decorators/transform";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-button";
 import "../../../../../components/ha-card";
 import "../../../../../components/ha-code-editor";
@@ -25,6 +30,14 @@ import "../../../../../components/list/ha-list-base";
 import "../../../../../components/list/ha-list-nav";
 import type { ConfigEntry } from "../../../../../data/config_entries";
 import { getConfigEntries } from "../../../../../data/config_entries";
+import {
+  apiContext,
+  brandsAccessTokenContext,
+  connectionContext,
+  devicesContext,
+  entitiesContext,
+  uiContext,
+} from "../../../../../data/context";
 import { fetchIntegrationManifest } from "../../../../../data/integration";
 import type { Action } from "../../../../../data/script";
 import { callExecuteScript } from "../../../../../data/service";
@@ -33,7 +46,7 @@ import { showOptionsFlowDialog } from "../../../../../dialogs/config-flow/show-d
 import "../../../../../layouts/hass-subpage";
 import { mdiMqttLogo } from "../../../../../resources/mqtt-logo-svg";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant } from "../../../../../types";
+import type { HomeAssistant, HomeAssistantUI } from "../../../../../types";
 import { brandsUrl } from "../../../../../util/brands-url";
 import { showToast } from "../../../../../util/toast";
 import "./mqtt-subscribe-card";
@@ -42,8 +55,6 @@ const qosLevel = ["0", "1", "2"];
 
 @customElement("mqtt-config-panel")
 export class MQTTConfigPanel extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean }) public narrow = false;
 
   @state()
@@ -80,19 +91,46 @@ export class MQTTConfigPanel extends LitElement {
 
   @state() private _configEntry?: ConfigEntry | null;
 
+  @state()
+  @consume({ context: devicesContext, subscribe: true })
+  private _devices?: HomeAssistant["devices"];
+
+  @state()
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities?: HomeAssistant["entities"];
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, boolean | undefined>({
+    transformer: ({ themes }) => themes?.darkMode,
+  })
+  private _darkMode?: boolean;
+
+  @state()
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
+
+  @state()
+  @consume({ context: brandsAccessTokenContext, subscribe: true })
+  // @ts-ignore re-render trigger only, its value is never read
+  private _brandsAccessToken?: string;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
   protected firstUpdated(changedProperties: PropertyValues<this>) {
     super.firstUpdated(changedProperties);
-    if (this.hass) {
-      this._fetchConfigEntry();
-    }
+    this._fetchConfigEntry();
   }
 
   private _MQTTDeviceIds = memoizeOne(
     (
-      devices: HomeAssistant["devices"],
+      devices: HomeAssistant["devices"] | undefined,
       configEntryId?: string
     ): Set<string> => {
-      if (!configEntryId) {
+      if (!configEntryId || !devices) {
         return new Set();
       }
       return new Set(
@@ -104,8 +142,11 @@ export class MQTTConfigPanel extends LitElement {
   );
 
   private _entityCount = memoizeOne(
-    (entities: HomeAssistant["entities"], deviceIds: Set<string>): number =>
-      Object.values(entities).filter(
+    (
+      entities: HomeAssistant["entities"] | undefined,
+      deviceIds: Set<string>
+    ): number =>
+      Object.values(entities ?? {}).filter(
         (entity) => entity.device_id && deviceIds.has(entity.device_id)
       ).length
   );
@@ -119,15 +160,14 @@ export class MQTTConfigPanel extends LitElement {
     }
     const isOnline = this._configEntry.state === "loaded";
     const deviceIds = this._MQTTDeviceIds(
-      this.hass.devices,
+      this._devices,
       this._configEntry.entry_id
     );
-    const entityCount = this._entityCount(this.hass.entities, deviceIds);
+    const entityCount = this._entityCount(this._entities, deviceIds);
 
     return html`
       <hass-subpage
         .narrow=${this.narrow}
-        .hass=${this.hass}
         header="MQTT"
         back-path="/config/integrations/integration/mqtt"
         has-fab
@@ -137,7 +177,7 @@ export class MQTTConfigPanel extends LitElement {
             ${this._renderNetworkStatus(isOnline, deviceIds.size)}
             ${this._renderMyNetworkCard(deviceIds.size, entityCount)}
             ${this._renderNavigationCard()} ${this._renderPublishCard()}
-            <mqtt-subscribe-card .hass=${this.hass}></mqtt-subscribe-card>
+            <mqtt-subscribe-card></mqtt-subscribe-card>
           </div>
         </div>
       </hass-subpage>
@@ -148,21 +188,20 @@ export class MQTTConfigPanel extends LitElement {
     return html`
       <hass-subpage
         .narrow=${this.narrow}
-        .hass=${this.hass}
         header="MQTT"
         back-path="/config/integrations/integration/mqtt"
       >
         <ha-empty-state
           .icon=${mdiMqttLogo}
-          .heading=${this.hass.localize(
+          .heading=${this._localize(
             "ui.panel.config.mqtt.not_configured_title"
           )}
-          .description=${this.hass.localize(
+          .description=${this._localize(
             "ui.panel.config.mqtt.not_configured_description"
           )}
         >
           <ha-button appearance="plain" @click=${this._setUp}>
-            ${this.hass.localize("ui.panel.config.mqtt.set_up")}
+            ${this._localize("ui.panel.config.mqtt.set_up")}
           </ha-button>
         </ha-empty-state>
       </hass-subpage>
@@ -180,11 +219,11 @@ export class MQTTConfigPanel extends LitElement {
               ></ha-svg-icon>
             </div>
             <div class="details">
-              ${this.hass.localize(
+              ${this._localize(
                 `ui.panel.config.mqtt.status_${isOnline ? "online" : "offline"}`
               )}<br />
               <small>
-                ${this.hass.localize("ui.panel.config.mqtt.devices", {
+                ${this._localize("ui.panel.config.mqtt.devices", {
                   count: deviceCount,
                 })}
               </small>
@@ -198,9 +237,9 @@ export class MQTTConfigPanel extends LitElement {
                 {
                   domain: "mqtt",
                   type: "icon",
-                  darkOptimized: this.hass.themes?.darkMode,
+                  darkOptimized: this._darkMode,
                 },
-                this.hass.auth.data.hassUrl
+                this._connection.hassUrl()
               )}
             />
           </div>
@@ -213,15 +252,15 @@ export class MQTTConfigPanel extends LitElement {
     return html`
       <ha-card class="nav-card">
         <div class="card-header">
-          ${this.hass.localize("ui.panel.config.mqtt.my_network_title")}
+          ${this._localize("ui.panel.config.mqtt.my_network_title")}
           <ha-button appearance="filled" href="/config/mqtt/visualization">
             <ha-svg-icon slot="start" .path=${mdiVectorPolyline}></ha-svg-icon>
-            ${this.hass.localize("ui.panel.config.mqtt.show_map")}
+            ${this._localize("ui.panel.config.mqtt.show_map")}
           </ha-button>
         </div>
         <div class="card-content">
           <ha-list-nav
-            .ariaLabel=${this.hass.localize(
+            .ariaLabel=${this._localize(
               "ui.panel.config.mqtt.my_network_title"
             )}
           >
@@ -231,7 +270,7 @@ export class MQTTConfigPanel extends LitElement {
             >
               <ha-svg-icon slot="start" .path=${mdiDevices}></ha-svg-icon>
               <div slot="headline">
-                ${this.hass.localize("ui.panel.config.mqtt.device_count", {
+                ${this._localize("ui.panel.config.mqtt.device_count", {
                   count: deviceCount,
                 })}
               </div>
@@ -243,7 +282,7 @@ export class MQTTConfigPanel extends LitElement {
             >
               <ha-svg-icon slot="start" .path=${mdiShape}></ha-svg-icon>
               <div slot="headline">
-                ${this.hass.localize("ui.panel.config.mqtt.entity_count", {
+                ${this._localize("ui.panel.config.mqtt.entity_count", {
                   count: entityCount,
                 })}
               </div>
@@ -267,10 +306,10 @@ export class MQTTConfigPanel extends LitElement {
             >
               <ha-svg-icon slot="start" .path=${mdiTune}></ha-svg-icon>
               <div slot="headline">
-                ${this.hass.localize("ui.panel.config.mqtt.option_flow")}
+                ${this._localize("ui.panel.config.mqtt.option_flow")}
               </div>
               <div slot="supporting-text">
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.mqtt.option_flow_description"
                 )}
               </div>
@@ -283,10 +322,10 @@ export class MQTTConfigPanel extends LitElement {
             >
               <ha-svg-icon slot="start" .path=${mdiMqttLogo}></ha-svg-icon>
               <div slot="headline">
-                ${this.hass.localize("ui.panel.config.mqtt.config_flow")}
+                ${this._localize("ui.panel.config.mqtt.config_flow")}
               </div>
               <div slot="supporting-text">
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.mqtt.config_flow_description"
                 )}
               </div>
@@ -301,29 +340,27 @@ export class MQTTConfigPanel extends LitElement {
   private _renderPublishCard() {
     return html`
       <ha-card
-        .header=${this.hass.localize(
-          "ui.panel.config.mqtt.description_publish"
-        )}
+        .header=${this._localize("ui.panel.config.mqtt.description_publish")}
       >
         <div class="card-content">
           <div class="panel-dev-mqtt-fields">
             <ha-input
-              .label=${this.hass.localize("ui.panel.config.mqtt.topic")}
+              .label=${this._localize("ui.panel.config.mqtt.topic")}
               .value=${this._topic}
               @change=${this._handleTopic}
             ></ha-input>
             <ha-select
-              .label=${this.hass.localize("ui.panel.config.mqtt.qos")}
+              .label=${this._localize("ui.panel.config.mqtt.qos")}
               .value=${this._qos}
               @selected=${this._handleQos}
               .options=${qosLevel}
             >
             </ha-select>
             <ha-switch @change=${this._handleRetain} .checked=${this._retain}
-              >${this.hass!.localize("ui.panel.config.mqtt.retain")}</ha-switch
+              >${this._localize("ui.panel.config.mqtt.retain")}</ha-switch
             >
           </div>
-          <p>${this.hass.localize("ui.panel.config.mqtt.payload")}</p>
+          <p>${this._localize("ui.panel.config.mqtt.payload")}</p>
           <ha-code-editor
             mode="jinja2"
             autocomplete-entities
@@ -335,7 +372,7 @@ export class MQTTConfigPanel extends LitElement {
         </div>
         <div class="card-actions">
           <ha-button appearance="plain" @click=${this._publish}
-            >${this.hass.localize("ui.panel.config.mqtt.publish")}</ha-button
+            >${this._localize("ui.panel.config.mqtt.publish")}</ha-button
           >
         </div>
       </ha-card>
@@ -343,7 +380,7 @@ export class MQTTConfigPanel extends LitElement {
   }
 
   private async _fetchConfigEntry(): Promise<void> {
-    const configEntries = await getConfigEntries(this.hass, {
+    const configEntries = await getConfigEntries(this._api, {
       domain: "mqtt",
     });
     const activeEntry = configEntries.find(
@@ -372,10 +409,6 @@ export class MQTTConfigPanel extends LitElement {
   }
 
   private _publish(): void {
-    if (!this.hass) {
-      return;
-    }
-
     const script: Action[] = [
       {
         action: "mqtt.publish",
@@ -388,7 +421,7 @@ export class MQTTConfigPanel extends LitElement {
       },
     ];
 
-    callExecuteScript(this.hass, script).catch((err) =>
+    callExecuteScript(this._api.callWS, script).catch((err) =>
       showToast(this, {
         message: err.message,
       })
@@ -406,7 +439,7 @@ export class MQTTConfigPanel extends LitElement {
     showConfigFlowDialog(this, {
       startFlowHandler: this._configEntry.domain,
       manifest: await fetchIntegrationManifest(
-        this.hass,
+        this._api,
         this._configEntry.domain
       ),
       entryId: this._configEntry.entry_id,
@@ -415,7 +448,7 @@ export class MQTTConfigPanel extends LitElement {
   };
 
   private _setUp = async () => {
-    const manifest = await fetchIntegrationManifest(this.hass, "mqtt");
+    const manifest = await fetchIntegrationManifest(this._api, "mqtt");
     showConfigFlowDialog(this, {
       startFlowHandler: "mqtt",
       manifest,

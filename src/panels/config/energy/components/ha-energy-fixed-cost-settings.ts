@@ -18,10 +18,13 @@ import "../../../../components/ha-card";
 import "../../../../components/ha-icon-button";
 import "../../../../components/ha-svg-icon";
 import {
+  apiContext,
   configContext,
+  connectionContext,
   formattersContext,
   internationalizationContext,
   statesContext,
+  uiContext,
 } from "../../../../data/context";
 import type {
   EnergyPreferences,
@@ -38,7 +41,6 @@ import {
 } from "../../../../dialogs/generic/show-dialog-box";
 import { haStyle } from "../../../../resources/styles";
 import type {
-  HomeAssistant,
   HomeAssistantConfig,
   HomeAssistantFormatters,
 } from "../../../../types";
@@ -53,8 +55,6 @@ type CostElement = HTMLElement & { cost: FixedCostEnergyPreference };
 
 @customElement("ha-energy-fixed-cost-settings")
 export class EnergyFixedCostSettings extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public type!: FixedCostType;
 
   @property({ attribute: false })
@@ -70,6 +70,15 @@ export class EnergyFixedCostSettings extends LitElement {
   @property({ attribute: false }) public editKey?: string;
 
   @property({ type: Boolean }) public narrow = false;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
+
+  @consume({ context: uiContext, subscribe: true })
+  private _ui!: ContextType<typeof uiContext>;
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
@@ -116,7 +125,6 @@ export class EnergyFixedCostSettings extends LitElement {
   protected render(): TemplateResult {
     if (this.listPath && this.editKey !== undefined) {
       return html`<ha-energy-editor-page
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .backPath=${this.listPath}
         .config=${this._editorPage(this.editKey, this.type)}
@@ -152,7 +160,6 @@ export class EnergyFixedCostSettings extends LitElement {
           ${validation.map(
             (issues) => html`
               <ha-energy-validation-result
-                .hass=${this.hass}
                 .issues=${issues}
               ></ha-energy-validation-result>
             `
@@ -369,7 +376,12 @@ export class EnergyFixedCostSettings extends LitElement {
   }
 
   private async _savePreferences(preferences: EnergyPreferences) {
-    const result = await saveEnergyPreferences(this.hass, preferences);
+    const result = await saveEnergyPreferences(
+      this._api.callWS,
+      this._connection.connection,
+      this._ui.panelUrl,
+      preferences
+    );
     fireEvent(this, "value-changed", { value: result });
     return result;
   }

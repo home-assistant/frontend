@@ -43,11 +43,11 @@ export const fetchRepairsIssueData = (
   });
 
 export const ignoreRepairsIssue = async (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   issue: RepairsIssue,
   ignore: boolean
 ) =>
-  hass.callWS<undefined>({
+  callWS<undefined>({
     type: "repairs/ignore_issue",
     issue_id: issue.issue_id,
     domain: issue.domain,

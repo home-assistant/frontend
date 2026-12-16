@@ -407,7 +407,7 @@ class StepFlowCreateEntry extends LitElement {
         return [];
       }
       return Object.values(
-        await getExtendedEntityRegistryEntries(this.hass, entityIds)
+        await getExtendedEntityRegistryEntries(this.hass.callWS, entityIds)
       ).filter(
         (entity): entity is ExtEntityRegistryEntry =>
           entity?.config_entry_id === entryId

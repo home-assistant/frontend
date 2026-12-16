@@ -1,6 +1,10 @@
-import type { CSSResultGroup } from "lit";
+import type { ContextType } from "@lit/context";
+import type { HassEntityState } from "home-assistant-js-websocket";
+import type { CSSResultGroup, PropertyValues } from "lit";
 import { html, LitElement, nothing } from "lit";
-import { customElement, property, query, state } from "lit/decorators";
+import { customElement, query, state } from "lit/decorators";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeEntityState } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import {
   computeEntityEntryNameParts,
@@ -13,6 +17,11 @@ import "../../../../components/ha-dialog-footer";
 import "../../../../components/ha-vacuum-segment-area-mapper";
 import type { HaVacuumSegmentAreaMapper } from "../../../../components/ha-vacuum-segment-area-mapper";
 import "../../../../components/ha-dialog";
+import {
+  apiContext,
+  internationalizationContext,
+  registriesContext,
+} from "../../../../data/context";
 import type {
   ExtEntityRegistryEntry,
   VacuumEntityOptions,
@@ -24,7 +33,6 @@ import {
 import type { HassDialog } from "../../../../dialogs/make-dialog-manager";
 import { DirtyStateProviderMixin } from "../../../../mixins/dirty-state-provider-mixin";
 import { haStyleDialog } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
 import type { VacuumSegmentMappingDialogParams } from "./show-dialog-vacuum-segment-mapping";
 
 const BREADCRUMB_NAME: EntityNameType[] = [
@@ -43,9 +51,22 @@ export class DialogVacuumSegmentMapping
   extends DirtyStateProviderMixin<VacuumSegmentMappingState>()(LitElement)
   implements HassDialog<VacuumSegmentMappingDialogParams>
 {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries!: ContextType<typeof registriesContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _params?: VacuumSegmentMappingDialogParams;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["_params", "entityId"] })
+  private _stateObj?: HassEntityState;
 
   @state() private _open = false;
 
@@ -58,12 +79,16 @@ export class DialogVacuumSegmentMapping
 
   private _entry?: ExtEntityRegistryEntry;
 
-  public async showDialog(
-    params: VacuumSegmentMappingDialogParams
-  ): Promise<void> {
+  public showDialog(params: VacuumSegmentMappingDialogParams): void {
     this._params = params;
     this._open = true;
-    await this._loadCurrentMapping();
+  }
+
+  protected willUpdate(changedProps: PropertyValues): void {
+    super.willUpdate(changedProps);
+    if (changedProps.has("_params") && this._params) {
+      this._loadCurrentMapping();
+    }
   }
 
   public closeDialog(): boolean {
@@ -78,7 +103,7 @@ export class DialogVacuumSegmentMapping
 
     const entityId = this._params.entityId;
     this._entry = await getExtendedEntityRegistryEntry(
-      this.hass.callWS,
+      this._api.callWS,
       entityId
     );
 
@@ -117,7 +142,7 @@ export class DialogVacuumSegmentMapping
         last_seen_segments: mapper.lastSeenSegments,
       };
 
-      await updateEntityRegistryEntry(this.hass.callWS, this._params.entityId, {
+      await updateEntityRegistryEntry(this._api.callWS, this._params.entityId, {
         options_domain: "vacuum",
         options: options,
       });
@@ -136,12 +161,10 @@ export class DialogVacuumSegmentMapping
       return nothing;
     }
 
-    const stateObj = this.hass.states[this._params.entityId];
-
-    const nameParts = stateObj
-      ? computeEntityNameParts(stateObj, this.hass)
+    const nameParts = this._stateObj
+      ? computeEntityNameParts(this._stateObj, this._registries)
       : this._entry
-        ? computeEntityEntryNameParts(this._entry, this.hass)
+        ? computeEntityEntryNameParts(this._entry, this._registries)
         : undefined;
     const breadcrumb = (
       nameParts
@@ -154,13 +177,13 @@ export class DialogVacuumSegmentMapping
         .open=${this._open}
         @closed=${this._dialogClosed}
         .preventScrimClose=${this.isDirtyState}
-        .headerTitle=${this.hass.localize(
+        .headerTitle=${this._i18n.localize(
           "ui.dialogs.vacuum_segment_mapping.title"
         )}
         .headerSubtitle=${breadcrumb.join(
           computeRTL(
-            this.hass.language,
-            this.hass.translationMetadata.translations
+            this._i18n.language,
+            this._i18n.translationMetadata.translations
           )
             ? " ◂ "
             : " ▸ "
@@ -178,14 +201,14 @@ export class DialogVacuumSegmentMapping
             appearance="plain"
             @click=${this.closeDialog}
           >
-            ${this.hass.localize("ui.common.cancel")}
+            ${this._i18n.localize("ui.common.cancel")}
           </ha-button>
           <ha-button
             slot="primaryAction"
             @click=${this._save}
             .disabled=${this._submitting}
           >
-            ${this.hass.localize("ui.common.save")}
+            ${this._i18n.localize("ui.common.save")}
           </ha-button>
         </ha-dialog-footer>
       </ha-dialog>

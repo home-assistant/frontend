@@ -1,23 +1,30 @@
+import type { ContextType } from "@lit/context";
 import type { PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators";
-import type { RadioFrequencyTransmitter } from "../../../../../data/radio_frequency";
-import { fetchRadioFrequencyTransmitters } from "../../../../../data/radio_frequency";
+import { consume } from "../../../../../common/decorators/consume";
+import {
+  apiContext,
+  internationalizationContext,
+} from "../../../../../data/context";
+import type { RadioFrequencyDevice } from "../../../../../data/radio_frequency";
+import { fetchRadioFrequencyDevices } from "../../../../../data/radio_frequency";
 import { showAlertDialog } from "../../../../../dialogs/generic/show-dialog-box";
 import type { RouterOptions } from "../../../../../layouts/hass-router-page";
 import { HassRouterPage } from "../../../../../layouts/hass-router-page";
-import type { HomeAssistant } from "../../../../../types";
 
 @customElement("radio-frequency-config-dashboard-router")
 class RadioFrequencyConfigDashboardRouter extends HassRouterPage {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
 
   @property({ type: Boolean }) public narrow = false;
 
-  @state() private _transmitters: RadioFrequencyTransmitter[] = [];
+  @state() private _devices: RadioFrequencyDevice[] = [];
 
-  private _fetched = false;
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
 
   protected routerOptions: RouterOptions = {
     defaultPage: "dashboard",
@@ -36,19 +43,17 @@ class RadioFrequencyConfigDashboardRouter extends HassRouterPage {
 
   protected willUpdate(changedProps: PropertyValues): void {
     super.willUpdate(changedProps);
-    if (!this._fetched && this.hass) {
-      this._fetched = true;
-      this._fetchTransmitters();
+    if (!this.hasUpdated) {
+      this._fetchDevices();
     }
   }
 
-  private async _fetchTransmitters(): Promise<void> {
+  private async _fetchDevices(): Promise<void> {
     try {
-      const result = await fetchRadioFrequencyTransmitters(this.hass);
-      this._transmitters = result.transmitters;
+      this._devices = await fetchRadioFrequencyDevices(this._api.callWS);
     } catch (err: any) {
       showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._i18n.localize(
           "ui.panel.config.radio_frequency.loading_error"
         ),
         text: err.message,
@@ -58,10 +63,9 @@ class RadioFrequencyConfigDashboardRouter extends HassRouterPage {
 
   protected updatePageEl(el): void {
     el.route = this.routeTail;
-    el.hass = this.hass;
     el.isWide = this.isWide;
     el.narrow = this.narrow;
-    el.transmitters = this._transmitters;
+    el.devices = this._devices;
   }
 }
 

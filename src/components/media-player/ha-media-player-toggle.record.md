@@ -54,7 +54,6 @@ Built on `LitElement`. A row with a media player's icon, name and a switch.
 
 - `state.1` Checked and disabled are passed to the switch.
 - `state.2` Without the entity's state it renders nothing.
-- `state.3` Mismatch: the styles have a rule for a `take-height` attribute that the component never sets.
 
 **Behaviour** `[review]`
 
@@ -92,5 +91,6 @@ A `LitElement` with `ha-switch`.
 
 ## 5. Decision log
 
-| Date | Decision | Reason | By  |
-| ---- | -------- | ------ | --- |
+| Date       | Decision           | Reason                                 | By             |
+| ---------- | ------------------ | -------------------------------------- | -------------- |
+| 2026-12-15 | Dead style removed | The `take-height` rule matched nothing | matthiasdebaat |

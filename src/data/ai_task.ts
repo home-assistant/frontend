@@ -95,10 +95,10 @@ export const fetchAITaskPreferences = (callWS: HomeAssistant["callWS"]) =>
   });
 
 export const saveAITaskPreferences = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   preferences: Partial<AITaskPreferences>
 ) =>
-  hass.callWS<AITaskPreferences>({
+  callWS<AITaskPreferences>({
     type: "ai_task/preferences/set",
     ...preferences,
   });

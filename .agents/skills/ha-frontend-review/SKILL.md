@@ -1,6 +1,6 @@
 ---
 name: ha-frontend-review
-description: Home Assistant frontend PR and review guidance, including implementation quality, existing review feedback, established design patterns, the authority of UI/UX evidence, and documentation needed in other repositories. Use when reviewing frontend changes, preparing a PR, checking recurring review issues, applying the PR template, or working out which docs a change needs.
+description: Home Assistant frontend PR and review guidance, including implementation quality, existing review feedback, established design patterns, the authority of UI/UX evidence, screenshots for visible changes, and documentation needed in other repositories. Use when reviewing frontend changes, preparing a PR, checking recurring review issues, applying the PR template, or working out which docs a change needs.
 ---
 
 # HA Frontend Review
@@ -12,6 +12,12 @@ Use this skill when reviewing Home Assistant frontend changes or preparing a pul
 1. Establish the review scope from the diff and the behavior changed by it.
 2. Before identifying findings, use the [project skill catalogue](../../../AGENTS.md#project-skills) to load every matching companion's `SKILL.md`. Follow applicable companion references in those skills as well; this review skill supplies the workflow, and companions supply the domain-specific criteria.
 3. Apply all loaded guidance within that scope. Report only problems introduced or worsened by the changeset, anchored to changed lines. Read surrounding code to understand affected behavior, not to generate unrelated cleanup or migration requests.
+
+## Changes That Need the Backend
+
+When a pull request depends on a pull request in Core or another repository, it waits until that one is merged, as [Review and release](https://contributors.home-assistant.io/frontend/development/review-and-release/#changes-that-need-the-backend) says. Say so first in the review, suggest the `wait for backend` label, and keep the frontend review short until then. Whether the backend change needs an architecture decision is for that pull request's review.
+
+A linked task or epic shows the work is wanted, not that its design is settled: `ha-frontend-ux-readiness` decides that for what users see.
 
 ## Pull Request Body
 
@@ -37,6 +43,16 @@ To make the change:
 - Docs follow what people can use. User docs can wait until a feature is usable, such as the last pull request of a stack, and an API still being tried out may stay undocumented, so recommend the docs.
 - When a documentation pull request goes with a frontend one, link them to each other, and say in the description when one needs the other merged first.
 
+## Screenshots
+
+Reviewers need to see what a change does on screen. When a pull request changes something users see, its description needs screenshots, or a short video for animations, drags, loading sequences and flows across screens. Ask for before and after when it changes something that exists, and just the after for something new. When they are missing, ask for them on a line that changes what users see, and name the screen or component to capture.
+
+Ask when the description has no screenshots or video, or only says they will follow, and the change affects:
+
+- What a card, badge, dialog, panel, form or other component renders, or its styles, layout or spacing.
+- Text users read: labels, helpers, errors, notifications, or formatted values such as dates, durations and numbers.
+- Behaviour users see: focus, hover, tooltips, animations, drag and drop, loading states, or navigation between screens.
+
 ## Pre-Submission Checklist
 
 - `pnpm lint` passes when practical for the scope.
@@ -48,6 +64,7 @@ To make the change:
 - Event listeners and subscriptions are cleaned up.
 - UI is accessible to screen readers and keyboard users.
 - Documentation the change needs in other repositories is linked.
+- Visible changes have screenshots or a short video in the description, with before and after when something that exists changed.
 
 ## Recurring Review Issues
 
@@ -130,12 +147,12 @@ For user-facing changes, establish the existing design context as part of fronte
 
 ## Review Flow
 
-- Before reviewing a pull request, read its existing comments, reviews, and threads, including their status, resolver, and Copilot resolution reason when available.
+- Before reviewing a pull request, read its existing comments, reviews, and threads, including their status, resolver, and Copilot resolution reason when available. A comment outside a thread still counts: a request for screenshots with no reply and none added since is still open.
 - Prioritise substantive human feedback, especially from authors marked `MEMBER`, and validate agent-generated feedback against the code and repository guidance.
 - Do not duplicate unresolved findings as new inline comments; reference any that still need action in the review summary. Treat resolved feedback as closed only when the resolution reason or surrounding discussion supports that outcome; otherwise validate it against the current code before suppressing it. Respect **Won't fix** and **Incorrect** reasons.
 - When a later commit addresses an unresolved thread, note in the review summary that it looks addressed, linking the thread and the commit, so it can be resolved. Do not report it as still open.
 - Identify behavioral regressions, bugs, accessibility issues, and missing tests that `ha-frontend-testing` calls for first.
-- Do not ask for new tests on visual components. If the visuals clearly changed and the PR has no screenshots or videos, suggest adding them instead.
+- Do not ask for new tests on visual components. Ask for screenshots instead, as described in [Screenshots](#screenshots).
 - When the change adds something repository guidance rules out, such as a rendering test, open the comment with the removal ("Remove this test file") and cite the guidance in one sentence. Do not critique how the unwanted code is written, as that reads as a request to fix it.
 - Record the applicable UI/UX evidence for user-facing changes, whether or not further input is needed.
 - Keep style-only comments secondary unless they affect maintainability or user experience.

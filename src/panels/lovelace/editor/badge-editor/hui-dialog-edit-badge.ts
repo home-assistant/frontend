@@ -462,7 +462,7 @@ export class HuiDialogEditBadge
     await this._params!.saveBadgeConfig(this._badgeConfig!);
     this._saving = false;
     this._markDirtyStateClean();
-    showSaveSuccessToast(this, this.hass);
+    showSaveSuccessToast(this, this._i18n.localize);
     this.closeDialog();
   }
 

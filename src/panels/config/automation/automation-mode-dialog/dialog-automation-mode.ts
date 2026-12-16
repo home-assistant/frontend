@@ -1,26 +1,28 @@
 import "@home-assistant/webawesome/dist/components/divider/divider";
+import type { ContextType } from "@lit/context";
 import { mdiHelpCircleOutline } from "@mdi/js";
 import type { CSSResultGroup } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
-import { fireEvent } from "../../../../common/dom/fire_event";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-button";
 import "../../../../components/ha-dialog";
 import "../../../../components/ha-dialog-footer";
 import "../../../../components/ha-icon-button";
 import "../../../../components/ha-select-box";
 import "../../../../components/input/ha-input";
-
 import type { HaInput } from "../../../../components/input/ha-input";
 import {
   AUTOMATION_DEFAULT_MAX,
   AUTOMATION_DEFAULT_MODE,
 } from "../../../../data/automation";
+import { configContext } from "../../../../data/context";
 import { MODES, isMaxMode } from "../../../../data/script";
-import type { HassDialog } from "../../../../dialogs/make-dialog-manager";
+import { DialogMixin } from "../../../../dialogs/dialog-mixin";
 import { DirtyStateProviderMixin } from "../../../../mixins/dirty-state-provider-mixin";
 import { haStyle, haStyleDialog } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
 import { documentationUrl } from "../../../../util/documentation-url";
 import type { AutomationModeDialog } from "./show-dialog-automation-mode";
 
@@ -30,26 +32,27 @@ interface AutomationModeState {
 }
 
 @customElement("ha-dialog-automation-mode")
-class DialogAutomationMode
-  extends DirtyStateProviderMixin<AutomationModeState>()(LitElement)
-  implements HassDialog
-{
-  @property({ attribute: false }) public hass!: HomeAssistant;
+class DialogAutomationMode extends DirtyStateProviderMixin<AutomationModeState>()(
+  DialogMixin<AutomationModeDialog>(LitElement)
+) {
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
-  @state() private _open = false;
-
-  @state() private _params?: AutomationModeDialog;
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _config!: ContextType<typeof configContext>;
 
   @state() private _newMode: (typeof MODES)[number] = AUTOMATION_DEFAULT_MODE;
 
   @state() private _newMax?: number;
 
-  public showDialog(params: AutomationModeDialog): void {
-    this._open = true;
-    this._params = params;
-    this._newMode = params.config.mode || AUTOMATION_DEFAULT_MODE;
+  public connectedCallback(): void {
+    super.connectedCallback();
+    if (!this.params) {
+      return;
+    }
+    this._newMode = this.params.config.mode || AUTOMATION_DEFAULT_MODE;
     this._newMax = isMaxMode(this._newMode)
-      ? params.config.max || AUTOMATION_DEFAULT_MAX
+      ? this.params.config.max || AUTOMATION_DEFAULT_MAX
       : undefined;
     this._initDirtyTracking(
       { type: "shallow" },
@@ -57,51 +60,42 @@ class DialogAutomationMode
     );
   }
 
-  public closeDialog(): boolean {
-    this._open = false;
-    return true;
-  }
-
-  private _dialogClosed() {
-    if (this._params?.onClose) {
-      this._params.onClose();
-    }
-    this._params = undefined;
-    fireEvent(this, "dialog-closed", { dialog: this.localName });
+  public disconnectedCallback(): void {
+    this.params?.onClose();
+    super.disconnectedCallback();
   }
 
   protected render() {
-    if (!this._params) {
+    if (!this.params) {
       return nothing;
     }
 
-    const title = this.hass.localize(
+    const title = this._localize(
       "ui.panel.config.automation.editor.change_mode"
     );
 
     return html`
       <ha-dialog
-        .open=${this._open}
+        open
         header-title=${title}
         .preventScrimClose=${this.isDirtyState}
-        @closed=${this._dialogClosed}
       >
         <ha-icon-button
-          .label=${this.hass.localize(
+          .label=${this._localize(
             "ui.panel.config.automation.editor.modes.learn_more"
           )}
           .path=${mdiHelpCircleOutline}
-          href=${documentationUrl(this.hass, "/docs/automation/modes/")}
+          href=${documentationUrl(this._config, "/docs/automation/modes/")}
           slot="headerActionItems"
           target="_blank"
           rel="noopener noreferrer"
         ></ha-icon-button>
         <ha-select-box
           .options=${MODES.map((mode) => ({
-            label: this.hass.localize(
+            label: this._localize(
               `ui.panel.config.automation.editor.modes.${mode}`
             ),
-            description: this.hass.localize(
+            description: this._localize(
               `ui.panel.config.automation.editor.modes.${mode}_description`
             ),
             value: mode,
@@ -117,7 +111,7 @@ class DialogAutomationMode
                 <div class="max-value">
                   <wa-divider></wa-divider>
                   <ha-input
-                    .label=${this.hass.localize(
+                    .label=${this._localize(
                       `ui.panel.config.automation.editor.max.${this._newMode}`
                     )}
                     type="number"
@@ -137,16 +131,14 @@ class DialogAutomationMode
             appearance="plain"
             @click=${this.closeDialog}
           >
-            ${this.hass.localize("ui.common.cancel")}
+            ${this._localize("ui.common.cancel")}
           </ha-button>
           <ha-button
             slot="primaryAction"
             @click=${this._save}
             .disabled=${!this.isDirtyState}
           >
-            ${this.hass.localize(
-              "ui.panel.config.automation.editor.change_mode"
-            )}
+            ${this._localize("ui.panel.config.automation.editor.change_mode")}
           </ha-button>
         </ha-dialog-footer>
       </ha-dialog>
@@ -174,11 +166,11 @@ class DialogAutomationMode
   }
 
   private _save(): void {
-    if (!this._params) {
+    if (!this.params) {
       return;
     }
-    this._params.updateConfig({
-      ...this._params.config,
+    this.params.updateConfig({
+      ...this.params.config,
       mode: this._newMode,
       max: this._newMax,
     });

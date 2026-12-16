@@ -87,35 +87,28 @@ export interface ESPHomeWizardSwitches {
   sendspinUnpairedAccess?: string;
 }
 
-const wizardPageEntityIds = (
-  wizard: ESPHomeDeviceWizard | undefined,
-  title: string
-): (string | undefined)[] =>
-  wizard?.pages
-    .find((page) => page.title.trim().toLowerCase() === title)
-    ?.entities.map((entity) =>
-      entity.entity_id && computeDomain(entity.entity_id) === "switch"
-        ? entity.entity_id
-        : undefined
-    ) ?? [];
+const WIZARD_SWITCH_ROLES: Partial<
+  Record<string, keyof ESPHomeWizardSwitches>
+> = {
+  "ble.enabled": "bluetooth",
+  "sendspin.enabled": "sendspin",
+  "sendspin.unpaired_access": "sendspinUnpairedAccess",
+};
 
-/**
- * Find the switches in the device's wizard. Its pages have no ids yet, so they
- * are matched by title. The Sendspin page lists the Sendspin switch first and
- * the unpaired access switch second.
- */
+/** Find the switches in the device's wizard by their role. */
 export const getESPHomeWizardSwitches = (
   wizard: ESPHomeDeviceWizard | undefined
 ): ESPHomeWizardSwitches => {
-  const [sendspin, sendspinUnpairedAccess] = wizardPageEntityIds(
-    wizard,
-    "sendspin"
-  );
-  return {
-    bluetooth: wizardPageEntityIds(wizard, "bluetooth")[0],
-    sendspin,
-    sendspinUnpairedAccess,
-  };
+  const switches: ESPHomeWizardSwitches = {};
+  for (const page of wizard?.pages ?? []) {
+    for (const entity of page.entities) {
+      const name = WIZARD_SWITCH_ROLES[entity.role];
+      if (name && entity.entity_id) {
+        switches[name] = entity.entity_id;
+      }
+    }
+  }
+  return switches;
 };
 
 // The device page passes full registry entries, including disabled ones

@@ -347,7 +347,7 @@ class HaPanelConfig extends HassRouterPage {
       return;
     }
 
-    const subscription = subscribeCloudEvents(this.hass, () => {
+    const subscription = subscribeCloudEvents(this.hass.connection, () => {
       this._updateCloudStatus();
     });
     this._unsubCloudEvents = subscription;

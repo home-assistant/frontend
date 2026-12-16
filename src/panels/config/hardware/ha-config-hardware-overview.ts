@@ -81,7 +81,7 @@ class HaConfigHardwareOverview extends SubscribeMixin(LitElement) {
   public hassSubscribe(): (UnsubscribeFunc | Promise<UnsubscribeFunc>)[] {
     const subs = [
       subscribeConfigEntries(
-        this.hass,
+        this.hass.connection,
         (messages) => {
           let fullUpdate = false;
           const newEntries: ConfigEntry[] = [];
@@ -248,7 +248,6 @@ class HaConfigHardwareOverview extends SubscribeMixin(LitElement) {
     return html`
       <hass-tabs-subpage
         back-path="/config/system"
-        .hass=${this.hass}
         .route=${this.route}
         .tabs=${hardwareTabs(this.hass)}
       >
@@ -464,7 +463,7 @@ class HaConfigHardwareOverview extends SubscribeMixin(LitElement) {
 
   private async _load() {
     if (isComponentLoaded(this.hass.config, "usb")) {
-      await scanUSBDevices(this.hass);
+      await scanUSBDevices(this.hass.callWS);
     }
 
     const isHassioLoaded = isComponentLoaded(this.hass.config, "hassio");
@@ -474,7 +473,7 @@ class HaConfigHardwareOverview extends SubscribeMixin(LitElement) {
       }
 
       if (isHassioLoaded && !this._hardwareInfo?.hardware.length) {
-        this._OSData = await fetchHassioHassOsInfo(this.hass);
+        this._OSData = await fetchHassioHassOsInfo(this.hass.callWS);
       }
     } catch (err: any) {
       this._error = extractApiErrorMessage(err);

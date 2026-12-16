@@ -60,17 +60,20 @@ export const updateAreaRegistryEntry = (
     ...updates,
   });
 
-export const deleteAreaRegistryEntry = (hass: HomeAssistant, areaId: string) =>
-  hass.callWS({
+export const deleteAreaRegistryEntry = (
+  callWS: HomeAssistant["callWS"],
+  areaId: string
+) =>
+  callWS({
     type: "config/area_registry/delete",
     area_id: areaId,
   });
 
 export const reorderAreaRegistryEntries = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   areaIds: string[]
 ) =>
-  hass.callWS({
+  callWS({
     type: "config/area_registry/reorder",
     area_ids: areaIds,
   });

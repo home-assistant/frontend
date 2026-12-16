@@ -299,7 +299,7 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
   );
 
   private get _availableAssistants() {
-    return getAvailableAssistants(this.cloudStatus, this.hass);
+    return getAvailableAssistants(this.cloudStatus, this.hass.config);
   }
 
   private _debouncedFetchEntitySources = debounce(
@@ -311,7 +311,7 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
   public hassSubscribe() {
     return [
       subscribeConfigEntries(
-        this.hass,
+        this.hass.connection,
         async (messages) => {
           const newEntries = this._configEntries
             ? { ...this._configEntries }
@@ -507,7 +507,6 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
       },
       assistants: getAssistantsTableColumn(
         localize,
-        this.hass,
         this._availableAssistants,
         entitiesToCheck
       ),
@@ -705,7 +704,6 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
     );
     return html`
       <hass-tabs-subpage-data-table
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config"
         .route=${this.route}
@@ -889,7 +887,6 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
         }
 
         <ha-integration-overflow-menu
-          .hass=${this.hass}
           slot="toolbar-icon"
         ></ha-integration-overflow-menu>
         <ha-button slot="fab" size="l" @click=${this._createHelper}>
@@ -1196,7 +1193,7 @@ ${rejected
   private async _fetchEntitySources() {
     const [entitySources, fetchedManifests] = await Promise.all([
       fetchEntitySourcesWithCache(this.hass.callWS, this.hass.states),
-      fetchIntegrationManifests(this.hass),
+      fetchIntegrationManifests(this.hass.callWS),
     ]);
 
     const manifests: Record<string, IntegrationManifest> = {};
@@ -1403,7 +1400,7 @@ ${rejected
     const url = getConfigEntryDiagnosticsDownloadUrl(
       helper.configEntry!.entry_id
     );
-    const signedUrl = await getSignedPath(this.hass, url);
+    const signedUrl = await getSignedPath(this.hass.callWS, url);
     fileDownload(signedUrl.path);
   }
 

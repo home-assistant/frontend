@@ -3,12 +3,13 @@ import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../common/translations/localize";
 import type {
   NumericThresholdSelector,
   ThresholdMode,
 } from "../../data/selector";
-import type { HomeAssistant } from "../../types";
 import "../ha-button-toggle-group";
 import "../ha-input-helper-text";
 import "../ha-select";
@@ -50,8 +51,6 @@ const DEFAULT_TYPE: Record<ThresholdMode, ThresholdType> = {
 
 @customElement("ha-selector-numeric_threshold")
 export class HaNumericThresholdSelector extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public selector!: NumericThresholdSelector;
 
   @property({ attribute: false }) public value?: NumericThresholdValue;
@@ -63,6 +62,10 @@ export class HaNumericThresholdSelector extends LitElement {
   @property({ type: Boolean }) public disabled = false;
 
   @property({ type: Boolean }) public required = true;
+
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
 
   @state() private _type?: ThresholdType;
 
@@ -123,17 +126,17 @@ export class HaNumericThresholdSelector extends LitElement {
     const showRangeValues = type === "between" || type === "outside";
     const unitOptions = this._getUnitOptions();
 
-    const typeOptions = this._buildTypeOptions(this.hass.localize, mode);
+    const typeOptions = this._buildTypeOptions(this._localize, mode);
 
     const choiceToggleButtons = [
       {
-        label: this.hass.localize(
+        label: this._localize(
           "ui.components.selectors.numeric_threshold.number"
         ),
         value: "number",
       },
       {
-        label: this.hass.localize(
+        label: this._localize(
           "ui.components.selectors.numeric_threshold.entity"
         ),
         value: "entity",
@@ -141,12 +144,12 @@ export class HaNumericThresholdSelector extends LitElement {
     ];
 
     // Value-row label for single-value types (above/below).
-    const singleValueLabel = this.hass.localize(
+    const singleValueLabel = this._localize(
       `ui.components.selectors.numeric_threshold.${mode}.${type as "above" | "below"}`
     );
 
     // Determine which type-select label to use per mode
-    const typeSelectLabel = this.hass.localize(
+    const typeSelectLabel = this._localize(
       `ui.components.selectors.numeric_threshold.${mode}.type`
     );
 
@@ -183,7 +186,7 @@ export class HaNumericThresholdSelector extends LitElement {
             showRangeValues
               ? html`
                   ${this._renderValueRow(
-                    this.hass.localize(
+                    this._localize(
                       "ui.components.selectors.numeric_threshold.from"
                     ),
                     this.value?.value_min,
@@ -194,7 +197,7 @@ export class HaNumericThresholdSelector extends LitElement {
                     choiceToggleButtons
                   )}
                   ${this._renderValueRow(
-                    this.hass.localize(
+                    this._localize(
                       "ui.components.selectors.numeric_threshold.to"
                     ),
                     this.value?.value_max,
@@ -218,7 +221,7 @@ export class HaNumericThresholdSelector extends LitElement {
   }
 
   private _buildTypeOptions = memoizeOne(
-    (localize: HomeAssistant["localize"], mode: ThresholdMode) => {
+    (localize: LocalizeFunc, mode: ThresholdMode) => {
       const baseOptions = (
         [
           { value: "above", iconPath: iconThresholdAbove },
@@ -263,7 +266,7 @@ export class HaNumericThresholdSelector extends LitElement {
       value: unit,
       label: unit,
     }));
-    const unitLabel = this.hass.localize(
+    const unitLabel = this._localize(
       "ui.components.selectors.numeric_threshold.unit"
     );
     return html`
@@ -334,7 +337,6 @@ export class HaNumericThresholdSelector extends LitElement {
         <div class="value-inputs">
           <ha-selector
             class="value-selector"
-            .hass=${this.hass}
             .selector=${innerSelector}
             .value=${innerValue}
             .disabled=${this.disabled}

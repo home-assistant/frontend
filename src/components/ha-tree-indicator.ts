@@ -43,6 +43,12 @@ export class HaTreeIndicator extends LitElement {
       width: 48px;
       height: 48px;
     }
+    svg {
+      /* Inline, the SVG sits on the text baseline and the line box adds space
+         below it, so it overflows the host and makes the list around it
+         scrollable. */
+      display: block;
+    }
     line {
       stroke: var(--divider-color);
       stroke-width: 2;

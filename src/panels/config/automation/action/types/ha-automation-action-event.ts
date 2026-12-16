@@ -1,6 +1,8 @@
 import type { PropertyValues } from "lit";
 import { html, LitElement } from "lit";
-import { customElement, property, query } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import "../../../../../components/entity/ha-entity-picker";
 import "../../../../../components/ha-yaml-editor";
@@ -8,13 +10,12 @@ import type { HaYamlEditor } from "../../../../../components/ha-yaml-editor";
 import "../../../../../components/input/ha-input";
 import type { HaInput } from "../../../../../components/input/ha-input";
 import type { EventAction } from "../../../../../data/script";
-import type { HomeAssistant } from "../../../../../types";
 import type { ActionElement } from "../ha-automation-action-row";
 import { handleChangeEvent } from "../ha-automation-action-row";
 
 @customElement("ha-automation-action-event")
 export class HaEventAction extends LitElement implements ActionElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ type: Boolean }) public disabled = false;
 
@@ -45,7 +46,7 @@ export class HaEventAction extends LitElement implements ActionElement {
 
     return html`
       <ha-input
-        .label=${this.hass.localize(
+        .label=${this._localize(
           "ui.panel.config.automation.editor.actions.type.event.event"
         )}
         .value=${event}
@@ -53,7 +54,7 @@ export class HaEventAction extends LitElement implements ActionElement {
         @change=${this._eventChanged}
       ></ha-input>
       <ha-yaml-editor
-        .label=${this.hass.localize(
+        .label=${this._localize(
           "ui.panel.config.automation.editor.actions.type.event.event_data"
         )}
         .name=${"event_data"}

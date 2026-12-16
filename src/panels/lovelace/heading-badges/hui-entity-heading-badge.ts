@@ -11,22 +11,26 @@ import { consumeEntityState } from "../../../common/decorators/consume-context-e
 import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { computeDomain } from "../../../common/entity/compute_domain";
+import { isEmptyEntityContent } from "../../../common/entity/entity_content";
 import { stateActive } from "../../../common/entity/state_active";
 import { stateColorCss } from "../../../common/entity/state_color";
+import "../../../components/entity/ha-entity-content";
 import "../../../components/ha-heading-badge";
 import "../../../components/ha-state-icon";
 import { formattersContext } from "../../../data/context";
 import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
-import "../../../state-display/state-display";
 import type { HomeAssistant, HomeAssistantFormatters } from "../../../types";
 import { actionHandler } from "../common/directives/action-handler-directive";
 import { findEntities } from "../common/find-entities";
 import { hasAction } from "../common/has-action";
-import { DEFAULT_CONFIG } from "../editor/heading-badge-editor/hui-entity-heading-badge-editor";
 import type {
   LovelaceHeadingBadge,
   LovelaceHeadingBadgeEditor,
 } from "../types";
+import {
+  DEFAULT_CONFIG,
+  migrateEntityHeadingBadgeConfig,
+} from "./entity-heading-badge-helpers";
 import type { EntityHeadingBadgeConfig } from "./types";
 
 const DEFAULT_ACTIONS: Pick<
@@ -83,11 +87,11 @@ export class HuiEntityHeadingBadge
 
   @property({ type: Boolean }) public preview = false;
 
-  public setConfig(config): void {
+  public setConfig(config: EntityHeadingBadgeConfig): void {
     this._config = {
       ...DEFAULT_CONFIG,
       ...DEFAULT_ACTIONS,
-      ...config,
+      ...migrateEntityHeadingBadgeConfig(config),
     };
   }
 
@@ -168,7 +172,7 @@ export class HuiEntityHeadingBadge
       "--icon-color": color,
     };
 
-    const name = this._formatEntityName(stateObj, this._config.name);
+    const name = this._formatEntityName(stateObj, undefined);
 
     return html`
       <ha-heading-badge
@@ -193,16 +197,16 @@ export class HuiEntityHeadingBadge
             : nothing
         }
         ${
-          config.show_state
-            ? html`
-                <state-display
+          isEmptyEntityContent(config.content)
+            ? nothing
+            : html`
+                <ha-entity-content
                   .stateObj=${stateObj}
-                  .content=${config.state_content}
-                  .name=${name}
+                  .content=${config.content}
+                  default-content="state"
                   dash-unavailable
-                ></state-display>
+                ></ha-entity-content>
               `
-            : nothing
         }
       </ha-heading-badge>
     `;

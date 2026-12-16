@@ -157,7 +157,8 @@ Shared code lives in `src/utils/`: `registration/` for defining elements
 (global and scoped), `element/` for helpers that components use
 themselves, like slot checks, and `popup/` for the base of floating elements
 like `hac-popover`, positioned with
-[Floating UI](https://floating-ui.com).
+[Floating UI](https://floating-ui.com), and `field/` for the base of form
+fields like `hac-input`.
 
 Entry points are mapped with subpath patterns in `package.json`, so a new
 element directory needs no `package.json` change. Only `global.ts` files have
@@ -168,6 +169,7 @@ side effects, which `sideEffects` relies on for tree shaking.
 ```bash
 pnpm --filter @home-assistant/components build   # ESM, type declarations and custom-elements.json to dist/
 pnpm --filter @home-assistant/components dev     # rebuild on change
+pnpm --filter @home-assistant/components storybook   # Storybook on http://localhost:6006
 ```
 
 Inside this repository the app uses the sources directly through
@@ -177,3 +179,16 @@ source file becomes its own ES module. The build then generates a
 [custom elements manifest](https://custom-elements-manifest.open-wc.org) from
 the JSDoc of each element, so document new slots, parts, CSS properties and
 events there.
+
+### Storybook
+
+Each element has stories in `stories/`. Their controls, API tables and event
+logging come from the custom elements manifest, through
+[`@wc-toolkit/storybook-helpers`](https://wc-toolkit.com/integrations/storybook/),
+so a story only needs the template and the examples worth showing. The
+toolbar switches between the light and dark Home Assistant theme and the text
+direction. Restart Storybook after changing the JSDoc, as the manifest is
+generated on start.
+
+Pull requests from branches in this repository that change this package get
+a Storybook preview, and the latest `dev` gets one too.

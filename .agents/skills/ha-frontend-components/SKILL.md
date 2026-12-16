@@ -47,7 +47,7 @@ Axes:
 
 - `variant`: `brand`, `neutral`, `danger`, `warning`, `success`.
 - `appearance`: `accent`, `filled`, `outlined`, `plain`.
-- `size`: `xs`, `s`, `m`, `l`, `xl`.
+- `size`: `xs`, `s`, `m`, `l`.
 
 Common usage:
 
@@ -103,6 +103,8 @@ Load `ha-frontend-loading` for anything that shows while content loads: skeleton
 Use `ShortcutManager` from `src/common/keyboard/shortcuts.ts` for keyboard shortcuts. It blocks shortcuts in input fields, can prevent shortcuts during text selection, and supports character and KeyCode shortcuts for non-latin keyboards. See `src/state/quick-bar-mixin.ts` for global shortcut examples.
 
 Use `ha-tooltip` from `src/components/ha-tooltip.ts` for contextual hover help. See `src/components/ha-label.ts` for an example.
+
+A tooltip only opens on hover and focus, so don't put text people need behind an icon with a tooltip. For help text behind an (i) icon, use `hac-info-button` from `@home-assistant/components/info-button`: it's a real button that opens on a tap, with a name from `accessible-label`. See `src/panels/config/automation/add-automation-element/ha-automation-add-items.ts` for an example.
 
 ## Panels And Lovelace Cards
 

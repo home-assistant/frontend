@@ -1,9 +1,14 @@
 import { mdiDeleteForever, mdiDotsVertical, mdiDownload } from "@mdi/js";
+import type { Connection, UnsubscribeFunc } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import type { PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { isComponentLoaded } from "../../../../common/config/is_component_loaded";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import { debounce } from "../../../../common/util/debounce";
 import "../../../../components/ha-dropdown";
 import "../../../../components/ha-dropdown-item";
@@ -22,13 +27,21 @@ import {
   fetchCloudSubscriptionInfo,
   ONBOARDING_ITEMS,
 } from "../../../../data/cloud";
+import {
+  apiContext,
+  configContext,
+  connectionContext,
+} from "../../../../data/context";
 import type { Webhook } from "../../../../data/webhook";
 import { fetchWebhooks } from "../../../../data/webhook";
 import { showConfirmationDialog } from "../../../../dialogs/generic/show-dialog-box";
 import "../../../../layouts/hass-subpage";
-import { SubscribeMixin } from "../../../../mixins/subscribe-mixin";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
+import type {
+  HomeAssistantApi,
+  HomeAssistantConfig,
+  HomeAssistantConnection,
+} from "../../../../types";
 import "./cloud-account-onboarding";
 import "./cloud-account-overview";
 import {
@@ -40,9 +53,7 @@ import { showSupportPackageDialog } from "./show-dialog-cloud-support-package";
 import { confirmDeleteCloudData } from "../delete-cloud-data";
 
 @customElement("cloud-account")
-export class CloudAccount extends SubscribeMixin(LitElement) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
+export class CloudAccount extends LitElement {
   @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
 
   @property({ type: Boolean }) public narrow = false;
@@ -60,10 +71,36 @@ export class CloudAccount extends SubscribeMixin(LitElement) {
   // backup state — see _showOnboarding.
   @state() private _backupConfigChecked = false;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: connectionContext, subscribe: true })
+  @transform<HomeAssistantConnection, Connection | undefined>({
+    transformer: (value) => value?.connection,
+  })
+  private _connection?: Connection;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
+
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: HomeAssistantConfig;
+
+  private _unsubs?: Promise<UnsubscribeFunc>[];
+
+  private _googleCheck = debounce(
+    () => {
+      if (this.cloudStatus && !this.cloudStatus.google_registered) {
+        fireEvent(this, "ha-refresh-cloud-status");
+      }
+    },
+    10000,
+    true
+  );
+
   protected render() {
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config"
         header="Home Assistant Link"
@@ -71,18 +108,16 @@ export class CloudAccount extends SubscribeMixin(LitElement) {
         <ha-dropdown slot="toolbar-icon" @wa-select=${this._handleMenuAction}>
           <ha-icon-button
             slot="trigger"
-            .label=${this.hass.localize("ui.common.menu")}
+            .label=${this._localize("ui.common.menu")}
             .path=${mdiDotsVertical}
           ></ha-icon-button>
 
           <ha-dropdown-item value="reset">
-            ${this.hass.localize(
-              "ui.panel.config.cloud.account.reset_cloud_data"
-            )}
+            ${this._localize("ui.panel.config.cloud.account.reset_cloud_data")}
             <ha-svg-icon slot="icon" .path=${mdiDeleteForever}></ha-svg-icon>
           </ha-dropdown-item>
           <ha-dropdown-item value="download">
-            ${this.hass.localize(
+            ${this._localize(
               "ui.panel.config.cloud.account.download_support_package"
             )}
             <ha-svg-icon slot="icon" .path=${mdiDownload}></ha-svg-icon>
@@ -93,7 +128,6 @@ export class CloudAccount extends SubscribeMixin(LitElement) {
             this._showOnboarding
               ? html`
                   <cloud-account-onboarding
-                    .hass=${this.hass}
                     .cloudStatus=${this.cloudStatus}
                     .backupConfig=${this._backupConfig}
                     @cloud-open-onboarding=${this._openOnboardingDialog}
@@ -102,7 +136,6 @@ export class CloudAccount extends SubscribeMixin(LitElement) {
               : nothing
           }
           <cloud-account-overview
-            .hass=${this.hass}
             .cloudStatus=${this.cloudStatus}
             .subscription=${this._subscription}
             .backupConfig=${this._backupConfig}
@@ -166,8 +199,24 @@ export class CloudAccount extends SubscribeMixin(LitElement) {
     this._fetchWebhooks();
   }
 
+  public connectedCallback() {
+    super.connectedCallback();
+    if (this.hasUpdated) {
+      this._subscribe();
+    }
+  }
+
+  public disconnectedCallback() {
+    super.disconnectedCallback();
+    this._unsubscribe();
+  }
+
   protected updated(changedProps: PropertyValues) {
     super.updated(changedProps);
+    if (changedProps.has("_connection")) {
+      this._unsubscribe();
+      this._subscribe();
+    }
     if (changedProps.has("cloudStatus") || changedProps.has("_backupConfig")) {
       this._syncOnboardedItems();
     }
@@ -190,46 +239,40 @@ export class CloudAccount extends SubscribeMixin(LitElement) {
     }
 
     try {
-      await completeCloudOnboarding(this.hass, toComplete);
+      await completeCloudOnboarding(this._api.callWS, toComplete);
       fireEvent(this, "ha-refresh-cloud-status");
     } catch {
       // Best effort; retried on the next status refresh.
     }
   }
 
-  protected override hassSubscribe() {
-    const googleCheck = debounce(
-      () => {
-        if (this.cloudStatus && !this.cloudStatus.google_registered) {
-          fireEvent(this, "ha-refresh-cloud-status");
-        }
-      },
-      10000,
-      true
-    );
-    return [
-      this.hass.connection.subscribeEvents(() => {
+  private _subscribe() {
+    if (this._unsubs || !this._connection || !this.isConnected) {
+      return;
+    }
+    this._unsubs = [
+      this._connection.subscribeEvents(() => {
         if (!this.cloudStatus?.alexa_registered) {
           fireEvent(this, "ha-refresh-cloud-status");
         }
       }, "alexa_smart_home"),
-      this.hass.connection.subscribeEvents(
-        googleCheck,
-        "google_assistant_command"
-      ),
-      this.hass.connection.subscribeEvents(
-        googleCheck,
-        "google_assistant_query"
-      ),
-      this.hass.connection.subscribeEvents(
-        googleCheck,
-        "google_assistant_sync"
+      ...[
+        "google_assistant_command",
+        "google_assistant_query",
+        "google_assistant_sync",
+      ].map((eventType) =>
+        this._connection!.subscribeEvents(this._googleCheck, eventType)
       ),
     ];
   }
 
+  private _unsubscribe() {
+    this._unsubs?.forEach((unsub) => unsub.then((unsubFunc) => unsubFunc()));
+    this._unsubs = undefined;
+  }
+
   private async _fetchSubscriptionInfo() {
-    this._subscription = await fetchCloudSubscriptionInfo(this.hass);
+    this._subscription = await fetchCloudSubscriptionInfo(this._api.callWS);
     if (
       this._subscription.provider &&
       this.cloudStatus &&
@@ -240,12 +283,12 @@ export class CloudAccount extends SubscribeMixin(LitElement) {
   }
 
   private async _fetchBackupConfig() {
-    if (!isComponentLoaded(this.hass.config, "backup")) {
+    if (!isComponentLoaded(this._hassConfig.config, "backup")) {
       this._backupConfigChecked = true;
       return;
     }
     try {
-      const result = await fetchBackupConfig(this.hass);
+      const result = await fetchBackupConfig(this._api.callWS);
       this._backupConfig = result.config;
     } catch {
       // Best effort; leave the backup status unknown.
@@ -255,11 +298,11 @@ export class CloudAccount extends SubscribeMixin(LitElement) {
   }
 
   private async _fetchWebhooks() {
-    if (!isComponentLoaded(this.hass.config, "webhook")) {
+    if (!isComponentLoaded(this._hassConfig.config, "webhook")) {
       return;
     }
     try {
-      this._webhooks = await fetchWebhooks(this.hass);
+      this._webhooks = await fetchWebhooks(this._api.callWS);
     } catch {
       // Best effort; leave the webhook count at zero.
     }
@@ -267,17 +310,15 @@ export class CloudAccount extends SubscribeMixin(LitElement) {
 
   private async _signOut() {
     showConfirmationDialog(this, {
-      text: this.hass.localize(
-        "ui.panel.config.cloud.account.sign_out_confirm"
-      ),
-      confirmText: this.hass!.localize("ui.common.yes"),
-      dismissText: this.hass!.localize("ui.common.no"),
+      text: this._localize("ui.panel.config.cloud.account.sign_out_confirm"),
+      confirmText: this._localize("ui.common.yes"),
+      dismissText: this._localize("ui.common.no"),
       confirm: () => this._logoutFromCloud(),
     });
   }
 
   private async _logoutFromCloud() {
-    await cloudLogout(this.hass);
+    await cloudLogout(this._api.callApi);
     fireEvent(this, "ha-refresh-cloud-status");
   }
 
@@ -294,7 +335,13 @@ export class CloudAccount extends SubscribeMixin(LitElement) {
   }
 
   private async _deleteCloudData() {
-    await confirmDeleteCloudData(this, this.hass, { signOutFirst: true });
+    await confirmDeleteCloudData(
+      this,
+      this._localize,
+      this._api.callApi,
+      this._api.callWS,
+      { signOutFirst: true }
+    );
   }
 
   private async _downloadSupportPackage() {

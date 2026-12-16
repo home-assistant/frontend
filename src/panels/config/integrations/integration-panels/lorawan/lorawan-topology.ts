@@ -2,6 +2,7 @@ import type {
   CallbackDataParams,
   TopLevelFormatterParams,
 } from "echarts/types/dist/shared";
+import type { ContextType } from "@lit/context";
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import memoizeOne from "memoize-one";
@@ -11,7 +12,11 @@ import type {
   HASSDomEvent,
   HASSDomTargetEvent,
 } from "../../../../../common/dom/fire_event";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import { transform } from "../../../../../common/decorators/transform";
 import { fireEvent } from "../../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import { navigate } from "../../../../../common/navigate";
 import type {
   NetworkData,
@@ -28,20 +33,29 @@ import type {
   LoRaWANDevice,
   LoRaWANDevices,
 } from "../../../../../data/lorawan";
+import { connectionContext, uiContext } from "../../../../../data/context";
 import { subscribeLoRaWANDevices } from "../../../../../data/lorawan";
+import type { Themes } from "../../../../../data/ws-themes";
 import type { LoRaWANTopology, LoRaWANTopologyNode } from "./lorawan_topology";
 import { buildLoRaWANTopology } from "./lorawan_topology";
 import "../../../../../layouts/hass-subpage";
 import { panelIsReady } from "../../../../../layouts/panel-ready";
-import type { HomeAssistant } from "../../../../../types";
+import type { HomeAssistantUI } from "../../../../../types";
 
 @customElement("lorawan-topology")
 export class LoRaWANTopologyPanel extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
   @property({ type: Boolean, reflect: true }) public narrow = false;
   @state() private _snapshot?: LoRaWANDevices;
   @state() private _error = false;
   @state() private _search = "";
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, Themes>({ transformer: ({ themes }) => themes })
+  // @ts-ignore graph colors cache key only, its value is never read
+  private _themes?: Themes;
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
   private _unsubscribe?: Promise<UnsubscribeFunc>;
   private _topology: LoRaWANTopology = { nodes: [], links: [] };
 
@@ -62,7 +76,7 @@ export class LoRaWANTopologyPanel extends LitElement {
   private _subscribe() {
     this._error = false;
     this._unsubscribe = subscribeLoRaWANDevices(
-      this.hass.connection,
+      this._connection.connection,
       (snapshot) => {
         this._snapshot = snapshot;
         panelIsReady(this);
@@ -172,10 +186,7 @@ export class LoRaWANTopologyPanel extends LitElement {
   );
 
   protected willUpdate(changed: PropertyValues) {
-    if (
-      changed.has("hass") &&
-      changed.get("hass")?.themes !== this.hass.themes
-    ) {
+    if (changed.has("_themes")) {
       this._graphData.clear();
     }
     if (changed.has("_snapshot")) {
@@ -187,9 +198,8 @@ export class LoRaWANTopologyPanel extends LitElement {
 
   protected render() {
     return html`<hass-subpage
-      .hass=${this.hass}
       .narrow=${this.narrow}
-      .header=${this.hass.localize("ui.panel.config.lorawan.topology.title")}
+      .header=${this._localize("ui.panel.config.lorawan.topology.title")}
       .scrollable=${false}
       back-path="/config/lorawan"
     >
@@ -197,18 +207,18 @@ export class LoRaWANTopologyPanel extends LitElement {
       ${
         this._error
           ? html`<ha-alert alert-type="error"
-              >${this.hass.localize("ui.panel.config.lorawan.topology.load_error")}<ha-button
+              >${this._localize("ui.panel.config.lorawan.topology.load_error")}<ha-button
                 slot="action"
                 appearance="plain"
                 @click=${this._subscribe}
-                >${this.hass.localize("ui.common.retry")}</ha-button
+                >${this._localize("ui.common.retry")}</ha-button
               ></ha-alert
             >`
           : !this._snapshot
             ? html`<ha-spinner></ha-spinner>`
             : !this._snapshot.connections.length
               ? html`<ha-alert alert-type="info"
-                  >${this.hass.localize("ui.panel.config.lorawan.topology.no_connections")}</ha-alert
+                  >${this._localize("ui.panel.config.lorawan.topology.no_connections")}</ha-alert
                 >`
               : html`<div class="map">
                   <ha-network-graph
@@ -221,15 +231,15 @@ export class LoRaWANTopologyPanel extends LitElement {
                   <div class="legend">
                     <span
                       ><i class="connection-marker"></i
-                      >${this.hass.localize("ui.panel.config.lorawan.topology.connection")}</span
+                      >${this._localize("ui.panel.config.lorawan.topology.connection")}</span
                     >
                     <span
                       ><i class="gateway-marker"></i
-                      >${this.hass.localize("ui.panel.config.lorawan.topology.gateway")}</span
+                      >${this._localize("ui.panel.config.lorawan.topology.gateway")}</span
                     >
                     <span
                       ><i class="device-marker"></i
-                      >${this.hass.localize("ui.panel.config.lorawan.topology.device")}</span
+                      >${this._localize("ui.panel.config.lorawan.topology.device")}</span
                     >
                   </div>
                 </div>`
@@ -242,7 +252,7 @@ export class LoRaWANTopologyPanel extends LitElement {
       appearance="outlined"
       slot=${slot}
       .value=${this._search}
-      .placeholder=${this.hass.localize("ui.panel.config.lorawan.topology.search")}
+      .placeholder=${this._localize("ui.panel.config.lorawan.topology.search")}
       @input=${this._searchChanged}
     ></ha-input-search>`;
   }
@@ -262,15 +272,15 @@ export class LoRaWANTopologyPanel extends LitElement {
       );
       if (!link) return nothing;
       if (link.kind === "unobserved") {
-        return html`${this.hass.localize("ui.panel.config.lorawan.topology.unobserved")}`;
+        return html`${this._localize("ui.panel.config.lorawan.topology.unobserved")}`;
       }
       if (!link.reception || !link.device) return nothing;
       return html`<strong
           >${link.reception.gateway_id} →
           ${link.device.name || link.device.dev_eui}</strong
-        ><br />${this.hass.localize("ui.panel.config.lorawan.rssi")}:
-        ${link.reception.rssi === null ? "—" : `${link.reception.rssi} dBm`}<br />${this.hass.localize("ui.panel.config.lorawan.snr")}:
-        ${link.reception.snr === null ? "—" : `${link.reception.snr} dB`}${link.device.last_uplink ? html`<br />${this.hass.localize("ui.panel.config.lorawan.last_uplink")}: <ha-relative-time .datetime=${link.device.last_uplink}></ha-relative-time>` : nothing}`;
+        ><br />${this._localize("ui.panel.config.lorawan.rssi")}:
+        ${link.reception.rssi === null ? "—" : `${link.reception.rssi} dBm`}<br />${this._localize("ui.panel.config.lorawan.snr")}:
+        ${link.reception.snr === null ? "—" : `${link.reception.snr} dB`}${link.device.last_uplink ? html`<br />${this._localize("ui.panel.config.lorawan.last_uplink")}: <ha-relative-time .datetime=${link.device.last_uplink}></ha-relative-time>` : nothing}`;
     }
     if (!("id" in data)) return nothing;
     const node = this._topology.nodes.find(

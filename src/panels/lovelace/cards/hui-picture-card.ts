@@ -172,7 +172,7 @@ export class HuiPictureCard extends LitElement implements LovelaceCard {
       if (this._api && this._resolvingImage !== image) {
         this._resolvingImage = image;
         this._resolvedImage = undefined;
-        resolveMediaSource(this._api, image).then(
+        resolveMediaSource(this._api.callWS, image).then(
           (result) => {
             if (this._resolvingImage === image) {
               this._resolvedImage = result.url;

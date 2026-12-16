@@ -180,7 +180,7 @@ window.hassConnection.then(({ conn }) => {
   const noop = () => {
     // do nothing
   };
-  subscribeEntityStates(conn, noop);
+  subscribeEntityStates(conn, noop, { batchUpdates: true });
   subscribeEntityRegistryDisplay(conn, noop);
   subscribeDeviceRegistry(conn, noop);
   subscribeAreaRegistry(conn, noop);
@@ -205,7 +205,10 @@ window.hassConnection.then(({ conn }) => {
       // Ignore it, it is handled by Lovelace panel.
     });
   }
-  if (location.pathname === "/" || location.pathname.startsWith("/lovelace/")) {
+  if (location.pathname === "/" || dashboardUrlPath) {
     preloadWindow.llResProm = fetchResources(conn);
+    preloadWindow.llResProm.catch(() => {
+      // Ignore it, it is handled by Lovelace panel.
+    });
   }
 });

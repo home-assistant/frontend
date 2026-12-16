@@ -1,28 +1,35 @@
+import type { ContextType } from "@lit/context";
 import { mdiDelete } from "@mdi/js";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import "@home-assistant/components/card";
 import memoizeOne from "memoize-one";
-import { relativeTime } from "../../common/datetime/relative_time";
+import { consume } from "../../common/decorators/consume";
+import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../common/dom/fire_event";
 import type { HASSDomCurrentTargetEvent } from "../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../common/translations/localize";
 import "../../components/ha-button";
 import "../../components/ha-icon-button";
 import type { HaIconButton } from "../../components/ha-icon-button";
+import "../../components/ha-relative-time";
 import "../../components/ha-settings-row";
+import { apiContext } from "../../data/context";
 import type { RefreshToken } from "../../data/refresh_token";
 import {
   showAlertDialog,
   showConfirmationDialog,
 } from "../../dialogs/generic/show-dialog-box";
 import { haStyle } from "../../resources/styles";
-import type { HomeAssistant } from "../../types";
 import { showLongLivedAccessTokenDialog } from "./show-long-lived-access-token-dialog";
 
 @customElement("ha-long-lived-access-tokens-card")
 class HaLongLivedTokens extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @property({ attribute: false }) public refreshTokens?: RefreshToken[];
 
@@ -39,11 +46,9 @@ class HaLongLivedTokens extends LitElement {
     return html`
       <hac-card>
         <h2 slot="header" class="header">
-          ${this.hass.localize(
-            "ui.panel.profile.long_lived_access_tokens.header"
-          )}
+          ${this._localize("ui.panel.profile.long_lived_access_tokens.header")}
         </h2>
-        ${this.hass.localize(
+        ${this._localize(
           "ui.panel.profile.long_lived_access_tokens.description"
         )}
 
@@ -52,14 +57,14 @@ class HaLongLivedTokens extends LitElement {
           target="_blank"
           rel="noreferrer"
         >
-          ${this.hass.localize(
+          ${this._localize(
             "ui.panel.profile.long_lived_access_tokens.learn_auth_requests"
           )}
         </a>
         ${
           !accessTokens.length
             ? html`<p>
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.profile.long_lived_access_tokens.empty_state"
                 )}
               </p>`
@@ -68,26 +73,24 @@ class HaLongLivedTokens extends LitElement {
                   html`<ha-settings-row two-line>
                     <span slot="heading">${token.client_name}</span>
                     <div slot="description">
-                      ${this.hass.localize(
+                      ${this._localize(
                         "ui.panel.profile.long_lived_access_tokens.created",
                         {
-                          date: relativeTime(
-                            new Date(token.created_at),
-                            this.hass.locale
-                          ),
+                          date: html`<ha-relative-time
+                            .datetime=${token.created_at}
+                          ></ha-relative-time>`,
                         }
                       )}
                     </div>
                     ${
                       this._hasBeenUsed(token)
                         ? html`<div slot="description">
-                            ${this.hass.localize(
+                            ${this._localize(
                               "ui.panel.profile.long_lived_access_tokens.last_used",
                               {
-                                date: relativeTime(
-                                  new Date(token.last_used_at),
-                                  this.hass.locale
-                                ),
+                                date: html`<ha-relative-time
+                                  .datetime=${token.last_used_at}
+                                ></ha-relative-time>`,
                                 location: token.last_used_ip,
                               }
                             )}
@@ -97,7 +100,7 @@ class HaLongLivedTokens extends LitElement {
                     <ha-icon-button
                       .token=${token}
                       .disabled=${token.is_current}
-                      .label=${this.hass.localize("ui.common.delete")}
+                      .label=${this._localize("ui.common.delete")}
                       .path=${mdiDelete}
                       @click=${this._deleteToken}
                     ></ha-icon-button>
@@ -105,9 +108,7 @@ class HaLongLivedTokens extends LitElement {
               )
         }
         <ha-button slot="footer" @click=${this._createToken}>
-          ${this.hass.localize(
-            "ui.panel.profile.long_lived_access_tokens.create"
-          )}
+          ${this._localize("ui.panel.profile.long_lived_access_tokens.create")}
         </ha-button>
       </hac-card>
     `;
@@ -137,28 +138,28 @@ class HaLongLivedTokens extends LitElement {
     const token = ev.currentTarget.token;
     if (
       !(await showConfirmationDialog(this, {
-        title: this.hass.localize(
+        title: this._localize(
           "ui.panel.profile.long_lived_access_tokens.confirm_delete_title"
         ),
-        text: this.hass.localize(
+        text: this._localize(
           "ui.panel.profile.long_lived_access_tokens.confirm_delete_text",
           { name: token.client_name }
         ),
-        confirmText: this.hass.localize("ui.common.delete"),
+        confirmText: this._localize("ui.common.delete"),
         destructive: true,
       }))
     ) {
       return;
     }
     try {
-      await this.hass.callWS({
+      await this._api.callWS({
         type: "auth/delete_refresh_token",
         refresh_token_id: token.id,
       });
       fireEvent(this, "hass-refresh-tokens");
     } catch (err: any) {
       await showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._localize(
           "ui.panel.profile.long_lived_access_tokens.delete_failed"
         ),
         text: err.message,

@@ -106,7 +106,7 @@ class OnboardingAnalytics extends LitElement {
       // setup, but only stores its data once the config entry is set up. On a
       // fresh install we can reach this step before that happened, so keep
       // retrying until it is ready instead of failing on save.
-      this._analyticsDetails = await getAnalyticsDetails(this.hass);
+      this._analyticsDetails = await getAnalyticsDetails(this.hass.callWS);
       this._error = undefined;
     } catch (err: any) {
       if (err.code === "not_found") {
@@ -136,7 +136,7 @@ class OnboardingAnalytics extends LitElement {
     }
     try {
       await setAnalyticsPreferences(
-        this.hass,
+        this.hass.callWS,
         this._analyticsDetails!.preferences
       );
 
