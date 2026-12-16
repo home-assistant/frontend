@@ -178,7 +178,6 @@ export class LovelacePanel extends LitElement {
 
     return html`
       <hui-dashboard-loading
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .layoutKey=${`${this.urlPath}/${this.route?.path.split("/")[1] ?? ""}`}
       ></hui-dashboard-loading>
