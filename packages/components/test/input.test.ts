@@ -190,6 +190,29 @@ describe("hac-input", () => {
     expect(field.checkValidity()).toBe(true);
     field.value = "2";
     expect(field.checkValidity()).toBe(false);
+
+    // From a value set right before, not the rendered one
+    field.value = "9";
+    field.stepUp();
+    expect(field.value).toBe("11");
+    field.value = "9";
+    field.stepDown();
+    expect(field.value).toBe("7");
+  });
+
+  it("reads off and false like the native attributes", async () => {
+    const { field, input, settle } = await mount(
+      `<hac-input label="Code" autocorrect="off" spellcheck="false"></hac-input>`
+    );
+    expect(field.autocorrect).toBe(false);
+    expect(field.spellcheck).toBe(false);
+    expect(input.getAttribute("spellcheck")).toBe("false");
+
+    field.setAttribute("autocorrect", "");
+    field.setAttribute("spellcheck", "");
+    await settle();
+    expect(field.autocorrect).toBe(true);
+    expect(input.getAttribute("spellcheck")).toBe("true");
   });
 
   it("clears the value and shows the password", async () => {

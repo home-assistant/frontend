@@ -143,7 +143,13 @@ export class HacInput extends FieldBase<HacInputTranslations> {
   // eslint-disable-next-line lit/no-native-attributes
   @property() public autocapitalize = "";
 
-  @property({ type: Boolean }) public autocorrect = false;
+  @property({
+    converter: {
+      fromAttribute: (value: string | null) =>
+        value !== null && value !== "off",
+    },
+  })
+  public autocorrect = false;
 
   /** Focuses the input once it is rendered. */
   // eslint-disable-next-line lit/no-native-attributes
@@ -155,8 +161,14 @@ export class HacInput extends FieldBase<HacInputTranslations> {
   // eslint-disable-next-line lit/no-native-attributes
   @property() public inputmode?: string;
 
+  @property({
+    converter: {
+      fromAttribute: (value: string | null) =>
+        value !== null && value !== "false",
+    },
+  })
   // eslint-disable-next-line lit/no-native-attributes
-  @property({ type: Boolean }) public spellcheck = true;
+  public spellcheck = true;
 
   @query("input") private _input?: HTMLInputElement;
 
@@ -215,6 +227,7 @@ export class HacInput extends FieldBase<HacInputTranslations> {
   }
 
   public select(): void {
+    this._renderPending();
     this._input?.select();
   }
 
@@ -223,6 +236,7 @@ export class HacInput extends FieldBase<HacInputTranslations> {
     end: number,
     direction?: "forward" | "backward" | "none"
   ): void {
+    this._renderPending();
     this._input?.setSelectionRange(start, end, direction);
   }
 
@@ -232,6 +246,7 @@ export class HacInput extends FieldBase<HacInputTranslations> {
     end?: number,
     selectMode?: SelectionMode
   ): void {
+    this._renderPending();
     const input = this._input;
     if (!input) {
       return;
@@ -251,11 +266,13 @@ export class HacInput extends FieldBase<HacInputTranslations> {
   }
 
   public stepUp(): void {
+    this._renderPending();
     this._input?.stepUp();
     this.value = this._input?.value;
   }
 
   public stepDown(): void {
+    this._renderPending();
     this._input?.stepDown();
     this.value = this._input?.value;
   }
@@ -272,11 +289,7 @@ export class HacInput extends FieldBase<HacInputTranslations> {
   /** Whether the value is valid. Doesn't show an error. */
   public checkValidity(): boolean {
     this._syncFromNativeInput();
-    // Renders what was set right before, like a value or `required`, so the
-    // native input validates it
-    if (this.hasUpdated && this.isUpdatePending) {
-      this.performUpdate();
-    }
+    this._renderPending();
     const input = this._input;
     this._syncValidity();
     if (!this._internals) {
@@ -308,6 +321,11 @@ export class HacInput extends FieldBase<HacInputTranslations> {
     this._value = undefined;
     this._dirty = false;
     this._userInvalid = false;
+    // Also when the value stays the same, to drop a half typed entry like `-`
+    // in a number field, which reads as an empty value
+    if (this._input) {
+      this._input.value = this.defaultValue;
+    }
     this.requestUpdate("value");
   }
 
@@ -317,6 +335,11 @@ export class HacInput extends FieldBase<HacInputTranslations> {
 
   public formDisabledCallback(disabled: boolean): void {
     this._formDisabled = disabled;
+    // For our own `disabled`, the browser calls this while Lit reflects the
+    // attribute, after rendering. Lit drops changes made then, so render again.
+    if (this.isUpdatePending) {
+      this.updateComplete.then(() => this.requestUpdate());
+    }
   }
 
   protected defaultTranslations(): HacInputTranslations {
@@ -633,6 +656,16 @@ export class HacInput extends FieldBase<HacInputTranslations> {
 
   // Renders right away: the browser or reportValidity() focuses the field next,
   // and screen readers read the error with it only if it's already there
+  /**
+   * Renders what was set right before, like a value or `required`, so the
+   * native input works with it.
+   */
+  private _renderPending(): void {
+    if (this.hasUpdated && this.isUpdatePending) {
+      this.performUpdate();
+    }
+  }
+
   private _showError(): void {
     this._userInvalid = true;
     if (this.hasUpdated) {
