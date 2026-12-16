@@ -238,6 +238,15 @@ describe("hac-input", () => {
     expect(input.getAttribute("spellcheck")).toBe("true");
   });
 
+  it("reads the type case-insensitively", async () => {
+    const { field } = await mount(
+      `<hac-input label="Password" type="PASSWORD"></hac-input>`
+    );
+    expect(field.type).toBe("password");
+    field.removeAttribute("type");
+    expect(field.type).toBe("text");
+  });
+
   it("clears the value and shows the password", async () => {
     const { field, root, input, settle } = await mount(
       `<hac-input label="Password" type="password" value="secret" with-clear password-toggle></hac-input>`

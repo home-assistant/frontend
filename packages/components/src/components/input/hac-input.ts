@@ -83,7 +83,14 @@ export const TAG_NAME = "hac-input";
 export class HacInput extends FieldBase<HacInputTranslations> {
   static formAssociated = true;
 
-  @property({ reflect: true }) public type: HacInputType = "text";
+  /** Read case-insensitively, like the native attribute. */
+  @property({
+    reflect: true,
+    converter: {
+      fromAttribute: (value: string | null) => (value || "text").toLowerCase(),
+    },
+  })
+  public type: HacInputType = "text";
 
   /** The current value. */
   @property({ attribute: false })
