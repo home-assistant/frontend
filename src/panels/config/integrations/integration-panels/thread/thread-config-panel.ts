@@ -12,7 +12,6 @@ import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../../../../common/config/is_component_loaded";
 import { consume } from "../../../../../common/decorators/consume";
-import { transform } from "../../../../../common/decorators/transform";
 import { stringCompare } from "../../../../../common/string/compare";
 import { extractSearchParam } from "../../../../../common/url/search-params";
 import "../../../../../components/ha-button";
@@ -63,7 +62,6 @@ import {
 } from "../../../../../dialogs/generic/show-dialog-box";
 import "../../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistantUI } from "../../../../../types";
 import { brandsUrl } from "../../../../../util/brands-url";
 import { documentationUrl } from "../../../../../util/documentation-url";
 import { fileDownload } from "../../../../../util/file_download";
@@ -87,9 +85,10 @@ export class ThreadConfigPanel extends LitElement {
   private _hassConfig!: ContextType<typeof configContext>;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: (value) => value?.themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: (value) => value?.themes?.darkMode,
   })
   private _darkMode?: boolean;
 

@@ -8,7 +8,6 @@ import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../../../common/config/is_component_loaded";
 import { formatShortDateTimeWithSeconds } from "../../../../common/datetime/format_date_time";
 import { consume } from "../../../../common/decorators/consume";
-import { transform } from "../../../../common/decorators/transform";
 import type {
   HASSDomEvent,
   HASSDomTargetEvent,
@@ -43,11 +42,7 @@ import { loadTraceContexts } from "../../../../data/trace";
 import { fetchUsers } from "../../../../data/user";
 import { haStyle } from "../../../../resources/styles";
 import type { FrontendLocaleData } from "../../../../data/translation";
-import type {
-  HomeAssistant,
-  HomeAssistantConfig,
-  HomeAssistantFormatters,
-} from "../../../../types";
+import type { HomeAssistant, HomeAssistantFormatters } from "../../../../types";
 import type { LogbookCause } from "../../../logbook/logbook-entry-model";
 import {
   computeCausePhrase,
@@ -94,9 +89,10 @@ class HaPanelToolsActionHistory extends LitElement {
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: (value) => value?.config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config,
   })
   private _hassConfig!: HassConfig;
 
@@ -109,12 +105,10 @@ class HaPanelToolsActionHistory extends LitElement {
   private _registries!: ContextType<typeof registriesContext>;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: (formatters) => formatters?.formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: (formatters) => formatters?.formatEntityName,
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 

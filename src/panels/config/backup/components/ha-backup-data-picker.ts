@@ -13,7 +13,6 @@ import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../../../common/config/is_component_loaded";
 import { consume } from "../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { capitalizeFirstLetter } from "../../../../common/string/capitalize-first-letter";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
@@ -23,7 +22,7 @@ import type { BackupData } from "../../../../data/backup";
 import { apiContext, configContext } from "../../../../data/context";
 import { fetchHassioAddonsInfo } from "../../../../data/hassio/addon";
 import { mdiHomeAssistant } from "../../../../resources/home-assistant-logo-svg";
-import type { HomeAssistantApi, HomeAssistantConfig } from "../../../../types";
+import type { HomeAssistantApi } from "../../../../types";
 import "./ha-backup-addons-picker";
 import type { BackupAddonItem } from "./ha-backup-addons-picker";
 import "./ha-backup-formfield-label";
@@ -66,9 +65,10 @@ export class HaBackupDataPicker extends LitElement {
   private _localize!: LocalizeFunc;
 
   // Not provided during onboarding
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig | undefined, boolean>({
-    transformer: (value) =>
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) =>
       !!value?.config && isComponentLoaded(value.config, "hassio"),
   })
   private _isHassio?: boolean;

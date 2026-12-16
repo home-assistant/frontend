@@ -3,18 +3,12 @@ import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../common/decorators/consume";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
-import { transform } from "../../common/decorators/transform";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import { apiContext, configContext } from "../../data/context";
 import "../../layouts/hass-subpage";
 import type { RefreshToken } from "../../data/refresh_token";
 import { haStyle } from "../../resources/styles";
-import type {
-  CurrentUser,
-  HomeAssistantApi,
-  HomeAssistantConfig,
-  Route,
-} from "../../types";
+import type { CurrentUser, HomeAssistantApi, Route } from "../../types";
 import "./ha-change-password-card";
 import "./ha-long-lived-access-tokens-card";
 import "./ha-mfa-modules-card";
@@ -27,9 +21,10 @@ class HaProfileSectionSecurity extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, CurrentUser | undefined>({
-    transformer: ({ user }) => user,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ user }) => user,
   })
   private _user?: CurrentUser;
 

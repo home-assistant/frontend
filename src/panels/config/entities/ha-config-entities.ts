@@ -28,7 +28,6 @@ import { DataTableSettingsController } from "../../../common/controllers/data-ta
 import { QueryParamsController } from "../../../common/controllers/query-params-controller";
 import { consume } from "../../../common/decorators/consume";
 import { storage } from "../../../common/decorators/storage";
-import { transform } from "../../../common/decorators/transform";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { computeAreaName } from "../../../common/entity/compute_area_name";
@@ -141,12 +140,7 @@ import "../../../layouts/hass-loading-screen";
 import "../../../layouts/hass-tabs-subpage-data-table";
 import type { HaTabsSubpageDataTable } from "../../../layouts/hass-tabs-subpage-data-table";
 import { haStyle } from "../../../resources/styles";
-import type {
-  HomeAssistant,
-  HomeAssistantConfig,
-  HomeAssistantFormatters,
-  Route,
-} from "../../../types";
+import type { HomeAssistant, Route } from "../../../types";
 import { showToast } from "../../../util/toast";
 import {
   getAreaTableColumn,
@@ -223,9 +217,10 @@ export class HaConfigEntities extends LitElement {
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HomeAssistant["config"]>({
-    transformer: (value) => value?.config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config,
   })
   private _hassConfig!: HomeAssistant["config"];
 
@@ -234,9 +229,10 @@ export class HaConfigEntities extends LitElement {
   private _registries!: ContextType<typeof registriesContext>;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<HomeAssistantFormatters, HomeAssistant["formatEntityName"]>({
-    transformer: (value) => value?.formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: (value) => value?.formatEntityName,
   })
   private _formatEntityName!: HomeAssistant["formatEntityName"];
 
@@ -246,9 +242,10 @@ export class HaConfigEntities extends LitElement {
 
   // Changes only when an entity is added, for the entities without unique id
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates | null, HassEntityStates>({
-    transformer: function (this: HaConfigEntities, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaConfigEntities, states) {
       const previous = this._allStates;
       this._allStates = states ?? {};
       return this._statesWithEntityAdded &&

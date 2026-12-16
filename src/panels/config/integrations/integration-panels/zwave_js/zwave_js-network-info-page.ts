@@ -4,7 +4,6 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../../common/decorators/transform";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-card";
 import "../../../../../components/item/ha-list-item-base";
@@ -17,7 +16,7 @@ import {
 } from "../../../../../data/zwave_js";
 import "../../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistantConnection, Route } from "../../../../../types";
+import type { Route } from "../../../../../types";
 import { formatHomeIdAsHex } from "./functions";
 
 const RF_REGION_TRANSLATION_KEYS = {
@@ -41,9 +40,10 @@ const RF_REGION_TRANSLATION_KEYS = {
 class ZWaveJSNetworkInfoPage extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: (value) => value?.connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
   })
   private _connection?: Connection;
 

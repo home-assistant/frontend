@@ -18,7 +18,6 @@ import {
   consumeLocalize,
   preserveUnchangedEntityStatesRecord,
 } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import {
@@ -46,7 +45,6 @@ import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
 import { timerJustFinished } from "../../../data/timer";
 import type {
   HomeAssistant,
-  HomeAssistantConfig,
   HomeAssistantConnection,
   HomeAssistantFormatters,
 } from "../../../types";
@@ -138,9 +136,10 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
   private _stateObj?: HassEntityState;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, HassEntityStates | undefined>({
-    transformer: function (this: HuiTileCard, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HuiTileCard, states) {
       return this._selectZoneStates(states);
     },
     watch: ["_config"],
@@ -152,9 +151,10 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
   private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
@@ -163,9 +163,10 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
   private _formatters!: HomeAssistantFormatters;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, HomeAssistantConnection["hassUrl"]>({
-    transformer: ({ hassUrl }) => hassUrl,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ hassUrl }) => hassUrl,
   })
   private _hassUrl!: HomeAssistantConnection["hassUrl"];
 

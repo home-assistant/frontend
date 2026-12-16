@@ -13,7 +13,6 @@ import {
   consumeLocalize,
   preserveUnchangedEntityStatesRecord,
 } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import {
   computeGroupEntitiesState,
@@ -97,9 +96,10 @@ class HuiAreaControlsCardFeature
   private _states?: HassEntityStates;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, Record<string, HassEntityState>>({
-    transformer: function (this: HuiAreaControlsCardFeature, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HuiAreaControlsCardFeature, states) {
       return this._selectControlStates(states);
     },
     watch: ["_config", "context", "_registries"],

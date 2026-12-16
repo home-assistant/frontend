@@ -1,5 +1,4 @@
 import { mdiDelete, mdiPlayBox, mdiPlus } from "@mdi/js";
-import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -7,7 +6,6 @@ import { classMap } from "lit/directives/class-map";
 import memoizeOne from "memoize-one";
 import { consume } from "../common/decorators/consume";
 import { consumeLocalize } from "../common/decorators/consume-context-entry";
-import { transform } from "../common/decorators/transform";
 import { fireEvent } from "../common/dom/fire_event";
 import { supportsFeature } from "../common/entity/supports-feature";
 import type { LocalizeFunc } from "../common/translations/localize";
@@ -58,9 +56,10 @@ export class HaMediaItemPicker extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates | null, boolean>({
-    transformer: function (this: HaMediaItemPicker, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaMediaItemPicker, states) {
       const entityId = this._getActiveEntityId();
       if (!entityId) {
         return true;

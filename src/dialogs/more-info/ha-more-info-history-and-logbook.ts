@@ -3,9 +3,7 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../common/decorators/consume";
 import { consumeEntityState } from "../../common/decorators/consume-context-entry";
-import { transform } from "../../common/decorators/transform";
 import { configContext } from "../../data/context";
-import type { HomeAssistantConfig } from "../../types";
 import {
   computeShowHistoryComponent,
   computeShowLogBookComponent,
@@ -18,9 +16,10 @@ export class MoreInfoHistoryAndLogbook extends LitElement {
   @property({ attribute: false }) public entityId!: string;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: (value) => value?.config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config,
   })
   private _hassConfig?: HassConfig;
 

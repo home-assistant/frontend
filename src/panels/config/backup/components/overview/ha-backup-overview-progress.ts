@@ -6,7 +6,6 @@ import { classMap } from "lit/directives/class-map";
 import { isComponentLoaded } from "../../../../../common/config/is_component_loaded";
 import { consume } from "../../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../../common/decorators/transform";
 import { computeDomain } from "../../../../../common/entity/compute_domain";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-spinner";
@@ -28,10 +27,6 @@ import {
   configContext,
   uiContext,
 } from "../../../../../data/context";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantUI,
-} from "../../../../../types";
 import { brandsUrl } from "../../../../../util/brands-url";
 import "../ha-backup-summary-card";
 
@@ -80,16 +75,18 @@ export class HaBackupOverviewProgress extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, boolean>({
-    transformer: ({ config }) => isComponentLoaded(config, "hassio"),
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => isComponentLoaded(config, "hassio"),
   })
   private _isHassio!: boolean;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: ({ themes }) => themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes?.darkMode,
   })
   private _darkMode?: boolean;
 

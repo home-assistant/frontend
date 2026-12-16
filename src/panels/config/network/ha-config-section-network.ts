@@ -5,7 +5,6 @@ import { customElement, property, state } from "lit/decorators";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { consume } from "../../../common/decorators/consume";
 import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-card";
 import "../../../components/ha-icon-next";
@@ -13,7 +12,7 @@ import "../../../components/item/ha-list-item-button";
 import "../../../components/list/ha-list-nav";
 import { configContext } from "../../../data/context";
 import "../../../layouts/hass-subpage";
-import type { HomeAssistantConfig, Route } from "../../../types";
+import type { Route } from "../../../types";
 import "./ha-config-http-form";
 import "./ha-config-network";
 import "./ha-config-url-form";
@@ -31,9 +30,10 @@ class HaConfigSectionNetwork extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: (value) => value?.config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config,
   })
   private _config!: HassConfig;
 

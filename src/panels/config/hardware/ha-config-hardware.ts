@@ -2,12 +2,11 @@ import { mdiFormatListBulletedType, mdiMemory } from "@mdi/js";
 import { customElement, property } from "lit/decorators";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { consume } from "../../../common/decorators/consume";
-import { transform } from "../../../common/decorators/transform";
 import { configContext } from "../../../data/context";
 import type { RouterOptions } from "../../../layouts/hass-router-page";
 import { HassRouterPage } from "../../../layouts/hass-router-page";
 import type { PageNavigation } from "../../../layouts/hass-tabs-subpage";
-import type { HomeAssistant, HomeAssistantConfig } from "../../../types";
+import type { HomeAssistant } from "../../../types";
 
 export const hardwareTabs = (
   hassConfig: HomeAssistant["config"]
@@ -35,9 +34,10 @@ export const hardwareTabs = (
 class HaConfigHardware extends HassRouterPage {
   @property({ type: Boolean }) public narrow = false;
 
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HomeAssistant["config"]>({
-    transformer: (value) => value?.config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config,
   })
   private _hassConfig?: HomeAssistant["config"];
 

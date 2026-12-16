@@ -8,7 +8,6 @@ import { consume } from "../../../../common/decorators/consume";
 import { isComponentLoaded } from "../../../../common/config/is_component_loaded";
 import { relativeTime } from "../../../../common/datetime/relative_time";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../common/decorators/transform";
 import { supportsFeature } from "../../../../common/entity/supports-feature";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/animation/ha-fade-in";
@@ -32,12 +31,7 @@ import {
   UpdateEntityFeature,
   updateIsInstalling,
 } from "../../../../data/update";
-import type {
-  HomeAssistant,
-  HomeAssistantApi,
-  HomeAssistantConfig,
-  HomeAssistantInternationalization,
-} from "../../../../types";
+import type { HomeAssistant, HomeAssistantApi } from "../../../../types";
 
 @customElement("ha-more-info-update-backup")
 export class HaMoreInfoUpdateBackup extends LitElement {
@@ -50,9 +44,10 @@ export class HaMoreInfoUpdateBackup extends LitElement {
   private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: internationalizationContext, subscribe: true })
-  @transform<HomeAssistantInternationalization, FrontendLocaleData>({
-    transformer: ({ locale }) => locale,
+  @consume({
+    context: internationalizationContext,
+    subscribe: true,
+    transform: ({ locale }) => locale,
   })
   private _locale!: FrontendLocaleData;
 
@@ -72,9 +67,10 @@ export class HaMoreInfoUpdateBackup extends LitElement {
   @consume({ context: statesContext, subscribe: true })
   private _states!: HomeAssistant["states"];
 
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _config!: HassConfig;
 
