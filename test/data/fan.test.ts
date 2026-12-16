@@ -202,6 +202,65 @@ describe("computeFanFavoriteFromState", () => {
     ).toEqual({ percentage: 60 });
   });
 
+  // The speed control rounds to the nearest speed, while stored favorites
+  // snap up like the core. Without this, 67% on a three speed fan was shown
+  // as medium, saved as 67, then shown and applied as high.
+  it.each([
+    [3, 66, "medium", 66],
+    [3, 67, "medium", 66],
+    [4, 76, "3", 75],
+  ])(
+    "saves the speed the control shows (%s speeds plus off, reported %s%%)",
+    (speedCount, reported, speed, saved) => {
+      const stateObj = fullFan(
+        "on",
+        { percentage: reported, percentage_step: 100 / speedCount },
+        FanEntityFeature.SET_SPEED
+      );
+      expect(fanPercentageToSpeed(stateObj, reported)).toBe(speed);
+
+      const favorite = computeFanFavoriteFromState(stateObj)!;
+      expect(favorite).toEqual({ percentage: saved });
+      expect(
+        fanPercentageToSpeed(
+          stateObj,
+          filterFanFavorite(stateObj, favorite).percentage
+        )
+      ).toBe(speed);
+      expect(computeFanFavoriteSceneState(stateObj, favorite)).toMatchObject({
+        percentage: saved,
+      });
+      // The saved favorite matches the current state, so it can't be saved
+      // twice.
+      expect(computeFanFavoriteSaveBlocker(stateObj, [favorite])).toBe(
+        "duplicate"
+      );
+    }
+  );
+
+  it("saves the lowest speed for a percentage the control shows as off", () => {
+    // 10% on a three speed fan rounds to off. Saving 0 would drop the
+    // favorite when the favorites are next loaded.
+    const stateObj = fullFan(
+      "on",
+      { percentage: 10, percentage_step: 100 / 3 },
+      FanEntityFeature.SET_SPEED
+    );
+    expect(computeFanFavoriteFromState(stateObj)).toEqual({ percentage: 33 });
+  });
+
+  it("keeps the percentage of fans with a speed slider", () => {
+    expect(
+      computeFanFavoriteFromState(
+        fullFan(
+          "on",
+          { percentage: 15, percentage_step: 10 },
+          FanEntityFeature.SET_SPEED
+        )
+      )
+    ).toEqual({ percentage: 15 });
+  });
+
   it("returns nothing when there is no speed to save", () => {
     expect(computeFanFavoriteFromState(fullFan("off"))).toBeUndefined();
     expect(

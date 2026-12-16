@@ -224,6 +224,26 @@ export const filterFanFavorite = (
   return filtered;
 };
 
+// When the speed control shows buttons, it shows the nearest speed rather
+// than the percentage. A percentage between two steps, like 67% on a three
+// speed fan, is shown as medium but snaps to high, so keep the percentage of
+// the speed shown instead.
+const computeShownSpeedPercentage = (
+  stateObj: FanEntity,
+  percentage: number
+): number => {
+  if (computeDefaultFanSpeedStyle(stateObj) !== "buttons") {
+    return percentage;
+  }
+  const shown = fanSpeedToPercentage(
+    stateObj,
+    fanPercentageToSpeed(stateObj, percentage)
+  );
+  // A low percentage is shown as off, which is not a speed to save, so
+  // keep the lowest speed, which the core selects for it.
+  return shown > 0 ? shown : snapFanPercentage(stateObj, percentage);
+};
+
 // Build a favorite from the state the fan reports. Returns undefined when the
 // fan is off or has no speed, for example while an exclusive preset is active.
 export const computeFanFavoriteFromState = (
@@ -236,7 +256,9 @@ export const computeFanFavoriteFromState = (
   if (typeof percentage !== "number" || percentage <= 0) {
     return undefined;
   }
-  const favorite: FanFavorite = { percentage };
+  const favorite: FanFavorite = {
+    percentage: computeShownSpeedPercentage(stateObj, percentage),
+  };
   if (
     supportsFeature(stateObj, FanEntityFeature.DIRECTION) &&
     isFanDirection(direction)
