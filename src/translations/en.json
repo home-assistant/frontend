@@ -11588,6 +11588,8 @@
             "start_listening": "Start listening",
             "pipeline_id": "Assistant",
             "add_action": "[%key:ui::panel::config::automation::editor::actions::add%]",
+            "edit_yaml": "[%key:ui::panel::config::automation::editor::edit_yaml%]",
+            "edit_ui": "[%key:ui::panel::config::automation::editor::edit_ui%]",
             "actions": {
               "default_action": "Default",
               "perform-action": "Perform action",
