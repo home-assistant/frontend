@@ -51,7 +51,7 @@ export const showConnectGitHubFlow = async (
 
   // A finished flow can also be an abort, so ask the backend.
   try {
-    return (await fetchMarketplaceInfo(api)).github_connected;
+    return (await fetchMarketplaceInfo(api.callWS)).github_connected;
   } catch {
     return false;
   }

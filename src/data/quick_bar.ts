@@ -15,7 +15,7 @@ import type { PickerComboBoxItem } from "../components/ha-picker-combo-box";
 import type { PageNavigation } from "../layouts/hass-tabs-subpage";
 import { configSections } from "../panels/config/config-sections";
 import type { FuseWeightedKey } from "../resources/fuseMultiTerm";
-import type { HomeAssistant } from "../types";
+import type { HomeAssistant, HomeAssistantConfig } from "../types";
 import type { HassioAddonInfo } from "./hassio/addon";
 import { domainToName } from "./integration";
 import { getPanelIcon, getPanelTitle, SYSTEM_PANELS } from "./panel";
@@ -93,20 +93,22 @@ const getNavigationInfoFromConfig = (
 };
 
 const generateNavigationConfigSectionCommands = (
-  hass: HomeAssistant,
+  localize: HomeAssistant["localize"],
+  hassConfig: HomeAssistantConfig,
+  entities: HomeAssistant["entities"],
   filterOptions: NavigationFilterOptions = {}
 ): BaseNavigationCommand[] => {
   const items: NavigationInfo[] = [];
   const allPages = Object.values(configSections).flat();
   const visiblePages = filterNavigationPages(
-    hass,
-    hass.entities,
+    hassConfig,
+    entities,
     allPages,
     filterOptions
   );
 
   for (const page of visiblePages) {
-    const info = getNavigationInfoFromConfig(hass.localize, page);
+    const info = getNavigationInfoFromConfig(localize, page);
 
     if (!info) {
       continue;
@@ -140,28 +142,30 @@ const finalizeNavigationCommands = (
   });
 
 export const generateNavigationCommands = (
-  hass: HomeAssistant,
+  localize: HomeAssistant["localize"],
+  panels: HomeAssistant["panels"],
+  hassConfig: HomeAssistantConfig,
+  entities: HomeAssistant["entities"],
   apps?: HassioAddonInfo[],
   filterOptions: NavigationFilterOptions = {}
 ): NavigationComboBoxItem[] => {
-  const panelItems = generateNavigationPanelCommands(
-    hass.localize,
-    hass.panels,
-    apps
-  );
+  const panelItems = generateNavigationPanelCommands(localize, panels, apps);
 
   const sectionItems = generateNavigationConfigSectionCommands(
-    hass,
+    localize,
+    hassConfig,
+    entities,
     filterOptions
   );
   const appItems: BaseNavigationCommand[] = [];
-  if (hass.user?.is_admin && isComponentLoaded(hass.config, "hassio")) {
+  if (
+    hassConfig.user?.is_admin &&
+    isComponentLoaded(hassConfig.config, "hassio")
+  ) {
     appItems.push({
       path: "/config/apps/available",
       icon_path: mdiStorePlus,
-      primary: hass.localize(
-        "ui.dialogs.quick-bar.commands.navigation.app_store"
-      ),
+      primary: localize("ui.dialogs.quick-bar.commands.navigation.app_store"),
       iconColor: "#F1C447",
     });
     if (apps) {
@@ -169,11 +173,11 @@ export const generateNavigationCommands = (
         appItems.push({
           path: `/config/app/${app.slug}`,
           app: { slug: app.slug, icon: app.icon },
-          primary: hass.localize(
+          primary: localize(
             "ui.dialogs.quick-bar.commands.navigation.app_info",
             { app: app.name }
           ),
-          secondary: hass.localize(
+          secondary: localize(
             "ui.dialogs.quick-bar.commands.types.app_settings"
           ),
           iconColor: "#F1C447",
@@ -185,14 +189,12 @@ export const generateNavigationCommands = (
   const additionalItems = [
     {
       path: "",
-      primary: hass.localize(
-        "ui.dialogs.quick-bar.commands.navigation.shortcuts"
-      ),
+      primary: localize("ui.dialogs.quick-bar.commands.navigation.shortcuts"),
       icon_path: mdiKeyboard,
     },
   ];
 
-  return finalizeNavigationCommands(hass.localize, [
+  return finalizeNavigationCommands(localize, [
     ...panelItems,
     ...sectionItems,
     ...appItems,
@@ -201,48 +203,49 @@ export const generateNavigationCommands = (
 };
 
 const generateReloadCommands = (
-  hass: HomeAssistant
+  localize: HomeAssistant["localize"],
+  services: HomeAssistant["services"]
 ): ActionCommandComboBoxItem[] => {
   // Get all domains that have a direct "reload" service
-  const reloadableDomains = componentsWithService(hass.services, "reload");
+  const reloadableDomains = componentsWithService(services, "reload");
 
   const commands = reloadableDomains.map((domain) => ({
     primary:
-      hass.localize(`ui.dialogs.quick-bar.commands.reload.${domain}`) ||
-      hass.localize("ui.dialogs.quick-bar.commands.reload.reload", {
-        domain: domainToName(hass.localize, domain),
+      localize(`ui.dialogs.quick-bar.commands.reload.${domain}`) ||
+      localize("ui.dialogs.quick-bar.commands.reload.reload", {
+        domain: domainToName(localize, domain),
       }),
     domain,
     action: "reload",
     icon_path: mdiReload,
-    secondary: hass.localize(`ui.dialogs.quick-bar.commands.types.reload`),
+    secondary: localize(`ui.dialogs.quick-bar.commands.types.reload`),
   }));
 
   // Add "frontend.reload_themes"
   commands.push({
-    primary: hass.localize("ui.dialogs.quick-bar.commands.reload.themes"),
+    primary: localize("ui.dialogs.quick-bar.commands.reload.themes"),
     domain: "frontend",
     action: "reload_themes",
     icon_path: mdiReload,
-    secondary: hass.localize("ui.dialogs.quick-bar.commands.types.reload"),
+    secondary: localize("ui.dialogs.quick-bar.commands.types.reload"),
   });
 
   // Add "homeassistant.reload_core_config"
   commands.push({
-    primary: hass.localize("ui.dialogs.quick-bar.commands.reload.core"),
+    primary: localize("ui.dialogs.quick-bar.commands.reload.core"),
     domain: "homeassistant",
     action: "reload_core_config",
     icon_path: mdiReload,
-    secondary: hass.localize("ui.dialogs.quick-bar.commands.types.reload"),
+    secondary: localize("ui.dialogs.quick-bar.commands.types.reload"),
   });
 
   // Add "homeassistant.reload_all"
   commands.push({
-    primary: hass.localize("ui.dialogs.quick-bar.commands.reload.all"),
+    primary: localize("ui.dialogs.quick-bar.commands.reload.all"),
     domain: "homeassistant",
     action: "reload_all",
     icon_path: mdiReload,
-    secondary: hass.localize("ui.dialogs.quick-bar.commands.types.reload"),
+    secondary: localize("ui.dialogs.quick-bar.commands.types.reload"),
   });
 
   return commands.map((command, index) => ({
@@ -253,21 +256,21 @@ const generateReloadCommands = (
 };
 
 const generateServerControlCommands = (
-  hass: HomeAssistant
+  localize: HomeAssistant["localize"]
 ): ActionCommandComboBoxItem[] => {
   const serverActions = ["restart", "stop"] as const;
 
   return serverActions.map((action, index) => {
-    const primary = hass.localize(
+    const primary = localize(
       "ui.dialogs.quick-bar.commands.home_assistant_control.perform_action",
       {
-        action: hass.localize(
+        action: localize(
           `ui.dialogs.quick-bar.commands.home_assistant_control.${action}`
         ),
       }
     );
 
-    const secondary = hass.localize(
+    const secondary = localize(
       "ui.dialogs.quick-bar.commands.types.home_assistant_control"
     );
 
@@ -284,10 +287,11 @@ const generateServerControlCommands = (
 };
 
 export const generateActionCommands = (
-  hass: HomeAssistant
+  localize: HomeAssistant["localize"],
+  services: HomeAssistant["services"]
 ): ActionCommandComboBoxItem[] => [
-  ...generateReloadCommands(hass),
-  ...generateServerControlCommands(hass),
+  ...generateReloadCommands(localize, services),
+  ...generateServerControlCommands(localize),
 ];
 
 export const commandComboBoxKeys: FuseWeightedKey[] = [
