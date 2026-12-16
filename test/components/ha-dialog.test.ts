@@ -1,9 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { HaDialog } from "../../src/components/ha-dialog";
+import "../../src/components/ha-bottom-sheet";
 import "../../src/components/ha-dialog";
 
 vi.mock("@home-assistant/webawesome/dist/components/dialog/dialog", () => {
   customElements.define("wa-dialog", class extends HTMLElement {});
+  return {};
+});
+
+vi.mock("@home-assistant/webawesome/dist/components/drawer/drawer", () => {
+  customElements.define("wa-drawer", class extends HTMLElement {});
   return {};
 });
 
@@ -33,21 +38,21 @@ afterEach(() => {
   host = undefined;
 });
 
-// Shows the dialog the way wa-dialog announces it opened
-const showDialog = async (dialog: HaDialog) => {
-  await dialog.updateComplete;
-  dialog
-    .shadowRoot!.querySelector("wa-dialog")!
-    .dispatchEvent(new Event("wa-show"));
-};
+describe.each(["ha-dialog", "ha-bottom-sheet"] as const)("%s", (tag) => {
+  const showDialog = async (dialog: HTMLElementTagNameMap[typeof tag]) => {
+    await dialog.updateComplete;
+    dialog
+      .shadowRoot!.querySelector("wa-dialog, wa-drawer")!
+      .dispatchEvent(new Event("wa-show"));
+  };
 
-describe("ha-dialog", () => {
   it("focuses its own autofocus child", async () => {
-    host = document.createElement("ha-dialog");
+    const dialog = document.createElement(tag);
+    host = dialog;
     host.innerHTML = "<input /><input autofocus />";
     document.body.append(host);
 
-    await showDialog(host as HaDialog);
+    await showDialog(dialog);
 
     await vi.waitFor(() =>
       expect(document.activeElement).toBe(host!.querySelector("[autofocus]"))
@@ -64,11 +69,11 @@ describe("ha-dialog", () => {
     // A wrapper like ha-adaptive-dialog passes its content through a slot
     host = document.createElement("div");
     host.attachShadow({ mode: "open" }).innerHTML =
-      "<ha-dialog><slot></slot></ha-dialog>";
+      `<${tag}><slot></slot></${tag}>`;
     host.innerHTML = content;
     document.body.append(host);
 
-    await showDialog(host.shadowRoot!.querySelector("ha-dialog")!);
+    await showDialog(host.shadowRoot!.querySelector(tag)!);
 
     await vi.waitFor(() =>
       expect(document.activeElement).toBe(host!.querySelector("[autofocus]"))
