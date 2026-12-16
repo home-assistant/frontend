@@ -47,16 +47,23 @@ const LANDING_PAGE_PREFIX = `${LANDING_PAGE_NS}.`;
 const isLandingPageFile = (relPath: string) =>
   relPath.startsWith("landing-page/");
 
-const normalizeCallKey = (
-  relPath: string,
-  key: string,
-  parsed: ParsedEnJson
-): string =>
-  isLandingPageFile(relPath) &&
-  !parsed.leaves.has(key) &&
-  !parsed.topNamespaces.has(key.split(".")[0])
+const normalizeCallKey = (relPath: string, key: string): string =>
+  isLandingPageFile(relPath) && !key.startsWith(LANDING_PAGE_PREFIX)
     ? `${LANDING_PAGE_PREFIX}${key}`
     : key;
+
+// landing-page/ files call `landing-page.<short>` as `<short>`. When `<short>`
+// is itself a frontend key, such as `ui.*`, the shared src/ components that the
+// landing page renders call it that way too.
+const landingShortKey = (key: string, topNamespaces: Set<string>) => {
+  if (!key.startsWith(LANDING_PAGE_PREFIX)) {
+    return undefined;
+  }
+
+  const short = key.slice(LANDING_PAGE_PREFIX.length);
+
+  return { short, shared: topNamespaces.has(short.split(".")[0]) };
+};
 
 export interface LineFilter {
   addedRanges: [number, number][];
@@ -73,6 +80,12 @@ const DOMAIN_NS = new Set([
 
 const KEY_REF_RE = /\[%key:([^%]+)%\]/g;
 const AUTO_PLACEHOLDERS = new Set(Object.keys(NAME_PLACEHOLDERS));
+
+const PRIMITIVE_TYPE_KINDS = new Set([
+  ts.SyntaxKind.StringKeyword,
+  ts.SyntaxKind.NumberKeyword,
+  ts.SyntaxKind.BooleanKeyword,
+]);
 
 export interface EnLeaf {
   value: string;
@@ -97,13 +110,21 @@ export interface ResolvedValue {
   brokenRefs: string[];
 }
 
+export type TemplatePart =
+  { literal: string } | { dynamic: true; values?: string[] };
+
 export interface LocalizeCall {
   line: number;
+  endLine: number;
   staticKey?: string;
-  templateParts?: ({ literal: string } | { dynamic: true })[];
+  templateParts?: TemplatePart[];
   rawKey: string;
   argCount: number;
   passedKeys: string[] | null;
+  localWrapper: boolean;
+  // One branch of `localize(cond ? "a" : "b", ...)`: the arguments serve
+  // every branch, so extras another branch needs are expected.
+  fromConditional: boolean;
 }
 
 interface DynamicPattern {
@@ -119,6 +140,7 @@ export interface TsIndex {
   corpus: { relPath: string; content: string }[];
   dynamicTemplates: DynamicPattern[];
   dynamicPrefixes: DynamicPattern[];
+  topNamespaces: Set<string>;
 }
 
 export function parseEnJson(text: string): ParsedEnJson {
@@ -257,6 +279,24 @@ export function extractPlaceholders(message: string): string[] {
 }
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const templateCallRe = (
+  relPath: string,
+  parts: TemplatePart[],
+  openSpan = ".+"
+) =>
+  new RegExp(
+    `^${parts
+      .map((p, i) =>
+        "dynamic" in p
+          ? p.values
+            ? `(?:${p.values.map(escapeRe).join("|")})`
+            : openSpan
+          : escapeRe(i === 0 ? normalizeCallKey(relPath, p.literal) : p.literal)
+      )
+      .join("")}$`
+  );
+
 const lineAt = (s: string, idx: number) => s.slice(0, idx).split("\n").length;
 
 const snippetAt = (s: string, idx: number) => {
@@ -287,28 +327,22 @@ export function loadTsIndex(
     }
   ).sort();
 
-  const buildPatterns = (namespaces: Set<string>) => {
-    const nsAlt = [...namespaces].map(escapeRe).join("|");
+  const keyPrefixFor = (file: string, head: string): string | undefined => {
+    const landing =
+      isLandingPageFile(file) && !head.startsWith(LANDING_PAGE_PREFIX);
 
-    return {
-      tplRe: new RegExp(
-        "`((?:" + nsAlt + ")\\.[a-zA-Z0-9_.-]*\\$\\{[^`\\n]{1,180})`",
-        "g"
-      ),
-      dotRe: new RegExp(
-        "[\"']((?:" +
-          nsAlt +
-          ")\\.[a-zA-Z0-9_-]+(?:\\.[a-zA-Z0-9_-]+)+\\.)[\"']",
-        "g"
-      ),
-    };
+    if (
+      !(landing ? landingNamespaces : topNamespaces).has(head.split(".")[0])
+    ) {
+      return undefined;
+    }
+
+    return landing ? LANDING_PAGE_PREFIX : "";
   };
 
-  const { tplRe, dotRe } = buildPatterns(topNamespaces);
-
-  const landingPatterns = landingNamespaces.size
-    ? buildPatterns(landingNamespaces)
-    : undefined;
+  const templateStartRe = /`[a-zA-Z0-9_-]+\.[a-zA-Z0-9_.-]*\$\{/;
+  const templateHeadRe = /^[a-zA-Z0-9_-]+\.[a-zA-Z0-9_.-]*$/;
+  const dotRe = /["']([a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+){2,}\.)["']/g;
 
   const broad = new Set([
     "ui.panel.",
@@ -322,42 +356,48 @@ export function loadTsIndex(
   const dynamicTemplates: DynamicPattern[] = [];
   const dynamicPrefixes: DynamicPattern[] = [];
 
-  const collectDynamic = (
-    file: string,
-    content: string,
-    patterns: { tplRe: RegExp; dotRe: RegExp },
-    keyPrefix: string
-  ) => {
-    for (const m of content.matchAll(patterns.tplRe)) {
-      if (/\$\{\s*(?:string|number|boolean)\s*\}/.test(m[1])) {
-        continue;
+  const collectTemplates = (file: string, content: string) => {
+    const sf = ts.createSourceFile(
+      file,
+      content,
+      ts.ScriptTarget.Latest,
+      false
+    );
+
+    const visit = (node: ts.Node): void => {
+      if (
+        (ts.isTemplateExpression(node) ||
+          (ts.isTemplateLiteralTypeNode(node) &&
+            !node.templateSpans.some((span) =>
+              PRIMITIVE_TYPE_KINDS.has(span.type.kind)
+            ))) &&
+        templateHeadRe.test(node.head.text)
+      ) {
+        const keyPrefix = keyPrefixFor(file, node.head.text);
+
+        if (keyPrefix !== undefined) {
+          const chunks = [
+            `${keyPrefix}${node.head.text}`,
+            ...node.templateSpans.map((span) => span.literal.text),
+          ];
+
+          const start = node.getStart(sf);
+
+          dynamicTemplates.push({
+            re: new RegExp(`^${chunks.map(escapeRe).join("[^\\s]+")}$`),
+            prefix: chunks[0],
+            specificity: chunks.reduce((sum, c) => sum + c.length, 0),
+            file,
+            line: lineAt(content, start),
+            snippet: snippetAt(content, start),
+          });
+        }
       }
 
-      const chunks = m[1].split(/\$\{[^}]+\}/);
-      chunks[0] = `${keyPrefix}${chunks[0]}`;
-      dynamicTemplates.push({
-        re: new RegExp(`^${chunks.map(escapeRe).join("[^\\s]+")}$`),
-        prefix: chunks[0],
-        specificity: chunks.reduce((sum, c) => sum + c.length, 0),
-        file,
-        line: lineAt(content, m.index),
-        snippet: snippetAt(content, m.index),
-      });
-    }
+      ts.forEachChild(node, visit);
+    };
 
-    for (const m of content.matchAll(patterns.dotRe)) {
-      const normalized = `${keyPrefix}${m[1]}`;
-
-      if (!broad.has(normalized)) {
-        dynamicPrefixes.push({
-          prefix: normalized,
-          specificity: normalized.length,
-          file,
-          line: lineAt(content, m.index),
-          snippet: snippetAt(content, m.index),
-        });
-      }
-    }
+    visit(sf);
   };
 
   for (const relPath of relFiles) {
@@ -369,14 +409,27 @@ export function loadTsIndex(
       continue;
     }
 
-    collectDynamic(file, content, { tplRe, dotRe }, "");
+    if (templateStartRe.test(content)) {
+      collectTemplates(file, content);
+    }
 
-    if (landingPatterns && isLandingPageFile(file)) {
-      collectDynamic(file, content, landingPatterns, LANDING_PAGE_PREFIX);
+    for (const m of content.matchAll(dotRe)) {
+      const keyPrefix = keyPrefixFor(file, m[1]);
+      const normalized = `${keyPrefix}${m[1]}`;
+
+      if (keyPrefix !== undefined && !broad.has(normalized)) {
+        dynamicPrefixes.push({
+          prefix: normalized,
+          specificity: normalized.length,
+          file,
+          line: lineAt(content, m.index),
+          snippet: snippetAt(content, m.index),
+        });
+      }
     }
   }
 
-  return { corpus, dynamicTemplates, dynamicPrefixes };
+  return { corpus, dynamicTemplates, dynamicPrefixes, topNamespaces };
 }
 
 export function findKeyReferences(
@@ -385,16 +438,19 @@ export function findKeyReferences(
   backrefs: Map<string, string[]>,
   maxMatches = 20
 ) {
-  const staticMatches: { file: string; line: number; snippet: string }[] = [];
+  const staticMatches: {
+    file: string;
+    line: number;
+    snippet: string;
+    form: string;
+  }[] = [];
+
   const dynamicMatches: DynamicPattern[] = [];
   const staticRe = new RegExp(`["'\`]${escapeRe(key)}["'\`]`, "g");
-
-  const landingShort = key.startsWith(LANDING_PAGE_PREFIX)
-    ? key.slice(LANDING_PAGE_PREFIX.length)
-    : undefined;
+  const landingShort = landingShortKey(key, tsIndex.topNamespaces);
 
   const landingStaticRe = landingShort
-    ? new RegExp(`["'\`]${escapeRe(landingShort)}["'\`]`, "g")
+    ? new RegExp(`["'\`]${escapeRe(landingShort.short)}["'\`]`, "g")
     : undefined;
 
   const seenStatic = new Set<string>();
@@ -404,22 +460,23 @@ export function findKeyReferences(
       continue;
     }
 
-    const checks: [string, RegExp][] = [];
+    const landing = isLandingPageFile(relPath);
+    const checks: [RegExp, string][] = [];
 
-    if (content.includes(key)) {
-      checks.push([key, staticRe]);
+    if ((!landing || landingShort) && content.includes(key)) {
+      checks.push([staticRe, key]);
     }
 
     if (
       landingShort &&
       landingStaticRe &&
-      isLandingPageFile(relPath) &&
-      content.includes(landingShort)
+      (landing || landingShort.shared) &&
+      content.includes(landingShort.short)
     ) {
-      checks.push([landingShort, landingStaticRe]);
+      checks.push([landingStaticRe, landingShort.short]);
     }
 
-    for (const [, re] of checks) {
+    for (const [re, form] of checks) {
       for (const m of content.matchAll(re)) {
         const line = lineAt(content, m.index);
         const id = `${relPath}:${line}:${m.index}`;
@@ -430,6 +487,7 @@ export function findKeyReferences(
             file: relPath,
             line,
             snippet: snippetAt(content, m.index),
+            form,
           });
         }
 
@@ -460,14 +518,16 @@ export function findKeyReferences(
       }
     };
 
+    const forms = landingShort?.shared ? [key, landingShort.short] : [key];
+
     for (const tpl of tsIndex.dynamicTemplates) {
-      if (tpl.re?.test(key)) {
+      if (forms.some((form) => tpl.re?.test(form))) {
         add(tpl, 100);
       }
     }
 
     for (const pref of tsIndex.dynamicPrefixes) {
-      if (key.startsWith(pref.prefix)) {
+      if (forms.some((form) => form.startsWith(pref.prefix))) {
         add(pref, 0);
       }
     }
@@ -498,6 +558,23 @@ const isLocalizeCallee = (expr: ts.Expression): boolean => {
       : "";
 
   return name === "localize" || name === "_localize";
+};
+
+const literalValues = (expr: ts.Expression): string[] | undefined => {
+  const node = unwrap(expr);
+
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+    return [node.text];
+  }
+
+  if (ts.isConditionalExpression(node)) {
+    const whenTrue = literalValues(node.whenTrue);
+    const whenFalse = literalValues(node.whenFalse);
+
+    return whenTrue && whenFalse ? [...whenTrue, ...whenFalse] : undefined;
+  }
+
+  return undefined;
 };
 
 function parsePassedKeys(args: ts.NodeArray<ts.Expression>): string[] | null {
@@ -545,6 +622,95 @@ function parsePassedKeys(args: ts.NodeArray<ts.Expression>): string[] | null {
   return null;
 }
 
+const isFunctionValue = (expr: ts.Expression | undefined): boolean => {
+  const value = expr && unwrap(expr);
+
+  return (
+    value !== undefined &&
+    (ts.isArrowFunction(value) || ts.isFunctionExpression(value))
+  );
+};
+
+// A file-local helper named localize or _localize, such as a method that adds
+// a panel prefix, takes short keys that are not full en.json keys.
+const isLocalWrapperCall = (call: ts.CallExpression): boolean => {
+  const callee = call.expression;
+
+  if (
+    ts.isPropertyAccessExpression(callee) &&
+    callee.expression.kind === ts.SyntaxKind.ThisKeyword
+  ) {
+    for (let node = call.parent; !ts.isSourceFile(node); node = node.parent) {
+      if (ts.isClassLike(node)) {
+        const member = node.members.find(
+          (m) =>
+            m.name &&
+            ts.isIdentifier(m.name) &&
+            m.name.text === callee.name.text
+        );
+
+        return (
+          member !== undefined &&
+          ((ts.isMethodDeclaration(member) && member.body !== undefined) ||
+            (ts.isPropertyDeclaration(member) &&
+              isFunctionValue(member.initializer)))
+        );
+      }
+    }
+
+    return false;
+  }
+
+  if (!ts.isIdentifier(callee)) {
+    return false;
+  }
+
+  for (let node: ts.Node = call.parent; ; node = node.parent) {
+    if (
+      ts.isFunctionLike(node) &&
+      node.parameters.some(
+        (p) => ts.isIdentifier(p.name) && p.name.text === callee.text
+      )
+    ) {
+      return false;
+    }
+
+    if (ts.isBlock(node) || ts.isSourceFile(node) || ts.isModuleBlock(node)) {
+      for (const stmt of node.statements) {
+        if (ts.isFunctionDeclaration(stmt) && stmt.name?.text === callee.text) {
+          return true;
+        }
+
+        if (ts.isVariableStatement(stmt)) {
+          const decl = stmt.declarationList.declarations.find(
+            (d) => ts.isIdentifier(d.name) && d.name.text === callee.text
+          );
+
+          if (decl) {
+            return isFunctionValue(decl.initializer);
+          }
+        }
+      }
+    }
+
+    if (ts.isSourceFile(node)) {
+      return false;
+    }
+  }
+};
+
+// `cond ? "a" : other ? "b" : "c"` names a key in each branch.
+const conditionalBranches = (expr: ts.Expression): ts.Expression[] => {
+  const node = unwrap(expr);
+
+  return ts.isConditionalExpression(node)
+    ? [
+        ...conditionalBranches(node.whenTrue),
+        ...conditionalBranches(node.whenFalse),
+      ]
+    : [node];
+};
+
 export function extractLocalizeCalls(
   filePath: string,
   content: string,
@@ -558,7 +724,7 @@ export function extractLocalizeCalls(
     filePath,
     content,
     ts.ScriptTarget.Latest,
-    false
+    true
   );
 
   const calls: LocalizeCall[] = [];
@@ -584,32 +750,44 @@ export function extractLocalizeCalls(
           .line + 1;
 
       if (overlaps(startLine, endLine)) {
-        const keyNode = unwrap(node.arguments[0]);
+        const branches = conditionalBranches(node.arguments[0]);
+        const passedKeys = parsePassedKeys(node.arguments);
+        const localWrapper = isLocalWrapperCall(node);
 
-        const staticKey =
-          ts.isStringLiteral(keyNode) ||
-          ts.isNoSubstitutionTemplateLiteral(keyNode)
-            ? keyNode.text
+        for (const keyNode of branches) {
+          const staticKey =
+            ts.isStringLiteral(keyNode) ||
+            ts.isNoSubstitutionTemplateLiteral(keyNode)
+              ? keyNode.text
+              : undefined;
+
+          const templateParts = ts.isTemplateExpression(keyNode)
+            ? [
+                { literal: keyNode.head.text },
+                ...keyNode.templateSpans.flatMap((span) => [
+                  {
+                    dynamic: true as const,
+                    values: literalValues(span.expression),
+                  },
+                  ...(span.literal.text
+                    ? [{ literal: span.literal.text }]
+                    : []),
+                ]),
+              ]
             : undefined;
 
-        const templateParts = ts.isTemplateExpression(keyNode)
-          ? [
-              { literal: keyNode.head.text },
-              ...keyNode.templateSpans.flatMap((span) => [
-                { dynamic: true as const },
-                ...(span.literal.text ? [{ literal: span.literal.text }] : []),
-              ]),
-            ]
-          : undefined;
-
-        calls.push({
-          line: startLine,
-          staticKey,
-          templateParts,
-          rawKey: keyNode.getText(sf),
-          argCount: node.arguments.length,
-          passedKeys: parsePassedKeys(node.arguments),
-        });
+          calls.push({
+            line: startLine,
+            endLine,
+            staticKey,
+            templateParts,
+            rawKey: keyNode.getText(sf),
+            argCount: node.arguments.length,
+            passedKeys,
+            localWrapper,
+            fromConditional: branches.length > 1,
+          });
+        }
       }
     }
 
@@ -932,18 +1110,16 @@ function cmdCheckDiff(
 
   const diffFiles = parseUnifiedDiff(gitDiffUnified(root, base, CODE_ROOTS));
 
-  if (base === "HEAD") {
-    for (const rel of listUntracked(root, CODE_ROOTS).filter((f) =>
-      f.endsWith(".ts")
-    )) {
-      if (!diffFiles.has(rel)) {
-        diffFiles.set(rel, {
-          addedRanges: [],
-          deletedSeams: [],
-          removedLines: [],
-          addedLines: [],
-        });
-      }
+  for (const rel of listUntracked(root, CODE_ROOTS).filter((f) =>
+    f.endsWith(".ts")
+  )) {
+    if (!diffFiles.has(rel)) {
+      diffFiles.set(rel, {
+        addedRanges: [],
+        deletedSeams: [],
+        removedLines: [],
+        addedLines: [],
+      });
     }
   }
 
@@ -971,41 +1147,91 @@ function cmdCheckDiff(
     }
   }
 
-  const findCorpusCalls = (key: string) => {
-    const shortKey = key.startsWith(LANDING_PAGE_PREFIX)
-      ? key.slice(LANDING_PAGE_PREFIX.length)
-      : undefined;
+  const findCorpusCalls = (key: string, includeTemplates = false) => {
+    const landingShort = landingShortKey(key, parsed.topNamespaces);
+    const sharedShort = landingShort?.shared ? landingShort.short : undefined;
+
+    const templateFiles = new Set(
+      includeTemplates
+        ? tsIndex.dynamicTemplates
+            .filter(
+              (tpl) =>
+                tpl.re?.test(key) ||
+                (sharedShort !== undefined && tpl.re?.test(sharedShort))
+            )
+            .map((tpl) => tpl.file)
+        : []
+    );
 
     const matches: { relPath: string; call: LocalizeCall }[] = [];
+    const multiSegment: { relPath: string; call: LocalizeCall }[] = [];
 
     for (const file of tsIndex.corpus) {
+      const landing = isLandingPageFile(file.relPath);
+
       const hasKey =
+        templateFiles.has(file.relPath) ||
         file.content.includes(key) ||
         Boolean(
-          shortKey &&
-          isLandingPageFile(file.relPath) &&
-          file.content.includes(shortKey)
+          landingShort &&
+          (landing || sharedShort) &&
+          file.content.includes(landingShort.short)
         );
 
       if (!hasKey) {
         continue;
       }
 
+      // A shared src/ component's call can also reach the landing-page copy.
+      const callKeys =
+        sharedShort !== undefined && !landing ? [key, sharedShort] : [key];
+
       for (const call of extractLocalizeCalls(
         file.relPath,
         file.content,
         null
       )) {
+        if (call.staticKey !== undefined) {
+          if (
+            callKeys.includes(normalizeCallKey(file.relPath, call.staticKey))
+          ) {
+            matches.push({ relPath: file.relPath, call });
+          }
+
+          continue;
+        }
+
+        // A template without a literal head, such as `${base}.name`, could
+        // be any key, so it can't be tied to this one.
         if (
-          call.staticKey !== undefined &&
-          normalizeCallKey(file.relPath, call.staticKey, parsed) === key
+          !includeTemplates ||
+          !call.templateParts ||
+          !("literal" in call.templateParts[0]) ||
+          !call.templateParts[0].literal
         ) {
+          continue;
+        }
+
+        const oneSegment = templateCallRe(
+          file.relPath,
+          call.templateParts,
+          "[^.]+"
+        );
+
+        const anySegments = templateCallRe(file.relPath, call.templateParts);
+
+        if (callKeys.some((k) => oneSegment.test(k))) {
           matches.push({ relPath: file.relPath, call });
+        } else if (callKeys.some((k) => anySegments.test(k))) {
+          multiSegment.push({ relPath: file.relPath, call });
         }
       }
     }
 
-    return matches;
+    // A placeholder in a template, such as `ui.zz.${path}`, can stand for
+    // several segments, but most stand for one. Count the longer reach only
+    // when nothing else reaches the key.
+    return matches.length ? matches : multiSegment;
   };
 
   for (const k of removed) {
@@ -1021,7 +1247,9 @@ function cmdCheckDiff(
       continue;
     }
 
-    for (const { relPath, call } of findCorpusCalls(k)) {
+    const calls = findCorpusCalls(k);
+
+    for (const { relPath, call } of calls) {
       const siteId = `${relPath}:${call.line}:${k}`;
 
       if (!reportedMissing.has(siteId)) {
@@ -1030,6 +1258,32 @@ function cmdCheckDiff(
           `removed key ${k} is still called at ${relPath}:${call.line}`
         );
       }
+    }
+
+    // Also catch the key passed around as a value, such as `{ labelKey: "..." }`.
+    // A dotless landing-page short key, such as `header`, also reads as a CSS
+    // class or attribute, so only its localize() calls count.
+    for (const match of findKeyReferences(k, tsIndex, parsed.backrefs, 50)
+      .staticMatches) {
+      const siteId = `${match.file}:${match.line}:${k}`;
+
+      if (
+        !match.form.includes(".") ||
+        reportedMissing.has(siteId) ||
+        calls.some(
+          ({ relPath, call }) =>
+            relPath === match.file &&
+            call.line <= match.line &&
+            match.line <= call.endLine
+        )
+      ) {
+        continue;
+      }
+
+      reportedMissing.add(siteId);
+      findings.push(
+        `removed key ${k} is still referenced at ${match.file}:${match.line}`
+      );
     }
   }
 
@@ -1067,10 +1321,19 @@ function cmdCheckDiff(
 
     for (const line of diff.removedLines) {
       for (const m of line.matchAll(landing ? landingLitRe : litRe)) {
-        const candidate = landing ? normalizeCallKey(rel, m[1], parsed) : m[1];
+        const candidates = landing
+          ? [normalizeCallKey(rel, m[1])]
+          : [
+              m[1],
+              ...(parsed.topNamespaces.has(m[1].split(".")[0])
+                ? [`${LANDING_PAGE_PREFIX}${m[1]}`]
+                : []),
+            ];
 
-        if (parsed.leaves.has(candidate)) {
-          removedLits.add(candidate);
+        for (const candidate of candidates) {
+          if (parsed.leaves.has(candidate)) {
+            removedLits.add(candidate);
+          }
         }
       }
     }
@@ -1102,6 +1365,40 @@ function cmdCheckDiff(
   const allKeys = [...parsed.leaves.keys()];
   const checkedSites = new Set<string>();
 
+  const placeholderMismatch = (
+    call: LocalizeCall,
+    expected: string[]
+  ): string | undefined => {
+    const required = expected.filter((p) => !AUTO_PLACEHOLDERS.has(p));
+
+    if (call.argCount === 1) {
+      return required.length ? `missing ${required.join(", ")}` : undefined;
+    }
+
+    if (call.passedKeys === null) {
+      return undefined;
+    }
+
+    const passed = new Set(call.passedKeys);
+    const expSet = new Set(expected);
+    const missing = required.filter((p) => !passed.has(p));
+
+    const extra = call.fromConditional
+      ? []
+      : call.passedKeys.filter((p) => !expSet.has(p));
+
+    if (!missing.length && !extra.length) {
+      return undefined;
+    }
+
+    return [
+      missing.length ? `missing [${missing.join(", ")}]` : "",
+      extra.length ? `unexpected [${extra.join(", ")}]` : "",
+    ]
+      .filter(Boolean)
+      .join("; ");
+  };
+
   const checkPh = (
     rel: string,
     call: LocalizeCall,
@@ -1116,39 +1413,16 @@ function cmdCheckDiff(
 
     checkedSites.add(id);
 
-    const expected = extractPlaceholders(
-      resolveLokaliseValue(leaf.value, parsed.leaves).resolved
+    const mismatch = placeholderMismatch(
+      call,
+      extractPlaceholders(
+        resolveLokaliseValue(leaf.value, parsed.leaves).resolved
+      )
     );
 
-    const required = expected.filter((p) => !AUTO_PLACEHOLDERS.has(p));
-
-    if (call.argCount === 1) {
-      if (required.length) {
-        findings.push(
-          `placeholder mismatch at ${rel}:${call.line} (${key}): missing ${required.join(", ")}`
-        );
-      }
-
-      return;
-    }
-
-    if (call.passedKeys === null) {
-      return;
-    }
-
-    const passed = new Set(call.passedKeys);
-    const expSet = new Set(expected);
-    const missing = required.filter((p) => !passed.has(p));
-    const extra = call.passedKeys.filter((p) => !expSet.has(p));
-
-    if (missing.length || extra.length) {
-      const parts = [
-        missing.length ? `missing [${missing.join(", ")}]` : "",
-        extra.length ? `unexpected [${extra.join(", ")}]` : "",
-      ].filter(Boolean);
-
+    if (mismatch) {
       findings.push(
-        `placeholder mismatch at ${rel}:${call.line} (${key}): ${parts.join("; ")}`
+        `placeholder mismatch at ${rel}:${call.line} (${key}): ${mismatch}`
       );
     }
   };
@@ -1178,11 +1452,14 @@ function cmdCheckDiff(
           continue;
         }
 
-        const resolvedKey = normalizeCallKey(rel, call.staticKey, parsed);
+        const resolvedKey = normalizeCallKey(rel, call.staticKey);
         const leaf = parsed.leaves.get(resolvedKey);
 
         if (!leaf) {
-          if (parsed.topNamespaces.has(resolvedKey.split(".")[0])) {
+          if (
+            !call.localWrapper ||
+            parsed.topNamespaces.has(resolvedKey.split(".")[0])
+          ) {
             const siteId = `${rel}:${call.line}:${resolvedKey}`;
 
             if (!reportedMissing.has(siteId)) {
@@ -1203,25 +1480,18 @@ function cmdCheckDiff(
             ? call.templateParts[0].literal
             : "";
 
-        if (!firstLit || firstLit.startsWith("component.")) {
+        if (
+          !firstLit ||
+          firstLit.startsWith("component.") ||
+          (call.localWrapper &&
+            !parsed.topNamespaces.has(
+              normalizeCallKey(rel, firstLit).split(".")[0]
+            ))
+        ) {
           continue;
         }
 
-        const landingPrefix =
-          isLandingPageFile(rel) &&
-          !parsed.topNamespaces.has(firstLit.split(".")[0])
-            ? LANDING_PAGE_PREFIX
-            : "";
-
-        const effectiveFirst = `${landingPrefix}${firstLit}`;
-
-        if (!parsed.topNamespaces.has(effectiveFirst.split(".")[0])) {
-          continue;
-        }
-
-        const re = new RegExp(
-          `^${escapeRe(landingPrefix)}${call.templateParts.map((p) => ("dynamic" in p ? ".+" : escapeRe(p.literal))).join("")}$`
-        );
+        const re = templateCallRe(rel, call.templateParts);
 
         if (!allKeys.some((k) => re.test(k))) {
           findings.push(
@@ -1250,18 +1520,53 @@ function cmdCheckDiff(
 
     const prevPh = extractPlaceholders(
       resolveLokaliseValue(prevEntry.value, baseLeaves).resolved
-    ).join(",");
+    );
 
     const currPh = extractPlaceholders(
       resolveLokaliseValue(currLeaf.value, parsed.leaves).resolved
-    ).join(",");
+    );
 
-    if (prevPh === currPh) {
+    if (prevPh.join(",") === currPh.join(",")) {
       continue;
     }
 
-    for (const { relPath, call } of findCorpusCalls(k)) {
-      checkPh(relPath, call, k, currLeaf);
+    const prevSet = new Set(prevPh);
+    const prevRequired = prevPh.filter((p) => !AUTO_PLACEHOLDERS.has(p));
+
+    const addedRequired = currPh.filter(
+      (p) => !AUTO_PLACEHOLDERS.has(p) && !prevSet.has(p)
+    );
+
+    for (const { relPath, call } of findCorpusCalls(k, true)) {
+      if (!call.templateParts) {
+        checkPh(relPath, call, k, currLeaf);
+        continue;
+      }
+
+      // A template call serves several keys and passes what all of them need,
+      // so only a placeholder this change adds and the call lacks counts. One
+      // that lacked k's placeholders before doesn't serve k.
+      const id = `${relPath}:${call.line}:${k}`;
+
+      if (checkedSites.has(id) || (call.argCount !== 1 && !call.passedKeys)) {
+        continue;
+      }
+
+      checkedSites.add(id);
+
+      const passedKeys = call.passedKeys ?? [];
+
+      if (prevRequired.some((p) => !passedKeys.includes(p))) {
+        continue;
+      }
+
+      const missing = addedRequired.filter((p) => !passedKeys.includes(p));
+
+      if (missing.length) {
+        findings.push(
+          `placeholder mismatch at ${relPath}:${call.line} (${k}): ${call.argCount === 1 ? `missing ${missing.join(", ")}` : `missing [${missing.join(", ")}]`}`
+        );
+      }
     }
   }
 
