@@ -51,6 +51,7 @@ Built on `LitElement`. One fan favorite in the fan more-info dialog, built on `h
 
 - `function.1` Shows one fan favorite as a single button.
 - `function.2` Shows only the values of features the fan supports. A value saved for a feature the fan no longer supports is not shown.
+- `function.3` `[open]` A favorite that sets several values is one button, with a segment for each value, so it reads like a small scene.
 
 **Variants**
 
@@ -104,7 +105,6 @@ Built on `LitElement`. One fan favorite in the fan more-info dialog, built on `h
 
 ## 5. Decision log
 
-| Date       | Decision                                                       | Reason                                                   | By           |
-| ---------- | -------------------------------------------------------------- | -------------------------------------------------------- | ------------ |
-| 2026-10-26 | One button per favorite, with a segment for each value it sets | Fan favorites set several values, like a small scene     | PR #55293    |
-| 2026-10-26 | The speed segment matches the speed control of the fan         | So a favorite reads the same as the control that sets it | code comment |
+| Date       | Decision                                               | Reason                                                   | By           |
+| ---------- | ------------------------------------------------------ | -------------------------------------------------------- | ------------ |
+| 2026-10-26 | The speed segment matches the speed control of the fan | So a favorite reads the same as the control that sets it | code comment |
