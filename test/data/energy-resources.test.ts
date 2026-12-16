@@ -192,6 +192,23 @@ describe("getResourceUnit", () => {
     assert.equal(getResourceUnit("gas", {}, METRIC, prefs, meta), "kWh");
     assert.equal(getResourceUnit("heat", {}, METRIC, prefs, meta), "kWh");
   });
+
+  it("uses one unit for a volume meter gas and water share", () => {
+    const prefs: EnergyPreferences = {
+      ...EMPTY_PREFERENCES,
+      sources: [meter("gas", "sensor.shared"), meter("water", "sensor.shared")],
+    };
+    const meta = metadata({ "sensor.shared": ["volume", "L"] });
+    const units = Object.fromEntries(
+      (["gas", "water"] as const).map((resource) => [
+        resource,
+        getResourceUnit(resource, {}, METRIC, prefs, meta),
+      ])
+    );
+    assert.deepEqual(units, { gas: "m³", water: "m³" });
+    assert.equal(getResourceUnit("water", {}, IMPERIAL, prefs, meta), "ft³");
+    assert.lengthOf(getEnergyStatisticsBatches(prefs, INFO, units), 1);
+  });
 });
 
 describe("getEnergyStatisticsBatches", () => {

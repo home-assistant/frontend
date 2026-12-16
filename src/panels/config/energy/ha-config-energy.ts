@@ -294,7 +294,7 @@ class HaConfigEnergy extends LitElement {
         ${this._renderDeviceSettings(resource, listPath)}
       `;
     }
-    return keyed(
+    return html`${keyed(
       resource,
       html`
         <ha-energy-resource-settings
@@ -308,7 +308,7 @@ class HaConfigEnergy extends LitElement {
         ${this._renderFixedCostSettings(resource, listPath)}
         ${this._renderDeviceSettings(resource, listPath)}
       `
-    );
+    )}`;
   }
 
   private _renderDeviceSettings(
