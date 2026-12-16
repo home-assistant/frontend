@@ -114,7 +114,7 @@ export function consume<
   subscribe?: boolean;
   transform: (this: Host, value: ValueType) => TransformedType;
   watch?: PropertyKey[];
-}): <Proto extends Host, Key extends PropertyKey>(
+}): <Proto extends Host, Key extends string>(
   proto: Proto,
   key: Key
 ) => FieldMustAccept<Proto, Key, TransformedType>;
@@ -138,7 +138,12 @@ export function consume({
       throw new Error("This decorator does not support this compilation type.");
     }
     if (transformer) {
-      transformField({ transformer, watch })(proto, propertyKey as string);
+      if (typeof propertyKey !== "string") {
+        throw new Error(
+          "Transformed @consume fields must have string property keys."
+        );
+      }
+      transformField({ transformer, watch })(proto, propertyKey);
     }
     (proto.constructor as typeof ReactiveElement).addInitializer((host) => {
       new ContextSubscriptionController(
