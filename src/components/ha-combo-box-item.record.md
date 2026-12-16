@@ -57,7 +57,7 @@ Extends `ha-row-item`. See its record. Only the differences from the parent are 
 
 - `state.1` A row with more than one line of text gets a taller minimum height.
 - `state.2` Disabled: the content fades instead of switching to the disabled colour.
-- `state.3` Mismatch: it doesn't render the parent's headline and supporting text wrappers or its `content` slot, so `wrap-headline` and `wrap-supporting-text` likely have no effect here.
+- `state.3` It doesn't render the parent's headline and supporting text wrappers or its `content` slot, so `wrap-headline` and `wrap-supporting-text` aren't supported here. Use `multiline` instead.
 
 **Behaviour**
 
@@ -96,8 +96,9 @@ Extends `ha-row-item`. See its record. Only the differences from the parent are 
 
 ## 5. Decision log
 
-| Date          | Decision                                | Reason                                              | By           |
-| ------------- | --------------------------------------- | --------------------------------------------------- | ------------ |
-| before record | Disabled rows fade out                  | Instead of switching to the disabled colour         | code comment |
-| before record | Multiline is off by default             | To keep single-line rows                            | code comment |
-| before record | The trailing text has no box of its own | So its slotted content lays out as items of the row | code comment |
+| Date          | Decision                                                                     | Reason                                                                                                                                         | By           |
+| ------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| before record | Disabled rows fade out                                                       | Instead of switching to the disabled colour                                                                                                    | code comment |
+| before record | Multiline is off by default                                                  | To keep single-line rows                                                                                                                       | code comment |
+| before record | The trailing text has no box of its own                                      | So its slotted content lays out as items of the row                                                                                            | code comment |
+| 2026-12-16    | `wrap-headline` and `wrap-supporting-text` aren't supported, use `multiline` | It doesn't render the parent's headline and supporting text wrappers. `multiline` lets the headline and supporting text wrap. Agreed on Slack. | bramkragten  |
