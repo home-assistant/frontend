@@ -10,12 +10,13 @@ import { registerRoute, setCatchHandler } from "workbox-routing";
 import {
   CacheFirst,
   NetworkFirst,
-  NetworkOnly,
   StaleWhileRevalidate,
 } from "workbox-strategies";
 import {
   createNavigationFallbackPlugin,
+  getInvalidProxyCredentialReason,
   noFallBackRegEx,
+  shouldBypassServiceWorker,
 } from "../util/service-worker-navigation";
 
 // eslint-disable-next-line @typescript-eslint/naming-convention
@@ -25,71 +26,6 @@ const NAVIGATION_CACHE = "navigation-cache";
 const NAVIGATION_TIMEOUT_SECONDS = 3;
 const NAVIGATION_MAX_ENTRIES = 50;
 const FILE_CACHE_MAX_ENTRIES = 500;
-
-// Camera / image proxy endpoints that carry credentials in the URL.
-// We pre-validate the credential in the service worker so obviously invalid
-// requests (signature expired, token missing) never reach the server and
-// don't trigger spurious "Login attempt" warnings from http.ban after BFCache
-// restore, tab resume, network change, or any other browser-initiated replay
-// of a stale `<img>` URL. This only covers subresources: navigation preload
-// sends a navigation to core before the worker runs.
-const proxyPathRegEx =
-  /^\/api\/(camera_proxy_stream|camera_proxy|image_proxy)\//;
-
-// Reject signatures this many ms before their nominal expiry to absorb small
-// client/server clock differences. Erring this direction only ever turns a
-// would-be valid request into a local 401; we cannot err the other way without
-// re-introducing the warnings this filter exists to prevent.
-const JWT_EXPIRY_SKEW_MS = 5000;
-
-const base64UrlDecode = (input: string): string => {
-  const normalized = input.replace(/-/g, "+").replace(/_/g, "/");
-  const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4);
-  return atob(padded);
-};
-
-const isJwtExpired = (jwt: string): boolean => {
-  try {
-    const parts = jwt.split(".");
-    if (parts.length !== 3) {
-      return false;
-    }
-    const payload = JSON.parse(base64UrlDecode(parts[1]));
-    if (typeof payload.exp !== "number") {
-      return false;
-    }
-    return payload.exp * 1000 < Date.now() + JWT_EXPIRY_SKEW_MS;
-  } catch (_err) {
-    // If we can't parse the JWT for any reason, defer to the server.
-    return false;
-  }
-};
-
-const handleProxyRequest: RouteHandler = async ({ request, event }) => {
-  const req = request as Request;
-  const url = new URL(req.url);
-
-  const token = url.searchParams.get("token");
-  if (token === "undefined" || token === "null" || token === "") {
-    return new Response(null, { status: 401, statusText: "Invalid token" });
-  }
-
-  const authSig = url.searchParams.get("authSig");
-  if (authSig && isJwtExpired(authSig)) {
-    return new Response(null, {
-      status: 401,
-      statusText: "Signature expired",
-    });
-  }
-
-  if (req.mode === "navigate" && event instanceof FetchEvent) {
-    const preloaded = await event.preloadResponse;
-    if (preloaded) {
-      return preloaded;
-    }
-  }
-  return fetch(req);
-};
 
 // The access token rotates, so keying on the full URL empties the cache every
 // rotation. Other params (such as brands' "placeholder") stay in the key.
@@ -194,34 +130,35 @@ const initRouting = () => {
 
   // Short-circuit camera/image proxy requests with an expired signature or a
   // missing/undefined token so they don't hit core and get logged as invalid
-  // login attempts. Registered before the generic /api route below so it wins.
+  // login attempts. Only match invalid credentials so valid streams (such as
+  // MJPEG camera_proxy_stream) bypass event.respondWith() completely.
   registerRoute(
-    ({ url, request }) =>
-      proxyPathRegEx.test(url.pathname) && request.method === "GET",
-    handleProxyRequest
+    ({ url, request, sameOrigin }) => {
+      if (!sameOrigin || request.method !== "GET") {
+        return false;
+      }
+      const reason = getInvalidProxyCredentialReason(url);
+      return reason ? { reason } : false;
+    },
+    async ({ params }) =>
+      new Response(null, {
+        status: 401,
+        statusText: (params as { reason: string }).reason,
+      })
   );
 
-  // Get api from network.
-  registerRoute(/\/(api|auth)\/.*/, new NetworkOnly());
-
-  // Signed URLs (such as media files under /media/ with an authSig) differ on
-  // every request, so caching them never produces a hit. With the catch-all
-  // route below, a photo slideshow would store one full-size image per slide
-  // until the browser's storage quota runs out.
-  registerRoute(
-    ({ url }) =>
-      url.origin === location.origin && url.searchParams.has("authSig"),
-    new NetworkOnly()
-  );
-
-  // Get manifest and onboarding from network.
-  registerRoute(/\/(?:manifest\.json|onboarding\.html)/, new NetworkOnly());
+  // API, auth, signed URLs (e.g. /media/ with authSig), manifest.json, and
+  // onboarding.html are excluded from the catch-all routes below instead of
+  // using NetworkOnly so Workbox never calls event.respondWith() for them.
+  // Otherwise Firefox aborts long downloads/streams after its 30s SW idle
+  // timeout, and signed URLs would fill Cache Storage if caught below.
 
   // A stale index imports deleted bundles, so the cache is only a fallback;
   // keyed by path so query params don't add entries. Only a 200 may replace
   // the cached shell: a proxy redirect is status 0 and would be replayed.
   registerRoute(
-    ({ request }) => request.mode === "navigate",
+    ({ url, request }) =>
+      request.mode === "navigate" && !shouldBypassServiceWorker(url),
     new NetworkFirst({
       cacheName: NAVIGATION_CACHE,
       networkTimeoutSeconds: NAVIGATION_TIMEOUT_SECONDS,
@@ -243,7 +180,8 @@ const initRouting = () => {
   // Every distinct URL is a new entry, like a /local image with a
   // cache-busting query, so cap the count rather than wait for the quota.
   registerRoute(
-    ({ url }) => url.origin === location.origin,
+    ({ url }) =>
+      url.origin === location.origin && !shouldBypassServiceWorker(url),
     new StaleWhileRevalidate({
       cacheName: "file-cache",
       plugins: [
@@ -388,6 +326,11 @@ self.addEventListener("install", (event) => {
       await Promise.all([
         caches.delete(cacheNames.runtime),
         caches.delete(NAVIGATION_CACHE),
+        self.registration.active
+          ? self.registration.navigationPreload
+              ?.disable()
+              .catch(() => undefined)
+          : undefined,
       ]);
       try {
         const cache = await caches.open(NAVIGATION_CACHE);
@@ -402,7 +345,10 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     Promise.all([
-      self.registration.navigationPreload?.enable(),
+      // Disable navigation preload so bypassed navigations (such as backup
+      // downloads or auth flows) don't fire a discarded preload GET before the
+      // browser falls back to a second native GET without respondWith().
+      self.registration.navigationPreload?.disable(),
       clients.claim(),
     ])
   );
