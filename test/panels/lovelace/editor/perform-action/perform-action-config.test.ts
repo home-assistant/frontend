@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   getPastePerformAction,
   getServiceActionTarget,
+  isPerformActionConfig,
   performActionToServiceAction,
   serviceActionToPerformAction,
 } from "../../../../../src/panels/lovelace/editor/perform-action/perform-action-config";
@@ -45,7 +46,6 @@ describe("perform action config", () => {
       serviceActionToPerformAction({
         action: "light.turn_on",
         metadata: {},
-        data: {},
         target: {},
         response_variable: "result",
       })
@@ -59,6 +59,16 @@ describe("perform action config", () => {
       action: "perform-action",
       perform_action: "light.turn_on",
       target: { entity_id: "light.kitchen" },
+    });
+  });
+
+  it("keeps empty data, so cleared fields don't get their defaults back", () => {
+    expect(
+      serviceActionToPerformAction({ action: "light.turn_on", data: {} })
+    ).toEqual({
+      action: "perform-action",
+      perform_action: "light.turn_on",
+      data: {},
     });
   });
 
@@ -85,5 +95,35 @@ describe("perform action config", () => {
         action: { action: "light.turn_on", target: "{{ target }}" },
       } as never)
     ).toBeUndefined();
+    expect(
+      getPastePerformAction({
+        action: {
+          action: "light.turn_on",
+          data: { brightness: "{{ level }}" },
+        },
+      })
+    ).toBeUndefined();
+    expect(
+      getPastePerformAction({
+        action: {
+          action: "light.turn_on",
+          target: { entity_id: "{{ entity }}" },
+        },
+      })
+    ).toBeUndefined();
+  });
+
+  it("only accepts YAML that performs a service", () => {
+    expect(
+      isPerformActionConfig({ action: "perform-action", perform_action: "a.b" })
+    ).toBe(true);
+    expect(
+      isPerformActionConfig({ action: "call-service", service: "a.b" })
+    ).toBe(true);
+    expect(isPerformActionConfig({ action: "toggle" })).toBe(false);
+    expect(
+      isPerformActionConfig({ action: "perform-action", perform_action: 1 })
+    ).toBe(false);
+    expect(isPerformActionConfig("perform-action")).toBe(false);
   });
 });

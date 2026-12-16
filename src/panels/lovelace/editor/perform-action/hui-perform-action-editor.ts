@@ -32,6 +32,7 @@ import {
 import type { DomainManifestLookup } from "../../../../data/integration";
 import type { CallServiceActionConfig } from "../../../../data/lovelace/config/action";
 import { describeServiceAction } from "../../../../data/script_i18n";
+import type { TargetSelector } from "../../../../data/selector";
 import "../../../config/automation/target/ha-automation-row-targets";
 import type { ActionRelatedContext } from "../../components/hui-action-editor";
 import {
@@ -85,6 +86,11 @@ export class HuiPerformActionEditor extends LitElement {
 
   private _target = memoizeOne(getServiceActionTarget);
 
+  private _targetSelector = memoizeOne(
+    (targetSpec?: TargetSelector["target"]): TargetSelector | undefined =>
+      targetSpec ? { target: targetSpec } : undefined
+  );
+
   protected firstUpdated() {
     this._i18n.loadBackendTranslation("services");
     // The target chips use the automation editor's strings
@@ -105,6 +111,7 @@ export class HuiPerformActionEditor extends LitElement {
     }
 
     const serviceAction = this._serviceAction(this.config);
+    const target = this._target(serviceAction);
     const targetSpec =
       this._services[computeDomain(service)]?.[computeObjectId(service)]
         ?.target;
@@ -125,11 +132,11 @@ export class HuiPerformActionEditor extends LitElement {
               this._manifests
             )}
             ${
-              targetSpec
+              targetSpec || Object.keys(target).length
                 ? html`<ha-automation-row-targets
-                    .target=${this._target(serviceAction)}
-                    .targetRequired=${true}
-                    .selector=${{ target: targetSpec }}
+                    .target=${target}
+                    .targetRequired=${!!targetSpec}
+                    .selector=${this._targetSelector(targetSpec)}
                   ></ha-automation-row-targets>`
                 : nothing
             }

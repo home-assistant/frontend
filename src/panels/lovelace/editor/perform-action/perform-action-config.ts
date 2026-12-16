@@ -1,5 +1,5 @@
 import type { HassServiceTarget } from "home-assistant-js-websocket";
-import { isTemplate } from "../../../../common/string/has-template";
+import { hasTemplate } from "../../../../common/string/has-template";
 import { getAutomationActionType } from "../../../../data/action";
 import type { AutomationClipboard } from "../../../../data/automation";
 import type { CallServiceActionConfig } from "../../../../data/lovelace/config/action";
@@ -55,11 +55,26 @@ export const serviceActionToPerformAction = (
     ...options,
     action: "perform-action",
     perform_action: action.action ?? "",
-    ...(action.data && Object.keys(action.data).length
-      ? { data: action.data }
-      : {}),
+    // An empty `data` stays, so the service defaults don't come back
+    ...(action.data ? { data: action.data } : {}),
     ...(Object.keys(target).length ? { target } : {}),
   };
+};
+
+/** Whether a value, like one written in YAML, is an action that performs a service. */
+export const isPerformActionConfig = (
+  value: unknown
+): value is PerformActionConfig => {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  const config = value as Record<string, unknown>;
+  return (
+    (config.action === "perform-action" || config.action === "call-service") &&
+    (["perform_action", "service"] as const).every(
+      (key) => config[key] === undefined || typeof config[key] === "string"
+    )
+  );
 };
 
 const TARGET_KEYS = ["entity_id", "device_id", "area_id"] as const;
@@ -80,7 +95,7 @@ export const getServiceActionTarget = (
 
 /**
  * The action in the automation clipboard, when a dashboard can perform it:
- * it performs a service that isn't a template.
+ * it performs a service without templates, which dashboards don't render.
  */
 export const getPastePerformAction = (
   clipboard?: AutomationClipboard
@@ -91,8 +106,8 @@ export const getPastePerformAction = (
     getAutomationActionType(action) !== "service" ||
     typeof action.action !== "string" ||
     !action.action.includes(".") ||
-    isTemplate(action.action) ||
-    typeof action.target === "string"
+    typeof action.target === "string" ||
+    hasTemplate([action.action, action.data, action.target])
   ) {
     return undefined;
   }

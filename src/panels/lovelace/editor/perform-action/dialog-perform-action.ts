@@ -33,6 +33,7 @@ import { DialogMixin } from "../../../../dialogs/dialog-mixin";
 import type { ValueChangedEvent } from "../../../../types";
 import {
   getPerformActionService,
+  isPerformActionConfig,
   performActionToServiceAction,
   serviceActionToPerformAction,
 } from "./perform-action-config";
@@ -40,6 +41,13 @@ import type { PerformActionDialogParams } from "./show-dialog-perform-action";
 
 type MenuAction = "run" | "replace" | "toggle_yaml";
 
+/**
+ * @element dialog-perform-action
+ *
+ * @summary
+ * Edits a dashboard action that performs a service. Every change is passed on
+ * right away, there is nothing to save.
+ */
 @customElement("dialog-perform-action")
 export class DialogPerformAction extends DialogMixin<PerformActionDialogParams>(
   LitElement
@@ -71,12 +79,17 @@ export class DialogPerformAction extends DialogMixin<PerformActionDialogParams>(
     }
     this._config = this.params.config;
     this._yamlMode = false;
-    // A broken action keeps its picker, so another service can be picked
-    const service = getPerformActionService(this._config);
-    this._showPicker =
+    this._showPicker = this._needsPicker(this._config);
+  }
+
+  // A broken action shows the picker, so another service can be picked
+  private _needsPicker(config: CallServiceActionConfig): boolean {
+    const service = getPerformActionService(config);
+    return (
       !service ||
       isTemplate(service) ||
-      !this._services?.[computeDomain(service)]?.[computeObjectId(service)];
+      !this._services?.[computeDomain(service)]?.[computeObjectId(service)]
+    );
   }
 
   protected firstUpdated() {
@@ -165,14 +178,15 @@ export class DialogPerformAction extends DialogMixin<PerformActionDialogParams>(
     );
   }
 
-  private _yamlChanged(
-    ev: CustomEvent<{ value: CallServiceActionConfig; isValid: boolean }>
-  ) {
+  private _yamlChanged(ev: CustomEvent<{ value: unknown; isValid: boolean }>) {
     ev.stopPropagation();
-    if (!ev.detail.isValid || !ev.detail.value) {
+    const { value, isValid } = ev.detail;
+    if (!isValid || !isPerformActionConfig(value)) {
       return;
     }
-    this._setConfig(ev.detail.value);
+    this._setConfig(
+      serviceActionToPerformAction(performActionToServiceAction(value), value)
+    );
   }
 
   private async _menuSelected(ev: HaDropdownSelectEvent<MenuAction>) {
@@ -188,6 +202,9 @@ export class DialogPerformAction extends DialogMixin<PerformActionDialogParams>(
         break;
       }
       case "toggle_yaml":
+        if (this._yamlMode) {
+          this._showPicker ||= this._needsPicker(config);
+        }
         this._yamlMode = !this._yamlMode;
         break;
     }
