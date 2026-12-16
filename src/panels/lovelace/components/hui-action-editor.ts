@@ -37,7 +37,6 @@ import { canToggleState } from "../../../common/entity/can_toggle_state";
 import { canToggleDomain } from "../../../common/entity/can_toggle_domain";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import "../editor/perform-action/hui-perform-action-editor";
-import { PerformActionController } from "../editor/perform-action/perform-action-controller";
 
 export type UiAction = Exclude<ActionConfig["action"], "fire-dom-event">;
 
@@ -136,12 +135,6 @@ export class HuiActionEditor extends LitElement {
     const config = this.config as UrlActionConfig | undefined;
     return config?.url_path || "";
   }
-
-  private _performAction = new PerformActionController(this, {
-    context: () => this.context,
-    label: () => this.label,
-    valueChanged: (value) => fireEvent(this, "value-changed", { value }),
-  });
 
   private _navigateSchema = memoizeOne(
     (
@@ -328,12 +321,6 @@ export class HuiActionEditor extends LitElement {
     }
     if (value === "default" || !value) {
       fireEvent(this, "value-changed", { value: undefined });
-      return;
-    }
-
-    if (value === "perform-action") {
-      fireEvent(this, "value-changed", { value: { action: value } });
-      this._performAction.add({ action: value });
       return;
     }
 

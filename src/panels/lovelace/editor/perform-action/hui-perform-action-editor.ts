@@ -5,6 +5,7 @@ import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import "@home-assistant/components/card";
 import { consume } from "../../../../common/decorators/consume";
+import { getStorage } from "../../../../common/decorators/storage";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { computeDomain } from "../../../../common/entity/compute_domain";
 import { computeObjectId } from "../../../../common/entity/compute_object_id";
@@ -12,6 +13,7 @@ import "../../../../components/automation/ha-automation-row";
 import "../../../../components/ha-button";
 import "../../../../components/ha-service-icon";
 import "../../../../components/ha-svg-icon";
+import type { AutomationClipboard } from "../../../../data/automation";
 import {
   internationalizationContext,
   manifestsContext,
@@ -19,17 +21,27 @@ import {
 } from "../../../../data/context";
 import type { DomainManifestLookup } from "../../../../data/integration";
 import type { CallServiceActionConfig } from "../../../../data/lovelace/config/action";
+import type { ServiceAction } from "../../../../data/script";
 import { describeServiceAction } from "../../../../data/script_i18n";
 import type { TargetSelector } from "../../../../data/selector";
+import { closeDialog } from "../../../../dialogs/make-dialog-manager";
+import { createAction } from "../../../config/automation/automation-element-config";
+import {
+  PASTE_VALUE,
+  showAddAutomationElementDialog,
+} from "../../../config/automation/show-add-automation-element-dialog";
 import "../../../config/automation/target/ha-automation-row-targets";
 import type { ActionRelatedContext } from "../../components/hui-action-editor";
 import {
+  getPastePerformAction,
   getPerformActionService,
+  getPerformActionTarget,
   getServiceActionTarget,
   performActionToServiceAction,
+  serviceActionToPerformAction,
   type PerformActionConfig,
 } from "./perform-action-config";
-import { PerformActionController } from "./perform-action-controller";
+import { showPerformActionDialog } from "./show-dialog-perform-action";
 
 /**
  * @element hui-perform-action-editor
@@ -59,12 +71,6 @@ export class HuiPerformActionEditor extends LitElement {
   @state()
   @consume({ context: manifestsContext, subscribe: true })
   private _manifests?: DomainManifestLookup;
-
-  private _performAction = new PerformActionController(this, {
-    context: () => this.context,
-    label: () => this.label,
-    valueChanged: (value) => fireEvent(this, "value-changed", { value }),
-  });
 
   private _serviceAction = memoizeOne(performActionToServiceAction);
 
@@ -132,12 +138,49 @@ export class HuiPerformActionEditor extends LitElement {
   }
 
   private _add() {
-    this._performAction.add(this.config);
+    const paste = getPastePerformAction(
+      getStorage("sessionStorage").getValue<AutomationClipboard>(
+        "automationClipboard"
+      )
+    );
+    showAddAutomationElementDialog(this, {
+      type: "action",
+      servicesOnly: true,
+      documentationPath: "/dashboards/actions/",
+      target: getPerformActionTarget(this.context),
+      clipboardItem: paste ? "service" : undefined,
+      add: (key, target) => {
+        const action =
+          key === PASTE_VALUE && paste ? paste : createAction(key, target);
+        this._picked(
+          serviceActionToPerformAction(action as ServiceAction, this.config)
+        );
+      },
+    });
+  }
+
+  // Only one dialog at a time over the card editor
+  private async _picked(config: CallServiceActionConfig) {
+    this._valueChanged(config);
+    await closeDialog("add-automation-element-dialog");
+    this._showEditDialog(config);
   }
 
   private _edit() {
-    this._performAction.edit(this.config as CallServiceActionConfig);
+    this._showEditDialog(this.config as CallServiceActionConfig);
   }
+
+  private _showEditDialog(config: CallServiceActionConfig) {
+    showPerformActionDialog(this, {
+      config,
+      subtitle: this.label,
+      valueChanged: this._valueChanged,
+    });
+  }
+
+  private _valueChanged = (config: CallServiceActionConfig) => {
+    fireEvent(this, "value-changed", { value: config });
+  };
 
   static styles = css`
     hac-card {
