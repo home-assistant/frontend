@@ -88,6 +88,7 @@ Extends `ha-list-base`. See its record. Only the differences from the parent are
 `[review]`
 
 - Extends `HaListBase` and renders a lazily loaded `lit-virtualizer`.
+- Rows that are list items get their tab order through `setRovingTabIndex()`. Other rows get `tabindex` directly.
 - Theme-facing custom properties are public API.
 
 ## 4. Usage
