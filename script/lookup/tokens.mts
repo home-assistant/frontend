@@ -29,6 +29,32 @@ const THEME_DIR = "src/resources/theme";
 
 const VAR = /var\(\s*(--[\w-]+)\s*(?:,\s*((?:[^()]|\([^()]*\))*?))?\s*\)/g;
 
+// Runtime cascade order from src/resources/theme/theme.ts, color/index.ts, and
+// apply_themes_on_element.ts (later definitions override earlier ones).
+const EXPORT_CASCADE_ORDER = new Map(
+  [
+    "coreStyles",
+    "mainStyles",
+    "typographyStyles",
+    "semanticStyles",
+    "coreColorStyles",
+    "semanticColorStyles",
+    "colorStyles",
+    "waColorStyles",
+    "waMainStyles",
+    "animationStyles",
+    "darkSemanticStyles",
+    "darkColorStyles",
+    "darkSemanticColorStyles",
+  ].map((name, idx) => [name, idx])
+);
+
+const TOKEN_CONTEXTS: readonly TokenContext[] = [
+  "light",
+  "dark",
+  "reduced-motion",
+];
+
 export type TokenContext = "light" | "dark" | "reduced-motion";
 
 export interface TokenDefinition {
@@ -137,6 +163,11 @@ export function loadTokens(root: string): TokenIndex {
     .sort()
     .flatMap((file) =>
       parseThemeFile(readFileSync(join(root, file), "utf8"), file)
+    )
+    .sort(
+      (a, b) =>
+        (EXPORT_CASCADE_ORDER.get(a.exportName) ?? Number.MAX_SAFE_INTEGER) -
+        (EXPORT_CASCADE_ORDER.get(b.exportName) ?? Number.MAX_SAFE_INTEGER)
     );
 
   const byName = new Map<string, TokenDefinition[]>();
@@ -148,13 +179,26 @@ export function loadTokens(root: string): TokenIndex {
   return { definitions, byName };
 }
 
+const lastMatch = <T,>(
+  items: readonly T[],
+  predicate: (item: T) => boolean
+): T | undefined => {
+  for (let i = items.length - 1; i >= 0; i--) {
+    if (predicate(items[i])) {
+      return items[i];
+    }
+  }
+
+  return undefined;
+};
+
 const lookupFor =
   (index: TokenIndex, context: TokenContext) => (name: string) => {
     const defs = index.byName.get(name) ?? [];
 
     return (
-      defs.find((d) => d.context === context) ??
-      defs.find((d) => d.context === "light")
+      lastMatch(defs, (d) => d.context === context) ??
+      lastMatch(defs, (d) => d.context === "light")
     )?.value;
   };
 
@@ -195,7 +239,9 @@ function cmdGet(args: string[], index: TokenIndex): void {
     );
   }
 
-  for (const context of new Set(defs.map((d) => d.context))) {
+  const directContexts = new Set(defs.map((d) => d.context));
+
+  const resolveContext = (context: TokenContext) => {
     const chain: string[] = [];
     const lookup = lookupFor(index, context);
 
@@ -205,8 +251,35 @@ function cmdGet(args: string[], index: TokenIndex): void {
       return lookup(n);
     });
 
-    const via = chain.length > 1 ? ` (via ${chain.join(" -> ")})` : "";
-    out(`  resolved ${context}: ${resolved}${via}`);
+    return { resolved, chain };
+  };
+
+  const lightResult = directContexts.has("light")
+    ? resolveContext("light")
+    : undefined;
+
+  for (const context of TOKEN_CONTEXTS) {
+    if (context === "light" && !lightResult) {
+      continue;
+    }
+
+    const result =
+      context === "light" && lightResult
+        ? lightResult
+        : resolveContext(context);
+
+    if (
+      context !== "light" &&
+      !directContexts.has(context) &&
+      (!lightResult || result.resolved === lightResult.resolved)
+    ) {
+      continue;
+    }
+
+    const via =
+      result.chain.length > 1 ? ` (via ${result.chain.join(" -> ")})` : "";
+
+    out(`  resolved ${context}: ${result.resolved}${via}`);
   }
 
   const pattern = new RegExp(`var\\(\\s*${name}\\s*[,)]`);
@@ -247,10 +320,12 @@ function cmdSearch(args: string[], index: TokenIndex): void {
     const shown = !name.startsWith(prefix)
       ? undefined
       : values.value
-        ? defs.find((d) =>
+        ? lastMatch(defs, (d) =>
             `${d.value}\n${resolveDef(index, d)}`.toLowerCase().includes(query)
           )
-        : terms.every((t) => name.includes(t)) && defs[0];
+        : terms.every((t) => name.includes(t)) &&
+          (lastMatch(defs, (d) => d.context === "light") ??
+            defs[defs.length - 1]);
 
     return shown ? [{ name, defs, shown }] : [];
   });
