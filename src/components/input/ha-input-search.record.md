@@ -61,7 +61,7 @@ Extends `ha-input`. See its record. Only the differences from the parent are lis
 **Content** `[review]`
 
 - `content.1` Without a label or placeholder, the placeholder is the localised "Search".
-- `content.2` Mismatch: the placeholder falls back to the English "Search" when no translations are available.
+- `content.2` The placeholder falls back to the English "Search" when no translations are available. This is on purpose, see the decision log.
 
 **Accessibility**
 
@@ -92,5 +92,6 @@ Extends `ha-input`. See its record. Only the differences from the parent are lis
 
 ## 5. Decision log
 
-| Date | Decision | Reason | By  |
-| ---- | -------- | ------ | --- |
+| Date       | Decision                                                   | Reason                                                                                                                                                                                                                          | By          |
+| ---------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| 2026-12-16 | English fallback when a translation is missing, on purpose | The build fills every language with English. A fallback only shows while translations load, in the gallery, and in custom cards or panels. Loading the English translations as well (option C) isn't worth it. Agreed on Slack. | bramkragten |
