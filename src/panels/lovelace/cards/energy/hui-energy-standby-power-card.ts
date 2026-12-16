@@ -238,6 +238,10 @@ export class HuiEnergyStandbyPowerCard
     }
     if (fetchKey === this._fetchKey) {
       this._result = result;
+      if (result.error) {
+        // Fetch again on the next energy data update
+        this._fetchKey = undefined;
+      }
     }
   }
 
