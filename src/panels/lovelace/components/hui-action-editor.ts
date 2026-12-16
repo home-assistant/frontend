@@ -25,20 +25,19 @@ import type {
 } from "../../../components/ha-form/types";
 import "../../../components/ha-navigation-picker";
 import type { HaSelectSelectEvent } from "../../../components/ha-select";
-import "../../../components/ha-service-control";
 import "../../../components/input/ha-input";
 import type { HaInput } from "../../../components/input/ha-input";
 import { servicesContext, statesContext } from "../../../data/context";
 import type {
   ActionConfig,
-  CallServiceActionConfig,
   NavigateActionConfig,
   UrlActionConfig,
 } from "../../../data/lovelace/config/action";
-import type { ServiceAction } from "../../../data/script";
 import { canToggleState } from "../../../common/entity/can_toggle_state";
 import { canToggleDomain } from "../../../common/entity/can_toggle_domain";
 import { computeDomain } from "../../../common/entity/compute_domain";
+import "../editor/perform-action/hui-perform-action-editor";
+import { PerformActionController } from "../editor/perform-action/perform-action-controller";
 
 export type UiAction = Exclude<ActionConfig["action"], "fire-dom-event">;
 
@@ -138,20 +137,11 @@ export class HuiActionEditor extends LitElement {
     return config?.url_path || "";
   }
 
-  get _service(): string {
-    const config = this.config as CallServiceActionConfig;
-    return config?.perform_action || config?.service || "";
-  }
-
-  private _serviceAction = memoizeOne(
-    (config: CallServiceActionConfig): ServiceAction => ({
-      action: this._service,
-      ...(config.data || config.service_data
-        ? { data: config.data ?? config.service_data }
-        : null),
-      target: config.target,
-    })
-  );
+  private _performAction = new PerformActionController(this, {
+    context: () => this.context,
+    label: () => this.label,
+    valueChanged: (value) => fireEvent(this, "value-changed", { value }),
+  });
 
   private _navigateSchema = memoizeOne(
     (
@@ -298,11 +288,12 @@ export class HuiActionEditor extends LitElement {
         this.config?.action === "call-service" ||
         this.config?.action === "perform-action"
           ? html`
-              <ha-service-control
-                .value=${this._serviceAction(this.config)}
-                narrow
-                @value-changed=${this._serviceValueChanged}
-              ></ha-service-control>
+              <hui-perform-action-editor
+                .config=${this.config}
+                .context=${this.context}
+                .label=${this.label}
+                @value-changed=${this._formValueChanged}
+              ></hui-perform-action-editor>
             `
           : nothing
       }
@@ -340,14 +331,16 @@ export class HuiActionEditor extends LitElement {
       return;
     }
 
+    if (value === "perform-action") {
+      fireEvent(this, "value-changed", { value: { action: value } });
+      this._performAction.add({ action: value });
+      return;
+    }
+
     let data;
     switch (value) {
       case "url": {
         data = { url_path: this._url_path };
-        break;
-      }
-      case "perform-action": {
-        data = { perform_action: this._service };
         break;
       }
       case "navigate": {
@@ -389,29 +382,6 @@ export class HuiActionEditor extends LitElement {
   private _computeFormLabel = (schema: SchemaUnion<typeof ASSIST_SCHEMA>) =>
     this._localize(`ui.panel.lovelace.editor.action-editor.${schema.name}`);
 
-  private _serviceValueChanged(ev: CustomEvent) {
-    ev.stopPropagation();
-    const value = {
-      ...this.config!,
-      action: "perform-action",
-      perform_action: ev.detail.value.action || "",
-      data: ev.detail.value.data,
-      target: ev.detail.value.target || {},
-    };
-    if (!ev.detail.value.data) {
-      delete value.data;
-    }
-    // "service_data" is allowed for backwards compatibility but replaced with "data" on write
-    if ("service_data" in value) {
-      delete value.service_data;
-    }
-    if ("service" in value) {
-      delete value.service;
-    }
-
-    fireEvent(this, "value-changed", { value });
-  }
-
   static styles = css`
     .header {
       display: flex;
@@ -424,19 +394,14 @@ export class HuiActionEditor extends LitElement {
     ha-input {
       width: 100%;
     }
-    ha-service-control,
     ha-navigation-picker,
     ha-form {
       display: block;
     }
     ha-input,
-    ha-service-control,
     ha-navigation-picker,
     ha-form {
       margin-top: 8px;
-    }
-    ha-service-control {
-      --service-control-padding: 0;
     }
   `;
 }

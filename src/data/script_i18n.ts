@@ -51,6 +51,61 @@ const shouldShowDomainPrefix = (
   return manifest.integration_type !== "entity" || !manifest.is_built_in;
 };
 
+/**
+ * Describes an action that performs a service: its name, with the integration
+ * in front unless it's a built-in entity integration.
+ */
+export const describeServiceAction = (
+  config: ActionTypes["service"],
+  localize: LocalizeFunc,
+  locale: FrontendLocaleData,
+  services: HassServices,
+  manifests?: DomainManifestLookup
+): string => {
+  // Configs that were not migrated, like the one in a trace, can still use
+  // the legacy `service` key.
+  const serviceId = config.action ?? (config as { service?: string }).service;
+
+  const targets: string[] = [];
+  const targetOrData = config.target || config.data;
+  if (typeof targetOrData === "string" && isTemplate(targetOrData)) {
+    targets.push(
+      localize(
+        `${actionTranslationBaseKey}.service.description.target_template`,
+        { name: "target" }
+      )
+    );
+  }
+
+  if (config.service_template || (serviceId && isTemplate(serviceId))) {
+    return localize(
+      targets.length
+        ? `${actionTranslationBaseKey}.service.description.service_based_on_template`
+        : `${actionTranslationBaseKey}.service.description.service_based_on_template_no_targets`,
+      {
+        targets: formatListWithAnds(locale, targets),
+      }
+    );
+  }
+
+  if (serviceId) {
+    const [domain, serviceName] = serviceId.split(".", 2);
+    const descriptionPlaceholders =
+      services[domain]?.[serviceName]?.description_placeholders;
+    const service =
+      localize(
+        `component.${domain}.services.${serviceName}.name`,
+        descriptionPlaceholders
+      ) || services[domain]?.[serviceName]?.name;
+
+    if (service && shouldShowDomainPrefix(domain, manifests)) {
+      return `${domainToName(localize, domain)}: ${service}`;
+    }
+    return service || serviceId;
+  }
+  return localize(`${actionTranslationBaseKey}.service.description.service`);
+};
+
 export const describeAction = <T extends ActionType>(
   action: ActionTypes[T],
   entityRegistry: EntityRegistryEntry[],
@@ -123,49 +178,13 @@ const tryDescribeAction = <T extends ActionType>(
   }
 
   if (actionType === "service") {
-    const config = action as ActionTypes["service"];
-    // Configs that were not migrated, like the one in a trace, can still use
-    // the legacy `service` key.
-    const serviceId = config.action ?? (config as { service?: string }).service;
-
-    const targets: string[] = [];
-    const targetOrData = config.target || config.data;
-    if (typeof targetOrData === "string" && isTemplate(targetOrData)) {
-      targets.push(
-        localize(
-          `${actionTranslationBaseKey}.service.description.target_template`,
-          { name: "target" }
-        )
-      );
-    }
-
-    if (config.service_template || (serviceId && isTemplate(serviceId))) {
-      return localize(
-        targets.length
-          ? `${actionTranslationBaseKey}.service.description.service_based_on_template`
-          : `${actionTranslationBaseKey}.service.description.service_based_on_template_no_targets`,
-        {
-          targets: formatListWithAnds(locale, targets),
-        }
-      );
-    }
-
-    if (serviceId) {
-      const [domain, serviceName] = serviceId.split(".", 2);
-      const descriptionPlaceholders =
-        services[domain]?.[serviceName]?.description_placeholders;
-      const service =
-        localize(
-          `component.${domain}.services.${serviceName}.name`,
-          descriptionPlaceholders
-        ) || services[domain]?.[serviceName]?.name;
-
-      if (service && shouldShowDomainPrefix(domain, manifests)) {
-        return `${domainToName(localize, domain)}: ${service}`;
-      }
-      return service || serviceId;
-    }
-    return localize(`${actionTranslationBaseKey}.service.description.service`);
+    return describeServiceAction(
+      action as ActionTypes["service"],
+      localize,
+      locale,
+      services,
+      manifests
+    );
   }
 
   if (actionType === "delay") {
