@@ -90,6 +90,8 @@ export class HuiEntityFilterCard
 
   @state() private _entityIds?: string[];
 
+  private _latestStates?: HassEntityStates;
+
   // Keeps the previous states object until a tracked entity changes, so
   // unrelated state updates don't rerun the filter.
   @state()
@@ -97,6 +99,7 @@ export class HuiEntityFilterCard
     context: statesContext,
     subscribe: true,
     transform: function (this: HuiEntityFilterCard, states) {
+      this._latestStates = states ?? undefined;
       const previous = this._states;
       if (
         previous &&
@@ -211,7 +214,7 @@ export class HuiEntityFilterCard
       this._element.layout = this.layout;
     }
     if (
-      !this._states ||
+      !this._latestStates ||
       !this._i18n ||
       !this._hassConfig ||
       !this._config ||
@@ -221,7 +224,7 @@ export class HuiEntityFilterCard
       return;
     }
 
-    const states = this._states;
+    const states = this._latestStates;
     const conditionHass: ConditionHass = {
       states,
       user: this._hassConfig.user,
