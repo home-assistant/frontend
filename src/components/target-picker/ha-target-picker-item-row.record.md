@@ -104,7 +104,7 @@ Built on `LitElement`. One row for a picked entity, device, area, floor or label
 `[review]`
 
 - A `LitElement` that renders `ha-list-item-button` or `ha-list-item-base`, and itself again for sub rows.
-- Mismatch: styles use `:host([expand])`, but `expand` isn't reflected. It only matches when the attribute is set in the template, as for sub rows.
+- Expanded rows show the entity count in smaller, secondary text, also when `expand` is set as a property.
 
 ## 4. Usage
 
@@ -112,8 +112,9 @@ Built on `LitElement`. One row for a picked entity, device, area, floor or label
 
 ## 5. Decision log
 
-| Date          | Decision                                                       | Reason                                                                                                          | By           |
-| ------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------ |
-| before record | The replaced state only shows when a replacement is left       | If every replacement was deleted or filtered out, the row falls back to not found.                              | code comment |
-| before record | The target picker opens the details                            | It knows what is excluded from the whole target.                                                                | code comment |
-| before record | A replaced device is shown with the primary replacement's name | Instead of the removed device's ID. It falls back to the first remaining device if the primary one was deleted. | code comment |
+| Date          | Decision                                                       | Reason                                                                                                          | By             |
+| ------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | -------------- |
+| before record | The replaced state only shows when a replacement is left       | If every replacement was deleted or filtered out, the row falls back to not found.                              | code comment   |
+| before record | The target picker opens the details                            | It knows what is excluded from the whole target.                                                                | code comment   |
+| before record | A replaced device is shown with the primary replacement's name | Instead of the removed device's ID. It falls back to the first remaining device if the primary one was deleted. | code comment   |
+| 2026-12-15    | Style that never applied fixed                                 | `expand` is now reflected, so the expanded style applies however it is set                                      | matthiasdebaat |

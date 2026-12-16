@@ -1,6 +1,7 @@
 import type { ContextType } from "@lit/context";
 import {
   mdiDelete,
+  mdiDotsVertical,
   mdiHelpCircleOutline,
   mdiMemoryArrowDown,
   mdiPlus,
@@ -15,7 +16,10 @@ import { DataTableSettingsController } from "../../../common/controllers/data-ta
 import { consume } from "../../../common/decorators/consume";
 import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { transform } from "../../../common/decorators/transform";
-import type { HASSDomEvent } from "../../../common/dom/fire_event";
+import type {
+  HASSDomCurrentTargetEvent,
+  HASSDomEvent,
+} from "../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import { hasRejectedItems } from "../../../common/util/promise-all-settled-results";
 import "../../../components/chips/ha-assist-chip";
@@ -25,9 +29,16 @@ import type {
   SelectionChangedEvent,
 } from "../../../components/data-table/ha-data-table";
 import "../../../components/ha-button";
+import "../../../components/ha-dropdown";
+import type {
+  HaDropdown,
+  HaDropdownSelectEvent,
+} from "../../../components/ha-dropdown";
+import "../../../components/ha-dropdown-item";
 import "../../../components/ha-icon-button";
-import "../../../components/ha-icon-overflow-menu";
+import type { HaIconButton } from "../../../components/ha-icon-button";
 import "../../../components/ha-relative-time";
+import "../../../components/ha-svg-icon";
 import type { TagTrigger } from "../../../data/automation";
 import { showAutomationEditor } from "../../../data/automation";
 import {
@@ -82,6 +93,12 @@ export class HaConfigTags extends LitElement {
 
   @query("hass-tabs-subpage-data-table", true)
   private _dataTable!: HaTabsSubpageDataTable;
+
+  @query("#overflow-menu") private _overflowMenu?: HaDropdown;
+
+  private _overflowTag?: TagRowData;
+
+  private _openingOverflow = false;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
@@ -174,28 +191,48 @@ export class HaConfigTags extends LitElement {
         hideable: false,
         type: "overflow-menu",
         template: (tag) => html`
-          <ha-icon-overflow-menu
-            narrow
-            .items=${[
-              {
-                label: localize("ui.panel.config.tag.create_automation"),
-                path: mdiRobot,
-                action: () => this._createAutomation(tag),
-              },
-              {
-                label: localize("ui.common.delete"),
-                path: mdiDelete,
-                action: () => this._removeTag(tag),
-                warning: true,
-              },
-            ]}
-          >
-          </ha-icon-overflow-menu>
+          <ha-icon-button
+            .tag=${tag}
+            .label=${localize("ui.common.overflow_menu")}
+            .path=${mdiDotsVertical}
+            @click=${this._toggleOverflowMenu}
+          ></ha-icon-button>
         `,
       };
       return columns;
     }
   );
+
+  private _toggleOverflowMenu = (
+    ev: HASSDomCurrentTargetEvent<HaIconButton & { tag: TagRowData }>
+  ) => {
+    if (!this._overflowMenu) {
+      return;
+    }
+
+    if (this._overflowMenu.anchorElement === ev.currentTarget) {
+      this._overflowMenu.anchorElement = undefined;
+      return;
+    }
+    this._openingOverflow = true;
+    this._overflowMenu.anchorElement = ev.currentTarget;
+    this._overflowTag = ev.currentTarget.tag;
+    this._overflowMenu.open = true;
+  };
+
+  private _overflowMenuOpened = () => {
+    this._openingOverflow = false;
+  };
+
+  private _overflowMenuClosed = () => {
+    // changing the anchorElement triggers a close event, ignore it
+    if (this._openingOverflow || !this._overflowMenu) {
+      return;
+    }
+
+    this._overflowMenu.anchorElement = undefined;
+    this._overflowTag = undefined;
+  };
 
   private _data = memoizeOne((tags: Tag[]): TagRowData[] =>
     tags.map((tag) => ({
@@ -302,8 +339,40 @@ export class HaConfigTags extends LitElement {
           ${this._localize("ui.panel.config.tag.add_tag")}
         </ha-button>
       </hass-tabs-subpage-data-table>
+      <ha-dropdown
+        id="overflow-menu"
+        @wa-select=${this._handleOverflowAction}
+        @wa-after-show=${this._overflowMenuOpened}
+        @wa-after-hide=${this._overflowMenuClosed}
+      >
+        <ha-dropdown-item value="create_automation">
+          <ha-svg-icon slot="icon" .path=${mdiRobot}></ha-svg-icon>
+          ${this._localize("ui.panel.config.tag.create_automation")}
+        </ha-dropdown-item>
+        <ha-dropdown-item variant="danger" value="delete">
+          <ha-svg-icon slot="icon" .path=${mdiDelete}></ha-svg-icon>
+          ${this._localize("ui.common.delete")}
+        </ha-dropdown-item>
+      </ha-dropdown>
     `;
   }
+
+  private _handleOverflowAction = (ev: HaDropdownSelectEvent) => {
+    const action = ev.detail.item.value;
+
+    if (!action || !this._overflowTag) {
+      return;
+    }
+
+    switch (action) {
+      case "create_automation":
+        this._createAutomation(this._overflowTag);
+        break;
+      case "delete":
+        this._removeTag(this._overflowTag);
+        break;
+    }
+  };
 
   private _handleWriteClick = (ev: Event) =>
     this._openWrite((ev.currentTarget as any).tag);

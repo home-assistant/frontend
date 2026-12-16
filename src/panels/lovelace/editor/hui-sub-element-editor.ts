@@ -27,7 +27,7 @@ declare global {
 
 @customElement("hui-sub-element-editor")
 export class HuiSubElementEditor extends LitElement {
-  public hass!: HomeAssistant;
+  public hass?: HomeAssistant;
 
   @property({ attribute: false }) public config!: SubElementEditorConfig;
 
@@ -95,13 +95,15 @@ export class HuiSubElementEditor extends LitElement {
       return html`
         <hui-form-element-editor
           class="editor"
-          .hass=${this.hass}
           .value=${this.config.elementConfig}
           .form=${this.form}
           .context=${this.config.context}
           @config-changed=${this._handleConfigChanged}
         ></hui-form-element-editor>
       `;
+    }
+    if (!this.hass) {
+      return nothing;
     }
     switch (type) {
       case "row":

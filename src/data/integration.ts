@@ -207,12 +207,12 @@ export const fetchIntegrationLogInfo = (conn) =>
   });
 
 export const setIntegrationLogLevel = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   integration: string,
   level: string,
   persistence: IntegrationLogPersistance
 ) =>
-  hass.callWS({
+  callWS({
     type: "logger/integration_log_level",
     integration,
     level,
