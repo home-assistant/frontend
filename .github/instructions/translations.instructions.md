@@ -6,6 +6,16 @@ applyTo: "src/translations/en.json,src/**/*.ts,cast/**/*.ts,demo/**/*.ts,gallery
 
 Check `src/translations/en.json` and localization calls (`localize(...)`, `hass.localize(...)`, `this._localize(...)`) for unused, orphaned, or mismatched translation keys. For copy style and localization rules, follow `.agents/skills/ha-frontend-user-facing-text/SKILL.md`.
 
+Run the bundled lookup script before searching `src/translations/en.json` or callers by hand:
+
+```bash
+node script/lookup/translations.mts check-diff
+node script/lookup/translations.mts get <dotted.key>
+node script/lookup/translations.mts refs <dotted.key>
+```
+
+`check-diff [base]` reports added, removed, and changed keys, flags unused added keys and orphaned keys (distinguishing static references, `[%key:...%]` references, and dynamic lookup candidates), checks dynamically constructed frontend keys against `en.json`, and verifies placeholder names against `en.json` and `NAME_PLACEHOLDERS`. Verify any flagged dynamic candidates in their referenced files before reporting them as issues.
+
 ## Unused and orphaned keys
 
 - **Unused added keys**: For every translation key added to `src/translations/en.json`, verify that code in the repository actually reads it. Flag keys that are never referenced (for example, form or editor keys added under a new card's namespace when the editor reads labels from a shared namespace).
