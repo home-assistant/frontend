@@ -14,10 +14,10 @@ export const getSupervisorUpdateConfig = async (
   });
 
 export const updateSupervisorUpdateConfig = async (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   config: Partial<SupervisorUpdateConfig>
 ) =>
-  hass.callWS({
+  callWS({
     type: "hassio/update/config/update",
     ...config,
   });

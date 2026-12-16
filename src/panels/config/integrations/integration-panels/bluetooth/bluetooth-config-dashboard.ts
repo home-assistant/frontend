@@ -1,3 +1,4 @@
+import type { ContextType } from "@lit/context";
 import {
   mdiAccessPoint,
   mdiAlertCircleOutline,
@@ -7,11 +8,14 @@ import {
   mdiLinkVariant,
   mdiVectorPolyline,
 } from "@mdi/js";
-import type { UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { LitElement, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
+import { transform } from "../../../../../common/decorators/transform";
 import "../../../../../components/animation/ha-fade-in";
 import "../../../../../components/ha-alert";
 import "../../../../../components/ha-button";
@@ -35,16 +39,55 @@ import {
   subscribeBluetoothScannerState,
 } from "../../../../../data/bluetooth";
 import type { ConfigEntry } from "../../../../../data/config_entries";
+import { ConnectionSubscriptionController } from "../../../../../data/connection-subscription-controller";
 import { getConfigEntries } from "../../../../../data/config_entries";
+import {
+  apiContext,
+  brandsAccessTokenContext,
+  configContext,
+  devicesContext,
+  uiContext,
+} from "../../../../../data/context";
 import "../../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant, Route } from "../../../../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantConfig,
+  HomeAssistantUI,
+  Route,
+} from "../../../../../types";
 import { brandsUrl } from "../../../../../util/brands-url";
 import { getWsErrorMessage } from "../../../../../util/ws-error";
 
 @customElement("bluetooth-config-dashboard")
 export class BluetoothConfigDashboard extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, string | undefined>({
+    transformer: (value) => value?.auth.data.hassUrl,
+  })
+  private _hassUrl?: string;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, boolean | undefined>({
+    transformer: (value) => value?.themes?.darkMode,
+  })
+  private _darkMode?: boolean;
+
+  @state()
+  @consume({ context: brandsAccessTokenContext, subscribe: true })
+  // @ts-ignore re-render trigger only, its value is never read
+  private _brandsAccessToken?: string;
+
+  @state()
+  @consume({ context: devicesContext, subscribe: true })
+  private _devices?: HomeAssistant["devices"];
 
   @property({ attribute: false }) public route!: Route;
 
@@ -62,97 +105,55 @@ export class BluetoothConfigDashboard extends LitElement {
 
   @state() private _advertisementData: BluetoothDeviceData[] = [];
 
-  private _unsubConnectionAllocations?: (() => Promise<void>) | undefined;
-
-  private _unsubScannerState?: (() => Promise<void>) | undefined;
-
-  private _unsubAdvertisements?: UnsubscribeFunc;
+  constructor() {
+    super();
+    new ConnectionSubscriptionController(this, {
+      subscribe: (connection) =>
+        subscribeBluetoothConnectionAllocations(connection, (data) => {
+          this._connectionAllocationData = data;
+        }),
+    });
+    new ConnectionSubscriptionController(this, {
+      subscribe: (connection) =>
+        subscribeBluetoothScannerState(connection, (scannerState) => {
+          this._scannerStates = {
+            ...this._scannerStates,
+            [scannerState.source]: scannerState,
+          };
+        }),
+    });
+    new ConnectionSubscriptionController(this, {
+      subscribe: (connection) =>
+        subscribeBluetoothAdvertisements(connection, (data) => {
+          this._advertisementData = data;
+        }),
+    });
+  }
 
   public connectedCallback(): void {
     super.connectedCallback();
-    if (this.hass) {
-      this._loadConfigEntries();
-      this._subscribeBluetoothConnectionAllocations();
-      this._subscribeBluetoothScannerState();
-      this._subscribeBluetoothAdvertisements();
-    }
+    this._loadConfigEntries();
   }
 
   private _loadConfigEntries = async (): Promise<void> => {
     this._configEntriesError = undefined;
     try {
-      this._configEntries = await getConfigEntries(this.hass, {
+      this._configEntries = await getConfigEntries(this._api, {
         domain: "bluetooth",
       });
     } catch (err: unknown) {
       this._configEntriesError =
-        getWsErrorMessage(err) || this.hass.localize("ui.common.unknown_error");
+        getWsErrorMessage(err) || this._localize("ui.common.unknown_error");
     }
   };
-
-  private async _subscribeBluetoothConnectionAllocations(): Promise<void> {
-    if (this._unsubConnectionAllocations) {
-      return;
-    }
-    this._unsubConnectionAllocations =
-      await subscribeBluetoothConnectionAllocations(
-        this.hass.connection,
-        (data) => {
-          this._connectionAllocationData = data;
-        }
-      );
-  }
-
-  private async _subscribeBluetoothScannerState(): Promise<void> {
-    if (this._unsubScannerState) {
-      return;
-    }
-    this._unsubScannerState = await subscribeBluetoothScannerState(
-      this.hass.connection,
-      (scannerState) => {
-        this._scannerStates = {
-          ...this._scannerStates,
-          [scannerState.source]: scannerState,
-        };
-      }
-    );
-  }
-
-  private _subscribeBluetoothAdvertisements(): void {
-    if (this._unsubAdvertisements) {
-      return;
-    }
-    this._unsubAdvertisements = subscribeBluetoothAdvertisements(
-      this.hass.connection,
-      (data) => {
-        this._advertisementData = data;
-      }
-    );
-  }
-
-  public disconnectedCallback() {
-    super.disconnectedCallback();
-    if (this._unsubConnectionAllocations) {
-      this._unsubConnectionAllocations();
-      this._unsubConnectionAllocations = undefined;
-    }
-    if (this._unsubScannerState) {
-      this._unsubScannerState();
-      this._unsubScannerState = undefined;
-    }
-    if (this._unsubAdvertisements) {
-      this._unsubAdvertisements();
-      this._unsubAdvertisements = undefined;
-    }
-  }
 
   private _getBluetoothAdapters = memoizeOne(getBluetoothAdapters);
 
   protected render(): TemplateResult {
     // The device registry is null until it has loaded.
     const adapterCount =
-      this._configEntries && this.hass.devices
-        ? this._getBluetoothAdapters(this.hass.devices, this._configEntries)
+      this._configEntries && this._devices
+        ? this._getBluetoothAdapters(this._devices, this._configEntries)
             .enabledDevices.length
         : undefined;
     const error = this._configEntriesError;
@@ -179,7 +180,7 @@ export class BluetoothConfigDashboard extends LitElement {
     return html`
       <hass-subpage
         .narrow=${this.narrow}
-        .header=${this.hass.localize("ui.panel.config.bluetooth.title")}
+        .header=${this._localize("ui.panel.config.bluetooth.title")}
         back-path="/config/connectivity"
       >
         <div class="container">
@@ -192,7 +193,7 @@ export class BluetoothConfigDashboard extends LitElement {
                     appearance="plain"
                     @click=${this._loadConfigEntries}
                   >
-                    ${this.hass.localize("ui.common.retry")}
+                    ${this._localize("ui.common.retry")}
                   </ha-button>
                 </ha-alert>`
               : html`<ha-card class="content network-status">
@@ -204,7 +205,7 @@ export class BluetoothConfigDashboard extends LitElement {
                               <ha-skeleton
                                 class="status-icon"
                                 role="progressbar"
-                                aria-label=${this.hass.localize("ui.common.loading")}
+                                aria-label=${this._localize("ui.common.loading")}
                               ></ha-skeleton>
                             </ha-fade-in>`
                           : html`<div class="icon ${status}">
@@ -215,12 +216,12 @@ export class BluetoothConfigDashboard extends LitElement {
                         ${
                           loading
                             ? this._renderTextSkeleton()
-                            : this.hass.localize(
+                            : this._localize(
                                 `ui.panel.config.bluetooth.status_${status}`
                               )
                         }<br />
                         <small>
-                          ${this.hass.localize(
+                          ${this._localize(
                             "ui.panel.config.bluetooth.connections_summary",
                             { used: usedSlots, total: totalSlots }
                           )}
@@ -235,9 +236,9 @@ export class BluetoothConfigDashboard extends LitElement {
                           {
                             domain: "bluetooth",
                             type: "icon",
-                            darkOptimized: this.hass.themes?.darkMode,
+                            darkOptimized: this._darkMode,
                           },
-                          this.hass.auth.data.hassUrl
+                          this._hassUrl
                         )}
                       />
                     </div>
@@ -247,7 +248,7 @@ export class BluetoothConfigDashboard extends LitElement {
 
           <ha-card class="network-card">
             <div class="card-header">
-              ${this.hass.localize("ui.panel.config.bluetooth.my_network")}
+              ${this._localize("ui.panel.config.bluetooth.my_network")}
               <ha-button
                 appearance="filled"
                 href="/config/bluetooth/visualization"
@@ -256,12 +257,12 @@ export class BluetoothConfigDashboard extends LitElement {
                   slot="start"
                   .path=${mdiVectorPolyline}
                 ></ha-svg-icon>
-                ${this.hass.localize("ui.panel.config.bluetooth.show_map")}
+                ${this._localize("ui.panel.config.bluetooth.show_map")}
               </ha-button>
             </div>
             <div class="card-content network-card-content">
               <ha-list-nav
-                .ariaLabel=${this.hass.localize(
+                .ariaLabel=${this._localize(
                   "ui.panel.config.bluetooth.my_network"
                 )}
               >
@@ -274,10 +275,10 @@ export class BluetoothConfigDashboard extends LitElement {
                     ${
                       // A link needs its name, so no skeleton while loading
                       adapterCount === undefined
-                        ? this.hass.localize(
+                        ? this._localize(
                             "ui.panel.config.bluetooth.adapter_info_title"
                           )
-                        : this.hass.localize(
+                        : this._localize(
                             "ui.panel.config.bluetooth.adapters_count",
                             { count: adapterCount }
                           )
@@ -294,7 +295,7 @@ export class BluetoothConfigDashboard extends LitElement {
                     .path=${mdiLinkVariant}
                   ></ha-svg-icon>
                   <div slot="headline">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.bluetooth.connections_count",
                       { count: usedSlots }
                     )}
@@ -307,7 +308,7 @@ export class BluetoothConfigDashboard extends LitElement {
                 >
                   <ha-svg-icon slot="start" .path=${mdiBroadcast}></ha-svg-icon>
                   <div slot="headline">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.bluetooth.advertisements_count",
                       { count: this._advertisementData.length }
                     )}
@@ -326,7 +327,7 @@ export class BluetoothConfigDashboard extends LitElement {
     return html`<ha-fade-in .duration=${300} easing="ease-in">
       <ha-skeleton-text
         role="progressbar"
-        aria-label=${this.hass.localize("ui.common.loading")}
+        aria-label=${this._localize("ui.common.loading")}
       ></ha-skeleton-text>
     </ha-fade-in>`;
   }

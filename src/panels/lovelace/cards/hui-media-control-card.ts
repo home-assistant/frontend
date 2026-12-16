@@ -528,7 +528,7 @@ export class HuiMediaControlCard extends LitElement implements LovelaceCard {
       entityId: this._config!.entity,
       mediaPickedCallback: (pickedMedia: MediaPickedEvent) =>
         mediaPlayerPlayMedia(
-          this._api,
+          this._api.callService,
           this._config!.entity,
           pickedMedia.item.media_content_id,
           pickedMedia.item.media_content_type
@@ -544,7 +544,7 @@ export class HuiMediaControlCard extends LitElement implements LovelaceCard {
 
   private _handleClick(e: MouseEvent): void {
     handleMediaControlClick(
-      this._api,
+      this._api.callService,
       this._stateObj!,
       (e.currentTarget as HTMLElement).getAttribute("action")!
     );

@@ -19,10 +19,10 @@ export const showNumberSlider = (stateObj: HassEntityState): boolean => {
 };
 
 export const getNumberDeviceClassConvertibleUnits = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   deviceClass: string
 ): Promise<NumberDeviceClassUnits> =>
-  hass.callWS({
+  callWS({
     type: "number/device_class_convertible_units",
     device_class: deviceClass,
   });

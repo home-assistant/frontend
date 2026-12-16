@@ -238,7 +238,10 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
       case "light": {
         // Number of lights on
         const lightEntities = filterGroupsWithListedMembers(
-          findSummaryEntities("light"),
+          excludeEntities(
+            findSummaryEntities("light"),
+            this._config.hidden_entities
+          ),
           states
         );
 
@@ -255,12 +258,16 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
       }
       case "climate": {
         // Min/Max temperature of the areas
+        const hiddenEntities = new Set(this._config.hidden_entities);
         const areaSensors = Object.values(areas)
           .map((area) => area.temperature_entity_id)
-          .filter(Boolean);
+          .filter(
+            (entityId): entityId is string =>
+              !!entityId && !hiddenEntities.has(entityId)
+          );
 
         const sensorsValues = areaSensors
-          .map((entityId) => parseFloat(states[entityId!]?.state))
+          .map((entityId) => parseFloat(states[entityId]?.state))
           .filter((value) => Number.isFinite(value));
 
         if (sensorsValues.length === 0) {
@@ -297,7 +304,10 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
       }
       case "security": {
         // Alarm and lock status
-        const securityEntities = findSummaryEntities("security");
+        const securityEntities = excludeEntities(
+          findSummaryEntities("security"),
+          this._config.hidden_entities
+        );
 
         const locks = securityEntities.filter((entityId) => {
           const domain = computeDomain(entityId);

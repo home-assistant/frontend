@@ -220,7 +220,8 @@ export const findEquivalentDeviceAutomation = <T extends DeviceAutomation>(
 // the given automation. Nothing in the registry says which of them took it over,
 // so each candidate has to be asked.
 export const fetchReplacementDevices = async <T extends DeviceAutomation>(
-  hass: Pick<HomeAssistant, "devices" | "callWS">,
+  devices: HomeAssistant["devices"],
+  callWS: CallWS,
   entityRegistry: EntityRegistryEntry[],
   automation: DeviceAutomation,
   compositeSplits: DeviceCompositeSplits,
@@ -228,11 +229,11 @@ export const fetchReplacementDevices = async <T extends DeviceAutomation>(
 ): Promise<string[]> => {
   const candidates =
     compositeSplits[automation.device_id]?.split_ids.filter(
-      (id) => id in hass.devices
+      (id) => id in devices
     ) ?? [];
   const automationsPerCandidate = await Promise.all(
     candidates.map((id) =>
-      fetchDeviceAutomations(hass.callWS, id).catch(() => [] as T[])
+      fetchDeviceAutomations(callWS, id).catch(() => [] as T[])
     )
   );
   return candidates.filter((_id, index) =>

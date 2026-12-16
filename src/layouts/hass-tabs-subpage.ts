@@ -58,7 +58,7 @@ export interface PageNavigation {
   // Shown next to the name of the tab
   badge?: string;
   info?: any;
-  filter?: (hass: Pick<HomeAssistant, "entities">) => boolean;
+  filter?: (entities: HomeAssistant["entities"]) => boolean;
 }
 
 @customElement("hass-tabs-subpage")
@@ -131,7 +131,7 @@ export class HassTabsSubpage extends LitElement {
       entities: ContextType<typeof entitiesContext>
     ) => {
       const shownTabs = tabs.filter((page) =>
-        canShowPage({ ...this._hassConfig, entities }, page)
+        canShowPage(this._hassConfig.config, entities, page)
       );
 
       if (shownTabs.length < 2) {

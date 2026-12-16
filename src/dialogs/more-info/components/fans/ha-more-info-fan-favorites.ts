@@ -217,7 +217,9 @@ export class HaMoreInfoFanFavorites extends LitElement {
         if (!current || !this._api) {
           return;
         }
-        await applyScene(this._api, { [entityId]: buildTarget(current) });
+        await applyScene(this._api.callService, {
+          [entityId]: buildTarget(current),
+        });
       })
       .catch(() => undefined);
 

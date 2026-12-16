@@ -314,10 +314,10 @@ export const updateEntityRegistryEntry = (
   });
 
 export const removeEntityRegistryEntry = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entityId: string
 ): Promise<void> =>
-  hass.callWS({
+  callWS({
     type: "config/entity_registry/remove",
     entity_id: entityId,
   });

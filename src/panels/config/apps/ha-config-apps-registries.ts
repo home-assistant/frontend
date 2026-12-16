@@ -3,11 +3,15 @@ import type { CSSResultGroup } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/data-table/ha-data-table";
 import type { DataTableColumnContainer } from "../../../components/data-table/ha-data-table";
 import "../../../components/ha-button";
 import "../../../components/ha-icon-button";
 import "../../../components/ha-svg-icon";
+import { apiContext } from "../../../data/context";
 import { extractApiErrorMessage } from "../../../data/hassio/common";
 import {
   fetchHassioDockerRegistries,
@@ -20,7 +24,7 @@ import {
 import "../../../layouts/hass-error-screen";
 import "../../../layouts/hass-loading-screen";
 import "../../../layouts/hass-subpage";
-import type { HomeAssistant, Route } from "../../../types";
+import type { HomeAssistantApi, Route } from "../../../types";
 import { showAddRegistryDialog } from "./dialogs/registries/show-dialog-registries";
 
 interface RegistryRowData {
@@ -30,7 +34,10 @@ interface RegistryRowData {
 
 @customElement("ha-config-apps-registries")
 export class HaConfigAppsRegistries extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @property({ type: Boolean }) public narrow = false;
 
@@ -45,9 +52,7 @@ export class HaConfigAppsRegistries extends LitElement {
   }
 
   private _columns = memoizeOne(
-    (
-      localize: HomeAssistant["localize"]
-    ): DataTableColumnContainer<RegistryRowData> => ({
+    (localize: LocalizeFunc): DataTableColumnContainer<RegistryRowData> => ({
       registry: {
         title: localize("ui.panel.config.apps.registries.registry"),
         main: true,
@@ -99,12 +104,12 @@ export class HaConfigAppsRegistries extends LitElement {
         .narrow=${this.narrow}
         .route=${this.route}
         back-path="/config/apps/available"
-        .header=${this.hass.localize("ui.panel.config.apps.store.registries")}
+        .header=${this._localize("ui.panel.config.apps.store.registries")}
       >
         <ha-data-table
-          .columns=${this._columns(this.hass.localize)}
+          .columns=${this._columns(this._localize)}
           .data=${this._registries}
-          .noDataText=${this.hass.localize(
+          .noDataText=${this._localize(
             "ui.panel.config.apps.registries.no_registries"
           )}
           id="registry"
@@ -112,7 +117,7 @@ export class HaConfigAppsRegistries extends LitElement {
         ></ha-data-table>
         <ha-button size="l" @click=${this._showAddRegistryDialog}>
           <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
-          ${this.hass.localize("ui.panel.config.apps.registries.add")}
+          ${this._localize("ui.panel.config.apps.registries.add")}
         </ha-button>
       </hass-subpage>
     `;
@@ -128,20 +133,19 @@ export class HaConfigAppsRegistries extends LitElement {
     const registry = (ev.currentTarget as any).registry;
 
     showConfirmationDialog(this, {
-      title: this.hass.localize("ui.panel.config.apps.registries.remove"),
-      text: this.hass.localize(
-        "ui.panel.config.apps.registries.confirm_remove",
-        { name: registry }
-      ),
+      title: this._localize("ui.panel.config.apps.registries.remove"),
+      text: this._localize("ui.panel.config.apps.registries.confirm_remove", {
+        name: registry,
+      }),
       destructive: true,
-      confirmText: this.hass.localize("ui.panel.config.apps.registries.remove"),
+      confirmText: this._localize("ui.panel.config.apps.registries.remove"),
       action: async () => {
         try {
-          await removeHassioDockerRegistry(this.hass, registry);
+          await removeHassioDockerRegistry(this._api.callWS, registry);
           await this._loadData();
         } catch (err: any) {
           showAlertDialog(this, {
-            title: this.hass.localize(
+            title: this._localize(
               "ui.panel.config.apps.registries.failed_to_remove"
             ),
             text: extractApiErrorMessage(err),
@@ -154,7 +158,7 @@ export class HaConfigAppsRegistries extends LitElement {
 
   private async _loadData(): Promise<void> {
     try {
-      const result = await fetchHassioDockerRegistries(this.hass);
+      const result = await fetchHassioDockerRegistries(this._api.callWS);
       this._registries = Object.keys(result!.registries).map((key) => ({
         registry: key,
         username: result.registries[key].username,

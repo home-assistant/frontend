@@ -215,7 +215,7 @@ export class HaVoiceAssistantSetupStepLocal extends LitElement {
         return;
       }
       this._state = "INSTALLING";
-      const { addons } = await fetchHassioAddonsInfo(this._api);
+      const { addons } = await fetchHassioAddonsInfo(this._api.callWS);
       const ttsAddon = addons.find(
         (addon) => addon.slug === this._ttsAddonName
       );

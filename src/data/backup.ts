@@ -9,7 +9,7 @@ import {
 import { formatTime } from "../common/datetime/format_time";
 import type { LocalizeFunc } from "../common/translations/localize";
 import type { HomeAssistant } from "../types";
-import { documentationUrl } from "../util/documentation-url";
+import { documentationUrlForVersion } from "../util/documentation-url";
 import { fileDownload } from "../util/file_download";
 import { handleFetchPromise } from "../util/hass-call-api";
 import type { BackupManagerState, ManagerStateEvent } from "./backup_manager";
@@ -214,12 +214,15 @@ export const fetchBackupConfig = (callWS: HomeAssistant["callWS"]) =>
   callWS<{ config: BackupConfig }>({ type: "backup/config/info" });
 
 export const updateBackupConfig = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   config: BackupMutableConfig
-) => hass.callWS({ type: "backup/config/update", ...config });
+) => callWS({ type: "backup/config/update", ...config });
 
-export const saveBackupConfig = (hass: HomeAssistant, config: BackupConfig) =>
-  updateBackupConfig(hass, {
+export const saveBackupConfig = (
+  callWS: HomeAssistant["callWS"],
+  config: BackupConfig
+) =>
+  updateBackupConfig(callWS, {
     create_backup: {
       agent_ids: config.create_backup.agent_ids,
       include_folders: config.create_backup.include_folders ?? [],
@@ -239,63 +242,65 @@ export const getBackupDownloadUrl = (
 ) =>
   `/api/backup/download/${id}?agent_id=${agentId}${password ? `&password=${password}` : ""}`;
 
-export const fetchBackupInfo = (hass: HomeAssistant): Promise<BackupInfo> =>
-  hass.callWS({
+export const fetchBackupInfo = (
+  callWS: HomeAssistant["callWS"]
+): Promise<BackupInfo> =>
+  callWS({
     type: "backup/info",
   });
 
 export const fetchBackupDetails = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   id: string
 ): Promise<BackupDetails> =>
-  hass.callWS({
+  callWS({
     type: "backup/details",
     backup_id: id,
   });
 
 export const fetchBackupAgentsInfo = (
-  hass: HomeAssistant
+  callWS: HomeAssistant["callWS"]
 ): Promise<BackupAgentsInfo> =>
-  hass.callWS({
+  callWS({
     type: "backup/agents/info",
   });
 
 export const deleteBackup = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   id: string
 ): Promise<BackupAgentErrors> =>
-  hass.callWS({
+  callWS({
     type: "backup/delete",
     backup_id: id,
   });
 
 export const generateBackup = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   params: GenerateBackupParams
 ): Promise<{ backup_job_id: string }> =>
-  hass.callWS({
+  callWS({
     type: "backup/generate",
     ...params,
   });
 
 export const generateBackupWithAutomaticSettings = (
-  hass: HomeAssistant
+  callWS: HomeAssistant["callWS"]
 ): Promise<{ backup_job_id: string }> =>
-  hass.callWS({
+  callWS({
     type: "backup/generate_with_automatic_settings",
   });
 
 export const restoreBackup = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   params: RestoreBackupParams
 ): Promise<void> =>
-  hass.callWS({
+  callWS({
     type: "backup/restore",
     ...params,
   });
 
 export const uploadBackup = async (
-  hass: HomeAssistant,
+  fetchWithAuth: HomeAssistant["fetchWithAuth"],
   file: File,
   agentIds: string[]
 ): Promise<{ backup_id: string }> => {
@@ -309,7 +314,7 @@ export const uploadBackup = async (
   });
 
   return handleFetchPromise(
-    hass.fetchWithAuth(`/api/backup/upload?${params.toString()}`, {
+    fetchWithAuth(`/api/backup/upload?${params.toString()}`, {
       method: "POST",
       body: fd,
     })
@@ -330,12 +335,12 @@ export const getPreferredAgentForDownload = (agents: string[]) => {
 };
 
 export const canDecryptBackupOnDownload = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   backup_id: string,
   agent_id: string,
   password: string
 ) =>
-  hass.callWS({
+  callWS({
     type: "backup/can_decrypt_on_download",
     backup_id,
     agent_id,
@@ -499,41 +504,48 @@ export const generateEncryptionKey = () => {
 };
 
 export const generateEmergencyKit = (
-  hass: HomeAssistant,
+  localize: LocalizeFunc,
+  locale: FrontendLocaleData,
+  config: HassConfig,
+  hassUrl: string,
   encryptionKey: string
 ) =>
   "data:text/plain;charset=utf-8," +
-  encodeURIComponent(`${hass.localize("ui.panel.config.backup.emergency_kit_file.title")}
+  encodeURIComponent(`${localize("ui.panel.config.backup.emergency_kit_file.title")}
 
-${hass.localize("ui.panel.config.backup.emergency_kit_file.description")}
+${localize("ui.panel.config.backup.emergency_kit_file.description")}
 
-${hass.localize("ui.panel.config.backup.emergency_kit_file.date")} ${formatDateTime(new Date(), hass.locale, hass.config)}
+${localize("ui.panel.config.backup.emergency_kit_file.date")} ${formatDateTime(new Date(), locale, config)}
 
-${hass.localize("ui.panel.config.backup.emergency_kit_file.instance")}
-${hass.config.location_name}
+${localize("ui.panel.config.backup.emergency_kit_file.instance")}
+${config.location_name}
 
-${hass.localize("ui.panel.config.backup.emergency_kit_file.url")}
-${hass.auth.data.hassUrl}
+${localize("ui.panel.config.backup.emergency_kit_file.url")}
+${hassUrl}
 
-${hass.localize("ui.panel.config.backup.emergency_kit_file.encryption_key")}
+${localize("ui.panel.config.backup.emergency_kit_file.encryption_key")}
 ${encryptionKey}
 
-${hass.localize("ui.panel.config.backup.emergency_kit_file.more_info", { link: documentationUrl(hass, "/more-info/backup-emergency-kit") })}`);
+${localize("ui.panel.config.backup.emergency_kit_file.more_info", { link: documentationUrlForVersion(config.version, "/more-info/backup-emergency-kit") })}`);
 
 export const geneateEmergencyKitFileName = (
-  hass: HomeAssistant,
+  locale: FrontendLocaleData,
+  config: HassConfig,
   append?: string
 ) =>
-  `home_assistant_backup_emergency_kit_${append ? `${append}_` : ""}${formatDateTimeNumeric(new Date(), hass.locale, hass.config).replace(",", "").replace(" ", "_")}.txt`;
+  `home_assistant_backup_emergency_kit_${append ? `${append}_` : ""}${formatDateTimeNumeric(new Date(), locale, config).replace(",", "").replace(" ", "_")}.txt`;
 
 export const downloadEmergencyKit = (
-  hass: HomeAssistant,
+  localize: LocalizeFunc,
+  locale: FrontendLocaleData,
+  config: HassConfig,
+  hassUrl: string,
   key: string,
   appendFileName?: string
 ) =>
   fileDownload(
-    generateEmergencyKit(hass, key),
-    geneateEmergencyKitFileName(hass, appendFileName)
+    generateEmergencyKit(localize, locale, config, hassUrl, key),
+    geneateEmergencyKitFileName(locale, config, appendFileName)
   );
 
 export const DEFAULT_OPTIMIZED_BACKUP_START_TIME = setMinutes(

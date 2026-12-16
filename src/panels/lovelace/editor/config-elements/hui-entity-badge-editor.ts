@@ -1,7 +1,3 @@
-import type { HassEntityState } from "home-assistant-js-websocket";
-import { LitElement, css, html, nothing } from "lit";
-import { customElement, state } from "lit/decorators";
-import memoizeOne from "memoize-one";
 import {
   array,
   assert,
@@ -13,43 +9,37 @@ import {
   string,
   union,
 } from "superstruct";
+import { computeDomain } from "../../../../common/entity/compute_domain";
 import {
-  consumeEntityState,
-  consumeLocalize,
-} from "../../../../common/decorators/consume-context-entry";
-import { fireEvent } from "../../../../common/dom/fire_event";
-import type { LocalizeFunc } from "../../../../common/translations/localize";
-import "../../../../components/ha-form/ha-form";
-import type { HaFormSchema } from "../../../../components/ha-form/types";
-import type { ValueChangedEvent } from "../../../../types";
+  entityContentToParts,
+  getDefaultStateContentParts,
+} from "../../../../common/entity/entity_content";
 import {
-  DEFAULT_CONFIG,
-  DISPLAY_TYPES,
-  migrateLegacyEntityBadgeConfig,
-} from "../../badges/hui-entity-badge";
+  entityContentHasDate,
+  entityContentHasTimestamp,
+} from "../../../../components/entity/render-entity-value";
+import type { HomeAssistant } from "../../../../types";
+import { migrateEntityBadgeConfig } from "../../badges/entity-badge-helpers";
+import { DEFAULT_CONFIG, DISPLAY_TYPES } from "../../badges/hui-entity-badge";
 import type { EntityBadgeConfig } from "../../badges/types";
-import type { LovelaceBadgeEditor } from "../../types";
-import { editorTranslations } from "../editor-translations";
+import { timeFormatConfigStruct } from "../../components/types";
+import type {
+  LovelaceConfigEditor,
+  LovelaceConfigEditorActions,
+  LovelaceConfigEditorSchema,
+} from "../../types";
 import { actionConfigStruct } from "../structs/action-struct";
 import { baseLovelaceBadgeConfig } from "../structs/base-badge-struct";
+import { entityContentStruct } from "../structs/entity-content-struct";
 import { entityNameStruct } from "../structs/entity-name-struct";
-import { configElementStyle } from "./config-elements-style";
-import {
-  badgeContentConfigFromForm,
-  badgeContentFormData,
-  badgeContentSchema,
-} from "./content-schema";
-import { entityInteractionsSchema } from "./interactions-schema";
-import {
-  stateContentHasDate,
-  stateContentHasTimestamp,
-} from "../../../../state-display/state-display";
-import { timeFormatConfigStruct } from "../../components/types";
+import { colorSchema } from "./content-schema";
 
 const badgeConfigStruct = assign(
   baseLovelaceBadgeConfig,
   object({
     entity: optional(string()),
+    label: optional(entityContentStruct),
+    content: optional(entityContentStruct),
     display_type: optional(enums(DISPLAY_TYPES)),
     name: optional(entityNameStruct),
     icon: optional(string()),
@@ -67,111 +57,142 @@ const badgeConfigStruct = assign(
   })
 );
 
-@customElement("hui-entity-badge-editor")
-export class HuiEntityBadgeEditor
-  extends LitElement
-  implements LovelaceBadgeEditor
-{
-  @state() private _config?: EntityBadgeConfig;
+export class EntityBadgeEditor implements LovelaceConfigEditor<EntityBadgeConfig> {
+  public schemaDependencies = ["entity", "label", "content"];
 
-  @state() @consumeLocalize() private _localize!: LocalizeFunc;
-
-  @state()
-  @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: HassEntityState;
-
-  public setConfig(config: EntityBadgeConfig): void {
+  public assertConfig(config: EntityBadgeConfig): void {
     assert(config, badgeConfigStruct);
-    this._config = {
+  }
+
+  public configToData(config: EntityBadgeConfig): EntityBadgeConfig {
+    return {
       ...DEFAULT_CONFIG,
-      ...migrateLegacyEntityBadgeConfig(config),
+      ...migrateEntityBadgeConfig(config),
     };
   }
 
-  private _schema = memoizeOne(
-    (showTimeFormat: boolean, dateOnly: boolean) =>
-      [
-        { name: "entity", selector: { entity: {} } },
-        badgeContentSchema(showTimeFormat, dateOnly),
-        entityInteractionsSchema(),
-      ] as const satisfies readonly HaFormSchema[]
-  );
+  public dataToConfig(data: EntityBadgeConfig): EntityBadgeConfig {
+    const config: EntityBadgeConfig = { ...data };
 
-  private _translations = memoizeOne((localize: LocalizeFunc) =>
-    editorTranslations(localize, "ui.panel.lovelace.editor.badge.entity")
-  );
-
-  private _formData = memoizeOne(badgeContentFormData<EntityBadgeConfig>);
-
-  protected render() {
-    if (!this._config) {
-      return nothing;
+    if (config.label === undefined) {
+      delete config.label;
     }
 
-    const entityId = this._config!.entity;
+    if (config.content === undefined) {
+      delete config.content;
+    }
 
-    const showTimeFormat =
-      !!entityId &&
-      stateContentHasTimestamp(
-        entityId,
-        this._stateObj,
-        this._config.state_content
-      );
-    const hasDate =
-      !!entityId &&
-      stateContentHasDate(entityId, this._stateObj, this._config.state_content);
+    return config;
+  }
 
-    const schema = this._schema(
-      showTimeFormat || hasDate,
-      hasDate && !showTimeFormat
+  public getSchema(
+    data: EntityBadgeConfig,
+    hass: HomeAssistant
+  ): LovelaceConfigEditorSchema {
+    const entityId = data.entity;
+    const stateObj = entityId ? hass.states[entityId] : undefined;
+
+    const defaultContentParts = entityId
+      ? getDefaultStateContentParts(computeDomain(entityId))
+      : [];
+    const lines = [
+      entityContentToParts(data.label, []),
+      entityContentToParts(data.content, defaultContentParts),
+    ];
+
+    const hasTimestamp = lines.some((parts) =>
+      entityContentHasTimestamp(entityId, stateObj, parts)
+    );
+    const hasDate = lines.some((parts) =>
+      entityContentHasDate(stateObj, parts)
     );
 
-    const translations = this._translations(this._localize);
+    const timeFormatVisible = hasTimestamp || hasDate;
 
-    const data = this._formData(this._config);
-
-    return html`
-      <ha-form
-        .data=${data}
-        .schema=${schema}
-        .computeLabel=${translations.computeLabel}
-        .computeHelper=${translations.computeHelper}
-        .localizeValue=${translations.localizeValue}
-        @value-changed=${this._valueChanged}
-      ></ha-form>
-    `;
+    return {
+      tabs: [
+        {
+          name: "essentials",
+          schema: [
+            { name: "entity", selector: { entity: {} } },
+            {
+              name: "label",
+              selector: {
+                ui_entity_content: {
+                  drag_group: "badge-content",
+                },
+              },
+              context: { entity: "entity" },
+            },
+            {
+              name: "content",
+              selector: {
+                ui_entity_content: {
+                  default_content: "state",
+                  drag_group: "badge-content",
+                },
+              },
+              context: { entity: "entity" },
+            },
+            {
+              name: "time_format",
+              visible: timeFormatVisible,
+              selector: {
+                ui_time_format: { date_only: hasDate && !hasTimestamp },
+              },
+            },
+          ],
+        },
+        {
+          name: "appearance",
+          schema: [
+            {
+              name: "icon_color",
+              type: "expandable",
+              expanded: true,
+              flatten: true,
+              schema: [
+                {
+                  name: "",
+                  type: "grid",
+                  schema: [
+                    {
+                      name: "icon",
+                      selector: { icon: {} },
+                      context: { icon_entity: "entity" },
+                    },
+                    colorSchema,
+                  ],
+                },
+              ],
+            },
+            {
+              name: "more",
+              type: "expandable",
+              expanded: true,
+              flatten: true,
+              schema: [
+                { name: "show_icon", selector: { boolean: {} } },
+                {
+                  name: "show_entity_picture",
+                  visible: [
+                    { field: "show_icon", operator: "not_eq", value: false },
+                  ],
+                  selector: { boolean: {} },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
   }
 
-  private _valueChanged(ev: ValueChangedEvent<EntityBadgeConfig>): void {
-    ev.stopPropagation();
-    if (!this._config) {
-      return;
-    }
-
-    const config = badgeContentConfigFromForm(ev.detail.value);
-
-    fireEvent(this, "config-changed", { config });
-  }
-
-  static get styles() {
-    return [
-      configElementStyle,
-      css`
-        .container {
-          display: flex;
-          flex-direction: column;
-        }
-        ha-form {
-          display: block;
-          margin-bottom: 24px;
-        }
-      `,
-    ];
-  }
-}
-
-declare global {
-  interface HTMLElementTagNameMap {
-    "hui-entity-badge-editor": HuiEntityBadgeEditor;
+  public getActions(): LovelaceConfigEditorActions {
+    return {
+      tap_action: { default: "more-info" },
+      hold_action: { optional: true },
+      double_tap_action: { optional: true },
+    };
   }
 }

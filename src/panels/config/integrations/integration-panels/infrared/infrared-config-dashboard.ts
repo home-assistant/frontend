@@ -6,7 +6,9 @@ import {
 } from "@mdi/js";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { LitElement, css, html } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-card";
 import "../../../../../components/ha-icon-next";
 import "../../../../../components/ha-svg-icon";
@@ -15,11 +17,11 @@ import "../../../../../components/list/ha-list-nav";
 import type { InfraredDevice } from "../../../../../data/infrared";
 import "../../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant, Route } from "../../../../../types";
+import type { Route } from "../../../../../types";
 
 @customElement("infrared-config-dashboard")
 export class InfraredConfigDashboard extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public route!: Route;
 
@@ -50,7 +52,7 @@ export class InfraredConfigDashboard extends LitElement {
     return html`
       <hass-subpage
         .narrow=${this.narrow}
-        .header=${this.hass.localize("ui.panel.config.infrared.title")}
+        .header=${this._localize("ui.panel.config.infrared.title")}
         back-path="/config/connectivity"
       >
         <div class="container">
@@ -61,11 +63,11 @@ export class InfraredConfigDashboard extends LitElement {
                   <ha-svg-icon .path=${statusIcon}></ha-svg-icon>
                 </div>
                 <div class="details">
-                  ${this.hass.localize(
+                  ${this._localize(
                     `ui.panel.config.infrared.status_${status}`
                   )}<br />
                   <small>
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.infrared.devices_online_summary",
                       { online: onlineCount, total: deviceCount }
                     )}
@@ -78,21 +80,20 @@ export class InfraredConfigDashboard extends LitElement {
 
           <ha-card class="network-card">
             <div class="card-header">
-              ${this.hass.localize("ui.panel.config.infrared.my_devices")}
+              ${this._localize("ui.panel.config.infrared.my_devices")}
             </div>
             <div class="card-content network-card-content">
               <ha-list-nav
-                .ariaLabel=${this.hass.localize(
+                .ariaLabel=${this._localize(
                   "ui.panel.config.infrared.my_devices"
                 )}
               >
                 <ha-list-item-button href="/config/infrared/devices">
                   <ha-svg-icon slot="start" .path=${mdiRemote}></ha-svg-icon>
                   <div slot="headline">
-                    ${this.hass.localize(
-                      "ui.panel.config.infrared.devices_count",
-                      { count: deviceCount }
-                    )}
+                    ${this._localize("ui.panel.config.infrared.devices_count", {
+                      count: deviceCount,
+                    })}
                   </div>
                   <ha-icon-next slot="end"></ha-icon-next>
                 </ha-list-item-button>

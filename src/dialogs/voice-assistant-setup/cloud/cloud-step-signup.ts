@@ -1,10 +1,17 @@
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
 import { LitElement, css, html } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
+import { transform } from "../../../common/decorators/transform";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
 import { fireEvent } from "../../../common/dom/fire_event";
 import "../../../components/ha-spinner";
 import type { CloudAutoLogin, CloudStatus } from "../../../data/cloud";
+import {
+  apiContext,
+  connectionContext,
+  uiContext,
+} from "../../../data/context";
 import {
   cancelCloudAutoLogin,
   cloudStatusAutoLogin,
@@ -12,12 +19,27 @@ import {
   subscribeCloudEvents,
 } from "../../../data/cloud";
 import "../../../panels/config/cloud/register/cloud-register-card";
-import type { HomeAssistant } from "../../../types";
+import type {
+  HomeAssistantApi,
+  HomeAssistantConnection,
+  HomeAssistantUI,
+} from "../../../types";
 import { AssistantSetupStyles } from "../styles";
 
 @customElement("cloud-step-signup")
 export class CloudStepSignup extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, boolean | undefined>({
+    transformer: ({ themes }) => themes?.darkMode,
+  })
+  private _darkMode?: boolean;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: HomeAssistantConnection;
 
   @state() private _autoLogin: CloudAutoLogin | null = null;
 
@@ -47,7 +69,7 @@ export class CloudStepSignup extends LitElement {
     return html`<div class="content">
       <img
         class="nabu-casa-logo"
-        src=${`/static/images/logo_nabu_casa${this.hass.themes?.darkMode ? "_dark" : ""}.png`}
+        src=${`/static/images/logo_nabu_casa${this._darkMode ? "_dark" : ""}.png`}
         alt="Nabu Casa logo"
       />
       ${
@@ -55,7 +77,6 @@ export class CloudStepSignup extends LitElement {
           ? html`<div class="loading"><ha-spinner></ha-spinner></div>`
           : html`<cloud-register-card
               card-less
-              .hass=${this.hass}
               .autoLogin=${this._autoLogin}
               @cloud-email-changed=${this._emailChanged}
               @cloud-sign-in-instead=${this._signIn}
@@ -75,9 +96,12 @@ export class CloudStepSignup extends LitElement {
       return;
     }
 
-    const subscription = subscribeCloudEvents(this.hass, () => {
-      this._refreshCloudStatus();
-    });
+    const subscription = subscribeCloudEvents(
+      this._connection.connection,
+      () => {
+        this._refreshCloudStatus();
+      }
+    );
     this._unsubCloudEvents = subscription;
 
     subscription.catch(() => {
@@ -102,7 +126,7 @@ export class CloudStepSignup extends LitElement {
   private async _readCloudStatus(): Promise<void> {
     let status: CloudStatus;
     try {
-      status = await fetchCloudStatus(this.hass.callWS);
+      status = await fetchCloudStatus(this._api.callWS);
     } catch (_err) {
       // Nothing to reconcile against. The registration form is the right place
       // to be, and the next event tries again.
@@ -135,7 +159,7 @@ export class CloudStepSignup extends LitElement {
 
   private async _cancelAutoLogin() {
     try {
-      await cancelCloudAutoLogin(this.hass);
+      await cancelCloudAutoLogin(this._api.callWS);
     } catch (_err) {
       // Fire and forget: the card has already returned to the form, and the
       // read below reconciles a registration the backend refused to drop.

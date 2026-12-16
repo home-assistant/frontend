@@ -178,7 +178,7 @@ export class DialogDebugConsoleWarning extends DialogMixin<DebugConsoleWarningDi
     this._accepting = true;
     this._error = undefined;
     try {
-      await acceptDebugConsoleWarning(this._api);
+      await acceptDebugConsoleWarning(this._api.callWS);
     } catch (err: unknown) {
       this._error = (err as { message?: string }).message ?? String(err);
       return;

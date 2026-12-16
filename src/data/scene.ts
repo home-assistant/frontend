@@ -150,22 +150,21 @@ export const activateScene = (
   callService("scene", "turn_on", { entity_id: entityId });
 
 export const applyScene = (
-  hass: Pick<HomeAssistant, "callService">,
+  callService: HomeAssistant["callService"],
   entities: SceneEntities
-): Promise<ServiceCallResponse> =>
-  hass.callService("scene", "apply", { entities });
+): Promise<ServiceCallResponse> => callService("scene", "apply", { entities });
 
 export const getSceneConfig = (
-  hass: HomeAssistant,
+  callApi: HomeAssistant["callApi"],
   sceneId: string
 ): Promise<SceneConfig> =>
-  hass.callApi<SceneConfig>("GET", `config/scene/config/${sceneId}`);
+  callApi<SceneConfig>("GET", `config/scene/config/${sceneId}`);
 
 export const saveScene = (
-  hass: HomeAssistant,
+  callApi: HomeAssistant["callApi"],
   sceneId: string,
   config: SceneConfig
-) => hass.callApi("POST", `config/scene/config/${sceneId}`, config);
+) => callApi("POST", `config/scene/config/${sceneId}`, config);
 
-export const deleteScene = (hass: HomeAssistant, id: string) =>
-  hass.callApi("DELETE", `config/scene/config/${id}`);
+export const deleteScene = (callApi: HomeAssistant["callApi"], id: string) =>
+  callApi("DELETE", `config/scene/config/${id}`);

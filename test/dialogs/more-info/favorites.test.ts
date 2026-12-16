@@ -1,11 +1,11 @@
 import type { HassEntityState } from "home-assistant-js-websocket";
 import { describe, expect, it } from "vitest";
+import type { LocalizeFunc } from "../../../src/common/translations/localize";
 import { CoverEntityFeature } from "../../../src/data/cover";
 import type { ExtEntityRegistryEntry } from "../../../src/data/entity/entity_registry";
 import { FanEntityFeature } from "../../../src/data/fan";
 import { ValveEntityFeature } from "../../../src/data/valve";
 import { getFavoritesDialogHandler } from "../../../src/dialogs/more-info/favorites";
-import type { HomeAssistant } from "../../../src/types";
 
 const entity = (
   entity_id: string,
@@ -24,7 +24,7 @@ const entry = (options: ExtEntityRegistryEntry["options"] = {}) =>
   ({ entity_id: "fan.test", options }) as ExtEntityRegistryEntry;
 
 // The key is enough to tell which labels the menu renders.
-const hass = { localize: (key: string) => key } as unknown as HomeAssistant;
+const localize = ((key: string) => key) as LocalizeFunc;
 
 const DOMAINS_WITH_RESET: [string, HassEntityState][] = [
   [
@@ -59,7 +59,7 @@ describe("getFavoritesDialogHandler", () => {
       const handler = getFavoritesDialogHandler(stateObj);
       expect(handler?.domain).toBe(domain);
       expect(handler?.getResetOptions).toBeTypeOf("function");
-      expect(handler?.getLabels(hass).reset).toBe(
+      expect(handler?.getLabels(localize).reset).toBe(
         `ui.dialogs.more_info_control.${domain}.reset_favorites`
       );
     }
@@ -73,7 +73,7 @@ describe("getFavoritesDialogHandler", () => {
     it("has no reset, since fans have no default favorites", () => {
       expect(handler?.domain).toBe("fan");
       expect(handler?.getResetOptions).toBeUndefined();
-      expect(handler?.getLabels(hass).reset).toBeUndefined();
+      expect(handler?.getLabels(localize).reset).toBeUndefined();
     });
 
     it("only offers to copy once there are favorites", () => {
