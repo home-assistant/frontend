@@ -129,8 +129,10 @@ export class EnergyDeviceSettings extends LitElement {
   @consume({ context: uiContext, subscribe: true })
   private _ui!: ContextType<typeof uiContext>;
 
+  private _getDevices = memoizeOne(getResourceDevices);
+
   private get _devices(): DeviceConsumptionEnergyPreference[] {
-    return getResourceDevices(this.preferences, this.resource);
+    return this._getDevices(this.preferences, this.resource);
   }
 
   private get _icon(): string {

@@ -1878,15 +1878,24 @@ export const getResourceUnit = (
   const defaultUnit = definition.defaultUnit(unitClass, isMetric);
 
   const statIds = getResourceUsageStatIds(prefs, resource);
-  // A statistic another resource shows as well is read by its charts in the
-  // default unit, so keep that to not mislabel the values.
+  // Resources sharing a statistic must fetch it in the same unit, so they all
+  // use the unit of the first resource showing it.
   const otherStatIds = new Set(
     ENERGY_RESOURCES.filter((other) => other.key !== resource).flatMap(
       (other) => getResourceUsageStatIds(prefs, other.key)
     )
   );
-  if (statIds.some((id) => otherStatIds.has(id))) {
-    return defaultUnit;
+  const sharedStatIds = statIds.filter((id) => otherStatIds.has(id));
+  if (sharedStatIds.length) {
+    const owner =
+      ENERGY_RESOURCES.find(
+        (other) =>
+          other.usageUnitClasses.includes(unitClass) &&
+          getResourceUsageStatIds(prefs, other.key).some((id) =>
+            sharedStatIds.includes(id)
+          )
+      ) ?? definition;
+    return owner.fixedUnit ?? owner.defaultUnit(unitClass, isMetric);
   }
 
   const unitsOfClass: readonly string[] =
