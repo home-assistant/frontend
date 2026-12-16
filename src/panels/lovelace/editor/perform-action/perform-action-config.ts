@@ -7,7 +7,7 @@ import type { ServiceAction } from "../../../../data/script";
 import type { SingleHassServiceTarget } from "../../../../data/target";
 import type { ActionRelatedContext } from "../../components/hui-action-editor";
 
-/** A dashboard action that performs a service, maybe without one picked yet. */
+/** Can be without a service, while none is picked yet. */
 export type PerformActionConfig = Omit<
   CallServiceActionConfig,
   "perform_action"
@@ -15,12 +15,10 @@ export type PerformActionConfig = Omit<
   perform_action?: string;
 };
 
-/** The service of a dashboard action, also from the legacy `service` key. */
 export const getPerformActionService = (
   config: PerformActionConfig
 ): string | undefined => config.perform_action || config.service || undefined;
 
-/** Converts a dashboard action to the action format of scripts. */
 export const performActionToServiceAction = (
   config: PerformActionConfig
 ): ServiceAction => {
@@ -32,10 +30,7 @@ export const performActionToServiceAction = (
   };
 };
 
-/**
- * Converts a script action to a dashboard action. Keeps the other options of
- * `config`, like the confirmation, and replaces the legacy keys.
- */
+/** Keeps the other options of `config`, like the confirmation. */
 export const serviceActionToPerformAction = (
   action: ServiceAction,
   config?: PerformActionConfig
@@ -63,7 +58,7 @@ export const serviceActionToPerformAction = (
 
 const TARGET_KEYS = ["entity_id", "device_id", "area_id"] as const;
 
-/** The target of an action, with the IDs that older configs have in the data. */
+/** Also reads the IDs that older configs have in `data`. */
 export const getServiceActionTarget = (
   action: ServiceAction
 ): HassServiceTarget => {
@@ -77,10 +72,7 @@ export const getServiceActionTarget = (
   return target;
 };
 
-/**
- * The action in the automation clipboard, when a dashboard can perform it:
- * it performs a service without templates, which dashboards don't render.
- */
+/** Only without templates, which dashboards don't render. */
 export const getPastePerformAction = (
   clipboard?: AutomationClipboard
 ): ServiceAction | undefined => {
@@ -98,7 +90,6 @@ export const getPastePerformAction = (
   return action;
 };
 
-/** The target the add dialog starts with: the entity or area of the card. */
 export const getPerformActionTarget = (
   context?: ActionRelatedContext
 ): SingleHassServiceTarget | undefined => {

@@ -18,25 +18,18 @@ import {
 import { showPerformActionDialog } from "./show-dialog-perform-action";
 
 export interface PerformActionControllerOptions {
-  /** The entity or area of the card, the target to start with when adding. */
   context: () => ActionRelatedContext | undefined;
-  /** Name of the interaction, like the tap behavior. */
   label: () => string | undefined;
-  /** Gets every change to the action. */
   valueChanged: (config: CallServiceActionConfig) => void;
 }
 
-/**
- * Opens the dialogs that add and edit a dashboard action that performs a
- * service. Only one of them is open at a time, over the card editor.
- */
+/** Opens the add and edit dialogs, one at a time. */
 export class PerformActionController {
   constructor(
     private readonly _host: HTMLElement,
     private readonly _options: PerformActionControllerOptions
   ) {}
 
-  /** Picks the service of the action, then edits it. */
   public add(config: PerformActionConfig) {
     const paste = getPastePerformAction(
       getStorage("sessionStorage").getValue<AutomationClipboard>(

@@ -51,10 +51,6 @@ const shouldShowDomainPrefix = (
   return manifest.integration_type !== "entity" || !manifest.is_built_in;
 };
 
-/**
- * Describes an action that performs a service: its name, with the integration
- * in front unless it's a built-in entity integration.
- */
 export const describeServiceAction = (
   config: ActionTypes["service"],
   localize: LocalizeFunc,

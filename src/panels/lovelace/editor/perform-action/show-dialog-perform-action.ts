@@ -1,12 +1,10 @@
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { CallServiceActionConfig } from "../../../../data/lovelace/config/action";
 
-/** Parameters for the dialog that edits a dashboard action that performs a service. */
 export interface PerformActionDialogParams {
   config: CallServiceActionConfig;
-  /** Name of the interaction, like the tap behavior, shown under the action. */
   subtitle?: string;
-  /** Gets every change right away, the dialog has no save button. */
+  /** Called on every change, there is no save. */
   valueChanged: (config: CallServiceActionConfig) => void;
 }
 

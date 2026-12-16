@@ -30,8 +30,7 @@ import type { PerformActionDialogParams } from "./show-dialog-perform-action";
  * @element dialog-perform-action
  *
  * @summary
- * Edits a dashboard action that performs a service. Every change is passed on
- * right away, there is nothing to save.
+ * Edits a dashboard perform action. Changes apply right away.
  */
 @customElement("dialog-perform-action")
 export class DialogPerformAction extends DialogMixin<PerformActionDialogParams>(
@@ -61,7 +60,6 @@ export class DialogPerformAction extends DialogMixin<PerformActionDialogParams>(
       return;
     }
     this._config = this.params.config;
-    // A broken action keeps its picker, so another service can be picked
     const service = getPerformActionService(this._config);
     this._showPicker =
       !service ||
@@ -70,7 +68,7 @@ export class DialogPerformAction extends DialogMixin<PerformActionDialogParams>(
   }
 
   protected firstUpdated() {
-    // The descriptions of templates are in the config fragment
+    // Template descriptions are in the config fragment
     this._i18n.loadFragmentTranslation("config");
   }
 

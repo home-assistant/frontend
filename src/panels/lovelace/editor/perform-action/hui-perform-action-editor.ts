@@ -35,8 +35,7 @@ import { PerformActionController } from "./perform-action-controller";
  * @element hui-perform-action-editor
  *
  * @summary
- * Shows the service of a dashboard action that performs one as a row that
- * opens its edit dialog, or a button to add one while it has none.
+ * A row that opens the edit dialog, or an add button while no service is picked.
  *
  * @fires value-changed - When the action changes. `detail.value` is the new `CallServiceActionConfig`.
  */
@@ -44,10 +43,9 @@ import { PerformActionController } from "./perform-action-controller";
 export class HuiPerformActionEditor extends LitElement {
   @property({ attribute: false }) public config!: PerformActionConfig;
 
-  /** The entity or area of the card, the target to start with when adding. */
+  /** Entity or area of the card, the start target when adding. */
   @property({ attribute: false }) public context?: ActionRelatedContext;
 
-  /** Name of the interaction, like the tap behavior. */
   @property({ attribute: false }) public label?: string;
 
   @state()
