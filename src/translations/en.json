@@ -11055,7 +11055,8 @@
             },
             "power_total_title": "Power usage",
             "water_total_title": "[%key:ui::panel::config::energy::water::dialog::water_flow_rate%]",
-            "gas_total_title": "[%key:ui::panel::config::energy::gas::dialog::gas_flow_rate%]"
+            "gas_total_title": "[%key:ui::panel::config::energy::gas::dialog::gas_flow_rate%]",
+            "heat_total_title": "[%key:ui::panel::config::energy::heat::dialog::heat_power%]"
           },
           "distribution": {
             "no_entities": "No entities specified",
