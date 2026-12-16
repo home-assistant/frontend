@@ -3,7 +3,10 @@ import { ContextProvider } from "@lit/context";
 import { html, LitElement } from "lit";
 import type { PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators";
-import type { HassEntityState } from "home-assistant-js-websocket";
+import type {
+  HassEntityState,
+  HassEntityStates,
+} from "home-assistant-js-websocket";
 import {
   entitiesContext,
   internationalizationContext,
@@ -13,6 +16,7 @@ import {
   consumeEntityRegistryEntry,
   consumeEntityState,
   consumeEntityStates,
+  consumeStates,
   consumeLocalize,
 } from "../../../src/common/decorators/consume-context-entry";
 import type { EntityRegistryDisplayEntry } from "../../../src/data/entity/entity_registry";
@@ -45,6 +49,7 @@ declare global {
   interface HTMLElementTagNameMap {
     "test-consume-entity-state": TestConsumeEntityState;
     "test-consume-entity-states": TestConsumeEntityStates;
+    "test-consume-states": TestConsumeStates;
     "test-consume-registry-entry": TestConsumeRegistryEntry;
     "test-consume-localize": TestConsumeLocalize;
     "test-consume-localize-no-state": TestConsumeLocalizeNoState;
@@ -91,6 +96,28 @@ class TestConsumeEntityStates extends RenderCounter {
 
   protected render() {
     return html`${Object.keys(this.stateObjs ?? {}).length}`;
+  }
+}
+
+@customElement("test-consume-states")
+class TestConsumeStates extends RenderCounter {
+  @property({ attribute: false }) public open = true;
+
+  public filterCalls = 0;
+
+  @state()
+  @consumeStates({
+    filter: (entityId, _stateObj, host: TestConsumeStates) => {
+      host.filterCalls += 1;
+      return entityId.startsWith("light.");
+    },
+    when: (host: TestConsumeStates) => host.open,
+    watch: ["open"],
+  })
+  public lights: HassEntityStates = {};
+
+  protected render() {
+    return html`${Object.keys(this.lights).length}`;
   }
 }
 
@@ -319,6 +346,106 @@ describe("consumeEntityStates", () => {
     provider.setValue({ "light.kitchen": makeEntity("light.kitchen", "off") });
     await el.updateComplete;
     expect(el.renderCount).toBe(2);
+  });
+});
+
+describe("consumeStates", () => {
+  it("keeps the record when only non-matching entities change", async () => {
+    const kitchen = makeEntity("light.kitchen", "on");
+    const { el, provider } = await mount<TestConsumeStates>(
+      "test-consume-states",
+      statesContext,
+      { "light.kitchen": kitchen, "switch.fan": makeEntity("switch.fan", "on") }
+    );
+    expect(el.lights).toEqual({ "light.kitchen": kitchen });
+    const lights = el.lights;
+
+    provider.setValue({
+      "light.kitchen": kitchen,
+      "switch.fan": makeEntity("switch.fan", "off"),
+    });
+    await el.updateComplete;
+    expect(el.lights).toBe(lights);
+    expect(el.renderCount).toBe(1);
+  });
+
+  it("updates when a matching entity changes, is added or is removed", async () => {
+    const kitchen = makeEntity("light.kitchen", "on");
+    const { el, provider } = await mount<TestConsumeStates>(
+      "test-consume-states",
+      statesContext,
+      { "light.kitchen": kitchen }
+    );
+
+    const kitchenOff = makeEntity("light.kitchen", "off");
+    provider.setValue({ "light.kitchen": kitchenOff });
+    await el.updateComplete;
+    expect(el.lights).toEqual({ "light.kitchen": kitchenOff });
+    expect(el.renderCount).toBe(2);
+
+    const bedroom = makeEntity("light.bedroom", "on");
+    provider.setValue({
+      "light.kitchen": kitchenOff,
+      "light.bedroom": bedroom,
+    });
+    await el.updateComplete;
+    expect(el.lights).toEqual({
+      "light.kitchen": kitchenOff,
+      "light.bedroom": bedroom,
+    });
+    expect(el.renderCount).toBe(3);
+
+    provider.setValue({ "light.bedroom": bedroom });
+    await el.updateComplete;
+    expect(el.lights).toEqual({ "light.bedroom": bedroom });
+    expect(el.renderCount).toBe(4);
+  });
+
+  it("skips scanning while `when` is false and catches up when it turns true", async () => {
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    const provider = new ContextProvider(host, {
+      context: statesContext,
+      initialValue: { "light.kitchen": makeEntity("light.kitchen", "on") },
+    });
+    const el = document.createElement(
+      "test-consume-states"
+    ) as TestConsumeStates;
+    el.open = false;
+    host.appendChild(el);
+    await el.updateComplete;
+    expect(el.lights).toEqual({});
+    const lights = el.lights;
+
+    provider.setValue({ "light.kitchen": makeEntity("light.kitchen", "off") });
+    await el.updateComplete;
+    expect(el.lights).toBe(lights);
+    expect(el.filterCalls).toBe(0);
+    expect(el.renderCount).toBe(1);
+
+    const bedroom = makeEntity("light.bedroom", "on");
+    provider.setValue({ "light.bedroom": bedroom });
+    el.open = true;
+    await el.updateComplete;
+    expect(el.lights).toEqual({ "light.bedroom": bedroom });
+    expect(el.renderCount).toBe(2);
+  });
+
+  it("handles empty and nullish states without churning the record", async () => {
+    const { el, provider } = await mount<TestConsumeStates>(
+      "test-consume-states",
+      statesContext,
+      undefined
+    );
+    expect(el.lights).toEqual({});
+    const lights = el.lights;
+
+    provider.setValue({});
+    await el.updateComplete;
+    provider.setValue(undefined as unknown as HassEntityStates);
+    await el.updateComplete;
+    expect(el.lights).toBe(lights);
+    expect(el.renderCount).toBe(1);
   });
 });
 
