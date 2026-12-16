@@ -33,7 +33,8 @@ export const registriesContext =
 export const statesContext = createContext<HomeAssistant["states"]>("states");
 
 /**
- * Entity states hub with per-entity subscriptions.
+ * Internal entity states hub with per-entity subscriptions.
+ * Not a stable public API for custom cards until the custom card SDK is available.
  */
 export const entityStatesHubContext =
   createContext<EntityStatesHub>("entityStatesHub");

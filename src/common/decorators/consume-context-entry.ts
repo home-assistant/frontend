@@ -109,10 +109,20 @@ class EntityStatesHubController<V> implements ReactiveController {
       _host,
       entityStatesHubContext,
       (hub) => {
+        if (hub === this._hub) {
+          return;
+        }
         this._hub = hub;
-        this._sync(true);
+        if (hub) {
+          this._sync(true);
+        } else {
+          this._unsub?.();
+          this._unsub = undefined;
+          this._ids = undefined;
+          this._synced = false;
+        }
       },
-      false
+      true
     );
     _host.addController(this);
   }

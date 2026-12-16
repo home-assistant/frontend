@@ -247,7 +247,6 @@ export const contextMixin = <T extends Constructor<HassBaseEl>>(
 
     private __entityStatesHubProvider = new ContextProvider(this, {
       context: entityStatesHubContext,
-      initialValue: new EntityStatesHub(),
     });
 
     private __reducedMotionProvider = new ContextProvider(this, {
@@ -284,8 +283,10 @@ export const contextMixin = <T extends Constructor<HassBaseEl>>(
 
       // Provide connection to lazy providers so they can subscribe on demand
       const connection = this.hass!.connection!;
-      this.__entityStatesHubProvider.value.connect(
-        getEntityStatesStore(connection, { batchUpdates: true })
+      this.__entityStatesHubProvider.setValue(
+        new EntityStatesHub(
+          getEntityStatesStore(connection, { batchUpdates: true })
+        )
       );
       for (const provider of Object.values(this.__lazyContextProviders)) {
         provider.setConnection(connection);

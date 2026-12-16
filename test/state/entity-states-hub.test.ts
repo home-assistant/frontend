@@ -74,4 +74,28 @@ describe("EntityStatesHub", () => {
     store.set(makeEntity("light.a", "on"));
     expect(a).toHaveBeenCalledTimes(2);
   });
+
+  it("calls a multi-entity listener once per multi-entity batch and once on replace", () => {
+    const store = createMockStore();
+    const hub = new EntityStatesHub(store);
+    const cb = vi.fn();
+    hub.subscribeEntities(["light.a", "light.b", "light.c"], cb);
+
+    const a1 = makeEntity("light.a", "on");
+    const b1 = makeEntity("light.b", "on");
+    const c1 = makeEntity("light.c", "on");
+    store.replace({ "light.a": a1, "light.b": b1, "light.c": c1 });
+    expect(cb).toHaveBeenCalledTimes(1);
+
+    store.states.set("light.a", makeEntity("light.a", "off"));
+    store.states.set("light.b", makeEntity("light.b", "off"));
+    store.emit({
+      replace: false,
+      changed: new Map([
+        ["light.a", a1],
+        ["light.b", b1],
+      ]),
+    });
+    expect(cb).toHaveBeenCalledTimes(2);
+  });
 });

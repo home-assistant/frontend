@@ -334,6 +334,29 @@ describe("hub consumer lifecycle", () => {
     await el.updateComplete;
     expect(el.stateObj?.state).toBe("off");
   });
+
+  it("switches to a new hub when the provider value changes", async () => {
+    const { el, provider } = await mount<TestConsumeEntityState>(
+      "test-consume-entity-state",
+      entityStatesHubContext,
+      undefined
+    );
+    expect(el.stateObj).toBeUndefined();
+
+    const store1 = createMockStore({
+      "light.kitchen": makeEntity("light.kitchen", "on"),
+    });
+    provider.setValue(new EntityStatesHub(store1));
+    await el.updateComplete;
+    expect(el.stateObj?.state).toBe("on");
+
+    const store2 = createMockStore({
+      "light.kitchen": makeEntity("light.kitchen", "off"),
+    });
+    provider.setValue(new EntityStatesHub(store2));
+    await el.updateComplete;
+    expect(el.stateObj?.state).toBe("off");
+  });
 });
 
 describe("consumeEntityStates", () => {

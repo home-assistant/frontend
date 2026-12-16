@@ -89,7 +89,7 @@ For a single field from a grouped context, pair `@consume` with `@transform`:
 private _themes!: Themes;
 ```
 
-Use `@transform` with `watch` when the transformer depends on a host property, such as a computed entity ID. `consumeEntityState` and `consumeEntityStates` re-resolve `entityIdPath` on each host update via `entityStatesHubContext`.
+Use `@transform` with `watch` when the transformer depends on a host property, such as a computed entity ID. `consumeEntityState` and `consumeEntityStates` re-resolve `entityIdPath` in `hostUpdate` via `entityStatesHubContext`: any custom `shouldUpdate` must let changes to the first `entityIdPath` key through (otherwise Lit skips `hostUpdate` and the subscription stays bound to the previous entity ID), and `willUpdate` still sees the old state object on the update where the ID changes.
 
 To consume a whole group untransformed, omit `@transform` and type the field as `ContextType<typeof statesContext>` or the matching context type.
 

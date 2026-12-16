@@ -6,39 +6,25 @@ import type {
 } from "home-assistant-js-websocket";
 
 /**
- * Per-entity state index shared through `entityStatesHubContext`, backed by
- * `EntityStatesStore` from `home-assistant-js-websocket`.
+ * Read-only per-entity state index shared through `entityStatesHubContext`,
+ * backed by `EntityStatesStore` from `home-assistant-js-websocket`.
  */
 export class EntityStatesHub {
-  private _store?: EntityStatesStore;
-
-  private _unsubStore?: UnsubscribeFunc;
+  private readonly _store: EntityStatesStore;
 
   private _entityListeners = new Map<string, Set<() => void>>();
 
-  constructor(store?: EntityStatesStore) {
-    if (store) {
-      this.connect(store);
-    }
+  constructor(store: EntityStatesStore) {
+    this._store = store;
+    store.subscribe((_states, change) => this._dispatch(change));
   }
 
   public get ready(): boolean {
-    return this._store?.ready ?? false;
+    return this._store.ready;
   }
 
   public get(entityId: string): HassEntityState | undefined {
-    return this._store?.states.get(entityId);
-  }
-
-  public connect(store: EntityStatesStore): void {
-    if (this._store === store) {
-      return;
-    }
-    this._unsubStore?.();
-    this._store = store;
-    this._unsubStore = store.subscribe((_states, change) =>
-      this._dispatch(change)
-    );
+    return this._store.states.get(entityId);
   }
 
   public subscribeEntities(
@@ -66,19 +52,41 @@ export class EntityStatesHub {
 
   private _dispatch(change: EntityStatesChange): void {
     if (change.replace) {
+      const callbacks = new Set<() => void>();
       for (const listeners of this._entityListeners.values()) {
         for (const cb of listeners) {
-          cb();
+          callbacks.add(cb);
+        }
+      }
+      for (const cb of callbacks) {
+        cb();
+      }
+      return;
+    }
+    if (change.changed.size === 1) {
+      for (const id of change.changed.keys()) {
+        const listeners = this._entityListeners.get(id);
+        if (listeners) {
+          for (const cb of listeners) {
+            cb();
+          }
         }
       }
       return;
     }
+    let callbacks: Set<() => void> | undefined;
     for (const id of change.changed.keys()) {
       const listeners = this._entityListeners.get(id);
       if (listeners) {
+        callbacks ??= new Set();
         for (const cb of listeners) {
-          cb();
+          callbacks.add(cb);
         }
+      }
+    }
+    if (callbacks) {
+      for (const cb of callbacks) {
+        cb();
       }
     }
   }
