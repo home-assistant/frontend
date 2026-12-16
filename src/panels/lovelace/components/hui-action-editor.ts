@@ -1,4 +1,14 @@
 import type { ContextType } from "@lit/context";
+import {
+  mdiCancel,
+  mdiCommentProcessingOutline,
+  mdiInformationOutline,
+  mdiOpenInNew,
+  mdiRestore,
+  mdiRoomService,
+  mdiSignDirection,
+  mdiToggleSwitchOutline,
+} from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
@@ -50,6 +60,17 @@ const DEFAULT_ACTIONS: UiAction[] = [
   "assist",
   "none",
 ];
+
+const ACTION_ICONS: Record<UiAction, string> = {
+  "more-info": mdiInformationOutline,
+  toggle: mdiToggleSwitchOutline,
+  navigate: mdiSignDirection,
+  url: mdiOpenInNew,
+  "perform-action": mdiRoomService,
+  "call-service": mdiRoomService,
+  assist: mdiCommentProcessingOutline,
+  none: mdiCancel,
+};
 
 export const supportedActions = (struct: any, supported_actions: UiAction[]) =>
   refine(struct, supported_actions.toString(), (value: any) =>
@@ -182,6 +203,7 @@ export class HuiActionEditor extends LitElement {
 
     const defaultOption = {
       value: "default",
+      iconPath: mdiRestore,
       label: `${this._localize(
         "ui.panel.lovelace.editor.action-editor.actions.default_action"
       )} ${
@@ -204,6 +226,7 @@ export class HuiActionEditor extends LitElement {
             ...(this.required ? [] : [defaultOption]),
             ...actions.map((actn) => ({
               value: actn,
+              iconPath: ACTION_ICONS[actn],
               label: this._localize(
                 `ui.panel.lovelace.editor.action-editor.actions.${actn}`
               ),
