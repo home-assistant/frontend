@@ -20,9 +20,12 @@ import type { LocalizeKeys } from "../../../common/translations/localize";
 import { constructUrlCurrentPath } from "../../../common/url/construct-url";
 import { debounce } from "../../../common/util/debounce";
 import { deepEqual } from "../../../common/util/deep-equal";
+import { nextRender } from "../../../common/util/render-status";
 import { ADAPTIVE_DIALOG_MEDIA_QUERY } from "../../../components/ha-adaptive-dialog";
 import "../../../components/animation/ha-fade-in";
+import "../../../components/ha-alert";
 import "../../../components/ha-bottom-sheet";
+import "../../../components/ha-button";
 import "../../../components/ha-button-toggle-group";
 import "../../../components/ha-dialog";
 import "../../../components/ha-dialog-header";
@@ -239,6 +242,10 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
 
   @state() private _translationsLoaded = false;
 
+  @state() private _translationsError = false;
+
+  private _dialogShown = false;
+
   @storage({ key: RECENT_TARGETS_STORAGE_KEY, state: true, subscribe: false })
   private _recentTargets?: string[];
 
@@ -301,7 +308,9 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
         target,
         this._states,
         this._registries.devices,
-        this._registries.areas
+        this._registries.areas,
+        this._registries.floors,
+        this._labelRegistry
       )
         ? target
         : undefined;
@@ -346,13 +355,8 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
       }
     }
 
-    // Dashboards don't load the config fragment
-    this._i18n
-      .loadFragmentTranslation("config")
-      .catch(() => undefined)
-      .then(() => {
-        this._translationsLoaded = true;
-      });
+    this._dialogShown = false;
+    this._loadTranslations();
 
     const { connection } = this._connection;
     const { config } = this._hassConfig;
@@ -480,9 +484,7 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
       : this._i18n.localize("ui.common.loading");
     const content = this._translationsLoaded
       ? this._renderContent(this.params)
-      : html`<ha-fade-in class="loading" .delay=${500}>
-          <ha-spinner></ha-spinner>
-        </ha-fade-in>`;
+      : this._renderLoading();
 
     if (this._bottomSheetMode) {
       return html`
@@ -507,6 +509,32 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
       >
         ${content}
       </ha-dialog>
+    `;
+  }
+
+  private _renderLoading() {
+    const { localize } = this._i18n;
+    return html`
+      <ha-dialog-header slot="header">
+        <ha-icon-button
+          .path=${mdiClose}
+          .label=${localize("ui.common.close")}
+          @click=${this._close}
+          slot="navigationIcon"
+        ></ha-icon-button>
+      </ha-dialog-header>
+      ${
+        this._translationsError
+          ? html`<ha-alert class="loading-error" alert-type="error">
+              ${localize("ui.common.unknown_error")}
+              <ha-button slot="action" @click=${this._loadTranslations}>
+                ${localize("ui.common.retry")}
+              </ha-button>
+            </ha-alert>`
+          : html`<ha-fade-in class="loading" .delay=${500}>
+              <ha-spinner></ha-spinner>
+            </ha-fade-in>`
+      }
     `;
   }
 
@@ -1093,9 +1121,33 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
     this.closeDialog();
   }
 
+  private _loadTranslations = async () => {
+    this._translationsError = false;
+    try {
+      // Dashboards don't load the config fragment
+      await this._i18n.loadFragmentTranslation("config");
+    } catch {
+      this._translationsError = true;
+      return;
+    }
+    this._translationsLoaded = true;
+    if (this._dialogShown) {
+      // The lists only have a layout after the next frame
+      await nextRender();
+      this._scrollToSelection();
+    }
+  };
+
   // The content renders before the dialog is shown, so the group and item
   // being replaced can only be scrolled to now.
   private _handleAfterShow() {
+    this._dialogShown = true;
+    if (this._translationsLoaded) {
+      this._scrollToSelection();
+    }
+  }
+
+  private _scrollToSelection() {
     if (this._selectedGroup) {
       this._groupsElement?.scrollToSelected();
     }
@@ -1427,6 +1479,10 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
 
         ha-automation-add-search {
           flex: 1;
+        }
+
+        .loading-error {
+          margin: var(--ha-space-4);
         }
 
         .loading {
