@@ -3,13 +3,13 @@ import { mdiPlus } from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import "@home-assistant/components/card";
 import { consume } from "../../../../common/decorators/consume";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { computeDomain } from "../../../../common/entity/compute_domain";
 import { computeObjectId } from "../../../../common/entity/compute_object_id";
 import "../../../../components/automation/ha-automation-row";
 import "../../../../components/ha-button";
-import "../../../../components/ha-card";
 import "../../../../components/ha-service-icon";
 import "../../../../components/ha-svg-icon";
 import {
@@ -101,7 +101,7 @@ export class HuiPerformActionEditor extends LitElement {
         ?.target;
 
     return html`
-      <ha-card outlined>
+      <hac-card>
         <ha-automation-row @click=${this._edit}>
           <ha-service-icon
             slot="leading-icon"
@@ -127,7 +127,7 @@ export class HuiPerformActionEditor extends LitElement {
             }
           </h3>
         </ha-automation-row>
-      </ha-card>
+      </hac-card>
     `;
   }
 
@@ -140,8 +140,9 @@ export class HuiPerformActionEditor extends LitElement {
   }
 
   static styles = css`
-    ha-card {
+    hac-card {
       margin-top: var(--ha-space-2);
+      --hac-card-content-padding: 0;
     }
     ha-button {
       margin-top: var(--ha-space-2);
