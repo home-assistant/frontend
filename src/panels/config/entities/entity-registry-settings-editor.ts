@@ -59,6 +59,7 @@ import {
   STREAM_TYPE_HLS,
   updateCameraPrefs,
 } from "../../../data/camera";
+import { gateOpeningDirection } from "../../../data/cover";
 import type { ConfigEntry } from "../../../data/config_entries";
 import { deleteConfigEntry } from "../../../data/config_entries";
 import {
@@ -87,6 +88,7 @@ import type {
   EntityRegistryEntry,
   EntityRegistryEntryUpdateParams,
   ExtEntityRegistryEntry,
+  GateOpeningDirection,
   LockEntityOptions,
   SensorEntityOptions,
 } from "../../../data/entity/entity_registry";
@@ -202,6 +204,7 @@ export interface EntitySettingsState {
   windSpeedUnit: string | null | undefined;
   switchAsDomain: string;
   switchAsInvert: boolean;
+  gateOpeningDirection: GateOpeningDirection;
 }
 
 interface DeviceClassOption {
@@ -338,6 +341,10 @@ export class EntityRegistrySettingsEditor extends LitElement {
   @state() private _switchAsInvert: EntitySettingsState["switchAsInvert"] =
     false;
 
+  @state()
+  private _gateOpeningDirection: EntitySettingsState["gateOpeningDirection"] =
+    "right";
+
   @state() private _areaId?: string | null;
 
   @state() private _labels?: string[] | null;
@@ -441,6 +448,10 @@ export class EntityRegistrySettingsEditor extends LitElement {
       this._calendarColor = this.entry.options?.calendar?.color;
     }
 
+    if (domain === "cover") {
+      this._gateOpeningDirection = gateOpeningDirection(this.entry);
+    }
+
     if (domain === "device_tracker") {
       this._associatedZone =
         this.entry.options?.device_tracker?.associated_zone ?? "zone.home";
@@ -523,6 +534,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
         windSpeedUnit: this._wind_speed_unit,
         switchAsDomain: this._switchAsDomain,
         switchAsInvert: this._switchAsInvert,
+        gateOpeningDirection: this._gateOpeningDirection,
       },
       "entity-registry"
     );
@@ -826,6 +838,27 @@ export class EntityRegistrySettingsEditor extends LitElement {
             : nothing
       }
       ${this._renderDeviceClassSelect(domain)}
+      ${
+        domain === "cover" && this._effectiveDeviceClass === "gate"
+          ? html`
+              <ha-select
+                .label=${this.hass.localize(
+                  "ui.dialogs.entity_registry.editor.opening_direction.label"
+                )}
+                .value=${this._gateOpeningDirection}
+                .disabled=${this.disabled}
+                @selected=${this._gateOpeningDirectionChanged}
+                .options=${(["left", "right"] as const).map((direction) => ({
+                  value: direction,
+                  label: this.hass.localize(
+                    `ui.dialogs.entity_registry.editor.opening_direction.${direction}`
+                  ),
+                }))}
+              >
+              </ha-select>
+            `
+          : nothing
+      }
       ${
         domain === "number" &&
         this._effectiveDeviceClass &&
@@ -1451,6 +1484,16 @@ export class EntityRegistrySettingsEditor extends LitElement {
       }
     }
     if (
+      domain === "cover" &&
+      this._gateOpeningDirection !== gateOpeningDirection(this.entry)
+    ) {
+      params.options_domain = domain;
+      params.options = {
+        ...this.entry.options?.cover,
+        opening_direction: this._gateOpeningDirection,
+      };
+    }
+    if (
       domain === "device_tracker" &&
       this._associatedZone !== undefined &&
       (this.entry.options?.device_tracker?.associated_zone ?? "zone.home") !==
@@ -1691,6 +1734,10 @@ export class EntityRegistrySettingsEditor extends LitElement {
   private _deviceClassChanged(ev: HaSelectSelectEvent): void {
     const value = ev.detail.value;
     this._deviceClass = value === DEFAULT_DEVICE_CLASS ? null : value;
+    if (this._effectiveDeviceClass !== "gate") {
+      // Drop a side picked while the select was shown.
+      this._gateOpeningDirection = gateOpeningDirection(this.entry);
+    }
   }
 
   private _unitChanged(ev: HaSelectSelectEvent): void {
@@ -1758,6 +1805,12 @@ export class EntityRegistrySettingsEditor extends LitElement {
 
   private _switchAsInvertChanged(ev): void {
     this._switchAsInvert = ev.target.checked;
+  }
+
+  private _gateOpeningDirectionChanged(
+    ev: HaSelectSelectEvent<EntitySettingsState["gateOpeningDirection"]>
+  ): void {
+    this._gateOpeningDirection = ev.detail.value;
   }
 
   private _useDeviceAreaChanged(ev): void {
