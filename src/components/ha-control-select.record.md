@@ -133,7 +133,6 @@ Built on `LitElement`.
 
 ### Arrow keys only move focus, on purpose
 
-- **Why:** selecting sends a command to the device right away. Selecting on every arrow key would run a fan through all its speeds or change an alarm mode on the way.
 - **Considered:** arrow keys select, like a standard radio group.
 - **Gave up:** screen reader users don't get the behaviour they expect from a radio group.
 - **Reopen when:** a device control can show a choice before sending the command.

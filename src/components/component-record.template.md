@@ -20,7 +20,6 @@ Markers: [open] = not decided yet, only an editor removes it. [review] = a perso
 [drift] = code or Figma disagrees with the record, say what and where.
 Statements are numbered per group (function.1, state.2, ...). Never renumber, add new ones at the end of their group.
 Where each kind of fact lives: see `.agents/skills/ha-frontend-component-records`.
-Decision log: one row per decision. For a decision people may challenge, that is hard to reverse, or that will outlive the people who made it, add a section below the table with Why, Considered, Gave up and Reopen when, and link it from the row's Reason with [More](#heading-anchor). Leave it out for small corrections.
 Remove this comment in the record.
 -->
 
@@ -98,7 +97,6 @@ Remove this comment in the record.
 <!--
 ### <Decision, as in the row>
 
-- **Why:** …
 - **Considered:** …
 - **Gave up:** …
 - **Reopen when:** …

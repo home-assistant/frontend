@@ -119,7 +119,6 @@ A `LitElement` with its own sheet and backdrop. It does not block the page behin
 
 ### Upward shadow kept, unused token line removed
 
-- **Why:** a sheet that comes up from the bottom needs its shadow above it. Theme shadows fall downward.
-- **Considered:** the theme shadow token, and a new token for surfaces at the bottom of the screen.
+- **Considered:** the theme shadow token, which falls downward, and a new token for surfaces at the bottom of the screen.
 - **Gave up:** themes can't change the sheet's shadow.
 - **Reopen when:** the new visual design has a token for surfaces at the bottom of the screen.

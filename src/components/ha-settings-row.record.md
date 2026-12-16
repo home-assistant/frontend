@@ -102,7 +102,6 @@ Built on `LitElement`. A row with a heading, a description and a control at the 
 
 ### Wrapping is the default
 
-- **Why:** cut-off text is hard to read, especially when translated. Truncation was reverted before in #20680.
 - **Considered:** truncating by default, with `wrap-heading` to opt out.
 - **Gave up:** long text makes rows taller.
 - **Reopen when:** truncation comes with a way to read the full text.

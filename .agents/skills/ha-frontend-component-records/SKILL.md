@@ -84,7 +84,7 @@ When an editor, or the UX team for a record without editors, makes a UX decision
 
 - Rewrite the affected statements to the decided behaviour, and remove `[review]`, `[open]` or the Mismatch tag where the decision settles it.
 - Add a decision log row with the date, the decision, the reason, and who decided (their GitHub handle, without `@`), with a link to the PR or comment where it was decided.
-- Add a decision story (Why, Considered, Gave up, Reopen when) when the decision has a real trade-off.
+- Add a decision story when the decision needs one, as described in [Writing a record](#writing-a-record).
 
 Then check the records this one links to, through `related` and "Use something else". If the decision also applies to one of them, or contradicts it, update that record too, or name it in the PR description as a follow-up.
 
@@ -110,7 +110,7 @@ Keep record findings separate from the code review. A record finding is not a re
 - Use the names from the anatomy, the same way every time.
 - No measurements, usage counts or API lists. They go out of date or live elsewhere.
 - In the decision log, give the source for every decision: a PR, a discussion or a code comment. Use "before record" when the date is not known.
-- For a decision people may challenge, that is hard to reverse, or that will outlive the people who made it, add a section below the decision log table with Why, Considered, Gave up and Reopen when, and link it from the row's Reason with `[More](#heading-anchor)`. Leave it out for small corrections.
+- Add a decision story (Considered, Gave up, Reopen when) for a decision people may challenge, that is hard to reverse, or that will outlive the people who made it. The row's Reason stays the why. Put the story below the decision log table and link it from the row's Reason with `[More](#heading-anchor)`. Leave it out for small corrections.
 - Ruled out items need a reason and, if possible, the PR or discussion where it was ruled out.
 
 ## Don't
