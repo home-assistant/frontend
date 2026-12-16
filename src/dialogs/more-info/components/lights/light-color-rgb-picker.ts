@@ -129,7 +129,6 @@ class LightRgbColorPicker extends LitElement {
       ${
         supportsRgbw || supportsRgbww
           ? html`<ha-labeled-slider
-              labeled
               .caption=${this._localize("ui.card.light.color_brightness")}
               icon="mdi:brightness-7"
               min="0"
@@ -143,7 +142,6 @@ class LightRgbColorPicker extends LitElement {
         supportsRgbw
           ? html`
               <ha-labeled-slider
-                labeled
                 .caption=${this._localize("ui.card.light.white_value")}
                 icon="mdi:file-word-box"
                 min="0"
@@ -159,7 +157,6 @@ class LightRgbColorPicker extends LitElement {
         supportsRgbww
           ? html`
               <ha-labeled-slider
-                labeled
                 .caption=${this._localize("ui.card.light.cold_white_value")}
                 icon="mdi:file-word-box-outline"
                 min="0"
@@ -169,7 +166,6 @@ class LightRgbColorPicker extends LitElement {
                 @value-changed=${this._wvSliderChanged}
               ></ha-labeled-slider>
               <ha-labeled-slider
-                labeled
                 .caption=${this._localize("ui.card.light.warm_white_value")}
                 icon="mdi:file-word-box"
                 min="0"

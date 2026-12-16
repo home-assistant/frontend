@@ -2,6 +2,14 @@ import type { SVGTemplateResult } from "lit";
 import { css, LitElement, nothing, svg } from "lit";
 import { customElement, property } from "lit/decorators";
 
+/**
+ * @element ha-svg-icon
+ *
+ * @cssprop --icon-primary-opacity - Opacity of the primary path. Defaults to `1`.
+ * @cssprop --icon-secondary-opacity - Opacity of the secondary path. Defaults to `0.5`.
+ * @cssprop --icon-primary-opactity - Deprecated, misspelled. Use `--icon-primary-opacity`. Still read as a fallback.
+ * @cssprop --icon-secondary-opactity - Deprecated, misspelled. Use `--icon-secondary-opacity`. Still read as a fallback.
+ */
 @customElement("ha-svg-icon")
 export class HaSvgIcon extends LitElement {
   @property() public path?: string;
@@ -52,11 +60,14 @@ export class HaSvgIcon extends LitElement {
       display: block;
     }
     path.primary-path {
-      opacity: var(--icon-primary-opactity, 1);
+      opacity: var(--icon-primary-opacity, var(--icon-primary-opactity, 1));
     }
     path.secondary-path {
       fill: var(--icon-secondary-color, currentcolor);
-      opacity: var(--icon-secondary-opactity, 0.5);
+      opacity: var(
+        --icon-secondary-opacity,
+        var(--icon-secondary-opactity, 0.5)
+      );
     }
   `;
 }
