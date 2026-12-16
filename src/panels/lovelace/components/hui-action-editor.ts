@@ -203,7 +203,9 @@ export class HuiActionEditor extends LitElement {
 
     const defaultOption = {
       value: "default",
-      iconPath: mdiRestore,
+      iconPath: this.defaultAction
+        ? ACTION_ICONS[this.defaultAction]
+        : mdiRestore,
       label: `${this._localize(
         "ui.panel.lovelace.editor.action-editor.actions.default_action"
       )} ${
