@@ -96,8 +96,7 @@ describe("KeyboardShortcutMixin input shortcuts", () => {
     const dialog = document.createElement("test-shortcut-dialog");
     document.body.append(dialog);
 
-    // Like ha-adaptive-dialog > ha-dialog > wa-dialog > dialog, with the
-    // content slotted through all of them
+    // Like ha-adaptive-dialog > ha-dialog > wa-dialog > dialog
     const wrapper = document.createElement("div");
     wrapper.setAttribute("role", "dialog");
     dialog.renderRoot.append(wrapper);

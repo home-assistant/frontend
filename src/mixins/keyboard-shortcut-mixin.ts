@@ -24,7 +24,6 @@ const isModalBoundary = (el: EventTarget): boolean =>
     el.getAttribute("role") === "dialog" ||
     el.getAttribute("aria-modal") === "true");
 
-// Whether `el` is `host` or part of its shadow tree, at any depth
 const isInShadowTreeOf = (el: Node, host: HTMLElement): boolean => {
   let node = el;
   while (node !== host) {
@@ -100,8 +99,7 @@ export const KeyboardShortcutMixin = <T extends Constructor<LitElement>>(
           : undefined;
 
       // Any other modal between the target and this editor is nested (for
-      // example a picker) and keeps the shortcut to itself. The wrapper's own
-      // dialogs can be several shadow roots deep, like in ha-adaptive-dialog.
+      // example a picker) and keeps the shortcut to itself
       return !path
         .slice(0, hostIndex)
         .some(
