@@ -1,9 +1,12 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { describe, it, expect } from "vitest";
 import { isLightCompatibleForFavoritesCopy } from "../../../src/dialogs/more-info/favorites";
 import { LightColorMode } from "../../../src/data/light";
 
-const light = (entityId: string, colorModes: LightColorMode[]): HassEntity =>
+const light = (
+  entityId: string,
+  colorModes: LightColorMode[]
+): HassEntityState =>
   ({
     entity_id: entityId,
     state: "on",
@@ -11,7 +14,7 @@ const light = (entityId: string, colorModes: LightColorMode[]): HassEntity =>
     last_changed: "",
     last_updated: "",
     context: { id: "", parent_id: null, user_id: null },
-  }) as HassEntity;
+  }) as HassEntityState;
 
 describe("isLightCompatibleForFavoritesCopy", () => {
   it("includes a candidate with the same color+brightness capability and a matching color type", () => {
