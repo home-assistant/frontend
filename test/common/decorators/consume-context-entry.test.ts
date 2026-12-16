@@ -16,7 +16,7 @@ import {
   consumeEntityRegistryEntry,
   consumeEntityState,
   consumeEntityStates,
-  consumeFilteredStates,
+  consumeStates,
   consumeLocalize,
 } from "../../../src/common/decorators/consume-context-entry";
 import type { EntityRegistryDisplayEntry } from "../../../src/data/entity/entity_registry";
@@ -49,7 +49,7 @@ declare global {
   interface HTMLElementTagNameMap {
     "test-consume-entity-state": TestConsumeEntityState;
     "test-consume-entity-states": TestConsumeEntityStates;
-    "test-consume-filtered-states": TestConsumeFilteredStates;
+    "test-consume-states": TestConsumeStates;
     "test-consume-registry-entry": TestConsumeRegistryEntry;
     "test-consume-localize": TestConsumeLocalize;
     "test-consume-localize-no-state": TestConsumeLocalizeNoState;
@@ -99,19 +99,19 @@ class TestConsumeEntityStates extends RenderCounter {
   }
 }
 
-@customElement("test-consume-filtered-states")
-class TestConsumeFilteredStates extends RenderCounter {
+@customElement("test-consume-states")
+class TestConsumeStates extends RenderCounter {
   @property({ attribute: false }) public open = true;
 
   public filterCalls = 0;
 
   @state()
-  @consumeFilteredStates({
-    filter: (entityId, _stateObj, host: TestConsumeFilteredStates) => {
+  @consumeStates({
+    filter: (entityId, _stateObj, host: TestConsumeStates) => {
       host.filterCalls += 1;
       return entityId.startsWith("light.");
     },
-    when: (host: TestConsumeFilteredStates) => host.open,
+    when: (host: TestConsumeStates) => host.open,
     watch: ["open"],
   })
   public lights: HassEntityStates = {};
@@ -349,11 +349,11 @@ describe("consumeEntityStates", () => {
   });
 });
 
-describe("consumeFilteredStates", () => {
+describe("consumeStates", () => {
   it("keeps the record when only non-matching entities change", async () => {
     const kitchen = makeEntity("light.kitchen", "on");
-    const { el, provider } = await mount<TestConsumeFilteredStates>(
-      "test-consume-filtered-states",
+    const { el, provider } = await mount<TestConsumeStates>(
+      "test-consume-states",
       statesContext,
       { "light.kitchen": kitchen, "switch.fan": makeEntity("switch.fan", "on") }
     );
@@ -371,8 +371,8 @@ describe("consumeFilteredStates", () => {
 
   it("updates when a matching entity changes, is added or is removed", async () => {
     const kitchen = makeEntity("light.kitchen", "on");
-    const { el, provider } = await mount<TestConsumeFilteredStates>(
-      "test-consume-filtered-states",
+    const { el, provider } = await mount<TestConsumeStates>(
+      "test-consume-states",
       statesContext,
       { "light.kitchen": kitchen }
     );
@@ -409,8 +409,8 @@ describe("consumeFilteredStates", () => {
       initialValue: { "light.kitchen": makeEntity("light.kitchen", "on") },
     });
     const el = document.createElement(
-      "test-consume-filtered-states"
-    ) as TestConsumeFilteredStates;
+      "test-consume-states"
+    ) as TestConsumeStates;
     el.open = false;
     host.appendChild(el);
     await el.updateComplete;
@@ -432,8 +432,8 @@ describe("consumeFilteredStates", () => {
   });
 
   it("handles empty and nullish states without churning the record", async () => {
-    const { el, provider } = await mount<TestConsumeFilteredStates>(
-      "test-consume-filtered-states",
+    const { el, provider } = await mount<TestConsumeStates>(
+      "test-consume-states",
       statesContext,
       undefined
     );

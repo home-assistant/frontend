@@ -9,7 +9,7 @@ import { LitElement, html, css, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { consume } from "../../common/decorators/consume";
-import { consumeFilteredStates } from "../../common/decorators/consume-context-entry";
+import { consumeStates } from "../../common/decorators/consume-context-entry";
 import { transform } from "../../common/decorators/transform";
 import { estimateDirection } from "../../common/util/estimate-direction";
 import { KeyboardShortcutMixin } from "../../mixins/keyboard-shortcut-mixin";
@@ -39,7 +39,7 @@ export class HuiNotificationDrawer extends KeyboardShortcutMixin(LitElement) {
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consumeFilteredStates({
+  @consumeStates({
     filter: (entityId) => computeDomain(entityId) === "configurator",
     when: (host: HuiNotificationDrawer) => host._open,
     watch: ["_open"],

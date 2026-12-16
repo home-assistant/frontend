@@ -78,10 +78,10 @@ Use `consumeEntityStates` when the host property contains one or more entity IDs
 private _stateObjs?: Record<string, HassEntityState>;
 ```
 
-Use `consumeFilteredStates` when the component needs every entity matching a predicate, such as all entities of one domain. `when` skips the scan while it returns false, for example while a dialog is closed. List the host properties that `filter` or `when` read in `watch`.
+Use `consumeStates` when the component needs every entity matching a predicate, such as all entities of one domain. `when` skips the scan while it returns false, for example while a dialog is closed. List the host properties that `filter` or `when` read in `watch`.
 
 ```ts
-@state() @consumeFilteredStates({
+@state() @consumeStates({
   filter: (entityId) => computeDomain(entityId) === "configurator",
   when: (host: MyDialog) => host._open,
   watch: ["_open"],

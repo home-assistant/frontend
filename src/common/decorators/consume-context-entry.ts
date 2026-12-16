@@ -154,7 +154,7 @@ export const consumeEntityStates = (config: ConsumeEntryConfig) => {
  * record is kept. List the host properties that `filter` or `when` read in
  * `watch` to re-run against the latest states when they change.
  */
-export const consumeFilteredStates =
+export const consumeStates =
   <Host = unknown>(config: {
     filter: (
       entityId: string,
