@@ -7,6 +7,18 @@ description: Home Assistant frontend styling, theming, spacing, responsive layou
 
 Use this skill when editing CSS, layout, visual hierarchy, theme integration, responsive behavior, RTL support, or view transitions.
 
+## Lookup Script
+
+Look up theme tokens in `src/resources/theme/` instead of reading the theme files. It shows each definition's `file:line`, its light, dark and reduced-motion values, and what its `var()` chain resolves to.
+
+```bash
+node script/lookup/tokens.mts get ha-space-4              # Definitions, resolved values, references
+node script/lookup/tokens.mts search color text primary   # Names matching every term
+node script/lookup/tokens.mts search --value 16px         # Raw or resolved values
+node script/lookup/tokens.mts search --prefix ha-box-shadow
+node script/lookup/tokens.mts groups                      # Token counts and prefixes per file
+```
+
 ## Theme And Layout Basics
 
 - Use Home Assistant CSS custom properties instead of hardcoded colors.
