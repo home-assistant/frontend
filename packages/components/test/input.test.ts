@@ -24,7 +24,7 @@ const type = (input: HTMLInputElement, value: string) => {
 };
 
 const supportText = (root: ShadowRoot) =>
-  root.querySelector(".support")?.textContent?.trim();
+  root.querySelector(".support:not(.screen-reader-only)")?.textContent?.trim();
 
 afterEach(() => {
   document.body.innerHTML = "";
@@ -62,6 +62,16 @@ describe("hac-input", () => {
 
   // `error` is for the parent and wins; setCustomValidity() works like the
   // native method and shows like a failed constraint
+  it("waits for a change after a valid reportValidity", async () => {
+    const { field, root, input, settle } = await mount(
+      `<hac-input label="Name" value="Ada" required></hac-input>`
+    );
+    expect(field.reportValidity()).toBe(true);
+    type(input, "");
+    await settle();
+    expect(supportText(root)).toBeUndefined();
+  });
+
   it("picks the error text in order", async () => {
     const { field, root, input, settle } = await mount(
       `<hac-input label="Name" required></hac-input>`
@@ -111,10 +121,14 @@ describe("hac-input", () => {
     field.setCustomValidity("Use letters only");
     expect(field.validity?.customError).toBe(true);
 
-    // Disabled fields aren't validated
+    // Disabled fields aren't validated, but still show the error from outside
     field.disabled = true;
     await settle();
     expect(field.checkValidity()).toBe(true);
+    expect(supportText(root)).toBeUndefined();
+    field.error = "Already taken";
+    await settle();
+    expect(supportText(root)).toBe("Already taken");
   });
 
   // Password managers and browser autofill can write the value without an
@@ -156,6 +170,15 @@ describe("hac-input", () => {
     await settle();
     expect(field.value).toBe("");
     expect(input.value).toBe("");
+
+    // A change without an input event, like from some password managers
+    field.addEventListener("change", () =>
+      events.push(`change:${field.value}`)
+    );
+    events.length = 0;
+    input.value = "grace";
+    input.dispatchEvent(new Event("change"));
+    expect(events).toEqual(["grace:", "change:grace"]);
   });
 
   // The browser drops values a type can't hold. Taking them over must not look
@@ -232,6 +255,8 @@ describe("hac-input", () => {
     await settle();
     expect(toggle.getAttribute("aria-pressed")).toBe("true");
     expect(input.type).toBe("text");
+    expect(input.getAttribute("spellcheck")).toBe("false");
+    expect(input.getAttribute("autocorrect")).toBe("off");
 
     const clear = root.querySelector<HTMLButtonElement>(
       '[part="clear-button"]'

@@ -31,6 +31,8 @@ export const TAG_NAME = "hac-input";
  *   the hint. The text is `error`, else the one from `setCustomValidity()`,
  *   else a translation of the failed constraint like
  *   `translations.valueMissing`, else the browser's message.
+ * - `form.checkValidity()` shows the errors too, because the field can't
+ *   tell it apart from a submit.
  * - `error` is for messages from the server or the parent. It shows right
  *   away and blocks the form until it is cleared.
  * - Fields that aren't `required` show "Optional" after the label. Turn it
@@ -310,8 +312,8 @@ export class HacInput extends FieldBase<HacInputTranslations> {
   /** Whether the value is valid. Shows the error and focuses the field if not. */
   public reportValidity(): boolean {
     const valid = this.checkValidity();
-    this._showError();
     if (!valid) {
+      this._showError();
       this.focus();
     }
     return valid;
@@ -362,7 +364,8 @@ export class HacInput extends FieldBase<HacInputTranslations> {
     if (this.error) {
       return this.error;
     }
-    if (!this._userInvalid) {
+    // Disabled and readonly fields aren't validated
+    if (!this._userInvalid || this.isDisabled() || this.readonly) {
       return undefined;
     }
     return this._customValidity || this._constraintMessage() || undefined;
@@ -420,14 +423,14 @@ export class HacInput extends FieldBase<HacInputTranslations> {
     const describedBy = this.describedByIds().join(" ");
     const placeholder =
       this.placeholder || (this.hideLabel ? this.label : undefined);
+    // Spell check can send the text to Google, even a visible password
+    const isPassword = this.type === "password";
     // defaultValue is the value attribute, also the step base without `min`
     return html`<input
         part="input"
         id=${this.controlId()}
         class="control"
-        type=${
-          this.type === "password" && this.passwordVisible ? "text" : this.type
-        }
+        type=${isPassword && this.passwordVisible ? "text" : this.type}
         name=${ifDefined(this.name)}
         placeholder=${ifDefined(placeholder || undefined)}
         ?disabled=${this.isDisabled()}
@@ -443,10 +446,10 @@ export class HacInput extends FieldBase<HacInputTranslations> {
         .value=${live(this.value)}
         autocomplete=${ifDefined(this.autocomplete)}
         autocapitalize=${ifDefined(this.autocapitalize || undefined)}
-        autocorrect=${this.autocorrect ? "on" : "off"}
+        autocorrect=${this.autocorrect && !isPassword ? "on" : "off"}
         enterkeyhint=${ifDefined(this.enterkeyhint)}
         inputmode=${ifDefined(this.inputmode)}
-        spellcheck=${this.spellcheck ? "true" : "false"}
+        spellcheck=${this.spellcheck && !isPassword ? "true" : "false"}
         aria-label=${ifDefined(this.accessibleLabel || undefined)}
         aria-describedby=${ifDefined(describedBy || undefined)}
         aria-invalid=${this.errorText() ? "true" : "false"}
@@ -542,7 +545,11 @@ export class HacInput extends FieldBase<HacInputTranslations> {
     if (!internals) {
       return;
     }
-    internals.setFormValue(input.value);
+    // Like native fields, passwords aren't restored on back navigation
+    internals.setFormValue(
+      input.value,
+      this.type === "password" ? null : input.value
+    );
     const flags: ValidityStateFlags = {};
     for (const key of VALIDITY_KEYS) {
       if (input.validity[key]) {
@@ -611,6 +618,7 @@ export class HacInput extends FieldBase<HacInputTranslations> {
   // The native change event doesn't leave the shadow root. Composed like
   // wa-input's, so listeners outside the parent's shadow root get it too.
   private _handleChange(): void {
+    this._syncFromNativeInput();
     this.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
   }
 
@@ -624,6 +632,8 @@ export class HacInput extends FieldBase<HacInputTranslations> {
     if (
       ev.key !== "Enter" ||
       ev.isComposing ||
+      // Safari sends the Enter that confirms an IME entry after composing ends
+      ev.keyCode === 229 ||
       ev.shiftKey ||
       ev.ctrlKey ||
       ev.metaKey ||
@@ -631,6 +641,7 @@ export class HacInput extends FieldBase<HacInputTranslations> {
     ) {
       return;
     }
+    this._syncFromNativeInput();
     // Submits like a native input, unless a listener further out handled it
     setTimeout(() => {
       const form = this.form;
@@ -654,8 +665,6 @@ export class HacInput extends FieldBase<HacInputTranslations> {
     }
   };
 
-  // Renders right away: the browser or reportValidity() focuses the field next,
-  // and screen readers read the error with it only if it's already there
   /**
    * Renders what was set right before, like a value or `required`, so the
    * native input works with it.
@@ -666,6 +675,8 @@ export class HacInput extends FieldBase<HacInputTranslations> {
     }
   }
 
+  // Renders right away: the browser or reportValidity() focuses the field next,
+  // and screen readers read the error with it only if it's already there
   private _showError(): void {
     this._userInvalid = true;
     if (this.hasUpdated) {
