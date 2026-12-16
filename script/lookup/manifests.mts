@@ -176,7 +176,7 @@ const oneLine = (text = "") => text.replace(/\s+/g, " ").trim();
 const typed = (item: ApiItem) => (item.type ? `: ${item.type.text}` : "");
 
 const isPublic = (m: ApiItem) =>
-  (m.privacy ?? "public") === "public" && !m.static && !!m.description;
+  (m.privacy ?? "public") === "public" && !m.static;
 
 function printElement(el: ElementInfo): void {
   out(`<${el.tagName}> ${el.name} | ${el.module}`);
