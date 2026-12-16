@@ -1,14 +1,14 @@
 import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
-import { customElement, property } from "lit/decorators";
-import memoizeOne from "memoize-one";
+import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
+import { transform } from "../../../common/decorators/transform";
 import { computeStateDomain } from "../../../common/entity/compute_state_domain";
-import { debounce } from "../../../common/util/debounce";
 import type { CloudStatus } from "../../../data/cloud";
+import { statesContext } from "../../../data/context";
 import type { SceneEntity } from "../../../data/scene";
 import type { RouterOptions } from "../../../layouts/hass-router-page";
 import { HassRouterPage } from "../../../layouts/hass-router-page";
-import type { HomeAssistant } from "../../../types";
 import "./ha-scene-dashboard";
 import "./ha-scene-editor";
 
@@ -19,10 +19,13 @@ const equal = (a: SceneEntity[], b: SceneEntity[]): boolean => {
   return a.every((scene, index) => scene === b[index]);
 };
 
+const getScenes = (states: HassEntityStates): SceneEntity[] =>
+  Object.values(states).filter(
+    (entity) => computeStateDomain(entity) === "scene"
+  ) as SceneEntity[];
+
 @customElement("ha-config-scene")
 class HaConfigScene extends HassRouterPage {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean }) public narrow = false;
 
   @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
@@ -45,33 +48,29 @@ class HaConfigScene extends HassRouterPage {
     },
   };
 
-  private _debouncedUpdateScenes = debounce((pageEl) => {
-    const newScenes = this._getScenes(this.hass.states);
-    if (!equal(newScenes, pageEl.scenes)) {
-      pageEl.scenes = newScenes;
-    }
-  }, 10);
-
-  private _getScenes = memoizeOne(
-    (states: HassEntityStates): SceneEntity[] =>
-      Object.values(states).filter(
-        (entity) => computeStateDomain(entity) === "scene"
-      ) as SceneEntity[]
-  );
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  @transform<HassEntityStates | null, SceneEntity[] | undefined>({
+    transformer: function (this: HaConfigScene, states) {
+      if (!states) {
+        return this._scenes;
+      }
+      const scenes = getScenes(states);
+      return this._scenes && equal(scenes, this._scenes)
+        ? this._scenes
+        : scenes;
+    },
+  })
+  private _scenes?: SceneEntity[];
 
   protected updatePageEl(pageEl, changedProps: PropertyValues) {
-    pageEl.hass = this.hass;
     pageEl.narrow = this.narrow;
     pageEl.isWide = this.isWide;
     pageEl.route = this.routeTail;
     pageEl.cloudStatus = this.cloudStatus;
 
-    if (this.hass) {
-      if (!pageEl.scenes || !changedProps) {
-        pageEl.scenes = this._getScenes(this.hass.states);
-      } else if (changedProps.has("hass")) {
-        this._debouncedUpdateScenes(pageEl);
-      }
+    if (this._scenes && (!changedProps || changedProps.has("_scenes"))) {
+      pageEl.scenes = this._scenes;
     }
 
     if (
