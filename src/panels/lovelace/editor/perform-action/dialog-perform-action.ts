@@ -116,6 +116,7 @@ export class DialogPerformAction extends DialogMixin<PerformActionDialogParams>(
   static styles = css`
     ha-adaptive-dialog {
       --dialog-content-padding: 0;
+      --ha-dialog-min-height: min(620px, 80vh);
     }
     ha-service-control {
       display: block;
