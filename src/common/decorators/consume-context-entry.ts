@@ -1,6 +1,7 @@
 import type { Context } from "@lit/context";
 import type {
   HassEntityState,
+  HassEntityStates,
   UnsubscribeFunc,
 } from "home-assistant-js-websocket";
 import type { ReactiveController, ReactiveElement } from "lit";
@@ -12,6 +13,7 @@ import {
   entitiesContext,
   entityStatesHubContext,
   internationalizationContext,
+  statesContext,
 } from "../../data/context";
 import type { EntityStatesHub } from "../../state/entity-states-hub";
 import type { EntityRegistryDisplayEntry } from "../../data/entity/entity_registry";
@@ -231,6 +233,49 @@ export const consumeEntityStates = (config: ConsumeEntryConfig) =>
       return preserveUnchangedEntityStatesRecord(previous, result);
     }
   );
+
+/**
+ * Consumes `statesContext` and narrows it to the entities matching `filter`.
+ * Returns the previous record when no matching entity was added, removed or
+ * changed, so the host only rerenders for matching entities.
+ *
+ * While `when` returns false, the states are not scanned and the previous
+ * record is kept. List the host properties that `filter` or `when` read in
+ * `watch` to re-run against the latest states when they change.
+ */
+export const consumeStates =
+  <Host = unknown>(config: {
+    filter: (
+      entityId: string,
+      stateObj: HassEntityState,
+      host: Host
+    ) => boolean;
+    when?: (host: Host) => boolean;
+    watch?: readonly PropertyKey[];
+  }) =>
+  (proto: unknown, propertyKey: string) => {
+    const transformDec = transform<HassEntityStates, HassEntityStates>({
+      transformer: function (this: Host, states) {
+        const previous = (this as Record<string, unknown>)[
+          `__transform_${propertyKey}`
+        ] as HassEntityStates | undefined;
+        if (config.when && !config.when(this)) {
+          return previous ?? {};
+        }
+        const next: HassEntityStates = {};
+        for (const [entityId, stateObj] of Object.entries(states ?? {})) {
+          if (config.filter(entityId, stateObj, this)) {
+            next[entityId] = stateObj;
+          }
+        }
+        return preserveUnchangedEntityStatesRecord(previous, next);
+      },
+      watch: [...(config.watch ?? [])],
+    });
+    const consumeDec = subscribeContext<HassEntityStates>(statesContext);
+    transformDec(proto as never, propertyKey);
+    consumeDec(proto as never, propertyKey);
+  };
 
 /**
  * Consumes `entitiesContext` and narrows it to the
