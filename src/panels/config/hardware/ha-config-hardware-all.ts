@@ -1,3 +1,4 @@
+import type { ContextType } from "@lit/context";
 import { dump } from "js-yaml";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement } from "lit";
@@ -5,12 +6,16 @@ import { customElement, property, state } from "lit/decorators";
 import { until } from "lit/directives/until";
 import memoizeOne from "memoize-one";
 import { DataTableSettingsController } from "../../../common/controllers/data-table-settings-controller";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import type {
   DataTableColumnContainer,
   DataTableRowData,
   RowClickedEvent,
 } from "../../../components/data-table/ha-data-table";
+import { apiContext, configContext } from "../../../data/context";
 import { extractApiErrorMessage } from "../../../data/hassio/common";
 import type {
   HardwareDevice,
@@ -19,7 +24,7 @@ import type {
 import { fetchHassioHardwareInfo } from "../../../data/hassio/hardware";
 import { showAlertDialog } from "../../../dialogs/generic/show-dialog-box";
 import "../../../layouts/hass-tabs-subpage-data-table";
-import type { HomeAssistant, Route } from "../../../types";
+import type { HomeAssistant, HomeAssistantConfig, Route } from "../../../types";
 import { hardwareTabs } from "./ha-config-hardware";
 
 interface HardwareDeviceRow extends HardwareDevice {
@@ -29,11 +34,21 @@ interface HardwareDeviceRow extends HardwareDevice {
 
 @customElement("ha-config-hardware-all")
 class HaConfigHardwareAll extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean }) public narrow = false;
 
   @property({ attribute: false }) public route!: Route;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HomeAssistant["config"]>({
+    transformer: (value) => value?.config,
+  })
+  private _hassConfig!: HomeAssistant["config"];
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _hardware?: HassioHardwareInfo;
 
@@ -96,18 +111,17 @@ class HaConfigHardwareAll extends LitElement {
   protected render() {
     return html`
       <hass-tabs-subpage-data-table
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config/system"
         .route=${this.route}
-        .tabs=${hardwareTabs(this.hass)}
+        .tabs=${hardwareTabs(this._hassConfig)}
         clickable
-        .columns=${this._columns(this.hass.localize)}
+        .columns=${this._columns(this._localize)}
         .loading=${this._loading}
         .data=${this._hardware ? this._data(this._hardware) : []}
         .noDataText=${
           this._error ||
-          this.hass.localize("ui.panel.config.hardware.loading_system_data")
+          this._localize("ui.panel.config.hardware.loading_system_data")
         }
         .filter=${this._tableSettings.search}
         @search-changed=${this._tableSettings.searchChanged}
@@ -119,7 +133,7 @@ class HaConfigHardwareAll extends LitElement {
 
   private async _load() {
     try {
-      this._hardware = await fetchHassioHardwareInfo(this.hass);
+      this._hardware = await fetchHassioHardwareInfo(this._api.callWS);
     } catch (err: any) {
       this._error = extractApiErrorMessage(err);
     } finally {
@@ -136,7 +150,7 @@ class HaConfigHardwareAll extends LitElement {
 
     showAlertDialog(this, {
       title: device.name,
-      subtitle: this.hass.localize(
+      subtitle: this._localize(
         "ui.panel.config.hardware.system_hardware.attributes"
       ),
       text: html`${until(this._renderHaCodeEditor(device))}`,

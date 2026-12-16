@@ -1,3 +1,4 @@
+import type { ContextType } from "@lit/context";
 import {
   mdiArrowDown,
   mdiArrowUp,
@@ -43,14 +44,18 @@ import type {
 import { getRowNote } from "../../../../data/automation";
 import { describeCondition } from "../../../../data/automation_i18n";
 import {
+  configContext,
+  entitiesContext,
   formattersContext,
   fullEntitiesContext,
+  internationalizationContext,
+  statesContext,
 } from "../../../../data/context";
 import type { EntityRegistryEntry } from "../../../../data/entity/entity_registry";
 import type { Action, Option } from "../../../../data/script";
 import { migrateAutomationAction } from "../../../../data/script";
 import { showPromptDialog } from "../../../../dialogs/generic/show-dialog-box";
-import type { HomeAssistant, HomeAssistantFormatters } from "../../../../types";
+import type { HomeAssistantFormatters } from "../../../../types";
 import { isMac } from "../../../../util/is_mac";
 import "../action/ha-automation-action";
 import type HaAutomationAction from "../action/ha-automation-action";
@@ -73,9 +78,23 @@ import { renderRowErrorIcon } from "../automation-error-templates";
 
 @customElement("ha-automation-option-row")
 export default class HaAutomationOptionRow extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _config!: ContextType<typeof configContext>;
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: ContextType<typeof statesContext>;
+
+  @state()
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities!: ContextType<typeof entitiesContext>;
 
   @property({ attribute: false }) public option?: Option;
 
@@ -201,11 +220,11 @@ export default class HaAutomationOptionRow extends LitElement {
       str += describeCondition(
         conditions[0],
         this._entityReg,
-        this.hass.localize,
-        this.hass.locale,
-        this.hass.config,
-        this.hass.states,
-        this.hass.entities,
+        this._localize,
+        this._i18n.locale,
+        this._config.config,
+        this._states,
+        this._entities,
         this._formatters
       );
     }
@@ -488,7 +507,6 @@ export default class HaAutomationOptionRow extends LitElement {
                   this.option.conditions
                 )}
                 .disabled=${this.disabled}
-                .hass=${this.hass}
                 .narrow=${this.narrow}
                 @value-changed=${this._conditionChanged}
                 .optionsInSidebar=${this.optionsInSidebar}
@@ -511,7 +529,6 @@ export default class HaAutomationOptionRow extends LitElement {
               : []) as Action[]
         }
         .disabled=${this.disabled}
-        .hass=${this.hass}
         .narrow=${this.narrow}
         @value-changed=${this._actionChanged}
         .optionsInSidebar=${this.optionsInSidebar}

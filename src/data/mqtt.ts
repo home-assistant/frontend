@@ -1,3 +1,4 @@
+import type { Connection } from "home-assistant-js-websocket";
 import type { HomeAssistant } from "../types";
 
 export interface MQTTMessage {
@@ -108,9 +109,9 @@ export interface MQTTExplorerStructure {
 }
 
 export const fetchMQTTExplorerStructure = (
-  hass: HomeAssistant
+  callWS: HomeAssistant["callWS"]
 ): Promise<MQTTExplorerStructure> =>
-  hass.callWS<MQTTExplorerStructure>({ type: "mqtt/explorer/structure" });
+  callWS<MQTTExplorerStructure>({ type: "mqtt/explorer/structure" });
 
 export interface MQTTExplorerConfig {
   source: string;
@@ -137,28 +138,28 @@ export type MQTTExplorerItem =
   { entity_id: string } | { device_id: string } | { artifact_id: string };
 
 export const fetchMQTTExplorerDetails = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   item: MQTTExplorerItem
 ): Promise<MQTTExplorerDetails> =>
-  hass.callWS<MQTTExplorerDetails>({ type: "mqtt/explorer/details", ...item });
+  callWS<MQTTExplorerDetails>({ type: "mqtt/explorer/details", ...item });
 
 export const subscribeMQTTTopic = (
-  hass: HomeAssistant,
+  connection: Connection,
   topic: string,
   callback: (message: MQTTMessage) => void,
   qos?: number
 ) =>
-  hass.connection.subscribeMessage<MQTTMessage>(callback, {
+  connection.subscribeMessage<MQTTMessage>(callback, {
     type: "mqtt/subscribe",
     topic,
     qos,
   });
 
 export const fetchMQTTDebugInfo = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   deviceId: string
 ): Promise<MQTTDeviceDebugInfo> =>
-  hass.callWS<MQTTDeviceDebugInfo>({
+  callWS<MQTTDeviceDebugInfo>({
     type: "mqtt/device/debug_info",
     device_id: deviceId,
   });

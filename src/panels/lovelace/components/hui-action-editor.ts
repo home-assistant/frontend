@@ -1,4 +1,14 @@
 import type { ContextType } from "@lit/context";
+import {
+  mdiCancel,
+  mdiCommentProcessingOutline,
+  mdiInformationOutline,
+  mdiOpenInNew,
+  mdiRestore,
+  mdiRoomService,
+  mdiSignDirection,
+  mdiToggleSwitchOutline,
+} from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
@@ -25,7 +35,6 @@ import type {
   UrlActionConfig,
 } from "../../../data/lovelace/config/action";
 import type { ServiceAction } from "../../../data/script";
-import type { HomeAssistant } from "../../../types";
 import { canToggleState } from "../../../common/entity/can_toggle_state";
 import { canToggleDomain } from "../../../common/entity/can_toggle_domain";
 import { computeDomain } from "../../../common/entity/compute_domain";
@@ -51,6 +60,17 @@ const DEFAULT_ACTIONS: UiAction[] = [
   "assist",
   "none",
 ];
+
+const ACTION_ICONS: Record<UiAction, string> = {
+  "more-info": mdiInformationOutline,
+  toggle: mdiToggleSwitchOutline,
+  navigate: mdiSignDirection,
+  url: mdiOpenInNew,
+  "perform-action": mdiRoomService,
+  "call-service": mdiRoomService,
+  assist: mdiCommentProcessingOutline,
+  none: mdiCancel,
+};
 
 export const supportedActions = (struct: any, supported_actions: UiAction[]) =>
   refine(struct, supported_actions.toString(), (value: any) =>
@@ -92,8 +112,6 @@ export class HuiActionEditor extends LitElement {
 
   @property({ attribute: false }) public tooltipText?: string;
 
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property({ type: Boolean }) public required?: boolean;
 
   @property({ attribute: false })
@@ -105,6 +123,7 @@ export class HuiActionEditor extends LitElement {
   @consume({ context: servicesContext, subscribe: true })
   private _services!: ContextType<typeof servicesContext>;
 
+  @state()
   @consume({ context: statesContext, subscribe: true })
   private _states!: ContextType<typeof statesContext>;
 
@@ -157,10 +176,6 @@ export class HuiActionEditor extends LitElement {
   );
 
   protected render() {
-    if (!this.hass) {
-      return nothing;
-    }
-
     let action = this.config?.action || (this.required ? "" : "default");
 
     let actions = this.actions ?? DEFAULT_ACTIONS;
@@ -188,6 +203,9 @@ export class HuiActionEditor extends LitElement {
 
     const defaultOption = {
       value: "default",
+      iconPath: this.defaultAction
+        ? ACTION_ICONS[this.defaultAction]
+        : mdiRestore,
       label: `${this._localize(
         "ui.panel.lovelace.editor.action-editor.actions.default_action"
       )} ${
@@ -210,6 +228,7 @@ export class HuiActionEditor extends LitElement {
             ...(this.required ? [] : [defaultOption]),
             ...actions.map((actn) => ({
               value: actn,
+              iconPath: ACTION_ICONS[actn],
               label: this._localize(
                 `ui.panel.lovelace.editor.action-editor.actions.${actn}`
               ),
@@ -260,7 +279,6 @@ export class HuiActionEditor extends LitElement {
         this.config?.action === "perform-action"
           ? html`
               <ha-service-control
-                .hass=${this.hass}
                 .value=${this._serviceAction(this.config)}
                 narrow
                 @value-changed=${this._serviceValueChanged}
@@ -286,9 +304,6 @@ export class HuiActionEditor extends LitElement {
 
   private _actionPicked(ev: HaSelectSelectEvent): void {
     ev.stopPropagation();
-    if (!this.hass) {
-      return;
-    }
     let action = this.config?.action;
 
     if (action === "call-service") {
@@ -330,9 +345,6 @@ export class HuiActionEditor extends LitElement {
     ev: InputEvent & { target: HaInput & { configValue?: string } }
   ): void {
     ev.stopPropagation();
-    if (!this.hass) {
-      return;
-    }
     const { configValue } = ev.target;
     const value = ev.target.value ?? "";
     if (this[`_${configValue}`] === value) {

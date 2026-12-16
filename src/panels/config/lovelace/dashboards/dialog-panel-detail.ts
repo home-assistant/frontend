@@ -1,7 +1,8 @@
 import { mdiDotsVertical, mdiRestart } from "@mdi/js";
 import { html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../../common/decorators/consume";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import "../../../../components/ha-button";
 import "../../../../components/ha-dialog-footer";
@@ -12,10 +13,11 @@ import "../../../../components/ha-icon-button";
 import "../../../../components/ha-svg-icon";
 import "../../../../components/ha-dialog";
 import type { SchemaUnion } from "../../../../components/ha-form/types";
+import { internationalizationContext } from "../../../../data/context";
 import type { PanelMutableParams } from "../../../../data/panel";
 import { DirtyStateProviderMixin } from "../../../../mixins/dirty-state-provider-mixin";
 import { haStyleDialog } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistantInternationalization } from "../../../../types";
 import type { PanelDetailDialogParams } from "./show-dialog-panel-detail";
 
 interface PanelDetailData {
@@ -29,7 +31,9 @@ interface PanelDetailData {
 export class DialogPanelDetail extends DirtyStateProviderMixin<PanelDetailData>()(
   LitElement
 ) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
 
   @state() private _params?: PanelDetailDialogParams;
 
@@ -75,7 +79,7 @@ export class DialogPanelDetail extends DirtyStateProviderMixin<PanelDetailData>(
       <ha-dialog
         .open=${this._open}
         .preventScrimClose=${this.isDirtyState}
-        header-title=${this.hass.localize(
+        header-title=${this._i18n.localize(
           "ui.panel.config.lovelace.dashboards.panel_detail.edit_panel"
         )}
         @closed=${this._dialogClosed}
@@ -83,12 +87,12 @@ export class DialogPanelDetail extends DirtyStateProviderMixin<PanelDetailData>(
         <ha-dropdown slot="headerActionItems" placement="bottom-end">
           <ha-icon-button
             slot="trigger"
-            .label=${this.hass.localize("ui.common.menu")}
+            .label=${this._i18n.localize("ui.common.menu")}
             .path=${mdiDotsVertical}
           ></ha-icon-button>
           <ha-dropdown-item @click=${this._resetPanel}>
             <ha-svg-icon slot="icon" .path=${mdiRestart}></ha-svg-icon>
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.lovelace.dashboards.panel_detail.reset_to_default"
             )}
           </ha-dropdown-item>
@@ -100,7 +104,6 @@ export class DialogPanelDetail extends DirtyStateProviderMixin<PanelDetailData>(
             this._data.require_admin
           )}
           .data=${this._data}
-          .hass=${this.hass}
           .error=${this._error}
           .computeLabel=${this._computeLabel}
           .computeHelper=${this._computeHelper}
@@ -113,14 +116,14 @@ export class DialogPanelDetail extends DirtyStateProviderMixin<PanelDetailData>(
             slot="secondaryAction"
             @click=${this.closeDialog}
           >
-            ${this.hass.localize("ui.common.cancel")}
+            ${this._i18n.localize("ui.common.cancel")}
           </ha-button>
           <ha-button
             slot="primaryAction"
             @click=${this._updatePanel}
             .disabled=${titleInvalid || this._submitting || !this.isDirtyState}
           >
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.lovelace.dashboards.detail.update"
             )}
           </ha-button>
@@ -159,7 +162,7 @@ export class DialogPanelDetail extends DirtyStateProviderMixin<PanelDetailData>(
   private _computeLabel = (
     entry: SchemaUnion<ReturnType<typeof this._schema>>
   ): string =>
-    this.hass.localize(
+    this._i18n.localize(
       `ui.panel.config.lovelace.dashboards.panel_detail.${entry.name}`
     );
 
@@ -167,7 +170,7 @@ export class DialogPanelDetail extends DirtyStateProviderMixin<PanelDetailData>(
     entry: SchemaUnion<ReturnType<typeof this._schema>>
   ): string =>
     entry.name === "require_admin" && entry.disabled
-      ? this.hass.localize(
+      ? this._i18n.localize(
           "ui.panel.config.lovelace.dashboards.panel_detail.require_admin_helper"
         )
       : "";
@@ -181,7 +184,7 @@ export class DialogPanelDetail extends DirtyStateProviderMixin<PanelDetailData>(
   private async _handleError(err: any) {
     let localizedErrorMessage: string | undefined;
     if (err?.translation_domain && err?.translation_key) {
-      const localize = await this.hass.loadBackendTranslation(
+      const localize = await this._i18n.loadBackendTranslation(
         "exceptions",
         err.translation_domain
       );

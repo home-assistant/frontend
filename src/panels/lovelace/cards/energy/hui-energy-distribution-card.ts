@@ -215,7 +215,13 @@ class HuiEnergyDistrubutionCard extends LitElement implements LovelaceCard {
     }
 
     if (!this._data) {
-      return html`${this._i18n.localize("ui.panel.lovelace.cards.energy.loading")}`;
+      return html`<ha-card .header=${this._config.title}>
+        <div class="card-content">
+          <div class="loading" data-skeleton="block">
+            ${this._i18n.localize("ui.panel.lovelace.cards.energy.loading")}
+          </div>
+        </div>
+      </ha-card>`;
     }
 
     const prefs = this._data.prefs;
@@ -825,7 +831,7 @@ class HuiEnergyDistrubutionCard extends LitElement implements LovelaceCard {
                     id="return"
                     class="return"
                     d="M${hasBattery ? 45 : 47},0 v15 c0,${
-                      hasBattery ? "35 -10,30 -30,30" : "40 -10,35 -30,35"
+                      hasBattery ? "30 -10,30 -30,30" : "35 -10,35 -30,35"
                     } h-20"
                     vector-effect="non-scaling-stroke"
                   ></path> `
@@ -837,7 +843,7 @@ class HuiEnergyDistrubutionCard extends LitElement implements LovelaceCard {
                     id="solar"
                     class="solar"
                     d="M${hasBattery ? 55 : 53},0 v15 c0,${
-                      hasBattery ? "35 10,30 30,30" : "40 10,35 30,35"
+                      hasBattery ? "30 10,30 30,30" : "35 10,35 30,35"
                     } h20"
                     vector-effect="non-scaling-stroke"
                   ></path>`
@@ -848,7 +854,7 @@ class HuiEnergyDistrubutionCard extends LitElement implements LovelaceCard {
                     ? svg`<path
                     id="battery-house"
                     class="battery-house"
-                    d="M55,100 v-15 c0,-35 10,-30 30,-30 h20"
+                    d="M55,100 v-15 c0,-30 10,-30 30,-30 h20"
                     vector-effect="non-scaling-stroke"
                   ></path>
                   ${
@@ -859,7 +865,7 @@ class HuiEnergyDistrubutionCard extends LitElement implements LovelaceCard {
                             "battery-from-grid": hasFlow(batteryFromGrid),
                             "battery-to-grid": hasFlow(batteryToGrid),
                           })}
-                          d="M45,100 v-15 c0,-35 -10,-30 -30,-30 h-20"
+                          d="M45,100 v-15 c0,-30 -10,-30 -30,-30 h-20"
                           vector-effect="non-scaling-stroke"
                         ></path>`
                       : nothing
@@ -971,6 +977,11 @@ class HuiEnergyDistrubutionCard extends LitElement implements LovelaceCard {
     .card-content {
       position: relative;
       direction: ltr;
+    }
+    /* The usual layout: a row of sources over the grid and home. Others are
+       remembered once seen. */
+    .loading {
+      height: 230px;
     }
     .lines {
       position: absolute;

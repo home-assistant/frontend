@@ -41,6 +41,7 @@ import {
   computeFavoriteCardConfig,
   computeFavoriteCardsSize,
 } from "../helpers/favorite-cards";
+import { findLightEntities } from "../../../light/strategies/light-view-strategy";
 import { findMaintenanceEntities } from "../../../maintenance/strategies/maintenance-view-strategy";
 import {
   computeDefaultSecurityAlertVisibility,
@@ -61,6 +62,10 @@ import { OTHER_DEVICES_FILTERS } from "./helpers/other-devices-filters";
 export interface HomeOverviewViewStrategyConfig {
   type: "home-overview";
   alert_entities?: SecurityAlertEntityConfig[];
+  maintenance_hidden_entities?: string[];
+  climate_hidden_entities?: string[];
+  light_hidden_entities?: string[];
+  security_hidden_entities?: string[];
   favorite_entities?: string[];
   home_panel?: boolean;
   hide_welcome_message?: boolean;
@@ -352,32 +357,26 @@ export class HomeOverviewViewStrategy extends ReactiveElement {
         )
     );
 
-    const lightsFilters = HOME_SUMMARIES_FILTERS.light.map((filter) =>
-      generateEntityFilter(
-        hass.states,
-        hass.entities,
-        hass.devices,
-        hass.areas,
-        hass.floors,
-        filter
-      )
-    );
-
     const energyPrefs = await preloadHomeEnergyPreferences(hass);
     energyPreferencesPromises.delete(hass.connection);
 
     const hasLights =
-      hass.panels.light && findEntities(allEntities, lightsFilters).length > 0;
+      hass.panels.light &&
+      findLightEntities(hass, config.light_hidden_entities).length > 0;
     const hasMediaPlayers =
       findEntities(allEntities, mediaPlayerFilter).length > 0;
-    const hasClimate = hass.panels.climate && hasClimateEntities(hass);
+    const hasClimate =
+      hass.panels.climate &&
+      hasClimateEntities(hass, config.climate_hidden_entities);
     const hasSecurity =
-      hass.panels.security && findSecurityEntities(hass).length > 0;
+      hass.panels.security &&
+      findSecurityEntities(hass, config.security_hidden_entities).length > 0;
     const hasMaintenance =
       hass.panels.maintenance &&
       findMaintenanceEntities(
         hass,
-        getHomeBatteryStateOfChargeEntities(energyPrefs)
+        getHomeBatteryStateOfChargeEntities(energyPrefs),
+        config.maintenance_hidden_entities
       ).length > 0;
 
     const alertEntities = config.alert_entities ?? [];
@@ -423,6 +422,9 @@ export class HomeOverviewViewStrategy extends ReactiveElement {
           ? ({
               type: "home-summary",
               summary: "light",
+              hidden_entities: config.light_hidden_entities?.length
+                ? config.light_hidden_entities
+                : undefined,
               tap_action: {
                 action: "navigate",
                 navigation_path: "/light?historyBack=1",
@@ -434,6 +436,9 @@ export class HomeOverviewViewStrategy extends ReactiveElement {
           ? ({
               type: "home-summary",
               summary: "climate",
+              hidden_entities: config.climate_hidden_entities?.length
+                ? config.climate_hidden_entities
+                : undefined,
               tap_action: {
                 action: "navigate",
                 navigation_path: "/climate?historyBack=1",
@@ -447,6 +452,9 @@ export class HomeOverviewViewStrategy extends ReactiveElement {
         const card: HomeSummaryCard = {
           type: "home-summary",
           summary: "security",
+          hidden_entities: config.security_hidden_entities?.length
+            ? config.security_hidden_entities
+            : undefined,
           tap_action: {
             action: "navigate",
             navigation_path: "/security?historyBack=1",
@@ -473,6 +481,9 @@ export class HomeOverviewViewStrategy extends ReactiveElement {
           ? ({
               type: "home-summary",
               summary: "maintenance",
+              hidden_entities: config.maintenance_hidden_entities?.length
+                ? config.maintenance_hidden_entities
+                : undefined,
               tap_action: {
                 action: "navigate",
                 navigation_path: config.home_panel

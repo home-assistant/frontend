@@ -417,7 +417,6 @@ export class HuiMapCardEditor extends LitElement implements LovelaceCardEditor {
         ${this._localize("ui.panel.lovelace.editor.card.map.conditions_helper")}
       </p>
       <ha-card-conditions-editor
-        .hass=${this.hass!}
         .conditions=${conditions}
         @value-changed=${this._conditionsChanged}
       >

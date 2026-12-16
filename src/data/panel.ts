@@ -231,11 +231,11 @@ export interface PanelMutableParams {
 }
 
 export const updatePanel = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   urlPath: string,
   updates: PanelMutableParams
 ) =>
-  hass.callWS({
+  callWS({
     type: "frontend/update_panel",
     url_path: urlPath,
     ...updates,

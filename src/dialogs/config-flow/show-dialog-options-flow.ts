@@ -32,7 +32,7 @@ export const showOptionsFlowDialog = (
       showDevices: false,
       createFlow: async (hass, handler) => {
         const [step] = await Promise.all([
-          createOptionsFlow(hass, handler),
+          createOptionsFlow(hass.callApi, handler),
           hass.loadFragmentTranslation("config"),
           hass.loadBackendTranslation("options", configEntry.domain),
           hass.loadBackendTranslation("selector", configEntry.domain),
@@ -41,15 +41,16 @@ export const showOptionsFlowDialog = (
       },
       fetchFlow: async (hass, flowId) => {
         const [step] = await Promise.all([
-          fetchOptionsFlow(hass, flowId),
+          fetchOptionsFlow(hass.callApi, flowId),
           hass.loadFragmentTranslation("config"),
           hass.loadBackendTranslation("options", configEntry.domain),
           hass.loadBackendTranslation("selector", configEntry.domain),
         ]);
         return step;
       },
-      handleFlowStep: handleOptionsFlowStep,
-      deleteFlow: deleteOptionsFlow,
+      handleFlowStep: (hass, flowId, data) =>
+        handleOptionsFlowStep(hass.callApi, flowId, data),
+      deleteFlow: (hass, flowId) => deleteOptionsFlow(hass.callApi, flowId),
 
       renderAbortDescription(hass, step) {
         const description = hass.localize(

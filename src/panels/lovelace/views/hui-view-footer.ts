@@ -30,6 +30,8 @@ export class HuiViewFooter extends LitElement {
 
   @property({ attribute: false }) public lovelace!: Lovelace;
 
+  @property({ attribute: false }) public editMode = false;
+
   @property({ attribute: false }) public card?: HuiCard;
 
   @property({ attribute: false }) public config?: LovelaceViewFooterConfig;
@@ -56,12 +58,16 @@ export class HuiViewFooter extends LitElement {
       if (changedProperties.has("hass")) {
         this.card.hass = this.hass;
       }
-      if (changedProperties.has("lovelace")) {
-        this.card.preview = this.lovelace.editMode;
+      if (changedProperties.has("editMode")) {
+        this.card.preview = this.editMode;
       }
     }
 
-    if (changedProperties.has("lovelace") || changedProperties.has("card")) {
+    if (
+      !this.hasUpdated ||
+      changedProperties.has("editMode") ||
+      changedProperties.has("card")
+    ) {
       this._checkHidden();
     }
   }
@@ -73,8 +79,7 @@ export class HuiViewFooter extends LitElement {
 
   private _checkHidden() {
     const hidden =
-      !this.lovelace?.editMode &&
-      (!this.card || this.card.hasAttribute("hidden"));
+      !this.editMode && (!this.card || this.card.hasAttribute("hidden"));
     this.toggleAttribute("hidden", hidden);
     this.toggleAttribute("sticky", Boolean(this.card));
   }
@@ -82,7 +87,7 @@ export class HuiViewFooter extends LitElement {
   private _createCardElement(cardConfig: LovelaceCardConfig) {
     const element = document.createElement("hui-card");
     element.hass = this.hass;
-    element.preview = this.lovelace.editMode;
+    element.preview = this.editMode;
     element.layout = "grid";
     element.config = cardConfig;
     element.addEventListener("card-updated", (ev: Event) => {
@@ -154,7 +159,7 @@ export class HuiViewFooter extends LitElement {
   render() {
     if (!this.lovelace) return nothing;
 
-    const editMode = Boolean(this.lovelace?.editMode);
+    const editMode = this.editMode;
     const card = this.card;
 
     if (!editMode && !card) {

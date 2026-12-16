@@ -5,6 +5,8 @@ import { mdiPowerPlug } from "@mdi/js";
 import { LitElement, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import { transform } from "../../../../../common/decorators/transform";
 import { QueryParamsController } from "../../../../../common/controllers/query-params-controller";
 import type { HASSDomEvent } from "../../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../../common/dom/fire_event";
@@ -19,7 +21,13 @@ import "../../../../../components/ha-select";
 import type { HaSelectSelectEvent } from "../../../../../components/ha-select";
 import "../../../../../components/ha-relative-time";
 import "../../../../../components/ha-svg-icon";
-import { configEntriesContext } from "../../../../../data/context";
+import {
+  brandsAccessTokenContext,
+  configEntriesContext,
+  connectionContext,
+  devicesContext,
+  uiContext,
+} from "../../../../../data/context";
 import type {
   LoRaWANDevice,
   LoRaWANConnection,
@@ -31,7 +39,11 @@ import {
 import "../../../../../layouts/hass-tabs-subpage-data-table";
 import { panelIsReady } from "../../../../../layouts/panel-ready";
 import { loadVirtualizer } from "../../../../../resources/virtualizer";
-import type { HomeAssistant, Route } from "../../../../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantUI,
+  Route,
+} from "../../../../../types";
 import { brandsUrl } from "../../../../../util/brands-url";
 import "./lorawan-connection-link";
 import { connectionLabels } from "./connection-labels";
@@ -45,7 +57,6 @@ interface DeviceRow extends LoRaWANDevice, DataTableRowData {
 
 @customElement("lorawan-devices")
 export class LoRaWANDevices extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
   @property({ type: Boolean }) public narrow = false;
   @property({ attribute: false }) public route!: Route;
   @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
@@ -74,6 +85,27 @@ export class LoRaWANDevices extends LitElement {
   @consume({ context: configEntriesContext, subscribe: true })
   private _configEntries?: ContextType<typeof configEntriesContext>;
 
+  @state()
+  @consume({ context: devicesContext, subscribe: true })
+  private _registryDevices?: HomeAssistant["devices"];
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, boolean | undefined>({
+    transformer: ({ themes }) => themes?.darkMode,
+  })
+  private _darkMode?: boolean;
+
+  @state()
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
+
+  @state()
+  @consume({ context: brandsAccessTokenContext, subscribe: true })
+  private _brandsAccessToken?: string;
+
   private _unsubscribe?: Promise<UnsubscribeFunc>;
 
   private _connectionLabels = memoizeOne(connectionLabels);
@@ -83,7 +115,7 @@ export class LoRaWANDevices extends LitElement {
       devices: LoRaWANDevice[] | undefined,
       connection: string | null,
       labels: Map<string, string>,
-      registryDevices: HomeAssistant["devices"],
+      registryDevices: HomeAssistant["devices"] | undefined,
       configEntries: ContextType<typeof configEntriesContext> | undefined
     ): DeviceRow[] => {
       const entryDomains = new Map(
@@ -96,7 +128,7 @@ export class LoRaWANDevices extends LitElement {
         .map((device) => {
           const entryId =
             device.device_id &&
-            registryDevices[device.device_id]?.primary_config_entry;
+            registryDevices?.[device.device_id]?.primary_config_entry;
           return {
             ...device,
             id: `${device.connection.entry_id}:${device.dev_eui}`,
@@ -129,7 +161,7 @@ export class LoRaWANDevices extends LitElement {
     this._unsubscribe = loadVirtualizer()
       .then(() =>
         subscribeLoRaWANDevices(
-          this.hass.connection,
+          this._connection.connection,
           ({ devices, connections }) => {
             this._devices = devices;
             this._connections = connections;
@@ -148,7 +180,10 @@ export class LoRaWANDevices extends LitElement {
     (
       localize: LocalizeFunc,
       narrow: boolean,
-      darkMode: boolean
+      darkMode: boolean | undefined,
+      hassUrl: string,
+      // Cache key only: the icon URLs carry the brands access token
+      _brandsAccessToken: string | undefined
     ): DataTableColumnContainer<DeviceRow> => ({
       icon: {
         title: "",
@@ -168,7 +203,7 @@ export class LoRaWANDevices extends LitElement {
                     type: "icon",
                     darkOptimized: darkMode,
                   },
-                  this.hass.auth.data.hassUrl
+                  hassUrl
                 )}
               />`
             : "",
@@ -273,26 +308,27 @@ export class LoRaWANDevices extends LitElement {
   protected render() {
     const labels = this._connectionLabels(this._connections);
     return html`<hass-tabs-subpage-data-table
-      .hass=${this.hass}
       .narrow=${this.narrow}
       .isWide=${this.isWide}
       .route=${this.route}
       .tabs=${this._tabs}
       .columns=${this._columns(
-        this.hass.localize,
+        this._localize,
         this.narrow,
-        this.hass.themes.darkMode
+        this._darkMode,
+        this._connection.hassUrl(),
+        this._brandsAccessToken
       )}
       .data=${this._rows(
         this._devices,
         this._connectionId,
         labels,
-        this.hass.devices,
+        this._registryDevices,
         this._configEntries
       )}
       .loading=${this._devices === undefined && !this._error}
       .loadError=${this._error}
-      .noDataText=${this.hass.localize("ui.panel.config.lorawan.no_devices")}
+      .noDataText=${this._localize("ui.panel.config.lorawan.no_devices")}
       .filters=${this._connectionId ? 1 : 0}
       has-filters
       sync-url
@@ -304,14 +340,12 @@ export class LoRaWANDevices extends LitElement {
     >
       <ha-select
         slot="filter-pane"
-        .label=${this.hass.localize("ui.panel.config.lorawan.connection")}
+        .label=${this._localize("ui.panel.config.lorawan.connection")}
         .value=${this._connectionId || "all"}
         .options=${[
           {
             value: "all",
-            label: this.hass.localize(
-              "ui.panel.config.lorawan.all_connections"
-            ),
+            label: this._localize("ui.panel.config.lorawan.all_connections"),
           },
           ...this._connections.map((connection) => ({
             value: connection.entry_id,

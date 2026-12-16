@@ -1,3 +1,4 @@
+import type { HassConfig } from "home-assistant-js-websocket";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { getConfigEntries } from "../../../data/config_entries";
 import type { RepositoryBase } from "../../../data/marketplace/repository";
@@ -10,18 +11,22 @@ import {
   showAlertDialog,
   showConfirmationDialog,
 } from "../../../dialogs/generic/show-dialog-box";
-import type { HomeAssistant } from "../../../types";
+import type { LocalizeFunc } from "../../../common/translations/localize";
+import type {
+  HomeAssistantApi,
+  HomeAssistantInternationalization,
+} from "../../../types";
 
 const installedFromTheMarketplace = async (
-  hass: HomeAssistant,
+  callWS: HomeAssistantApi["callWS"],
   domain: string
 ): Promise<RepositoryBase | undefined> => {
   // Another entry still uses its files
-  if ((await getConfigEntries(hass, { domain })).length) {
+  if ((await getConfigEntries({ callWS }, { domain })).length) {
     return undefined;
   }
 
-  return (await fetchMarketplaceRepositories(hass)).find(
+  return (await fetchMarketplaceRepositories({ callWS })).find(
     (repository) =>
       repository.installed &&
       repository.category === "integration" &&
@@ -33,16 +38,19 @@ const installedFromTheMarketplace = async (
 // files are all that is left of it. Returns whether it was uninstalled.
 export const offerMarketplaceUninstall = async (
   element: HTMLElement,
-  hass: HomeAssistant,
+  callWS: HomeAssistantApi["callWS"],
+  localize: LocalizeFunc,
+  loadBackendTranslation: HomeAssistantInternationalization["loadBackendTranslation"],
+  hassConfig: HassConfig,
   domain: string
 ): Promise<boolean> => {
-  if (!isComponentLoaded(hass.config, "marketplace")) {
+  if (!isComponentLoaded(hassConfig, "marketplace")) {
     return false;
   }
 
   let repository: RepositoryBase | undefined;
   try {
-    repository = await installedFromTheMarketplace(hass, domain);
+    repository = await installedFromTheMarketplace(callWS, domain);
   } catch (_err: unknown) {
     // Only an offer, the entry itself is deleted already
     return false;
@@ -59,18 +67,18 @@ export const offerMarketplaceUninstall = async (
       : document.querySelector("home-assistant")) ?? element;
   const { name, id } = repository;
   const confirmed = await showConfirmationDialog(host, {
-    title: hass.localize(
+    title: localize(
       "ui.panel.config.integrations.config_entry.marketplace_uninstall.title",
       { name }
     ),
-    text: hass.localize(
+    text: localize(
       "ui.panel.config.integrations.config_entry.marketplace_uninstall.text",
       { name }
     ),
-    confirmText: hass.localize(
+    confirmText: localize(
       "ui.panel.config.integrations.config_entry.marketplace_uninstall.confirm"
     ),
-    dismissText: hass.localize(
+    dismissText: localize(
       "ui.panel.config.integrations.config_entry.marketplace_uninstall.dismiss"
     ),
     destructive: true,
@@ -81,17 +89,17 @@ export const offerMarketplaceUninstall = async (
 
   // After the question, the alert takes the place of the same dialog
   try {
-    await uninstallMarketplaceRepository(hass, id);
+    await uninstallMarketplaceRepository({ callWS }, id);
   } catch (err: unknown) {
     // Outside the Marketplace panel, nothing loaded its error translations yet
-    const localize = await hass.loadBackendTranslation(
+    const backendLocalize = await loadBackendTranslation(
       "exceptions",
       "marketplace"
     );
     showAlertDialog(host, {
       text:
-        websocketErrorMessage(err, localize) ||
-        hass.localize(
+        websocketErrorMessage(err, backendLocalize) ||
+        localize(
           "ui.panel.config.integrations.config_entry.marketplace_uninstall.failed"
         ),
     });

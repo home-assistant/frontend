@@ -55,17 +55,94 @@ const formatDateShortMem = memoizeOne(
     })
 );
 
+const CUSTOM_DATE_FORMAT_PARTS = /YYYY|YY|MM|M|DD|D|[-/. ]/g;
+
+// Each token sets one Intl option. The option name is also the part type
+// that formatToParts returns for it.
+const CUSTOM_DATE_TOKENS: Record<
+  string,
+  ["year" | "month" | "day", "numeric" | "2-digit"]
+> = {
+  YYYY: ["year", "numeric"],
+  YY: ["year", "2-digit"],
+  MM: ["month", "2-digit"],
+  M: ["month", "numeric"],
+  DD: ["day", "2-digit"],
+  D: ["day", "numeric"],
+};
+
+/**
+ * Splits a custom date format, like "YYYY-MM-DD", into tokens and separators.
+ * Returns undefined when the format has other characters, or does not have
+ * exactly one year, one month and one day token.
+ */
+export const parseCustomDateFormat = (format: string): string[] | undefined => {
+  const parts = format.match(CUSTOM_DATE_FORMAT_PARTS);
+  if (!parts || parts.join("") !== format) {
+    return undefined;
+  }
+  const fields = parts
+    .filter((part) => part in CUSTOM_DATE_TOKENS)
+    .map((part) => CUSTOM_DATE_TOKENS[part][0]);
+  if (fields.length !== 3 || new Set(fields).size !== 3) {
+    return undefined;
+  }
+  return parts;
+};
+
+// Each token gets its own formatter. Formatting the fields together lets
+// Intl apply the locale's pattern, which can change the requested widths.
+const formatDateCustomMem = memoizeOne(
+  (format: string | undefined, language: string, timeZone: string) => {
+    const parts = format ? parseCustomDateFormat(format) : undefined;
+    return parts?.map((part) => {
+      if (!(part in CUSTOM_DATE_TOKENS)) {
+        return part;
+      }
+      const [field, style] = CUSTOM_DATE_TOKENS[part];
+      return {
+        field,
+        formatter: new Intl.DateTimeFormat(language, {
+          [field]: style,
+          timeZone,
+        }),
+      };
+    });
+  }
+);
+
 // 10/08/2021
 export const formatDateNumeric = (
   dateObj: Date,
   locale: FrontendLocaleData,
   config: HassConfig
 ) => {
+  if (locale.date_format === DateFormat.custom) {
+    const custom = formatDateCustomMem(
+      locale.date_format_custom,
+      locale.language,
+      resolveTimeZone(locale.time_zone, config.time_zone)
+    );
+    if (custom) {
+      return custom
+        .map((part) =>
+          typeof part === "string"
+            ? part
+            : part.formatter
+                .formatToParts(dateObj)
+                .find(({ type }) => type === part.field)?.value
+        )
+        .join("");
+    }
+  }
+
   const formatter = formatDateNumericMem(locale, config.time_zone);
 
+  // A custom format that is missing or not valid falls back to the language
   if (
     locale.date_format === DateFormat.language ||
-    locale.date_format === DateFormat.system
+    locale.date_format === DateFormat.system ||
+    locale.date_format === DateFormat.custom
   ) {
     return formatter.format(dateObj);
   }

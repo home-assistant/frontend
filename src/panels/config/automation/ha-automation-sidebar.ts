@@ -18,7 +18,6 @@ import {
   manifestsContext,
 } from "../../../data/context";
 import type { DomainManifestLookup } from "../../../data/integration";
-import type { HomeAssistant } from "../../../types";
 import {
   automationPathContext,
   automationRowRegistryContext,
@@ -42,8 +41,6 @@ const COLLAPSED_SHEET_HEIGHT = 68;
 
 @customElement("ha-automation-sidebar")
 export default class HaAutomationSidebar extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: ContextType<typeof internationalizationContext>;
@@ -160,7 +157,6 @@ export default class HaAutomationSidebar extends LitElement {
       return html`
         <ha-automation-sidebar-trigger
           class="sidebar-content"
-          .hass=${this.hass}
           .config=${this.config}
           .isWide=${this.isWide}
           .narrow=${this.narrow}
@@ -176,7 +172,6 @@ export default class HaAutomationSidebar extends LitElement {
       return html`
         <ha-automation-sidebar-condition
           class="sidebar-content"
-          .hass=${this.hass}
           .config=${this.config}
           .isWide=${this.isWide}
           .narrow=${this.narrow}
@@ -192,7 +187,6 @@ export default class HaAutomationSidebar extends LitElement {
       return html`
         <ha-automation-sidebar-action
           class="sidebar-content"
-          .hass=${this.hass}
           .config=${this.config}
           .manifests=${this._manifests}
           .isWide=${this.isWide}
@@ -224,7 +218,6 @@ export default class HaAutomationSidebar extends LitElement {
       return html`
         <ha-automation-sidebar-script-field-selector
           class="sidebar-content"
-          .hass=${this.hass}
           .config=${this.config}
           .isWide=${this.isWide}
           .narrow=${this.narrow}

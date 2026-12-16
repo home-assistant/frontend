@@ -82,7 +82,7 @@ import {
   showAlertDialog,
   showPromptDialog,
 } from "../../../../dialogs/generic/show-dialog-box";
-import type { HomeAssistant, HomeAssistantFormatters } from "../../../../types";
+import type { HomeAssistantFormatters } from "../../../../types";
 import { isMac } from "../../../../util/is_mac";
 import {
   createCondition,
@@ -120,8 +120,6 @@ export interface ConditionElement extends LitElement {
 
 @customElement("ha-automation-condition-row")
 export default class HaAutomationConditionRow extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
@@ -532,7 +530,6 @@ export default class HaAutomationConditionRow extends LitElement {
                   : nothing
               }
               <ha-automation-condition-editor
-                .hass=${this.hass}
                 .condition=${this.condition}
                 .description=${
                   this.conditionDescriptions[this.condition.condition]
@@ -602,7 +599,6 @@ export default class HaAutomationConditionRow extends LitElement {
         CONDITION_BUILDING_BLOCKS.includes(this.condition.condition)
           ? html`<ha-automation-condition-editor
               class=${this._collapsed ? "hidden" : ""}
-              .hass=${this.hass}
               .condition=${this.condition}
               .disabled=${this.disabled}
               .uiSupported=${this._uiSupported(

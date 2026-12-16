@@ -1,4 +1,5 @@
 import type {
+  Connection,
   HassEntityState,
   UnsubscribeFunc,
 } from "home-assistant-js-websocket";
@@ -8,7 +9,10 @@ import { customElement, property, state } from "lit/decorators";
 import type { FlowType } from "../../../data/data_entry_flow";
 import type { GenericPreview } from "../../../data/preview";
 import { subscribePreviewGeneric } from "../../../data/preview";
-import type { HomeAssistant } from "../../../types";
+import { consume } from "../../../common/decorators/consume";
+import { transform } from "../../../common/decorators/transform";
+import { connectionContext } from "../../../data/context";
+import type { HomeAssistantConnection } from "../../../types";
 import "./entity-preview-row";
 import { debounce } from "../../../common/util/debounce";
 import { fireEvent } from "../../../common/dom/fire_event";
@@ -16,8 +20,6 @@ import "../../../components/ha-alert";
 
 @customElement("flow-preview-generic")
 export class FlowPreviewGeneric extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public flowType!: FlowType;
 
   public handler!: string;
@@ -34,6 +36,13 @@ export class FlowPreviewGeneric extends LitElement {
 
   @state() protected _error?: string;
 
+  @state()
+  @consume({ context: connectionContext, subscribe: true })
+  @transform<HomeAssistantConnection, Connection>({
+    transformer: ({ connection }) => connection,
+  })
+  private _connection?: Connection;
+
   private _unsub?: Promise<UnsubscribeFunc>;
 
   disconnectedCallback(): void {
@@ -44,8 +53,9 @@ export class FlowPreviewGeneric extends LitElement {
     }
   }
 
-  willUpdate(changedProps: PropertyValues<this>) {
-    if (changedProps.has("stepData")) {
+  protected updated(changedProps: PropertyValues) {
+    super.updated(changedProps);
+    if (changedProps.has("stepData") || changedProps.has("_connection")) {
       this._debouncedSubscribePreview();
     }
   }
@@ -55,7 +65,6 @@ export class FlowPreviewGeneric extends LitElement {
       return html`<ha-alert alert-type="error">${this._error}</ha-alert>`;
     }
     return html`<entity-preview-row
-      .hass=${this.hass}
       .stateObj=${this._preview}
     ></entity-preview-row>`;
   }
@@ -86,16 +95,17 @@ export class FlowPreviewGeneric extends LitElement {
       this._unsub = undefined;
     }
     if (
-      this.flowType !== "config_flow" &&
-      this.flowType !== "options_flow" &&
-      this.flowType !== "config_subentries_flow"
+      !this._connection ||
+      (this.flowType !== "config_flow" &&
+        this.flowType !== "options_flow" &&
+        this.flowType !== "config_subentries_flow")
     ) {
       return;
     }
     this._error = undefined;
     try {
       this._unsub = subscribePreviewGeneric(
-        this.hass,
+        this._connection,
         this.domain,
         this.flowId,
         this.flowType,

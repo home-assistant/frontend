@@ -9,12 +9,15 @@ import type {
   CallbackDataParams,
   TopLevelFormatterParams,
 } from "echarts/types/dist/shared";
+import type { ContextType } from "@lit/context";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
+import { consume } from "../../../../../common/decorators/consume";
 import { storage } from "../../../../../common/decorators/storage";
+import { transform } from "../../../../../common/decorators/transform";
 import type {
   HASSDomEvent,
   HASSDomTargetEvent,
@@ -22,7 +25,10 @@ import type {
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import { formatDateTimeWithSeconds } from "../../../../../common/datetime/format_date_time";
 import { navigate } from "../../../../../common/navigate";
-import type { LocalizeKeys } from "../../../../../common/translations/localize";
+import type {
+  LocalizeFunc,
+  LocalizeKeys,
+} from "../../../../../common/translations/localize";
 import { deepEqual } from "../../../../../common/util/deep-equal";
 import "../../../../../components/chart/ha-network-graph";
 import "../../../../../components/ha-adaptive-dialog";
@@ -40,6 +46,15 @@ import {
   getSubEntries,
 } from "../../../../../data/config_entries";
 import type { ConfigEntry } from "../../../../../data/config_entries";
+import {
+  apiContext,
+  configContext,
+  connectionContext,
+  formattersContext,
+  internationalizationContext,
+  statesContext,
+  uiContext,
+} from "../../../../../data/context";
 import { showSubConfigFlowDialog } from "../../../../../dialogs/config-flow/show-dialog-sub-config-flow";
 import { showAlertDialog } from "../../../../../dialogs/generic/show-dialog-box";
 import type {
@@ -58,7 +73,12 @@ import {
 } from "../../../../../data/mqtt";
 import "../../../../../layouts/hass-subpage";
 import { MobileAwareMixin } from "../../../../../mixins/mobile-aware-mixin";
-import type { HomeAssistant, Route } from "../../../../../types";
+import type { Themes } from "../../../../../data/ws-themes";
+import type {
+  HomeAssistantInternationalization,
+  HomeAssistantUI,
+  Route,
+} from "../../../../../types";
 import {
   ARTIFACT_PREFIX,
   BROKER_NODE_ID,
@@ -148,8 +168,6 @@ const configItem = (id?: string): MQTTExplorerItem | undefined => {
 
 @customElement("mqtt-network-visualization-page")
 export class MQTTNetworkVisualizationPage extends MobileAwareMixin(LitElement) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public route!: Route;
 
   @property({ type: Boolean, reflect: true }) public narrow = false;
@@ -219,6 +237,30 @@ export class MQTTNetworkVisualizationPage extends MobileAwareMixin(LitElement) {
   @state() private _liveMessages: MQTTTopicMessage[] = [];
 
   @state() private _topicLive = false;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, Themes>({ transformer: ({ themes }) => themes })
+  private _themes!: Themes;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states?: ContextType<typeof statesContext>;
+
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: ContextType<typeof formattersContext>;
+
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: ContextType<typeof configContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
 
   private _unsubTopic?: Promise<UnsubscribeFunc>;
 
@@ -356,7 +398,10 @@ export class MQTTNetworkVisualizationPage extends MobileAwareMixin(LitElement) {
     this._lastMessagesNode = nodeId;
     let details: MQTTExplorerDetails;
     try {
-      details = await fetchMQTTExplorerDetails(this.hass, configItem(nodeId)!);
+      details = await fetchMQTTExplorerDetails(
+        this._api.callWS,
+        configItem(nodeId)!
+      );
     } catch (_err) {
       // The tooltips then show no last message
       return;
@@ -379,7 +424,10 @@ export class MQTTNetworkVisualizationPage extends MobileAwareMixin(LitElement) {
     this._configs = undefined;
     this._configFailed = false;
     // A reopened panel fetches the same node again
-    const request = fetchMQTTExplorerDetails(this.hass, configItem(nodeId)!);
+    const request = fetchMQTTExplorerDetails(
+      this._api.callWS,
+      configItem(nodeId)!
+    );
     this._configRequest = request;
     try {
       const details = await request;
@@ -415,11 +463,11 @@ export class MQTTNetworkVisualizationPage extends MobileAwareMixin(LitElement) {
     // There can be more than one MQTT entry, of which one is loaded
     let found: [ConfigEntry, string] | undefined;
     try {
-      const entries = await getConfigEntries(this.hass, { domain: "mqtt" });
+      const entries = await getConfigEntries(this._api, { domain: "mqtt" });
       for (const entry of entries) {
         // eslint-disable-next-line no-await-in-loop
         const subentries = await getSubEntries(
-          this.hass.callWS,
+          this._api.callWS,
           entry.entry_id
         );
         const subentry = subentries.find(
@@ -445,10 +493,9 @@ export class MQTTNetworkVisualizationPage extends MobileAwareMixin(LitElement) {
   protected render() {
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config/mqtt/dashboard"
-        .header=${this.hass.localize(
+        .header=${this._i18n.localize(
           "ui.panel.config.mqtt.visualization.header"
         )}
       >
@@ -570,7 +617,7 @@ export class MQTTNetworkVisualizationPage extends MobileAwareMixin(LitElement) {
 
   private _nodeKind(id: string): string {
     const localize = (key: string) =>
-      this.hass.localize(
+      this._i18n.localize(
         `ui.panel.config.mqtt.visualization.${key}` as LocalizeKeys
       );
     if (id.startsWith(ENTITY_PREFIX)) {
@@ -609,7 +656,7 @@ export class MQTTNetworkVisualizationPage extends MobileAwareMixin(LitElement) {
           class="layout-toggle ${this._treeLayout ? "active" : ""}"
           .ariaPressed=${this._treeLayout ? "true" : "false"}
           .path=${this._treeLayout ? mdiHubOutline : mdiFileTree}
-          .label=${this.hass.localize(
+          .label=${this._i18n.localize(
             "ui.panel.config.mqtt.visualization.toggle_tree_layout"
           )}
           @click=${this._toggleTreeLayout}
@@ -631,7 +678,7 @@ export class MQTTNetworkVisualizationPage extends MobileAwareMixin(LitElement) {
       <ha-dropdown @wa-select=${this._toggleSource}>
         <ha-filter-pane-chip
           slot="trigger"
-          .label=${this.hass.localize("ui.components.subpage-data-table.filters")}
+          .label=${this._i18n.localize("ui.components.subpage-data-table.filters")}
           .path=${mdiFilterVariant}
           .count=${hiddenCount}
           .active=${hiddenCount > 0}
@@ -643,7 +690,7 @@ export class MQTTNetworkVisualizationPage extends MobileAwareMixin(LitElement) {
               .value=${source.id}
               .checked=${!this._hiddenSources.includes(source.id)}
             >
-              ${sourceName(source, this.hass.localize)}
+              ${sourceName(source, this._i18n.localize)}
             </ha-dropdown-item>
           `
         )}
@@ -667,7 +714,7 @@ export class MQTTNetworkVisualizationPage extends MobileAwareMixin(LitElement) {
         class=${this._showConfig ? "active" : ""}
         .path=${mdiCodeBraces}
         @click=${this._toggleConfig}
-        .label=${this.hass.localize(
+        .label=${this._i18n.localize(
           "ui.panel.config.mqtt.visualization.show_config"
         )}
       ></ha-icon-button>
@@ -676,7 +723,7 @@ export class MQTTNetworkVisualizationPage extends MobileAwareMixin(LitElement) {
           ? html`<ha-icon-button
               .path=${mdiInformationOutline}
               @click=${this._openFocusedDetails}
-              .label=${this.hass.localize(
+              .label=${this._i18n.localize(
                 isEntity
                   ? "ui.panel.config.mqtt.visualization.show_more_info"
                   : "ui.panel.config.mqtt.visualization.go_to_device"
@@ -696,8 +743,8 @@ export class MQTTNetworkVisualizationPage extends MobileAwareMixin(LitElement) {
       this._searchFilter,
       this._legendHiddenCategories(),
       this._treeLayout,
-      this.hass.themes,
-      this.hass.localize
+      this._themes,
+      this._i18n.localize
     );
   }
 
@@ -711,8 +758,8 @@ export class MQTTNetworkVisualizationPage extends MobileAwareMixin(LitElement) {
       hiddenCategories: string[],
       treeLayout: boolean,
       // The colors and names follow the theme and the language
-      themes: HomeAssistant["themes"],
-      localize: HomeAssistant["localize"]
+      themes: Themes,
+      localize: LocalizeFunc
     ) =>
       // The search fades the graph here, so the links between matches stay
       createMQTTNetworkChartData(
@@ -732,12 +779,12 @@ export class MQTTNetworkVisualizationPage extends MobileAwareMixin(LitElement) {
   private _legendHiddenCategories(): string[] {
     return this._categoryNames(
       this._hiddenCategories ?? DEFAULT_HIDDEN_CATEGORIES,
-      this.hass.localize
+      this._i18n.localize
     );
   }
 
   private _categoryNames = memoizeOne(
-    (keys: readonly string[], localize: HomeAssistant["localize"]) =>
+    (keys: readonly string[], localize: LocalizeFunc) =>
       keys.map((key) =>
         localize(`ui.panel.config.mqtt.visualization.${key}` as LocalizeKeys)
       )
@@ -752,7 +799,7 @@ export class MQTTNetworkVisualizationPage extends MobileAwareMixin(LitElement) {
   ): void {
     this._hiddenCategories = CATEGORY_KEYS.filter((key) =>
       ev.detail.hidden.includes(
-        this.hass.localize(
+        this._i18n.localize(
           `ui.panel.config.mqtt.visualization.${key}` as LocalizeKeys
         )
       )
@@ -765,7 +812,7 @@ export class MQTTNetworkVisualizationPage extends MobileAwareMixin(LitElement) {
     }
     this._refreshing = true;
     try {
-      const structure = await fetchMQTTExplorerStructure(this.hass);
+      const structure = await fetchMQTTExplorerStructure(this._api.callWS);
       // A new structure lays out the graph again and fetches the last messages
       if (!deepEqual(structure, this._structure)) {
         this._structure = structure;
@@ -781,9 +828,9 @@ export class MQTTNetworkVisualizationPage extends MobileAwareMixin(LitElement) {
       }
       this._error =
         err?.code === "not_loaded"
-          ? this.hass.localize("ui.panel.config.mqtt.visualization.not_loaded")
+          ? this._i18n.localize("ui.panel.config.mqtt.visualization.not_loaded")
           : err?.code === "unknown_command"
-            ? this.hass.localize(
+            ? this._i18n.localize(
                 "ui.panel.config.mqtt.visualization.not_supported"
               )
             : err?.message || String(err);
@@ -843,7 +890,7 @@ export class MQTTNetworkVisualizationPage extends MobileAwareMixin(LitElement) {
     this._liveMessages = [];
 
     const unsub = subscribeMQTTTopic(
-      this.hass,
+      this._connection.connection,
       topic,
       (message: MQTTMessage) => {
         // A message can still arrive while the subscription stops
@@ -873,7 +920,7 @@ export class MQTTNetworkVisualizationPage extends MobileAwareMixin(LitElement) {
     );
 
     try {
-      const details = await fetchMQTTExplorerDetails(this.hass, item);
+      const details = await fetchMQTTExplorerDetails(this._api.callWS, item);
       if (this._selectedTopic !== selection) {
         return;
       }
@@ -968,7 +1015,7 @@ export class MQTTNetworkVisualizationPage extends MobileAwareMixin(LitElement) {
       return info ?? nothing;
     }
     return html`${info}<br /><i
-        >${this.hass.localize(
+        >${this._i18n.localize(
           "ui.panel.config.mqtt.visualization.select_topic"
         )}</i
       >`;
@@ -979,7 +1026,7 @@ export class MQTTNetworkVisualizationPage extends MobileAwareMixin(LitElement) {
       return nothing;
     }
     return html`<br /><b
-        >${this.hass.localize(
+        >${this._i18n.localize(
           "ui.panel.config.mqtt.visualization.node_id"
         )}: </b
       >${nodeIds.join(", ")}`;
@@ -990,7 +1037,7 @@ export class MQTTNetworkVisualizationPage extends MobileAwareMixin(LitElement) {
     if (!this._structure) {
       return undefined;
     }
-    const localize = this.hass.localize;
+    const localize = this._i18n.localize;
     if (id.startsWith(SOURCE_PREFIX)) {
       const source = this._structure.sources.find(
         (s) => `${SOURCE_PREFIX}${s.id}` === id
@@ -1075,7 +1122,7 @@ export class MQTTNetworkVisualizationPage extends MobileAwareMixin(LitElement) {
       if (!entity) {
         return undefined;
       }
-      const stateObj = this.hass.states[entity.entity_id];
+      const stateObj = this._states?.[entity.entity_id];
       return html`<b>${entity.name ?? entity.entity_id}</b><br />${
           entity.entity_id
         }${this._renderNodeId(entity.node_id ? [entity.node_id] : [])}${
@@ -1088,10 +1135,10 @@ export class MQTTNetworkVisualizationPage extends MobileAwareMixin(LitElement) {
           stateObj && entity.available
             ? html`<br /><b
                   >${localize("ui.panel.config.mqtt.visualization.state")}: </b
-                >${this.hass.formatEntityState(stateObj)}<br />${formatDateTimeWithSeconds(
+                >${this._formatters.formatEntityState(stateObj)}<br />${formatDateTimeWithSeconds(
                   new Date(stateObj.last_changed),
-                  this.hass.locale,
-                  this.hass.config
+                  this._i18n.locale,
+                  this._hassConfig.config
                 )}`
             : nothing
         }<br />${localize("ui.panel.config.mqtt.visualization.topic_count", {
@@ -1116,8 +1163,8 @@ export class MQTTNetworkVisualizationPage extends MobileAwareMixin(LitElement) {
                   )}: </b
                 >${formatDateTimeWithSeconds(
                   new Date(message.time),
-                  this.hass.locale,
-                  this.hass.config
+                  this._i18n.locale,
+                  this._hassConfig.config
                 )}<br /><code>${shortPayload(message.payload)}</code>`
             : nothing
         }`;

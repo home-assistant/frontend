@@ -94,6 +94,11 @@ import { showDashboardDetailDialog } from "../config/lovelace/dashboards/show-di
 import { showPersonDetailDialog } from "../config/person/show-dialog-person-detail";
 import { indexAfterMove, moveView } from "./editor/config-util";
 import { showDashboardStrategyEditorDialog } from "./editor/dashboard-strategy-editor/dialogs/show-dialog-dashboard-strategy-editor";
+import {
+  readViewLayout,
+  rememberViewLayout,
+  viewBlockElements,
+} from "./common/view-skeleton-layout";
 import { showSaveDialog } from "./editor/show-save-config-dialog";
 import { showEditViewDialog } from "./editor/view-editor/show-edit-view-dialog";
 import { getLovelaceStrategy } from "./strategies/get-strategy";
@@ -135,6 +140,10 @@ interface UndoStackItem {
   location: string;
   config: LovelaceRawConfig;
 }
+
+/* How long a view's size has to stay the same before its layout is
+   remembered, so cards still loading have settled */
+const LAYOUT_SETTLE_TIME = 2000;
 
 @customElement("hui-root")
 class HUIRoot extends KeyboardShortcutMixin(LitElement) {
@@ -179,6 +188,34 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
   private _restoreScroll = false;
 
   private _childPanelReady?: ChildPanelReady;
+
+  /* Remembers where the view's cards are once they settle, for the skeleton
+     the dashboard shows while it loads next time */
+  private _layoutObserver = new ResizeObserver(() =>
+    this._scheduleRememberLayout()
+  );
+
+  private _rememberLayoutTimeout?: number;
+
+  private _scheduleRememberLayout() {
+    clearTimeout(this._rememberLayoutTimeout);
+    this._rememberLayoutTimeout = window.setTimeout(
+      () => this._rememberLayout(),
+      LAYOUT_SETTLE_TIME
+    );
+  }
+
+  /* A card or badge that arrives after the last scan has nothing watching it
+     yet, and in a view as tall as the window it moves nothing the view's own
+     size shows, so what it says about settling starts the next scan */
+  private _viewSettling = () => {
+    if (!this.embedded) {
+      this._scheduleRememberLayout();
+    }
+  };
+
+  /* The cards and badges `_layoutObserver` watches, besides the view */
+  private _layoutWatched = new Set<Element>();
 
   private _undoRedoController = new UndoRedoController<UndoStackItem>(this, {
     apply: (config) => this._applyUndoRedo(config),
@@ -708,6 +745,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
           class=${this._editMode ? "has-tab-bar" : ""}
           .theme=${curViewConfig?.theme}
           id="view"
+          @skeleton-settling=${this._viewSettling}
         >
           <hui-view-background .background=${background}> </hui-view-background>
         </hui-view-container>
@@ -757,7 +795,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
       return;
     }
 
-    fetchLovelaceInfo(this.hass).then((info) => {
+    fetchLovelaceInfo(this.hass.callWS).then((info) => {
       this._resourceMode = info.resource_mode;
     });
 
@@ -774,6 +812,13 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
       return;
     }
 
+    // Put back, such as a cached dashboard shown again
+    const view = this.hasUpdated ? this._viewRoot.lastChild : undefined;
+
+    if (view instanceof HTMLElement) {
+      this._layoutObserver.observe(view);
+    }
+
     window.addEventListener("scroll", this._handleWindowScroll, {
       passive: true,
     });
@@ -785,6 +830,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
 
   public disconnectedCallback(): void {
     super.disconnectedCallback();
+    this._stopRememberingLayout();
 
     if (this.embedded) {
       return;
@@ -1059,7 +1105,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
     showPersonDetailDialog(this, {
       users: [],
       createEntry: async (values) => {
-        await createPerson(this.hass!, values);
+        await createPerson(this.hass!.callWS, values);
         showToast(this, {
           message: this.hass.localize(
             "ui.panel.lovelace.menu.add_person_success"
@@ -1098,7 +1144,9 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
   };
 
   private _showVoiceCommandDialog = () => {
-    showVoiceCommandDialog(this, this.hass, { pipeline_id: "last_used" });
+    showVoiceCommandDialog(this, this.hass.auth.external, {
+      pipeline_id: "last_used",
+    });
   };
 
   private _enableEditMode = async () => {
@@ -1159,7 +1207,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
             return false;
           }
           try {
-            await deleteDashboard(this.hass!, dashboard!.id);
+            await deleteDashboard(this.hass!.callWS, dashboard!.id);
             return true;
           } catch (_err: any) {
             return false;
@@ -1202,7 +1250,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
         ? { lovelaceConfig, saveConfig: lovelace.saveConfig }
         : {}),
       updateDashboard: async (values) => {
-        await updateDashboard(this.hass!, dashboard!.id, values);
+        await updateDashboard(this.hass!.callWS, dashboard!.id, values);
       },
       removeDashboard: async () => {
         const confirm = await showConfirmationDialog(this, {
@@ -1220,7 +1268,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
           return false;
         }
         try {
-          await deleteDashboard(this.hass!, dashboard!.id);
+          await deleteDashboard(this.hass!.callWS, dashboard!.id);
           return true;
         } catch (_err: any) {
           return false;
@@ -1389,11 +1437,12 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
       root.removeChild(root.lastChild);
     }
 
+    this._stopRememberingLayout();
+
     if (viewIndex === "hass-unused-entities") {
       const unusedEntities = document.createElement("hui-unused-entities");
       // Wait for promise to resolve so that the element has been upgraded.
       import("./editor/unused-entities/hui-unused-entities").then(() => {
-        unusedEntities.hass = this.hass!;
         unusedEntities.lovelace = this.lovelace!;
         unusedEntities.narrow = this.narrow;
       });
@@ -1426,6 +1475,83 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
     view.narrow = this.narrow;
 
     root.appendChild(view);
+
+    if (!this.embedded) {
+      this._layoutObserver.observe(view);
+    }
+  }
+
+  private _stopRememberingLayout() {
+    this._layoutObserver.disconnect();
+    this._layoutWatched.clear();
+    clearTimeout(this._rememberLayoutTimeout);
+    this._rememberLayoutTimeout = undefined;
+  }
+
+  /* Remember where the view's cards and badges are, as they are outside edit
+     mode, under the view's path and, for the view a dashboard opens on, the
+     dashboard's own */
+  private _rememberLayout() {
+    this._rememberLayoutTimeout = undefined;
+    const container = this._viewRoot;
+    const view = container?.lastChild;
+    const urlPath = this.panel?.url_path;
+
+    if (
+      this.panel?.component_name !== "lovelace" ||
+      !urlPath ||
+      this._editMode ||
+      this._curView === undefined ||
+      this._curView === "hass-unused-entities" ||
+      !(view instanceof HTMLElement)
+    ) {
+      return;
+    }
+
+    // A view as tall as the window keeps its size while what's inside moves,
+    // such as a card arriving late or a badge hidden, so each card and badge
+    // is watched too. Watching one again would report it again, and remember
+    // the layout again, so only new ones are watched. Ones no longer in the
+    // view, such as cards a saved view replaced, stop being watched, so the
+    // observer doesn't keep them.
+    const elements = new Set(viewBlockElements(view));
+
+    this._layoutWatched.forEach((element) => {
+      if (!elements.has(element)) {
+        this._layoutWatched.delete(element);
+        this._layoutObserver.unobserve(element);
+      }
+    });
+
+    elements.forEach((element) => {
+      if (!this._layoutWatched.has(element)) {
+        this._layoutWatched.add(element);
+        this._layoutObserver.observe(element);
+      }
+    });
+
+    // The view is drawn inside the container's padding, below the toolbar
+    const rect = container.getBoundingClientRect();
+    const style = getComputedStyle(container);
+
+    const blocks = readViewLayout(
+      view,
+      {
+        x: rect.left + parseFloat(style.paddingLeft),
+        y: rect.top + parseFloat(style.paddingTop),
+      },
+      window.innerHeight * 2
+    );
+
+    const keys = [`${urlPath}/${this.route?.path.split("/")[1] ?? ""}`];
+
+    if (this._curView === this.config.views.findIndex(this._isVisible)) {
+      keys.push(`${urlPath}/`);
+    }
+
+    // A view with nothing showing is remembered too, so it loads with the
+    // spinner rather than cards it no longer shows
+    rememberViewLayout(keys, rect.width, blocks);
   }
 
   private async _applyUndoRedo(item: UndoStackItem) {
@@ -1478,10 +1604,10 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
       const title = [this.hass!.localize(item.key), item.suffix].join(" ");
       showListItemsDialog(this, {
         title: title,
-        mode: this.narrow ? "bottom-sheet" : "dialog",
         items: item.subItems!.map((si) => ({
           iconPath: si.icon,
           label: this.hass!.localize(si.key),
+          next: true,
           action: si.action,
         })),
       });

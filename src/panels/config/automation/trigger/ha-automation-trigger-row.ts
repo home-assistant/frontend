@@ -89,7 +89,7 @@ import {
   showAlertDialog,
   showPromptDialog,
 } from "../../../../dialogs/generic/show-dialog-box";
-import type { HomeAssistant, HomeAssistantFormatters } from "../../../../types";
+import type { HomeAssistantFormatters } from "../../../../types";
 import { documentationUrl } from "../../../../util/documentation-url";
 import { isMac } from "../../../../util/is_mac";
 import {
@@ -168,8 +168,6 @@ export default class HaAutomationTriggerRow extends LitElement {
   // Triggers and conditions don't expand the groups their targets name.
   @provide({ context: targetExpandGroupContext })
   protected _targetExpandGroup = false;
-
-  @property({ attribute: false }) public hass!: HomeAssistant;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
@@ -684,7 +682,6 @@ export default class HaAutomationTriggerRow extends LitElement {
                   : nothing
               }
               <ha-automation-trigger-editor
-                .hass=${this.hass}
                 .trigger=${this.trigger}
                 .description=${
                   "trigger" in this.trigger

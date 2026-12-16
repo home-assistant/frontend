@@ -7,11 +7,16 @@ import {
   mdiTune,
   mdiVectorPolyline,
 } from "@mdi/js";
+import type { ContextType } from "@lit/context";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../../../../common/config/is_component_loaded";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import { transform } from "../../../../../common/decorators/transform";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-button";
 import "../../../../../components/ha-card";
 
@@ -21,10 +26,18 @@ import "../../../../../components/item/ha-list-item-button";
 import "../../../../../components/list/ha-list-nav";
 import type { ConfigEntry } from "../../../../../data/config_entries";
 import { getConfigEntries } from "../../../../../data/config_entries";
+import {
+  apiContext,
+  brandsAccessTokenContext,
+  configContext,
+  devicesContext,
+  entitiesContext,
+  uiContext,
+} from "../../../../../data/context";
 import { fetchMatterNetworkTopology } from "../../../../../data/matter";
 import "../../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant } from "../../../../../types";
+import type { HomeAssistant, HomeAssistantUI } from "../../../../../types";
 import { brandsUrl } from "../../../../../util/brands-url";
 import { showMatterAddDeviceDialog } from "./show-dialog-add-matter-device";
 
@@ -33,9 +46,36 @@ const THREAD_ICON =
 
 @customElement("matter-config-dashboard")
 export class MatterConfigDashboard extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean }) public narrow = false;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: devicesContext, subscribe: true })
+  private _devices!: HomeAssistant["devices"];
+
+  @state()
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities!: HomeAssistant["entities"];
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: ContextType<typeof configContext>;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, boolean | undefined>({
+    transformer: (value) => value?.themes?.darkMode,
+  })
+  private _darkMode?: boolean;
+
+  @state()
+  @consume({ context: brandsAccessTokenContext, subscribe: true })
+  // @ts-ignore re-render trigger only, its value is never read
+  private _brandsAccessToken?: string;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _configEntry?: ConfigEntry;
 
@@ -45,9 +85,7 @@ export class MatterConfigDashboard extends LitElement {
 
   protected firstUpdated(changedProperties: PropertyValues<this>) {
     super.firstUpdated(changedProperties);
-    if (this.hass) {
-      this._fetchConfigEntry();
-    }
+    this._fetchConfigEntry();
   }
 
   private _matterDeviceIds = memoizeOne(
@@ -74,20 +112,19 @@ export class MatterConfigDashboard extends LitElement {
   );
 
   protected render(): TemplateResult | typeof nothing {
-    if (!this._configEntry) {
+    if (!this._configEntry || !this._devices || !this._entities) {
       return nothing;
     }
     const isOnline = this._configEntry.state === "loaded";
     const deviceIds = this._matterDeviceIds(
-      this.hass.devices,
+      this._devices,
       this._configEntry.entry_id
     );
-    const entityCount = this._entityCount(this.hass.entities, deviceIds);
+    const entityCount = this._entityCount(this._entities, deviceIds);
 
     return html`
       <hass-subpage
         .narrow=${this.narrow}
-        .hass=${this.hass}
         header="Matter"
         back-path="/config/connectivity"
         has-fab
@@ -100,7 +137,7 @@ export class MatterConfigDashboard extends LitElement {
 
         <ha-button slot="fab" size="l" @click=${this._addDevice}>
           <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
-          ${this.hass.localize("ui.panel.config.matter.panel.add_device")}
+          ${this._localize("ui.panel.config.matter.panel.add_device")}
         </ha-button>
       </hass-subpage>
     `;
@@ -121,11 +158,11 @@ export class MatterConfigDashboard extends LitElement {
               ></ha-svg-icon>
             </div>
             <div class="details">
-              ${this.hass.localize(
+              ${this._localize(
                 `ui.panel.config.matter.panel.status_${isOnline ? "online" : "offline"}`
               )}<br />
               <small>
-                ${this.hass.localize("ui.panel.config.matter.panel.devices", {
+                ${this._localize("ui.panel.config.matter.panel.devices", {
                   count: deviceCount,
                 })}
               </small>
@@ -133,7 +170,7 @@ export class MatterConfigDashboard extends LitElement {
               <small class="offline">
                 ${
                   this._asyncDataLoaded && this._offlineDevices > 0
-                    ? html`(${this.hass.localize(
+                    ? html`(${this._localize(
                         "ui.panel.config.matter.panel.devices_offline",
                         { count: this._offlineDevices }
                       )})`
@@ -150,9 +187,9 @@ export class MatterConfigDashboard extends LitElement {
                 {
                   domain: "matter",
                   type: "icon",
-                  darkOptimized: this.hass.themes?.darkMode,
+                  darkOptimized: this._darkMode,
                 },
-                this.hass.auth.data.hassUrl
+                this._hassConfig.auth.data.hassUrl
               )}
             />
           </div>
@@ -165,15 +202,15 @@ export class MatterConfigDashboard extends LitElement {
     return html`
       <ha-card class="nav-card">
         <div class="card-header">
-          ${this.hass.localize("ui.panel.config.matter.panel.my_network_title")}
+          ${this._localize("ui.panel.config.matter.panel.my_network_title")}
           <ha-button appearance="filled" href="/config/matter/visualization">
             <ha-svg-icon slot="start" .path=${mdiVectorPolyline}></ha-svg-icon>
-            ${this.hass.localize("ui.panel.config.matter.panel.show_map")}
+            ${this._localize("ui.panel.config.matter.panel.show_map")}
           </ha-button>
         </div>
         <div class="card-content">
           <ha-list-nav
-            .ariaLabel=${this.hass.localize(
+            .ariaLabel=${this._localize(
               "ui.panel.config.matter.panel.my_network_title"
             )}
           >
@@ -183,10 +220,9 @@ export class MatterConfigDashboard extends LitElement {
             >
               <ha-svg-icon slot="start" .path=${mdiDevices}></ha-svg-icon>
               <div slot="headline">
-                ${this.hass.localize(
-                  "ui.panel.config.matter.panel.device_count",
-                  { count: deviceCount }
-                )}
+                ${this._localize("ui.panel.config.matter.panel.device_count", {
+                  count: deviceCount,
+                })}
               </div>
               <ha-icon-next slot="end"></ha-icon-next>
             </ha-list-item-button>
@@ -196,10 +232,9 @@ export class MatterConfigDashboard extends LitElement {
             >
               <ha-svg-icon slot="start" .path=${mdiShape}></ha-svg-icon>
               <div slot="headline">
-                ${this.hass.localize(
-                  "ui.panel.config.matter.panel.entity_count",
-                  { count: entityCount }
-                )}
+                ${this._localize("ui.panel.config.matter.panel.entity_count", {
+                  count: entityCount,
+                })}
               </div>
               <ha-icon-next slot="end"></ha-icon-next>
             </ha-list-item-button>
@@ -214,7 +249,7 @@ export class MatterConfigDashboard extends LitElement {
       <ha-card class="nav-card">
         <div class="card-content">
           <ha-list-nav
-            .ariaLabel=${this.hass.localize(
+            .ariaLabel=${this._localize(
               "ui.panel.config.matter.panel.options_title"
             )}
           >
@@ -225,19 +260,17 @@ export class MatterConfigDashboard extends LitElement {
             >
               <ha-svg-icon slot="start" .path=${mdiTune}></ha-svg-icon>
               <div slot="headline">
-                ${this.hass.localize(
-                  "ui.panel.config.matter.panel.options_title"
-                )}
+                ${this._localize("ui.panel.config.matter.panel.options_title")}
               </div>
               <div slot="supporting-text">
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.matter.panel.options_description"
                 )}
               </div>
               <ha-icon-next slot="end"></ha-icon-next>
             </ha-list-item-button>
             ${
-              isComponentLoaded(this.hass.config, "thread")
+              isComponentLoaded(this._hassConfig.config, "thread")
                 ? html`<ha-list-item-button
                     wrap-headline
                     wrap-supporting-text
@@ -248,12 +281,12 @@ export class MatterConfigDashboard extends LitElement {
                       .path=${THREAD_ICON}
                     ></ha-svg-icon>
                     <div slot="headline">
-                      ${this.hass.localize(
+                      ${this._localize(
                         "ui.panel.config.matter.panel.thread_panel"
                       )}
                     </div>
                     <div slot="supporting-text">
-                      ${this.hass.localize(
+                      ${this._localize(
                         "ui.panel.config.matter.panel.thread_panel_description"
                       )}
                     </div>
@@ -268,7 +301,7 @@ export class MatterConfigDashboard extends LitElement {
   }
 
   private async _fetchConfigEntry(): Promise<void> {
-    const configEntries = await getConfigEntries(this.hass, {
+    const configEntries = await getConfigEntries(this._api, {
       domain: "matter",
     });
     this._configEntry = configEntries.find(
@@ -280,12 +313,12 @@ export class MatterConfigDashboard extends LitElement {
     }
 
     const deviceIds = this._matterDeviceIds(
-      this.hass.devices,
+      this._devices ?? {},
       this._configEntry.entry_id
     );
 
     try {
-      const topology = await fetchMatterNetworkTopology(this.hass);
+      const topology = await fetchMatterNetworkTopology(this._api.callWS);
 
       this._offlineDevices = topology.nodes.filter(
         (node) =>

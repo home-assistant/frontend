@@ -1,13 +1,14 @@
 import type { TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, query } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { navigate } from "../../../../common/navigate";
 import "../../../../components/ha-alert";
 import "../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
 import { cloudSignedOutStyle } from "../cloud-signed-out-style";
 import { cloudSubpageStyle } from "../account/cloud-subpage-style";
 import "./cloud-login";
@@ -15,7 +16,7 @@ import type { CloudLogin } from "./cloud-login";
 
 @customElement("cloud-login-panel")
 export class CloudLoginPanel extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ type: Boolean }) public narrow = false;
 
@@ -32,10 +33,9 @@ export class CloudLoginPanel extends LitElement {
   protected render(): TemplateResult {
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config/cloud/start"
-        .header=${this.hass.localize("ui.panel.config.cloud.login.sign_in")}
+        .header=${this._localize("ui.panel.config.cloud.login.sign_in")}
       >
         <div class="content">
           ${
@@ -49,11 +49,8 @@ export class CloudLoginPanel extends LitElement {
               : nothing
           }
           <cloud-login
-            .hass=${this.hass}
             .email=${this.email}
-            .lead=${this.hass.localize(
-              "ui.panel.config.cloud.login.sign_in_lead"
-            )}
+            .lead=${this._localize("ui.panel.config.cloud.login.sign_in_lead")}
             check-connection
             @cloud-forgot-password=${this._handleForgotPassword}
           ></cloud-login>

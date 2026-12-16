@@ -206,7 +206,7 @@ class ErrorLogCard extends LitElement {
     const localize = this._localize;
     const logFileDownloadUnavailableReason =
       !integrationLog && (!this.provider || this.provider === "core")
-        ? getCoreLogFileDownloadUnavailableReason(this._config)
+        ? getCoreLogFileDownloadUnavailableReason(this._config.config)
         : undefined;
 
     return html`
@@ -566,7 +566,7 @@ class ErrorLogCard extends LitElement {
 
     if (
       (!this.provider || this.provider === "core") &&
-      getCoreLogFileDownloadUnavailableReason(this._config)
+      getCoreLogFileDownloadUnavailableReason(this._config.config)
     ) {
       return;
     }
@@ -583,7 +583,7 @@ class ErrorLogCard extends LitElement {
       const downloadUrl =
         this.provider && this.provider !== "core"
           ? getHassioLogDownloadUrl(this.provider)
-          : getErrorLogDownloadUrl(this._config);
+          : getErrorLogDownloadUrl(this._config.config);
       const logFileName =
         this.provider && this.provider !== "core"
           ? `${this.provider}_${timeString}.log`
@@ -619,7 +619,7 @@ class ErrorLogCard extends LitElement {
 
     if (
       (!this.provider || this.provider === "core") &&
-      getCoreLogFileDownloadUnavailableReason(this._config)
+      getCoreLogFileDownloadUnavailableReason(this._config.config)
     ) {
       this._loadingState = "loaded";
       return;

@@ -5,7 +5,10 @@ import type {
 } from "home-assistant-js-websocket";
 import { ensureArray } from "../common/array/ensure-array";
 import type { DurationUnits } from "../common/datetime/normalize_duration";
-import type { EntityNameItem } from "../common/entity/compute_entity_name_display";
+import type {
+  EntityContentDefault,
+  EntityContentType,
+} from "../common/entity/entity_content";
 import { computeStateDomain } from "../common/entity/compute_state_domain";
 import { supportsFeature } from "../common/entity/supports-feature";
 import { isHelperDomain } from "../panels/config/helpers/const";
@@ -92,6 +95,7 @@ export type Selector =
   | UiClockTimeFormatSelector
   | UiColorSelector
   | UiConditionSelector
+  | UiEntityContentSelector
   | UiStateContentSelector
   | UiTimeFormatSelector
   | UnitOfMeasurementSelector
@@ -704,6 +708,15 @@ export interface UiColorSelector {
   } | null;
 }
 
+export interface UiEntityContentSelector {
+  ui_entity_content: {
+    entity_id?: string;
+    types?: readonly EntityContentType[];
+    default_content?: EntityContentDefault;
+    drag_group?: string;
+  } | null;
+}
+
 export interface UiStateContentSelector {
   ui_state_content: {
     entity_id?: string;
@@ -733,7 +746,6 @@ export interface UnitOfMeasurementSelector {
 export interface EntityNameSelector {
   entity_name: {
     entity_id?: string;
-    default_name?: EntityNameItem | EntityNameItem[] | string;
     allow_custom?: boolean;
   } | null;
 }

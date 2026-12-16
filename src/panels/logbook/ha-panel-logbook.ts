@@ -5,7 +5,11 @@ import {
   mdiTextBoxOutline,
   mdiTuneVariant,
 } from "@mdi/js";
-import type { HassServiceTarget } from "home-assistant-js-websocket";
+import type { ContextType } from "@lit/context";
+import type {
+  HassEntityStates,
+  HassServiceTarget,
+} from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
@@ -13,6 +17,7 @@ import { classMap } from "lit/directives/class-map";
 import memoizeOne from "memoize-one";
 import { fromUnixTime } from "date-fns";
 import { ensureArray } from "../../common/array/ensure-array";
+import { consume } from "../../common/decorators/consume";
 import { storage } from "../../common/decorators/storage";
 import type {
   HASSDomEvent,
@@ -53,6 +58,12 @@ import {
   countTargets,
 } from "../../components/ha-sources-picker";
 import type { SourceFilters } from "../../components/ha-sources-picker";
+import {
+  apiContext,
+  internationalizationContext,
+  registriesContext,
+  statesContext,
+} from "../../data/context";
 import { entityTypesNeedStates } from "../../data/entity/entity_type";
 import "../../components/ha-top-app-bar-fixed";
 import type { HaEntityPickerEntityFilterFunc } from "../../data/entity/entity";
@@ -61,12 +72,17 @@ import { fetchEntitySourcesWithCache } from "../../data/entity/entity_sources";
 import { filterLogbookCompatibleEntities } from "../../data/logbook";
 import { resolveEntityIDs } from "../../data/selector";
 import { haStyle } from "../../resources/styles";
-import type { HomeAssistant } from "../../types";
+import type {
+  HomeAssistantInternationalization,
+  HomeAssistantRegistries,
+} from "../../types";
 import "./ha-logbook";
 import { showAlertDialog } from "../../dialogs/generic/show-dialog-box";
 import { csvDownload, csvSafeString } from "../../util/csv";
 
-const EMPTY_STATES: HomeAssistant["states"] = {};
+const EMPTY_STATES: HassEntityStates = {};
+
+const EMPTY_REGISTRY = {};
 
 interface LogbookFilters extends SourceFilters {
   /** Keys from `computeLogbookCauseKey`. */
@@ -80,9 +96,22 @@ interface LogbookState {
 
 @customElement("ha-panel-logbook")
 export class HaPanelLogbook extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean, reflect: true }) public narrow = false;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  private _states?: ContextType<typeof statesContext>;
+
+  @state()
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries?: ContextType<typeof registriesContext>;
 
   @state() _time: { range: [Date, Date] };
 
@@ -132,32 +161,32 @@ export class HaPanelLogbook extends LitElement {
     const filterCount = countSourceFilters(this._filters);
     const sourceCount = countTargets(this._targetPickerValue) + filterCount;
     const sourcesLabel = entityIds
-      ? this.hass.localize("ui.panel.logbook.sources_count", {
+      ? this._i18n.localize("ui.panel.logbook.sources_count", {
           count: entityIds?.length ?? 0,
         })
-      : this.hass.localize("ui.panel.logbook.sources");
+      : this._i18n.localize("ui.panel.logbook.sources");
 
     return html`
       <ha-top-app-bar-fixed
         .narrow=${this.narrow}
         .backButton=${!!this._showBack}
       >
-        <div slot="title">${this.hass.localize("panel.logbook")}</div>
+        <div slot="title">${this._i18n.localize("panel.logbook")}</div>
 
         <ha-dropdown slot="actionItems" @wa-select=${this._handleMenuAction}>
           <ha-icon-button
             slot="trigger"
-            .label=${this.hass.localize("ui.common.menu")}
+            .label=${this._i18n.localize("ui.common.menu")}
             .path=${mdiDotsVertical}
           ></ha-icon-button>
 
           <ha-dropdown-item value="download">
-            ${this.hass.localize("ui.panel.logbook.download_data")}
+            ${this._i18n.localize("ui.panel.logbook.download_data")}
             <ha-svg-icon slot="icon" .path=${mdiDownload}></ha-svg-icon>
           </ha-dropdown-item>
 
           <ha-dropdown-item value="reset" .disabled=${this._isDefaultState()}>
-            ${this.hass.localize("ui.common.reset")}
+            ${this._i18n.localize("ui.common.reset")}
             <ha-svg-icon slot="icon" .path=${mdiFilterRemove}></ha-svg-icon>
           </ha-dropdown-item>
         </ha-dropdown>
@@ -180,7 +209,7 @@ export class HaPanelLogbook extends LitElement {
                       .filters=${this._filters}
                       .entitySources=${this._entitySources}
                       .entityFilter=${this._filterFunc}
-                      .description=${this.hass.localize(
+                      .description=${this._i18n.localize(
                         "ui.panel.logbook.no_targets"
                       )}
                       @value-changed=${this._targetsChanged}
@@ -242,7 +271,6 @@ export class HaPanelLogbook extends LitElement {
               </div>
 
               <ha-logbook
-                .hass=${this.hass}
                 .time=${this._time}
                 .entityIds=${this._shownEntityIds}
                 .causeFilter=${this._shownCauses}
@@ -255,10 +283,10 @@ export class HaPanelLogbook extends LitElement {
                     ? html`<ha-empty-state
                         slot="empty"
                         .icon=${mdiTextBoxOutline}
-                        .heading=${this.hass.localize(
+                        .heading=${this._i18n.localize(
                           "ui.panel.logbook.no_results_title"
                         )}
-                        .description=${this.hass.localize(
+                        .description=${this._i18n.localize(
                           "ui.panel.logbook.no_results"
                         )}
                       >
@@ -266,7 +294,7 @@ export class HaPanelLogbook extends LitElement {
                           appearance="plain"
                           @click=${this._openSources}
                         >
-                          ${this.hass.localize(
+                          ${this._i18n.localize(
                             "ui.panel.logbook.change_sources"
                           )}
                         </ha-button>
@@ -366,10 +394,10 @@ export class HaPanelLogbook extends LitElement {
 
   protected firstUpdated(changedProps: PropertyValues<this>) {
     super.firstUpdated(changedProps);
-    this.hass.loadBackendTranslation("title");
+    this._i18n.loadBackendTranslation("title");
     // The filters label themselves with keys from the config panel.
-    this.hass.loadFragmentTranslation("config");
-    fetchEntitySourcesWithCache(this.hass.callWS, this.hass.states).then(
+    this._i18n.loadFragmentTranslation("config");
+    fetchEntitySourcesWithCache(this._api.callWS, this._states ?? {}).then(
       (sources) => {
         this._entitySources = sources;
       }
@@ -400,18 +428,20 @@ export class HaPanelLogbook extends LitElement {
 
   /** The entities to show activity for, or undefined for all of them. */
   private _getEntityIds(): string[] | undefined {
+    const states = this._states ?? EMPTY_STATES;
+    const entities = this._registries?.entities ?? EMPTY_REGISTRY;
     const hasTargets = countTargets(this._targetPickerValue) > 0;
     const targetEntities = hasTargets
       ? this.__filterTargetEntityIds(
           this.__resolveTargetEntityIds(
             this._targetPickerValue,
-            this.hass.entities,
-            this.hass.devices,
-            this.hass.areas
+            entities,
+            this._registries?.devices ?? EMPTY_REGISTRY,
+            this._registries?.areas ?? EMPTY_REGISTRY
           ),
           this._targetPickerValue.entity_id,
-          this.hass.entities,
-          this.hass.states
+          entities,
+          states
         )
       : undefined;
 
@@ -420,13 +450,11 @@ export class HaPanelLogbook extends LitElement {
     }
 
     return this.__filterEntityIds(
-      targetEntities ?? this.__logbookEntityIds(this.hass.states),
+      targetEntities ?? this.__logbookEntityIds(states),
       this._filters,
       // Only a device class narrows down using the states.
-      entityTypesNeedStates(this._filters.types)
-        ? this.hass.states
-        : EMPTY_STATES,
-      this.hass.entities,
+      entityTypesNeedStates(this._filters.types) ? states : EMPTY_STATES,
+      entities,
       this._entitySources
     );
   }
@@ -434,12 +462,12 @@ export class HaPanelLogbook extends LitElement {
   private __resolveTargetEntityIds = memoizeOne(
     (
       targetPickerValue: HassServiceTarget,
-      entities: HomeAssistant["entities"],
-      devices: HomeAssistant["devices"],
-      areas: HomeAssistant["areas"]
+      entities: HomeAssistantRegistries["entities"],
+      devices: HomeAssistantRegistries["devices"],
+      areas: HomeAssistantRegistries["areas"]
     ): string[] =>
       resolveEntityIDs(
-        this.hass.states,
+        this._states ?? EMPTY_STATES,
         targetPickerValue,
         entities,
         devices,
@@ -452,8 +480,8 @@ export class HaPanelLogbook extends LitElement {
     (
       entityIds: string[],
       pickedEntityIds: string | string[] | undefined,
-      entities: HomeAssistant["entities"],
-      states: HomeAssistant["states"]
+      entities: HomeAssistantRegistries["entities"],
+      states: HassEntityStates
     ): string[] => {
       const picked = new Set(ensureArray(pickedEntityIds));
       return this._stableEntityIds(
@@ -473,7 +501,7 @@ export class HaPanelLogbook extends LitElement {
   );
 
   private __logbookEntityIds = memoizeOne(
-    (states: HomeAssistant["states"]): string[] =>
+    (states: HassEntityStates): string[] =>
       this._stableEntityIds(
         Object.values(states)
           .filter((stateObj) => filterLogbookCompatibleEntities(stateObj))
@@ -619,8 +647,8 @@ export class HaPanelLogbook extends LitElement {
 
     if (data.length === 0) {
       showAlertDialog(this, {
-        title: this.hass.localize("ui.panel.logbook.download_data_error"),
-        text: this.hass.localize("ui.panel.logbook.error_no_data"),
+        title: this._i18n.localize("ui.panel.logbook.download_data_error"),
+        text: this._i18n.localize("ui.panel.logbook.error_no_data"),
         warning: true,
       });
       return;

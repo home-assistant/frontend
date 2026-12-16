@@ -106,7 +106,7 @@ import {
   showAlertDialog,
   showPromptDialog,
 } from "../../../../dialogs/generic/show-dialog-box";
-import type { HomeAssistant, HomeAssistantFormatters } from "../../../../types";
+import type { HomeAssistantFormatters } from "../../../../types";
 import { isMac } from "../../../../util/is_mac";
 import {
   createAction,
@@ -185,8 +185,6 @@ export default class HaAutomationActionRow extends LitElement {
   @provide({ context: targetExpandGroupContext })
   @state()
   protected _targetExpandGroup = true;
-
-  @property({ attribute: false }) public hass!: HomeAssistant;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
@@ -792,7 +790,6 @@ export default class HaAutomationActionRow extends LitElement {
                   : nothing
               }
               <ha-automation-action-editor
-                .hass=${this.hass}
                 .action=${this.action}
                 .disabled=${this.disabled}
                 .yamlMode=${this._yamlMode}
@@ -875,7 +872,6 @@ export default class HaAutomationActionRow extends LitElement {
             )))
           ? html`<ha-automation-action-editor
               class=${this._collapsed ? "hidden" : ""}
-              .hass=${this.hass}
               .action=${this.action}
               .narrow=${this.narrow}
               .disabled=${this.disabled}

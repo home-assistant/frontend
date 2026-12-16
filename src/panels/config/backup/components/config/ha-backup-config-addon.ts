@@ -1,19 +1,21 @@
 import { css, html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-select";
 import "../../../../../components/input/ha-input";
 import type { HaInput } from "../../../../../components/input/ha-input";
 import "../../../../../components/item/ha-list-item-base";
 import "../../../../../components/list/ha-list-base";
 import type { SupervisorUpdateConfig } from "../../../../../data/supervisor/update";
-import type { HomeAssistant, ValueChangedEvent } from "../../../../../types";
+import type { ValueChangedEvent } from "../../../../../types";
 
 const MIN_RETENTION_VALUE = 1;
 
 @customElement("ha-backup-config-addon")
 class HaBackupConfigAddon extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false })
   public supervisorUpdateConfig?: SupervisorUpdateConfig;
@@ -23,12 +25,12 @@ class HaBackupConfigAddon extends LitElement {
       <ha-list-base>
         <ha-list-item-base wrap-headline wrap-supporting-text>
           <span slot="headline">
-            ${this.hass.localize(
+            ${this._localize(
               `ui.panel.config.backup.schedule.update_preference.label`
             )}
           </span>
           <span slot="supporting-text">
-            ${this.hass.localize(
+            ${this._localize(
               `ui.panel.config.backup.schedule.update_preference.supporting_text`
             )}
           </span>
@@ -42,13 +44,13 @@ class HaBackupConfigAddon extends LitElement {
             .options=${[
               {
                 value: "false",
-                label: this.hass.localize(
+                label: this._localize(
                   "ui.panel.config.backup.schedule.update_preference.skip_backups"
                 ),
               },
               {
                 value: "true",
-                label: this.hass.localize(
+                label: this._localize(
                   "ui.panel.config.backup.schedule.update_preference.backup_before_update"
                 ),
               },
@@ -57,10 +59,10 @@ class HaBackupConfigAddon extends LitElement {
         </ha-list-item-base>
         <ha-list-item-base wrap-headline wrap-supporting-text>
           <span slot="headline">
-            ${this.hass.localize(`ui.panel.config.backup.schedule.retention`)}
+            ${this._localize(`ui.panel.config.backup.schedule.retention`)}
           </span>
           <span slot="supporting-text">
-            ${this.hass.localize(
+            ${this._localize(
               `ui.panel.config.backup.settings.app_update_backup.retention_description`
             )}
           </span>
@@ -76,7 +78,7 @@ class HaBackupConfigAddon extends LitElement {
             step="1"
           >
             <span slot="end">
-              ${this.hass.localize(
+              ${this._localize(
                 "ui.panel.config.backup.schedule.retention_units.copies"
               )}
             </span>

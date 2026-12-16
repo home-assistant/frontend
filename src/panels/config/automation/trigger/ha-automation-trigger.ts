@@ -118,7 +118,6 @@ export default class HaAutomationTrigger extends AutomationSortableListMixin<Tri
                 @move-down=${this.moveDown}
                 @move-up=${this.moveUp}
                 @value-changed=${this.itemChanged}
-                .hass=${this.hass}
                 .disabled=${this.disabled}
                 .narrow=${this.narrow}
                 .highlight=${this.highlightedTriggers?.includes(trg)}

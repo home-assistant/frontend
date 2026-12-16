@@ -1,7 +1,9 @@
 import { sanitizeUrl } from "@braintree/sanitize-url";
+import type { ContextType } from "@lit/context";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
+import { consume } from "../../common/decorators/consume";
 import {
   protocolIntegrationPicked,
   PROTOCOL_INTEGRATIONS,
@@ -11,9 +13,18 @@ import {
   createSearchParam,
   extractSearchParamsObject,
 } from "../../common/url/search-params";
+import {
+  apiContext,
+  configContext,
+  internationalizationContext,
+} from "../../data/context";
 import { domainToName } from "../../data/integration";
 import "../../layouts/hass-error-screen";
-import type { HomeAssistant, Route } from "../../types";
+import type {
+  HomeAssistantConfig,
+  HomeAssistantInternationalization,
+  Route,
+} from "../../types";
 import { documentationUrl } from "../../util/documentation-url";
 
 // When a user presses "m", the user is redirected to the first redirect
@@ -147,15 +158,28 @@ const toolsStateParams = {
   search: "string?",
   floor: "string?",
   area: "string?",
+  area_match: "string?",
   device: "string?",
+  device_match: "string?",
   entity: "string?",
+  entity_match: "string?",
   device_class: "string?",
+  device_class_match: "string?",
   domain: "string?",
+  domain_match: "string?",
   entity_domain: "string?",
+  entity_domain_match: "string?",
   label: "string?",
+  label_match: "string?",
   state: "string?",
+  state_match: "string?",
   attribute: "string?",
   open: "string?",
+  view: "string?",
+  sort: "string?",
+  direction: "string?",
+  sidebar: "string?",
+  filters: "string?",
   no_area: "string?",
   no_device: "string?",
   no_device_class: "string?",
@@ -778,9 +802,18 @@ const dashboardResourcesTableParams = {
 
 @customElement("ha-panel-my")
 class HaPanelMy extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public route!: Route;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: HomeAssistantConfig;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() public _error?: string;
 
@@ -801,8 +834,10 @@ class HaPanelMy extends LitElement {
     }
 
     if (this._redirect.redirect === "#external-app-configuration") {
-      if (this.hass.auth.external?.config.hasSettingsScreen) {
-        this.hass.auth.external!.fireMessage({ type: "config_screen/show" });
+      if (this._hassConfig.auth.external?.config.hasSettingsScreen) {
+        this._hassConfig.auth.external!.fireMessage({
+          type: "config_screen/show",
+        });
         return;
       }
       this._error = "not_app";
@@ -811,9 +846,9 @@ class HaPanelMy extends LitElement {
 
     if (
       this._redirect.component &&
-      !isComponentLoaded(this.hass.config, this._redirect.component)
+      !isComponentLoaded(this._hassConfig.config, this._redirect.component)
     ) {
-      this.hass.loadBackendTranslation("title", this._redirect.component);
+      this._i18n.loadBackendTranslation("title", this._redirect.component);
       this._error =
         this._redirect.component === "hassio"
           ? "no_supervisor"
@@ -821,16 +856,16 @@ class HaPanelMy extends LitElement {
       const component = this._redirect.component;
       if ((PROTOCOL_INTEGRATIONS as readonly string[]).includes(component)) {
         const params = extractSearchParamsObject();
-        this.hass
+        this._i18n
           .loadFragmentTranslation("config")
           .then()
           .then(() => {
             protocolIntegrationPicked(
               this,
-              this.hass.callWS,
-              this.hass.localize,
-              this.hass.loadBackendTranslation,
-              this.hass.config,
+              this._api.callWS,
+              this._i18n.localize,
+              this._i18n.loadBackendTranslation,
+              this._hassConfig.config,
               component,
               {
                 domain: params.domain,
@@ -863,62 +898,59 @@ class HaPanelMy extends LitElement {
       switch (this._error) {
         case "not_supported":
           error =
-            this.hass.localize("ui.panel.my.not_supported", {
+            this._i18n.localize("ui.panel.my.not_supported", {
               link: html`<a
                 target="_blank"
                 rel="noreferrer noopener"
                 href="https://my.home-assistant.io/faq.html#supported-pages"
-                >${this.hass.localize("ui.panel.my.faq_link")}</a
+                >${this._i18n.localize("ui.panel.my.faq_link")}</a
               >`,
             }) || "This redirect is not supported.";
           break;
         case "no_component":
           error =
-            this.hass.localize("ui.panel.my.component_not_loaded", {
+            this._i18n.localize("ui.panel.my.component_not_loaded", {
               integration: html`<a
                 target="_blank"
                 rel="noreferrer noopener"
                 href=${documentationUrl(
-                  this.hass,
+                  this._hassConfig,
                   `/integrations/${this._redirect!.component!}`
                 )}
                 >${domainToName(
-                  this.hass.localize,
+                  this._i18n.localize,
                   this._redirect!.component!
                 )}</a
               >`,
             }) || "This redirect is not supported.";
           break;
         case "no_supervisor":
-          error = this.hass.localize("ui.panel.my.no_supervisor", {
+          error = this._i18n.localize("ui.panel.my.no_supervisor", {
             docs_link: html`<a
               target="_blank"
               rel="noreferrer noopener"
-              href=${documentationUrl(this.hass, "/installation")}
-              >${this.hass.localize("ui.panel.my.documentation")}</a
+              href=${documentationUrl(this._hassConfig, "/installation")}
+              >${this._i18n.localize("ui.panel.my.documentation")}</a
             >`,
           });
           break;
         case "not_app":
-          error = this.hass.localize("ui.panel.my.not_app", {
+          error = this._i18n.localize("ui.panel.my.not_app", {
             link: html`<a
               target="_blank"
               rel="noreferrer noopener"
               href="https://companion.home-assistant.io/download"
-              >${this.hass.localize("ui.panel.my.download_app")}</a
+              >${this._i18n.localize("ui.panel.my.download_app")}</a
             >`,
           });
           break;
         case "url_error":
-          error = this.hass.localize("ui.panel.my.url_error");
+          error = this._i18n.localize("ui.panel.my.url_error");
           break;
         default:
-          error = this.hass.localize("ui.panel.my.error") || "Unknown error";
+          error = this._i18n.localize("ui.panel.my.error") || "Unknown error";
       }
-      return html`<hass-error-screen
-        .error=${error}
-        .hass=${this.hass}
-      ></hass-error-screen>`;
+      return html`<hass-error-screen .error=${error}></hass-error-screen>`;
     }
     return nothing;
   }

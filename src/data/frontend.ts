@@ -72,7 +72,23 @@ export interface SecurityAlertEntityConfig {
 export interface SecurityFrontendSystemData {
   alert_entities?: SecurityAlertEntityConfig[];
   favorite_entities?: string[];
+  hidden?: string[];
 }
+
+export interface MaintenanceFrontendSystemData {
+  hidden?: string[];
+}
+
+export interface ClimateFrontendSystemData {
+  hidden?: string[];
+}
+
+export interface LightFrontendSystemData {
+  hidden?: string[];
+}
+
+export type HomeSummaryPanelSystemDataKey =
+  "security" | "maintenance" | "climate" | "light";
 
 export interface EnergyFrontendSystemData {
   // Stable "<view>.<card-type>" keys of energy dashboard cards the user has
@@ -93,6 +109,9 @@ declare global {
     home: HomeFrontendSystemData;
     energy: EnergyFrontendSystemData;
     security: SecurityFrontendSystemData;
+    maintenance: MaintenanceFrontendSystemData;
+    climate: ClimateFrontendSystemData;
+    light: LightFrontendSystemData;
   }
 }
 
@@ -168,6 +187,32 @@ export const saveFrontendSystemData = async <
     key,
     value,
   });
+
+const pendingSystemDataSaves = new Map<ValidSystemDataKey, Promise<void>>();
+
+export const queueFrontendSystemDataSave = <
+  SystemDataKey extends ValidSystemDataKey,
+>(
+  conn: Connection,
+  key: SystemDataKey,
+  value: FrontendSystemData[SystemDataKey]
+): Promise<void> => {
+  const save = (pendingSystemDataSaves.get(key) ?? Promise.resolve())
+    .catch(() => undefined)
+    .then(() => saveFrontendSystemData(conn, key, value));
+  pendingSystemDataSaves.set(key, save);
+  return save;
+};
+
+export const fetchFrontendSystemDataAfterSaves = async <
+  SystemDataKey extends ValidSystemDataKey,
+>(
+  conn: Connection,
+  key: SystemDataKey
+): Promise<FrontendSystemData[SystemDataKey] | null> => {
+  await pendingSystemDataSaves.get(key)?.catch(() => undefined);
+  return fetchFrontendSystemData(conn, key);
+};
 
 export const subscribeFrontendSystemData = <
   SystemDataKey extends ValidSystemDataKey,

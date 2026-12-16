@@ -13,6 +13,7 @@ import {
 } from "../../src/data/translation";
 import {
   calculateGridNetCost,
+  calculateSourceTypeCost,
   backfillPowerStatsFromHourly,
   computeConsumptionSingle,
   computeEnergyLabel,
@@ -1510,7 +1511,12 @@ describe("getEnergyDataCollection cache", () => {
     assert.notStrictEqual(otherConnection, collection);
 
     hass.callWS = vi.fn().mockResolvedValue(EMPTY_PREFERENCES);
-    await saveEnergyPreferences(hass, EMPTY_PREFERENCES);
+    await saveEnergyPreferences(
+      hass.callWS,
+      hass.connection,
+      hass.panelUrl,
+      EMPTY_PREFERENCES
+    );
     assert.isUndefined(collection.prefs);
     assert.isUndefined(otherKey.prefs);
     assert.strictEqual(otherConnection.prefs, EMPTY_PREFERENCES);
@@ -3279,6 +3285,89 @@ describe("calculateGridNetCost", () => {
         "sensor.import": series(null),
         "sensor.import_cost": series(null),
       })
+    );
+  });
+});
+
+describe("calculateSourceTypeCost", () => {
+  const series = (...changes: (number | null)[]) =>
+    changes.map((change, i) => ({ start: i, end: i + 1, change }));
+  const gas = (stat_energy_from: string, stat_cost: string | null = null) => ({
+    type: "gas" as const,
+    stat_energy_from,
+    stat_cost,
+    entity_energy_price: null,
+    number_energy_price: null,
+  });
+  const fixedCost: FixedCostEnergyPreference = {
+    id: "standing",
+    type: "gas",
+    name: "Standing charge",
+    number_amount: 1,
+    entity_amount: null,
+    period: "day",
+  };
+  const info = {
+    cost_sensors: { "sensor.gas_1": "sensor.gas_1_cost" },
+    fixed_cost_sensors: { standing: "sensor.standing_cost" },
+    solar_forecast_domains: [],
+  };
+  const stats = {
+    "sensor.gas_1_cost": series(1, 2),
+    "sensor.my_gas_cost": series(0.5),
+    "sensor.standing_cost": series(0.25),
+  };
+
+  it("sums source costs and fixed costs of the type", () => {
+    assert.equal(
+      calculateSourceTypeCost(
+        "gas",
+        {
+          ...EMPTY_PREFERENCES,
+          energy_sources: [
+            gas("sensor.gas_1"),
+            gas("sensor.gas_2", "sensor.my_gas_cost"),
+          ],
+          fixed_costs: [fixedCost],
+        },
+        info,
+        stats
+      ),
+      3.75
+    );
+  });
+
+  it("ignores fixed costs without a source of the type", () => {
+    assert.isUndefined(
+      calculateSourceTypeCost(
+        "gas",
+        { ...EMPTY_PREFERENCES, fixed_costs: [fixedCost] },
+        info,
+        stats
+      )
+    );
+  });
+
+  it("counts zero while the cost statistic has no data yet", () => {
+    assert.equal(
+      calculateSourceTypeCost(
+        "gas",
+        { ...EMPTY_PREFERENCES, energy_sources: [gas("sensor.gas_1")] },
+        info,
+        { "sensor.gas_1": series(2) }
+      ),
+      0
+    );
+  });
+
+  it("returns undefined without a cost statistic", () => {
+    assert.isUndefined(
+      calculateSourceTypeCost(
+        "gas",
+        { ...EMPTY_PREFERENCES, energy_sources: [gas("sensor.gas_2")] },
+        info,
+        { "sensor.gas_2": series(2) }
+      )
     );
   });
 });

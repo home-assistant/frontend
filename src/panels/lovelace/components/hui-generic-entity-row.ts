@@ -14,6 +14,7 @@ import {
 } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { ifDefined } from "lit/directives/if-defined";
+import memoizeOne from "memoize-one";
 import { DOMAINS_INPUT_ROW } from "../../../common/const";
 import {
   consume,
@@ -24,7 +25,12 @@ import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { stopPropagation } from "../../../common/dom/stop_propagation";
 import { computeDomain } from "../../../common/entity/compute_domain";
+import {
+  isEmptyEntityContent,
+  type EntityContent,
+} from "../../../common/entity/entity_content";
 import type { LocalizeFunc } from "../../../common/translations/localize";
+import "../../../components/entity/ha-entity-content";
 import "../../../components/entity/state-badge";
 import "../../../components/ha-relative-time";
 import "../../../components/ha-tooltip";
@@ -40,9 +46,9 @@ import type {
 } from "../../../types";
 import type { EntitiesCardEntityConfig } from "../cards/types";
 import { actionHandler } from "../common/directives/action-handler-directive";
+import { secondaryInfoToContent } from "../common/entity-secondary-info-config";
 import { hasAction, hasAnyAction } from "../common/has-action";
 import { createEntityNotFoundWarning } from "./hui-warning";
-import "../../../state-display/state-display";
 
 @customElement("hui-generic-entity-row")
 export class HuiGenericEntityRow extends LitElement {
@@ -88,6 +94,26 @@ export class HuiGenericEntityRow extends LitElement {
 
   private _pressedControl = false;
 
+  private _computeSecondary = memoizeOne(
+    (config: EntitiesCardEntityConfig): EntityContent | undefined => {
+      if (config.secondary !== undefined) {
+        return config.secondary;
+      }
+      return secondaryInfoToContent(config.secondary_info, config.name);
+    }
+  );
+
+  private get _hasSecondary(): boolean {
+    if (this.secondaryText) {
+      return true;
+    }
+    if (!this.config) {
+      return false;
+    }
+    const secondary = this._computeSecondary(this.config);
+    return secondary !== undefined && !isEmptyEntityContent(secondary);
+  }
+
   protected render() {
     if (
       !this.config ||
@@ -113,7 +139,8 @@ export class HuiGenericEntityRow extends LitElement {
     // if the tap action is explicitly set to "none".
     const pointer = hasAnyAction(this.config);
 
-    const hasSecondary = this.secondaryText || this.config.secondary_info;
+    const hasSecondary = this._hasSecondary;
+    const secondary = this._computeSecondary(this.config);
     const name = this._formatters.formatEntityName(stateObj, this.config.name);
 
     return html`
@@ -152,14 +179,13 @@ export class HuiGenericEntityRow extends LitElement {
                         <div class="secondary">
                           ${
                             this.secondaryText ||
-                            html`<state-display
+                            html`<ha-entity-content
                               .stateObj=${stateObj}
-                              .content=${this.config.secondary_info}
+                              .content=${secondary}
                               .timeFormat=${this.config.time_format}
-                              .name=${name}
                               timestamp-tooltip
                             >
-                            </state-display>`
+                            </ha-entity-content>`
                           }
                         </div>
                       `
@@ -217,10 +243,7 @@ export class HuiGenericEntityRow extends LitElement {
 
   protected updated(changedProps: PropertyValues<this>): void {
     super.updated(changedProps);
-    this.toggleAttribute(
-      "no-secondary",
-      !this.secondaryText && !this.config?.secondary_info
-    );
+    this.toggleAttribute("no-secondary", !this._hasSecondary);
   }
 
   private _handlePointerDown(ev: PointerEvent) {
