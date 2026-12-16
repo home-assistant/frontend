@@ -22,6 +22,15 @@ export interface UnifiedFileDiff {
   addedLines: { line: number; text: string }[];
 }
 
+// Piping into `head` closes stdout early; stop quietly instead of throwing.
+process.stdout.on("error", (err: NodeJS.ErrnoException) => {
+  if (err.code === "EPIPE") {
+    process.exit(0);
+  }
+
+  throw err;
+});
+
 export function out(line = ""): void {
   process.stdout.write(`${line}\n`);
 }
@@ -125,7 +134,16 @@ export function resolveDiffBase(
   explicitBase?: string
 ): string {
   if (explicitBase) {
-    return explicitBase;
+    // Diff from the fork point, so commits that landed on the base since then
+    // don't show up inverted. Unrelated or shallow history keeps the ref.
+    try {
+      return (
+        runGit(root, ["merge-base", "HEAD", explicitBase]).trim() ||
+        explicitBase
+      );
+    } catch {
+      return explicitBase;
+    }
   }
 
   const porcelain = runGit(root, [
@@ -181,6 +199,8 @@ export function parseUnifiedDiff(
   let oldFile: string | null = null;
   let newFile: string | null = null;
   let newLine = 0;
+  let oldRemaining = 0;
+  let newRemaining = 0;
 
   const ensure = (relPath: string): UnifiedFileDiff => {
     let entry = files.get(relPath);
@@ -199,6 +219,36 @@ export function parseUnifiedDiff(
   };
 
   for (const rawLine of diffText.split("\n")) {
+    // Inside a hunk body, every line is content even when it starts with
+    // `--- ` or `+++ `, so only the hunk's line counts end it.
+    if (oldRemaining > 0 || newRemaining > 0) {
+      if (rawLine.startsWith("-")) {
+        oldRemaining--;
+        const target = oldFile ?? newFile;
+
+        if (target) {
+          ensure(target).removedLines.push(rawLine.slice(1));
+        }
+      } else if (rawLine.startsWith("+")) {
+        newRemaining--;
+
+        if (newFile) {
+          ensure(newFile).addedLines.push({
+            line: newLine,
+            text: rawLine.slice(1),
+          });
+        }
+
+        newLine++;
+      } else if (rawLine.startsWith(" ")) {
+        oldRemaining--;
+        newRemaining--;
+        newLine++;
+      }
+
+      continue;
+    }
+
     if (rawLine.startsWith("--- a/")) {
       oldFile = rawLine.slice(6);
       newFile = null;
@@ -215,35 +265,24 @@ export function parseUnifiedDiff(
         ensure(oldFile);
       }
     } else if (rawLine.startsWith("@@ ")) {
-      const match = rawLine.match(/\+(\d+)(?:,(\d+))?/);
+      const match = rawLine.match(/^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/);
 
-      if (match && newFile) {
-        const start = Number.parseInt(match[1], 10);
+      if (!match) {
+        continue;
+      }
 
-        const count =
-          match[2] !== undefined ? Number.parseInt(match[2], 10) : 1;
+      const start = Number.parseInt(match[2], 10);
+      const count = match[3] !== undefined ? Number.parseInt(match[3], 10) : 1;
+      oldRemaining = match[1] !== undefined ? Number.parseInt(match[1], 10) : 1;
+      newRemaining = count;
+      newLine = start;
 
-        newLine = start;
-
+      if (newFile) {
         if (count > 0) {
           ensure(newFile).addedRanges.push([start, start + count - 1]);
         } else {
           ensure(newFile).deletedSeams.push(start);
         }
-      }
-    } else if (rawLine.startsWith("-") && !rawLine.startsWith("---")) {
-      const target = oldFile ?? newFile;
-
-      if (target) {
-        ensure(target).removedLines.push(rawLine.slice(1));
-      }
-    } else if (rawLine.startsWith("+") && !rawLine.startsWith("+++")) {
-      if (newFile) {
-        ensure(newFile).addedLines.push({
-          line: newLine,
-          text: rawLine.slice(1),
-        });
-        newLine++;
       }
     }
   }
