@@ -135,7 +135,7 @@ For user-facing changes, establish the existing design context as part of fronte
 
 - Treat an applicable gallery specification as the authoritative repository source for the documented component or interaction. Inspect its written guidance and demos when present.
 - Note relevant production designs, approved designs, and shared `ha-*` components so the implementation can also be compared with established frontend behaviour.
-- When a PR touches a component in `src/components/`, compare it with its record using `ha-frontend-component-records`.
+- When a PR touches a component in `src/components/`, compare it with its record using `ha-frontend-component-records` (`node script/lookup/records.mts check-diff` lists touched records, statuses, ruled-out items, and related links).
 - Require the applicable gallery documentation or demo to change when the implementation intentionally changes behaviour documented there.
 - Prefer an established input layout or appropriate shared component over a raw input or ad hoc control.
 - Treat explicit UI/UX approval, current repository guidance, and direct human or workflow instructions as stronger evidence than inference.

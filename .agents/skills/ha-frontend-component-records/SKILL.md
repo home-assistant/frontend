@@ -11,6 +11,22 @@ Designers are the editors and decide what goes into a record. You keep records i
 
 Cross-load `ha-frontend-components` for component patterns and `ha-frontend-ux-readiness` when a change needs a design decision.
 
+## Lookup Script
+
+Use the bundled script instead of globbing `src/components/**/*.record.md` or walking `related` links by hand:
+
+```bash
+node script/lookup/records.mts find <tag|path|name>
+node script/lookup/records.mts related <tag|code-path|record-path>
+node script/lookup/records.mts check-diff [base]
+node script/lookup/records.mts list [--status design=approved] [--open] [--drift] [--mismatch] [--ruled-out]
+node script/lookup/records.mts validate
+```
+
+- Use `find` to locate a component's record, status, `[open]`/`[drift]`/`Mismatch:` markers, ruled-out items, and links.
+- Use `related` before renaming/deleting a component or after a UX decision to inspect both outgoing and reverse `related` and "Use something else" links.
+- Use `check-diff` during implementation or review to check touched `src/components/` files against their records, stale links, and editor-only marker changes.
+
 ## Where records live
 
 - Every file in `src/components/` that defines a custom element has a record next to it: `ha-button.ts` has `ha-button.record.md`.
