@@ -1,11 +1,18 @@
+import type { ContextType } from "@lit/context";
 import { mdiPuzzle } from "@mdi/js";
-import type { HassEntityState } from "home-assistant-js-websocket";
-import type { CSSResultGroup } from "lit";
+import type {
+  HassConfig,
+  HassEntityState,
+  HassEntityStates,
+} from "home-assistant-js-websocket";
+import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
 import { formatDateTimeWithSeconds } from "../../common/datetime/format_date_time";
+import { consume } from "../../common/decorators/consume";
+import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import { computeRTL } from "../../common/util/compute_rtl";
 import "../../components/ha-adaptive-dialog";
@@ -19,13 +26,23 @@ import "../../components/item/ha-list-item-base";
 import "../../components/item/ha-list-item-button";
 import "../../components/item/ha-list-item-value";
 import "../../components/list/ha-grouped-list";
+import {
+  apiContext,
+  configContext,
+  connectionContext,
+  formattersContext,
+  internationalizationContext,
+  registriesContext,
+  statesContext,
+  uiContext,
+} from "../../data/context";
 import { fetchDateWS } from "../../data/history";
 import type { LogbookEntry } from "../../data/logbook";
 import type { HassDialog } from "../../dialogs/make-dialog-manager";
 import { haStyle, haStyleDialog } from "../../resources/styles";
-import type { HomeAssistant } from "../../types";
+import type { HomeAssistantConfig, HomeAssistantUI } from "../../types";
 import "./ha-logbook-chain";
-import type { LogbookChain } from "./logbook-chain-resolver";
+import type { LogbookChain, LogbookFetcher } from "./logbook-chain-resolver";
 import { resolveLogbookChain } from "./logbook-chain-resolver";
 import type { LogbookItem } from "./logbook-entry-model";
 import { computeLogbookItem } from "./logbook-entry-model";
@@ -37,7 +54,41 @@ class DialogLogbookDetail
   extends LitElement
   implements HassDialog<LogbookDetailDialogParams>
 {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: ContextType<typeof formattersContext>;
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: HassEntityStates;
+
+  @state()
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries!: ContextType<typeof registriesContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig>({
+    transformer: ({ config }) => config,
+  })
+  private _config!: HassConfig;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, boolean | undefined>({
+    transformer: ({ themes }) => themes?.darkMode,
+  })
+  private _darkMode?: boolean;
 
   @state() private _params?: LogbookDetailDialogParams;
 
@@ -55,11 +106,16 @@ class DialogLogbookDetail
     this._chain = undefined;
     this._previousState = undefined;
     this._error = false;
-    if (
-      params.entry.context_event_type === "call_service" &&
-      params.entry.context_domain
-    ) {
-      this.hass.loadBackendTranslation("services", params.entry.context_domain);
+  }
+
+  protected updated(changedProps: PropertyValues): void {
+    super.updated(changedProps);
+    if (!changedProps.has("_params") || !this._params) {
+      return;
+    }
+    const { entry } = this._params;
+    if (entry.context_event_type === "call_service" && entry.context_domain) {
+      this._i18n.loadBackendTranslation("services", entry.context_domain);
     }
     this._loadDetails();
   }
@@ -95,11 +151,20 @@ class DialogLogbookDetail
   ): Promise<{ chain: LogbookChain; errored: boolean }> {
     const { userIdToName, systemUserIds } = this._params!;
     const options = { userIdToName, systemUserIds };
-    const resolveWithoutFetch = () =>
-      resolveLogbookChain(this.hass, entry, options, async () => []);
+    const resolve = (fetchEvents?: LogbookFetcher) =>
+      resolveLogbookChain(
+        this._api.callWS,
+        this._states,
+        this._registries,
+        this._i18n.localize,
+        entry,
+        options,
+        fetchEvents
+      );
+    const resolveWithoutFetch = () => resolve(async () => []);
     try {
-      const chain = isComponentLoaded(this.hass.config, "logbook")
-        ? await resolveLogbookChain(this.hass, entry, options)
+      const chain = isComponentLoaded(this._config, "logbook")
+        ? await resolve()
         : await resolveWithoutFetch();
       return { chain, errored: false };
     } catch {
@@ -115,16 +180,20 @@ class DialogLogbookDetail
     if (
       !entry.entity_id ||
       entry.state === undefined ||
-      !isComponentLoaded(this.hass.config, "history")
+      !isComponentLoaded(this._config, "history")
     ) {
       return undefined;
     }
     const end = new Date(entry.when * 1000);
     const start = new Date(end.getTime() - 1);
     try {
-      const states = await fetchDateWS(this.hass, start, end, [
-        entry.entity_id,
-      ]);
+      const states = await fetchDateWS(
+        this._api.callWS,
+        this._states,
+        start,
+        end,
+        [entry.entity_id]
+      );
       return states[entry.entity_id]?.[0]?.s;
     } catch {
       // The row is still useful without an old state.
@@ -138,15 +207,11 @@ class DialogLogbookDetail
     }
 
     const { entry } = this._params;
-    const { entities, devices, areas, floors } = this.hass;
     const item = computeLogbookItem(
-      this.hass.states,
-      { entities, devices, areas, floors },
-      this.hass.localize,
-      {
-        formatEntityState: this.hass.formatEntityState,
-        formatEntityAttributeValue: this.hass.formatEntityAttributeValue,
-      },
+      this._states,
+      this._registries,
+      this._i18n.localize,
+      this._formatters,
       entry,
       { isRTL: this._isRTL() }
     );
@@ -154,7 +219,7 @@ class DialogLogbookDetail
     return html`
       <ha-adaptive-dialog
         .open=${this._open}
-        header-title=${this.hass.localize("ui.dialogs.logbook_detail.title")}
+        header-title=${this._i18n.localize("ui.dialogs.logbook_detail.title")}
         @closed=${this._dialogClosed}
         @hass-more-info=${this._moreInfoOpened}
       >
@@ -167,14 +232,14 @@ class DialogLogbookDetail
 
   private _isRTL() {
     return computeRTL(
-      this.hass.language,
-      this.hass.translationMetadata.translations
+      this._i18n.language,
+      this._i18n.translationMetadata.translations
     );
   }
 
   private _renderFacts(item: LogbookItem, entry: LogbookEntry) {
     const stateObj = entry.entity_id
-      ? this.hass.states[entry.entity_id]
+      ? this._states[entry.entity_id]
       : undefined;
     const transition = this._transitionValues(item, entry, stateObj);
     const when = this._entryDate(item.when);
@@ -186,7 +251,7 @@ class DialogLogbookDetail
           transition
             ? html`
                 <ha-list-item-value
-                  .label=${this.hass.localize(
+                  .label=${this._i18n.localize(
                     "ui.dialogs.logbook_detail.state"
                   )}
                 >
@@ -204,7 +269,7 @@ class DialogLogbookDetail
             : item.value
               ? html`
                   <ha-list-item-value
-                    .label=${this.hass.localize(
+                    .label=${this._i18n.localize(
                       "ui.dialogs.logbook_detail.event"
                     )}
                   >
@@ -215,9 +280,9 @@ class DialogLogbookDetail
         }
         <ha-list-item-value
           class="time-value"
-          .label=${this.hass.localize("ui.dialogs.logbook_detail.time")}
+          .label=${this._i18n.localize("ui.dialogs.logbook_detail.time")}
         >
-          ${formatDateTimeWithSeconds(when, this.hass.locale, this.hass.config)}
+          ${formatDateTimeWithSeconds(when, this._i18n.locale, this._config)}
           <span class="sub">
             <ha-relative-time .datetime=${when} capitalize></ha-relative-time>
           </span>
@@ -232,7 +297,7 @@ class DialogLogbookDetail
       ${this._renderSubjectIcon(item, entry)}
     </span>`;
 
-    if (!entry.entity_id || !(entry.entity_id in this.hass.states)) {
+    if (!entry.entity_id || !(entry.entity_id in this._states)) {
       return html`
         <ha-list-item-base
           .headline=${item.name}
@@ -262,9 +327,9 @@ class DialogLogbookDetail
   private _renderSubjectIcon(item: LogbookItem, entry: LogbookEntry) {
     if (item.glyph.type !== "brand") {
       return renderLogbookGlyph(
-        this.hass.config,
-        this.hass.auth.data.hassUrl,
-        this.hass.themes?.darkMode,
+        this._config,
+        this._connection.hassUrl(),
+        this._darkMode,
         entry,
         item.glyph
       );
@@ -284,19 +349,18 @@ class DialogLogbookDetail
       ${
         this._error
           ? html`<ha-alert alert-type="warning">
-              ${this.hass.localize("ui.components.logbook.retrieval_error")}
+              ${this._i18n.localize("ui.components.logbook.retrieval_error")}
             </ha-alert>`
           : nothing
       }
       <ha-grouped-list
-        .header=${this.hass.localize("ui.dialogs.logbook_detail.what_happened")}
+        .header=${this._i18n.localize("ui.dialogs.logbook_detail.what_happened")}
       >
         <div class="chain-area">
           ${
             this._chain === undefined
               ? html`<div class="loading"><ha-spinner></ha-spinner></div>`
               : html`<ha-logbook-chain
-                  .hass=${this.hass}
                   .chain=${this._chain}
                   .subject=${entry}
                   .traceContexts=${this._params?.traceContexts ?? {}}
@@ -318,13 +382,13 @@ class DialogLogbookDetail
       return undefined;
     }
     const newState = stateObj
-      ? this.hass.formatEntityState(stateObj, entry.state)
+      ? this._formatters.formatEntityState(stateObj, entry.state)
       : entry.state;
     const previousState = this._previousState;
     const oldState =
       previousState !== undefined && previousState !== entry.state
         ? stateObj
-          ? this.hass.formatEntityState(stateObj, previousState)
+          ? this._formatters.formatEntityState(stateObj, previousState)
           : previousState
         : undefined;
     return { oldState, newState };

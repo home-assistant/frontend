@@ -24,7 +24,7 @@ import {
 } from "../../../../../data/condition";
 import { conditionDescriptionsContext } from "../../../../../data/context";
 import { domainToName } from "../../../../../data/integration";
-import type { HomeAssistant, ValueChangedEvent } from "../../../../../types";
+import type { ValueChangedEvent } from "../../../../../types";
 import { checkElementUiSupport } from "../../ui-support";
 import "../../condition/ha-automation-condition-editor";
 import type HaAutomationConditionEditor from "../../condition/ha-automation-condition-editor";
@@ -43,8 +43,6 @@ import type { ActionElement } from "../ha-automation-action-row";
 
 @customElement("ha-automation-action-condition")
 export class HaConditionAction extends LitElement implements ActionElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ type: Boolean }) public disabled = false;
@@ -121,7 +119,6 @@ export class HaConditionAction extends LitElement implements ActionElement {
                 .condition=${this.action}
                 .description=${this._conditionDescriptions[this.action.condition]}
                 .disabled=${this.disabled}
-                .hass=${this.hass}
                 @value-changed=${this._conditionChanged}
                 .narrow=${this.narrow}
                 .uiSupported=${this._uiSupported(

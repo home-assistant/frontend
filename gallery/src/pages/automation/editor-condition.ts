@@ -19,7 +19,6 @@ import { HaTemplateCondition } from "../../../../src/panels/config/automation/co
 import { HaTimeCondition } from "../../../../src/panels/config/automation/condition/types/ha-automation-condition-time";
 import { HaTriggerCondition } from "../../../../src/panels/config/automation/condition/types/ha-automation-condition-trigger";
 import { HaZoneCondition } from "../../../../src/panels/config/automation/condition/types/ha-automation-condition-zone";
-import type { HomeAssistant } from "../../../../src/types";
 import "../../components/demo-black-white-row";
 
 const SCHEMAS: { name: string; conditions: ConditionWithShorthand[] }[] = [
@@ -85,8 +84,6 @@ const SCHEMAS: { name: string; conditions: ConditionWithShorthand[] }[] = [
 
 @customElement("demo-automation-editor-condition")
 export class DemoAutomationEditorCondition extends LitElement {
-  @state() private hass!: HomeAssistant;
-
   @state() private _disabled = false;
 
   private data: any = SCHEMAS.map((info) => info.conditions);
@@ -122,7 +119,6 @@ export class DemoAutomationEditorCondition extends LitElement {
               (slot) => html`
                 <ha-automation-condition
                   slot=${slot}
-                  .hass=${this.hass}
                   .conditions=${this.data[sampleIdx]}
                   .sampleIdx=${sampleIdx}
                   .disabled=${this._disabled}

@@ -1,9 +1,13 @@
 import { mdiHarddisk, mdiNas } from "@mdi/js";
 import { css, html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { computeDomain } from "../../../../common/entity/compute_domain";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-checkbox";
 import "../../../../components/ha-svg-icon";
 import type { BackupAgent } from "../../../../data/backup";
@@ -12,13 +16,36 @@ import {
   isLocalAgent,
   isNetworkMountAgent,
 } from "../../../../data/backup";
-import type { HomeAssistant } from "../../../../types";
+import {
+  brandsAccessTokenContext,
+  configContext,
+  uiContext,
+} from "../../../../data/context";
+import type { HomeAssistantConfig, HomeAssistantUI } from "../../../../types";
 import { brandsUrl } from "../../../../util/brands-url";
 
 @customElement("ha-backup-agents-picker")
 class HaBackupAgentsPicker extends LitElement {
-  @property({ attribute: false })
-  public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, boolean | undefined>({
+    transformer: ({ themes }) => themes?.darkMode,
+  })
+  private _darkMode?: boolean;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, string>({
+    transformer: ({ auth }) => auth.data.hassUrl,
+  })
+  private _hassUrl!: string;
+
+  @state()
+  @consume({ context: brandsAccessTokenContext, subscribe: true })
+  // @ts-ignore re-render trigger only, its value is never read
+  private _brandsAccessToken?: string;
 
   @property({ type: Boolean })
   public disabled = false;
@@ -43,7 +70,7 @@ class HaBackupAgentsPicker extends LitElement {
   private _renderAgent(agent: BackupAgent) {
     const domain = computeDomain(agent.agent_id);
     const name = computeBackupAgentName(
-      this.hass.localize,
+      this._localize,
       agent.agent_id,
       this.agents
     );
@@ -70,9 +97,9 @@ class HaBackupAgentsPicker extends LitElement {
                         {
                           domain,
                           type: "icon",
-                          darkOptimized: this.hass.themes?.darkMode,
+                          darkOptimized: this._darkMode,
                         },
-                        this.hass.auth.data.hassUrl
+                        this._hassUrl
                       )}
                       crossorigin="anonymous"
                       referrerpolicy="no-referrer"

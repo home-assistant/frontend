@@ -75,6 +75,7 @@ Built on `LitElement`. Browses the media of a media player or of the local media
 - `behaviour.6` Going to a parent or child reuses loaded items. When the player changes, it tries the same path and falls back to the root.
 - `behaviour.7` Clicking an item opens or plays it. Its play button plays without opening.
 - `behaviour.8` Fires events when the user browses and when media is picked.
+- `behaviour.9` A refresh updates the item only while the browser is still showing the same path on the same player.
 
 **Content** `[review]`
 
@@ -120,3 +121,4 @@ A `LitElement` with `lit-virtualizer` for the grid and `ha-list-virtualized` for
 | before record | Late search responses are ignored                         | A newer search may have started, or the user navigated away                                     | code comment |
 | before record | Embedded media sources search themselves                  | A player's tree can embed media sources, and everything else uses ids only the entity knows     | code comment |
 | before record | The list scroll is observed once the list has rendered    | The list scrolls inside its virtualiser, which only exists then                                 | code comment |
+| 2026-12-08    | Virtualized grid and list wait until the dialog is shown  | Wait for the dialog's opening scale animation to finish so the virtualizer measures unscaled    | #56667       |

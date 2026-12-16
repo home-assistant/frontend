@@ -99,7 +99,7 @@ abstract class HuiWaterGasHeatSankeyCard
   @consume({ context: registriesContext, subscribe: true })
   private _registries!: HomeAssistantRegistries;
 
-  // Not @state: labels and area grouping refresh with _data, not per state.
+  // Not @state: labels refresh with _data, not per state.
   @consume({ context: statesContext, subscribe: true })
   private _states!: HassEntityStates;
 
@@ -138,8 +138,26 @@ abstract class HuiWaterGasHeatSankeyCard
       return nothing;
     }
 
+    const vertical =
+      this._config.layout === "vertical" ||
+      (this._config.layout !== "horizontal" && this._isMobileSize);
+
+    const cardClasses = classMap({
+      "is-grid": this.layout === "grid",
+      "is-panel": this.layout === "panel",
+      "is-vertical": vertical,
+    });
+
     if (!this._data) {
-      return html`${this._i18n.localize("ui.panel.lovelace.cards.energy.loading")}`;
+      return html`
+        <ha-card .header=${this._config.title} class=${cardClasses}>
+          <div class="card-content">
+            <div class="loading" data-skeleton="block">
+              ${this._i18n.localize("ui.panel.lovelace.cards.energy.loading")}
+            </div>
+          </div>
+        </ha-card>
+      `;
     }
 
     const data = this._data;
@@ -294,7 +312,6 @@ abstract class HuiWaterGasHeatSankeyCard
 
     const { group_by_area, group_by_floor } = this._config;
     const layout = buildSankeyLayout({
-      states: this._states,
       registries: this._registries,
       computedStyle,
       localize: this._i18n.localize,
@@ -312,19 +329,8 @@ abstract class HuiWaterGasHeatSankeyCard
 
     const hasData = nodes.some((node) => node.value > 0);
 
-    const vertical =
-      this._config.layout === "vertical" ||
-      (this._config.layout !== "horizontal" && this._isMobileSize);
-
     return html`
-      <ha-card
-        .header=${this._config.title}
-        class=${classMap({
-          "is-grid": this.layout === "grid",
-          "is-panel": this.layout === "panel",
-          "is-vertical": vertical,
-        })}
-      >
+      <ha-card .header=${this._config.title} class=${cardClasses}>
         <div class="card-content">
           ${
             hasData
@@ -380,6 +386,9 @@ abstract class HuiWaterGasHeatSankeyCard
     .card-content {
       flex: 1;
       display: flex;
+    }
+    .loading {
+      flex: 1;
     }
   `;
 }

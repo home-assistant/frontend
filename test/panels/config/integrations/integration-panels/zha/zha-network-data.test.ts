@@ -2,13 +2,8 @@ import { describe, expect, it } from "vitest";
 import { createZHANetworkChartData } from "../../../../../../src/panels/config/integrations/integration-panels/zha/zha-network-data";
 import type { ZHADevice } from "../../../../../../src/data/zha";
 import { ZHADeviceType } from "../../../../../../src/data/zha";
-import type { HomeAssistant } from "../../../../../../src/types";
 
-const hass = {
-  devices: {},
-  areas: {},
-  localize: () => "",
-} as unknown as HomeAssistant;
+const localize = () => "";
 
 const device = (partial: Partial<ZHADevice>): ZHADevice =>
   ({
@@ -98,7 +93,9 @@ describe("createZHANetworkChartData", () => {
 
     const { links } = createZHANetworkChartData(
       [coordinator, upstreamRouter, downstreamRouter, childEndDevice],
-      hass,
+      localize,
+      {},
+      {},
       document.createElement("div"),
       false
     );
@@ -182,7 +179,9 @@ describe("createZHANetworkChartData", () => {
 
     const { links } = createZHANetworkChartData(
       [router, unknownRelationship],
-      hass,
+      localize,
+      {},
+      {},
       document.createElement("div"),
       false
     );
@@ -263,7 +262,9 @@ describe("createZHANetworkChartData", () => {
     // parent router this time.
     const { links } = createZHANetworkChartData(
       [coordinator, upstreamRouter, childEndDevice, downstreamRouter],
-      hass,
+      localize,
+      {},
+      {},
       document.createElement("div"),
       false
     );

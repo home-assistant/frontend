@@ -1,4 +1,4 @@
-import type { HomeAssistant, HomeAssistantApi } from "../types";
+import type { HomeAssistantApi } from "../types";
 
 export interface Counter {
   id: string;
@@ -21,8 +21,8 @@ export interface CounterMutableParams {
   step: number;
 }
 
-export const fetchCounter = (hass: HomeAssistant) =>
-  hass.callWS<Counter[]>({ type: "counter/list" });
+export const fetchCounter = (callWS: HomeAssistantApi["callWS"]) =>
+  callWS<Counter[]>({ type: "counter/list" });
 
 export const createCounter = (
   callWS: HomeAssistantApi["callWS"],
@@ -34,18 +34,18 @@ export const createCounter = (
   });
 
 export const updateCounter = (
-  hass: HomeAssistant,
+  callWS: HomeAssistantApi["callWS"],
   id: string,
   updates: Partial<CounterMutableParams>
 ) =>
-  hass.callWS<Counter>({
+  callWS<Counter>({
     type: "counter/update",
     counter_id: id,
     ...updates,
   });
 
-export const deleteCounter = (hass: HomeAssistant, id: string) =>
-  hass.callWS({
+export const deleteCounter = (callWS: HomeAssistantApi["callWS"], id: string) =>
+  callWS({
     type: "counter/delete",
     counter_id: id,
   });

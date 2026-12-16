@@ -1,13 +1,19 @@
+import type { HassConfig } from "home-assistant-js-websocket";
 import type { TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-card";
 import "../../../components/ha-icon-next";
 import "../../../components/item/ha-list-item-button";
 import "../../../components/list/ha-list-nav";
+import { configContext } from "../../../data/context";
 import "../../../layouts/hass-subpage";
-import type { HomeAssistant, Route } from "../../../types";
+import type { HomeAssistantConfig, Route } from "../../../types";
 import "./ha-config-http-form";
 import "./ha-config-network";
 import "./ha-config-url-form";
@@ -18,47 +24,52 @@ const NETWORK_BROWSERS = ["dhcp", "ssdp", "zeroconf"] as const;
 
 @customElement("ha-config-section-network")
 class HaConfigSectionNetwork extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public route!: Route;
 
   @property({ type: Boolean }) public narrow = false;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig>({
+    transformer: (value) => value?.config,
+  })
+  private _config!: HassConfig;
 
   protected render(): TemplateResult {
     return html`
       <hass-subpage
         back-path="/config/system"
-        .hass=${this.hass}
         .narrow=${this.narrow}
-        .header=${this.hass.localize("ui.panel.config.network.caption")}
+        .header=${this._localize("ui.panel.config.network.caption")}
       >
         <div class="content">
           ${
-            isComponentLoaded(this.hass.config, "hassio")
+            isComponentLoaded(this._config, "hassio")
               ? html`<supervisor-hostname
-                    .hass=${this.hass}
                     .narrow=${this.narrow}
                   ></supervisor-hostname>
-                  <supervisor-network .hass=${this.hass}></supervisor-network>`
+                  <supervisor-network></supervisor-network>`
               : ""
           }
-          <ha-config-url-form .hass=${this.hass}></ha-config-url-form>
-          <ha-config-http-form .hass=${this.hass}></ha-config-http-form>
-          <ha-config-network .hass=${this.hass}></ha-config-network>
+          <ha-config-url-form></ha-config-url-form>
+          <ha-config-http-form></ha-config-http-form>
+          <ha-config-network></ha-config-network>
           ${
             NETWORK_BROWSERS.some((component) =>
-              isComponentLoaded(this.hass.config, component)
+              isComponentLoaded(this._config, component)
             )
               ? html`
                   <ha-card
                     outlined
                     class="discovery-card"
-                    header=${this.hass.localize(
+                    header=${this._localize(
                       "ui.panel.config.network.discovery.title"
                     )}
                   >
                     <ha-list-nav
-                      .ariaLabel=${this.hass.localize(
+                      .ariaLabel=${this._localize(
                         "ui.panel.config.network.discovery.title"
                       )}
                     >
@@ -70,12 +81,12 @@ class HaConfigSectionNetwork extends LitElement {
                             href="/config/${domain}"
                           >
                             <div slot="headline">
-                              ${this.hass.localize(
+                              ${this._localize(
                                 `ui.panel.config.network.discovery.${domain}`
                               )}
                             </div>
                             <div slot="supporting-text">
-                              ${this.hass.localize(
+                              ${this._localize(
                                 `ui.panel.config.network.discovery.${domain}_info`
                               )}
                             </div>

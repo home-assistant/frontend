@@ -1,6 +1,7 @@
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { css, html, LitElement, nothing } from "lit";
-import type { HomeAssistant } from "../../../../../../types";
+import { consumeLocalize } from "../../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../../common/translations/localize";
 import type { ZWaveJSAddNodeDevice } from "./data";
 
 import "../../../../../../components/ha-alert";
@@ -8,7 +9,7 @@ import "../../../../../../components/ha-button";
 
 @customElement("zwave-js-add-node-failed")
 export class ZWaveJsAddNodeFailed extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property() public error?: string;
 
@@ -18,30 +19,26 @@ export class ZWaveJsAddNodeFailed extends LitElement {
     return html`
       <ha-alert
         alert-type="error"
-        .title=${this.hass.localize(
+        .title=${this._localize(
           "ui.panel.config.zwave_js.add_node.inclusion_failed"
         )}
       >
         ${
           this.error ||
-          this.hass.localize("ui.panel.config.zwave_js.add_node.check_logs")
+          this._localize("ui.panel.config.zwave_js.add_node.check_logs")
         }
       </ha-alert>
       ${
         this.error
           ? html`<div class="note">
-              ${this.hass.localize(
-                "ui.panel.config.zwave_js.add_node.check_logs"
-              )}
+              ${this._localize("ui.panel.config.zwave_js.add_node.check_logs")}
             </div>`
           : nothing
       }
       ${
         this.device?.id
           ? html`<ha-button href=${`/config/devices/device/${this.device.id}`}>
-              ${this.hass.localize(
-                "ui.panel.config.zwave_js.add_node.view_device"
-              )}
+              ${this._localize("ui.panel.config.zwave_js.add_node.view_device")}
             </ha-button>`
           : nothing
       }

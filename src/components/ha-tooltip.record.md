@@ -70,6 +70,8 @@ Built on the Web Awesome tooltip, from the Home Assistant fork `@home-assistant/
 **Content** `[review]`
 
 - `content.1` Long text wraps at a narrow maximum width.
+- `content.2` Text is aligned to the start. Wrapped lines are balanced to a similar length.
+- `content.3` A tooltip with wrapped text is only as wide as its longest line. The width is fitted when the tooltip opens, not when its content changes while it is open.
 
 **Accessibility** `[review]`
 
@@ -79,8 +81,6 @@ Built on the Web Awesome tooltip, from the Home Assistant fork `@home-assistant/
 - `accessibility.4` On a target with a visible label, screen readers read the tooltip text instead of that label.
 
 **Integration** `[review]`
-
-- `integration.1` Mismatch: no animation is intended (`behaviour.2`), but the animation duration falls back to a unitless `0`. CSS times need a unit, so the fallback should be `0s`.
 
 ### Ruled out
 
@@ -95,6 +95,7 @@ Built on the Web Awesome tooltip, from the Home Assistant fork `@home-assistant/
 `[review]`
 
 - Extends the Web Awesome tooltip and maps its variables to Home Assistant tokens for colours, font, padding, radius and shadow.
+- Measures the lines of its text when it opens and narrows the body to the longest one (`content.3`). CSS alone leaves a body with wrapped text at its maximum width.
 - Theme-facing custom properties are public API.
 
 ## 4. Usage
@@ -122,3 +123,4 @@ Built on the Web Awesome tooltip, from the Home Assistant fork `@home-assistant/
 | Date          | Decision                            | Reason                                                                                                           | By                |
 | ------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ----------------- |
 | before record | Migrated from the contributors site | [Tooltip](https://contributors.home-assistant.io/design/components/tooltip/), contributors site commit `270b5a8` | contributors site |
+| 2026-12-08    | Invalid CSS fixed                   | Fallback `0` changed to `0s`; `behaviour.2` already says there is no animation                                   | matthiasdebaat    |

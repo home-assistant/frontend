@@ -1,4 +1,4 @@
-import { ContextProvider } from "@lit/context";
+import { ContextProvider, type ContextType } from "@lit/context";
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { tinykeys } from "tinykeys";
@@ -13,9 +13,11 @@ import type {
   ActionSidebarConfig,
   SidebarConfig,
 } from "../../../data/automation";
-import { manifestsContext } from "../../../data/context";
+import {
+  internationalizationContext,
+  manifestsContext,
+} from "../../../data/context";
 import type { DomainManifestLookup } from "../../../data/integration";
-import type { HomeAssistant } from "../../../types";
 import {
   automationPathContext,
   automationRowRegistryContext,
@@ -39,7 +41,9 @@ const COLLAPSED_SHEET_HEIGHT = 68;
 
 @customElement("ha-automation-sidebar")
 export default class HaAutomationSidebar extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
 
   @property({ attribute: false }) public config?: SidebarConfig;
 
@@ -153,7 +157,6 @@ export default class HaAutomationSidebar extends LitElement {
       return html`
         <ha-automation-sidebar-trigger
           class="sidebar-content"
-          .hass=${this.hass}
           .config=${this.config}
           .isWide=${this.isWide}
           .narrow=${this.narrow}
@@ -169,7 +172,6 @@ export default class HaAutomationSidebar extends LitElement {
       return html`
         <ha-automation-sidebar-condition
           class="sidebar-content"
-          .hass=${this.hass}
           .config=${this.config}
           .isWide=${this.isWide}
           .narrow=${this.narrow}
@@ -185,7 +187,6 @@ export default class HaAutomationSidebar extends LitElement {
       return html`
         <ha-automation-sidebar-action
           class="sidebar-content"
-          .hass=${this.hass}
           .config=${this.config}
           .manifests=${this._manifests}
           .isWide=${this.isWide}
@@ -217,7 +218,6 @@ export default class HaAutomationSidebar extends LitElement {
       return html`
         <ha-automation-sidebar-script-field-selector
           class="sidebar-content"
-          .hass=${this.hass}
           .config=${this.config}
           .isWide=${this.isWide}
           .narrow=${this.narrow}
@@ -258,7 +258,7 @@ export default class HaAutomationSidebar extends LitElement {
         <ha-snap-bottom-sheet
           dismissable
           .minHeight=${COLLAPSED_SHEET_HEIGHT}
-          .label=${this.hass.localize(
+          .label=${this._i18n.localize(
             "ui.panel.config.automation.editor.sidebar_label"
           )}
           @bottom-sheet-closed=${this._closeSidebar}
@@ -371,7 +371,10 @@ export default class HaAutomationSidebar extends LitElement {
     let delta = this._resizeStartX - clientX;
 
     if (
-      computeRTL(this.hass.language, this.hass.translationMetadata.translations)
+      computeRTL(
+        this._i18n.language,
+        this._i18n.translationMetadata.translations
+      )
     ) {
       delta = -delta;
     }
@@ -420,8 +423,8 @@ export default class HaAutomationSidebar extends LitElement {
     ev.stopPropagation();
 
     this._resizeStartX -= computeRTL(
-      this.hass.language,
-      this.hass.translationMetadata.translations
+      this._i18n.language,
+      this._i18n.translationMetadata.translations
     )
       ? 10
       : -10;
@@ -432,8 +435,8 @@ export default class HaAutomationSidebar extends LitElement {
     ev.stopPropagation();
 
     this._resizeStartX += computeRTL(
-      this.hass.language,
-      this.hass.translationMetadata.translations
+      this._i18n.language,
+      this._i18n.translationMetadata.translations
     )
       ? 10
       : -10;

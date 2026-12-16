@@ -1,28 +1,48 @@
+import type { ContextType } from "@lit/context";
 import { ResizeController } from "@lit-labs/observers/resize-controller";
 import { mdiPencil } from "@mdi/js";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
+import type { Connection } from "home-assistant-js-websocket";
 import { atLeastVersion } from "../../common/config/version";
+import { consume } from "../../common/decorators/consume";
+import { transform } from "../../common/decorators/transform";
 import { navigate } from "../../common/navigate";
 import { debounce } from "../../common/util/debounce";
 import { deepEqual } from "../../common/util/deep-equal";
 import "../../components/ha-button";
 import "../../components/ha-svg-icon";
 import { updateAreaRegistryEntry } from "../../data/area/area_registry";
+import { ConnectionSubscriptionController } from "../../data/connection-subscription-controller";
+import {
+  apiContext,
+  configContext,
+  connectionContext,
+  internationalizationContext,
+  registriesContext,
+  uiContext,
+} from "../../data/context";
 import { updateDeviceRegistryEntry } from "../../data/device/device_registry";
 import {
   fetchFrontendSystemData,
   saveFrontendSystemData,
   subscribeFrontendSystemData,
   type HomeFrontendSystemData,
-  type SecurityFrontendSystemData,
 } from "../../data/frontend";
 import type { LovelaceDashboardStrategyConfig } from "../../data/lovelace/config/types";
-import { SubscribeMixin } from "../../mixins/subscribe-mixin";
+import { hasLegacyOverviewPanel } from "../../data/panel";
 import { mdiHomeAssistant } from "../../resources/home-assistant-logo-svg";
-import type { HomeAssistant, PanelInfo, Route } from "../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantConfig,
+  HomeAssistantConnection,
+  HomeAssistantInternationalization,
+  HomeAssistantUI,
+  PanelInfo,
+  Route,
+} from "../../types";
 import { showToast } from "../../util/toast";
 import { showAreaRegistryDetailDialog } from "../config/areas/show-dialog-area-registry-detail";
 import { showDeviceRegistryDetailDialog } from "../config/devices/device-registry-detail/show-dialog-device-registry-detail";
@@ -36,10 +56,20 @@ import {
 import type { Lovelace } from "../lovelace/types";
 import { showEditHomeDialog } from "./dialogs/show-dialog-edit-home";
 import { showNewOverviewDialog } from "./dialogs/show-dialog-new-overview";
-import { hasLegacyOverviewPanel } from "../../data/panel";
+
+const HOME_SYSTEM_DATA_KEYS = [
+  "security",
+  "maintenance",
+  "climate",
+  "light",
+] as const;
+
+type HomeSystemDataKey = (typeof HOME_SYSTEM_DATA_KEYS)[number];
+
+type HomeSystemData = { [K in HomeSystemDataKey]: FrontendSystemData[K] };
 
 @customElement("ha-panel-home")
-class PanelHome extends SubscribeMixin(LitElement) {
+class PanelHome extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
 
   @property({ type: Boolean, reflect: true }) public narrow = false;
@@ -48,11 +78,43 @@ class PanelHome extends SubscribeMixin(LitElement) {
 
   @property({ attribute: false }) public panel?: PanelInfo;
 
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: HomeAssistantConfig;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, boolean>({
+    transformer: ({ panels }) => !!panels && hasLegacyOverviewPanel(panels),
+  })
+  private _hasLegacyOverview = false;
+
+  @consume({ context: connectionContext, subscribe: true })
+  @transform<HomeAssistantConnection, Connection>({
+    transformer: ({ connection }) => connection,
+  })
+  private _connection!: Connection;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries!: ContextType<typeof registriesContext>;
+
   @state() private _lovelace?: Lovelace;
 
   @state() private _config?: HomeFrontendSystemData;
 
-  @state() private _securityConfig: SecurityFrontendSystemData = {};
+  @state() private _systemData: HomeSystemData = {
+    security: {},
+    maintenance: {},
+    climate: {},
+    light: {},
+  };
 
   @state() private _extraActionItems?: ExtraActionItem[];
 
@@ -60,26 +122,51 @@ class PanelHome extends SubscribeMixin(LitElement) {
 
   private _loadConfigPromise?: Promise<void>;
 
-  private _securityConfigRevision = 0;
+  private _systemDataRevisions: Record<HomeSystemDataKey, number> = {
+    security: 0,
+    maintenance: 0,
+    climate: 0,
+    light: 0,
+  };
 
-  public hassSubscribe() {
-    return [
-      subscribeFrontendSystemData(
-        this.hass.connection,
-        "security",
-        ({ value }) => {
-          this._securityConfigRevision++;
-          const config = value || {};
-          if (deepEqual(config, this._securityConfig)) {
-            return;
-          }
-          this._securityConfig = config;
-          if (this.hasUpdated) {
-            this._setLovelace();
-          }
-        }
-      ),
-    ];
+  constructor() {
+    super();
+    HOME_SYSTEM_DATA_KEYS.forEach((key) => {
+      new ConnectionSubscriptionController(this, {
+        subscribe: (connection) => this._subscribeSystemData(connection, key),
+      });
+    });
+  }
+
+  private _subscribeSystemData<K extends HomeSystemDataKey>(
+    connection: Connection,
+    key: K
+  ) {
+    return subscribeFrontendSystemData(connection, key, ({ value }) => {
+      this._systemDataRevisions[key]++;
+      const config = value || {};
+      if (deepEqual(config, this._systemData[key])) {
+        return;
+      }
+      this._systemData = { ...this._systemData, [key]: config };
+      if (this.hasUpdated) {
+        this._setLovelace();
+      }
+    });
+  }
+
+  private async _loadSystemData<K extends HomeSystemDataKey>(key: K) {
+    const revision = this._systemDataRevisions[key];
+    let config: FrontendSystemData[K] | null = null;
+    try {
+      config = await fetchFrontendSystemData(this._connection, key);
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error(`Failed to load ${key} configuration:`, err);
+    }
+    if (revision === this._systemDataRevisions[key]) {
+      this._systemData = { ...this._systemData, [key]: config || {} };
+    }
   }
 
   private get _showBanner(): boolean {
@@ -88,17 +175,16 @@ class PanelHome extends SubscribeMixin(LitElement) {
       return false;
     }
     // Don't show if HA is not running
-    if (this.hass.config.state !== "RUNNING") {
+    if (this._hassConfig.config?.state !== "RUNNING") {
       return false;
     }
     // Show banner only for users who:
     // 1. Were onboarded before 2026.2 (or have no onboarded_version)
     // 2. Don't have a custom "lovelace" dashboard (old overview)
-    const onboardedVersion = this.hass.systemData?.onboarded_version;
+    const onboardedVersion = this._hassConfig.systemData?.onboarded_version;
     const isNewInstance =
       onboardedVersion && atLeastVersion(onboardedVersion, 2026, 2);
-    const hasOldOverview = hasLegacyOverviewPanel(this.hass);
-    return !isNewInstance && !hasOldOverview;
+    return !isNewInstance && !this._hasLegacyOverview;
   }
 
   private _bannerHeight = new ResizeController(this, {
@@ -107,7 +193,7 @@ class PanelHome extends SubscribeMixin(LitElement) {
       (entries[0]?.target as HTMLElement | undefined)?.offsetHeight ?? 0,
   });
 
-  public willUpdate(changedProps: PropertyValues<this>) {
+  public willUpdate(changedProps: PropertyValues) {
     super.willUpdate(changedProps);
     // Initial setup
     if (!this.hasUpdated) {
@@ -117,6 +203,19 @@ class PanelHome extends SubscribeMixin(LitElement) {
 
     if (changedProps.has("route")) {
       this._updateExtraActionItems();
+    }
+
+    const coreState = this._hassConfig.config?.state;
+
+    // Home Assistant just started: run the full setup
+    if (changedProps.has("_hassConfig")) {
+      const oldState = (
+        changedProps.get("_hassConfig") as HomeAssistantConfig | undefined
+      )?.config?.state;
+      if (oldState && oldState !== "RUNNING" && coreState === "RUNNING") {
+        this._setup();
+        return;
+      }
     }
 
     if (!changedProps.has("hass")) {
@@ -134,13 +233,7 @@ class PanelHome extends SubscribeMixin(LitElement) {
       return;
     }
 
-    if (this.hass.config.state !== "RUNNING") {
-      return;
-    }
-
-    // Home Assistant just started: run the full setup
-    if (oldHass.config.state !== "RUNNING") {
-      this._setup();
+    if (coreState !== "RUNNING") {
       return;
     }
 
@@ -165,7 +258,11 @@ class PanelHome extends SubscribeMixin(LitElement) {
       .then(({ preloadHomeEnergyPreferences }) => {
         const path = this.route?.path?.split("/")[1];
         return !path || path === "overview"
-          ? preloadHomeEnergyPreferences(this.hass)
+          ? preloadHomeEnergyPreferences(
+              this._hassConfig.config,
+              this._connection,
+              this._api.callWS
+            )
           : undefined;
       })
       .catch(() => undefined);
@@ -178,13 +275,11 @@ class PanelHome extends SubscribeMixin(LitElement) {
   }
 
   private async _loadConfig() {
-    const securityConfigRevision = this._securityConfigRevision;
-    const [translationsResult, homeResult, securityResult] =
-      await Promise.allSettled([
-        this.hass.loadFragmentTranslation("lovelace"),
-        fetchFrontendSystemData(this.hass.connection, "home"),
-        fetchFrontendSystemData(this.hass.connection, "security"),
-      ]);
+    const [translationsResult, homeResult] = await Promise.allSettled([
+      this._i18n.loadFragmentTranslation("lovelace"),
+      fetchFrontendSystemData(this._connection, "home"),
+      ...HOME_SYSTEM_DATA_KEYS.map((key) => this._loadSystemData(key)),
+    ]);
 
     if (translationsResult.status === "rejected") {
       // eslint-disable-next-line no-console
@@ -201,19 +296,6 @@ class PanelHome extends SubscribeMixin(LitElement) {
     } else {
       this._config = homeResult.value || {};
     }
-
-    if (securityResult.status === "rejected") {
-      // eslint-disable-next-line no-console
-      console.error(
-        "Failed to load security configuration:",
-        securityResult.reason
-      );
-      if (securityConfigRevision === this._securityConfigRevision) {
-        this._securityConfig = {};
-      }
-    } else if (securityConfigRevision === this._securityConfigRevision) {
-      this._securityConfig = securityResult.value || {};
-    }
   }
 
   private _debounceRegenerateStrategy = debounce(
@@ -226,7 +308,7 @@ class PanelHome extends SubscribeMixin(LitElement) {
     const path = this.route?.path?.split("/")[1];
     if (path?.startsWith("areas-")) {
       const areaId = path.replace("areas-", "");
-      if (!this.hass.areas[areaId]) {
+      if (!this._registries.areas?.[areaId]) {
         navigate("/home");
         return;
       }
@@ -273,15 +355,15 @@ class PanelHome extends SubscribeMixin(LitElement) {
       return;
     }
     const areaId = path.replace("areas-", "");
-    const area = this.hass.areas[areaId];
+    const area = this._registries.areas?.[areaId];
     if (!area) {
       return;
     }
-    await this.hass.loadFragmentTranslation("config");
+    await this._i18n.loadFragmentTranslation("config");
     showAreaRegistryDetailDialog(this, {
       entry: area,
       updateEntry: (values) =>
-        updateAreaRegistryEntry(this.hass.callWS, areaId, values),
+        updateAreaRegistryEntry(this._api.callWS, areaId, values),
     });
   };
 
@@ -304,19 +386,19 @@ class PanelHome extends SubscribeMixin(LitElement) {
   };
 
   private async _showAddIntegrationDialog() {
-    await this.hass.loadFragmentTranslation("config");
+    await this._i18n.loadFragmentTranslation("config");
     showAddIntegrationDialog(this, { navigateToResult: false });
   }
 
   private _showAssignAreaDialog(deviceId: string) {
-    const device = this.hass.devices[deviceId];
+    const device = this._registries.devices?.[deviceId];
     if (!device) {
       return;
     }
     showDeviceRegistryDetailDialog(this, {
       device,
       updateEntry: async (updates) => {
-        await updateDeviceRegistryEntry(this.hass.callWS, deviceId, updates);
+        await updateDeviceRegistryEntry(this._api.callWS, deviceId, updates);
       },
     });
   }
@@ -358,12 +440,12 @@ class PanelHome extends SubscribeMixin(LitElement) {
         <div class="banner-content">
           <ha-svg-icon .path=${mdiHomeAssistant}></ha-svg-icon>
           <span class="banner-text">
-            ${this.hass.localize("ui.panel.home.banner.welcome_message")}
+            ${this._i18n.localize("ui.panel.home.banner.welcome_message")}
           </span>
         </div>
         <div class="banner-actions">
           <ha-button size="s" appearance="filled" @click=${this._learnMore}>
-            ${this.hass.localize("ui.panel.home.banner.learn_more")}
+            ${this._i18n.localize("ui.panel.home.banner.learn_more")}
           </ha-button>
         </div>
       </div>
@@ -390,7 +472,7 @@ class PanelHome extends SubscribeMixin(LitElement) {
           welcome_banner_dismissed: true,
         };
         this._config = newConfig;
-        await saveFrontendSystemData(this.hass.connection, "home", newConfig);
+        await saveFrontendSystemData(this._connection, "home", newConfig);
       },
     });
   }
@@ -399,7 +481,11 @@ class PanelHome extends SubscribeMixin(LitElement) {
     return {
       strategy: {
         type: "home",
-        alert_entities: this._securityConfig.alert_entities,
+        alert_entities: this._systemData.security.alert_entities,
+        maintenance_hidden_entities: this._systemData.maintenance.hidden,
+        climate_hidden_entities: this._systemData.climate.hidden,
+        light_hidden_entities: this._systemData.light.hidden,
+        security_hidden_entities: this._systemData.security.hidden,
         favorite_entities: this._config?.favorite_entities,
         home_panel: true,
         hide_welcome_message: this._config?.hide_welcome_message,
@@ -424,7 +510,7 @@ class PanelHome extends SubscribeMixin(LitElement) {
       editMode: false,
       urlPath: "home",
       mode: "generated",
-      locale: this.hass.locale,
+      locale: this._i18n.locale,
       enableFullEditMode: () => undefined,
       saveConfig: async () => undefined,
       deleteConfig: async () => undefined,
@@ -435,20 +521,20 @@ class PanelHome extends SubscribeMixin(LitElement) {
 
   private async _saveConfig(config: HomeFrontendSystemData): Promise<void> {
     try {
-      await saveFrontendSystemData(this.hass.connection, "home", config);
+      await saveFrontendSystemData(this._connection, "home", config);
       this._config = config || {};
     } catch (err: any) {
       // eslint-disable-next-line no-console
       console.error("Failed to save home configuration:", err);
       showToast(this, {
-        message: this.hass.localize("ui.panel.home.editor.save_failed"),
+        message: this._i18n.localize("ui.panel.home.editor.save_failed"),
         duration: 0,
         dismissable: true,
       });
       return;
     }
     showToast(this, {
-      message: this.hass.localize("ui.common.successfully_saved"),
+      message: this._i18n.localize("ui.common.successfully_saved"),
     });
     this._setLovelace();
   }
@@ -466,7 +552,7 @@ class PanelHome extends SubscribeMixin(LitElement) {
       color: var(--text-primary-color);
       gap: var(--ha-space-2);
       position: fixed;
-      top: var(--header-height, 56px);
+      top: calc(var(--header-height, 56px) + var(--safe-area-inset-top, 0px));
       left: var(--ha-sidebar-width, 0px);
       right: 0;
       z-index: 5;

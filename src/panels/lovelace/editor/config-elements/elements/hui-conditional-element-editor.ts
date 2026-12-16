@@ -97,7 +97,6 @@ export class HuiConditionalElementEditor
         @value-changed=${this._formChanged}
       ></ha-form>
       <ha-card-conditions-editor
-        .hass=${this.hass}
         .conditions=${this._config.conditions || []}
         @value-changed=${this._conditionChanged}
       >

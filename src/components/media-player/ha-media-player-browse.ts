@@ -150,6 +150,14 @@ export class HaMediaPlayerBrowse extends LitElement {
 
   @property({ type: Boolean }) public dialog = false;
 
+  /**
+   * Whether the surface holding the browser is done animating in. Defaults to
+   * true so direct embedders render immediately; dialogs set it once their
+   * show animation finishes so the virtualizer never measures through the
+   * opening animation's scale.
+   */
+  @property({ type: Boolean }) public shown = true;
+
   @property({ attribute: false }) public navigateIds: MediaPlayerItemId[] = [];
 
   @property({ attribute: false }) public accept?: string[];
@@ -239,20 +247,31 @@ export class HaMediaPlayerBrowse extends LitElement {
   }
 
   public async refresh() {
-    const currentId = this.navigateIds[this.navigateIds.length - 1];
+    const { entityId, navigateIds } = this;
+    const currentId = navigateIds[navigateIds.length - 1];
+    const isCurrent = () =>
+      this.isConnected &&
+      this.navigateIds === navigateIds &&
+      this.entityId === entityId;
     try {
-      this._currentItem = await this._fetchData(
-        this.entityId,
+      const item = await this._fetchData(
+        entityId,
         currentId.media_content_id,
         currentId.media_content_type
       );
+      if (!isCurrent()) {
+        return;
+      }
+      this._currentItem = item;
       // Update the parent with latest item.
       fireEvent(this, "media-browsed", {
-        ids: this.navigateIds,
-        current: this._currentItem,
+        ids: navigateIds,
+        current: item,
       });
     } catch (err) {
-      this._setError(err);
+      if (isCurrent()) {
+        this._setError(err);
+      }
     }
   }
 
@@ -423,14 +442,18 @@ export class HaMediaPlayerBrowse extends LitElement {
 
     this._observeListScroll();
 
-    if (changedProps.has("_scrolled") || changedProps.has("_currentItem")) {
+    if (
+      changedProps.has("_scrolled") ||
+      changedProps.has("_currentItem") ||
+      changedProps.has("shown")
+    ) {
       // Re-measure across frames rather than once: the search input sizes
       // asynchronously, so a single measurement can be too small and the
       // content would clip under the header.
       this._animateHeaderHeight();
     }
 
-    if (changedProps.has("_currentItem")) {
+    if (changedProps.has("_currentItem") || changedProps.has("shown")) {
       // This fixes a race condition for resizing of the cards using the grid layout
       if (this._observed) {
         return;
@@ -671,7 +694,7 @@ export class HaMediaPlayerBrowse extends LitElement {
             @touchmove=${this._scroll}
           >
             ${
-              this._searching
+              this._searching || !this.shown
                 ? html`
                     <div class="container">
                       <ha-spinner></ha-spinner>

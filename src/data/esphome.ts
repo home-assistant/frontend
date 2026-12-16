@@ -48,10 +48,10 @@ export interface ESPHomeDeviceWizard {
 }
 
 export const fetchESPHomeEncryptionKey = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entry_id: string
 ): Promise<ESPHomeEncryptionKey> =>
-  hass.callWS({
+  callWS({
     type: "esphome/get_encryption_key",
     entry_id,
   });

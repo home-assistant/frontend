@@ -1,3 +1,4 @@
+import type { ContextType } from "@lit/context";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
@@ -9,16 +10,30 @@ import "../../../../components/ha-card";
 import "../../../../components/ha-icon-next";
 import "../../../../components/item/ha-list-item-button";
 import "../../../../components/list/ha-list-nav";
-import { fullEntitiesContext } from "../../../../data/context";
+import {
+  areasContext,
+  devicesContext,
+  fullEntitiesContext,
+  internationalizationContext,
+} from "../../../../data/context";
 import type { DeviceRegistryEntry } from "../../../../data/device/device_registry";
 import type { EntityRegistryEntry } from "../../../../data/entity/entity_registry";
-import type { HomeAssistant } from "../../../../types";
 
 const MAX_VISIBLE_CHILD_DEVICES = 10;
 
 @customElement("ha-device-child-devices-card")
 export class HaDeviceChildDevicesCard extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: devicesContext, subscribe: true })
+  private _devices!: ContextType<typeof devicesContext>;
+
+  @state()
+  @consume({ context: areasContext, subscribe: true })
+  private _areas!: ContextType<typeof areasContext>;
 
   @property({ attribute: false }) public deviceId!: string;
 
@@ -49,15 +64,15 @@ export class HaDeviceChildDevicesCard extends LitElement {
         .filter((device) => device.parent_device_id === deviceId)
         .sort((d1, d2) =>
           caseInsensitiveStringCompare(
-            computeDeviceNameDisplay(d1, this.hass.localize),
-            computeDeviceNameDisplay(d2, this.hass.localize),
-            this.hass.locale.language
+            computeDeviceNameDisplay(d1, this._i18n.localize),
+            computeDeviceNameDisplay(d2, this._i18n.localize),
+            this._i18n.locale.language
           )
         )
   );
 
   protected render() {
-    const childDevices = this._childDevices(this.deviceId, this.hass.devices);
+    const childDevices = this._childDevices(this.deviceId, this._devices);
 
     if (childDevices.length === 0) {
       return nothing;
@@ -68,10 +83,10 @@ export class HaDeviceChildDevicesCard extends LitElement {
     return html`
       <ha-card>
         <h1 class="card-header">
-          ${this.hass.localize("ui.panel.config.devices.child_devices.heading")}
+          ${this._i18n.localize("ui.panel.config.devices.child_devices.heading")}
         </h1>
         <ha-list-nav
-          .ariaLabel=${this.hass.localize(
+          .ariaLabel=${this._i18n.localize(
             "ui.panel.config.devices.child_devices.heading"
           )}
         >
@@ -79,16 +94,12 @@ export class HaDeviceChildDevicesCard extends LitElement {
             ? childDevices
             : childDevices.slice(0, MAX_VISIBLE_CHILD_DEVICES)
           ).map((childDevice) => {
-            const area = getDeviceArea(
-              childDevice,
-              this.hass.areas,
-              this.hass.devices
-            );
+            const area = getDeviceArea(childDevice, this._areas, this._devices);
             const entityCount = entityCounts[childDevice.id] ?? 0;
             const secondary = [
               area?.name,
               entityCount
-                ? this.hass.localize(
+                ? this._i18n.localize(
                     "ui.panel.config.common.quick_links.entities",
                     { count: entityCount }
                   )
@@ -99,7 +110,7 @@ export class HaDeviceChildDevicesCard extends LitElement {
             return html`
               <ha-list-item-button
                 .href=${`/config/devices/device/${childDevice.id}`}
-                .headline=${computeDeviceNameDisplay(childDevice, this.hass.localize)}
+                .headline=${computeDeviceNameDisplay(childDevice, this._i18n.localize)}
                 .supportingText=${secondary || undefined}
               >
                 <ha-icon-next slot="end"></ha-icon-next>
@@ -111,7 +122,7 @@ export class HaDeviceChildDevicesCard extends LitElement {
           !this._showAll && childDevices.length > MAX_VISIBLE_CHILD_DEVICES
             ? html`
                 <button class="show-more" @click=${this._toggleShowAll}>
-                  ${this.hass.localize(
+                  ${this._i18n.localize(
                     "ui.panel.config.devices.child_devices.show_more",
                     { count: childDevices.length - MAX_VISIBLE_CHILD_DEVICES }
                   )}

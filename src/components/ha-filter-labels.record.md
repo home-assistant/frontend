@@ -87,7 +87,7 @@ A filter for the filter pane, built on `LitElement`. It lists labels as checkbox
 
 `[review]`
 
-A `LitElement` that uses `FilterPanelController` and `filterPanelStyles` for the expand and collapse animation. It reads labels and translations from context.
+A `LitElement` that uses `FilterPanelController` and `filterPanelStyles` for the expand and collapse animation. It reads labels and translations from context. It renders its list with `ha-filter-list`.
 
 ## 4. Usage
 

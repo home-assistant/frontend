@@ -96,8 +96,8 @@ Built on `LitElement`. Picks an ordered list of things to show for an entity's s
 `[review]`
 
 - A `LitElement` that renders `ha-generic-picker`, `ha-chip-set`, `ha-input-chip`, `ha-button` and `ha-sortable`.
-- Mismatch: the field's underline sets `transform` to a list of transitions. It should be `transition`, so the underline doesn't animate.
-- Mismatch: the disabled underline is styled with `:host([disabled])`, but `disabled` isn't reflected, so that style only applies when the attribute is set by hand.
+- The field's underline animates its height and colour.
+- Mismatch: the disabled underline rule never applies, because `disabled` isn't reflected. Making it apply would give a near-invisible line (1.1:1), unlike `ha-picker-field`. To be solved together with the look of both chip pickers.
 
 ## 4. Usage
 
@@ -105,6 +105,7 @@ Built on `LitElement`. Picks an ordered list of things to show for an entity's s
 
 ## 5. Decision log
 
-| Date          | Decision                                            | Reason                                                      | By           |
-| ------------- | --------------------------------------------------- | ----------------------------------------------------------- | ------------ |
-| before record | The no items placeholder is removed while searching | Custom values are allowed, so a search always has a result. | code comment |
+| Date          | Decision                                            | Reason                                                                                                                      | By             |
+| ------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| before record | The no items placeholder is removed while searching | Custom values are allowed, so a search always has a result.                                                                 | code comment   |
+| 2026-12-08    | Invalid CSS fixed                                   | `transform` changed to `transition`. The underline uses the same transition token as `ha-input`, and follows reduced motion | matthiasdebaat |

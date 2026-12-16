@@ -271,7 +271,9 @@ export class HaButton extends Button {
           pointer-events: none;
         }
 
-        .button.disabled {
+        /* The disabled tokens above set the look, so undo Web Awesome's
+           dimming of the disabled host. */
+        :host([disabled]) {
           opacity: 1;
         }
 

@@ -1,6 +1,7 @@
 import { mdiGestureTap } from "@mdi/js";
+import type { PropertyValues } from "lit";
 import { html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import {
   assert,
@@ -11,6 +12,10 @@ import {
   optional,
   string,
 } from "superstruct";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { supportsFeature } from "../../../../common/entity/supports-feature";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
@@ -19,7 +24,6 @@ import type { HaFormSchema } from "../../../../components/ha-form/types";
 import { UNAVAILABLE } from "../../../../data/entity/entity";
 import type { ForecastType, WeatherEntity } from "../../../../data/weather";
 import { WeatherEntityFeature } from "../../../../data/weather";
-import type { HomeAssistant } from "../../../../types";
 import type { WeatherForecastCardConfig } from "../../cards/types";
 import type { LovelaceCardEditor } from "../../types";
 import { editorTranslations } from "../editor-translations";
@@ -51,14 +55,30 @@ export class HuiWeatherForecastCardEditor
   extends LitElement
   implements LovelaceCardEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["_config", "entity"] })
+  private _stateObj?: WeatherEntity;
 
   @state() private _config?: WeatherForecastCardConfig;
 
   public setConfig(config: WeatherForecastCardConfig): void {
     assert(config, cardConfigStruct);
     this._config = config;
+  }
 
+  protected updated(changedProps: PropertyValues): void {
+    if (
+      this._config &&
+      (changedProps.has("_config") ||
+        (changedProps.has("_stateObj") && !changedProps.get("_stateObj")))
+    ) {
+      this._resetUnsupportedForecast(this._config);
+    }
+  }
+
+  private _resetUnsupportedForecast(config: WeatherForecastCardConfig): void {
     if (
       /* cannot show forecast in case it is unavailable on the entity */
       (config.show_forecast !== false && this._hasForecast === false) ||
@@ -69,6 +89,9 @@ export class HuiWeatherForecastCardEditor
       fireEvent(this, "config-changed", {
         config: { ...config, show_current: true, show_forecast: false },
       });
+      return;
+    }
+    if (!this._stateObj) {
       return;
     }
     if (
@@ -92,15 +115,8 @@ export class HuiWeatherForecastCardEditor
     }
   }
 
-  private get _stateObj(): WeatherEntity | undefined {
-    if (this.hass && this._config) {
-      return this.hass.states[this._config.entity] as WeatherEntity;
-    }
-    return undefined;
-  }
-
   private get _hasForecast(): boolean | undefined {
-    const stateObj = this._stateObj as WeatherEntity;
+    const stateObj = this._stateObj;
     if (stateObj && stateObj.state !== UNAVAILABLE) {
       return !!(
         stateObj.attributes.forecast?.length ||
@@ -111,7 +127,10 @@ export class HuiWeatherForecastCardEditor
   }
 
   private _forecastSupported(forecastType: ForecastType): boolean {
-    const stateObj = this._stateObj as WeatherEntity;
+    const stateObj = this._stateObj;
+    if (!stateObj) {
+      return false;
+    }
     if (forecastType === "legacy") {
       return !!stateObj.attributes.forecast?.length;
     }
@@ -257,7 +276,7 @@ export class HuiWeatherForecastCardEditor
   );
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
@@ -281,11 +300,10 @@ export class HuiWeatherForecastCardEditor
           ? "show_current"
           : "show_forecast";
 
-    const translations = this._translations(this.hass.localize);
+    const translations = this._translations(this._localize);
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
         .schema=${schema}
         .computeLabel=${translations.computeLabel}

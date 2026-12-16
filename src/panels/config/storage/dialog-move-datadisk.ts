@@ -1,14 +1,19 @@
-import type { CSSResultGroup } from "lit";
+import type { ContextType } from "@lit/context";
+import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-button";
 import "../../../components/ha-dialog";
 import "../../../components/ha-dialog-footer";
 import "../../../components/ha-select";
 import type { HaSelectSelectEvent } from "../../../components/ha-select";
 import "../../../components/ha-spinner";
+import { apiContext, connectionContext } from "../../../data/context";
 import {
   extractApiErrorMessage,
   ignoreSupervisorError,
@@ -26,7 +31,6 @@ import {
 import { showAlertDialog } from "../../../dialogs/generic/show-dialog-box";
 import { DirtyStateProviderMixin } from "../../../mixins/dirty-state-provider-mixin";
 import { haStyle, haStyleDialog } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
 import { bytesToString } from "../../../util/bytes-to-string";
 import type { MoveDatadiskDialogParams } from "./show-dialog-move-datadisk";
 
@@ -45,7 +49,13 @@ const calculateMoveTime = memoizeOne((hostInfo: HassioHostInfo): number => {
 class MoveDatadiskDialog extends DirtyStateProviderMixin<MoveDatadiskFormState>()(
   LitElement
 ) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
 
   @state() private _hostInfo?: HassioHostInfo;
 
@@ -59,9 +69,7 @@ class MoveDatadiskDialog extends DirtyStateProviderMixin<MoveDatadiskFormState>(
 
   @state() private _open = false;
 
-  public async showDialog(
-    dialogParams: MoveDatadiskDialogParams
-  ): Promise<Promise<void>> {
+  public showDialog(dialogParams: MoveDatadiskDialogParams): void {
     this._hostInfo = dialogParams.hostInfo;
     this._open = true;
     this._initDirtyTracking(
@@ -70,20 +78,29 @@ class MoveDatadiskDialog extends DirtyStateProviderMixin<MoveDatadiskFormState>(
         selectedDevice: this._selectedDevice,
       }
     );
+  }
 
+  protected updated(changedProps: PropertyValues): void {
+    super.updated(changedProps);
+    if (changedProps.has("_open") && this._open) {
+      this._loadDisks();
+    }
+  }
+
+  private async _loadDisks(): Promise<void> {
     try {
-      this._osInfo = await fetchHassioHassOsInfo(this.hass);
+      this._osInfo = await fetchHassioHassOsInfo(this._api.callWS);
 
-      const data = await listDatadisks(this.hass);
+      const data = await listDatadisks(this._api.callWS);
       if (data.devices.length > 0) {
         this._disks = data.disks;
       } else {
         this.closeDialog();
         await showAlertDialog(this, {
-          title: this.hass.localize(
+          title: this._localize(
             "ui.panel.config.storage.datadisk.no_devices_title"
           ),
-          text: this.hass.localize(
+          text: this._localize(
             "ui.panel.config.storage.datadisk.no_devices_text"
           ),
         });
@@ -91,7 +108,7 @@ class MoveDatadiskDialog extends DirtyStateProviderMixin<MoveDatadiskFormState>(
     } catch (err: any) {
       this.closeDialog();
       await showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._localize(
           "ui.panel.config.hardware.system_hardware.failed_to_get"
         ),
         text: extractApiErrorMessage(err),
@@ -107,6 +124,7 @@ class MoveDatadiskDialog extends DirtyStateProviderMixin<MoveDatadiskFormState>(
   }
 
   private _dialogClosed(): void {
+    this._open = false;
     this._selectedDevice = undefined;
     this._disks = undefined;
     this._moving = false;
@@ -125,8 +143,8 @@ class MoveDatadiskDialog extends DirtyStateProviderMixin<MoveDatadiskFormState>(
         .open=${this._open}
         header-title=${
           this._moving
-            ? this.hass.localize("ui.panel.config.storage.datadisk.moving")
-            : this.hass.localize("ui.panel.config.storage.datadisk.title")
+            ? this._localize("ui.panel.config.storage.datadisk.moving")
+            : this._localize("ui.panel.config.storage.datadisk.title")
         }
         .preventScrimClose=${this.isDirtyState}
         @closed=${this._dialogClosed}
@@ -135,19 +153,19 @@ class MoveDatadiskDialog extends DirtyStateProviderMixin<MoveDatadiskFormState>(
           this._moving
             ? html`
                 <ha-spinner
-                  .accessibleLabel=${this.hass.localize(
+                  .accessibleLabel=${this._localize(
                     "ui.panel.config.storage.datadisk.moving"
                   )}
                   size="large"
                 ></ha-spinner>
                 <p class="progress-text">
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.storage.datadisk.moving_desc"
                   )}
                 </p>
               `
             : html`
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.storage.datadisk.description",
                   {
                     current_path: this._osInfo.data_disk ?? "",
@@ -158,7 +176,7 @@ class MoveDatadiskDialog extends DirtyStateProviderMixin<MoveDatadiskFormState>(
 
                 <ha-select
                   autofocus
-                  .label=${this.hass.localize(
+                  .label=${this._localize(
                     "ui.panel.config.storage.datadisk.select_device"
                   )}
                   .value=${this._selectedDevice}
@@ -166,7 +184,7 @@ class MoveDatadiskDialog extends DirtyStateProviderMixin<MoveDatadiskFormState>(
                   .options=${this._disks.map((disk) => ({
                     value: disk.id,
                     label: `${disk.vendor} ${disk.model}`,
-                    secondary: this.hass.localize(
+                    secondary: this._localize(
                       "ui.panel.config.storage.datadisk.extra_information",
                       {
                         size: bytesToString(disk.size),
@@ -187,16 +205,14 @@ class MoveDatadiskDialog extends DirtyStateProviderMixin<MoveDatadiskFormState>(
                     appearance="plain"
                     @click=${this.closeDialog}
                   >
-                    ${this.hass.localize(
-                      "ui.panel.config.storage.datadisk.cancel"
-                    )}
+                    ${this._localize("ui.panel.config.storage.datadisk.cancel")}
                   </ha-button>
                   <ha-button
                     .disabled=${!this._selectedDevice}
                     slot="primaryAction"
                     @click=${this._moveDatadisk}
                   >
-                    ${this.hass.localize("ui.panel.config.storage.datadisk.move")}
+                    ${this._localize("ui.panel.config.storage.datadisk.move")}
                   </ha-button>
                 </ha-dialog-footer>
               `
@@ -213,11 +229,14 @@ class MoveDatadiskDialog extends DirtyStateProviderMixin<MoveDatadiskFormState>(
   private async _moveDatadisk() {
     this._moving = true;
     try {
-      await moveDatadisk(this.hass, this._selectedDevice!);
+      await moveDatadisk(this._api.callWS, this._selectedDevice!);
     } catch (err: any) {
-      if (this.hass.connection.connected && !ignoreSupervisorError(err)) {
+      if (
+        this._connection.connection.connected &&
+        !ignoreSupervisorError(err)
+      ) {
         showAlertDialog(this, {
-          title: this.hass.localize(
+          title: this._localize(
             "ui.panel.config.storage.datadisk.failed_to_move"
           ),
           text: extractApiErrorMessage(err),

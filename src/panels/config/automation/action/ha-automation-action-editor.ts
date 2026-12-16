@@ -16,15 +16,12 @@ import {
   getAutomationActionType,
 } from "../../../../data/action";
 import { migrateAutomationAction, type Action } from "../../../../data/script";
-import type { HomeAssistant } from "../../../../types";
 import "../ha-automation-editor-warning";
 import { editorStyles, indentStyle } from "../styles";
 import type { ActionElement } from "./ha-automation-action-row";
 
 @customElement("ha-automation-action-editor")
 export default class HaAutomationActionEditor extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) action!: Action;
@@ -87,7 +84,6 @@ export default class HaAutomationActionEditor extends LitElement {
             : html`
                 <div @value-changed=${this._onUiChanged}>
                   ${dynamicElement(`ha-automation-action-${type}`, {
-                    hass: this.hass,
                     action: this.action,
                     disabled: this.disabled,
                     narrow: this.narrow,

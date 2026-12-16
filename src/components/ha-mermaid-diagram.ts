@@ -403,7 +403,7 @@ export class HaMermaidDiagram extends LitElement {
       font-size: var(--ha-font-size-s);
     }
     pre {
-      background-color: var(--markdown-code-background-color, none);
+      background-color: var(--markdown-code-background-color, transparent);
       border-radius: var(--ha-border-radius-sm);
       color: var(--markdown-code-text-color, inherit);
       padding: var(--ha-space-4);

@@ -39,7 +39,6 @@ import {
   extractFromTarget,
   getTargetEntityCount,
 } from "../../../../../data/target";
-import type { HomeAssistant } from "../../../../../types";
 import { documentationUrl } from "../../../../../util/documentation-url";
 import "../../../../../components/ha-input-helper-text";
 import { targetErrorText } from "../../automation-errors";
@@ -66,8 +65,6 @@ export class HaPlatformCondition extends LitElement {
   private readonly _fieldErrors = new AutomationFieldErrorsController(this, {
     inlineFields: ["target"],
   });
-
-  @property({ attribute: false }) public hass!: HomeAssistant;
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
@@ -254,7 +251,6 @@ export class HaPlatformCondition extends LitElement {
         conditionDesc && "target" in conditionDesc
           ? html`<ha-selector
               class="target-selector"
-              .hass=${this.hass}
               .selector=${this._targetSelector(conditionDesc.target)}
               .disabled=${this.disabled}
               @value-changed=${this._targetChanged}
@@ -377,7 +373,6 @@ export class HaPlatformCondition extends LitElement {
             (!this.condition?.options ||
               this.condition.options[fieldName] === undefined))
         }
-        .hass=${this.hass}
         .selector=${selector}
         .context=${this._generateContext(dataField)}
         .key=${fieldName}

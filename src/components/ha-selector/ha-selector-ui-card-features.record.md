@@ -36,7 +36,8 @@ Built on `LitElement`. Renders the dashboard card features editor `hui-card-feat
 
 `[review]`
 
-1. **editor**: the `hui-card-features-editor`, with the list of features and the button to add one.
+1. **label**: optional text above the list.
+2. **editor**: the `hui-card-features-editor`, with the list of features and the button to add one.
 
 ### Statements
 
@@ -59,11 +60,11 @@ Built on `LitElement`. Renders the dashboard card features editor `hui-card-feat
 
 **Content** `[review]`
 
-- `content.1` The label is not shown. The form section around the selector carries the title.
+- `content.1` When the field has a label, it shows above the list. Without one, the form section around the selector carries the title.
 
-**Accessibility**
+**Accessibility** `[review]`
 
-`[open]`
+- `accessibility.1` The editor is a group named by the label when there is one.
 
 **Integration** `[review]`
 

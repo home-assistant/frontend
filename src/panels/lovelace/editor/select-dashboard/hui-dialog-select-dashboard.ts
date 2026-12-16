@@ -1,24 +1,44 @@
-import type { CSSResultGroup } from "lit";
+import type { ContextType } from "@lit/context";
+import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-button";
 import "../../../../components/ha-dialog-footer";
 import "../../../../components/ha-select";
 import "../../../../components/ha-spinner";
 import "../../../../components/ha-dialog";
+import { apiContext, configContext, uiContext } from "../../../../data/context";
 import type { LovelaceConfig } from "../../../../data/lovelace/config/types";
 import type { LovelaceDashboard } from "../../../../data/lovelace/dashboard";
 import { fetchDashboards } from "../../../../data/lovelace/dashboard";
 import { getDefaultPanelUrlPath } from "../../../../data/panel";
 import { showAlertDialog } from "../../../../dialogs/generic/show-dialog-box";
 import { haStyleDialog } from "../../../../resources/styles";
-import type { HomeAssistant, ValueChangedEvent } from "../../../../types";
+import type {
+  HomeAssistantUI,
+  Panels,
+  ValueChangedEvent,
+} from "../../../../types";
 import type { SelectDashboardDialogParams } from "./show-select-dashboard-dialog";
 
 @customElement("hui-dialog-select-dashboard")
 export class HuiDialogSelectDashboard extends LitElement {
-  public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: ContextType<typeof configContext>;
+
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, Panels>({ transformer: ({ panels }) => panels })
+  private _panels!: Panels;
 
   @state() private _params?: SelectDashboardDialogParams;
 
@@ -39,7 +59,13 @@ export class HuiDialogSelectDashboard extends LitElement {
     this._fromUrlPath = params.urlPath;
     this._params = params;
     this._open = true;
-    this._getDashboards();
+  }
+
+  protected willUpdate(changedProps: PropertyValues): void {
+    super.willUpdate(changedProps);
+    if (changedProps.has("_params") && this._params) {
+      this._getDashboards();
+    }
   }
 
   public closeDialog(): void {
@@ -64,7 +90,7 @@ export class HuiDialogSelectDashboard extends LitElement {
 
     const dialogTitle =
       this._params.header ||
-      this.hass.localize("ui.panel.lovelace.editor.select_dashboard.header");
+      this._localize("ui.panel.lovelace.editor.select_dashboard.header");
 
     return html`
       <ha-dialog
@@ -77,7 +103,7 @@ export class HuiDialogSelectDashboard extends LitElement {
           this._dashboards && !this._saving
             ? html`
                 <ha-select
-                  .label=${this.hass.localize(
+                  .label=${this._localize(
                     "ui.panel.lovelace.editor.select_view.dashboard_label"
                   )}
                   @selected=${this._dashboardChanged}
@@ -104,7 +130,7 @@ export class HuiDialogSelectDashboard extends LitElement {
             @click=${this.closeDialog}
             .disabled=${this._saving}
           >
-            ${this.hass!.localize("ui.common.cancel")}
+            ${this._localize("ui.common.cancel")}
           </ha-button>
           <ha-button
             slot="primaryAction"
@@ -115,7 +141,7 @@ export class HuiDialogSelectDashboard extends LitElement {
               this._saving
             }
           >
-            ${this._params.actionLabel || this.hass!.localize("ui.common.move")}
+            ${this._params.actionLabel || this._localize("ui.common.move")}
           </ha-button>
         </ha-dialog-footer>
       </ha-dialog>
@@ -126,16 +152,16 @@ export class HuiDialogSelectDashboard extends LitElement {
     let dashboards: LovelaceDashboard[] | undefined = this._params!.dashboards;
     if (!dashboards) {
       try {
-        dashboards = await fetchDashboards(this.hass);
+        dashboards = await fetchDashboards(this._api.callWS);
       } catch (error) {
         // eslint-disable-next-line no-console
         console.error("Error fetching dashboards:", error);
 
         showAlertDialog(this, {
-          title: this.hass.localize(
+          title: this._localize(
             "ui.panel.lovelace.editor.select_dashboard.error_title"
           ),
-          text: this.hass.localize(
+          text: this._localize(
             "ui.panel.lovelace.editor.select_dashboard.error_text"
           ),
         });
@@ -148,13 +174,17 @@ export class HuiDialogSelectDashboard extends LitElement {
         url_path: "lovelace",
         require_admin: false,
         show_in_sidebar: true,
-        title: this.hass.localize("ui.common.default"),
-        mode: this.hass.panels.lovelace?.config?.mode,
+        title: this._localize("ui.common.default"),
+        mode: this._panels.lovelace?.config?.mode,
       },
       ...(dashboards ?? []),
     ];
 
-    const defaultPanel = getDefaultPanelUrlPath(this.hass);
+    const defaultPanel = getDefaultPanelUrlPath(
+      this._hassConfig.userData,
+      this._hassConfig.systemData,
+      this._panels
+    );
 
     const currentPath = this._fromUrlPath || defaultPanel;
     for (const dashboard of this._dashboards!) {

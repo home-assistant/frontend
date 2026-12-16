@@ -1,3 +1,4 @@
+import type { ContextType } from "@lit/context";
 import { mdiRefresh } from "@mdi/js";
 import type { HassConfig } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
@@ -6,6 +7,8 @@ import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../../../common/config/is_component_loaded";
 import { formatShortDateTimeWithSeconds } from "../../../../common/datetime/format_date_time";
+import { consume } from "../../../../common/decorators/consume";
+import { transform } from "../../../../common/decorators/transform";
 import type {
   HASSDomEvent,
   HASSDomTargetEvent,
@@ -24,6 +27,15 @@ import "../../../../components/ha-alert";
 import "../../../../components/ha-icon-button";
 import "../../../../components/input/ha-input-search";
 import type { HaInputSearch } from "../../../../components/input/ha-input-search";
+import {
+  apiContext,
+  configContext,
+  formattersContext,
+  internationalizationContext,
+  registriesContext,
+  servicesContext,
+  statesContext,
+} from "../../../../data/context";
 import type { LogbookActionCall } from "../../../../data/logbook";
 import { getLogbookActionCalls } from "../../../../data/logbook";
 import type { TraceContexts } from "../../../../data/trace";
@@ -31,7 +43,11 @@ import { loadTraceContexts } from "../../../../data/trace";
 import { fetchUsers } from "../../../../data/user";
 import { haStyle } from "../../../../resources/styles";
 import type { FrontendLocaleData } from "../../../../data/translation";
-import type { HomeAssistant } from "../../../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantConfig,
+  HomeAssistantFormatters,
+} from "../../../../types";
 import type { LogbookCause } from "../../../logbook/logbook-entry-model";
 import {
   computeCausePhrase,
@@ -71,9 +87,44 @@ const defaultRange = (): [Date, Date] => {
 
 @customElement("tools-action-history")
 class HaPanelToolsActionHistory extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean, reflect: true }) public narrow = false;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig>({
+    transformer: (value) => value?.config,
+  })
+  private _hassConfig!: HassConfig;
+
+  @state()
+  @consume({ context: servicesContext, subscribe: true })
+  private _services!: ContextType<typeof servicesContext>;
+
+  @state()
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries!: ContextType<typeof registriesContext>;
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  @transform<
+    HomeAssistantFormatters,
+    HomeAssistantFormatters["formatEntityName"]
+  >({
+    transformer: (formatters) => formatters?.formatEntityName,
+  })
+  private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
+
+  // Names come from the registries, which are inputs of the rows. The states
+  // are not, so the rows are not rebuilt on every state change.
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: ContextType<typeof statesContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _range = defaultRange();
 
@@ -96,7 +147,7 @@ class HaPanelToolsActionHistory extends LitElement {
 
   protected firstUpdated(changedProps: PropertyValues<this>) {
     super.firstUpdated(changedProps);
-    this.hass.loadBackendTranslation("services");
+    this._i18n.loadBackendTranslation("services");
     this._fetchUsers();
     this._refresh();
   }
@@ -108,23 +159,15 @@ class HaPanelToolsActionHistory extends LitElement {
       userIdToName: Record<string, string>,
       systemUserIds: Set<string>,
       services: HomeAssistant["services"],
-      entities: HomeAssistant["entities"],
-      devices: HomeAssistant["devices"],
-      areas: HomeAssistant["areas"],
-      floors: HomeAssistant["floors"]
+      registries: ContextType<typeof registriesContext>,
+      formatEntityName: HomeAssistantFormatters["formatEntityName"]
     ): ActionCallRow[] =>
       calls.map((call, index) => {
+        const { devices, areas, floors } = registries;
         const action = `${call.domain}.${call.service}`;
         const user = computeUserCause(call, userIdToName, systemUserIds);
-        // Names come from the registries, which are inputs. The states are
-        // not, so the rows are not rebuilt on every state change.
         const cause =
-          computeContextCause(
-            this.hass.states,
-            { entities, devices, areas, floors },
-            localize,
-            call
-          ) ?? user;
+          computeContextCause(this._states, registries, localize, call) ?? user;
         const data = call.service_data;
         return {
           id: String(index),
@@ -134,13 +177,13 @@ class HaPanelToolsActionHistory extends LitElement {
             localize(
               `component.${call.domain}.services.${call.service}.name`
             ) ||
-            services[call.domain]?.[call.service]?.name ||
+            services?.[call.domain]?.[call.service]?.name ||
             action,
           action,
           targets: [
             ...targetIds(data.entity_id).map((entityId) =>
-              this.hass.states[entityId]
-                ? this.hass.formatEntityName(this.hass.states[entityId])
+              this._states?.[entityId]
+                ? formatEntityName(this._states[entityId])
                 : entityId
             ),
             ...targetIds(data.device_id).map(
@@ -167,14 +210,12 @@ class HaPanelToolsActionHistory extends LitElement {
   private _displayRows() {
     return this._rows(
       this._calls,
-      this.hass.localize,
+      this._i18n.localize,
       this._userIdToName,
       this._systemUserIds,
-      this.hass.services,
-      this.hass.entities,
-      this.hass.devices,
-      this.hass.areas,
-      this.hass.floors
+      this._services,
+      this._registries,
+      this._formatEntityName
     );
   }
 
@@ -233,7 +274,7 @@ class HaPanelToolsActionHistory extends LitElement {
   );
 
   protected render() {
-    const localize = this.hass.localize;
+    const localize = this._i18n.localize;
 
     const searchBar = html`<ha-input-search
       appearance="outlined"
@@ -280,8 +321,8 @@ class HaPanelToolsActionHistory extends LitElement {
           .columns=${this._columns(
             localize,
             this.narrow,
-            this.hass.locale,
-            this.hass.config
+            this._i18n.locale,
+            this._hassConfig
           )}
           .data=${this._displayRows()}
           .noDataText=${localize(
@@ -309,7 +350,7 @@ class HaPanelToolsActionHistory extends LitElement {
   private async _refresh() {
     const [start, end] = this._range;
     const fetch = getLogbookActionCalls(
-      this.hass,
+      this._api.callWS,
       start.toISOString(),
       end.toISOString()
     );
@@ -319,8 +360,8 @@ class HaPanelToolsActionHistory extends LitElement {
     try {
       const [calls, traceContexts] = await Promise.all([
         fetch,
-        isComponentLoaded(this.hass.config, "trace")
-          ? loadTraceContexts(this.hass).catch(() => this._traceContexts)
+        isComponentLoaded(this._hassConfig, "trace")
+          ? loadTraceContexts(this._api.callWS).catch(() => this._traceContexts)
           : this._traceContexts,
       ]);
       if (this._fetch === fetch) {
@@ -340,7 +381,7 @@ class HaPanelToolsActionHistory extends LitElement {
   }
 
   private async _fetchUsers() {
-    const users = await fetchUsers(this.hass.callWS);
+    const users = await fetchUsers(this._api.callWS);
     const userIdToName: Record<string, string> = {};
     const systemUserIds = new Set<string>();
     for (const user of users) {
@@ -350,13 +391,13 @@ class HaPanelToolsActionHistory extends LitElement {
       }
     }
     // A person names their user, like in the activity panel.
-    for (const stateObj of Object.values(this.hass.states)) {
+    for (const stateObj of Object.values(this._states ?? {})) {
       if (
         computeStateDomain(stateObj) === "person" &&
         stateObj.attributes.user_id
       ) {
         userIdToName[stateObj.attributes.user_id] =
-          this.hass.formatEntityName(stateObj);
+          this._formatEntityName(stateObj);
       }
     }
     this._userIdToName = userIdToName;

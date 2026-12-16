@@ -35,7 +35,6 @@ import {
   getConditionDomain,
   getConditionObjectId,
 } from "../../../../data/condition";
-import type { HomeAssistant } from "../../../../types";
 import { isMac } from "../../../../util/is_mac";
 import "../condition/ha-automation-condition-editor";
 import type HaAutomationConditionEditor from "../condition/ha-automation-condition-editor";
@@ -47,8 +46,6 @@ import { renderCtrlOrCmd } from "../../../../common/keyboard/ctrl-or-cmd";
 
 @customElement("ha-automation-sidebar-condition")
 export default class HaAutomationSidebarCondition extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public config!: ConditionSidebarConfig;
@@ -346,7 +343,6 @@ export default class HaAutomationSidebarCondition extends LitElement {
               this.sidebarKey,
               html`<ha-automation-condition-editor
                 class="sidebar-editor"
-                .hass=${this.hass}
                 .condition=${this.config.config}
                 .description=${this.config.description}
                 .yamlMode=${this.yamlMode}

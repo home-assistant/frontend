@@ -8,11 +8,15 @@ import {
   mdiRayStartArrow,
   mdiRefresh,
 } from "@mdi/js";
+import type { ContextType } from "@lit/context";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup, TemplateResult, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, query, state } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../common/decorators/consume";
+import { consumeEntityState } from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import {
   fireEvent,
@@ -20,6 +24,7 @@ import {
 } from "../../../common/dom/fire_event";
 import { navigate, replaceCurrentUrl } from "../../../common/navigate";
 import { debounce } from "../../../common/util/debounce";
+import "../../../components/ha-alert";
 import "../../../components/ha-button";
 import "../../../components/ha-dropdown";
 import type { HaDropdownSelectEvent } from "../../../components/ha-dropdown";
@@ -33,14 +38,18 @@ import "../../../components/trace/ha-trace-logbook";
 import "../../../components/trace/ha-trace-path-details";
 import "../../../components/trace/ha-trace-timeline";
 import "../../../components/trace/hat-script-graph";
-import type {
-  HatScriptGraph,
-  NodeInfo,
-} from "../../../components/trace/hat-script-graph";
+import type { NodeInfo } from "../../../components/trace/hat-script-graph";
 import {
+  apiContext,
+  configContext,
+  entitiesContext,
   fireRelatedContext,
+  formattersContext,
   fullEntitiesContext,
+  internationalizationContext,
   manifestsContext,
+  servicesContext,
+  statesContext,
 } from "../../../data/context";
 import type { DomainManifestLookup } from "../../../data/integration";
 import { buildTraceLabels } from "../../../data/trace-labels";
@@ -51,10 +60,15 @@ import type { ScriptEntity } from "../../../data/script";
 import type { ScriptTrace, ScriptTraceExtended } from "../../../data/trace";
 import { getTracePath, loadTrace, loadTraces } from "../../../data/trace";
 import { TraceRunController } from "../../../data/trace-run-controller";
+import { TraceTree } from "../../../data/trace-tree";
 import { showAlertDialog } from "../../../dialogs/generic/show-dialog-box";
 import "../../../layouts/hass-subpage";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistant, Route } from "../../../types";
+import type {
+  HomeAssistantConfig,
+  HomeAssistantFormatters,
+  Route,
+} from "../../../types";
 import { fileDownload } from "../../../util/file_download";
 import "../../../components/ha-trace-picker";
 import "../../../components/ha-split-panel";
@@ -67,7 +81,32 @@ const DEFAULT_SPLIT_POSITION = 20;
 
 @customElement("ha-script-trace")
 export class HaScriptTrace extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig>({
+    transformer: (value) => value?.config,
+  })
+  private _hassConfig!: HassConfig;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["_entityId"] })
+  private _stateObj?: HassEntityState;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: ContextType<typeof statesContext>;
+
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities!: ContextType<typeof entitiesContext>;
+
+  @consume({ context: servicesContext, subscribe: true })
+  private _services!: ContextType<typeof servicesContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @property({ attribute: false }) public scriptId!: string;
 
@@ -87,6 +126,10 @@ export class HaScriptTrace extends LitElement {
   @consume({ context: fullEntitiesContext, subscribe: true })
   _entityRegistry?: EntityRegistryEntry[];
 
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: HomeAssistantFormatters;
+
   @state() private _entityId?: string;
 
   @state() private _traces?: ScriptTrace[];
@@ -99,11 +142,15 @@ export class HaScriptTrace extends LitElement {
 
   @state() private _logbookEntries?: LogbookEntry[];
 
+  @state() private _traceNotFound = false;
+
   @state() private _view: (typeof TABS)[number] | "blueprint" = "details";
 
   @state() private _splitPosition = DEFAULT_SPLIT_POSITION;
 
-  @query("hat-script-graph") private _graph?: HatScriptGraph;
+  private _traceTree = memoizeOne(
+    (trace: ScriptTraceExtended) => new TraceTree(trace)
+  );
 
   private _runNavigation = new TraceRunController(this, {
     tracePath: () => getTracePath("script", this.scriptId),
@@ -115,23 +162,29 @@ export class HaScriptTrace extends LitElement {
   });
 
   /**
-   * `hass` is replaced on every state update, so comparing it would rebuild
-   * every label on every state event. The run already happened, so only the
-   * trace and the registries the descriptions read can change the result.
+   * `states` changes on every state event, so comparing it would rebuild every
+   * label each time. The run already happened, so only the trace, the
+   * registries the descriptions read and the language can change the result.
    */
   private _traceLabels = memoizeOne(
     buildTraceLabels,
-    ([trace, , entities, manifests], [pTrace, , pEntities, pManifests]) =>
-      trace === pTrace && entities === pEntities && manifests === pManifests
+    (
+      [trace, entityRegistry, localize, , , , , , formatters, manifests],
+      [pTrace, pEntityRegistry, pLocalize, , , , , , pFormatters, pManifests]
+    ) =>
+      trace === pTrace &&
+      entityRegistry === pEntityRegistry &&
+      localize === pLocalize &&
+      formatters === pFormatters &&
+      manifests === pManifests
   );
 
   protected render(): TemplateResult {
-    const stateObj = this._entityId
-      ? this.hass.states[this._entityId]
-      : undefined;
+    const stateObj = this._stateObj;
 
     const title =
-      (stateObj && this.hass.formatEntityName(stateObj)) || this._entityId;
+      (stateObj && this._formatters.formatEntityName(stateObj)) ||
+      this._entityId;
 
     let devButtons: TemplateResult | string = "";
     if (__DEV__) {
@@ -144,7 +197,6 @@ export class HaScriptTrace extends LitElement {
     return html`
       ${devButtons}
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config/script/dashboard"
         .header=${title}
@@ -159,7 +211,7 @@ export class HaScriptTrace extends LitElement {
                   slot="toolbar-icon"
                   appearance="plain"
                 >
-                  ${this.hass.localize(
+                  ${this._i18n.localize(
                     "ui.panel.config.script.trace.edit_script"
                   )}
                 </ha-button>
@@ -173,12 +225,12 @@ export class HaScriptTrace extends LitElement {
         >
           <ha-icon-button
             slot="trigger"
-            .label=${this.hass.localize("ui.common.menu")}
+            .label=${this._i18n.localize("ui.common.menu")}
             .path=${mdiDotsVertical}
           ></ha-icon-button>
 
           <ha-dropdown-item .disabled=${!stateObj} value="show_info">
-            ${this.hass.localize("ui.panel.config.script.editor.show_info")}
+            ${this._i18n.localize("ui.panel.config.script.editor.show_info")}
             <ha-svg-icon
               slot="icon"
               .path=${mdiInformationOutline}
@@ -188,7 +240,7 @@ export class HaScriptTrace extends LitElement {
           ${
             this.narrow && this.scriptId
               ? html`<ha-dropdown-item value="edit_script">
-                  ${this.hass.localize(
+                  ${this._i18n.localize(
                     "ui.panel.config.script.trace.edit_script"
                   )}
                   <ha-svg-icon slot="icon" .path=${mdiPencil}></ha-svg-icon>
@@ -199,12 +251,12 @@ export class HaScriptTrace extends LitElement {
           <wa-divider></wa-divider>
 
           <ha-dropdown-item value="refresh">
-            ${this.hass.localize("ui.panel.config.automation.trace.refresh")}
+            ${this._i18n.localize("ui.panel.config.automation.trace.refresh")}
             <ha-svg-icon slot="icon" .path=${mdiRefresh}></ha-svg-icon>
           </ha-dropdown-item>
 
           <ha-dropdown-item .disabled=${!this._trace} value="download_trace">
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.automation.trace.download_trace"
             )}
             <ha-svg-icon slot="icon" .path=${mdiDownload}></ha-svg-icon>
@@ -220,7 +272,7 @@ export class HaScriptTrace extends LitElement {
                       this._traces[this._traces.length - 1].run_id ===
                       this._runId
                     }
-                    .label=${this.hass!.localize(
+                    .label=${this._i18n.localize(
                       "ui.panel.config.automation.trace.older_trace"
                     )}
                     @click=${this._pickOlderTrace}
@@ -233,7 +285,7 @@ export class HaScriptTrace extends LitElement {
                   ></ha-trace-picker>
                   <ha-icon-button
                     .disabled=${this._traces[0].run_id === this._runId}
-                    .label=${this.hass!.localize(
+                    .label=${this._i18n.localize(
                       "ui.panel.config.automation.trace.newer_trace"
                     )}
                     @click=${this._pickNewerTrace}
@@ -247,16 +299,33 @@ export class HaScriptTrace extends LitElement {
         ${
           this._traces === undefined
             ? html`<div class="container">
-                ${this.hass.localize("ui.panel.config.script.trace.loading")}…
+                ${this._i18n.localize("ui.panel.config.script.trace.loading")}…
               </div>`
             : this._traces.length === 0
               ? html`<div class="container">
-                  ${this.hass!.localize(
+                  ${this._i18n.localize(
                     "ui.panel.config.automation.trace.no_traces_found"
                   )}
                 </div>`
               : this._trace === undefined
-                ? ""
+                ? this._traceNotFound
+                  ? html`<div class="container">
+                      <ha-alert alert-type="warning">
+                        ${this._i18n.localize(
+                          "ui.panel.config.automation.trace.trace_no_longer_available"
+                        )}
+                        <ha-button
+                          slot="action"
+                          appearance="plain"
+                          @click=${this._refreshAfterMissingTrace}
+                        >
+                          ${this._i18n.localize(
+                            "ui.panel.config.automation.trace.refresh"
+                          )}
+                        </ha-button>
+                      </ha-alert>
+                    </div>`
+                  : nothing
                 : html`
                     <div class="main">
                       ${
@@ -280,9 +349,7 @@ export class HaScriptTrace extends LitElement {
   }
 
   private _renderPanes(): TemplateResult {
-    const graph = this._graph;
-    const trackedNodes = graph?.trackedNodes;
-    const renderedNodes = graph?.renderedNodes;
+    const { trackedNodes, renderedNodes } = this._traceTree(this._trace!);
 
     return html`
       <div class="graph" slot="start">
@@ -293,8 +360,14 @@ export class HaScriptTrace extends LitElement {
             this._trace
               ? this._traceLabels(
                   this._trace,
-                  this.hass,
                   this._entityRegistry,
+                  this._i18n.localize,
+                  this._i18n.locale,
+                  this._hassConfig,
+                  this._states,
+                  this._entities,
+                  this._services,
+                  this._formatters,
                   this._manifests
                 )
               : undefined
@@ -312,7 +385,7 @@ export class HaScriptTrace extends LitElement {
                 .active=${this._view === view}
                 .panel=${view}
               >
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   `ui.panel.config.automation.trace.tabs.${
                     view === "config" ? "script_config" : view
                   }`
@@ -328,7 +401,7 @@ export class HaScriptTrace extends LitElement {
                     .active=${this._view === "blueprint"}
                     panel="blueprint"
                   >
-                    ${this.hass!.localize(
+                    ${this._i18n.localize(
                       `ui.panel.config.automation.trace.tabs.blueprint_config`
                     )}
                   </ha-tab-group-tab>
@@ -337,20 +410,17 @@ export class HaScriptTrace extends LitElement {
           }
         </ha-tab-group>
         ${
-          this._selected === undefined ||
-          this._logbookEntries === undefined ||
-          trackedNodes === undefined
+          this._selected === undefined || this._logbookEntries === undefined
             ? ""
             : this._view === "details"
               ? html`
                   <ha-trace-path-details
-                    .hass=${this.hass}
                     .narrow=${this.narrow}
                     .trace=${this._trace}
                     .selected=${this._selected}
                     .logbookEntries=${this._logbookEntries}
                     .trackedNodes=${trackedNodes}
-                    .renderedNodes=${renderedNodes!}
+                    .renderedNodes=${renderedNodes}
                   ></ha-trace-path-details>
                 `
               : this._view === "config"
@@ -373,7 +443,6 @@ export class HaScriptTrace extends LitElement {
                       `
                     : html`
                         <ha-trace-timeline
-                          .hass=${this.hass}
                           .trace=${this._trace}
                           .logbookEntries=${this._logbookEntries}
                           .selected=${this._selected}
@@ -505,14 +574,27 @@ export class HaScriptTrace extends LitElement {
     false
   );
 
-  private _refreshTraces() {
+  private async _refreshTraces() {
+    const runId = this._runId;
     // Keep the run of a link that is still loading.
-    this._loadTraces(this._runNavigation.requestedRunId);
+    await this._loadTraces(this._runNavigation.requestedRunId);
+    if (runId && runId === this._runId && this._trace?.state === "running") {
+      this._loadTrace();
+    }
+  }
+
+  // Drop the missing run first, so the newest run is shown without the dialog
+  // repeating what the alert already said.
+  private _refreshAfterMissingTrace() {
+    this._traces = undefined;
+    this._runId = undefined;
+    this._selected = undefined;
+    this._loadTraces();
   }
 
   private async _loadTraces(runId?: string) {
     const request = this._runNavigation.startListRequest(runId);
-    const traces = await loadTraces(this.hass, "script", this.scriptId);
+    const traces = await loadTraces(this._api.callWS, "script", this.scriptId);
     if (!this._runNavigation.isLatestListRequest(request)) {
       return;
     }
@@ -541,7 +623,7 @@ export class HaScriptTrace extends LitElement {
       }
 
       await showAlertDialog(this, {
-        text: this.hass!.localize(
+        text: this._i18n.localize(
           "ui.panel.config.automation.trace.trace_no_longer_available"
         ),
       });
@@ -559,10 +641,25 @@ export class HaScriptTrace extends LitElement {
   private async _loadTrace() {
     const request = this._runNavigation.startTraceRequest();
     const runId = this._runId!;
-    const trace = await loadTrace(this.hass, "script", this.scriptId, runId);
-    const logbookEntries = isComponentLoaded(this.hass.config, "logbook")
+    this._traceNotFound = false;
+    let trace: ScriptTraceExtended;
+    try {
+      trace = await loadTrace(this._api.callWS, "script", this.scriptId, runId);
+    } catch (err: unknown) {
+      if ((err as { code?: string }).code !== "not_found") {
+        throw err;
+      }
+      if (
+        this._runNavigation.isLatestTraceRequest(request) &&
+        runId === this._runId
+      ) {
+        this._traceNotFound = true;
+      }
+      return;
+    }
+    const logbookEntries = isComponentLoaded(this._hassConfig, "logbook")
       ? await getLogbookDataForContext(
-          this.hass,
+          this._api.callWS,
           trace.timestamp.start,
           trace.context.id
         )
@@ -598,7 +695,7 @@ export class HaScriptTrace extends LitElement {
 
   private _importTrace() {
     const traceText = prompt(
-      this.hass.localize(
+      this._i18n.localize(
         "ui.panel.config.automation.trace.enter_downloaded_trace"
       )
     );
@@ -629,7 +726,7 @@ export class HaScriptTrace extends LitElement {
 
   private _timelinePathPicked(ev: CustomEvent) {
     const path = ev.detail.value;
-    const nodes = this._graph!.trackedNodes;
+    const nodes = this._traceTree(this._trace!).trackedNodes;
     if (nodes[path]) {
       this._selected = nodes[path];
     }
@@ -701,6 +798,12 @@ export class HaScriptTrace extends LitElement {
 
         .container {
           padding: 16px;
+        }
+
+        .container ha-alert {
+          display: block;
+          max-width: var(--ha-content-width-narrow);
+          margin: 0 auto;
         }
 
         ha-split-panel.split {

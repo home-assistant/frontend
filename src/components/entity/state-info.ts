@@ -18,6 +18,8 @@ class StateInfo extends LitElement {
 
   @property({ attribute: "in-dialog", type: Boolean }) public inDialog = false;
 
+  @property({ attribute: false }) public overrideIcon?: string;
+
   @property() public color?: string;
 
   @state()
@@ -42,6 +44,7 @@ class StateInfo extends LitElement {
     // Inline style because the state-badge color API only colors active entities
     return html`<state-badge
         .stateObj=${this.stateObj}
+        .overrideIcon=${this.overrideIcon}
         .stateColor=${!this.color}
         style=${styleMap({ color: this.color })}
       ></state-badge>
@@ -136,7 +139,7 @@ class StateInfo extends LitElement {
     .row {
       display: flex;
       flex-direction: row;
-      flex-wrap: no-wrap;
+      flex-wrap: nowrap;
       width: 100%;
       justify-content: space-between;
       margin: 0 2px 4px 0;

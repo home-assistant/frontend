@@ -65,4 +65,26 @@ describe("shiftDateRange", () => {
     expect(result.start).toEqual(new Date(2025, 0, 1));
     expect(result.end).toEqual(new Date(2025, 0, 1, 23, 59, 59, 999));
   });
+
+  it("shifts picked days ending at 23:59 forward by days", () => {
+    const startDate = new Date(2025, 0, 1);
+    const endDate = new Date(2025, 0, 3, 23, 59);
+    const result = shiftDateRange(startDate, endDate, true, locale, mockConfig);
+    expect(result.start).toEqual(new Date(2025, 0, 4));
+    expect(result.end).toEqual(new Date(2025, 0, 6, 23, 59));
+  });
+
+  it("shifts a picked day ending at 23:59 backward by a day", () => {
+    const startDate = new Date(2025, 0, 2);
+    const endDate = new Date(2025, 0, 2, 23, 59);
+    const result = shiftDateRange(
+      startDate,
+      endDate,
+      false,
+      locale,
+      mockConfig
+    );
+    expect(result.start).toEqual(new Date(2025, 0, 1));
+    expect(result.end).toEqual(new Date(2025, 0, 1, 23, 59));
+  });
 });

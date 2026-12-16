@@ -9,10 +9,10 @@ export interface ResolvedMediaSource {
 }
 
 export const resolveMediaSource = (
-  hass: Pick<HomeAssistant, "callWS">,
+  callWS: HomeAssistant["callWS"],
   media_content_id: string
 ) =>
-  hass.callWS<ResolvedMediaSource>({
+  callWS<ResolvedMediaSource>({
     type: "media_source/resolve_media",
     media_content_id,
   });

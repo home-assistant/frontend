@@ -442,9 +442,12 @@ export const getEnergyInfo = (callWS: HomeAssistant["callWS"]) =>
     type: "energy/info",
   });
 
-export const getEnergyPreferenceValidation = async (hass: HomeAssistant) => {
-  await hass.loadBackendTranslation("issues", "energy");
-  return hass.callWS<EnergyPreferencesValidation>({
+export const getEnergyPreferenceValidation = async (
+  callWS: HomeAssistant["callWS"],
+  loadBackendTranslation: HomeAssistant["loadBackendTranslation"]
+) => {
+  await loadBackendTranslation("issues", "energy");
+  return callWS<EnergyPreferencesValidation>({
     type: "energy/validate",
   });
 };
@@ -455,14 +458,16 @@ export const getEnergyPreferences = (callWS: HomeAssistant["callWS"]) =>
   });
 
 export const saveEnergyPreferences = async (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
+  connection: Connection,
+  panelUrl: string,
   prefs: Partial<EnergyPreferences>
 ) => {
-  const newPrefs = hass.callWS<EnergyPreferences>({
+  const newPrefs = callWS<EnergyPreferences>({
     type: "energy/save_prefs",
     ...prefs,
   });
-  clearEnergyCollectionPreferences(hass.connection, hass.panelUrl);
+  clearEnergyCollectionPreferences(connection, panelUrl);
   return newPrefs;
 };
 
@@ -522,6 +527,27 @@ export const calculateFixedCostTotal = (
   return total;
 };
 
+/** Cost of one metered flow, or undefined without cost data. */
+const calculateFlowCost = (
+  energyStatId: string | null,
+  costStatId: string | null | undefined,
+  info: EnergyInfo,
+  stats: Statistics
+): number | undefined => {
+  if (!energyStatId) {
+    return undefined;
+  }
+  const statId = costStatId || info.cost_sensors[energyStatId];
+  if (!statId) {
+    return undefined;
+  }
+  const cost = calculateStatisticSumGrowth(stats[statId]);
+  if (calculateStatisticSumGrowth(stats[energyStatId]) === null && !cost) {
+    return undefined;
+  }
+  return cost ?? 0;
+};
+
 /** Import cost minus export compensation, or undefined without cost data. */
 export const calculateGridNetCost = (
   sources: GridSourceTypeEnergyPreference[],
@@ -529,29 +555,65 @@ export const calculateGridNetCost = (
   stats: Statistics
 ): number | undefined => {
   let total: number | undefined;
-  const add = (
-    energyStatId: string | null,
-    costStatId: string | null,
-    sign: 1 | -1
-  ) => {
-    if (!energyStatId) {
-      return;
-    }
-    const statId = costStatId || info.cost_sensors[energyStatId];
-    if (!statId) {
-      return;
-    }
-    const cost = calculateStatisticSumGrowth(stats[statId]);
-    if (calculateStatisticSumGrowth(stats[energyStatId]) === null && !cost) {
-      return;
-    }
-    total = (total ?? 0) + sign * (cost ?? 0);
-  };
   for (const source of sources) {
-    add(source.stat_energy_from, source.stat_cost, 1);
-    add(source.stat_energy_to, source.stat_compensation, -1);
+    const cost = calculateFlowCost(
+      source.stat_energy_from,
+      source.stat_cost,
+      info,
+      stats
+    );
+    const compensation = calculateFlowCost(
+      source.stat_energy_to,
+      source.stat_compensation,
+      info,
+      stats
+    );
+    if (cost !== undefined || compensation !== undefined) {
+      total = (total ?? 0) + (cost ?? 0) - (compensation ?? 0);
+    }
   }
   return total;
+};
+
+/**
+ * Cost of a source type plus its fixed costs, or undefined without cost data.
+ * Grid cost is net of export compensation.
+ */
+export const calculateSourceTypeCost = (
+  type: FixedCostType,
+  prefs: EnergyPreferences,
+  info: EnergyInfo,
+  stats: Statistics
+): number | undefined => {
+  const sources = energySourcesByType(prefs);
+  // Like the sources table, fixed costs only count next to a source
+  if (!sources[type]?.length) {
+    return undefined;
+  }
+  let total: number | undefined;
+  if (type === "grid") {
+    total = calculateGridNetCost(sources.grid!, info, stats);
+  } else {
+    for (const source of sources[type]!) {
+      const cost = calculateFlowCost(
+        source.stat_energy_from,
+        source.stat_cost,
+        info,
+        stats
+      );
+      if (cost !== undefined) {
+        total = (total ?? 0) + cost;
+      }
+    }
+  }
+  const fixedCost = calculateFixedCostTotal(
+    fixedCostsByType(prefs)[type] ?? [],
+    info,
+    stats
+  );
+  return total === undefined && fixedCost === undefined
+    ? undefined
+    : (total ?? 0) + (fixedCost ?? 0);
 };
 
 const ENERGY_DEVICE_NAME = [
@@ -752,7 +814,8 @@ export interface EnergyData {
   info: EnergyInfo;
   stats: Statistics;
   statsMetadata: Record<string, StatisticsMetaData>;
-  statsCompare: Statistics;
+  // Only while comparing with an earlier period
+  statsCompare?: Statistics;
   co2SignalEntity?: string;
   fossilEnergyConsumption?: FossilEnergyConsumption;
   fossilEnergyConsumptionCompare?: FossilEnergyConsumption;
@@ -922,6 +985,72 @@ const getStatisticsRange = (
         shiftToServerTimeZone(start, locale, config),
         end && shiftToServerTimeZone(end, locale, config),
       ];
+
+const FIVE_MINUTES_MS = 5 * 60 * 1000;
+
+const expandHourlyPowerStat = (
+  stat: StatisticValue,
+  maxEnd = stat.end
+): StatisticValue[] => {
+  const limit = Math.min(stat.end, maxEnd);
+  const buckets: StatisticValue[] = [];
+  for (
+    let bucketStart = stat.start;
+    bucketStart < limit;
+    bucketStart += FIVE_MINUTES_MS
+  ) {
+    buckets.push({
+      ...stat,
+      start: bucketStart,
+      end: Math.min(bucketStart + FIVE_MINUTES_MS, limit),
+    });
+  }
+  return buckets;
+};
+
+/**
+ * Back-fill missing 5-minute power statistics with hourly long-term statistics.
+ * When at least one power sensor has 5-minute buckets, hourly entries are split
+ * into 5-minute intervals so every series shares aligned bucket midpoints.
+ */
+export const backfillPowerStatsFromHourly = (
+  powerStatIds: string[],
+  powerStats: Statistics,
+  powerStatsHour: Statistics
+): void => {
+  if (!Object.keys(powerStatsHour).length) {
+    return;
+  }
+
+  const hasFiveMinuteStats = powerStatIds.some(
+    (powerId) => (powerStats[powerId]?.length ?? 0) > 0
+  );
+
+  for (const powerId of powerStatIds) {
+    if (!(powerId in powerStatsHour)) {
+      continue;
+    }
+
+    const powerStatHour = powerStatsHour[powerId];
+    const existing = powerStats[powerId];
+
+    if (existing?.length) {
+      const firstStart = existing[0].start;
+      const backfilled: StatisticValue[] = [];
+      for (const powerStat of powerStatHour) {
+        if (powerStat.start >= firstStart) {
+          break;
+        }
+        backfilled.push(...expandHourlyPowerStat(powerStat, firstStart));
+      }
+      powerStats[powerId] = [...backfilled, ...existing];
+    } else {
+      powerStats[powerId] = hasFiveMinuteStats
+        ? powerStatHour.flatMap((stat) => expandHourlyPowerStat(stat))
+        : powerStatHour;
+    }
+  }
+};
 
 const getEnergyData = async (
   options: EnergyCollectionOptions,
@@ -1236,34 +1365,7 @@ const getEnergyData = async (
   ]);
 
   // Back-fill any missing power statistics from hourly data if present
-  if (Object.keys(powerStatsHour).length) {
-    powerStatIds.forEach((powerId) => {
-      if (powerId in powerStatsHour) {
-        // If we have extra hourly power statistics for an ID, we may need to
-        // insert data into statistics
-        if (powerId in powerStats && powerStats[powerId].length) {
-          // We have 5-minute data. Only insert hourly values for time periods
-          // before the first 5-minute value.
-          const powerStatFirst = powerStats[powerId][0];
-          const powerStatHour = powerStatsHour[powerId];
-          let powerStatHourLast = 0;
-          for (const powerStat of powerStatHour) {
-            if (powerStat.end > powerStatFirst.start) {
-              break;
-            }
-            powerStatHourLast++;
-          }
-          powerStats[powerId] = [
-            ...powerStatHour.slice(0, powerStatHourLast),
-            ...powerStats[powerId],
-          ];
-        } else {
-          // There was no 5-minute data, so simply insert full hourly data
-          powerStats[powerId] = powerStatsHour[powerId];
-        }
-      }
-    });
-  }
+  backfillPowerStatsFromHourly(powerStatIds, powerStats, powerStatsHour);
 
   const stats = {
     ...energyStats,
@@ -1310,6 +1412,10 @@ export interface EnergyCollection extends Omit<
   compare?: CompareMode;
   combineSources?: boolean;
   prefs?: EnergyPreferences;
+  /** Calls back each time the preferences are fetched, before their data. */
+  subscribePrefs(listener: () => void): () => void;
+  /** Calls back when the current load fails, so nothing waits on it. */
+  subscribeErrors(listener: () => void): () => void;
   clearPrefs(): void;
   setPeriod(newStart: Date, newEnd?: Date): void;
   setCompare(compare: CompareMode): void;
@@ -1578,6 +1684,8 @@ export const getEnergyDataCollection = (
   let publishedSelectionRevision: number | undefined;
   let subscriptionId = 0;
   let store = createStore<EnergyData>();
+  const prefsListeners = new Set<() => void>();
+  const errorListeners = new Set<() => void>();
 
   const refresh = async (): Promise<void> => {
     const requestRevision = ++revision;
@@ -1593,6 +1701,7 @@ export const getEnergyDataCollection = (
           prefs = await getEnergyPreferences(callWS);
           // Preferences are independent of the selected period and comparison.
           collection.prefs = prefs;
+          prefsListeners.forEach((listener) => listener());
         } catch (err: any) {
           if (err.code !== "not_found") {
             throw err;
@@ -1610,6 +1719,7 @@ export const getEnergyDataCollection = (
         : await getEnergyData(options, prefs, start, end, compare);
     } catch (err) {
       if (requestRevision === revision) {
+        errorListeners.forEach((listener) => listener());
         throw err;
       }
       return;
@@ -1777,6 +1887,20 @@ export const getEnergyDataCollection = (
     prefs: options.prefs,
     _active: 0,
     isActive: () => !!collection._active,
+    subscribePrefs(listener) {
+      prefsListeners.add(listener);
+
+      return () => {
+        prefsListeners.delete(listener);
+      };
+    },
+    subscribeErrors(listener) {
+      errorListeners.add(listener);
+
+      return () => {
+        errorListeners.delete(listener);
+      };
+    },
     clearPrefs() {
       revision++;
       selectionRevision++;
@@ -2119,7 +2243,7 @@ const getSummedDataPartial = (
     const totalStats: Record<number, number> = {};
     let sum = 0;
     subStatIds!.forEach((id) => {
-      const stats = compare ? data.statsCompare[id] : data.stats[id];
+      const stats = compare ? data.statsCompare?.[id] : data.stats[id];
       if (!stats) {
         return;
       }

@@ -1,6 +1,6 @@
 import type { HassEntityState } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import { ifDefined } from "lit/directives/if-defined";
 import { consume } from "../../../common/decorators/consume";
 import {
@@ -14,7 +14,7 @@ import { formattersContext } from "../../../data/context";
 import type { ImageEntity } from "../../../data/image";
 import { computeImageUrl } from "../../../data/image";
 import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
-import type { HomeAssistant, HomeAssistantFormatters } from "../../../types";
+import type { HomeAssistantFormatters } from "../../../types";
 import { computeTooltip } from "../common/compute-tooltip";
 import { actionHandler } from "../common/directives/action-handler-directive";
 import { hasAction } from "../common/has-action";
@@ -28,8 +28,6 @@ export class HuiImageElement extends LitElement implements LovelaceElement {
     await import("../editor/config-elements/elements/hui-image-element-editor");
     return document.createElement("hui-image-element-editor");
   }
-
-  @property({ attribute: false }) public hass?: HomeAssistant;
 
   @state() private _config?: ImageElementConfig;
 
@@ -97,7 +95,6 @@ export class HuiImageElement extends LitElement implements LovelaceElement {
         )}
       >
         <hui-image
-          .hass=${this.hass}
           .entity=${this._config.entity}
           .image=${image}
           .stateImage=${this._config.state_image}

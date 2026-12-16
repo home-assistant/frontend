@@ -61,7 +61,7 @@ Built on `LitElement`. One entry of a vertical timeline: an icon with a line dow
 **Behaviour** `[review]`
 
 - `behaviour.1` Extra items are hidden behind a show more link. With only one extra item, it shows it right away.
-- `behaviour.2` Mismatch: the styles check a `lastItem` attribute, but the property uses `last-item` and isn't reflected, so the spacing for entries that aren't last always applies.
+- `behaviour.2` Entries that aren't last get a minimum height and space below. The last entry doesn't.
 
 **Content** `[review]`
 
@@ -96,6 +96,7 @@ Built on `LitElement`. One entry of a vertical timeline: an icon with a line dow
 
 ## 5. Decision log
 
-| Date          | Decision                             | Reason                                       | By           |
-| ------------- | ------------------------------------ | -------------------------------------------- | ------------ |
-| before record | A single extra item shows right away | A show more link for one item isn't worth it | code comment |
+| Date          | Decision                             | Reason                                                                                                 | By             |
+| ------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------ | -------------- |
+| before record | A single extra item shows right away | A show more link for one item isn't worth it                                                           | code comment   |
+| 2026-12-15    | Style that never applied fixed       | The styles now check `last-item`, and `lastItem` is reflected, so the last entry loses the extra space | matthiasdebaat |

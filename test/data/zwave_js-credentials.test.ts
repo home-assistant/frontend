@@ -8,18 +8,19 @@ import {
   setZwaveCredential,
   deleteZwaveCredential,
 } from "../../src/data/zwave_js-credentials";
+import type { LocalizeFunc } from "../../src/common/translations/localize";
 import type { HomeAssistant } from "../../src/types";
 
 const ENTITY_ID = "lock.zwave_front_door";
 
-const mockHass = (response?: unknown) =>
-  ({
-    callService: vi
-      .fn()
-      .mockResolvedValue(
-        response !== undefined ? { response } : { response: undefined }
-      ),
-  }) as unknown as HomeAssistant;
+const localize = ((key: string) => key) as LocalizeFunc;
+
+const mockCallService = (response?: unknown) =>
+  vi
+    .fn()
+    .mockResolvedValue(
+      response !== undefined ? { response } : { response: undefined }
+    ) as unknown as HomeAssistant["callService"];
 
 describe("zwave_js-credentials", () => {
   afterEach(() => {
@@ -49,11 +50,15 @@ describe("zwave_js-credentials", () => {
           },
         },
       };
-      const hass = mockHass({ [ENTITY_ID]: capabilities });
+      const callService = mockCallService({ [ENTITY_ID]: capabilities });
 
-      const result = await getZwaveCredentialCapabilities(hass, ENTITY_ID);
+      const result = await getZwaveCredentialCapabilities(
+        callService,
+        localize,
+        ENTITY_ID
+      );
 
-      expect(hass.callService).toHaveBeenCalledWith(
+      expect(callService).toHaveBeenCalledWith(
         "zwave_js",
         "get_credential_capabilities",
         {},
@@ -65,14 +70,14 @@ describe("zwave_js-credentials", () => {
     });
 
     it("propagates errors from callService", async () => {
-      const hass = {
-        callService: vi
-          .fn()
-          .mockRejectedValue(new Error("Service unavailable")),
-      } as unknown as HomeAssistant;
+      const callService = vi
+        .fn()
+        .mockRejectedValue(
+          new Error("Service unavailable")
+        ) as unknown as HomeAssistant["callService"];
 
       await expect(
-        getZwaveCredentialCapabilities(hass, ENTITY_ID)
+        getZwaveCredentialCapabilities(callService, localize, ENTITY_ID)
       ).rejects.toThrow("Service unavailable");
     });
   });
@@ -95,11 +100,11 @@ describe("zwave_js-credentials", () => {
           },
         ],
       };
-      const hass = mockHass({ [ENTITY_ID]: usersResponse });
+      const callService = mockCallService({ [ENTITY_ID]: usersResponse });
 
-      const result = await getZwaveUsers(hass, ENTITY_ID);
+      const result = await getZwaveUsers(callService, localize, ENTITY_ID);
 
-      expect(hass.callService).toHaveBeenCalledWith(
+      expect(callService).toHaveBeenCalledWith(
         "zwave_js",
         "get_users",
         {},
@@ -114,34 +119,34 @@ describe("zwave_js-credentials", () => {
     });
 
     it("propagates errors from callService", async () => {
-      const hass = {
-        callService: vi.fn().mockRejectedValue(new Error("Not supported")),
-      } as unknown as HomeAssistant;
+      const callService = vi
+        .fn()
+        .mockRejectedValue(
+          new Error("Not supported")
+        ) as unknown as HomeAssistant["callService"];
 
-      await expect(getZwaveUsers(hass, ENTITY_ID)).rejects.toThrow(
-        "Not supported"
-      );
+      await expect(
+        getZwaveUsers(callService, localize, ENTITY_ID)
+      ).rejects.toThrow("Not supported");
     });
   });
 
   describe("setZwaveUser", () => {
     const setUserResponse = (inner: unknown) =>
-      ({
-        callService: vi
-          .fn()
-          .mockResolvedValue({ response: { [ENTITY_ID]: inner } }),
-      }) as unknown as HomeAssistant;
+      vi.fn().mockResolvedValue({
+        response: { [ENTITY_ID]: inner },
+      }) as unknown as HomeAssistant["callService"];
 
     it("unwraps the entity_id-keyed response and returns user_id", async () => {
-      const hass = setUserResponse({ user_id: 5 });
+      const callService = setUserResponse({ user_id: 5 });
 
-      const result = await setZwaveUser(hass, ENTITY_ID, {
+      const result = await setZwaveUser(callService, localize, ENTITY_ID, {
         user_id: 5,
         user_name: "Bob",
         user_type: "general",
       });
 
-      expect(hass.callService).toHaveBeenCalledWith(
+      expect(callService).toHaveBeenCalledWith(
         "zwave_js",
         "set_user",
         { user_id: 5, user_name: "Bob", user_type: "general" },
@@ -153,13 +158,13 @@ describe("zwave_js-credentials", () => {
     });
 
     it("returns the allocated user_id when auto-finding", async () => {
-      const hass = setUserResponse({ user_id: 1 });
+      const callService = setUserResponse({ user_id: 1 });
 
-      const result = await setZwaveUser(hass, ENTITY_ID, {
+      const result = await setZwaveUser(callService, localize, ENTITY_ID, {
         user_name: "Carol",
       });
 
-      expect(hass.callService).toHaveBeenCalledWith(
+      expect(callService).toHaveBeenCalledWith(
         "zwave_js",
         "set_user",
         { user_name: "Carol" },
@@ -173,9 +178,9 @@ describe("zwave_js-credentials", () => {
     it("creates a new user with a credential and returns the slot", async () => {
       // Omitting user_id makes set_user create a new user and write the
       // credential in one call, returning the allocated credential_slot.
-      const hass = setUserResponse({ user_id: 1, credential_slot: 1 });
+      const callService = setUserResponse({ user_id: 1, credential_slot: 1 });
 
-      const result = await setZwaveUser(hass, ENTITY_ID, {
+      const result = await setZwaveUser(callService, localize, ENTITY_ID, {
         user_name: "Alice",
         user_type: "general",
         active: true,
@@ -183,7 +188,7 @@ describe("zwave_js-credentials", () => {
         credential_data: "1234",
       });
 
-      expect(hass.callService).toHaveBeenCalledWith(
+      expect(callService).toHaveBeenCalledWith(
         "zwave_js",
         "set_user",
         {
@@ -201,12 +206,14 @@ describe("zwave_js-credentials", () => {
     });
 
     it("propagates errors from callService", async () => {
-      const hass = {
-        callService: vi.fn().mockRejectedValue(new Error("No slots")),
-      } as unknown as HomeAssistant;
+      const callService = vi
+        .fn()
+        .mockRejectedValue(
+          new Error("No slots")
+        ) as unknown as HomeAssistant["callService"];
 
       await expect(
-        setZwaveUser(hass, ENTITY_ID, {
+        setZwaveUser(callService, localize, ENTITY_ID, {
           credential_type: "pin_code",
           credential_data: "1234",
         })
@@ -216,11 +223,11 @@ describe("zwave_js-credentials", () => {
 
   describe("deleteZwaveUser", () => {
     it("calls the correct service with user_id and entity_id target", async () => {
-      const hass = mockHass();
+      const callService = mockCallService();
 
-      await deleteZwaveUser(hass, ENTITY_ID, 2);
+      await deleteZwaveUser(callService, ENTITY_ID, 2);
 
-      expect(hass.callService).toHaveBeenCalledWith(
+      expect(callService).toHaveBeenCalledWith(
         "zwave_js",
         "delete_user",
         { user_id: 2 },
@@ -232,11 +239,11 @@ describe("zwave_js-credentials", () => {
 
   describe("deleteZwaveAllUsers", () => {
     it("calls delete_all_users with entity_id target and no params", async () => {
-      const hass = mockHass();
+      const callService = mockCallService();
 
-      await deleteZwaveAllUsers(hass, ENTITY_ID);
+      await deleteZwaveAllUsers(callService, ENTITY_ID);
 
-      expect(hass.callService).toHaveBeenCalledWith(
+      expect(callService).toHaveBeenCalledWith(
         "zwave_js",
         "delete_all_users",
         {},
@@ -248,26 +255,29 @@ describe("zwave_js-credentials", () => {
 
   describe("setZwaveCredential", () => {
     const setCredResponse = (inner: unknown) =>
-      ({
-        callService: vi
-          .fn()
-          .mockResolvedValue({ response: { [ENTITY_ID]: inner } }),
-      }) as unknown as HomeAssistant;
+      vi.fn().mockResolvedValue({
+        response: { [ENTITY_ID]: inner },
+      }) as unknown as HomeAssistant["callService"];
 
     it("unwraps the entity_id-keyed response", async () => {
       const credentialResult = {
         credential_slot: 1,
         user_id: 3,
       };
-      const hass = setCredResponse(credentialResult);
+      const callService = setCredResponse(credentialResult);
 
-      const result = await setZwaveCredential(hass, ENTITY_ID, {
-        user_id: 3,
-        credential_type: "pin_code",
-        credential_data: "1234",
-      });
+      const result = await setZwaveCredential(
+        callService,
+        localize,
+        ENTITY_ID,
+        {
+          user_id: 3,
+          credential_type: "pin_code",
+          credential_data: "1234",
+        }
+      );
 
-      expect(hass.callService).toHaveBeenCalledWith(
+      expect(callService).toHaveBeenCalledWith(
         "zwave_js",
         "set_credential",
         {
@@ -285,16 +295,16 @@ describe("zwave_js-credentials", () => {
     });
 
     it("forwards explicit credential_slot when provided", async () => {
-      const hass = setCredResponse({ credential_slot: 5, user_id: 3 });
+      const callService = setCredResponse({ credential_slot: 5, user_id: 3 });
 
-      await setZwaveCredential(hass, ENTITY_ID, {
+      await setZwaveCredential(callService, localize, ENTITY_ID, {
         user_id: 3,
         credential_type: "pin_code",
         credential_data: "1234",
         credential_slot: 5,
       });
 
-      expect(hass.callService).toHaveBeenCalledWith(
+      expect(callService).toHaveBeenCalledWith(
         "zwave_js",
         "set_credential",
         {
@@ -310,12 +320,14 @@ describe("zwave_js-credentials", () => {
     });
 
     it("propagates errors from callService", async () => {
-      const hass = {
-        callService: vi.fn().mockRejectedValue(new Error("Slot full")),
-      } as unknown as HomeAssistant;
+      const callService = vi
+        .fn()
+        .mockRejectedValue(
+          new Error("Slot full")
+        ) as unknown as HomeAssistant["callService"];
 
       await expect(
-        setZwaveCredential(hass, ENTITY_ID, {
+        setZwaveCredential(callService, localize, ENTITY_ID, {
           user_id: 1,
           credential_type: "pin_code",
           credential_data: "1234",
@@ -326,15 +338,15 @@ describe("zwave_js-credentials", () => {
 
   describe("deleteZwaveCredential", () => {
     it("calls the correct service with params and entity_id target", async () => {
-      const hass = mockHass();
+      const callService = mockCallService();
 
-      await deleteZwaveCredential(hass, ENTITY_ID, {
+      await deleteZwaveCredential(callService, ENTITY_ID, {
         user_id: 2,
         credential_type: "pin_code",
         credential_slot: 1,
       });
 
-      expect(hass.callService).toHaveBeenCalledWith(
+      expect(callService).toHaveBeenCalledWith(
         "zwave_js",
         "delete_credential",
         { user_id: 2, credential_type: "pin_code", credential_slot: 1 },

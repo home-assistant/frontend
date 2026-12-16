@@ -1,7 +1,7 @@
 import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, query, state } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { ifDefined } from "lit/directives/if-defined";
 import { DOMAINS_TOGGLE } from "../../../common/const";
@@ -42,7 +42,6 @@ import type { ActionConfigParams } from "../common/handle-action";
 import { hasAction } from "../common/has-action";
 import { processConfigEntities } from "../common/process-config-entities";
 import "../components/hui-image";
-import type { HuiImage } from "../components/hui-image";
 import { createEntityNotFoundWarning } from "../components/hui-warning";
 import "../components/hui-warning-element";
 import type { LovelaceCard, LovelaceCardEditor } from "../types";
@@ -80,8 +79,6 @@ class HuiPictureGlanceCard extends LitElement implements LovelaceCard {
     };
   }
 
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public layout?: string;
 
   @state() private _config?: PictureGlanceCardConfig;
@@ -113,8 +110,6 @@ class HuiPictureGlanceCard extends LitElement implements LovelaceCard {
     transformer: ({ themes }) => themes,
   })
   private _themes!: Themes;
-
-  @query("hui-image") private _image?: HuiImage;
 
   private _entitiesDialog?: PictureGlanceEntityConfig[];
 
@@ -162,13 +157,6 @@ class HuiPictureGlanceCard extends LitElement implements LovelaceCard {
     this._config = config;
   }
 
-  protected shouldUpdate(changedProps: PropertyValues<this>): boolean {
-    if (this._image) {
-      this._image.hass = this.hass;
-    }
-    return changedProps.size > 1 || !changedProps.has("hass");
-  }
-
   protected updated(changedProps: PropertyValues): void {
     super.updated(changedProps);
     if (!this._config || !this._themes) {
@@ -197,16 +185,28 @@ class HuiPictureGlanceCard extends LitElement implements LovelaceCard {
     if (this._config.image_entity) {
       const stateObj = this._stateObjs?.[this._config.image_entity] as
         ImageEntity | PersonEntity | undefined;
-      const domain: string = computeDomain(this._config.image_entity);
-      switch (domain) {
-        case "image":
-          image = computeImageUrl(stateObj as ImageEntity);
-          break;
-        case "person":
-          if ((stateObj as PersonEntity).attributes.entity_picture) {
-            image = (stateObj as PersonEntity).attributes.entity_picture;
-          }
-          break;
+      if (stateObj) {
+        const domain: string = computeDomain(this._config.image_entity);
+        switch (domain) {
+          case "image":
+            image = computeImageUrl(stateObj as ImageEntity) ?? image;
+            break;
+          case "person":
+            if ((stateObj as PersonEntity).attributes?.entity_picture) {
+              image = (stateObj as PersonEntity).attributes.entity_picture;
+            }
+            break;
+        }
+      } else if (
+        !image &&
+        !this._config.camera_image &&
+        !this._config.state_image
+      ) {
+        return html`
+          <hui-warning>
+            ${createEntityNotFoundWarning(this._localize, this._hassConfig)}
+          </hui-warning>
+        `;
       }
     }
 
@@ -243,7 +243,6 @@ class HuiPictureGlanceCard extends LitElement implements LovelaceCard {
           .config=${this._config}
         >
           <hui-image
-            .hass=${this.hass}
             .image=${image}
             .stateImage=${this._config.state_image}
             .stateFilter=${this._config.state_filter}

@@ -1,7 +1,11 @@
+import type { ContextType } from "@lit/context";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../common/decorators/consume";
+import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../common/translations/localize";
 import type { HASSDomTargetEvent } from "../../common/dom/fire_event";
 import "../../components/ha-dialog";
 import "../../components/ha-dialog-footer";
@@ -10,9 +14,9 @@ import "../../components/ha-button";
 import type { HaSwitch } from "../../components/ha-switch";
 import type { ConfigEntryMutableParams } from "../../data/config_entries";
 import { updateConfigEntry } from "../../data/config_entries";
+import { apiContext } from "../../data/context";
 import { DirtyStateProviderMixin } from "../../mixins/dirty-state-provider-mixin";
 import { haStyleDialog } from "../../resources/styles";
-import type { HomeAssistant } from "../../types";
 import { showAlertDialog } from "../generic/show-dialog-box";
 import type { ConfigEntrySystemOptionsDialogParams } from "./show-dialog-config-entry-system-options";
 
@@ -25,7 +29,10 @@ interface SystemOptionsState {
 class DialogConfigEntrySystemOptions extends DirtyStateProviderMixin<SystemOptionsState>()(
   LitElement
 ) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _disableNewEntities!: boolean;
 
@@ -74,13 +81,12 @@ class DialogConfigEntrySystemOptions extends DirtyStateProviderMixin<SystemOptio
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${this.hass.localize(
+        header-title=${this._localize(
           "ui.dialogs.config_entry_system_options.title",
           {
             integration:
-              this.hass.localize(
-                `component.${this._params.entry.domain}.title`
-              ) || this._params.entry.domain,
+              this._localize(`component.${this._params.entry.domain}.title`) ||
+              this._params.entry.domain,
           }
         )}
         .preventScrimClose=${this.isDirtyState}
@@ -93,16 +99,16 @@ class DialogConfigEntrySystemOptions extends DirtyStateProviderMixin<SystemOptio
           @change=${this._disableNewEntitiesChanged}
           .disabled=${this._submitting}
           ><p>
-            ${this.hass.localize(
+            ${this._localize(
               "ui.dialogs.config_entry_system_options.enable_new_entities_label"
             )}
           </p>
           <p class="secondary">
-            ${this.hass.localize(
+            ${this._localize(
               "ui.dialogs.config_entry_system_options.enable_new_entities_description",
               {
                 integration:
-                  this.hass.localize(
+                  this._localize(
                     `component.${this._params.entry.domain}.title`
                   ) || this._params.entry.domain,
               }
@@ -115,16 +121,16 @@ class DialogConfigEntrySystemOptions extends DirtyStateProviderMixin<SystemOptio
           @change=${this._disablePollingChanged}
           .disabled=${this._submitting}
           ><p>
-            ${this.hass.localize(
+            ${this._localize(
               "ui.dialogs.config_entry_system_options.enable_polling_label"
             )}
           </p>
           <p class="secondary">
-            ${this.hass.localize(
+            ${this._localize(
               "ui.dialogs.config_entry_system_options.enable_polling_description",
               {
                 integration:
-                  this.hass.localize(
+                  this._localize(
                     `component.${this._params.entry.domain}.title`
                   ) || this._params.entry.domain,
               }
@@ -139,16 +145,14 @@ class DialogConfigEntrySystemOptions extends DirtyStateProviderMixin<SystemOptio
             @click=${this.closeDialog}
             .disabled=${this._submitting}
           >
-            ${this.hass.localize("ui.common.cancel")}
+            ${this._localize("ui.common.cancel")}
           </ha-button>
           <ha-button
             slot="primaryAction"
             @click=${this._updateEntry}
             .disabled=${this._submitting || !this.isDirtyState}
           >
-            ${this.hass.localize(
-              "ui.dialogs.config_entry_system_options.update"
-            )}
+            ${this._localize("ui.dialogs.config_entry_system_options.update")}
           </ha-button>
         </ha-dialog-footer>
       </ha-dialog>
@@ -181,13 +185,13 @@ class DialogConfigEntrySystemOptions extends DirtyStateProviderMixin<SystemOptio
     data.pref_disable_polling = this._disablePolling;
     try {
       const result = await updateConfigEntry(
-        this.hass,
+        this._api.callWS,
         this._params!.entry.entry_id,
         data
       );
       if (result.require_restart) {
         await showAlertDialog(this, {
-          text: this.hass.localize(
+          text: this._localize(
             "ui.dialogs.config_entry_system_options.restart_home_assistant"
           ),
         });
