@@ -62,6 +62,7 @@ import { hasAction } from "../common/has-action";
 import { createEntityNotFoundWarning } from "../components/hui-warning";
 import type {
   LovelaceCard,
+  LovelaceCardEditor,
   LovelaceConfigEditor,
   LovelaceGridOptions,
 } from "../types";
@@ -84,6 +85,15 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
     const editor =
       await import("../editor/config-elements/hui-tile-card-editor");
     return new editor.TileCardEditor();
+  }
+
+  // Custom cards call this to load the form components their editor uses
+  public static async getConfigElement(): Promise<LovelaceCardEditor> {
+    await Promise.all([
+      import("../editor/hui-config-editor"),
+      import("../editor/config-elements/hui-card-features-editor"),
+    ]);
+    return document.createElement("hui-config-editor");
   }
 
   public static getStubConfig(
