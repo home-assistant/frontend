@@ -10545,9 +10545,9 @@
             "backup": "Backups",
             "homeassistant": "Home Assistant",
             "ssl": "SSL",
-            "docker_images": "Docker images",
-            "docker_containers": "Docker containers",
-            "docker_build_cache": "Docker build cache",
+            "container_images": "Container images",
+            "containers": "Container data",
+            "build_cache": "Build cache",
             "swap": "Swap file",
             "reserved": "Reserved space",
             "other": "Other",
@@ -10555,7 +10555,7 @@
             "app_images": "App images",
             "other_images": "Other images",
             "unused_images": "Unused images",
-            "shared_layers": "Shared layers"
+            "shared_layers": "Shared between images"
           },
           "lifetime": "Lifetime",
           "lifetime_description": "{lifetime} used",
