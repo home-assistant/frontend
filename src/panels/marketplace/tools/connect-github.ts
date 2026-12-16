@@ -45,7 +45,7 @@ export const showConnectGitHubFlow = async (
 
   // The dialog leaves continued flows running, but nobody else uses this one.
   if (!flowFinished) {
-    deleteConfigFlow(api, flowId).catch(() => undefined);
+    deleteConfigFlow(api.callApi, flowId).catch(() => undefined);
     return false;
   }
 

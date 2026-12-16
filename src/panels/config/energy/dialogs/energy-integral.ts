@@ -291,7 +291,7 @@ async function createHelper(
   }
   if (flowId) {
     // Rejected input keeps the flow open
-    await deleteConfigFlow(api, flowId).catch(() => undefined);
+    await deleteConfigFlow(api.callApi, flowId).catch(() => undefined);
   }
   if (!entityId) {
     throw new Error(localize("ui.panel.config.energy.integral.create_failed"));
