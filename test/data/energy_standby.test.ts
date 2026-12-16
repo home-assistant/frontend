@@ -271,19 +271,38 @@ describe("getStandbyPowerWindow", () => {
 
   it("uses a period of a week or longer", () => {
     const start = new Date("2026-11-01T00:00:00Z");
-    const end = new Date("2026-12-01T00:00:00Z");
-    expect(getStandbyPowerWindow(start, end, locale, config, now)).toEqual({
+    expect(
+      getStandbyPowerWindow(
+        start,
+        new Date("2026-11-30T23:59:59.999Z"),
+        locale,
+        config,
+        now
+      )
+    ).toEqual({
       start,
-      end,
+      end: new Date("2026-12-01T00:00:00Z"),
       widened: false,
     });
   });
 
-  it("widens a shorter period to the 30 days before its end", () => {
+  it("uses a period of exactly a week", () => {
+    expect(
+      getStandbyPowerWindow(
+        new Date("2026-12-07T00:00:00Z"),
+        new Date("2026-12-13T23:59:59.999Z"),
+        locale,
+        config,
+        now
+      ).widened
+    ).toBe(false);
+  });
+
+  it("widens a shorter period to the 30 days up to its end", () => {
     expect(
       getStandbyPowerWindow(
         new Date("2026-12-10T00:00:00Z"),
-        new Date("2026-12-11T00:00:00Z"),
+        new Date("2026-12-10T23:59:59.999Z"),
         locale,
         config,
         now
@@ -295,19 +314,35 @@ describe("getStandbyPowerWindow", () => {
     });
   });
 
-  it("ends at the current hour for a period that is not over", () => {
+  it("widens a period that is not over to the 30 days before today", () => {
     expect(
       getStandbyPowerWindow(
         new Date("2026-12-16T00:00:00Z"),
-        new Date("2026-12-17T00:00:00Z"),
+        new Date("2026-12-16T23:59:59.999Z"),
         locale,
         config,
         now
       )
     ).toEqual({
       start: new Date("2026-11-16T00:00:00Z"),
-      end: new Date("2026-12-16T10:00:00Z"),
+      end: new Date("2026-12-16T00:00:00Z"),
       widened: true,
+    });
+  });
+
+  it("ends at the current hour for a longer period that is not over", () => {
+    expect(
+      getStandbyPowerWindow(
+        new Date("2026-12-01T00:00:00Z"),
+        new Date("2026-12-31T23:59:59.999Z"),
+        locale,
+        config,
+        now
+      )
+    ).toEqual({
+      start: new Date("2026-12-01T00:00:00Z"),
+      end: new Date("2026-12-16T10:00:00Z"),
+      widened: false,
     });
   });
 
@@ -315,7 +350,7 @@ describe("getStandbyPowerWindow", () => {
     expect(
       getStandbyPowerWindow(
         new Date("2024-01-01T00:00:00Z"),
-        new Date("2026-01-01T00:00:00Z"),
+        new Date("2025-12-31T23:59:59.999Z"),
         locale,
         config,
         now

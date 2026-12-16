@@ -1,4 +1,10 @@
-import { addDays, differenceInDays, startOfDay, startOfHour } from "date-fns";
+import {
+  addDays,
+  addMilliseconds,
+  differenceInDays,
+  startOfDay,
+  startOfHour,
+} from "date-fns";
 import type { HassConfig } from "home-assistant-js-websocket";
 import { calcDate } from "../common/datetime/calc_date";
 import type { EnergyData, EnergyInfo, EnergyPreferences } from "./energy";
@@ -171,8 +177,8 @@ export const calculateGridImportPrice = (
 };
 
 /**
- * The days the standby power is measured over: the given period, or the last
- * 30 days up to its end when it is shorter than a week.
+ * The days the standby power is measured over: the given period, or the 30
+ * full days up to its end when it is shorter than a week.
  */
 export const getStandbyPowerWindow = (
   start: Date,
@@ -181,17 +187,21 @@ export const getStandbyPowerWindow = (
   config: HassConfig,
   now = new Date()
 ): { start: Date; end: Date; widened: boolean } => {
-  const windowEnd = !end || end > now ? startOfHour(now) : end;
+  // A period ends at the last millisecond of its last day
+  const windowEnd =
+    !end || end > now ? startOfHour(now) : addMilliseconds(end, 1);
   const days = differenceInDays(windowEnd, start);
   if (days < STANDBY_MIN_PERIOD_DAYS) {
+    const lastDayEnd = calcDate(windowEnd, startOfDay, locale, config);
     return {
       start: calcDate(
-        addDays(windowEnd, -STANDBY_FALLBACK_DAYS),
-        startOfDay,
+        lastDayEnd,
+        addDays,
         locale,
-        config
+        config,
+        -STANDBY_FALLBACK_DAYS
       ),
-      end: windowEnd,
+      end: lastDayEnd,
       widened: true,
     };
   }

@@ -13,6 +13,7 @@ import {
   formatNumber,
   formatNumberWithUnit,
 } from "../../../../common/number/format_number";
+import "../../../../components/ha-alert";
 import "../../../../components/ha-card";
 import "../../../../components/ha-svg-icon";
 import "../../../../components/ha-tooltip";
@@ -37,6 +38,7 @@ import {
   computeStandbyPowerFromStatistics,
   getStandbyPowerStatisticIds,
   getStandbyPowerWindow,
+  STANDBY_FALLBACK_DAYS,
   STANDBY_LOWEST_HOURS,
   STANDBY_MIN_DAYS,
   STANDBY_MIN_PERIOD_DAYS,
@@ -57,6 +59,8 @@ interface StandbyPowerResult {
   standby?: StandbyPower;
   /** Average grid price per kWh in the same days. */
   price?: number;
+  /** The statistics could not be fetched. */
+  error?: boolean;
   /** Standby power in W of the period compared with. */
   comparePower?: number;
   labels: Record<string, string>;
@@ -230,7 +234,7 @@ export class HuiEnergyStandbyPowerCard
         ),
       };
     } catch (_err) {
-      // Shown as not enough data
+      result.error = true;
     }
     if (fetchKey === this._fetchKey) {
       this._result = result;
@@ -248,14 +252,18 @@ export class HuiEnergyStandbyPowerCard
       this._config.title ||
       localize("ui.panel.lovelace.cards.energy.standby_power.title");
 
-    const header = (secondary: string) => html`
+    const header = (secondary?: string) => html`
       <div class="header">
         <ha-tile-icon>
           <ha-svg-icon slot="icon" .path=${mdiPowerSleep}></ha-svg-icon>
         </ha-tile-icon>
         <ha-tile-info>
           <span slot="primary">${title}</span>
-          <span slot="secondary">${secondary}</span>
+          ${
+            secondary
+              ? html`<span slot="secondary">${secondary}</span>`
+              : nothing
+          }
         </ha-tile-info>
       </div>
     `;
@@ -270,6 +278,19 @@ export class HuiEnergyStandbyPowerCard
     }
 
     const { standby, price, comparePower, labels, start, end } = this._result;
+
+    if (this._result.error) {
+      return html`
+        <ha-card>
+          ${header()}
+          <ha-alert alert-type="error">
+            ${localize(
+              "ui.panel.lovelace.cards.energy.standby_power.load_error"
+            )}
+          </ha-alert>
+        </ha-card>
+      `;
+    }
 
     if (!standby) {
       return html`
@@ -347,6 +368,7 @@ export class HuiEnergyStandbyPowerCard
           ${localize("ui.panel.lovelace.cards.energy.standby_power.info", {
             hours: STANDBY_LOWEST_HOURS,
             min_days: STANDBY_MIN_PERIOD_DAYS,
+            fallback_days: STANDBY_FALLBACK_DAYS,
           })}
         </ha-tooltip>
 
@@ -488,6 +510,11 @@ export class HuiEnergyStandbyPowerCard
       top: var(--ha-space-1);
       inset-inline-end: var(--ha-space-1);
       color: var(--secondary-text-color);
+    }
+
+    ha-alert {
+      display: block;
+      margin: 0 var(--ha-space-3) var(--ha-space-3);
     }
 
     .loading {

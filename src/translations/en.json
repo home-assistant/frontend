@@ -11007,7 +11007,7 @@
             "standby_power": {
               "title": "Standby power",
               "based_on": "{days} days, {start} – {end}",
-              "info": "The power your home uses when nothing is happening. For each day the {hours} hours with the lowest consumption are averaged, and the middle value of those days is shown. Anything that is on all day counts as standby, also a server or a heat pump during a cold spell. A selected period shorter than {min_days} days uses the last 30 days.",
+              "info": "The power your home uses when nothing is happening. For each day the {hours} hours with the lowest consumption are averaged, and the middle value of those days is shown. Anything that is on all day counts as standby, also a server or a heat pump during a cold spell. A selected period shorter than {min_days} days uses the {fallback_days} days up to its end.",
               "per_year": "per year",
               "share": "of consumption",
               "cost_info": "At your average grid price of {price} per kWh in these days",
@@ -11015,6 +11015,7 @@
               "compare_higher": "{value} higher than the compared period",
               "compare_same": "Same as the compared period",
               "not_enough_data": "Needs at least {days} full days of statistics",
+              "load_error": "The statistics could not be loaded",
               "other_devices": "Other devices",
               "untracked": "Untracked"
             },
