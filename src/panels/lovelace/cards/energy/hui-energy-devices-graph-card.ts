@@ -4,6 +4,7 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { mdiChartDonut, mdiChartBar } from "@mdi/js";
 import { classMap } from "lit/directives/class-map";
+import { keyed } from "lit/directives/keyed";
 import memoizeOne from "memoize-one";
 import type { BarSeriesOption, PieSeriesOption } from "echarts/charts";
 import { PieChart } from "echarts/charts";
@@ -222,25 +223,28 @@ export class HuiEnergyDevicesGraphCard
             "has-header": !!this._config.title,
           })}"
         >
-          <ha-chart-base
-            .data=${this._chartData}
-            .options=${this._createOptions(
-              this._chartType,
-              this._legendData,
-              this._hiddenStats,
-              this._getUnit()
-            )}
-            .height=${`${Math.max(modes.includes("pie") ? 300 : 100, (this._legendData?.length || 0) * 28 + 50)}px`}
-            .sonificationLabelFormatter=${this._sonificationLabel}
-            .extraComponents=${[PieChart]}
-            .expandLegend=${this._config.expand_legend}
-            ?loading=${!this._data}
-            click-label-for-more-info
-            @chart-click=${this._handleChartClick}
-            @dataset-hidden=${this._datasetHidden}
-            @dataset-unhidden=${this._datasetUnhidden}
-            @legend-label-click=${this._handleLegendLabelClick}
-          ></ha-chart-base>
+          ${keyed(
+            this._resource,
+            html`<ha-chart-base
+              .data=${this._chartData}
+              .options=${this._createOptions(
+                this._chartType,
+                this._legendData,
+                this._hiddenStats,
+                this._getUnit()
+              )}
+              .height=${`${Math.max(modes.includes("pie") ? 300 : 100, (this._legendData?.length || 0) * 28 + 50)}px`}
+              .sonificationLabelFormatter=${this._sonificationLabel}
+              .extraComponents=${[PieChart]}
+              .expandLegend=${this._config.expand_legend}
+              ?loading=${!this._data}
+              click-label-for-more-info
+              @chart-click=${this._handleChartClick}
+              @dataset-hidden=${this._datasetHidden}
+              @dataset-unhidden=${this._datasetUnhidden}
+              @legend-label-click=${this._handleLegendLabelClick}
+            ></ha-chart-base>`
+          )}
         </div>
       </ha-card>
     `;

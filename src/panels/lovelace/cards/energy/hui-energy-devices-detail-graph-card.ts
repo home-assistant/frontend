@@ -4,6 +4,7 @@ import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
+import { keyed } from "lit/directives/keyed";
 import memoizeOne from "memoize-one";
 import type { BarSeriesOption } from "echarts/charts";
 import type { TopLevelFormatterParams } from "echarts/types/dist/shared";
@@ -198,26 +199,29 @@ export class HuiEnergyDevicesDetailGraphCard
             "has-header": !!this._config.title,
           })}"
         >
-          <ha-chart-base
-            .data=${this._chartData}
-            .options=${this._createOptions(
-              this._start,
-              this._end,
-              this._i18n.locale,
-              this._hassConfig,
-              this._unit,
-              this._compareStart,
-              this._compareEnd,
-              this._yAxisFractionDigits,
-              this._legendData
-            )}
-            .expandLegend=${this._config.expand_legend}
-            ?loading=${!this._data}
-            click-label-for-more-info
-            @dataset-hidden=${this._datasetHidden}
-            @dataset-unhidden=${this._datasetUnhidden}
-            @legend-label-click=${this._handleLegendLabelClick}
-          ></ha-chart-base>
+          ${keyed(
+            this._resource,
+            html`<ha-chart-base
+              .data=${this._chartData}
+              .options=${this._createOptions(
+                this._start,
+                this._end,
+                this._i18n.locale,
+                this._hassConfig,
+                this._unit,
+                this._compareStart,
+                this._compareEnd,
+                this._yAxisFractionDigits,
+                this._legendData
+              )}
+              .expandLegend=${this._config.expand_legend}
+              ?loading=${!this._data}
+              click-label-for-more-info
+              @dataset-hidden=${this._datasetHidden}
+              @dataset-unhidden=${this._datasetUnhidden}
+              @legend-label-click=${this._handleLegendLabelClick}
+            ></ha-chart-base>`
+          )}
         </div>
       </ha-card>
     `;
