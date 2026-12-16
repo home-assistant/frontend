@@ -48,7 +48,7 @@ export class HaTextArea extends WaInputMixin(LitElement) {
   @property({ type: Number })
   public rows?: number;
 
-  @property()
+  @property({ reflect: true })
   public resize: "none" | "vertical" | "horizontal" | "both" | "auto" = "none";
 
   @query("wa-textarea")
