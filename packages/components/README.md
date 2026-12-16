@@ -157,7 +157,8 @@ Shared code lives in `src/utils/`: `registration/` for defining elements
 (global and scoped), `element/` for helpers that components use
 themselves, like slot checks, and `popup/` for the base of floating elements
 like `hac-popover`, positioned with
-[Floating UI](https://floating-ui.com).
+[Floating UI](https://floating-ui.com), and `field/` for the base of form
+fields like `hac-input`.
 
 Entry points are mapped with subpath patterns in `package.json`, so a new
 element directory needs no `package.json` change. Only `global.ts` files have

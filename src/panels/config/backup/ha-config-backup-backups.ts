@@ -18,7 +18,6 @@ import { QueryParamsController } from "../../../common/controllers/query-params-
 import { relativeTime } from "../../../common/datetime/relative_time";
 import { consume } from "../../../common/decorators/consume";
 import { storage } from "../../../common/decorators/storage";
-import { transform } from "../../../common/decorators/transform";
 import { fireEvent, type HASSDomEvent } from "../../../common/dom/fire_event";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import { navigate } from "../../../common/navigate";
@@ -91,7 +90,6 @@ import { haStyle } from "../../../resources/styles";
 import type {
   HomeAssistantApi,
   HomeAssistantConfig,
-  HomeAssistantUI,
   Route,
 } from "../../../types";
 import { brandsUrl } from "../../../util/brands-url";
@@ -118,9 +116,10 @@ class HaConfigBackupBackups extends LitElement {
   private _hassConfig!: HomeAssistantConfig;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: ({ themes }) => themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes?.darkMode,
   })
   private _darkMode?: boolean;
 

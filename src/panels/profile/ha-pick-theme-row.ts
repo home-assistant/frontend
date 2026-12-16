@@ -5,7 +5,6 @@ import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../common/decorators/consume";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent, type HASSDomEvent } from "../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import "../../components/ha-button";
@@ -21,12 +20,7 @@ import {
   subscribeThemePreferences,
 } from "../../data/theme";
 import type { Themes } from "../../data/ws-themes";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantConnection,
-  HomeAssistantUI,
-  ThemeSettings,
-} from "../../types";
+import type { ThemeSettings } from "../../types";
 import { documentationUrlForVersion } from "../../util/documentation-url";
 import { clearSelectedThemeState } from "../../util/ha-pref-storage";
 
@@ -49,25 +43,28 @@ export class HaPickThemeRow extends LitElement {
   );
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, ThemeState>({
-    transformer: function (this: HaPickThemeRow, ui) {
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: function (this: HaPickThemeRow, ui) {
       return ui ? this._pickThemeState(ui.themes, ui.selectedTheme) : undefined;
     },
   })
   private _themeState?: ThemeState;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string | undefined>({
-    transformer: (value) => value?.config?.version,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config?.version,
   })
   private _haVersion?: string;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: (value) => value?.connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
   })
   private _connection?: Connection;
 

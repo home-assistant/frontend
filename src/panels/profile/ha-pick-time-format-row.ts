@@ -4,7 +4,6 @@ import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { formatTime } from "../../common/datetime/format_time";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import "../../components/ha-card";
 import type { HaSelectSelectEvent } from "../../components/ha-select";
@@ -12,10 +11,7 @@ import "../../components/ha-select";
 import "../../components/ha-settings-row";
 import { configContext, internationalizationContext } from "../../data/context";
 import { TimeFormat } from "../../data/translation";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantInternationalization,
-} from "../../types";
+import type { HomeAssistantInternationalization } from "../../types";
 
 @customElement("ha-pick-time-format-row")
 class TimeFormatRow extends LitElement {
@@ -24,9 +20,10 @@ class TimeFormatRow extends LitElement {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _config!: HassConfig;
 

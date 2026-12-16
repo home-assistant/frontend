@@ -46,7 +46,7 @@ Built on `LitElement`. Renders an `ha-input` with a copy button next to it.
 **Function** `[review]`
 
 - `function.1` Copies the real value to the clipboard and shows a localised toast.
-- `function.2` Mismatch: the JSDoc calls it a read-only input, but read-only is off by default.
+- `function.2` Editable by default. `readonly` makes the inner input read-only.
 
 **Variants**
 
@@ -94,5 +94,6 @@ A `LitElement` that renders `ha-input`, `ha-icon-button` and `ha-button`. No cus
 
 ## 5. Decision log
 
-| Date | Decision | Reason | By  |
-| ---- | -------- | ------ | --- |
+| Date       | Decision                                                    | Reason                                                      | By          |
+| ---------- | ----------------------------------------------------------- | ----------------------------------------------------------- | ----------- |
+| 2026-12-16 | Editable by default, the JSDoc no longer calls it read-only | The URL form uses it as an editable field. Agreed on Slack. | bramkragten |

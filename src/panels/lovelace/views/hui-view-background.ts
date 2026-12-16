@@ -5,7 +5,6 @@ import type { PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
 import { consumeEntityState } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import {
   apiContext,
   connectionContext,
@@ -13,7 +12,7 @@ import {
 } from "../../../data/context";
 import type { LovelaceViewBackgroundConfig } from "../../../data/lovelace/config/view";
 import type { Themes } from "../../../data/ws-themes";
-import type { HomeAssistantConnection, HomeAssistantUI } from "../../../types";
+import type { HomeAssistantConnection } from "../../../types";
 import {
   getImageEntityIdFromMediaSourceContentId,
   isMediaSourceContentId,
@@ -35,17 +34,19 @@ export class HUIViewBackground extends LitElement {
   private _stateObj?: HassEntityState;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, Themes>({
-    transformer: ({ themes }) => themes,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes,
   })
   // @ts-ignore re-applies the theme background only, its value is never read
   private _themes?: Themes;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, HomeAssistantConnection["hassUrl"]>({
-    transformer: ({ hassUrl }) => hassUrl,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ hassUrl }) => hassUrl,
   })
   private _hassUrl!: HomeAssistantConnection["hassUrl"];
 

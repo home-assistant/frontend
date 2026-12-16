@@ -2,7 +2,6 @@ import type { Connection, UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
-import { transform } from "../../../common/decorators/transform";
 import { debounce } from "../../../common/util/debounce";
 import type {
   BackupAgent,
@@ -25,7 +24,7 @@ import { subscribeConfigEntries } from "../../../data/config_entries";
 import { apiContext, connectionContext } from "../../../data/context";
 import type { RouterOptions } from "../../../layouts/hass-router-page";
 import { HassRouterPage } from "../../../layouts/hass-router-page";
-import type { HomeAssistantApi, HomeAssistantConnection } from "../../../types";
+import type { HomeAssistantApi } from "../../../types";
 import { showToast } from "../../../util/toast";
 import "./ha-config-backup-backups";
 import "./ha-config-backup-overview";
@@ -60,9 +59,10 @@ class HaConfigBackup extends HassRouterPage {
   > = {};
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection | undefined>({
-    transformer: (value) => value?.connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
   })
   private _connection?: Connection;
 

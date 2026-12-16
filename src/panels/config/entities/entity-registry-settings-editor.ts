@@ -1,6 +1,11 @@
 import "@home-assistant/webawesome/dist/components/divider/divider";
+import type { ContextType } from "@lit/context";
 import { mdiContentCopy, mdiRestore } from "@mdi/js";
-import type { HassEntityState } from "home-assistant-js-websocket";
+import type {
+  Connection,
+  HassEntityState,
+  HassEntityStates,
+} from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -59,6 +64,14 @@ import {
   createConfigFlow,
   handleConfigFlowStep,
 } from "../../../data/config_flow";
+import {
+  apiContext,
+  configContext,
+  connectionContext,
+  internationalizationContext,
+  registriesContext,
+  statesContext,
+} from "../../../data/context";
 import {
   dirtyStateContext,
   type DirtyStateContext,
@@ -248,8 +261,6 @@ const computeDeviceClassOptions = (
 
 @customElement("entity-registry-settings-editor")
 export class EntityRegistrySettingsEditor extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Object }) public entry!: ExtEntityRegistryEntry;
 
   @property({ type: Boolean, attribute: "hide-name" }) public hideName = false;
@@ -259,6 +270,48 @@ export class EntityRegistrySettingsEditor extends LitElement {
   @property({ type: Boolean }) public disabled = false;
 
   @property({ attribute: false }) public helperConfigEntry?: ConfigEntry;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries!: ContextType<typeof registriesContext>;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config,
+  })
+  private _hassConfig!: HomeAssistant["config"];
+
+  @state()
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
+  })
+  private _connection!: Connection;
+
+  // For willUpdate, which runs before _stateObj follows a new entry
+  private _allStates?: HassEntityStates;
+
+  @state()
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: EntityRegistrySettingsEditor, states) {
+      this._allStates = states ?? undefined;
+      return this.entry ? states?.[this.entry.entity_id] : undefined;
+    },
+    watch: ["entry"],
+  })
+  private _stateObj?: HassEntityState;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @consume({ context: dirtyStateContext, subscribe: true })
   @state()
@@ -333,7 +386,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
   protected willUpdate(changedProperties: PropertyValues<this>) {
     super.willUpdate(changedProperties);
     this._device = this.entry.device_id
-      ? this.hass.devices[this.entry.device_id]
+      ? this._registries.devices?.[this.entry.device_id]
       : undefined;
     if (
       !changedProperties.has("entry") ||
@@ -357,17 +410,16 @@ export class EntityRegistrySettingsEditor extends LitElement {
 
     const domain = computeDomain(this.entry.entity_id);
 
-    if (domain === "camera" && isComponentLoaded(this.hass.config, "stream")) {
-      const stateObj: HassEntityState | undefined =
-        this.hass.states[this.entry.entity_id];
+    const stateObj: HassEntityState | undefined =
+      this._allStates?.[this.entry.entity_id];
+
+    if (domain === "camera" && isComponentLoaded(this._hassConfig, "stream")) {
       if (stateObj && supportsFeature(stateObj, CameraEntityFeature.STREAM)) {
         this._fetchCameraPrefs();
       }
     }
 
     if (domain === "number" || domain === "sensor") {
-      const stateObj: HassEntityState | undefined =
-        this.hass.states[this.entry.entity_id];
       this._unit_of_measurement = stateObj?.attributes?.unit_of_measurement;
     }
 
@@ -393,8 +445,6 @@ export class EntityRegistrySettingsEditor extends LitElement {
     }
 
     if (domain === "weather") {
-      const stateObj: HassEntityState | undefined =
-        this.hass.states[this.entry.entity_id];
       this._precipitation_unit = stateObj?.attributes?.precipitation_unit;
       this._pressure_unit = stateObj?.attributes?.pressure_unit;
       this._temperature_unit = stateObj?.attributes?.temperature_unit;
@@ -419,7 +469,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
   private _precisionLabel(precision?: number, stateValue?: string) {
     const stateValueNumber = Number(stateValue);
     const value = !isNaN(stateValueNumber) ? stateValue! : 0;
-    return formatNumber(value, this.hass.locale, {
+    return formatNumber(value, this._i18n.locale, {
       minimumFractionDigits: precision,
       maximumFractionDigits: precision,
     });
@@ -439,7 +489,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
     if (changedProps.has("helperConfigEntry")) {
       if (this.helperConfigEntry?.domain === "switch_as_x") {
         this._switchAsDomain = computeDomain(this.entry.entity_id);
-        this.hass.loadBackendTranslation("title", SWITCH_AS_DOMAINS, false);
+        this._i18n.loadBackendTranslation("title", SWITCH_AS_DOMAINS, false);
       } else {
         this._switchAsDomain = "switch";
         this._switchAsInvert = false;
@@ -480,7 +530,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
 
       if (domain === "number" && this._effectiveDeviceClass) {
         const { units } = await getNumberDeviceClassConvertibleUnits(
-          this.hass,
+          this._api.callWS,
           this._effectiveDeviceClass
         );
         this._numberDeviceClassConvertibleUnits = units;
@@ -489,7 +539,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
       }
       if (domain === "sensor" && this._effectiveDeviceClass) {
         const { units } = await getSensorDeviceClassConvertibleUnits(
-          this.hass.callWS,
+          this._api.callWS,
           this._effectiveDeviceClass
         );
         this._sensorDeviceClassConvertibleUnits = units;
@@ -500,11 +550,11 @@ export class EntityRegistrySettingsEditor extends LitElement {
     if (changedProps.has("_entityId")) {
       const domain = computeDomain(this.entry.entity_id);
       if (domain === "switch") {
-        this.hass.loadBackendTranslation("title", SWITCH_AS_DOMAINS, false);
+        this._i18n.loadBackendTranslation("title", SWITCH_AS_DOMAINS, false);
       }
 
       if (domain === "weather") {
-        const { units } = await getWeatherConvertibleUnits(this.hass);
+        const { units } = await getWeatherConvertibleUnits(this._api.callWS);
         this._weatherConvertibleUnits = units;
       } else {
         this._weatherConvertibleUnits = undefined;
@@ -516,8 +566,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
     if (this.entry.entity_id !== this._origEntityId) {
       return nothing;
     }
-    const stateObj: HassEntityState | undefined =
-      this.hass.states[this.entry.entity_id];
+    const stateObj = this._stateObj;
 
     const domain = computeDomain(this.entry.entity_id);
 
@@ -541,30 +590,30 @@ export class EntityRegistrySettingsEditor extends LitElement {
         !this.hideName && this._device
           ? html`<ha-row-item wrap-supporting-text class="main-entity">
               <span slot="headline"
-                >${this.hass.localize(
+                >${this._i18n.localize(
                   "ui.dialogs.entity_registry.editor.main_entity",
                   {
                     device: computeDeviceNameDisplay(
                       this._device,
-                      this.hass.localize
+                      this._i18n.localize
                     ),
                   }
                 )}</span
               >
               <span slot="supporting-text"
-                >${this.hass.localize(
+                >${this._i18n.localize(
                   "ui.dialogs.entity_registry.editor.main_entity_description"
                 )}
                 ${
                   this._isMainEntity
-                    ? this.hass.localize(
+                    ? this._i18n.localize(
                         "ui.dialogs.entity_registry.editor.change_device_settings",
                         {
                           link: html`<button
                             class="link"
                             @click=${this._openDeviceSettings}
                           >
-                            ${this.hass.localize(
+                            ${this._i18n.localize(
                               "ui.dialogs.entity_registry.editor.change_device_name_link"
                             )}
                           </button>`,
@@ -575,12 +624,12 @@ export class EntityRegistrySettingsEditor extends LitElement {
               >
               <ha-switch
                 slot="end"
-                .accessibleLabel=${this.hass.localize(
+                .accessibleLabel=${this._i18n.localize(
                   "ui.dialogs.entity_registry.editor.main_entity",
                   {
                     device: computeDeviceNameDisplay(
                       this._device,
-                      this.hass.localize
+                      this._i18n.localize
                     ),
                   }
                 )}
@@ -598,7 +647,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
               inset-label
               class="name"
               .value=${this._name}
-              .label=${this.hass.localize(
+              .label=${this._i18n.localize(
                 "ui.dialogs.entity_registry.editor.name"
               )}
               .disabled=${this.disabled}
@@ -609,7 +658,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
                   ? html`<ha-icon-button
                       slot="end"
                       .path=${mdiRestore}
-                      .label=${this.hass.localize(
+                      .label=${this._i18n.localize(
                         "ui.dialogs.entity_registry.editor.restore_name"
                       )}
                       .disabled=${this.disabled}
@@ -626,7 +675,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
               <ha-icon-picker
                 .value=${this._icon}
                 @value-changed=${this._iconChanged}
-                .label=${this.hass.localize(
+                .label=${this._i18n.localize(
                   "ui.dialogs.entity_registry.editor.icon"
                 )}
                 .placeholder=${
@@ -635,18 +684,18 @@ export class EntityRegistrySettingsEditor extends LitElement {
                   (previewStateObj &&
                     until(
                       entityIcon(
-                        this.hass.entities,
-                        this.hass.config,
-                        this.hass.connection,
+                        this._registries.entities,
+                        this._hassConfig,
+                        this._connection,
                         previewStateObj
                       )
                     )) ||
                   until(
                     entryIcon(
-                      this.hass.config,
-                      this.hass.connection,
+                      this._hassConfig,
+                      this._connection,
                       this.entry,
-                      this.hass.states[this.entry.entity_id]
+                      stateObj
                     )
                   )
                 }
@@ -668,7 +717,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
       ${
         domain === "switch"
           ? html`<ha-select
-              .label=${this.hass.localize(
+              .label=${this._i18n.localize(
                 "ui.dialogs.entity_registry.editor.device_class"
               )}
               @selected=${this._switchAsDomainChanged}
@@ -685,7 +734,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
                     this._effectiveDeviceClass === "switch")
                 }
               >
-                ${domainToName(this.hass.localize, "switch")}
+                ${domainToName(this._i18n.localize, "switch")}
               </ha-dropdown-item>
               <ha-dropdown-item
                 value="outlet"
@@ -694,14 +743,14 @@ export class EntityRegistrySettingsEditor extends LitElement {
                   this._effectiveDeviceClass === "outlet"
                 }
               >
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.dialogs.entity_registry.editor.device_classes.switch.outlet"
                 )}
               </ha-dropdown-item>
               <wa-divider></wa-divider>
               ${this._switchAsDomainsSorted(
                 SWITCH_AS_DOMAINS,
-                this.hass.localize
+                this._i18n.localize
               ).map(
                 (entry) => html`
                   <ha-dropdown-item
@@ -715,7 +764,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
             </ha-select>`
           : this.helperConfigEntry?.domain === "switch_as_x"
             ? html`<ha-select
-                  .label=${this.hass.localize(
+                  .label=${this._i18n.localize(
                     "ui.dialogs.entity_registry.editor.switch_as_x"
                   )}
                   .value=${this._switchAsLabel(this._switchAsDomain)}
@@ -725,18 +774,18 @@ export class EntityRegistrySettingsEditor extends LitElement {
                     value="switch"
                     .selected=${this._switchAsDomain === "switch"}
                   >
-                    ${domainToName(this.hass.localize, "switch")}
+                    ${domainToName(this._i18n.localize, "switch")}
                   </ha-dropdown-item>
                   <ha-dropdown-item
                     .value=${domain}
                     .selected=${this._switchAsDomain === domain}
                   >
-                    ${domainToName(this.hass.localize, domain)}
+                    ${domainToName(this._i18n.localize, domain)}
                   </ha-dropdown-item>
                   <wa-divider></wa-divider>
                   ${this._switchAsDomainsSorted(
                     SWITCH_AS_DOMAINS,
-                    this.hass.localize
+                    this._i18n.localize
                   ).map((entry) =>
                     domain === entry.domain
                       ? nothing
@@ -759,12 +808,12 @@ export class EntityRegistrySettingsEditor extends LitElement {
                           @change=${this._switchAsInvertChanged}
                         >
                           <span slot="headline"
-                            >${this.hass.localize(
+                            >${this._i18n.localize(
                               "ui.dialogs.entity_registry.editor.invert.label"
                             )}</span
                           >
                           <span slot="supporting-text"
-                            >${this.hass.localize(
+                            >${this._i18n.localize(
                               `ui.dialogs.entity_registry.editor.invert.descriptions.${this._switchAsDomain}`
                             )}</span
                           >
@@ -784,7 +833,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
         )
           ? html`
               <ha-select
-                .label=${this.hass.localize(
+                .label=${this._i18n.localize(
                   "ui.dialogs.entity_registry.editor.unit_of_measurement"
                 )}
                 .value=${
@@ -802,11 +851,11 @@ export class EntityRegistrySettingsEditor extends LitElement {
         domain === "lock"
           ? html`
               <ha-input
-                .validationMessage=${this.hass.localize(
+                .validationMessage=${this._i18n.localize(
                   "ui.dialogs.entity_registry.editor.default_code_error"
                 )}
                 .value=${this._defaultCode == null ? "" : this._defaultCode}
-                .label=${this.hass.localize(
+                .label=${this._i18n.localize(
                   "ui.dialogs.entity_registry.editor.default_code"
                 )}
                 type="password"
@@ -823,7 +872,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
           ? html`
               <ha-input
                 .value=${this._defaultCode == null ? "" : this._defaultCode}
-                .label=${this.hass.localize(
+                .label=${this._i18n.localize(
                   "ui.dialogs.entity_registry.editor.default_code"
                 )}
                 type="password"
@@ -839,7 +888,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
           ? html`
               <ha-color-picker
                 .value=${this._calendarColor ?? ""}
-                .label=${this.hass.localize(
+                .label=${this._i18n.localize(
                   "ui.dialogs.entity_registry.editor.calendar_color"
                 )}
                 .disabled=${this.disabled}
@@ -854,7 +903,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
           ? html`
               <ha-entity-picker
                 .value=${this._associatedZone}
-                .label=${this.hass.localize(
+                .label=${this._i18n.localize(
                   "ui.dialogs.entity_registry.editor.associated_zone"
                 )}
                 .includeDomains=${ZONE_DOMAINS}
@@ -873,7 +922,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
         )
           ? html`
               <ha-select
-                .label=${this.hass.localize(
+                .label=${this._i18n.localize(
                   "ui.dialogs.entity_registry.editor.unit_of_measurement"
                 )}
                 .value=${
@@ -896,7 +945,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
           stateObj?.attributes.state_class)
           ? html`
               <ha-select
-                .label=${this.hass.localize(
+                .label=${this._i18n.localize(
                   "ui.dialogs.entity_registry.editor.precision"
                 )}
                 .value=${
@@ -908,7 +957,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
                 .options=${[
                   {
                     value: "default",
-                    label: this.hass.localize(
+                    label: this._i18n.localize(
                       "ui.dialogs.entity_registry.editor.precision_default",
                       {
                         value: this._precisionLabel(
@@ -932,7 +981,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
         domain === "weather"
           ? html`
               <ha-select
-                .label=${this.hass.localize(
+                .label=${this._i18n.localize(
                   "ui.dialogs.entity_registry.editor.precipitation_unit"
                 )}
                 .value=${this._precipitation_unit || undefined}
@@ -941,7 +990,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
               >
               </ha-select>
               <ha-select
-                .label=${this.hass.localize(
+                .label=${this._i18n.localize(
                   "ui.dialogs.entity_registry.editor.pressure_unit"
                 )}
                 .value=${this._pressure_unit || undefined}
@@ -950,7 +999,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
               >
               </ha-select>
               <ha-select
-                .label=${this.hass.localize(
+                .label=${this._i18n.localize(
                   "ui.dialogs.entity_registry.editor.temperature_unit"
                 )}
                 .value=${this._temperature_unit || undefined}
@@ -959,7 +1008,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
               >
               </ha-select>
               <ha-select
-                .label=${this.hass.localize(
+                .label=${this._i18n.localize(
                   "ui.dialogs.entity_registry.editor.visibility_unit"
                 )}
                 .value=${this._visibility_unit || undefined}
@@ -968,7 +1017,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
               >
               </ha-select>
               <ha-select
-                .label=${this.hass.localize(
+                .label=${this._i18n.localize(
                   "ui.dialogs.entity_registry.editor.wind_speed_unit"
                 )}
                 .value=${this._wind_speed_unit || undefined}
@@ -983,7 +1032,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
         class="entityId"
         .value=${computeObjectId(this._entityId)}
         .inputPrefix=${domain + "."}
-        .label=${this.hass.localize(
+        .label=${this._i18n.localize(
           "ui.dialogs.entity_registry.editor.entity_id"
         )}
         .disabled=${this.disabled}
@@ -998,7 +1047,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
           slot="end"
           @click=${this._restoreEntityId}
           .path=${mdiRestore}
-          .label=${this.hass.localize(
+          .label=${this._i18n.localize(
             "ui.dialogs.entity_registry.editor.restore_entity_id"
           )}
         ></ha-icon-button>
@@ -1006,7 +1055,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
           slot="end"
           @click=${this._copyEntityId}
           .path=${mdiContentCopy}
-          .label=${this.hass.localize(
+          .label=${this._i18n.localize(
             "ui.dialogs.entity_registry.editor.copy_entity_id"
           )}
         ></ha-icon-button>
@@ -1035,37 +1084,37 @@ export class EntityRegistrySettingsEditor extends LitElement {
                 @change=${this._handleCameraPrefsChanged}
               >
                 <span slot="headline"
-                  >${this.hass.localize(
+                  >${this._i18n.localize(
                     "ui.dialogs.entity_registry.editor.stream.preload_stream"
                   )}</span
                 >
                 <span slot="supporting-text"
-                  >${this.hass.localize(
+                  >${this._i18n.localize(
                     "ui.dialogs.entity_registry.editor.stream.preload_stream_description"
                   )}</span
                 >
               </ha-list-item-switch>
               <ha-row-item wrap-supporting-text>
                 <span slot="headline"
-                  >${this.hass.localize(
+                  >${this._i18n.localize(
                     "ui.dialogs.entity_registry.editor.stream.stream_orientation"
                   )}</span
                 >
                 <span slot="supporting-text"
-                  >${this.hass.localize(
+                  >${this._i18n.localize(
                     "ui.dialogs.entity_registry.editor.stream.stream_orientation_description"
                   )}</span
                 >
                 <ha-select
                   slot="supporting-text"
-                  .label=${this.hass.localize(
+                  .label=${this._i18n.localize(
                     "ui.dialogs.entity_registry.editor.stream.stream_orientation"
                   )}
                   .disabled=${this.disabled}
                   @selected=${this._handleCameraOrientationChanged}
                   .options=${CAMERA_ORIENTATIONS.map((num) => ({
                     value: num.toString(),
-                    label: this.hass.localize(
+                    label: this._i18n.localize(
                       ("ui.dialogs.entity_registry.editor.stream.stream_orientation_" +
                         num.toString()) as LocalizeKeys
                     ),
@@ -1090,22 +1139,22 @@ export class EntityRegistrySettingsEditor extends LitElement {
                   @click=${this._showOptionsFlow}
                 >
                   <span slot="headline"
-                    >${this.hass.localize(
+                    >${this._i18n.localize(
                       "ui.dialogs.entity_registry.editor.configure_state",
                       {
                         integration: domainToName(
-                          this.hass.localize,
+                          this._i18n.localize,
                           this.helperConfigEntry.domain
                         ),
                       }
                     )}</span
                   >
                   <span slot="supporting-text"
-                    >${this.hass.localize(
+                    >${this._i18n.localize(
                       "ui.dialogs.entity_registry.editor.configure_state_secondary",
                       {
                         integration: domainToName(
-                          this.hass.localize,
+                          this._i18n.localize,
                           this.helperConfigEntry.domain
                         ),
                       }
@@ -1123,7 +1172,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
           @click=${this._handleVoiceAssistantsClicked}
         >
           <span slot="headline"
-            >${this.hass.localize(
+            >${this._i18n.localize(
               "ui.dialogs.entity_registry.editor.voice_assistants"
             )}</span
           >
@@ -1133,7 +1182,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
                 ? this.entry.aliases
                     .filter((a): a is string => a !== null)
                     .join(", ")
-                : this.hass.localize(
+                : this._i18n.localize(
                     "ui.dialogs.entity_registry.editor.no_aliases"
                   )
             }
@@ -1152,12 +1201,12 @@ export class EntityRegistrySettingsEditor extends LitElement {
                   @click=${this._handleVacuumSegmentMappingClicked}
                 >
                   <span slot="headline"
-                    >${this.hass.localize(
+                    >${this._i18n.localize(
                       "ui.dialogs.vacuum_segment_mapping.title"
                     )}</span
                   >
                   <span slot="supporting-text">
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       "ui.dialogs.vacuum_segment_mapping.description"
                     )}
                   </span>
@@ -1172,10 +1221,10 @@ export class EntityRegistrySettingsEditor extends LitElement {
         this._disabledBy !== "user" &&
         this._disabledBy !== "integration"
           ? html`<ha-alert alert-type="warning"
-              >${this.hass.localize(
+              >${this._i18n.localize(
                 "ui.dialogs.entity_registry.editor.enabled_cause",
                 {
-                  cause: this.hass.localize(
+                  cause: this._i18n.localize(
                     `config_entry.disabled_by.${this._disabledBy!}`
                   ),
                 }
@@ -1197,12 +1246,12 @@ export class EntityRegistrySettingsEditor extends LitElement {
         @change=${this._enabledChanged}
       >
         <span slot="headline"
-          >${this.hass.localize(
+          >${this._i18n.localize(
             "ui.dialogs.entity_registry.editor.enabled_label"
           )}</span
         >
         <span slot="supporting-text"
-          >${this.hass.localize(
+          >${this._i18n.localize(
             "ui.dialogs.entity_registry.editor.enabled_description"
           )}</span
         >
@@ -1211,10 +1260,10 @@ export class EntityRegistrySettingsEditor extends LitElement {
       ${
         this._hiddenBy && this._hiddenBy !== "user"
           ? html`<ha-alert alert-type="warning"
-              >${this.hass.localize(
+              >${this._i18n.localize(
                 "ui.dialogs.entity_registry.editor.hidden_cause",
                 {
-                  cause: this.hass.localize(
+                  cause: this._i18n.localize(
                     `config_entry.hidden_by.${this._hiddenBy!}`
                   ),
                 }
@@ -1230,12 +1279,12 @@ export class EntityRegistrySettingsEditor extends LitElement {
         @change=${this._hiddenChanged}
       >
         <span slot="headline"
-          >${this.hass.localize(
+          >${this._i18n.localize(
             "ui.dialogs.entity_registry.editor.visible_label"
           )}</span
         >
         <span slot="supporting-text"
-          >${this.hass.localize(
+          >${this._i18n.localize(
             "ui.dialogs.entity_registry.editor.hidden_explanation"
           )}</span
         >
@@ -1246,21 +1295,17 @@ export class EntityRegistrySettingsEditor extends LitElement {
           ? html`
               <ha-row-item wrap-supporting-text class="device-area">
                 <span slot="headline"
-                  >${this.hass.localize(
+                  >${this._i18n.localize(
                     "ui.dialogs.entity_registry.editor.use_device_area"
                   )}
                   ${
-                    this.hass.devices[this.entry.device_id].area_id
-                      ? `(${
-                          this.hass.areas[
-                            this.hass.devices[this.entry.device_id].area_id!
-                          ]?.name
-                        })`
+                    this._device?.area_id
+                      ? `(${this._registries.areas?.[this._device.area_id]?.name})`
                       : nothing
                   }</span
                 >
                 <span slot="supporting-text"
-                  >${this.hass.localize(
+                  >${this._i18n.localize(
                     !this._hasOwnName
                       ? "ui.dialogs.entity_registry.editor.use_device_area_required"
                       : "ui.dialogs.entity_registry.editor.change_device_settings",
@@ -1269,7 +1314,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
                         class="link"
                         @click=${this._openDeviceSettings}
                       >
-                        ${this.hass.localize(
+                        ${this._i18n.localize(
                           "ui.dialogs.entity_registry.editor.change_device_area_link"
                         )}
                       </button>`,
@@ -1278,7 +1323,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
                 >
                 <ha-switch
                   slot="end"
-                  .accessibleLabel=${this.hass.localize(
+                  .accessibleLabel=${this._i18n.localize(
                     "ui.dialogs.entity_registry.editor.use_device_area"
                   )}
                   .checked=${live(
@@ -1309,15 +1354,17 @@ export class EntityRegistrySettingsEditor extends LitElement {
   > {
     if (this._useDeviceArea && this._areaId) {
       const confirmed = await showConfirmationDialog(this, {
-        title: this.hass.localize(
+        title: this._i18n.localize(
           "ui.dialogs.entity_registry.editor.use_device_area_confirm_title"
         ),
-        text: this.hass.localize(
+        text: this._i18n.localize(
           "ui.dialogs.entity_registry.editor.use_device_area_confirm_text",
-          { area: this.hass.areas[this._areaId]?.name ?? this._areaId }
+          {
+            area: this._registries.areas?.[this._areaId]?.name ?? this._areaId,
+          }
         ),
-        confirmText: this.hass.localize("ui.common.save"),
-        dismissText: this.hass.localize("ui.common.cancel"),
+        confirmText: this._i18n.localize("ui.common.save"),
+        dismissText: this._i18n.localize("ui.common.cancel"),
       });
       if (!confirmed) {
         return undefined;
@@ -1343,8 +1390,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
       params.device_class = this._deviceClass;
     }
 
-    const stateObj: HassEntityState | undefined =
-      this.hass.states[this.entry.entity_id];
+    const stateObj = this._stateObj;
     const domain = computeDomain(this.entry.entity_id);
 
     if (
@@ -1432,20 +1478,20 @@ export class EntityRegistrySettingsEditor extends LitElement {
     }
 
     const result = await updateEntityRegistryEntry(
-      this.hass!.callWS,
+      this._api.callWS,
       this.entry.entity_id,
       params
     );
     if (result.require_restart) {
       showAlertDialog(this, {
-        text: this.hass.localize(
+        text: this._i18n.localize(
           "ui.dialogs.entity_registry.editor.enabled_restart_confirm"
         ),
       });
     }
     if (result.reload_delay) {
       showAlertDialog(this, {
-        text: this.hass.localize(
+        text: this._i18n.localize(
           "ui.dialogs.entity_registry.editor.enabled_delay_confirm",
           { delay: result.reload_delay }
         ),
@@ -1456,23 +1502,23 @@ export class EntityRegistrySettingsEditor extends LitElement {
       // generate config flow for switch_as_x
       if (
         await showConfirmationDialog(this, {
-          text: this.hass!.localize(
+          text: this._i18n.localize(
             "ui.dialogs.entity_registry.editor.switch_as_x_confirm",
             {
               domain: autoCaseNoun(
-                domainToName(this.hass.localize, this._switchAsDomain),
-                this.hass.locale.language
+                domainToName(this._i18n.localize, this._switchAsDomain),
+                this._i18n.locale.language
               ),
             }
           ),
         })
       ) {
         const configFlow = await createConfigFlow(
-          this.hass.callApi,
+          this._api.callApi,
           "switch_as_x"
         );
         const configFlowResult = (await handleConfigFlowStep(
-          this.hass.callApi,
+          this._api.callApi,
           configFlow.flow_id,
           {
             entity_id: this._entityId.trim(),
@@ -1501,25 +1547,25 @@ export class EntityRegistrySettingsEditor extends LitElement {
         await showConfirmationDialog(this, {
           text:
             this._switchAsDomain === "switch"
-              ? this.hass!.localize(
+              ? this._i18n.localize(
                   "ui.dialogs.entity_registry.editor.switch_as_x_remove_confirm",
                   {
                     domain: autoCaseNoun(
-                      domainToName(this.hass.localize, domain),
-                      this.hass.locale.language
+                      domainToName(this._i18n.localize, domain),
+                      this._i18n.locale.language
                     ),
                   }
                 )
-              : this.hass!.localize(
+              : this._i18n.localize(
                   "ui.dialogs.entity_registry.editor.switch_as_x_change_confirm",
                   {
                     domain_1: autoCaseNoun(
-                      domainToName(this.hass.localize, domain),
-                      this.hass.locale.language
+                      domainToName(this._i18n.localize, domain),
+                      this._i18n.locale.language
                     ),
                     domain_2: autoCaseNoun(
-                      domainToName(this.hass.localize, this._switchAsDomain),
-                      this.hass.locale.language
+                      domainToName(this._i18n.localize, this._switchAsDomain),
+                      this._i18n.locale.language
                     ),
                   }
                 ),
@@ -1527,7 +1573,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
       ) {
         const origEntityId = this.entry.options?.switch_as_x?.entity_id;
         // remove current helper
-        await deleteConfigEntry(this.hass, this.helperConfigEntry.entry_id);
+        await deleteConfigEntry(this._api, this.helperConfigEntry.entry_id);
 
         if (!origEntityId) {
           // should not happen, guard for types
@@ -1537,11 +1583,11 @@ export class EntityRegistrySettingsEditor extends LitElement {
           close = false;
         } else {
           const configFlow = await createConfigFlow(
-            this.hass.callApi,
+            this._api.callApi,
             "switch_as_x"
           );
           const configFlowResult = (await handleConfigFlowStep(
-            this.hass.callApi,
+            this._api.callApi,
             configFlow.flow_id,
             {
               entity_id: origEntityId,
@@ -1573,10 +1619,10 @@ export class EntityRegistrySettingsEditor extends LitElement {
         // should not happen, guard for types
       } else {
         const configFlow = await createOptionsFlow(
-          this.hass,
+          this._api.callApi,
           this.helperConfigEntry.entry_id
         );
-        await handleOptionsFlowStep(this.hass, configFlow.flow_id, {
+        await handleOptionsFlowStep(this._api.callApi, configFlow.flow_id, {
           invert: this._switchAsInvert,
         });
       }
@@ -1589,7 +1635,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
     return new Promise<EntityRegistryEntry>((resolve, reject) => {
       const timeout = setTimeout(reject, 5000);
       const unsub = subscribeEntityRegistry(
-        this.hass.connection,
+        this._connection,
         (entityRegistry) => {
           const entity = entityRegistry.find(
             (reg) => reg.config_entry_id === config_entry_id
@@ -1602,7 +1648,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
         }
       );
       // @ts-ignore Force refresh
-      this.hass.connection._entityRegistry?.refresh();
+      this._connection._entityRegistry?.refresh();
     });
   }
 
@@ -1617,7 +1663,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
   private async _restoreEntityId(): Promise<void> {
     // use the unsaved name and area, as they are part of the entity ID
     const entityIds = await getAutomaticEntityIds(
-      this.hass.callWS,
+      this._api.callWS,
       [this._origEntityId],
       {
         [this._origEntityId]: {
@@ -1632,7 +1678,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
   private async _copyEntityId(): Promise<void> {
     await copyToClipboard(this._entityId);
     showToast(this, {
-      message: this.hass.localize("ui.common.copied_clipboard"),
+      message: this._i18n.localize("ui.common.copied_clipboard"),
     });
   }
 
@@ -1729,7 +1775,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
 
   private async _fetchCameraPrefs() {
     const capabilities = await fetchCameraCapabilities(
-      this.hass.callWS,
+      this._api.callWS,
       this.entry.entity_id
     );
 
@@ -1741,7 +1787,10 @@ export class EntityRegistrySettingsEditor extends LitElement {
       return;
     }
 
-    this._cameraPrefs = await fetchCameraPrefs(this.hass, this.entry.entity_id);
+    this._cameraPrefs = await fetchCameraPrefs(
+      this._api.callWS,
+      this.entry.entity_id
+    );
   }
 
   private async _handleCameraPrefsChanged(
@@ -1750,7 +1799,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
     const checkbox = ev.currentTarget;
     try {
       this._cameraPrefs = await updateCameraPrefs(
-        this.hass,
+        this._api.callWS,
         this.entry.entity_id,
         {
           preload_stream: checkbox.checked!,
@@ -1765,7 +1814,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
   private async _handleCameraOrientationChanged(ev: HaSelectSelectEvent) {
     try {
       this._cameraPrefs = await updateCameraPrefs(
-        this.hass,
+        this._api.callWS,
         this.entry.entity_id,
         {
           orientation: Number(ev.detail.value),
@@ -1831,8 +1880,8 @@ export class EntityRegistrySettingsEditor extends LitElement {
     const options = this._deviceClassOptions(
       domain,
       this._originalDeviceClass,
-      this.hass.localize,
-      this.hass.locale.language
+      this._i18n.localize,
+      this._i18n.locale.language
     );
     const selectedValue = this._deviceClass || DEFAULT_DEVICE_CLASS;
     const selectedOption = [
@@ -1843,7 +1892,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
 
     return html`
       <ha-select
-        .label=${this.hass.localize("ui.dialogs.entity_registry.editor.type")}
+        .label=${this._i18n.localize("ui.dialogs.entity_registry.editor.type")}
         .value=${selectedOption?.label}
         @selected=${this._deviceClassChanged}
       >
@@ -1931,7 +1980,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
       device: this._device!,
       updateEntry: async (updates) => {
         await updateDeviceRegistryEntry(
-          this.hass.callWS,
+          this._api.callWS,
           this._device!.id,
           updates
         );
@@ -1942,14 +1991,14 @@ export class EntityRegistrySettingsEditor extends LitElement {
   private _handleVoiceAssistantsClicked() {
     showVoiceAssistantsView(
       this,
-      this.hass.localize("ui.dialogs.entity_registry.editor.voice_assistants")
+      this._i18n.localize("ui.dialogs.entity_registry.editor.voice_assistants")
     );
   }
 
   private _handleVacuumSegmentMappingClicked() {
     showVacuumSegmentMappingView(
       this,
-      this.hass.localize,
+      this._i18n.localize,
       this.entry.entity_id
     );
   }
@@ -1957,7 +2006,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
   private async _showOptionsFlow() {
     showOptionsFlowDialog(this, this.helperConfigEntry!, {
       manifest: await fetchIntegrationManifest(
-        this.hass,
+        this._api,
         this.helperConfigEntry!.domain
       ),
     });
@@ -1971,7 +2020,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
           label: domainToName(localize, domain),
         }))
         .sort((a, b) =>
-          stringCompare(a.label, b.label, this.hass.locale.language)
+          stringCompare(a.label, b.label, this._i18n.locale.language)
         )
   );
 
@@ -1980,7 +2029,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
       if (switchAsDomain !== "switch") {
         const switchAsDomains = this._switchAsDomainsSorted(
           SWITCH_AS_DOMAINS,
-          this.hass.localize
+          this._i18n.localize
         );
 
         for (const entry of switchAsDomains) {
@@ -1991,11 +2040,11 @@ export class EntityRegistrySettingsEditor extends LitElement {
       }
 
       if (!deviceClass || deviceClass === "switch") {
-        return domainToName(this.hass.localize, "switch");
+        return domainToName(this._i18n.localize, "switch");
       }
 
       if (deviceClass === "outlet") {
-        return this.hass.localize(
+        return this._i18n.localize(
           "ui.dialogs.entity_registry.editor.device_classes.switch.outlet"
         );
       }

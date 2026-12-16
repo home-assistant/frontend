@@ -5,7 +5,6 @@ import type { ScriptConfig } from "../../../../src/data/script";
 import { showScriptEditor } from "../../../../src/data/script";
 import "../../../../src/panels/config/script/ha-script-editor";
 import type { HaScriptEditor } from "../../../../src/panels/config/script/ha-script-editor";
-import { createMockHass } from "../../../fixtures/hass";
 
 vi.mock("../../../../src/common/navigate", async (importOriginal) => {
   const actual = await importOriginal<typeof NavigateModule>();
@@ -31,11 +30,8 @@ const MIGRATED_SEQUENCE = [
   },
 ];
 
-const createEditor = (): HaScriptEditor => {
-  const el = document.createElement("ha-script-editor") as HaScriptEditor;
-  el.hass = createMockHass();
-  return el;
-};
+const createEditor = (): HaScriptEditor =>
+  document.createElement("ha-script-editor") as HaScriptEditor;
 
 // Opens the editor for a new script, like navigating to /config/script/edit/new
 const openNewScript = (initData?: Parameters<typeof showScriptEditor>[0]) => {

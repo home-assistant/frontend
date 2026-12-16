@@ -11,7 +11,6 @@ import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../common/decorators/consume";
 import { preserveUnchangedEntityStatesRecord } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import type { HASSDomCurrentTargetEvent } from "../../../common/dom/fire_event";
 import { computeStateDomain } from "../../../common/entity/compute_state_domain";
 import { navigate } from "../../../common/navigate";
@@ -70,7 +69,6 @@ import type {
   HomeAssistantConfig,
   HomeAssistantFormatters,
   HomeAssistantInternationalization,
-  HomeAssistantUI,
   Route,
 } from "../../../types";
 import "../ha-config-section";
@@ -115,11 +113,11 @@ export class HaConfigZone extends LitElement {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({ transformer: ({ formatEntityName }) => formatEntityName })
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
+  })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 
   @state()
@@ -130,9 +128,10 @@ export class HaConfigZone extends LitElement {
   private _api!: ContextType<typeof apiContext>;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, HassEntityStates>({
-    transformer: function (this: HaConfigZone, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaConfigZone, states) {
       const zones: HassEntityStates = {};
       for (const stateObj of Object.values(states ?? {})) {
         if (computeStateDomain(stateObj) === "zone") {
@@ -146,8 +145,11 @@ export class HaConfigZone extends LitElement {
 
   // Zone colors come from theme variables
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, Themes>({ transformer: ({ themes }) => themes })
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes,
+  })
   private _themes!: Themes;
 
   @query("ha-locations-editor") private _map?: HaLocationsEditor;

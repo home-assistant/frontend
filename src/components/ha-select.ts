@@ -235,9 +235,6 @@ export class HaSelect extends LitElement {
     :host {
       position: relative;
     }
-    ha-picker-field.opened {
-      --mdc-text-field-idle-line-color: var(--primary-color);
-    }
     ha-dropdown-item .content {
       display: flex;
       gap: var(--ha-space-1);

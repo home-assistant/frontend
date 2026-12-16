@@ -163,30 +163,36 @@ export const subscribeCloudEvents = (
 export const fetchCloudStatus = (callWS: HomeAssistant["callWS"]) =>
   callWS<CloudStatus>({ type: "cloud/status" });
 
-export const createCloudhook = (hass: HomeAssistant, webhookId: string) =>
-  hass.callWS<CloudWebhook>({
+export const createCloudhook = (
+  callWS: HomeAssistant["callWS"],
+  webhookId: string
+) =>
+  callWS<CloudWebhook>({
     type: "cloud/cloudhook/create",
     webhook_id: webhookId,
   });
 
-export const deleteCloudhook = (hass: HomeAssistant, webhookId: string) =>
-  hass.callWS({
+export const deleteCloudhook = (
+  callWS: HomeAssistant["callWS"],
+  webhookId: string
+) =>
+  callWS({
     type: "cloud/cloudhook/delete",
     webhook_id: webhookId,
   });
 
-export const connectCloudRemote = (hass: HomeAssistant) =>
-  hass.callWS({
+export const connectCloudRemote = (callWS: HomeAssistant["callWS"]) =>
+  callWS({
     type: "cloud/remote/connect",
   });
 
-export const disconnectCloudRemote = (hass: HomeAssistant) =>
-  hass.callWS({
+export const disconnectCloudRemote = (callWS: HomeAssistant["callWS"]) =>
+  callWS({
     type: "cloud/remote/disconnect",
   });
 
-export const fetchCloudSubscriptionInfo = (hass: HomeAssistant) =>
-  hass.callWS<SubscriptionInfo>({ type: "cloud/subscription" });
+export const fetchCloudSubscriptionInfo = (callWS: HomeAssistant["callWS"]) =>
+  callWS<SubscriptionInfo>({ type: "cloud/subscription" });
 
 export const updateCloudPref = (
   callWS: HomeAssistant["callWS"],
@@ -206,16 +212,16 @@ export const updateCloudPref = (
     ...prefs,
   });
 
-export const postponeCloudOnboarding = (hass: HomeAssistant) =>
-  hass.callWS<CloudStatusLoggedIn>({
+export const postponeCloudOnboarding = (callWS: HomeAssistant["callWS"]) =>
+  callWS<CloudStatusLoggedIn>({
     type: "cloud/onboarding/postpone",
   });
 
 export const completeCloudOnboarding = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   items: CloudOnboardingItem[]
 ) =>
-  hass.callWS<CloudStatusLoggedIn>({
+  callWS<CloudStatusLoggedIn>({
     type: "cloud/onboarding/complete",
     items,
   });
@@ -239,5 +245,5 @@ export const updateCloudGoogleEntityConfig = (
 export const cloudSyncGoogleAssistant = (callApi: HomeAssistant["callApi"]) =>
   callApi("POST", "cloud/google_actions/sync");
 
-export const fetchSupportPackage = (hass: HomeAssistant) =>
-  hass.callApi<string>("GET", "cloud/support_package");
+export const fetchSupportPackage = (callApi: HomeAssistant["callApi"]) =>
+  callApi<string>("GET", "cloud/support_package");

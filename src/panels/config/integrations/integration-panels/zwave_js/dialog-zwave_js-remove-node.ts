@@ -6,7 +6,6 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { consume } from "../../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../../common/decorators/transform";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import "../../../../../components/ha-alert";
 import "../../../../../components/ha-button";
@@ -33,7 +32,6 @@ import {
 } from "../../../../../data/zwave_js";
 import type { ZwaveJSNodeMetadata } from "../../../../../data/zwave_js";
 import { haStyleDialog } from "../../../../../resources/styles";
-import type { HomeAssistantConnection } from "../../../../../types";
 import type { ZWaveJSRemoveNodeDialogParams } from "./show-dialog-zwave_js-remove-node";
 
 const EXCLUSION_TIMEOUT_SECONDS = 120;
@@ -49,9 +47,10 @@ class DialogZWaveJSRemoveNode extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: (value) => value?.connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
   })
   private _connection?: Connection;
 
@@ -63,12 +62,10 @@ class DialogZWaveJSRemoveNode extends LitElement {
   @state() private _deviceId?: string;
 
   @state()
-  @consume({ context: devicesContext, subscribe: true })
-  @transform<
-    ContextType<typeof devicesContext>,
-    DeviceRegistryEntry | undefined
-  >({
-    transformer: function (this: DialogZWaveJSRemoveNode, devices) {
+  @consume({
+    context: devicesContext,
+    subscribe: true,
+    transform: function (this: DialogZWaveJSRemoveNode, devices) {
       return this._deviceId ? devices?.[this._deviceId] : undefined;
     },
     watch: ["_deviceId"],

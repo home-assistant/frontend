@@ -2,10 +2,11 @@ import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-top-app-bar-fixed";
 import "../../../components/skeleton/ha-skeleton";
 import "../../../layouts/hass-loading-screen";
-import type { HomeAssistant } from "../../../types";
 import type { ViewSkeletonLayout } from "../common/view-skeleton-layout";
 import { rememberedViewLayout } from "../common/view-skeleton-layout";
 
@@ -20,12 +21,12 @@ const SKELETON_DELAY = 500;
  */
 @customElement("hui-dashboard-loading")
 export class HuiDashboardLoading extends LitElement {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property({ type: Boolean }) public narrow = false;
 
   /** The view to draw, as `<dashboard url path>/<view path>` */
   @property({ attribute: false }) public layoutKey?: string;
+
+  @state() @consumeLocalize() private _localize?: LocalizeFunc;
 
   @state() private _width?: number;
 
@@ -77,7 +78,7 @@ export class HuiDashboardLoading extends LitElement {
         <div
           class="layout"
           role="progressbar"
-          aria-label=${this.hass?.localize("ui.common.loading") || "Loading"}
+          aria-label=${this._localize?.("ui.common.loading") || "Loading"}
           style=${styleMap({ height: `${layout.height}px` })}
         >
           ${layout.blocks.map(

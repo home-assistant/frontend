@@ -6,7 +6,6 @@ import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../common/decorators/consume";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
-import { transform } from "../../common/decorators/transform";
 import { computeStateDomain } from "../../common/entity/compute_state_domain";
 import { getEntityLocation } from "../../common/entity/get_entity_location";
 import { navigate } from "../../common/navigate";
@@ -28,9 +27,10 @@ class HaPanelMap extends LitElement {
   private _states?: ContextType<typeof statesContext>;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<ContextType<typeof configContext>, boolean>({
-    transformer: ({ user }) => Boolean(user?.is_admin),
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ user }) => Boolean(user?.is_admin),
   })
   private _isAdmin = false;
 

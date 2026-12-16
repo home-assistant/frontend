@@ -15,7 +15,6 @@ import memoizeOne from "memoize-one";
 import { consume } from "../../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
-import { transform } from "../../../../../common/decorators/transform";
 import "../../../../../components/animation/ha-fade-in";
 import "../../../../../components/ha-alert";
 import "../../../../../components/ha-button";
@@ -50,12 +49,7 @@ import {
 } from "../../../../../data/context";
 import "../../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../../resources/styles";
-import type {
-  HomeAssistant,
-  HomeAssistantConfig,
-  HomeAssistantUI,
-  Route,
-} from "../../../../../types";
+import type { HomeAssistant, Route } from "../../../../../types";
 import { brandsUrl } from "../../../../../util/brands-url";
 import { getWsErrorMessage } from "../../../../../util/ws-error";
 
@@ -67,16 +61,18 @@ export class BluetoothConfigDashboard extends LitElement {
   private _api!: ContextType<typeof apiContext>;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string | undefined>({
-    transformer: (value) => value?.auth.data.hassUrl,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.auth.data.hassUrl,
   })
   private _hassUrl?: string;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: (value) => value?.themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: (value) => value?.themes?.darkMode,
   })
   private _darkMode?: boolean;
 

@@ -60,7 +60,7 @@ A `LitElement` that renders `ha-generic-picker` with theme colours.
 **Content** `[review]`
 
 - `content.1` Each colour shows a colour circle. Extra options can show an icon or their own colour.
-- `content.2` Mismatch: the labels fall back to English, like "Custom color", "Default", "None" and "State", when localisation isn't available.
+- `content.2` The labels fall back to English, like "Custom color", "Default", "None" and "State", when localisation isn't available. This is on purpose, see the decision log.
 
 **Accessibility**
 
@@ -90,5 +90,6 @@ A `LitElement` that renders `ha-generic-picker` with `ha-combo-box-item` rows. N
 
 ## 5. Decision log
 
-| Date | Decision | Reason | By  |
-| ---- | -------- | ------ | --- |
+| Date       | Decision                                                   | Reason                                                                                                                                                                                                                          | By          |
+| ---------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| 2026-12-16 | English fallback when a translation is missing, on purpose | The build fills every language with English. A fallback only shows while translations load, in the gallery, and in custom cards or panels. Loading the English translations as well (option C) isn't worth it. Agreed on Slack. | bramkragten |

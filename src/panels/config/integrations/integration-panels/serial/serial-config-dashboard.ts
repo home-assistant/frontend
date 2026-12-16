@@ -19,7 +19,6 @@ import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../../../../common/config/is_component_loaded";
 import { consume } from "../../../../../common/decorators/consume";
-import { transform } from "../../../../../common/decorators/transform";
 import { caseInsensitiveStringCompare } from "../../../../../common/string/compare";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import {
@@ -61,9 +60,7 @@ import { panelIsReady } from "../../../../../layouts/panel-ready";
 import { mdiEsphomeLogo } from "../../../../../resources/esphome-logo-svg";
 import { haStyle } from "../../../../../resources/styles";
 import type {
-  HomeAssistantConfig,
   HomeAssistantInternationalization,
-  HomeAssistantUI,
   Panels,
   Route,
 } from "../../../../../types";
@@ -139,9 +136,10 @@ export class SerialConfigDashboard extends LitElement {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
@@ -153,9 +151,10 @@ export class SerialConfigDashboard extends LitElement {
   );
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, UiState>({
-    transformer: function (this: SerialConfigDashboard, ui) {
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: function (this: SerialConfigDashboard, ui) {
       return ui ? this._pickUi(ui.themes?.darkMode, ui.panels) : undefined;
     },
   })

@@ -1,14 +1,17 @@
+import type { ContextType } from "@lit/context";
 import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
-import { customElement, property } from "lit/decorators";
-import memoizeOne from "memoize-one";
+import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
 import { computeStateDomain } from "../../../common/entity/compute_state_domain";
-import { debounce } from "../../../common/util/debounce";
 import type { AutomationEntity } from "../../../data/automation";
 import type { CloudStatus } from "../../../data/cloud";
+import {
+  internationalizationContext,
+  statesContext,
+} from "../../../data/context";
 import type { RouterOptions } from "../../../layouts/hass-router-page";
 import { HassRouterPage } from "../../../layouts/hass-router-page";
-import type { HomeAssistant } from "../../../types";
 import "./ha-automation-editor";
 import "./ha-automation-picker";
 
@@ -19,10 +22,14 @@ const equal = (a: AutomationEntity[], b: AutomationEntity[]): boolean => {
   return a.every((automation, index) => automation === b[index]);
 };
 
+const getAutomations = (states: HassEntityStates): AutomationEntity[] =>
+  Object.values(states).filter(
+    (entity) =>
+      computeStateDomain(entity) === "automation" && !entity.attributes.restored
+  ) as AutomationEntity[];
+
 @customElement("ha-config-automation")
 class HaConfigAutomation extends HassRouterPage {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean }) public narrow = false;
 
   @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
@@ -30,13 +37,6 @@ class HaConfigAutomation extends HassRouterPage {
   @property({ attribute: false }) public cloudStatus?: CloudStatus;
 
   @property({ attribute: false }) public automations: AutomationEntity[] = [];
-
-  private _debouncedUpdateAutomations = debounce((pageEl) => {
-    const newAutomations = this._getAutomations(this.hass.states);
-    if (!equal(newAutomations, pageEl.automations)) {
-      pageEl.automations = newAutomations;
-    }
-  }, 10);
 
   protected routerOptions: RouterOptions = {
     defaultPage: "dashboard",
@@ -60,18 +60,28 @@ class HaConfigAutomation extends HassRouterPage {
     },
   };
 
-  private _getAutomations = memoizeOne(
-    (states: HassEntityStates): AutomationEntity[] =>
-      Object.values(states).filter(
-        (entity) =>
-          computeStateDomain(entity) === "automation" &&
-          !entity.attributes.restored
-      ) as AutomationEntity[]
-  );
+  @state()
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaConfigAutomation, states) {
+      if (!states) {
+        return this._automations;
+      }
+      const automations = getAutomations(states);
+      return this._automations && equal(automations, this._automations)
+        ? this._automations
+        : automations;
+    },
+  })
+  private _automations?: AutomationEntity[];
+
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
 
   protected firstUpdated(changedProps: PropertyValues<this>) {
     super.firstUpdated(changedProps);
-    this.hass.loadBackendTranslation("device_automation");
+    this._i18n.loadBackendTranslation("device_automation");
   }
 
   protected updatePageEl(pageEl, changedProps: PropertyValues) {
@@ -80,12 +90,11 @@ class HaConfigAutomation extends HassRouterPage {
     pageEl.route = this.routeTail;
     pageEl.cloudStatus = this.cloudStatus;
 
-    if (this.hass) {
-      if (!pageEl.automations || !changedProps) {
-        pageEl.automations = this._getAutomations(this.hass.states);
-      } else if (changedProps.has("hass")) {
-        this._debouncedUpdateAutomations(pageEl);
-      }
+    if (
+      this._automations &&
+      (!changedProps || changedProps.has("_automations"))
+    ) {
+      pageEl.automations = this._automations;
     }
     if (
       (!changedProps || changedProps.has("route")) &&

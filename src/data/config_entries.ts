@@ -48,12 +48,12 @@ export const getSubEntries = (
   });
 
 export const updateSubEntry = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entry_id: string,
   subentry_id: string,
   updatedValues: SubEntryMutableParams
 ) =>
-  hass.callWS({
+  callWS({
     type: "config_entries/subentries/update",
     entry_id,
     subentry_id,
@@ -61,11 +61,11 @@ export const updateSubEntry = (
   });
 
 export const deleteSubEntry = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entry_id: string,
   subentry_id: string
 ) =>
-  hass.callWS({
+  callWS({
     type: "config_entries/subentries/delete",
     entry_id,
     subentry_id,
@@ -169,8 +169,11 @@ export const deleteConfigEntry = (
     require_restart: boolean;
   }>("DELETE", `config/config_entries/entry/${configEntryId}`);
 
-export const reloadConfigEntry = (hass: HomeAssistant, configEntryId: string) =>
-  hass.callApi<{
+export const reloadConfigEntry = (
+  callApi: HomeAssistant["callApi"],
+  configEntryId: string
+) =>
+  callApi<{
     require_restart: boolean;
   }>("POST", `config/config_entries/entry/${configEntryId}/reload`);
 

@@ -22,7 +22,6 @@ import { classMap } from "lit/directives/class-map";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../common/decorators/consume";
 import { ensureArray } from "../../../../common/array/ensure-array";
-import { transform } from "../../../../common/decorators/transform";
 import { stopPropagation } from "../../../../common/dom/stop_propagation";
 import {
   hasTemplate,
@@ -103,9 +102,10 @@ export class HaAutomationRowTargets extends LitElement {
   private _labelRegistry!: LabelRegistryEntry[];
 
   @state()
-  @consume({ context: configEntriesContext, subscribe: true })
-  @transform<ConfigEntry[], Record<string, ConfigEntry>>({
-    transformer: function (value) {
+  @consume({
+    context: configEntriesContext,
+    subscribe: true,
+    transform: function (value) {
       return value
         ? Object.fromEntries(value.map((entry) => [entry.entry_id, entry]))
         : undefined;

@@ -1,23 +1,24 @@
 import { css, html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-button";
 import "../../../../components/ha-card";
 import "../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
 import { cloudSubpageStyle } from "./cloud-subpage-style";
 
 @customElement("cloud-companion-pref")
 export class CloudCompanionPref extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean }) public narrow = false;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   protected render() {
     return html`
       <hass-subpage
         .narrow=${this.narrow}
-        .header=${this.hass.localize(
+        .header=${this._localize(
           "ui.panel.config.cloud.account.companion.title"
         )}
         back-path="/config/cloud/account"
@@ -25,39 +26,39 @@ export class CloudCompanionPref extends LitElement {
         <div class="content">
           <ha-card
             outlined
-            .header=${this.hass.localize(
+            .header=${this._localize(
               "ui.panel.config.cloud.account.companion.connected_title"
             )}
           >
             <div class="card-content">
               <p>
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.cloud.account.companion.connected_intro"
                 )}
               </p>
               <ul>
                 <li>
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.cloud.account.companion.bullet_sensors"
                   )}
                 </li>
                 <li>
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.cloud.account.companion.bullet_presence"
                   )}
                 </li>
                 <li>
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.cloud.account.companion.bullet_alerts"
                   )}
                 </li>
                 <li>
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.cloud.account.companion.bullet_secure"
                   )}
                 </li>
                 <li>
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.cloud.account.companion.bullet_push"
                   )}
                 </li>
@@ -70,7 +71,7 @@ export class CloudCompanionPref extends LitElement {
                 target="_blank"
                 rel="noreferrer"
               >
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.cloud.account.companion.learn_more"
                 )}
               </ha-button>
@@ -79,18 +80,18 @@ export class CloudCompanionPref extends LitElement {
 
           <ha-card
             outlined
-            .header=${this.hass.localize(
+            .header=${this._localize(
               "ui.panel.config.cloud.account.companion.webhook_title"
             )}
           >
             <div class="card-content">
               <p>
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.cloud.account.companion.webhook_info_one"
                 )}
               </p>
               <p>
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.cloud.account.companion.webhook_info_two"
                 )}
               </p>

@@ -21,7 +21,6 @@ import {
 } from "../../common/datetime/calc_date";
 import { resolveTimeZone } from "../../common/datetime/resolve-time-zone";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import { computeStateDomain } from "../../common/entity/compute_state_domain";
 import { supportsFeature } from "../../common/entity/supports-feature";
@@ -52,7 +51,6 @@ import {
 } from "../../data/context";
 import { DirtyStateProviderMixin } from "../../mixins/dirty-state-provider-mixin";
 import { haStyleDialog } from "../../resources/styles";
-import type { HomeAssistantConfig } from "../../types";
 import "./ha-recurrence-rule-editor";
 import { showConfirmEventDialog } from "./show-confirm-event-dialog-box";
 import type { CalendarEventEditDialogParams } from "./show-dialog-calendar-event-editor";
@@ -79,9 +77,10 @@ class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFor
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string>({
-    transformer: (value) => value?.config?.time_zone,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config?.time_zone,
   })
   private _serverTimeZone!: string;
 
