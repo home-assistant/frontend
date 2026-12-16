@@ -228,12 +228,17 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
 
   @state() private _entityId?: string | null;
 
+  @state() private _hasLocation = false;
+
   @state()
   @consume({ context: statesContext, subscribe: true })
   @transform<HassEntityStates, HassEntityState | undefined>({
     transformer: function (this: MoreInfoDialog, states) {
       this._states = states;
-      return this._entityId ? states?.[this._entityId] : undefined;
+      const stateObj = this._entityId ? states?.[this._entityId] : undefined;
+      this._hasLocation =
+        !!stateObj && !!getEntityLocation(stateObj, states ?? {});
+      return stateObj;
     },
     watch: ["_entityId"],
   })
@@ -740,9 +745,7 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
             </ha-dropdown-item>
           `
         : nothing;
-    const hasLocation =
-      !!stateObj && !!getEntityLocation(stateObj, this._states ?? {});
-    const directionsMenuItem = hasLocation
+    const directionsMenuItem = this._hasLocation
       ? html`
           <ha-dropdown-item value="directions">
             <ha-svg-icon slot="icon" .path=${mdiDirections}></ha-svg-icon>
