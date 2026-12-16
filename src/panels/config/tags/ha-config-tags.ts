@@ -362,9 +362,13 @@ export class HaConfigTags extends LitElement {
   }
 
   private _observeOverflowAnchor(anchor: HaIconButton) {
-    const container =
-      anchor.closest(".mdc-data-table__content") ?? anchor.parentElement;
-    if (!container) {
+    const root = anchor.getRootNode();
+    const target =
+      root instanceof ShadowRoot
+        ? root
+        : (anchor.closest(".mdc-data-table__content")?.parentElement ??
+          anchor.parentElement);
+    if (!target) {
       return;
     }
 
@@ -373,7 +377,7 @@ export class HaConfigTags extends LitElement {
         this._closeOverflowMenu(true);
       }
     });
-    this._overflowAnchorObserver.observe(container, {
+    this._overflowAnchorObserver.observe(target, {
       childList: true,
       subtree: true,
     });
