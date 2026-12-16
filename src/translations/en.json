@@ -11573,6 +11573,7 @@
             "add_action": "[%key:ui::panel::config::automation::editor::actions::add%]",
             "run_action": "[%key:ui::panel::config::automation::editor::actions::run%]",
             "run_action_success": "[%key:ui::panel::config::automation::editor::actions::run_action_success%]",
+            "copied_to_clipboard": "[%key:ui::panel::config::automation::editor::actions::copied_to_clipboard%]",
             "edit_yaml": "[%key:ui::panel::config::automation::editor::edit_yaml%]",
             "edit_ui": "[%key:ui::panel::config::automation::editor::edit_ui%]",
             "actions": {

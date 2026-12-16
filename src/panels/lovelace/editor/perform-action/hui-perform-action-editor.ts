@@ -1,5 +1,6 @@
 import type { ContextType } from "@lit/context";
 import {
+  mdiContentCopy,
   mdiDotsVertical,
   mdiPencil,
   mdiPlay,
@@ -43,7 +44,7 @@ import {
 } from "./perform-action-config";
 import { PerformActionController } from "./perform-action-controller";
 
-type MenuAction = "edit" | "replace" | "run";
+type MenuAction = "edit" | "replace" | "copy" | "run";
 
 /**
  * @element hui-perform-action-editor
@@ -162,6 +163,10 @@ export class HuiPerformActionEditor extends LitElement {
               <ha-svg-icon slot="icon" .path=${mdiSwapHorizontal}></ha-svg-icon>
               ${localize("ui.common.replace")}
             </ha-dropdown-item>
+            <ha-dropdown-item value="copy">
+              <ha-svg-icon slot="icon" .path=${mdiContentCopy}></ha-svg-icon>
+              ${localize("ui.common.copy")}
+            </ha-dropdown-item>
             <ha-dropdown-item value="run">
               <ha-svg-icon slot="icon" .path=${mdiPlay}></ha-svg-icon>
               ${localize("ui.panel.lovelace.editor.action-editor.run_action")}
@@ -188,6 +193,9 @@ export class HuiPerformActionEditor extends LitElement {
         break;
       case "replace":
         this._performAction.replace(config);
+        break;
+      case "copy":
+        this._performAction.copy(config);
         break;
       case "run":
         this._performAction.run(config);

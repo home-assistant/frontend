@@ -1,4 +1,5 @@
 import type { HassEntities, HassServices } from "home-assistant-js-websocket";
+import { dump } from "js-yaml";
 import type { ReactiveControllerHost } from "lit";
 import {
   consumeContext,
@@ -7,6 +8,7 @@ import {
 import { getStorage } from "../../../../common/decorators/storage";
 import { computeDomain } from "../../../../common/entity/compute_domain";
 import { computeObjectId } from "../../../../common/entity/compute_object_id";
+import { copyToClipboard } from "../../../../common/util/copy-clipboard";
 import type { AutomationClipboard } from "../../../../data/automation";
 import { portAction } from "../../../../data/automation_replace";
 import {
@@ -143,6 +145,22 @@ export class PerformActionController extends ContextController {
       valueChanged: this._options.valueChanged,
       replace: (current) => this.replace(current),
       run: (current) => this.run(current),
+    });
+  }
+
+  /** Copies the action, so it can be pasted in automations and dashboards. */
+  public copy(config: CallServiceActionConfig) {
+    const action = performActionToServiceAction(config);
+    const storage = getStorage("sessionStorage");
+    storage.setValue<AutomationClipboard>("automationClipboard", {
+      ...storage.getValue<AutomationClipboard>("automationClipboard"),
+      action,
+    });
+    copyToClipboard(dump(action));
+    showToast(this.host, {
+      message: this._i18n!.localize(
+        "ui.panel.lovelace.editor.action-editor.copied_to_clipboard"
+      ),
     });
   }
 
