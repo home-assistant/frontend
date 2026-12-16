@@ -552,28 +552,33 @@ export class HaEnergyResourceSourceEditor extends EnergyEditorMixin(
       return;
     }
     const params = this.params;
-    const [metadata] = await getStatisticMetadata(this._api.callWS, [
-      statisticId,
-    ]);
-    if (
-      this.params !== params ||
-      this._source?.stat_energy_from !== statisticId
-    ) {
-      return;
+    const isCurrent = () =>
+      this.params === params && this._source?.stat_energy_from === statisticId;
+    try {
+      const [metadata] = await getStatisticMetadata(this._api.callWS, [
+        statisticId,
+      ]);
+      if (!isCurrent()) {
+        return;
+      }
+      if (
+        metadata &&
+        isExternalStatistic(statisticId) &&
+        params.statsMetadata &&
+        !(statisticId in params.statsMetadata)
+      ) {
+        params.statsMetadata[statisticId] = metadata;
+      }
+      this._pickedDisplayUnit = getDisplayUnit(
+        this._states,
+        statisticId,
+        metadata
+      );
+    } catch (err: unknown) {
+      if (isCurrent()) {
+        this._error = err instanceof Error ? err.message : String(err);
+      }
     }
-    if (
-      metadata &&
-      isExternalStatistic(statisticId) &&
-      params.statsMetadata &&
-      !(statisticId in params.statsMetadata)
-    ) {
-      params.statsMetadata[statisticId] = metadata;
-    }
-    this._pickedDisplayUnit = getDisplayUnit(
-      this._states,
-      statisticId,
-      metadata
-    );
   }
 
   private _nameChanged(ev: HASSDomCurrentTargetEvent<HaInput>) {
