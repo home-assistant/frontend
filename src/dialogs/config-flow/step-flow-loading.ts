@@ -1,16 +1,17 @@
 import type { TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import { consumeLocalize } from "../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../common/translations/localize";
 import "../../components/ha-spinner";
 import type { DataEntryFlowStep } from "../../data/data_entry_flow";
-import type { HomeAssistant } from "../../types";
 import type { FlowConfig, LoadingReason } from "./show-dialog-data-entry-flow";
 
 @customElement("step-flow-loading")
 class StepFlowLoading extends LitElement {
   @property({ attribute: false }) public flowConfig!: FlowConfig;
 
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public loadingReason!: LoadingReason;
 
@@ -20,7 +21,7 @@ class StepFlowLoading extends LitElement {
 
   protected render(): TemplateResult {
     const description = this.flowConfig.renderLoadingDescription(
-      this.hass,
+      this._localize,
       this.loadingReason,
       this.handler,
       this.step

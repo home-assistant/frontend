@@ -11,16 +11,12 @@ import {
   mdiTransmissionTower,
   mdiWater,
 } from "@mdi/js";
-import type {
-  HassEntityStates,
-  HassEntityState,
-} from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing, svg } from "lit";
 import { customElement, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { consume } from "../../../../common/decorators/consume";
 import { preserveUnchangedEntityStatesRecord } from "../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../common/decorators/transform";
 import { batteryLevelIconPath } from "../../../../common/entity/battery_icon";
 import { shallowEqual } from "../../../../common/util/shallow-equal";
 import "../../../../components/ha-button";
@@ -47,9 +43,7 @@ import { getBatteryCapacity } from "../../../../data/energy-battery";
 import { calculateStatisticsSumGrowth } from "../../../../data/recorder";
 import type {
   HomeAssistant,
-  HomeAssistantConfig,
   HomeAssistantInternationalization,
-  HomeAssistantUI,
 } from "../../../../types";
 import type { LovelaceCard } from "../../types";
 import type { EnergyDistributionCardConfig } from "../types";
@@ -102,23 +96,26 @@ class HuiEnergyDistrubutionCard extends LitElement implements LovelaceCard {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string>({
-    transformer: ({ config }) => config?.location_name,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config?.location_name,
   })
   private _locationName?: string;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean>({
-    transformer: ({ panels }) => Boolean(panels?.energy),
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ panels }) => Boolean(panels?.energy),
   })
   private _hasEnergyPanel?: boolean;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, Record<string, HassEntityState | undefined>>({
-    transformer: function (this: HuiEnergyDistrubutionCard, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HuiEnergyDistrubutionCard, states) {
       const next: Record<string, HassEntityState | undefined> = {};
       const data = this._data;
       if (data?.co2SignalEntity) {
@@ -141,9 +138,10 @@ class HuiEnergyDistrubutionCard extends LitElement implements LovelaceCard {
   private _entityStates?: Record<string, HassEntityState | undefined>;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, Record<string, string | undefined>>({
-    transformer: function (this: HuiEnergyDistrubutionCard, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HuiEnergyDistrubutionCard, states) {
       const next: Record<string, string | undefined> = {};
       if (this._data) {
         for (const source of energySourcesByType(this._data.prefs).gas ?? []) {
@@ -158,9 +156,10 @@ class HuiEnergyDistrubutionCard extends LitElement implements LovelaceCard {
   private _gasUnits?: Record<string, string | undefined>;
 
   @state()
-  @consume({ context: entitiesContext, subscribe: true })
-  @transform<HomeAssistant["entities"], Record<string, number | undefined>>({
-    transformer: function (this: HuiEnergyDistrubutionCard, entities) {
+  @consume({
+    context: entitiesContext,
+    subscribe: true,
+    transform: function (this: HuiEnergyDistrubutionCard, entities) {
       const next: Record<string, number | undefined> = {};
       if (this._data) {
         for (const source of energySourcesByType(this._data.prefs).gas ?? []) {
@@ -215,7 +214,13 @@ class HuiEnergyDistrubutionCard extends LitElement implements LovelaceCard {
     }
 
     if (!this._data) {
-      return html`${this._i18n.localize("ui.panel.lovelace.cards.energy.loading")}`;
+      return html`<ha-card .header=${this._config.title}>
+        <div class="card-content">
+          <div class="loading" data-skeleton="block">
+            ${this._i18n.localize("ui.panel.lovelace.cards.energy.loading")}
+          </div>
+        </div>
+      </ha-card>`;
     }
 
     const prefs = this._data.prefs;
@@ -971,6 +976,11 @@ class HuiEnergyDistrubutionCard extends LitElement implements LovelaceCard {
     .card-content {
       position: relative;
       direction: ltr;
+    }
+    /* The usual layout: a row of sources over the grid and home. Others are
+       remembered once seen. */
+    .loading {
+      height: 230px;
     }
     .lines {
       position: absolute;

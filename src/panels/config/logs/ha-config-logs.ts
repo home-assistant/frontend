@@ -18,7 +18,6 @@ import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { atLeastVersion } from "../../../common/config/version";
 import { QueryParamsController } from "../../../common/controllers/query-params-controller";
 import { consume } from "../../../common/decorators/consume";
-import { transform } from "../../../common/decorators/transform";
 import { storage } from "../../../common/decorators/storage";
 import type {
   HASSDomEvent,
@@ -69,7 +68,6 @@ import "../../../layouts/hass-subpage";
 import { mdiHomeAssistant } from "../../../resources/home-assistant-logo-svg";
 import { haStyle } from "../../../resources/styles";
 import type {
-  HomeAssistantConfig,
   HomeAssistantInternationalization,
   Route,
   ValueChangedEvent,
@@ -186,9 +184,10 @@ export class HaConfigLogs extends LitElement {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
@@ -665,7 +664,7 @@ export class HaConfigLogs extends LitElement {
 
   private async _getInstalledAddons() {
     try {
-      const addonsInfo = await fetchHassioAddonsInfo(this._api);
+      const addonsInfo = await fetchHassioAddonsInfo(this._api.callWS);
       const sortedAddons = addonsInfo.addons
         .filter((addon) => addon.version)
         .map((addon) => ({

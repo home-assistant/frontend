@@ -1,9 +1,12 @@
-import type { CSSResultGroup, TemplateResult } from "lit";
+import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
-import type { UnsubscribeFunc } from "home-assistant-js-websocket";
+import type { Connection, UnsubscribeFunc } from "home-assistant-js-websocket";
 import { DataTableSettingsController } from "../../../../../common/controllers/data-table-settings-controller";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import { connectionContext } from "../../../../../data/context";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import type {
   RowClickedEvent,
@@ -13,18 +16,15 @@ import type {
 import "../../../../../components/ha-icon-button";
 import "../../../../../layouts/hass-tabs-subpage-data-table";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant, Route } from "../../../../../types";
+import type { Route } from "../../../../../types";
 import type { SSDPDiscoveryData } from "../../../../../data/ssdp";
-import { SubscribeMixin } from "../../../../../mixins/subscribe-mixin";
 import { storage } from "../../../../../common/decorators/storage";
 import type { HASSDomEvent } from "../../../../../common/dom/fire_event";
 import { subscribeSSDPDiscovery } from "../../../../../data/ssdp";
 import { showSSDPDiscoveryInfoDialog } from "./show-dialog-ssdp-discovery-info";
 
 @customElement("ssdp-config-panel")
-export class SSDPConfigPanel extends SubscribeMixin(LitElement) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
+export class SSDPConfigPanel extends LitElement {
   @property({ attribute: false }) public route!: Route;
 
   @property({ type: Boolean }) public narrow = false;
@@ -46,12 +46,52 @@ export class SSDPConfigPanel extends SubscribeMixin(LitElement) {
   })
   private _activeCollapsed: string[] = [];
 
-  public hassSubscribe(): UnsubscribeFunc[] {
-    return [
-      subscribeSSDPDiscovery(this.hass.connection, (data) => {
-        this._data = data;
-      }),
-    ];
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
+  })
+  private _connection?: Connection;
+
+  private _unsub?: UnsubscribeFunc;
+
+  public connectedCallback(): void {
+    super.connectedCallback();
+    if (this.hasUpdated && !this._unsub) {
+      this._subscribe();
+    }
+  }
+
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._unsubscribe();
+  }
+
+  protected updated(changedProps: PropertyValues): void {
+    super.updated(changedProps);
+    if (changedProps.has("_connection")) {
+      this._unsubscribe();
+    }
+    if (!this._unsub) {
+      this._subscribe();
+    }
+  }
+
+  private _subscribe(): void {
+    if (!this._connection || !this.isConnected) {
+      return;
+    }
+    this._unsub = subscribeSSDPDiscovery(this._connection, (data) => {
+      this._data = data;
+    });
+  }
+
+  private _unsubscribe(): void {
+    this._unsub?.();
+    this._unsub = undefined;
   }
 
   private _columns = memoizeOne(
@@ -101,7 +141,7 @@ export class SSDPConfigPanel extends SubscribeMixin(LitElement) {
         .narrow=${this.narrow}
         .route=${this.route}
         back-path="/config/integrations/integration/ssdp"
-        .columns=${this._columns(this.hass.localize)}
+        .columns=${this._columns(this._localize)}
         .initialGroupColumn=${this._tableSettings.grouping}
         .initialCollapsedGroups=${this._activeCollapsed}
         @grouping-changed=${this._tableSettings.groupingChanged}
@@ -109,9 +149,7 @@ export class SSDPConfigPanel extends SubscribeMixin(LitElement) {
         .filter=${this._tableSettings.search}
         @search-changed=${this._tableSettings.searchChanged}
         .data=${this._dataWithIds(this._data)}
-        .noDataText=${this.hass.localize(
-          "ui.panel.config.ssdp.no_devices_found"
-        )}
+        .noDataText=${this._localize("ui.panel.config.ssdp.no_devices_found")}
         @row-click=${this._handleRowClicked}
         clickable
         sync-url

@@ -9,7 +9,6 @@ import { formatShortDateTimeWithConditionalYear } from "../../common/datetime/fo
 import { resolveTimeZone } from "../../common/datetime/resolve-time-zone";
 import { consume } from "../../common/decorators/consume";
 import { consumeEntityState } from "../../common/decorators/consume-context-entry";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import type { HASSDomTargetEvent } from "../../common/dom/fire_event";
 import { supportsFeature } from "../../common/entity/supports-feature";
@@ -43,11 +42,7 @@ import {
 import { showConfirmationDialog } from "../../dialogs/generic/show-dialog-box";
 import { DirtyStateProviderMixin } from "../../mixins/dirty-state-provider-mixin";
 import { haStyleDialog } from "../../resources/styles";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantFormatters,
-  ValueChangedEvent,
-} from "../../types";
+import type { HomeAssistantFormatters, ValueChangedEvent } from "../../types";
 import type { TodoItemEditDialogParams } from "./show-dialog-todo-item-editor";
 
 interface TodoItemFormState {
@@ -67,19 +62,18 @@ class DialogTodoItemEditor extends DirtyStateProviderMixin<TodoItemFormState>()(
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: (value) => value?.config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config,
   })
   private _config!: HassConfig;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: (value) => value?.formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: (value) => value?.formatEntityName,
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 

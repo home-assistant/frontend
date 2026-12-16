@@ -261,7 +261,7 @@ export class HaConfigAppsInstalled extends LitElement {
     let operations: Record<string, string>;
     try {
       [addonInfo, operations] = await Promise.all([
-        fetchHassioAddonsInfo(this._api),
+        fetchHassioAddonsInfo(this._api.callWS),
         // Operations only decorate the list, so they must not fail the page
         fetchAppOperations(this._api.callWS).catch(() => ({})),
       ]);

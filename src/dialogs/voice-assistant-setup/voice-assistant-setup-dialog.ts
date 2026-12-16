@@ -1,10 +1,8 @@
 import { mdiMenuDown } from "@mdi/js";
-import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent, type HASSDomEvent } from "../../common/dom/fire_event";
 import { computeDomain } from "../../common/entity/compute_domain";
 import { formatLanguageCode } from "../../common/language/format_language";
@@ -28,7 +26,6 @@ import { UNAVAILABLE } from "../../data/entity/entity";
 import type { EntityRegistryDisplayEntry } from "../../data/entity/entity_registry";
 import { haStyleDialog } from "../../resources/styles";
 import type {
-  HomeAssistant,
   HomeAssistantApi,
   HomeAssistantInternationalization,
   ValueChangedEvent,
@@ -71,12 +68,10 @@ export class HaVoiceAssistantSetupDialog extends LitElement {
   @state() private _open = false;
 
   @state()
-  @consume({ context: entitiesContext, subscribe: true })
-  @transform<
-    HomeAssistant["entities"] | null,
-    EntityRegistryDisplayEntry[] | undefined
-  >({
-    transformer: function (this: HaVoiceAssistantSetupDialog, entities) {
+  @consume({
+    context: entitiesContext,
+    subscribe: true,
+    transform: function (this: HaVoiceAssistantSetupDialog, entities) {
       if (!this._params || !entities) {
         return undefined;
       }
@@ -90,9 +85,10 @@ export class HaVoiceAssistantSetupDialog extends LitElement {
   private _deviceEntities?: EntityRegistryDisplayEntry[];
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates | null, boolean | undefined>({
-    transformer: function (this: HaVoiceAssistantSetupDialog, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaVoiceAssistantSetupDialog, states) {
       if (!this._open) {
         return this._assistUnavailable;
       }

@@ -11,9 +11,11 @@ import { customElement, property, state } from "lit/decorators";
 import { cache } from "lit/directives/cache";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { navigate } from "../../../../../common/navigate";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-spinner";
-import { narrowViewportContext } from "../../../../../data/context";
+import { apiContext, narrowViewportContext } from "../../../../../data/context";
 import type { ZHADevice } from "../../../../../data/zha";
 import { fetchZHADevice, ZHADeviceType } from "../../../../../data/zha";
 import "../../../../../layouts/hass-error-screen";
@@ -21,7 +23,7 @@ import "../../../../../layouts/hass-subpage";
 import "../../../../../layouts/hass-tabs-subpage";
 import type { PageNavigation } from "../../../../../layouts/hass-tabs-subpage";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant, Route } from "../../../../../types";
+import type { Route } from "../../../../../types";
 import "./device-page/zha-device-bindings-pane";
 import "./device-page/zha-device-summary-card";
 import "./zha-device-neighbors";
@@ -41,8 +43,6 @@ const DEVICE_REFRESH_INTERVAL = 60000;
 
 @customElement("zha-device-page")
 class ZHADevicePage extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public route!: Route;
 
   @property({ attribute: "ieee" }) public ieee!: string;
@@ -50,6 +50,11 @@ class ZHADevicePage extends LitElement {
   @state()
   @consume({ context: narrowViewportContext, subscribe: true })
   private _narrow!: ContextType<typeof narrowViewportContext>;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _device?: ZHADevice;
 
@@ -91,7 +96,7 @@ class ZHADevicePage extends LitElement {
       } else {
         this._device = undefined;
         this._loading = false;
-        this._error = this.hass.localize(
+        this._error = this._localize(
           "ui.panel.config.zha.device_page.not_found"
         );
       }
@@ -102,7 +107,7 @@ class ZHADevicePage extends LitElement {
     const header =
       this._device?.user_given_name ||
       this._device?.name ||
-      this.hass.localize("ui.panel.config.zha.device_page.heading");
+      this._localize("ui.panel.config.zha.device_page.heading");
 
     if (this._loading || (!this._device && !this._error)) {
       return html`
@@ -123,7 +128,7 @@ class ZHADevicePage extends LitElement {
         <hass-error-screen
           .error=${
             this._error ||
-            this.hass.localize("ui.panel.config.zha.device_page.not_found")
+            this._localize("ui.panel.config.zha.device_page.not_found")
           }
         ></hass-error-screen>
       `;
@@ -148,27 +153,23 @@ class ZHADevicePage extends LitElement {
               this._currTab === "clusters"
                 ? html`
                     <zha-manage-clusters
-                      .hass=${this.hass}
                       .device=${this._device}
                     ></zha-manage-clusters>
                   `
                 : this._currTab === "bindings"
                   ? html`
                       <zha-device-bindings-pane
-                        .hass=${this.hass}
                         .device=${this._device}
                       ></zha-device-bindings-pane>
                     `
                   : this._currTab === "signature"
                     ? html`
                         <zha-device-zigbee-info
-                          .hass=${this.hass}
                           .device=${this._device}
                         ></zha-device-zigbee-info>
                       `
                     : html`
                         <zha-device-neighbors
-                          .hass=${this.hass}
                           .device=${this._device}
                         ></zha-device-neighbors>
                       `
@@ -186,7 +187,7 @@ class ZHADevicePage extends LitElement {
     this._device = undefined;
 
     try {
-      const device = await fetchZHADevice(this.hass.callWS, ieee);
+      const device = await fetchZHADevice(this._api.callWS, ieee);
       if (this.ieee !== ieee) {
         return;
       }
@@ -200,7 +201,7 @@ class ZHADevicePage extends LitElement {
       }
     } catch (_err: any) {
       if (this.ieee === ieee) {
-        this._error = this.hass.localize(
+        this._error = this._localize(
           "ui.panel.config.zha.device_page.not_found"
         );
       }
@@ -234,7 +235,7 @@ class ZHADevicePage extends LitElement {
     const ieee = this.ieee;
 
     try {
-      const device = await fetchZHADevice(this.hass.callWS, ieee);
+      const device = await fetchZHADevice(this._api.callWS, ieee);
       if (this.ieee === ieee) {
         this._device = device;
       }

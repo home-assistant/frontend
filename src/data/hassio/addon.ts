@@ -147,10 +147,10 @@ export const reloadHassioAddons = async (callWS: CallWS) => {
   });
 };
 
-export const fetchHassioAddonsInfo = async (hass: {
-  callWS: CallWS;
-}): Promise<HassioAddonsInfo> => {
-  return hass.callWS({
+export const fetchHassioAddonsInfo = async (
+  callWS: CallWS
+): Promise<HassioAddonsInfo> => {
+  return callWS({
     type: "supervisor/api",
     endpoint: "/addons",
     method: "get",

@@ -1,11 +1,15 @@
+import type { ContextType } from "@lit/context";
 import { mdiCheck, mdiDelete } from "@mdi/js";
 import type { PropertyValues } from "lit";
 import { html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { DataTableSettingsController } from "../../../../../common/controllers/data-table-settings-controller";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { computeDeviceName } from "../../../../../common/entity/compute_device_name";
 import type { DataTableColumnContainer } from "../../../../../components/data-table/ha-data-table";
+import { apiContext, devicesContext } from "../../../../../data/context";
 import type { DeviceRegistryEntry } from "../../../../../data/device/device_registry";
 import type { ZwaveJSProvisioningEntry } from "../../../../../data/zwave_js";
 import {
@@ -17,11 +21,39 @@ import {
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import { showConfirmationDialog } from "../../../../../dialogs/generic/show-dialog-box";
 import "../../../../../layouts/hass-tabs-subpage-data-table";
-import type { HomeAssistant, Route } from "../../../../../types";
+import type { Route } from "../../../../../types";
+
+const buildNodeIdToDeviceMap = (
+  devices: ContextType<typeof devicesContext> | undefined,
+  configEntryId: string | undefined
+): Record<number, DeviceRegistryEntry> => {
+  const map: Record<number, DeviceRegistryEntry> = {};
+  if (!devices || !configEntryId) {
+    return map;
+  }
+  for (const device of Object.values(devices)) {
+    if (!device.config_entries.includes(configEntryId)) {
+      continue;
+    }
+    for (const [domain, id] of device.identifiers) {
+      if (domain === "zwave_js") {
+        const nodeId = parseInt(id.split("-")[1]);
+        if (!isNaN(nodeId)) {
+          map[nodeId] = device;
+          break;
+        }
+      }
+    }
+  }
+  return map;
+};
 
 @customElement("zwave_js-provisioned")
 class ZWaveJSProvisioned extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @property({ attribute: false }) public route!: Route;
 
@@ -35,7 +67,16 @@ class ZWaveJSProvisioned extends LitElement {
 
   @state() private _loadFailed = false;
 
-  @state() private _nodeIdToDevice: Record<number, DeviceRegistryEntry> = {};
+  @state()
+  @consume({
+    context: devicesContext,
+    subscribe: true,
+    transform: function (this: ZWaveJSProvisioned, devices) {
+      return buildNodeIdToDeviceMap(devices, this.configEntryId);
+    },
+    watch: ["configEntryId"],
+  })
+  private _nodeIdToDevice: Record<number, DeviceRegistryEntry> = {};
 
   private _tableSettings = new DataTableSettingsController(this, {});
 
@@ -47,7 +88,7 @@ class ZWaveJSProvisioned extends LitElement {
         .tabs=${[
           {
             path: `/config/zwave_js/provisioned?config_entry=${this.configEntryId}`,
-            name: this.hass.localize(
+            name: this._localize(
               "ui.panel.config.zwave_js.provisioned.caption"
             ),
           },
@@ -55,14 +96,12 @@ class ZWaveJSProvisioned extends LitElement {
         back-path="/config/zwave_js/dashboard?config_entry=${
           this.configEntryId
         }"
-        .columns=${this._columns(this.hass.localize)}
+        .columns=${this._columns(this._localize)}
         .loading=${this._loading}
         .data=${this._getData(this._provisioningEntries, this._nodeIdToDevice)}
         .loadError=${
           this._loadFailed
-            ? this.hass.localize(
-                "ui.panel.config.zwave_js.provisioned.load_failed"
-              )
+            ? this._localize("ui.panel.config.zwave_js.provisioned.load_failed")
             : undefined
         }
         @retry-load=${this._retryFetchProvisioningEntries}
@@ -100,7 +139,7 @@ class ZWaveJSProvisioned extends LitElement {
           const securityClasses = entry.securityClasses;
           return securityClasses
             .map((secClass) =>
-              this.hass.localize(
+              localize(
                 `ui.panel.config.zwave_js.security_classes.${SecurityClass[secClass]}.title`
               )
             )
@@ -138,7 +177,7 @@ class ZWaveJSProvisioned extends LitElement {
         hideable: false,
         template: (entry) => html`
           <ha-icon-button
-            .label=${this.hass.localize(
+            .label=${localize(
               "ui.panel.config.zwave_js.provisioned.unprovision"
             )}
             .path=${mdiDelete}
@@ -166,37 +205,13 @@ class ZWaveJSProvisioned extends LitElement {
 
   protected firstUpdated(changedProps: PropertyValues<this>) {
     super.firstUpdated(changedProps);
-    this._fetchData();
-  }
-
-  private _fetchData() {
-    this._buildNodeIdToDeviceMap();
     this._fetchProvisioningEntries();
-  }
-
-  private _buildNodeIdToDeviceMap() {
-    const map: Record<number, DeviceRegistryEntry> = {};
-    for (const device of Object.values(this.hass.devices)) {
-      if (!device.config_entries.includes(this.configEntryId)) {
-        continue;
-      }
-      for (const [domain, id] of device.identifiers) {
-        if (domain === "zwave_js") {
-          const nodeId = parseInt(id.split("-")[1]);
-          if (!isNaN(nodeId)) {
-            map[nodeId] = device;
-            break;
-          }
-        }
-      }
-    }
-    this._nodeIdToDevice = map;
   }
 
   private async _fetchProvisioningEntries() {
     try {
       this._provisioningEntries = await fetchZwaveProvisioningEntries(
-        this.hass!.callWS,
+        this._api.callWS,
         this.configEntryId
       );
       this._loadFailed = false;
@@ -216,15 +231,15 @@ class ZWaveJSProvisioned extends LitElement {
     const { dsk, nodeId } = ev.currentTarget.provisioningEntry;
 
     const confirm = await showConfirmationDialog(this, {
-      title: this.hass.localize(
+      title: this._localize(
         "ui.panel.config.zwave_js.provisioned.confirm_unprovision_title"
       ),
-      text: this.hass.localize(
+      text: this._localize(
         nodeId
           ? "ui.panel.config.zwave_js.provisioned.confirm_unprovision_text_included"
           : "ui.panel.config.zwave_js.provisioned.confirm_unprovision_text"
       ),
-      confirmText: this.hass.localize(
+      confirmText: this._localize(
         "ui.panel.config.zwave_js.provisioned.unprovision"
       ),
       destructive: true,
@@ -235,7 +250,7 @@ class ZWaveJSProvisioned extends LitElement {
     }
 
     await unprovisionZwaveSmartStartNode(
-      this.hass.callWS,
+      this._api.callWS,
       this.configEntryId,
       dsk
     );

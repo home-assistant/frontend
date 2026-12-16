@@ -78,6 +78,18 @@ Removing `[open]` and changing a status happen in a PR approved by an editor.
 9. A new file that extends or wraps an existing component, for example a selector for a new data type, is not a new shared component. It follows the record of the component it is built on.
 10. A new component file gets a record in the same PR, from the template, with facts from the code only.
 
+## When a UX decision is made
+
+When an editor, or the UX team for a record without editors, makes a UX decision in a PR (in a review, a comment or a **UX review requested** section), update the record in the same PR:
+
+- Rewrite the affected statements to the decided behaviour, and remove `[review]`, `[open]` or the Mismatch tag where the decision settles it.
+- Add a decision log row with the date, the decision, the reason, and who decided (their GitHub handle, without `@`), with a link to the PR or comment where it was decided.
+- Add a decision story (Why, Considered, Gave up, Reopen when) when the decision has a real trade-off.
+
+Then check the records this one links to, through `related` and "Use something else". If the decision also applies to one of them, or contradicts it, update that record too, or name it in the PR description as a follow-up.
+
+If there is no record ("Record: none", for example panel code or a card), put the decision in the PR description under "UX decision", and link a ux-design discussion if there is one. Don't create a record for panel code.
+
 ## Reviewing a pull request
 
 When you review someone else's PR, don't change its files or records. Ask the author for each change.

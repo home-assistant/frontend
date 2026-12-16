@@ -7,14 +7,16 @@ import {
   mdiStopCircleOutline,
   mdiTransitConnectionVariant,
 } from "@mdi/js";
+import type { ContextType } from "@lit/context";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { styleMap } from "lit/directives/style-map";
 import {
   stopKeydownEnterSpacePropagation,
   stopPropagation,
 } from "../../../common/dom/stop_propagation";
+import { consume } from "../../../common/decorators/consume";
 import { computeDeviceNameDisplay } from "../../../common/entity/compute_device_name";
 import { getDeviceArea } from "../../../common/entity/context/get_device_context";
 import { navigate } from "../../../common/navigate";
@@ -30,13 +32,18 @@ import {
   type DisableConfigEntryResult,
 } from "../../../data/config_entries";
 import {
+  apiContext,
+  areasContext,
+  devicesContext,
+  internationalizationContext,
+} from "../../../data/context";
+import {
   removeDeviceFromRegistry,
   updateDeviceRegistryEntry,
   type DeviceRegistryEntry,
 } from "../../../data/device/device_registry";
 import type { EntityRegistryEntry } from "../../../data/entity/entity_registry";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
 import {
   showAlertDialog,
   showConfirmationDialog,
@@ -45,8 +52,6 @@ import { showDeviceRegistryDetailDialog } from "../devices/device-registry-detai
 
 @customElement("ha-config-entry-device-row")
 class HaConfigEntryDeviceRow extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean, reflect: true }) public narrow = false;
 
   @property({ attribute: false }) public entry!: ConfigEntry;
@@ -62,16 +67,31 @@ class HaConfigEntryDeviceRow extends LitElement {
   // The last child of its parent, so the tree connector draws its end.
   @property({ attribute: false }) public isLastChild = false;
 
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: areasContext, subscribe: true })
+  private _areas!: ContextType<typeof areasContext>;
+
+  @state()
+  @consume({ context: devicesContext, subscribe: true })
+  private _devices!: ContextType<typeof devicesContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
   protected render() {
     const device = this.device;
 
     const entities = this._getEntities();
 
-    const area = getDeviceArea(device, this.hass.areas, this.hass.devices);
+    const area = getDeviceArea(device, this._areas, this._devices);
 
     const rtl = computeRTL(
-      this.hass.language,
-      this.hass.translationMetadata.translations
+      this._i18n.language,
+      this._i18n.translationMetadata.translations
     );
 
     const supportingText = [
@@ -82,7 +102,7 @@ class HaConfigEntryDeviceRow extends LitElement {
         device.manufacturer,
       entities.length
         ? bidiIsolate(
-            this.hass.localize(
+            this._i18n.localize(
               "ui.panel.config.integrations.config_entry.entities",
               { count: entities.length }
             )
@@ -122,7 +142,7 @@ class HaConfigEntryDeviceRow extends LitElement {
         slot="start"
       ></ha-svg-icon>
       <div slot="headline">
-        ${computeDeviceNameDisplay(device, this.hass.localize)}
+        ${computeDeviceNameDisplay(device, this._i18n.localize)}
       </div>
       <span slot="supporting-text"
         >${supportingText.map(
@@ -138,7 +158,7 @@ class HaConfigEntryDeviceRow extends LitElement {
               @click=${this._handleEditDeviceButton}
               @keydown=${stopKeydownEnterSpacePropagation}
               .path=${mdiPencil}
-              .label=${this.hass.localize(
+              .label=${this._i18n.localize(
                 "ui.panel.config.integrations.config_entry.device.edit"
               )}
             ></ha-icon-button>`
@@ -153,14 +173,14 @@ class HaConfigEntryDeviceRow extends LitElement {
       >
         <ha-icon-button
           slot="trigger"
-          .label=${this.hass.localize("ui.common.menu")}
+          .label=${this._i18n.localize("ui.common.menu")}
           .path=${mdiDotsVertical}
         ></ha-icon-button>
         ${
           this.narrow
             ? html`<ha-dropdown-item value="edit">
                 <ha-svg-icon .path=${mdiPencil} slot="icon"></ha-svg-icon>
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.integrations.config_entry.device.edit"
                 )}
               </ha-dropdown-item>`
@@ -174,7 +194,7 @@ class HaConfigEntryDeviceRow extends LitElement {
                     .path=${mdiShapeOutline}
                     slot="icon"
                   ></ha-svg-icon>
-                  ${this.hass.localize(
+                  ${this._i18n.localize(
                     `ui.panel.config.integrations.config_entry.entities`,
                     { count: entities.length }
                   )}
@@ -192,24 +212,24 @@ class HaConfigEntryDeviceRow extends LitElement {
 
           ${
             device.disabled_by && device.disabled_by !== "user"
-              ? this.hass.localize(
+              ? this._i18n.localize(
                   "ui.dialogs.device-registry-detail.enabled_cause",
                   {
-                    type: this.hass.localize(
+                    type: this._i18n.localize(
                       `ui.dialogs.device-registry-detail.type.${
                         device.entry_type || "device"
                       }`
                     ),
-                    cause: this.hass.localize(
+                    cause: this._i18n.localize(
                       `config_entry.disabled_by.${device.disabled_by}`
                     ),
                   }
                 )
               : device.disabled_by
-                ? this.hass.localize(
+                ? this._i18n.localize(
                     "ui.panel.config.integrations.config_entry.device.enable"
                   )
-                : this.hass.localize(
+                : this._i18n.localize(
                     "ui.panel.config.integrations.config_entry.device.disable"
                   )
           }
@@ -218,7 +238,7 @@ class HaConfigEntryDeviceRow extends LitElement {
           this.entry.supports_remove_device
             ? html`<ha-dropdown-item variant="danger" value="delete">
                 <ha-svg-icon .path=${mdiDelete} slot="icon"></ha-svg-icon>
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.integrations.config_entry.device.delete"
                 )}
               </ha-dropdown-item>`
@@ -259,7 +279,7 @@ class HaConfigEntryDeviceRow extends LitElement {
       device: this.device,
       updateEntry: async (updates) => {
         await updateDeviceRegistryEntry(
-          this.hass.callWS,
+          this._api.callWS,
           this.device.id,
           updates
         );
@@ -276,7 +296,7 @@ class HaConfigEntryDeviceRow extends LitElement {
 
     if (disable) {
       if (
-        !Object.values(this.hass.devices).some(
+        !Object.values(this._devices).some(
           (dvc) =>
             dvc.id !== this.device.id &&
             dvc.config_entries.includes(this.entry.entry_id)
@@ -285,16 +305,16 @@ class HaConfigEntryDeviceRow extends LitElement {
         const config_entry = this.entry;
         if (config_entry && !config_entry.disabled_by) {
           const confirm = await showConfirmationDialog(this, {
-            title: this.hass.localize(
+            title: this._i18n.localize(
               "ui.panel.config.devices.confirm_disable_config_entry_title"
             ),
-            text: this.hass.localize(
+            text: this._i18n.localize(
               "ui.panel.config.devices.confirm_disable_config_entry_message",
               { name: config_entry.title }
             ),
             destructive: true,
-            confirmText: this.hass.localize("ui.common.yes"),
-            dismissText: this.hass.localize("ui.common.no"),
+            confirmText: this._i18n.localize("ui.common.yes"),
+            dismissText: this._i18n.localize("ui.common.no"),
           });
 
           if (!confirm) {
@@ -304,12 +324,12 @@ class HaConfigEntryDeviceRow extends LitElement {
           let result: DisableConfigEntryResult;
           try {
             result = await disableConfigEntry(
-              this.hass.callWS,
+              this._api.callWS,
               this.entry.entry_id
             );
           } catch (err: any) {
             showAlertDialog(this, {
-              title: this.hass.localize(
+              title: this._i18n.localize(
                 "ui.panel.config.integrations.config_entry.disable_error"
               ),
               text: err.message,
@@ -318,7 +338,7 @@ class HaConfigEntryDeviceRow extends LitElement {
           }
           if (result.require_restart) {
             showAlertDialog(this, {
-              text: this.hass.localize(
+              text: this._i18n.localize(
                 "ui.panel.config.integrations.config_entry.disable_restart_confirm"
               ),
             });
@@ -330,18 +350,18 @@ class HaConfigEntryDeviceRow extends LitElement {
 
     if (disable) {
       const confirm = await showConfirmationDialog(this, {
-        title: this.hass.localize(
+        title: this._i18n.localize(
           "ui.panel.config.integrations.config_entry.device.confirm_disable_title"
         ),
-        text: this.hass.localize(
+        text: this._i18n.localize(
           "ui.panel.config.integrations.config_entry.device.confirm_disable_message",
           {
-            name: computeDeviceNameDisplay(this.device, this.hass.localize),
+            name: computeDeviceNameDisplay(this.device, this._i18n.localize),
           }
         ),
         destructive: true,
-        confirmText: this.hass.localize("ui.common.yes"),
-        dismissText: this.hass.localize("ui.common.no"),
+        confirmText: this._i18n.localize("ui.common.yes"),
+        dismissText: this._i18n.localize("ui.common.no"),
       });
 
       if (!confirm) {
@@ -349,17 +369,19 @@ class HaConfigEntryDeviceRow extends LitElement {
       }
     }
 
-    await updateDeviceRegistryEntry(this.hass.callWS, this.device.id, {
+    await updateDeviceRegistryEntry(this._api.callWS, this.device.id, {
       disabled_by: disable ? "user" : null,
     });
   };
 
   private _handleDeleteDevice = async () => {
     const confirmed = await showConfirmationDialog(this, {
-      title: this.hass.localize("ui.panel.config.devices.confirm_delete_title"),
-      text: this.hass.localize("ui.panel.config.devices.confirm_delete"),
-      confirmText: this.hass.localize("ui.common.remove"),
-      dismissText: this.hass.localize("ui.common.cancel"),
+      title: this._i18n.localize(
+        "ui.panel.config.devices.confirm_delete_title"
+      ),
+      text: this._i18n.localize("ui.panel.config.devices.confirm_delete"),
+      confirmText: this._i18n.localize("ui.common.remove"),
+      dismissText: this._i18n.localize("ui.common.cancel"),
       destructive: true,
     });
 
@@ -368,10 +390,10 @@ class HaConfigEntryDeviceRow extends LitElement {
     }
 
     try {
-      await removeDeviceFromRegistry(this.hass!.callWS, this.device.id);
+      await removeDeviceFromRegistry(this._api.callWS, this.device.id);
     } catch (err: any) {
       showAlertDialog(this, {
-        title: this.hass.localize("ui.panel.config.devices.error_delete"),
+        title: this._i18n.localize("ui.panel.config.devices.error_delete"),
         text: err.message,
       });
     }

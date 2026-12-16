@@ -9,12 +9,14 @@ import {
 } from "@mdi/js";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
+import type { ContextType } from "@lit/context";
 import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { DataTableSettingsController } from "../../../common/controllers/data-table-settings-controller";
 import { QueryParamsController } from "../../../common/controllers/query-params-controller";
 import { relativeTime } from "../../../common/datetime/relative_time";
+import { consume } from "../../../common/decorators/consume";
 import { storage } from "../../../common/decorators/storage";
 import { fireEvent, type HASSDomEvent } from "../../../common/dom/fire_event";
 import { computeDomain } from "../../../common/entity/compute_domain";
@@ -65,20 +67,31 @@ import {
 } from "../../../data/backup";
 import type { ManagerStateEvent } from "../../../data/backup_manager";
 import type { CloudStatus } from "../../../data/cloud";
+import {
+  apiContext,
+  brandsAccessTokenContext,
+  configContext,
+  internationalizationContext,
+  uiContext,
+} from "../../../data/context";
 import type {
   DataTableFiltersValue,
   DataTableFiltersValues,
 } from "../../../data/data_table_filters";
 import { extractApiErrorMessage } from "../../../data/hassio/common";
+import type { FrontendLocaleData } from "../../../data/translation";
 import {
   showAlertDialog,
   showConfirmationDialog,
 } from "../../../dialogs/generic/show-dialog-box";
 import "../../../layouts/hass-tabs-subpage-data-table";
 import type { HaTabsSubpageDataTable } from "../../../layouts/hass-tabs-subpage-data-table";
-import { SubscribeMixin } from "../../../mixins/subscribe-mixin";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistant, Route } from "../../../types";
+import type {
+  HomeAssistantApi,
+  HomeAssistantConfig,
+  Route,
+} from "../../../types";
 import { brandsUrl } from "../../../util/brands-url";
 import { bytesToString } from "../../../util/bytes-to-string";
 import { showGenerateBackupDialog } from "./dialogs/show-dialog-generate-backup";
@@ -93,8 +106,30 @@ interface BackupRow extends DataTableRowData, BackupContent {
 }
 
 @customElement("ha-config-backup-backups")
-class HaConfigBackupBackups extends SubscribeMixin(LitElement) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+class HaConfigBackupBackups extends LitElement {
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: HomeAssistantConfig;
+
+  @state()
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes?.darkMode,
+  })
+  private _darkMode?: boolean;
+
+  @state()
+  @consume({ context: brandsAccessTokenContext, subscribe: true })
+  // @ts-ignore re-render trigger only, its value is never read
+  private _brandsAccessToken?: string;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @property({ attribute: false }) public cloudStatus?: CloudStatus;
 
@@ -167,7 +202,11 @@ class HaConfigBackupBackups extends SubscribeMixin(LitElement) {
   private _columns = memoizeOne(
     (
       localize: LocalizeFunc,
-      maxDisplayedAgents: number
+      locale: FrontendLocaleData,
+      maxDisplayedAgents: number,
+      agents: BackupAgent[],
+      darkMode: boolean | undefined,
+      hassUrl: string
     ): DataTableColumnContainer<BackupRow> => ({
       name: {
         title: localize("ui.panel.config.backup.name"),
@@ -187,8 +226,7 @@ class HaConfigBackupBackups extends SubscribeMixin(LitElement) {
         direction: "desc",
         filterable: true,
         sortable: true,
-        template: (backup) =>
-          relativeTime(new Date(backup.date), this.hass.locale),
+        template: (backup) => relativeTime(new Date(backup.date), locale),
       },
       formatted_type: {
         title: localize("ui.panel.config.backup.backup_type"),
@@ -215,11 +253,7 @@ class HaConfigBackupBackups extends SubscribeMixin(LitElement) {
           return html`
             <div style="display: flex; gap: var(--ha-space-1);">
               ${displayedAgentIds.map((agentId) => {
-                const name = computeBackupAgentName(
-                  this.hass.localize,
-                  agentId,
-                  this.agents
-                );
+                const name = computeBackupAgentName(localize, agentId, agents);
                 if (isLocalAgent(agentId)) {
                   return html`
                     <ha-svg-icon
@@ -246,9 +280,9 @@ class HaConfigBackupBackups extends SubscribeMixin(LitElement) {
                       {
                         domain,
                         type: "icon",
-                        darkOptimized: this.hass.themes?.darkMode,
+                        darkOptimized: darkMode,
                       },
-                      this.hass.auth.data.hassUrl
+                      hassUrl
                     )}
                     height="24"
                     crossorigin="anonymous"
@@ -283,7 +317,7 @@ class HaConfigBackupBackups extends SubscribeMixin(LitElement) {
         template: (backup) => html`
           <ha-icon-button
             .backup=${backup}
-            .label=${this.hass.localize("ui.common.overflow_menu")}
+            .label=${localize("ui.common.overflow_menu")}
             .path=${mdiDotsVertical}
             @click=${this._toggleOverflowMenu}
           ></ha-icon-button>
@@ -409,13 +443,9 @@ class HaConfigBackupBackups extends SubscribeMixin(LitElement) {
   protected render(): TemplateResult {
     const backupInProgress =
       "state" in this.manager && this.manager.state === "in_progress";
-    const isHassio = isComponentLoaded(this.hass.config, "hassio");
-    const data = this._data(
-      this.backups,
-      this._filters,
-      this.hass.localize,
-      isHassio
-    );
+    const localize = this._i18n.localize;
+    const isHassio = isComponentLoaded(this._hassConfig.config, "hassio");
+    const data = this._data(this.backups, this._filters, localize, isHassio);
     const maxDisplayedAgents = Math.min(
       this._maxAgents(data),
       this.narrow ? 3 : 5
@@ -426,7 +456,7 @@ class HaConfigBackupBackups extends SubscribeMixin(LitElement) {
         has-fab
         .tabs=${[
           {
-            name: this.hass.localize("ui.panel.config.backup.backups.header"),
+            name: localize("ui.panel.config.backup.backups.header"),
             path: `/config/backup/list`,
           },
         ]}
@@ -451,7 +481,7 @@ class HaConfigBackupBackups extends SubscribeMixin(LitElement) {
         .initialCollapsedGroups=${this._activeCollapsed}
         .groupOrder=${this._groupOrder(
           this._tableSettings.grouping,
-          this.hass.localize,
+          localize,
           isHassio
         )}
         @grouping-changed=${this._tableSettings.groupingChanged}
@@ -463,12 +493,17 @@ class HaConfigBackupBackups extends SubscribeMixin(LitElement) {
         .filter=${this._tableSettings.search}
         @search-changed=${this._tableSettings.searchChanged}
         @row-click=${this._showBackupDetails}
-        .columns=${this._columns(this.hass.localize, maxDisplayedAgents)}
-        .data=${data}
-        .noDataText=${this.hass.localize("ui.panel.config.backup.no_backups")}
-        .searchLabel=${this.hass.localize(
-          "ui.panel.config.backup.picker.search"
+        .columns=${this._columns(
+          localize,
+          this._i18n.locale,
+          maxDisplayedAgents,
+          this.agents,
+          this._darkMode,
+          this._hassConfig.auth.data.hassUrl
         )}
+        .data=${data}
+        .noDataText=${localize("ui.panel.config.backup.no_backups")}
+        .searchLabel=${localize("ui.panel.config.backup.picker.search")}
       >
         <div slot="toolbar-icon">
           <ha-dropdown
@@ -477,14 +512,12 @@ class HaConfigBackupBackups extends SubscribeMixin(LitElement) {
           >
             <ha-icon-button
               slot="trigger"
-              .label=${this.hass.localize("ui.common.menu")}
+              .label=${localize("ui.common.menu")}
               .path=${mdiDotsVertical}
             ></ha-icon-button>
             <ha-dropdown-item value="upload_backup">
               <ha-svg-icon slot="icon" .path=${mdiUpload}></ha-svg-icon>
-              ${this.hass.localize(
-                "ui.panel.config.backup.backups.menu.upload_backup"
-              )}
+              ${localize("ui.panel.config.backup.backups.menu.upload_backup")}
             </ha-dropdown-item>
           </ha-dropdown>
         </div>
@@ -498,14 +531,14 @@ class HaConfigBackupBackups extends SubscribeMixin(LitElement) {
                     @click=${this._deleteSelected}
                     variant="danger"
                   >
-                    ${this.hass.localize(
+                    ${localize(
                       "ui.panel.config.backup.backups.delete_selected"
                     )}
                   </ha-button>
                 `
               : html`
                   <ha-icon-button
-                    .label=${this.hass.localize(
+                    .label=${localize(
                       "ui.panel.config.backup.backups.delete_selected"
                     )}
                     .path=${mdiDelete}
@@ -517,21 +550,17 @@ class HaConfigBackupBackups extends SubscribeMixin(LitElement) {
         </div>
 
         <ha-filter-states
-          .label=${this.hass.localize("ui.panel.config.backup.backup_type")}
+          .label=${localize("ui.panel.config.backup.backup_type")}
           .value=${this._filters[BACKUP_TYPE_FILTER]}
-          .states=${this._states(this.hass.localize, isHassio)}
+          .states=${this._states(localize, isHassio)}
           @data-table-filter-changed=${this._typeFilterChanged}
           slot="filter-pane"
           .narrow=${this.narrow}
         ></ha-filter-states>
         <ha-filter-states
-          .label=${this.hass.localize("ui.panel.config.backup.locations")}
+          .label=${localize("ui.panel.config.backup.locations")}
           .value=${this._filters[BACKUP_LOCATIONS_FILTER]}
-          .states=${this._locations(
-            this.hass.localize,
-            this.agents,
-            this.backups
-          )}
+          .states=${this._locations(localize, this.agents, this.backups)}
           @data-table-filter-changed=${this._locationsFilterChanged}
           slot="filter-pane"
           .narrow=${this.narrow}
@@ -555,9 +584,7 @@ class HaConfigBackupBackups extends SubscribeMixin(LitElement) {
                           .path=${mdiPlus}
                         ></ha-svg-icon>`
                   }
-                  ${this.hass.localize(
-                    "ui.panel.config.backup.backups.new_backup"
-                  )}
+                  ${localize("ui.panel.config.backup.backups.new_backup")}
                 </ha-button>
               `
             : nothing
@@ -571,11 +598,11 @@ class HaConfigBackupBackups extends SubscribeMixin(LitElement) {
       >
         <ha-dropdown-item value="download">
           <ha-svg-icon slot="icon" .path=${mdiDownload}></ha-svg-icon>
-          ${this.hass.localize("ui.common.download")}
+          ${localize("ui.common.download")}
         </ha-dropdown-item>
         <ha-dropdown-item variant="danger" value="delete">
           <ha-svg-icon slot="icon" .path=${mdiDelete}></ha-svg-icon>
-          ${this.hass.localize("ui.common.delete")}
+          ${localize("ui.common.delete")}
         </ha-dropdown-item>
       </ha-dropdown>
     `;
@@ -669,12 +696,12 @@ class HaConfigBackupBackups extends SubscribeMixin(LitElement) {
         return;
       }
 
-      await generateBackup(this.hass, params);
+      await generateBackup(this._api.callWS, params);
       fireEvent(this, "ha-refresh-backup-info");
       return;
     }
     if (type === "automatic") {
-      await generateBackupWithAutomaticSettings(this.hass);
+      await generateBackupWithAutomaticSettings(this._api.callWS);
       fireEvent(this, "ha-refresh-backup-info");
     }
   }
@@ -702,7 +729,13 @@ class HaConfigBackupBackups extends SubscribeMixin(LitElement) {
     if (!backup) {
       return;
     }
-    downloadBackup(this.hass, this, backup, this.config);
+    downloadBackup(
+      this._api.callWS,
+      this._i18n.localize,
+      this,
+      backup,
+      this.config
+    );
   };
 
   private _deleteBackup = async (): Promise<void> => {
@@ -712,9 +745,9 @@ class HaConfigBackupBackups extends SubscribeMixin(LitElement) {
     }
 
     const confirm = await showConfirmationDialog(this, {
-      title: this.hass.localize("ui.panel.config.backup.dialogs.delete.title"),
-      text: this.hass.localize("ui.panel.config.backup.dialogs.delete.text"),
-      confirmText: this.hass.localize("ui.common.delete"),
+      title: this._i18n.localize("ui.panel.config.backup.dialogs.delete.title"),
+      text: this._i18n.localize("ui.panel.config.backup.dialogs.delete.text"),
+      confirmText: this._i18n.localize("ui.common.delete"),
       destructive: true,
     });
 
@@ -723,13 +756,13 @@ class HaConfigBackupBackups extends SubscribeMixin(LitElement) {
     }
 
     try {
-      await deleteBackup(this.hass, backup.backup_id);
+      await deleteBackup(this._api.callWS, backup.backup_id);
       if (this._selected.includes(backup.backup_id)) {
         this._selected = this._selected.filter((id) => id !== backup.backup_id);
       }
     } catch (err: any) {
       showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._i18n.localize(
           "ui.panel.config.backup.dialogs.delete.failed"
         ),
         text: extractApiErrorMessage(err),
@@ -741,13 +774,13 @@ class HaConfigBackupBackups extends SubscribeMixin(LitElement) {
 
   private async _deleteSelected() {
     const confirm = await showConfirmationDialog(this, {
-      title: this.hass.localize(
+      title: this._i18n.localize(
         "ui.panel.config.backup.dialogs.delete_selected.title"
       ),
-      text: this.hass.localize(
+      text: this._i18n.localize(
         "ui.panel.config.backup.dialogs.delete_selected.text"
       ),
-      confirmText: this.hass.localize("ui.common.delete"),
+      confirmText: this._i18n.localize("ui.common.delete"),
       destructive: true,
     });
 
@@ -757,11 +790,11 @@ class HaConfigBackupBackups extends SubscribeMixin(LitElement) {
 
     try {
       await Promise.all(
-        this._selected.map((slug) => deleteBackup(this.hass, slug))
+        this._selected.map((slug) => deleteBackup(this._api.callWS, slug))
       );
     } catch (err: any) {
       showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._i18n.localize(
           "ui.panel.config.backup.dialogs.delete_selected.failed"
         ),
         text: extractApiErrorMessage(err),

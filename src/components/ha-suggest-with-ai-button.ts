@@ -7,7 +7,6 @@ import { customElement, property, query, state } from "lit/decorators";
 import { isComponentLoaded } from "../common/config/is_component_loaded";
 import { consume } from "../common/decorators/consume";
 import { consumeLocalize } from "../common/decorators/consume-context-entry";
-import { transform } from "../common/decorators/transform";
 import { fireEvent } from "../common/dom/fire_event";
 import type { LocalizeFunc } from "../common/translations/localize";
 import type {
@@ -17,7 +16,6 @@ import type {
 } from "../data/ai_task";
 import { fetchAITaskPreferences, generateDataAITask } from "../data/ai_task";
 import { apiContext, configContext } from "../data/context";
-import type { HomeAssistantConfig } from "../types";
 import "./chips/ha-assist-chip";
 import "./ha-svg-icon";
 
@@ -45,9 +43,10 @@ export class HaSuggestWithAIButton extends LitElement {
   private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, boolean>({
-    transformer: (value) =>
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) =>
       !!value?.config && isComponentLoaded(value.config, "ai_task"),
   })
   private _aiTaskLoaded?: boolean;

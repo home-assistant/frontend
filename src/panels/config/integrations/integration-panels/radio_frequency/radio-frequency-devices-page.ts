@@ -1,8 +1,11 @@
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { DataTableSettingsController } from "../../../../../common/controllers/data-table-settings-controller";
+import { consume } from "../../../../../common/decorators/consume";
+import { preserveUnchangedEntityStatesRecord } from "../../../../../common/decorators/consume-context-entry";
 import { navigate } from "../../../../../common/navigate";
 import type { HASSDomEvent } from "../../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
@@ -11,6 +14,11 @@ import type {
   RowClickedEvent,
 } from "../../../../../components/data-table/ha-data-table";
 import "../../../../../components/ha-relative-time";
+import {
+  formattersContext,
+  internationalizationContext,
+  statesContext,
+} from "../../../../../data/context";
 import { UNAVAILABLE, UNKNOWN } from "../../../../../data/entity/entity";
 import {
   formatFrequencyRanges,
@@ -19,7 +27,11 @@ import {
 import "../../../../../layouts/hass-tabs-subpage-data-table";
 import type { PageNavigation } from "../../../../../layouts/hass-tabs-subpage";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant, Route } from "../../../../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantInternationalization,
+  Route,
+} from "../../../../../types";
 
 interface RadioFrequencyDeviceRow {
   id: string;
@@ -32,8 +44,6 @@ interface RadioFrequencyDeviceRow {
 
 @customElement("radio-frequency-devices-page")
 export class RadioFrequencyDevicesPage extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public route!: Route;
 
   @property({ type: Boolean }) public narrow = false;
@@ -42,6 +52,35 @@ export class RadioFrequencyDevicesPage extends LitElement {
 
   @property({ attribute: false })
   public devices: RadioFrequencyDevice[] = [];
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
+  })
+  private _formatEntityName!: HomeAssistant["formatEntityName"];
+
+  @state()
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: RadioFrequencyDevicesPage, states) {
+      const picked: Record<string, HassEntityState> = {};
+      this.devices.forEach(({ entity_id }) => {
+        if (states?.[entity_id]) {
+          picked[entity_id] = states[entity_id];
+        }
+      });
+      return preserveUnchangedEntityStatesRecord(this._deviceStates, picked);
+    },
+    watch: ["devices"],
+  })
+  private _deviceStates?: Record<string, HassEntityState>;
 
   private _tabs: PageNavigation[] = [
     {
@@ -98,22 +137,22 @@ export class RadioFrequencyDevicesPage extends LitElement {
   private _data = memoizeOne(
     (
       devices: RadioFrequencyDevice[],
-      states: HomeAssistant["states"],
+      states: Record<string, HassEntityState> | undefined,
       formatEntityName: HomeAssistant["formatEntityName"],
       localize: LocalizeFunc,
       locale: HomeAssistant["locale"]
     ): RadioFrequencyDeviceRow[] =>
       devices.map((device) => {
-        const stateObj = states[device.entity_id];
+        const stateObj = states?.[device.entity_id];
         // The entity state holds the timestamp the entity was last used
         // (or unknown/unavailable when it never has been).
-        const state = stateObj?.state;
+        const entityState = stateObj?.state;
         const last_used =
-          state &&
-          state !== UNAVAILABLE &&
-          state !== UNKNOWN &&
-          !isNaN(new Date(state).getTime())
-            ? state
+          entityState &&
+          entityState !== UNAVAILABLE &&
+          entityState !== UNKNOWN &&
+          !isNaN(new Date(entityState).getTime())
+            ? entityState
             : undefined;
         return {
           id: device.entity_id,
@@ -138,15 +177,15 @@ export class RadioFrequencyDevicesPage extends LitElement {
         .route=${this.route}
         .tabs=${this._tabs}
         back-path="/config/radio-frequency/dashboard"
-        .columns=${this._columns(this.hass.localize)}
+        .columns=${this._columns(this._i18n.localize)}
         .data=${this._data(
           this.devices,
-          this.hass.states,
-          this.hass.formatEntityName,
-          this.hass.localize,
-          this.hass.locale
+          this._deviceStates,
+          this._formatEntityName,
+          this._i18n.localize,
+          this._i18n.locale
         )}
-        .noDataText=${this.hass.localize(
+        .noDataText=${this._i18n.localize(
           "ui.panel.config.radio_frequency.no_devices"
         )}
         @row-click=${this._handleRowClicked}

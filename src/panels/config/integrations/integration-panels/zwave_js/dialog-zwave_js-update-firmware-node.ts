@@ -1,8 +1,11 @@
 import { mdiCheckCircle, mdiCloseCircle, mdiFileUpload } from "@mdi/js";
-import type { UnsubscribeFunc } from "home-assistant-js-websocket";
-import type { CSSResultGroup } from "lit";
+import type { ContextType } from "@lit/context";
+import type { Connection, UnsubscribeFunc } from "home-assistant-js-websocket";
+import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import { computeDeviceNameDisplay } from "../../../../../common/entity/compute_device_name";
 import "../../../../../components/ha-button";
@@ -13,6 +16,8 @@ import "../../../../../components/ha-form/ha-form";
 import type { HaFormSchema } from "../../../../../components/ha-form/types";
 import "../../../../../components/ha-svg-icon";
 import "../../../../../components/progress/ha-progress-bar";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
+import { apiContext, connectionContext } from "../../../../../data/context";
 import type { DeviceRegistryEntry } from "../../../../../data/device/device_registry";
 import type {
   ZWaveJSControllerFirmwareUpdateFinishedMessage,
@@ -38,7 +43,6 @@ import {
 } from "../../../../../dialogs/generic/show-dialog-box";
 import { DirtyStateProviderMixin } from "../../../../../mixins/dirty-state-provider-mixin";
 import { haStyleDialog } from "../../../../../resources/styles";
-import type { HomeAssistant } from "../../../../../types";
 import type { ZWaveJSUpdateFirmwareNodeDialogParams } from "./show-dialog-zwave_js-update-firmware-node";
 
 const firmwareTargetSchema: HaFormSchema[] = [
@@ -57,7 +61,18 @@ interface FirmwareFormState {
 class DialogZWaveJSUpdateFirmwareNode extends DirtyStateProviderMixin<FirmwareFormState>()(
   LitElement
 ) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
+  })
+  private _connection?: Connection;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private device?: DeviceRegistryEntry;
 
@@ -85,20 +100,36 @@ class DialogZWaveJSUpdateFirmwareNode extends DirtyStateProviderMixin<FirmwareFo
 
   private _subscribedNodeFirmwareUpdate?: Promise<UnsubscribeFunc>;
 
-  private _deviceName?: string;
-
   private _cancelUpload?: () => void;
 
+  private get _deviceName(): string | undefined {
+    return this.device
+      ? computeDeviceNameDisplay(this.device, this._localize)
+      : undefined;
+  }
+
   public showDialog(params: ZWaveJSUpdateFirmwareNodeDialogParams): void {
-    this._deviceName = computeDeviceNameDisplay(
-      params.device,
-      this.hass!.localize
-    );
     this.device = params.device;
     this._open = true;
     this._initDirtyTracking({ type: "shallow" }, { file: undefined });
-    this._fetchData();
-    this._subscribeNodeStatus();
+  }
+
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._unsubscribeNodeFirmwareUpdate();
+    this._unsubscribeNodeStatus();
+  }
+
+  protected updated(changedProps: PropertyValues): void {
+    super.updated(changedProps);
+    if (
+      (changedProps.has("device") || changedProps.has("_connection")) &&
+      this.device &&
+      this._connection
+    ) {
+      this._fetchData(this.device.id);
+      this._subscribeNodeStatus();
+    }
   }
 
   public closeDialog(): void {
@@ -131,10 +162,10 @@ class DialogZWaveJSUpdateFirmwareNode extends DirtyStateProviderMixin<FirmwareFo
     const beginFirmwareUpdateHTML = html`<ha-file-upload
         .uploading=${this._uploading}
         .icon=${mdiFileUpload}
-        .label=${this.hass.localize(
+        .label=${this._localize(
           "ui.panel.config.zwave_js.update_firmware.upload_firmware"
         )}
-        .uploadingLabel=${this.hass.localize(
+        .uploadingLabel=${this._localize(
           "ui.panel.config.zwave_js.update_firmware.uploading",
           { name: this._firmwareFile?.name }
         )}
@@ -145,12 +176,11 @@ class DialogZWaveJSUpdateFirmwareNode extends DirtyStateProviderMixin<FirmwareFo
         this._nodeStatus.is_controller_node
           ? nothing
           : html`<p class=${this._uploading ? "disabled" : ""}>
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.zwave_js.update_firmware.firmware_target_intro"
                 )}
               </p>
               <ha-form
-                .hass=${this.hass}
                 .data=${{ firmware_target: this._firmwareTarget }}
                 .schema=${firmwareTargetSchema}
                 @value-changed=${this._firmwareTargetChanged}
@@ -174,7 +204,7 @@ class DialogZWaveJSUpdateFirmwareNode extends DirtyStateProviderMixin<FirmwareFo
         @click=${this._beginFirmwareUpdate}
         .disabled=${this._firmwareFile === undefined || this._uploading}
       >
-        ${this.hass.localize(
+        ${this._localize(
           "ui.panel.config.zwave_js.update_firmware.begin_update"
         )}
       </ha-button>
@@ -189,22 +219,20 @@ class DialogZWaveJSUpdateFirmwareNode extends DirtyStateProviderMixin<FirmwareFo
             @click=${this._abortFirmwareUpdate}
             variant="danger"
           >
-            ${this.hass.localize(
-              "ui.panel.config.zwave_js.update_firmware.abort"
-            )}
+            ${this._localize("ui.panel.config.zwave_js.update_firmware.abort")}
           </ha-button>
         `;
 
     const closeButton = html`
       <ha-button slot="primaryAction" @click=${this.closeDialog}>
-        ${this.hass.localize("ui.common.close")}
+        ${this._localize("ui.common.close")}
       </ha-button>
     `;
 
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${this.hass.localize(
+        header-title=${this._localize(
           "ui.panel.config.zwave_js.update_firmware.title"
         )}
         .preventScrimClose=${this.isDirtyState}
@@ -215,7 +243,7 @@ class DialogZWaveJSUpdateFirmwareNode extends DirtyStateProviderMixin<FirmwareFo
             ? !this._updateInProgress
               ? html`
                   <p class=${this._uploading ? "disabled" : ""}>
-                    ${this.hass.localize(
+                    ${this._localize(
                       `ui.panel.config.zwave_js.update_firmware.introduction${localizationKeySuffix}`,
                       {
                         device: html`<strong>${this._deviceName}</strong>`,
@@ -227,7 +255,7 @@ class DialogZWaveJSUpdateFirmwareNode extends DirtyStateProviderMixin<FirmwareFo
                     this._uploading &&
                     this._nodeStatus.status === NodeStatus.Asleep
                       ? html`<p class="wakeup">
-                          ${this.hass.localize(
+                          ${this._localize(
                             "ui.panel.config.zwave_js.update_firmware.device_asleep"
                           )}
                         </p>`
@@ -238,7 +266,7 @@ class DialogZWaveJSUpdateFirmwareNode extends DirtyStateProviderMixin<FirmwareFo
                   <p>
                     ${
                       this._nodeStatus.status === NodeStatus.Asleep
-                        ? this.hass.localize(
+                        ? this._localize(
                             "ui.panel.config.zwave_js.update_firmware.queued",
                             {
                               device: html`<strong
@@ -246,7 +274,7 @@ class DialogZWaveJSUpdateFirmwareNode extends DirtyStateProviderMixin<FirmwareFo
                               >`,
                             }
                           )
-                        : this.hass.localize(
+                        : this._localize(
                             "ui.panel.config.zwave_js.update_firmware.awake",
                             {
                               device: html`<strong
@@ -259,7 +287,7 @@ class DialogZWaveJSUpdateFirmwareNode extends DirtyStateProviderMixin<FirmwareFo
                   <p>
                     ${
                       this._nodeStatus.status === NodeStatus.Asleep
-                        ? this.hass.localize(
+                        ? this._localize(
                             "ui.panel.config.zwave_js.update_firmware.close_queued",
                             {
                               device: html`<strong
@@ -267,7 +295,7 @@ class DialogZWaveJSUpdateFirmwareNode extends DirtyStateProviderMixin<FirmwareFo
                               >`,
                             }
                           )
-                        : this.hass.localize(
+                        : this._localize(
                             "ui.panel.config.zwave_js.update_firmware.close",
                             {
                               device: html`<strong
@@ -281,7 +309,7 @@ class DialogZWaveJSUpdateFirmwareNode extends DirtyStateProviderMixin<FirmwareFo
             : this._updateProgressMessage && !this._updateFinishedMessage
               ? html`
                   <p>
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.zwave_js.update_firmware.in_progress",
                       {
                         device: html`<strong>${this._deviceName}</strong>`,
@@ -301,7 +329,7 @@ class DialogZWaveJSUpdateFirmwareNode extends DirtyStateProviderMixin<FirmwareFo
                     }
                   ></ha-progress-bar>
                   <p>
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.zwave_js.update_firmware.close",
                       {
                         device: html`<strong>${this._deviceName}</strong>`,
@@ -321,11 +349,11 @@ class DialogZWaveJSUpdateFirmwareNode extends DirtyStateProviderMixin<FirmwareFo
                     ></ha-svg-icon>
                     <div class="status">
                       <p>
-                        ${this.hass.localize(
+                        ${this._localize(
                           `ui.panel.config.zwave_js.update_firmware.finished_status.${status}`,
                           {
                             device: html`<strong>${this._deviceName}</strong>`,
-                            message: this.hass.localize(
+                            message: this._localize(
                               `ui.panel.config.zwave_js.update_firmware.finished_status.${
                                 this._nodeStatus.is_controller_node
                                   ? ControllerFirmwareUpdateStatus[
@@ -344,12 +372,12 @@ class DialogZWaveJSUpdateFirmwareNode extends DirtyStateProviderMixin<FirmwareFo
                   ${
                     this._updateFinishedMessage!.success
                       ? html`<p>
-                          ${this.hass.localize(
+                          ${this._localize(
                             `ui.panel.config.zwave_js.update_firmware.finished_status.done${localizationKeySuffix}`
                           )}
                         </p>`
                       : html`<p>
-                            ${this.hass.localize(
+                            ${this._localize(
                               "ui.panel.config.zwave_js.update_firmware.finished_status.try_again"
                             )}
                           </p>
@@ -377,14 +405,16 @@ class DialogZWaveJSUpdateFirmwareNode extends DirtyStateProviderMixin<FirmwareFo
     `;
   }
 
-  private async _fetchData(): Promise<void> {
-    [this._nodeStatus, this._updateInProgress] = await Promise.all([
-      fetchZwaveNodeStatus(this.hass.callWS, this.device!.id),
-      fetchZwaveIsNodeFirmwareUpdateInProgress(
-        this.hass.callWS,
-        this.device!.id
-      ),
+  private async _fetchData(deviceId: string): Promise<void> {
+    const [nodeStatus, updateInProgress] = await Promise.all([
+      fetchZwaveNodeStatus(this._api.callWS, deviceId),
+      fetchZwaveIsNodeFirmwareUpdateInProgress(this._api.callWS, deviceId),
     ]);
+    if (this.device?.id !== deviceId) {
+      return;
+    }
+    this._nodeStatus = nodeStatus;
+    this._updateInProgress = updateInProgress;
     if (this._updateInProgress) {
       this._subscribeNodeFirmwareUpdate();
     }
@@ -404,7 +434,7 @@ class DialogZWaveJSUpdateFirmwareNode extends DirtyStateProviderMixin<FirmwareFo
           resolve();
         };
         uploadFirmwareAndBeginUpdate(
-          this.hass,
+          this._api.fetchWithAuth,
           this.device!.id,
           this._firmwareFile!,
           this._firmwareTarget,
@@ -417,11 +447,11 @@ class DialogZWaveJSUpdateFirmwareNode extends DirtyStateProviderMixin<FirmwareFo
     } catch (err: any) {
       this._unsubscribeNodeFirmwareUpdate();
       showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._localize(
           "ui.panel.config.zwave_js.update_firmware.upload_failed"
         ),
         text: err.message,
-        confirmText: this.hass!.localize("ui.common.close"),
+        confirmText: this._localize("ui.common.close"),
       });
     } finally {
       this._uploading = false;
@@ -431,27 +461,27 @@ class DialogZWaveJSUpdateFirmwareNode extends DirtyStateProviderMixin<FirmwareFo
   private async _abortFirmwareUpdate(): Promise<void> {
     if (
       await showConfirmationDialog(this, {
-        text: this.hass.localize(
+        text: this._localize(
           "ui.panel.config.zwave_js.update_firmware.confirm_abort",
           {
             device: html`<strong>${this._deviceName}</strong>`,
           }
         ),
-        dismissText: this.hass!.localize("ui.common.no"),
-        confirmText: this.hass!.localize("ui.common.yes"),
+        dismissText: this._localize("ui.common.no"),
+        confirmText: this._localize("ui.common.yes"),
       })
     ) {
       this._cancelUpload?.();
       this._unsubscribeNodeFirmwareUpdate();
       try {
-        await abortZwaveNodeFirmwareUpdate(this.hass, this.device!.id);
+        await abortZwaveNodeFirmwareUpdate(this._api.callWS, this.device!.id);
       } catch (err: any) {
         showAlertDialog(this, {
-          title: this.hass.localize(
+          title: this._localize(
             "ui.panel.config.zwave_js.update_firmware.abort_failed"
           ),
           text: err.message,
-          confirmText: this.hass!.localize("ui.common.close"),
+          confirmText: this._localize("ui.common.close"),
         });
       }
       this._firmwareFile = undefined;
@@ -464,14 +494,16 @@ class DialogZWaveJSUpdateFirmwareNode extends DirtyStateProviderMixin<FirmwareFo
   }
 
   private _subscribeNodeStatus(): void {
-    if (!this.hass || !this.device || this._subscribedNodeStatus) {
+    if (!this._connection || !this.device || this._subscribedNodeStatus) {
       return;
     }
     this._subscribedNodeStatus = subscribeZwaveNodeStatus(
-      this.hass,
+      this._connection,
       this.device.id,
       (message: ZWaveJSNodeStatusUpdatedMessage) => {
-        this._nodeStatus!.status = message.status;
+        if (this._nodeStatus) {
+          this._nodeStatus = { ...this._nodeStatus, status: message.status };
+        }
       }
     );
   }
@@ -485,11 +517,15 @@ class DialogZWaveJSUpdateFirmwareNode extends DirtyStateProviderMixin<FirmwareFo
   }
 
   private _subscribeNodeFirmwareUpdate(): void {
-    if (!this.hass || !this.device || this._subscribedNodeFirmwareUpdate) {
+    if (
+      !this._connection ||
+      !this.device ||
+      this._subscribedNodeFirmwareUpdate
+    ) {
       return;
     }
     this._subscribedNodeFirmwareUpdate = subscribeZwaveNodeFirmwareUpdate(
-      this.hass,
+      this._connection,
       this.device.id,
       (
         message:

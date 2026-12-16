@@ -24,12 +24,11 @@ interface RadioFrequencyEntityList {
 }
 
 export const fetchRadioFrequencyDevices = async (
-  hass: Pick<HomeAssistant, "callWS">
+  callWS: HomeAssistant["callWS"]
 ): Promise<RadioFrequencyDevice[]> => {
-  const { transmitters, receivers } =
-    await hass.callWS<RadioFrequencyEntityList>({
-      type: "radio_frequency/list",
-    });
+  const { transmitters, receivers } = await callWS<RadioFrequencyEntityList>({
+    type: "radio_frequency/list",
+  });
   return [
     ...transmitters.map<RadioFrequencyDevice>((entity) => ({
       ...entity,

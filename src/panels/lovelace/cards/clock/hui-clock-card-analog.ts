@@ -6,16 +6,11 @@ import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
 import "../../../../components/ha-marquee-text";
 import { consume } from "../../../../common/decorators/consume";
-import { transform } from "../../../../common/decorators/transform";
 import {
   configContext,
   internationalizationContext,
 } from "../../../../data/context";
 import type { FrontendLocaleData } from "../../../../data/translation";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantInternationalization,
-} from "../../../../types";
 import type { ClockCardConfig } from "../types";
 import {
   formatClockCardDate,
@@ -54,16 +49,18 @@ export class HuiClockCardAnalog extends LitElement {
   @property({ attribute: false }) public config?: ClockCardConfig;
 
   @state()
-  @consume({ context: internationalizationContext, subscribe: true })
-  @transform<HomeAssistantInternationalization, FrontendLocaleData>({
-    transformer: ({ locale }) => locale,
+  @consume({
+    context: internationalizationContext,
+    subscribe: true,
+    transform: ({ locale }) => locale,
   })
   private _locale?: FrontendLocaleData;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string>({
-    transformer: ({ config }) => config.time_zone,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config.time_zone,
   })
   private _serverTimeZone?: string;
 

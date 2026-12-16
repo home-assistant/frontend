@@ -15,8 +15,10 @@ import memoize from "memoize-one";
 import { DataTableSettingsController } from "../../../../common/controllers/data-table-settings-controller";
 import { consume } from "../../../../common/decorators/consume";
 import { storage } from "../../../../common/decorators/storage";
-import { transform } from "../../../../common/decorators/transform";
-import type { HASSDomEvent } from "../../../../common/dom/fire_event";
+import type {
+  HASSDomCurrentTargetEvent,
+  HASSDomEvent,
+} from "../../../../common/dom/fire_event";
 import { navigate } from "../../../../common/navigate";
 import { stringCompare } from "../../../../common/string/compare";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
@@ -30,10 +32,14 @@ import "../../../../components/chips/ha-assist-chip";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-button";
 import "../../../../components/ha-dropdown";
+import type {
+  HaDropdown,
+  HaDropdownSelectEvent,
+} from "../../../../components/ha-dropdown";
 import "../../../../components/ha-dropdown-item";
 import "../../../../components/ha-icon";
 import "../../../../components/ha-icon-button";
-import "../../../../components/ha-icon-overflow-menu";
+import type { HaIconButton } from "../../../../components/ha-icon-button";
 import "../../../../components/ha-svg-icon";
 import "../../../../components/ha-tooltip";
 import {
@@ -80,7 +86,6 @@ import type { HaTabsSubpageDataTable } from "../../../../layouts/hass-tabs-subpa
 import type {
   HomeAssistant,
   HomeAssistantApi,
-  HomeAssistantConfig,
   HomeAssistantConnection,
   HomeAssistantInternationalization,
   HomeAssistantUI,
@@ -138,16 +143,18 @@ export class HaConfigLovelaceDashboards extends LitElement {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, HomeAssistantUI["panels"]>({
-    transformer: (value) => value?.panels ?? {},
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: (value) => value?.panels ?? {},
   })
   private _panels: HomeAssistantUI["panels"] = {};
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, CoreFrontendSystemData | undefined>({
-    transformer: (value) => value?.systemData,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.systemData,
   })
   private _systemData?: CoreFrontendSystemData;
 
@@ -159,6 +166,12 @@ export class HaConfigLovelaceDashboards extends LitElement {
 
   @query("hass-tabs-subpage-data-table", true)
   private _dataTable!: HaTabsSubpageDataTable;
+
+  @query("#overflow-menu") private _overflowMenu?: HaDropdown;
+
+  @state() private _overflowDashboard?: DataTableItem;
+
+  private _openingOverflow = false;
 
   private _tableSettings = new DataTableSettingsController(
     this,
@@ -331,64 +344,49 @@ export class HaConfigLovelaceDashboards extends LitElement {
         moveable: false,
         hideable: false,
         template: (dashboard) => html`
-          <ha-icon-overflow-menu
-            narrow
-            .items=${[
-              {
-                path: mdiHomeEdit,
-                label: localize(
-                  "ui.panel.config.lovelace.dashboards.picker.set_as_default"
-                ),
-                action: () => this._handleSetAsDefault(dashboard),
-                disabled: dashboard.default,
-              },
-              ...(dashboard.type === "built_in"
-                ? [
-                    {
-                      path: mdiPencil,
-                      label: localize(
-                        "ui.panel.config.lovelace.dashboards.picker.edit"
-                      ),
-                      action: () => this._handleEditPanel(dashboard),
-                    },
-                  ]
-                : []),
-              ...(dashboard.type === "user_created" &&
-              dashboard.mode === "storage"
-                ? [
-                    {
-                      path: mdiPencil,
-                      label: localize(
-                        "ui.panel.config.lovelace.dashboards.picker.edit"
-                      ),
-                      action: () => this._handleEdit(dashboard),
-                    },
-                    {
-                      path: mdiContentDuplicate,
-                      label: localize(
-                        "ui.panel.config.lovelace.dashboards.picker.duplicate"
-                      ),
-                      action: () => this._handleDuplicate(dashboard),
-                    },
-                    {
-                      label: localize(
-                        "ui.panel.config.lovelace.dashboards.picker.delete"
-                      ),
-                      path: mdiDelete,
-                      action: () => this._handleDelete(dashboard),
-                      warning: true,
-                    },
-                  ]
-                : []),
-            ]}
-          >
-          </ha-icon-overflow-menu>
+          <ha-icon-button
+            .dashboard=${dashboard}
+            .label=${localize("ui.common.overflow_menu")}
+            .path=${mdiDotsVertical}
+            @click=${this._toggleOverflowMenu}
+          ></ha-icon-button>
         `,
       };
 
       return columns;
     }
   );
+
+  private _toggleOverflowMenu = (
+    ev: HASSDomCurrentTargetEvent<HaIconButton & { dashboard: DataTableItem }>
+  ) => {
+    if (!this._overflowMenu) {
+      return;
+    }
+
+    if (this._overflowMenu.anchorElement === ev.currentTarget) {
+      this._overflowMenu.anchorElement = undefined;
+      return;
+    }
+    this._openingOverflow = true;
+    this._overflowMenu.anchorElement = ev.currentTarget;
+    this._overflowDashboard = ev.currentTarget.dashboard;
+    this._overflowMenu.open = true;
+  };
+
+  private _overflowMenuOpened = () => {
+    this._openingOverflow = false;
+  };
+
+  private _overflowMenuClosed = () => {
+    // changing the anchorElement triggers a close event, ignore it
+    if (this._openingOverflow || !this._overflowMenu) {
+      return;
+    }
+
+    this._overflowMenu.anchorElement = undefined;
+    this._overflowDashboard = undefined;
+  };
 
   private _getItems = memoize(
     (
@@ -529,8 +527,90 @@ export class HaConfigLovelaceDashboards extends LitElement {
           )}
         </ha-button>
       </hass-tabs-subpage-data-table>
+      <ha-dropdown
+        id="overflow-menu"
+        @wa-select=${this._handleOverflowAction}
+        @wa-after-show=${this._overflowMenuOpened}
+        @wa-after-hide=${this._overflowMenuClosed}
+      >
+        <ha-dropdown-item
+          value="set_as_default"
+          .disabled=${Boolean(this._overflowDashboard?.default)}
+        >
+          <ha-svg-icon slot="icon" .path=${mdiHomeEdit}></ha-svg-icon>
+          ${this._i18n.localize(
+            "ui.panel.config.lovelace.dashboards.picker.set_as_default"
+          )}
+        </ha-dropdown-item>
+        ${
+          this._overflowDashboard?.type === "built_in"
+            ? html`
+                <ha-dropdown-item value="edit_panel">
+                  <ha-svg-icon slot="icon" .path=${mdiPencil}></ha-svg-icon>
+                  ${this._i18n.localize(
+                    "ui.panel.config.lovelace.dashboards.picker.edit"
+                  )}
+                </ha-dropdown-item>
+              `
+            : nothing
+        }
+        ${
+          this._overflowDashboard?.type === "user_created" &&
+          this._overflowDashboard.mode === "storage"
+            ? html`
+                <ha-dropdown-item value="edit">
+                  <ha-svg-icon slot="icon" .path=${mdiPencil}></ha-svg-icon>
+                  ${this._i18n.localize(
+                    "ui.panel.config.lovelace.dashboards.picker.edit"
+                  )}
+                </ha-dropdown-item>
+                <ha-dropdown-item value="duplicate">
+                  <ha-svg-icon
+                    slot="icon"
+                    .path=${mdiContentDuplicate}
+                  ></ha-svg-icon>
+                  ${this._i18n.localize(
+                    "ui.panel.config.lovelace.dashboards.picker.duplicate"
+                  )}
+                </ha-dropdown-item>
+                <ha-dropdown-item variant="danger" value="delete">
+                  <ha-svg-icon slot="icon" .path=${mdiDelete}></ha-svg-icon>
+                  ${this._i18n.localize(
+                    "ui.panel.config.lovelace.dashboards.picker.delete"
+                  )}
+                </ha-dropdown-item>
+              `
+            : nothing
+        }
+      </ha-dropdown>
     `;
   }
+
+  private _handleOverflowAction = (ev: HaDropdownSelectEvent) => {
+    const action = ev.detail.item.value;
+
+    if (!action || !this._overflowDashboard) {
+      return;
+    }
+
+    switch (action) {
+      case "set_as_default":
+        this._handleSetAsDefault(this._overflowDashboard);
+        break;
+      case "edit_panel":
+        this._handleEditPanel(this._overflowDashboard);
+        break;
+      case "edit":
+        this._handleEdit(this._overflowDashboard);
+        break;
+      case "duplicate":
+        this._handleDuplicate(this._overflowDashboard);
+        break;
+      case "delete":
+        this._handleDelete(this._overflowDashboard);
+        break;
+    }
+  };
 
   protected firstUpdated(changedProps: PropertyValues<this>) {
     super.firstUpdated(changedProps);

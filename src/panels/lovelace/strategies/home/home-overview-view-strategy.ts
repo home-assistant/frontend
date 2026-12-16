@@ -65,6 +65,7 @@ export interface HomeOverviewViewStrategyConfig {
   maintenance_hidden_entities?: string[];
   climate_hidden_entities?: string[];
   light_hidden_entities?: string[];
+  security_hidden_entities?: string[];
   favorite_entities?: string[];
   home_panel?: boolean;
   hide_welcome_message?: boolean;
@@ -77,18 +78,22 @@ const energyPreferencesPromises = new WeakMap<
   Promise<EnergyPreferences | undefined>
 >();
 
-export const preloadHomeEnergyPreferences = (hass: HomeAssistant) => {
-  if (!isComponentLoaded(hass.config, "energy")) {
+export const preloadHomeEnergyPreferences = (
+  config: HomeAssistant["config"],
+  connection: HomeAssistant["connection"],
+  callWS: HomeAssistant["callWS"]
+) => {
+  if (!isComponentLoaded(config, "energy")) {
     return Promise.resolve(undefined);
   }
 
-  const existing = energyPreferencesPromises.get(hass.connection);
+  const existing = energyPreferencesPromises.get(connection);
   if (existing) {
     return existing;
   }
 
-  const request = getEnergyPreferences(hass.callWS).catch(() => undefined);
-  energyPreferencesPromises.set(hass.connection, request);
+  const request = getEnergyPreferences(callWS).catch(() => undefined);
+  energyPreferencesPromises.set(connection, request);
   return request;
 };
 
@@ -356,7 +361,11 @@ export class HomeOverviewViewStrategy extends ReactiveElement {
         )
     );
 
-    const energyPrefs = await preloadHomeEnergyPreferences(hass);
+    const energyPrefs = await preloadHomeEnergyPreferences(
+      hass.config,
+      hass.connection,
+      hass.callWS
+    );
     energyPreferencesPromises.delete(hass.connection);
 
     const hasLights =
@@ -368,7 +377,8 @@ export class HomeOverviewViewStrategy extends ReactiveElement {
       hass.panels.climate &&
       hasClimateEntities(hass, config.climate_hidden_entities);
     const hasSecurity =
-      hass.panels.security && findSecurityEntities(hass).length > 0;
+      hass.panels.security &&
+      findSecurityEntities(hass, config.security_hidden_entities).length > 0;
     const hasMaintenance =
       hass.panels.maintenance &&
       findMaintenanceEntities(
@@ -450,6 +460,9 @@ export class HomeOverviewViewStrategy extends ReactiveElement {
         const card: HomeSummaryCard = {
           type: "home-summary",
           summary: "security",
+          hidden_entities: config.security_hidden_entities?.length
+            ? config.security_hidden_entities
+            : undefined,
           tap_action: {
             action: "navigate",
             navigation_path: "/security?historyBack=1",

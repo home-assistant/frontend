@@ -83,6 +83,7 @@ export interface EmptyStateButtonConfig {
 
 export interface EmptyStateCardConfig extends LovelaceCardConfig {
   content_only?: boolean;
+  placeholder?: boolean;
   icon?: string;
   icon_color?: string;
   title?: string;
@@ -106,6 +107,8 @@ export interface EntityCardConfig extends LovelaceCardConfig {
 
 export interface EntitiesCardEntityConfig extends EntityConfig {
   type?: string;
+  secondary?: EntityContent;
+  /** @deprecated use `secondary` instead */
   secondary_info?: string | string[];
   action_name?: string;
   action?: string;

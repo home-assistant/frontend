@@ -266,10 +266,7 @@ class HaGallery extends LitElement {
           </ha-top-app-bar-fixed>
         </div>
       </ha-drawer>
-      <notification-manager
-        .hass=${this._galleryHass}
-        id="notifications"
-      ></notification-manager>
+      <notification-manager id="notifications"></notification-manager>
     `;
   }
 

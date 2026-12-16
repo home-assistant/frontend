@@ -9,7 +9,6 @@ import {
 } from "../../../../common/areas/areas-floor-hierarchy";
 import { consume } from "../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { computeAreaName } from "../../../../common/entity/compute_area_name";
 import { computeFloorName } from "../../../../common/entity/compute_floor_name";
@@ -56,9 +55,10 @@ export class HaMoreInfoViewVacuumCleanAreas extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<ContextType<typeof configContext>, boolean>({
-    transformer: ({ user }) => Boolean(user?.is_admin),
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ user }) => Boolean(user?.is_admin),
   })
   private _isAdmin = false;
 

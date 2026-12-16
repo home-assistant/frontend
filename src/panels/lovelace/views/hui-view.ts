@@ -4,8 +4,10 @@ import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import type { ConfigPath } from "../../../common/util/config-path";
 import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { storage } from "../../../common/decorators/storage";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import { debounce } from "../../../common/util/debounce";
 import { deepEqual } from "../../../common/util/deep-equal";
 import "../../../components/ha-svg-icon";
@@ -134,6 +136,8 @@ export class HUIView extends ReactiveElement {
   @consume({ context: childPanelReadyContext })
   private _registerChildPanelReady?: RegisterChildPanelReady;
 
+  @consumeLocalize() private _localize!: LocalizeFunc;
+
   private _path = memoizeOne((index: number): ConfigPath => ["views", index]);
 
   @storage({
@@ -197,7 +201,7 @@ export class HUIView extends ReactiveElement {
       "ll-delete-card",
       (ev: HASSDomEvent<HASSDomEvents["ll-delete-card"]>) => {
         if (!this.lovelace) return;
-        performDeleteCard(this.hass.localize, this.lovelace, {
+        performDeleteCard(this._localize, this.lovelace, {
           ...ev.detail,
           path: normalizeCardPath(ev.detail.path),
         });
@@ -236,7 +240,7 @@ export class HUIView extends ReactiveElement {
       (ev: HASSDomEvent<HASSDomEvents["ll-copy-card"]>) => {
         const params = this._getCardClipboardParams(ev.detail.path);
         if (params) {
-          performCopy(this.hass.localize, this.lovelace, params);
+          performCopy(this._localize, this.lovelace, params);
         }
       }
     );
@@ -245,7 +249,7 @@ export class HUIView extends ReactiveElement {
       (ev: HASSDomEvent<HASSDomEvents["ll-cut-card"]>) => {
         const params = this._getCardClipboardParams(ev.detail.path);
         if (params) {
-          performCut(this.hass.localize, this.lovelace, params);
+          performCut(this._localize, this.lovelace, params);
         }
       }
     );
@@ -264,7 +268,7 @@ export class HUIView extends ReactiveElement {
         const viewType = getViewType(
           getAtPath<LovelaceViewConfig>(this.lovelace.config, getViewPath(path))
         );
-        performPaste(this.hass.localize, this.lovelace, {
+        performPaste(this._localize, this.lovelace, {
           type: "card",
           path,
           config:
@@ -314,7 +318,7 @@ export class HUIView extends ReactiveElement {
       "ll-delete-badge",
       (ev: HASSDomEvent<HASSDomEvents["ll-delete-badge"]>) => {
         if (!this.lovelace) return;
-        performDeleteBadge(this.hass.localize, this.lovelace, ev.detail);
+        performDeleteBadge(this._localize, this.lovelace, ev.detail);
       }
     );
     this.addEventListener(
@@ -322,7 +326,7 @@ export class HUIView extends ReactiveElement {
       (ev: HASSDomEvent<HASSDomEvents["ll-copy-badge"]>) => {
         const params = this._getBadgeClipboardParams(ev.detail.path);
         if (params) {
-          performCopy(this.hass.localize, this.lovelace, params);
+          performCopy(this._localize, this.lovelace, params);
         }
       }
     );
@@ -331,7 +335,7 @@ export class HUIView extends ReactiveElement {
       (ev: HASSDomEvent<HASSDomEvents["ll-cut-badge"]>) => {
         const params = this._getBadgeClipboardParams(ev.detail.path);
         if (params) {
-          performCut(this.hass.localize, this.lovelace, params);
+          performCut(this._localize, this.lovelace, params);
         }
       }
     );
