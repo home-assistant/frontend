@@ -1,6 +1,6 @@
 import type { ContextType } from "@lit/context";
 import { mdiClose, mdiHelpCircleOutline } from "@mdi/js";
-import type { CSSResultGroup } from "lit";
+import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
@@ -265,6 +265,12 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
   @query("ha-automation-add-groups")
   private _groupsElement?: HaAutomationAddGroups;
 
+  @query("ha-input-search")
+  private _searchElement?: HaInputSearch;
+
+  // A label target waits for the label registry, which loads lazily
+  private _pendingLabelTarget?: SingleHassServiceTarget;
+
   private _initialized = false;
 
   // The mode is kept while open, resizing would otherwise lose the view state
@@ -302,16 +308,11 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
   private _initialize(type: AddElementType) {
     const { replacingItemKey: replacing, target } = this.params!;
     const paramTarget =
-      !replacing &&
-      target &&
-      isExistingTarget(
-        target,
-        this._states,
-        this._registries.devices,
-        this._registries.areas,
-        this._registries.floors,
-        this._labelRegistry
-      )
+      !replacing && target && this._isExistingTarget(target)
+        ? target
+        : undefined;
+    this._pendingLabelTarget =
+      !replacing && target?.label_id && !this._labelRegistry
         ? target
         : undefined;
     const queryTarget =
@@ -371,13 +372,45 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
       getConditionIcons(connection, config);
     }
 
-    // The target tree selects it once loaded, which adds its history level
     const startTarget = queryTarget ?? paramTarget;
     if (startTarget) {
-      this._selectedTarget = startTarget;
-      this._tab = "targets";
-      this._fetchTargetElements();
+      this._selectStartTarget(startTarget);
     }
+  }
+
+  protected willUpdate(changedProps: PropertyValues<this>) {
+    super.willUpdate(changedProps);
+    if (this._pendingLabelTarget && this._labelRegistry) {
+      const target = this._pendingLabelTarget;
+      this._pendingLabelTarget = undefined;
+      if (
+        !this._selectedTarget &&
+        !this._selectedGroup &&
+        !this._filter &&
+        this._tab === "targets" &&
+        this._isExistingTarget(target)
+      ) {
+        this._selectStartTarget(target);
+      }
+    }
+  }
+
+  private _isExistingTarget(target: SingleHassServiceTarget) {
+    return isExistingTarget(
+      target,
+      this._states,
+      this._registries.devices,
+      this._registries.areas,
+      this._registries.floors,
+      this._labelRegistry
+    );
+  }
+
+  // The target tree selects it once loaded, which adds its history level
+  private _selectStartTarget(target: SingleHassServiceTarget) {
+    this._selectedTarget = target;
+    this._tab = "targets";
+    this._fetchTargetElements();
   }
 
   protected restoreHistoryLevel(level: AddElementHistoryData | undefined) {
@@ -1135,6 +1168,10 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
       // The lists only have a layout after the next frame
       await nextRender();
       this._scrollToSelection();
+      // The dialog's autofocus already ran on the loading view
+      if (!this._narrow) {
+        this._searchElement?.focus();
+      }
     }
   };
 
