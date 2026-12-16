@@ -112,6 +112,23 @@ export class EnergyViewStrategy extends ReactiveElement {
       });
     }
 
+    // Only include if we have grid consumption.
+    if (
+      isEnergyCardVisible("electricity", "energy-standby-power", prefs, hidden)
+    ) {
+      const standbyPowerCard = {
+        type: "energy-standby-power",
+        collection_key: collectionKey,
+      };
+      sidebarSection.cards!.push(standbyPowerCard);
+      view.sections!.push({
+        type: "grid",
+        column_span: 1,
+        visibility: [SMALL_SCREEN_CONDITION],
+        cards: [standbyPowerCard],
+      });
+    }
+
     // Only include if we have a grid source & return.
     if (
       isEnergyCardVisible(

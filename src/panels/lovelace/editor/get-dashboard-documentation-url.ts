@@ -22,6 +22,7 @@ const NON_STANDARD_CARD_URLS = {
   "energy-solar-consumed-gauge": "energy/#solar-consumed-gauge",
   "energy-carbon-consumed-gauge": "energy/#carbon-consumed-gauge",
   "energy-self-sufficiency-gauge": "energy/#self-sufficiency-gauge",
+  "energy-standby-power": "energy/#standby-power",
   "energy-devices-graph": "energy/#devices-energy-graph",
   "energy-devices-detail-graph": "energy/#detail-devices-energy-graph",
   "energy-sankey": "energy/#sankey-energy-graph",

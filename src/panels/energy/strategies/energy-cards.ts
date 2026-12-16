@@ -28,6 +28,11 @@ export const hasGridSource = (prefs: EnergyPreferences): boolean =>
       (!!source.stat_energy_from || !!source.stat_energy_to)
   );
 
+export const hasGridImport = (prefs: EnergyPreferences): boolean =>
+  prefs.energy_sources.some(
+    (source) => source.type === "grid" && !!source.stat_energy_from
+  );
+
 export const hasReturn = (prefs: EnergyPreferences): boolean =>
   prefs.energy_sources.some(
     (source) => source.type === "grid" && !!source.stat_energy_to
@@ -197,6 +202,12 @@ export const ENERGY_CARD_CATALOG: readonly EnergyCardCatalogEntry[] = [
     "energy-grid-balance",
     "ui.panel.energy.cards.energy_grid_balance_title",
     (p) => hasGridSource(p) && hasReturn(p)
+  ),
+  entry(
+    "electricity",
+    "energy-standby-power",
+    "ui.panel.energy.cards.energy_standby_power_title",
+    (p) => hasGridImport(p)
   ),
   entry(
     "electricity",

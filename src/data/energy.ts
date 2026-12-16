@@ -2162,7 +2162,7 @@ export const getSummedData = memoizeOne(
   }
 );
 
-const getSummedDataPartial = (
+export const getSummedDataPartial = (
   data: EnergyData,
   compare?: boolean
 ): EnergySumData => {
@@ -2283,7 +2283,7 @@ export const computeConsumptionData = memoizeOne(
   }
 );
 
-const computeConsumptionDataPartial = (
+export const computeConsumptionDataPartial = (
   data: EnergySumData
 ): EnergyConsumptionData => {
   const outData: EnergyConsumptionData = {

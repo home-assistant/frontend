@@ -11004,6 +11004,20 @@
               "net_consumed_grid": "Net imported from the grid",
               "grid_neutrality_not_calculated": "Grid neutrality could not be calculated"
             },
+            "standby_power": {
+              "title": "Standby power",
+              "based_on": "{days} days, {start} – {end}",
+              "info": "The power your home uses when nothing is happening. For each day the {hours} hours with the lowest consumption are averaged, and the middle value of those days is shown. Anything that is on all day counts as standby, also a server or a heat pump during a cold spell. A selected period shorter than {min_days} days uses the last 30 days.",
+              "per_year": "per year",
+              "share": "of consumption",
+              "cost_info": "At your average grid price of {price} per kWh in these days",
+              "compare_lower": "{value} lower than the compared period",
+              "compare_higher": "{value} higher than the compared period",
+              "compare_same": "Same as the compared period",
+              "not_enough_data": "Needs at least {days} full days of statistics",
+              "other_devices": "Other devices",
+              "untracked": "Untracked"
+            },
             "grid_balance": {
               "title": "Grid energy balance",
               "imported": "Total energy imported: {value} kWh",
@@ -12542,6 +12556,17 @@
             "energy-self-sufficiency-gauge": {
               "name": "Self-sufficiency gauge",
               "description": "This card shows how self-sufficient from the grid your home is.",
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key%]"
+              },
+              "data_description": {
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key_description%]"
+              }
+            },
+            "energy-standby-power": {
+              "name": "Standby power",
+              "description": "This card shows the power your home uses when nothing is happening, and what that costs per year.",
               "data": {
                 "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
                 "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key%]"
@@ -15723,6 +15748,7 @@
           "heat_sankey_title": "Heat flow",
           "power_sources_graph_title": "Power profile",
           "energy_grid_balance_title": "Grid energy balance",
+          "energy_standby_power_title": "Standby power",
           "energy_grid_neutrality_gauge_title": "Grid neutrality gauge",
           "energy_solar_consumed_gauge_title": "Solar consumed gauge",
           "energy_self_sufficiency_gauge_title": "Self-sufficiency gauge",

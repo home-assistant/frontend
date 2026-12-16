@@ -127,6 +127,49 @@ describe("catalog applicability", () => {
   });
 });
 
+describe("standby power", () => {
+  it("needs a grid source with import", () => {
+    expect(
+      isEnergyCardVisible(
+        "electricity",
+        "energy-standby-power",
+        makePrefs({ energy_sources: [GRID_RETURN] }),
+        undefined
+      )
+    ).toBe(true);
+    expect(
+      isEnergyCardVisible(
+        "electricity",
+        "energy-standby-power",
+        makePrefs({
+          energy_sources: [
+            source({ type: "grid", stat_energy_to: "sensor.grid_out" }),
+            SOLAR,
+          ],
+        }),
+        undefined
+      )
+    ).toBe(false);
+    expect(
+      applicableEnergyCardKeys(
+        "electricity",
+        makePrefs({ energy_sources: [GRID_RETURN] })
+      )
+    ).toContain("electricity.energy-standby-power");
+  });
+
+  it("can be hidden", () => {
+    expect(
+      isEnergyCardVisible(
+        "electricity",
+        "energy-standby-power",
+        makePrefs({ energy_sources: [GRID_RETURN] }),
+        ["electricity.energy-standby-power"]
+      )
+    ).toBe(false);
+  });
+});
+
 describe("isEnergyViewEmpty", () => {
   const prefs = makePrefs({ energy_sources: [WATER] });
 

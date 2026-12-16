@@ -101,6 +101,7 @@ const cardConfigStruct = assign(
       literal("energy-self-sufficiency-gauge"),
       literal("energy-solar-consumed-gauge"),
       literal("energy-solar-graph"),
+      literal("energy-standby-power"),
       literal("energy-usage-graph"),
       literal("energy-water-graph"),
       literal("power-sources-graph"),

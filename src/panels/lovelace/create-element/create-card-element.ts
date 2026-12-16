@@ -81,6 +81,8 @@ const LAZY_LOAD_TYPES = {
     import("../cards/energy/hui-energy-solar-consumed-gauge-card"),
   "energy-self-sufficiency-gauge": () =>
     import("../cards/energy/hui-energy-self-sufficiency-gauge-card"),
+  "energy-standby-power": () =>
+    import("../cards/energy/hui-energy-standby-power-card"),
   "energy-solar-graph": () =>
     import("../cards/energy/hui-energy-solar-graph-card"),
   "energy-sources-table": () =>

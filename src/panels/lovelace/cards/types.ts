@@ -313,6 +313,10 @@ export interface EnergySelfSufficiencyGaugeCardConfig extends EnergyCardConfig {
   type: "energy-self-sufficiency-gauge";
 }
 
+export interface EnergyStandbyPowerCardConfig extends EnergyCardConfig {
+  type: "energy-standby-power";
+}
+
 export interface EnergyGridNeutralityGaugeCardConfig extends EnergyCardConfig {
   type: "energy-grid-neutrality-gauge";
 }

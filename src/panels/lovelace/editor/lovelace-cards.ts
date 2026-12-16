@@ -260,6 +260,10 @@ export const energyCards: Card[] = [
     showElement: false,
   },
   {
+    type: "energy-standby-power",
+    showElement: false,
+  },
+  {
     type: "energy-grid-neutrality-gauge",
     showElement: false,
   },
