@@ -47,7 +47,7 @@ export class HaControlButtonGroup extends LitElement {
     :host([vertical]) .container {
       flex-direction: column;
     }
-    :host([vertical]) ::slotted(ha-control-button:not(:last-child)) {
+    :host([vertical]) ::slotted(*:not(:last-child)) {
       margin-right: initial;
       margin-inline-end: initial;
       margin-bottom: var(--control-button-group-spacing);

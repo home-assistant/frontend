@@ -2680,7 +2680,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     .chart-legend .label:focus-visible {
       outline: 2px solid var(--primary-color);
       outline-offset: 2px;
-      border-radius: var(--ha-border-radius-small, 4px);
+      border-radius: var(--ha-border-radius-sm);
     }
     .chart-legend .legend-toggle ha-svg-icon {
       --mdc-icon-size: 18px;
