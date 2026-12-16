@@ -332,6 +332,55 @@ describe("action-handler touch focus", () => {
     expect(document.activeElement).toBe(previous);
   });
 
+  it("keeps the focus when the tapped opener is already focused", () => {
+    const child = document.createElement("span");
+    el.appendChild(child);
+    let focusedOnAction: Element | null = null;
+    el.addEventListener("action", () => {
+      focusedOnAction = document.activeElement;
+    });
+    actionHandlerBind(el);
+    el.focus();
+    child.dispatchEvent(touch("touchstart"));
+    child.dispatchEvent(touch("touchend"));
+    expect(focusedOnAction).toBe(el);
+  });
+
+  it("keeps focus on a shadow descendant of the tapped opener", () => {
+    const inner = document.createElement("button");
+    el.attachShadow({ mode: "open" }).appendChild(inner);
+    inner.focus();
+    actionHandlerBind(el);
+    el.dispatchEvent(touch("touchstart"));
+    el.dispatchEvent(touch("touchend"));
+    expect(el.shadowRoot!.activeElement).toBe(inner);
+  });
+
+  it("keeps focus only for the resolved target on container bindings", () => {
+    const container = document.createElement("div");
+    const first = document.createElement("button");
+    const second = document.createElement("button");
+    container.append(first, second);
+    document.body.appendChild(container);
+
+    let current: HTMLElement = first;
+    actionHandlerBind(container, {
+      resolve: () => ({ target: current, options: {} }),
+    });
+
+    first.focus();
+    container.dispatchEvent(touch("touchstart"));
+    container.dispatchEvent(touch("touchend"));
+    expect(document.activeElement).toBe(first);
+
+    current = second;
+    container.dispatchEvent(touch("touchstart"));
+    container.dispatchEvent(touch("touchend"));
+    expect(document.activeElement).toBe(document.body);
+
+    container.remove();
+  });
+
   it("leaves the focus of a mouse click to the browser", () => {
     actionHandlerBind(el);
     el.dispatchEvent(mouse("mousedown"));
