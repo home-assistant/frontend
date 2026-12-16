@@ -56,7 +56,6 @@ export const serviceActionToPerformAction = (
   };
 };
 
-/** Whether a value, like one written in YAML, is an action that performs a service. */
 export const isPerformActionConfig = (
   value: unknown
 ): value is PerformActionConfig => {
