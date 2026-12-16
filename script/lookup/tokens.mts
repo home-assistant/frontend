@@ -192,15 +192,13 @@ const lastMatch = <T,>(
   return undefined;
 };
 
-const lookupFor =
-  (index: TokenIndex, context: TokenContext) => (name: string) => {
-    const defs = index.byName.get(name) ?? [];
+const visibleDef = (defs: readonly TokenDefinition[], context: TokenContext) =>
+  lastMatch(defs, (d) => d.context === context) ??
+  lastMatch(defs, (d) => d.context === "light");
 
-    return (
-      lastMatch(defs, (d) => d.context === context) ??
-      lastMatch(defs, (d) => d.context === "light")
-    )?.value;
-  };
+const lookupFor =
+  (index: TokenIndex, context: TokenContext) => (name: string) =>
+    visibleDef(index.byName.get(name) ?? [], context)?.value;
 
 const resolveDef = (index: TokenIndex, def: TokenDefinition) =>
   resolveCssVar(def.value, lookupFor(index, def.context));
@@ -317,28 +315,58 @@ function cmdSearch(args: string[], index: TokenIndex): void {
   const terms = query.split(/\s+/).map((t) => t.replace(/^-+/, ""));
 
   const matches = [...index.byName].flatMap(([name, defs]) => {
-    const shown = !name.startsWith(prefix)
-      ? undefined
-      : values.value
-        ? lastMatch(defs, (d) =>
-            `${d.value}\n${resolveDef(index, d)}`.toLowerCase().includes(query)
-          )
-        : terms.every((t) => name.includes(t)) &&
-          (lastMatch(defs, (d) => d.context === "light") ??
-            defs[defs.length - 1]);
+    if (!name.startsWith(prefix)) {
+      return [];
+    }
 
-    return shown ? [{ name, defs, shown }] : [];
+    if (values.value) {
+      const hits = TOKEN_CONTEXTS.flatMap((context) => {
+        const def = visibleDef(defs, context);
+
+        if (!def) {
+          return [];
+        }
+
+        const resolved = resolveCssVar(def.value, lookupFor(index, context));
+
+        return `${def.value}\n${resolved}`.toLowerCase().includes(query)
+          ? [{ context, def, resolved }]
+          : [];
+      });
+
+      return hits.length
+        ? [
+            {
+              name,
+              defs,
+              def: hits[0].def,
+              resolved: hits[0].resolved,
+              matched: hits.map((h) => h.context).join(", "),
+            },
+          ]
+        : [];
+    }
+
+    if (!terms.every((t) => name.includes(t))) {
+      return [];
+    }
+
+    const def = visibleDef(defs, "light") ?? defs[defs.length - 1];
+
+    return [{ name, defs, def, resolved: resolveDef(index, def), matched: "" }];
   });
 
   out(
     `Matches: ${matches.length} (showing ${Math.min(matches.length, limit)})`
   );
 
-  for (const { name, defs, shown } of matches.slice(0, limit)) {
-    const resolved = resolveDef(index, shown);
-    const arrow = resolved !== shown.value ? ` => ${resolved}` : "";
+  for (const { name, defs, def, resolved, matched } of matches.slice(
+    0,
+    limit
+  )) {
+    const arrow = resolved !== def.value ? ` => ${resolved}` : "";
     out(
-      `${name}: ${shown.value}${arrow} | ${where(shown)} [${contextsOf(defs)}]`
+      `${name}: ${def.value}${arrow} | ${where(def)} [${contextsOf(defs)}]${matched ? ` (matched ${matched})` : ""}`
     );
   }
 }
