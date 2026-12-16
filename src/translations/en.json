@@ -11544,6 +11544,11 @@
             "migrate": "Migrate configuration"
           },
           "action-editor": {
+            "about": "About {name}",
+            "descriptions": {
+              "hold_action": "When you press and hold it, or click and hold with a mouse.",
+              "double_tap_action": "When you tap or click it twice quickly. Single taps then react a little later, as it waits for a second tap."
+            },
             "navigation_path": "Navigation path",
             "url_path": "URL path",
             "start_listening": "Start listening",
@@ -11832,7 +11837,7 @@
                 "picture": "Area picture",
                 "camera": "Camera feed"
               },
-              "image_tap_action": "Image tap behavior",
+              "image_tap_action": "On image tap",
               "sections": {
                 "content": {
                   "name": "[%key:ui::panel::lovelace::editor::card::generic::content%]"
@@ -12799,7 +12804,7 @@
               "collection_key": "Energy card collection key",
               "collection_key_description": "Optional key to connect a collection of energy cards to any matching date picker. Energy cards on this dashboard with no key will automatically be linked together.",
               "combine_sources": "Combine sources",
-              "double_tap_action": "Double tap behavior",
+              "double_tap_action": "On double tap",
               "entities": "Entities",
               "entity": "Entity",
               "expand_legend": "Expand legend",
@@ -12809,7 +12814,7 @@
                 "cover": "Cropped (Cover)",
                 "fill": "Stretched (Fill)"
               },
-              "hold_action": "Hold behavior",
+              "hold_action": "On hold",
               "hours_to_show": "Hours to show",
               "days_to_show": "Days to show",
               "icon": "Icon",
@@ -12829,7 +12834,7 @@
               "show_name": "Show name",
               "show_state": "Show state",
               "show_last_changed": "Show last changed",
-              "tap_action": "Tap behavior",
+              "tap_action": "On tap",
               "time_format": "Time format",
               "interactions": "Interactions",
               "title": "Title",
@@ -13528,7 +13533,7 @@
               "display_order": "Display order",
               "due_date_period": "Due date",
               "due_date_period_helper": "Filter items to those which have a due date in the selected period.",
-              "item_tap_action": "Item tap behavior",
+              "item_tap_action": "On item tap",
               "actions": {
                 "edit": "Default (edit item)",
                 "toggle": "Toggle item"
@@ -13609,9 +13614,18 @@
               "description": "This card gives you a quick overview of an entity. It allows you to toggle the entity, show the More info dialog or trigger custom actions.",
               "color": "Color",
               "color_helper": "Inactive state (for example, off or closed) will not be colored.",
-              "icon_tap_action": "Icon tap behavior",
-              "icon_hold_action": "Icon hold behavior",
-              "icon_double_tap_action": "Icon double tap behavior",
+              "tap_action": "On card tap",
+              "hold_action": "On card hold",
+              "double_tap_action": "On card double tap",
+              "icon_tap_action": "On icon tap",
+              "icon_hold_action": "On icon hold",
+              "icon_double_tap_action": "On icon double tap",
+              "tap_action_description": "When you tap or click the card anywhere except on a feature. This includes the icon, unless the icon has a tap behavior of its own.",
+              "hold_action_description": "When you press and hold the card anywhere except on a feature, or click and hold with a mouse. This includes the icon, as long as the icon does nothing on tap, hold, or double tap.",
+              "double_tap_action_description": "When you tap or click the card twice quickly anywhere except on a feature. This includes the icon, as long as the icon does nothing on tap, hold, or double tap. Single taps then react a little later, as the card waits for a second tap.",
+              "icon_tap_action_description": "When you tap or click the icon. By default, this toggles entities that can be turned on and off, like lights and switches, presses buttons, and activates scenes. For other entities, tapping the icon does what tapping the card does.",
+              "icon_hold_action_description": "When you press and hold the icon, or click and hold with a mouse.",
+              "icon_double_tap_action_description": "When you tap or click the icon twice quickly. Single taps on the icon then react a little later, as it waits for a second tap.",
               "show_entity_picture": "Show entity picture",
               "hide_state": "Hide state",
               "state_content": "State content",
@@ -13650,18 +13664,24 @@
                 "secondary": "[%key:ui::panel::lovelace::editor::card::tile::secondary%]",
                 "time_format": "[%key:ui::panel::lovelace::editor::card::generic::time_format%]",
                 "content_layout": "[%key:ui::panel::lovelace::editor::card::tile::content_layout%]",
-                "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
+                "tap_action": "[%key:ui::panel::lovelace::editor::card::tile::tap_action%]",
                 "icon_tap_action": "[%key:ui::panel::lovelace::editor::card::tile::icon_tap_action%]",
-                "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
+                "hold_action": "[%key:ui::panel::lovelace::editor::card::tile::hold_action%]",
                 "icon_hold_action": "[%key:ui::panel::lovelace::editor::card::tile::icon_hold_action%]",
-                "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]",
+                "double_tap_action": "[%key:ui::panel::lovelace::editor::card::tile::double_tap_action%]",
                 "icon_double_tap_action": "[%key:ui::panel::lovelace::editor::card::tile::icon_double_tap_action%]",
                 "features_position": "[%key:ui::panel::lovelace::editor::card::tile::features_position%]",
                 "features": "[%key:ui::panel::lovelace::editor::card::generic::features%]"
               },
               "data_description": {
                 "color": "[%key:ui::panel::lovelace::editor::card::tile::color_helper%]",
-                "show_entity_picture": "Replaces the icon when the entity has a picture"
+                "show_entity_picture": "Replaces the icon when the entity has a picture",
+                "tap_action": "[%key:ui::panel::lovelace::editor::card::tile::tap_action_description%]",
+                "icon_tap_action": "[%key:ui::panel::lovelace::editor::card::tile::icon_tap_action_description%]",
+                "hold_action": "[%key:ui::panel::lovelace::editor::card::tile::hold_action_description%]",
+                "icon_hold_action": "[%key:ui::panel::lovelace::editor::card::tile::icon_hold_action_description%]",
+                "double_tap_action": "[%key:ui::panel::lovelace::editor::card::tile::double_tap_action_description%]",
+                "icon_double_tap_action": "[%key:ui::panel::lovelace::editor::card::tile::icon_double_tap_action_description%]"
               },
               "selector": {
                 "content_layout": {
@@ -13914,6 +13934,9 @@
               "label": "Label",
               "content": "Content",
               "displayed_elements": "Displayed elements",
+              "tap_action_description": "When you tap or click the badge.",
+              "hold_action_description": "When you press and hold the badge, or click and hold with a mouse.",
+              "double_tap_action_description": "When you tap or click the badge twice quickly. Single taps then react a little later, as the badge waits for a second tap.",
               "displayed_elements_options": {
                 "icon": "Icon",
                 "name": "Name",
@@ -13944,7 +13967,10 @@
                 "label": "Small text shown above the content. It is not shown when the content is empty.",
                 "color": "[%key:ui::panel::lovelace::editor::card::tile::color_helper%]",
                 "show_icon": "When turned off, the badge only shows its text",
-                "show_entity_picture": "[%key:ui::panel::lovelace::editor::card::tile::data_description::show_entity_picture%]"
+                "show_entity_picture": "[%key:ui::panel::lovelace::editor::card::tile::data_description::show_entity_picture%]",
+                "tap_action": "[%key:ui::panel::lovelace::editor::badge::entity::tap_action_description%]",
+                "hold_action": "[%key:ui::panel::lovelace::editor::badge::entity::hold_action_description%]",
+                "double_tap_action": "[%key:ui::panel::lovelace::editor::badge::entity::double_tap_action_description%]"
               }
             },
             "shortcut": {
