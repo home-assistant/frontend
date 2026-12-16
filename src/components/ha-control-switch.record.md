@@ -54,7 +54,7 @@ Built on `LitElement`.
 
 - `variant.1` Horizontal (default) or vertical.
 - `variant.2` Reversed: the on position is at the start instead of the end.
-- `variant.3` Mismatch: `vertical` and `reversed` are not reflected, but the styles only check the attributes. Setting them as properties changes behaviour but not the layout.
+- `variant.3` Vertical and reversed change the layout whether they are set as attributes or as properties.
 
 **States** `[review]`
 
@@ -123,3 +123,4 @@ Built on `LitElement`.
 | Date          | Decision                            | Reason                                                                                                             | By                |
 | ------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ----------------- |
 | before record | Migrated from the contributors site | [Controls](https://contributors.home-assistant.io/design/components/controls/), contributors site commit `270b5a8` | contributors site |
+| 2026-12-15    | Style that never applied fixed      | `vertical` and `reversed` are now reflected, so the layout follows when they are set as properties                 | matthiasdebaat    |

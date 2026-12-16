@@ -1162,11 +1162,12 @@ type: module</pre>`,
     }
     this._confirmingRestart = true;
     try {
-      await showRestartConfirmation(this, {
-        localize: this._i18n.localize,
-        connection: this._connection.connection,
-        callService: this._api.callService,
-      });
+      await showRestartConfirmation(
+        this,
+        this._i18n.localize,
+        this._connection.connection,
+        this._api.callService
+      );
     } finally {
       this._confirmingRestart = false;
     }

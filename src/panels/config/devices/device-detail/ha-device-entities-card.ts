@@ -1,6 +1,11 @@
+import type {
+  Connection,
+  HassConfig,
+  HassEntityStates,
+} from "home-assistant-js-websocket";
 import type { TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { repeat } from "lit/directives/repeat";
 import { until } from "lit/directives/until";
@@ -8,12 +13,27 @@ import "../../../../components/ha-card";
 import "../../../../components/ha-icon";
 import "../../../../components/item/ha-list-item-button";
 import "../../../../components/list/ha-list-base";
+import { consume } from "../../../../common/decorators/consume";
+import {
+  consumeLocalize,
+  preserveUnchangedEntityStatesRecord,
+} from "../../../../common/decorators/consume-context-entry";
+import { transform } from "../../../../common/decorators/transform";
 import { stopPropagation } from "../../../../common/dom/stop_propagation";
 import { computeEntityEntryName } from "../../../../common/entity/compute_entity_name_display";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
+import {
+  configContext,
+  connectionContext,
+  statesContext,
+} from "../../../../data/context";
 import type { EntityRegistryEntry } from "../../../../data/entity/entity_registry";
 import { entryIcon } from "../../../../data/icons";
 import { showMoreInfoDialog } from "../../../../dialogs/more-info/show-ha-more-info-dialog";
-import type { HomeAssistant } from "../../../../types";
+import type {
+  HomeAssistantConfig,
+  HomeAssistantConnection,
+} from "../../../../types";
 import type { EntityRegistryStateEntry } from "../ha-config-device-page";
 import { entityRowElement } from "../../../lovelace/entity-rows/entity-row-element-directive";
 
@@ -23,20 +43,52 @@ export class HaDeviceEntitiesCard extends LitElement {
 
   @property({ attribute: false }) public deviceName!: string;
 
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false })
   public entities!: EntityRegistryStateEntry[];
 
   @property({ attribute: "show-hidden", type: Boolean })
   public showHidden = false;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  @transform<HassEntityStates, HassEntityStates>({
+    transformer: function (this: HaDeviceEntitiesCard, states) {
+      const picked: HassEntityStates = {};
+      if (states) {
+        for (const entry of this.entities ?? []) {
+          if (states[entry.entity_id]) {
+            picked[entry.entity_id] = states[entry.entity_id];
+          }
+        }
+      }
+      return preserveUnchangedEntityStatesRecord(this._states, picked);
+    },
+    watch: ["entities"],
+  })
+  private _states: HassEntityStates = {};
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig | undefined>({
+    transformer: (value) => value?.config ?? undefined,
+  })
+  private _hassConfig?: HassConfig;
+
+  @state()
+  @consume({ context: connectionContext, subscribe: true })
+  @transform<HomeAssistantConnection, Connection | undefined>({
+    transformer: (value) => value?.connection,
+  })
+  private _connection?: Connection;
+
   protected render(): TemplateResult {
     if (!this.entities.length) {
       return html`
         <ha-card outlined .header=${this.header}>
           <div class="empty card-content">
-            ${this.hass.localize("ui.panel.config.devices.entities.none")}
+            ${this._localize("ui.panel.config.devices.entities.none")}
           </div>
         </ha-card>
       `;
@@ -96,7 +148,7 @@ export class HaDeviceEntitiesCard extends LitElement {
                           class="show-more"
                           @click=${this._toggleShowHidden}
                         >
-                          ${this.hass.localize(
+                          ${this._localize(
                             "ui.panel.config.devices.entities.disabled_entities",
                             { count: disabledEntities.length }
                           )}
@@ -104,7 +156,7 @@ export class HaDeviceEntitiesCard extends LitElement {
                       `
                     : html`
                         <ha-list-base
-                          .ariaLabel=${this.hass.localize(
+                          .ariaLabel=${this._localize(
                             "ui.panel.config.devices.entities.disabled_entities_list"
                           )}
                         >
@@ -116,7 +168,7 @@ export class HaDeviceEntitiesCard extends LitElement {
                           class="show-more"
                           @click=${this._toggleShowHidden}
                         >
-                          ${this.hass.localize(
+                          ${this._localize(
                             "ui.panel.config.devices.entities.show_less"
                           )}
                         </button>
@@ -138,7 +190,7 @@ export class HaDeviceEntitiesCard extends LitElement {
       entries,
       (entry) => entry.entity_id,
       (entry) =>
-        this.hass.states[entry.entity_id]
+        this._states[entry.entity_id]
           ? this._renderEntity(entry)
           : this._renderUnavailableEntity(entry)
     );
@@ -147,9 +199,7 @@ export class HaDeviceEntitiesCard extends LitElement {
   private _renderEntity(entry: EntityRegistryStateEntry): TemplateResult {
     let name = entry.stateName || this.deviceName;
     if (entry.hidden_by) {
-      name += ` (${this.hass.localize(
-        "ui.panel.config.devices.entities.hidden"
-      )})`;
+      name += ` (${this._localize("ui.panel.config.devices.entities.hidden")})`;
     }
     return html`<div role="listitem" @keydown=${stopPropagation}>
       ${entityRowElement(entry.entity_id, name)}
@@ -161,7 +211,17 @@ export class HaDeviceEntitiesCard extends LitElement {
   ): TemplateResult {
     const name = entry.stateName || this.deviceName;
 
-    const icon = until(entryIcon(this.hass, entry));
+    const icon =
+      this._hassConfig && this._connection
+        ? until(
+            entryIcon(
+              this._hassConfig,
+              this._connection,
+              entry,
+              this._states[entry.entity_id]
+            )
+          )
+        : undefined;
 
     return html`
       <ha-list-item-button

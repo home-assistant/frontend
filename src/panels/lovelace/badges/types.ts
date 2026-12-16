@@ -1,4 +1,5 @@
 import type { EntityNameItem } from "../../../common/entity/compute_entity_name_display";
+import type { EntityContent } from "../../../common/entity/entity_content";
 import type { ActionConfig } from "../../../data/lovelace/config/action";
 import type { LovelaceBadgeConfig } from "../../../data/lovelace/config/badge";
 import type { MeteredResourceType } from "../../../data/energy";
@@ -60,21 +61,25 @@ export interface ShortcutBadgeConfig extends LovelaceBadgeConfig {
 export interface EntityBadgeConfig extends LovelaceBadgeConfig {
   type: "entity";
   entity?: string;
-  name?: string | EntityNameItem | EntityNameItem[];
+  label?: EntityContent;
+  content?: EntityContent;
   icon?: string;
   color?: string;
-  show_name?: boolean;
-  show_state?: boolean;
   show_icon?: boolean;
   show_entity_picture?: boolean;
-  state_content?: string | string[];
   tap_action?: ActionConfig;
   hold_action?: ActionConfig;
   double_tap_action?: ActionConfig;
   time_format?: TimestampRenderingFormat;
-  /**
-   * @deprecated use `show_state`, `show_name`, `icon_type`
-   */
+  /** @deprecated Use `label` or `content` instead */
+  name?: string | EntityNameItem | EntityNameItem[];
+  /** @deprecated Use `label` instead */
+  show_name?: boolean;
+  /** @deprecated Use an empty `content` instead */
+  show_state?: boolean;
+  /** @deprecated Use `content` instead */
+  state_content?: string | string[];
+  /** @deprecated Use `label` and `content` instead */
   display_type?: DisplayType;
 }
 

@@ -114,7 +114,7 @@ class HaAddonPicker extends LitElement {
   private async _getApps() {
     try {
       if (isComponentLoaded(this._config.config, "hassio")) {
-        const addonsInfo = await fetchHassioAddonsInfo(this._api);
+        const addonsInfo = await fetchHassioAddonsInfo(this._api.callWS);
         this._addons = addonsInfo.addons
           .filter((addon) => addon.version)
           .map((addon) => ({

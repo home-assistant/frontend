@@ -4,8 +4,10 @@ import { LitElement, css, html, nothing } from "lit";
 import { property, state } from "lit/decorators";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
 import { deepEqual } from "../../common/util/deep-equal";
+import "../../components/animation/ha-fade-in";
 import "../../components/ha-button";
 import "../../components/ha-icon-button";
+import "../../components/ha-spinner";
 import "../../components/ha-top-app-bar-fixed";
 import {
   fetchFrontendSystemDataAfterSaves,
@@ -13,6 +15,7 @@ import {
   subscribeFrontendSystemData,
   type HomeSummaryPanelSystemDataKey,
 } from "../../data/frontend";
+import type { ActionConfig } from "../../data/lovelace/config/action";
 import type { LovelaceStrategyViewConfig } from "../../data/lovelace/config/view";
 import { ChildPanelReady } from "../../layouts/panel-ready";
 import { SubscribeMixin } from "../../mixins/subscribe-mixin";
@@ -33,7 +36,7 @@ export abstract class HaHomeSummaryPanelBase<
 
   @state() private _lovelace?: Lovelace;
 
-  @state() private _config?: FrontendSystemData[K];
+  @state() protected _config?: FrontendSystemData[K];
 
   @state() private _editMode = false;
 
@@ -96,7 +99,10 @@ export abstract class HaHomeSummaryPanelBase<
   private async _setup() {
     this._loadConfigPromise = this._loadConfig();
     await Promise.all([
-      this.hass.loadFragmentTranslation("lovelace"),
+      this.hass.loadFragmentTranslation("lovelace").catch((err) => {
+        // eslint-disable-next-line no-console
+        console.error("Failed to load Lovelace translations:", err);
+      }),
       this._loadConfigPromise,
     ]);
     this._setLovelace();
@@ -170,16 +176,21 @@ export abstract class HaHomeSummaryPanelBase<
                     .lovelace=${this._lovelace}
                     .index=${0}
                     @item-visibility-changed=${this._visibilityChanged}
+                    @ll-custom=${this._customAction}
                   ></hui-view>
                 </hui-view-container>
               `
-            : nothing
+            : html`
+                <ha-fade-in class="loading" .delay=${500}>
+                  <ha-spinner size="large"></ha-spinner>
+                </ha-fade-in>
+              `
         }
       </ha-top-app-bar-fixed>
     `;
   }
 
-  private async _setLovelace() {
+  protected async _setLovelace() {
     if (this._loadConfigPromise) {
       await this._loadConfigPromise;
     }
@@ -187,6 +198,7 @@ export abstract class HaHomeSummaryPanelBase<
     const view: LovelaceStrategyViewConfig = {
       strategy: {
         type: this._systemDataKey,
+        ...this._strategyOptions(this._config),
         hidden: this._editMode ? undefined : this._config?.hidden,
       },
     };
@@ -249,7 +261,19 @@ export abstract class HaHomeSummaryPanelBase<
     this._setLovelace();
   };
 
-  private _saveConfig(config: FrontendSystemData[K]): Promise<void> {
+  protected _strategyOptions(
+    _config?: FrontendSystemData[K]
+  ): Record<string, unknown> {
+    return {};
+  }
+
+  protected _handleCustomAction?(action: ActionConfig): void;
+
+  private _customAction = (ev: HASSDomEvent<HASSDomEvents["ll-custom"]>) => {
+    this._handleCustomAction?.(ev.detail);
+  };
+
+  protected _saveConfig(config: FrontendSystemData[K]): Promise<boolean> {
     this._config = config;
     this._pendingSaves++;
     const key: HomeSummaryPanelSystemDataKey = this._systemDataKey;
@@ -258,6 +282,7 @@ export abstract class HaHomeSummaryPanelBase<
       this._systemDataKey,
       config
     )
+      .then(() => true)
       .finally(() => {
         this._pendingSaves--;
       })
@@ -269,11 +294,11 @@ export abstract class HaHomeSummaryPanelBase<
           duration: 0,
           dismissable: true,
         });
-        if (config !== this._config) {
-          return;
+        if (config === this._config) {
+          await this._loadConfig();
+          await this._setLovelace();
         }
-        await this._loadConfig();
-        await this._setLovelace();
+        return false;
       });
   }
 
@@ -293,6 +318,12 @@ export abstract class HaHomeSummaryPanelBase<
         hui-view {
           flex: 1 1 100%;
           max-width: 100%;
+        }
+        .loading {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          height: 100%;
         }
       `,
     ];

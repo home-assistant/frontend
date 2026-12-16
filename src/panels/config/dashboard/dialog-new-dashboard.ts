@@ -1,9 +1,12 @@
 import type { IFuseOptions } from "fuse.js";
 import Fuse from "fuse.js";
-import type { CSSResultGroup } from "lit";
+import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
 import type { HASSDomTargetEvent } from "../../../common/dom/fire_event";
 import { fireEvent } from "../../../common/dom/fire_event";
 import type { WindowWithPreloads } from "../../../data/preloads";
@@ -14,6 +17,7 @@ import type {
 import "../../../components/ha-dialog";
 import "../../../components/input/ha-input-search";
 import type { HaInputSearch } from "../../../components/input/ha-input-search";
+import { connectionContext, uiContext } from "../../../data/context";
 import { CUSTOM_TYPE_PREFIX } from "../../../data/lovelace_custom_cards";
 import {
   getCustomStrategiesForType,
@@ -28,7 +32,7 @@ import type {
 } from "../../../data/lovelace/config/types";
 import type { HassDialog } from "../../../dialogs/make-dialog-manager";
 import { haStyleScrollbar } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
+import type { HomeAssistantConnection, HomeAssistantUI } from "../../../types";
 import { loadLovelaceResourcesAndWait } from "../../lovelace/common/load-resources";
 import { generateDefaultView } from "../../lovelace/views/default-view";
 import "./dashboard-card";
@@ -81,9 +85,24 @@ const STRATEGIES = [
   },
 ] as const satisfies Strategy[];
 
+type LocalizedStrategy = Strategy & {
+  localizedName: string;
+  localizedDescription: string;
+};
+
 @customElement("ha-dialog-new-dashboard")
 class DialogNewDashboard extends LitElement implements HassDialog {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, boolean | undefined>({
+    transformer: (value) => value?.themes?.darkMode,
+  })
+  private _darkMode?: boolean;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: HomeAssistantConnection;
 
   @state() private _open = false;
 
@@ -91,25 +110,19 @@ class DialogNewDashboard extends LitElement implements HassDialog {
 
   @state() private _filter = "";
 
-  @state() private _localizedStrategies: (Strategy & {
-    localizedName: string;
-    localizedDescription: string;
-  })[] = [];
-
   @state() private _customStrategies: CustomStrategyEntry[] = [];
 
   public showDialog(params: NewDashboardDialogParams): void {
     this._open = true;
     this._params = params;
-    this._localizedStrategies = STRATEGIES.map((strategy) => ({
-      ...strategy,
-      localizedName: this.hass.localize(strategy.name as LocalizeKeys),
-      localizedDescription: this.hass.localize(
-        strategy.description as LocalizeKeys
-      ),
-    }));
     this._customStrategies = getCustomStrategiesForType("dashboard");
-    this._loadCustomStrategies();
+  }
+
+  protected updated(changedProps: PropertyValues) {
+    super.updated(changedProps);
+    if (changedProps.has("_params") && this._params) {
+      this._loadCustomStrategies();
+    }
   }
 
   public closeDialog() {
@@ -122,6 +135,15 @@ class DialogNewDashboard extends LitElement implements HassDialog {
     fireEvent(this, "dialog-closed", { dialog: this.localName });
   }
 
+  private _localizeStrategies = memoizeOne(
+    (localize: LocalizeFunc): LocalizedStrategy[] =>
+      STRATEGIES.map((strategy) => ({
+        ...strategy,
+        localizedName: localize(strategy.name as LocalizeKeys),
+        localizedDescription: localize(strategy.description as LocalizeKeys),
+      }))
+  );
+
   private _generateDefaultConfig = memoizeOne(
     (localize: LocalizeFunc): LovelaceConfig => ({
       views: [generateDefaultView(localize, true)],
@@ -133,14 +155,15 @@ class DialogNewDashboard extends LitElement implements HassDialog {
       return nothing;
     }
 
-    const defaultConfig = this._generateDefaultConfig(this.hass.localize);
+    const defaultConfig = this._generateDefaultConfig(this._localize);
+    const localizedStrategies = this._localizeStrategies(this._localize);
 
     return html`
       <ha-dialog
         .open=${this._open}
         flexcontent
         width="large"
-        header-title=${this.hass.localize(
+        header-title=${this._localize(
           `ui.panel.config.lovelace.dashboards.dialog_new.header`
         )}
         @closed=${this._dialogClosed}
@@ -149,7 +172,7 @@ class DialogNewDashboard extends LitElement implements HassDialog {
           <ha-input-search
             appearance="outlined"
             autofocus
-            .placeholder=${this.hass.localize(
+            .placeholder=${this._localize(
               `ui.panel.config.lovelace.dashboards.dialog_new.search_dashboards`
             )}
             .value=${this._filter}
@@ -161,7 +184,7 @@ class DialogNewDashboard extends LitElement implements HassDialog {
                 ? html`
                     <div class="cards-container">
                       ${this._filterStrategies(
-                        this._localizedStrategies,
+                        localizedStrategies,
                         this._filter
                       ).map(
                         (strategy) => html`
@@ -169,7 +192,7 @@ class DialogNewDashboard extends LitElement implements HassDialog {
                             .name=${strategy.localizedName}
                             .description=${strategy.localizedDescription}
                             .img=${
-                              this.hass.themes.darkMode
+                              this._darkMode
                                 ? strategy.images.dark
                                 : strategy.images.light
                             }
@@ -197,18 +220,18 @@ class DialogNewDashboard extends LitElement implements HassDialog {
                 : html`
                     <div class="cards-container">
                       <dashboard-card
-                        .name=${this.hass.localize(
+                        .name=${this._localize(
                           `ui.panel.config.lovelace.dashboards.dialog_new.create_empty`
                         )}
-                        .description=${this.hass.localize(
+                        .description=${this._localize(
                           `ui.panel.config.lovelace.dashboards.dialog_new.create_empty_description`
                         )}
                         .img=${
-                          this.hass.themes.darkMode
+                          this._darkMode
                             ? "/static/images/dashboard-options/dark/icon-dashboard-new.svg"
                             : "/static/images/dashboard-options/light/icon-dashboard-new.svg"
                         }
-                        .alt=${this.hass.localize(
+                        .alt=${this._localize(
                           `ui.panel.config.lovelace.dashboards.dialog_new.create_empty`
                         )}
                         @click=${this._selected}
@@ -217,17 +240,17 @@ class DialogNewDashboard extends LitElement implements HassDialog {
                     </div>
                     <div class="cards-container">
                       <div class="cards-container-header">
-                        ${this.hass.localize(
+                        ${this._localize(
                           `ui.panel.config.lovelace.dashboards.dialog_new.heading.default`
                         )}
                       </div>
-                      ${this._localizedStrategies.map(
+                      ${localizedStrategies.map(
                         (strategy) => html`
                           <dashboard-card
                             .name=${strategy.localizedName}
                             .description=${strategy.localizedDescription}
                             .img=${
-                              this.hass.themes.darkMode
+                              this._darkMode
                                 ? strategy.images.dark
                                 : strategy.images.light
                             }
@@ -243,7 +266,7 @@ class DialogNewDashboard extends LitElement implements HassDialog {
                         ? html`
                             <div class="cards-container">
                               <div class="cards-container-header">
-                                ${this.hass.localize(
+                                ${this._localize(
                                   `ui.panel.config.lovelace.dashboards.dialog_new.heading.custom`
                                 )}
                               </div>
@@ -275,15 +298,9 @@ class DialogNewDashboard extends LitElement implements HassDialog {
 
   private _filterStrategies = memoizeOne(
     (
-      strategies: (Strategy & {
-        localizedName: string;
-        localizedDescription: string;
-      })[],
+      strategies: LocalizedStrategy[],
       filter?: string
-    ): readonly (Strategy & {
-      localizedName: string;
-      localizedDescription: string;
-    })[] => {
+    ): readonly LocalizedStrategy[] => {
       if (!filter) {
         return strategies;
       }
@@ -334,12 +351,12 @@ class DialogNewDashboard extends LitElement implements HassDialog {
     const preloadWindow = window as WindowWithPreloads;
 
     if (!preloadWindow.llResProm) {
-      preloadWindow.llResProm = fetchResources(this.hass.connection);
+      preloadWindow.llResProm = fetchResources(this._connection.connection);
     }
 
     try {
       const resources = await preloadWindow.llResProm;
-      await loadLovelaceResourcesAndWait(resources, this.hass);
+      await loadLovelaceResourcesAndWait(resources, this._connection.hassUrl);
     } catch (_err: unknown) {
       preloadWindow.llResProm = undefined;
       this._customStrategies = getCustomStrategiesForType("dashboard");

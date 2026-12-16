@@ -1,5 +1,6 @@
 import { computeDeviceName } from "../../../../../common/entity/compute_device_name";
 import { getDeviceArea } from "../../../../../common/entity/context/get_device_context";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import type {
   NetworkData,
   NetworkLink,
@@ -129,11 +130,10 @@ export const getTopologyNodeCategory = (
 
 export const getTopologyNodeName = (
   node: MatterNetworkTopologyNode,
-  hass: HomeAssistant
+  devices: HomeAssistant["devices"],
+  localize: LocalizeFunc
 ): string => {
-  const device = node.ha_device_id
-    ? hass.devices[node.ha_device_id]
-    : undefined;
+  const device = node.ha_device_id ? devices[node.ha_device_id] : undefined;
   if (device) {
     return device.name_by_user || device.name || node.id;
   }
@@ -142,7 +142,7 @@ export const getTopologyNodeName = (
       // many vendors report an identical vendor/model pair on every unit
       node.host_name ||
       [node.vendor_name, node.model_name].filter(Boolean).join(" ") ||
-      hass.localize("ui.panel.config.matter.visualization.border_router")
+      localize("ui.panel.config.matter.visualization.border_router")
     );
   }
   if (node.kind === "wifi_ap") {
@@ -150,14 +150,14 @@ export const getTopologyNodeName = (
       // the SSID names the network; network_name still holds the BSSID here
       node.ssid ||
       node.network_name ||
-      hass.localize("ui.panel.config.matter.visualization.wifi_ap")
+      localize("ui.panel.config.matter.visualization.wifi_ap")
     );
   }
   if (node.kind === "thread_unknown") {
-    return hass.localize("ui.panel.config.matter.visualization.unknown_device");
+    return localize("ui.panel.config.matter.visualization.unknown_device");
   }
   if (node.node_id != null) {
-    return hass.localize("ui.panel.config.matter.visualization.node", {
+    return localize("ui.panel.config.matter.visualization.node", {
       node_id: node.node_id,
     });
   }
@@ -169,7 +169,9 @@ const isHub = (category: number): boolean =>
 
 export function createMatterNetworkChartData(
   topology: MatterNetworkTopology,
-  hass: HomeAssistant,
+  devices: HomeAssistant["devices"],
+  areas: HomeAssistant["areas"],
+  localize: LocalizeFunc,
   element: Element,
   // a bridge can expose many devices, so they stay behind their bridge until
   // it is expanded
@@ -200,46 +202,42 @@ export function createMatterNetworkChartData(
       itemStyle: { color: categoryColors[CATEGORY_HOME_ASSISTANT] },
     },
     {
-      name: hass.localize("ui.panel.config.matter.visualization.border_router"),
+      name: localize("ui.panel.config.matter.visualization.border_router"),
       symbol: "roundRect",
       itemStyle: { color: categoryColors[CATEGORY_BORDER_ROUTER] },
     },
     {
-      name: hass.localize("ui.panel.config.matter.visualization.router"),
+      name: localize("ui.panel.config.matter.visualization.router"),
       symbol: "circle",
       itemStyle: { color: categoryColors[CATEGORY_ROUTER] },
     },
     {
-      name: hass.localize("ui.panel.config.matter.visualization.end_device"),
+      name: localize("ui.panel.config.matter.visualization.end_device"),
       symbol: "circle",
       itemStyle: { color: categoryColors[CATEGORY_END_DEVICE] },
     },
     {
-      name: hass.localize("ui.panel.config.matter.visualization.wifi_ap"),
+      name: localize("ui.panel.config.matter.visualization.wifi_ap"),
       symbol: "roundRect",
       itemStyle: { color: categoryColors[CATEGORY_WIFI_AP] },
     },
     {
-      name: hass.localize("ui.panel.config.matter.visualization.offline"),
+      name: localize("ui.panel.config.matter.visualization.offline"),
       symbol: "circle",
       itemStyle: { color: categoryColors[CATEGORY_OFFLINE] },
     },
     {
-      name: hass.localize(
-        "ui.panel.config.matter.visualization.unknown_devices"
-      ),
+      name: localize("ui.panel.config.matter.visualization.unknown_devices"),
       symbol: "circle",
       itemStyle: { color: categoryColors[CATEGORY_UNKNOWN] },
     },
     {
-      name: hass.localize("ui.panel.config.matter.node_type.bridge"),
+      name: localize("ui.panel.config.matter.node_type.bridge"),
       symbol: bridgeSymbol(categoryColors[CATEGORY_BRIDGE], textPrimaryColor),
       itemStyle: { color: categoryColors[CATEGORY_BRIDGE] },
     },
     {
-      name: hass.localize(
-        "ui.panel.config.matter.visualization.bridged_device"
-      ),
+      name: localize("ui.panel.config.matter.visualization.bridged_device"),
       symbol: "circle",
       itemStyle: { color: categoryColors[CATEGORY_BRIDGED] },
     },
@@ -268,13 +266,9 @@ export function createMatterNetworkChartData(
   topology.nodes.forEach((node) => {
     const category = getTopologyNodeCategory(node);
     nodeCategories.set(node.id, category);
-    const device = node.ha_device_id
-      ? hass.devices[node.ha_device_id]
-      : undefined;
-    const area = device
-      ? getDeviceArea(device, hass.areas, hass.devices)
-      : undefined;
-    const name = getTopologyNodeName(node, hass);
+    const device = node.ha_device_id ? devices[node.ha_device_id] : undefined;
+    const area = device ? getDeviceArea(device, areas, devices) : undefined;
+    const name = getTopologyNodeName(node, devices, localize);
     // an AP is named by its SSID, so its own radio address is what tells two
     // radios of one mesh apart; everything else is named by its network
     const networkLabel =
@@ -292,7 +286,7 @@ export function createMatterNetworkChartData(
     if (node.is_bridge) {
       // without a device the bridged devices are unknown, not zero
       const bridged = node.ha_device_id
-        ? getBridgedDevices(node.ha_device_id, hass.devices)
+        ? getBridgedDevices(node.ha_device_id, devices)
         : undefined;
       if (bridged && expandedBridges.has(node.id)) {
         bridgedDevices.set(node.id, bridged);
@@ -455,10 +449,10 @@ export function createMatterNetworkChartData(
     }
   });
 
-  bridgedDevices.forEach((devices, bridgeId) => {
-    devices.forEach((device) => {
+  bridgedDevices.forEach((bridged, bridgeId) => {
+    bridged.forEach((device) => {
       const id = `${BRIDGED_DEVICE_NODE_PREFIX}${device.id}`;
-      const area = getDeviceArea(device, hass.areas, hass.devices);
+      const area = getDeviceArea(device, areas, devices);
       nodes.push({
         id,
         name: computeDeviceName(device) || id,

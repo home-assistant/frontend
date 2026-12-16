@@ -1,18 +1,22 @@
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { html, LitElement } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-button";
 import "../../../../../components/ha-dialog";
 import "../../../../../components/ha-dialog-footer";
 import "../../../../../components/ha-form/ha-form";
 import type { SchemaUnion } from "../../../../../components/ha-form/types";
+import { apiContext } from "../../../../../data/context";
 import { extractApiErrorMessage } from "../../../../../data/hassio/common";
 import { addHassioDockerRegistry } from "../../../../../data/hassio/docker";
 import { showAlertDialog } from "../../../../../dialogs/generic/show-dialog-box";
 import { DirtyStateProviderMixin } from "../../../../../mixins/dirty-state-provider-mixin";
 import { haStyle, haStyleDialog } from "../../../../../resources/styles";
-import type { HomeAssistant } from "../../../../../types";
+import type { HomeAssistantApi } from "../../../../../types";
 import type { RegistryDialogParams } from "./show-dialog-registries";
 
 interface RegistryInput {
@@ -43,7 +47,10 @@ const SCHEMA = [
 class AppsRegistriesDialog extends DirtyStateProviderMixin<RegistryInput>()(
   LitElement
 ) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @state() private _dialogParams?: RegistryDialogParams;
 
@@ -78,7 +85,7 @@ class AppsRegistriesDialog extends DirtyStateProviderMixin<RegistryInput>()(
       <ha-dialog
         .open=${this._open}
         @closed=${this._dialogClosed}
-        header-title=${this.hass.localize(
+        header-title=${this._localize(
           "ui.panel.config.apps.registries.add_title"
         )}
         .preventScrimClose=${this.isDirtyState}
@@ -97,7 +104,7 @@ class AppsRegistriesDialog extends DirtyStateProviderMixin<RegistryInput>()(
             @click=${this.closeDialog}
             appearance="plain"
           >
-            ${this.hass.localize("ui.common.cancel")}
+            ${this._localize("ui.common.cancel")}
           </ha-button>
           <ha-button
             slot="primaryAction"
@@ -109,7 +116,7 @@ class AppsRegistriesDialog extends DirtyStateProviderMixin<RegistryInput>()(
             .loading=${this._submitting}
             @click=${this._addRegistry}
           >
-            ${this.hass.localize("ui.panel.config.apps.registries.add")}
+            ${this._localize("ui.panel.config.apps.registries.add")}
           </ha-button>
         </ha-dialog-footer>
       </ha-dialog>
@@ -117,7 +124,7 @@ class AppsRegistriesDialog extends DirtyStateProviderMixin<RegistryInput>()(
   }
 
   private _computeLabel = (schema: SchemaUnion<typeof SCHEMA>) =>
-    this.hass.localize(`ui.panel.config.apps.registries.${schema.name}` as any);
+    this._localize(`ui.panel.config.apps.registries.${schema.name}` as any);
 
   private _valueChanged(ev: CustomEvent) {
     this._input = ev.detail.value;
@@ -133,15 +140,13 @@ class AppsRegistriesDialog extends DirtyStateProviderMixin<RegistryInput>()(
 
     this._submitting = true;
     try {
-      await addHassioDockerRegistry(this.hass, data);
+      await addHassioDockerRegistry(this._api.callWS, data);
       this._dialogParams?.registryAdded?.();
       this._markDirtyStateClean();
       this.closeDialog();
     } catch (err: any) {
       showAlertDialog(this, {
-        title: this.hass.localize(
-          "ui.panel.config.apps.registries.failed_to_add"
-        ),
+        title: this._localize("ui.panel.config.apps.registries.failed_to_add"),
         text: extractApiErrorMessage(err),
       });
     } finally {

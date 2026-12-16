@@ -20,7 +20,8 @@ export class HaTimeline extends LitElement {
   @property({ attribute: "not-enabled", reflect: true, type: Boolean })
   notEnabled = false;
 
-  @property({ attribute: "last-item", type: Boolean }) public lastItem = false;
+  @property({ attribute: "last-item", type: Boolean, reflect: true })
+  public lastItem = false;
 
   @property({ type: String }) public icon?: string;
 
@@ -82,7 +83,7 @@ export class HaTimeline extends LitElement {
           display: flex;
           flex-direction: row;
         }
-        :host(:not([lastItem])) {
+        :host(:not([last-item])) {
           min-height: 50px;
         }
         :host([label]) {
@@ -124,7 +125,7 @@ export class HaTimeline extends LitElement {
         .content {
           margin-top: 2px;
         }
-        :host(:not([lastItem])) .content {
+        :host(:not([last-item])) .content {
           padding-bottom: 16px;
         }
         :host([label]) .content {

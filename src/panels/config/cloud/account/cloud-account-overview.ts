@@ -9,11 +9,15 @@ import {
   mdiVideo,
   mdiWebhook,
 } from "@mdi/js";
+import type { ContextType } from "@lit/context";
+import type { HassConfig } from "home-assistant-js-websocket";
 import type { TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { formatDate } from "../../../../common/datetime/format_date";
 import { relativeTime } from "../../../../common/datetime/relative_time";
+import { consume } from "../../../../common/decorators/consume";
+import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-button";
@@ -31,15 +35,18 @@ import type {
   CloudStatusLoggedIn,
   SubscriptionInfo,
 } from "../../../../data/cloud";
+import {
+  configContext,
+  internationalizationContext,
+  uiContext,
+} from "../../../../data/context";
 import type { Webhook } from "../../../../data/webhook";
 import { isActiveCloudWebhook } from "../../../../data/webhook";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistantConfig, HomeAssistantUI } from "../../../../types";
 
 @customElement("cloud-account-overview")
 export class CloudAccountOverview extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public cloudStatus!: CloudStatusLoggedIn;
 
   @property({ attribute: false }) public subscription?: SubscriptionInfo;
@@ -49,6 +56,38 @@ export class CloudAccountOverview extends LitElement {
   @property({ attribute: false }) public webhooks?: Webhook[];
 
   @state() private _emailRevealed = false;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig | undefined>({
+    transformer: (value) => value?.config,
+  })
+  private _hassConfig?: HassConfig;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, boolean | undefined>({
+    transformer: (value) => value?.themes?.darkMode,
+  })
+  private _darkMode?: boolean;
+
+  private _interval?: number;
+
+  public connectedCallback(): void {
+    super.connectedCallback();
+    // The last backup is shown as a relative time
+    this._interval = window.setInterval(() => this.requestUpdate(), 60000);
+  }
+
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
+    window.clearInterval(this._interval);
+    this._interval = undefined;
+  }
 
   protected render(): TemplateResult {
     return html`
@@ -65,7 +104,7 @@ export class CloudAccountOverview extends LitElement {
             class="thank-you-header"
             role="heading"
             aria-level="1"
-            aria-label=${this.hass.localize(
+            aria-label=${this._i18n.localize(
               "ui.panel.config.cloud.account.thank_you_title"
             )}
           >
@@ -116,12 +155,12 @@ export class CloudAccountOverview extends LitElement {
             </svg>
           </div>
           <p class="muted">
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.cloud.account.thank_you_note"
             )}
           </p>
           <p class="muted">
-            ${this.hass.localize("ui.panel.config.cloud.account.funding_note")}
+            ${this._i18n.localize("ui.panel.config.cloud.account.funding_note")}
           </p>
         </div>
         ${this._renderSubscriptionState()}
@@ -136,11 +175,11 @@ export class CloudAccountOverview extends LitElement {
           <ha-alert
             class="subscription-alert"
             alert-type="warning"
-            .title=${this.hass.localize(
+            .title=${this._i18n.localize(
               "ui.panel.config.cloud.account.overview.trial_title"
             )}
           >
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.cloud.account.overview.trial_text"
             )}
             <ha-button
@@ -150,7 +189,7 @@ export class CloudAccountOverview extends LitElement {
               target="_blank"
               rel="noreferrer"
             >
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.cloud.account.overview.add_payment"
               )}
             </ha-button>
@@ -161,11 +200,11 @@ export class CloudAccountOverview extends LitElement {
           <ha-alert
             class="subscription-alert"
             alert-type="warning"
-            .title=${this.hass.localize(
+            .title=${this._i18n.localize(
               "ui.panel.config.cloud.account.overview.canceled_title"
             )}
           >
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.cloud.account.overview.canceled_text",
               { date: this._renewalDate }
             )}
@@ -176,7 +215,7 @@ export class CloudAccountOverview extends LitElement {
               target="_blank"
               rel="noreferrer"
             >
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.cloud.account.overview.resubscribe"
               )}
             </ha-button>
@@ -187,11 +226,11 @@ export class CloudAccountOverview extends LitElement {
           <ha-alert
             class="subscription-alert"
             alert-type="error"
-            .title=${this.hass.localize(
+            .title=${this._i18n.localize(
               "ui.panel.config.cloud.account.overview.expired_title"
             )}
           >
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.cloud.account.overview.expired_text"
             )}
             <ha-button
@@ -201,7 +240,7 @@ export class CloudAccountOverview extends LitElement {
               target="_blank"
               rel="noreferrer"
             >
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.cloud.account.overview.renew"
               )}
             </ha-button>
@@ -216,24 +255,27 @@ export class CloudAccountOverview extends LitElement {
   private _subscriptionDetail(): string {
     switch (this._accountState) {
       case "unknown":
-        return this.hass.localize(
+        return this._i18n.localize(
           "ui.panel.config.cloud.account.status_unknown"
         );
       case "expired":
-        return this.hass.localize(
+        return this._i18n.localize(
           "ui.panel.config.cloud.account.expired_label"
         );
       case "trial":
-        return this.hass.localize("ui.panel.config.cloud.account.trial_ends", {
+        return this._i18n.localize("ui.panel.config.cloud.account.trial_ends", {
           date: this._renewalDate,
         });
       case "canceled":
-        return this.hass.localize("ui.panel.config.cloud.account.access_ends", {
-          date: this._renewalDate,
-        });
+        return this._i18n.localize(
+          "ui.panel.config.cloud.account.access_ends",
+          {
+            date: this._renewalDate,
+          }
+        );
       default:
         // "subscribed"
-        return this.hass.localize("ui.panel.config.cloud.account.renews", {
+        return this._i18n.localize("ui.panel.config.cloud.account.renews", {
           date: this._renewalDate,
         });
     }
@@ -247,7 +289,7 @@ export class CloudAccountOverview extends LitElement {
       <ha-card outlined>
         <div class="account-header">
           <span class="card-title"
-            >${this.hass.localize(
+            >${this._i18n.localize(
               "ui.panel.config.cloud.account.nabu_casa_account"
             )}</span
           >
@@ -255,7 +297,7 @@ export class CloudAccountOverview extends LitElement {
             class="nc-logo"
             alt="Nabu Casa"
             src="https://brands.home-assistant.io/_/cloud/${
-              this.hass.themes?.darkMode ? "dark_" : ""
+              this._darkMode ? "dark_" : ""
             }icon.png"
             crossorigin="anonymous"
             referrerpolicy="no-referrer"
@@ -265,7 +307,7 @@ export class CloudAccountOverview extends LitElement {
           <ha-list-base>
             <ha-list-item-base>
               <span slot="headline"
-                >${this.hass.localize(
+                >${this._i18n.localize(
                   "ui.panel.config.cloud.account.email"
                 )}</span
               >
@@ -275,10 +317,10 @@ export class CloudAccountOverview extends LitElement {
                   .path=${this._emailRevealed ? mdiEyeOff : mdiEye}
                   .label=${
                     this._emailRevealed
-                      ? this.hass.localize(
+                      ? this._i18n.localize(
                           "ui.panel.config.cloud.account.hide_email"
                         )
-                      : this.hass.localize(
+                      : this._i18n.localize(
                           "ui.panel.config.cloud.account.show_email"
                         )
                   }
@@ -288,7 +330,7 @@ export class CloudAccountOverview extends LitElement {
             </ha-list-item-base>
             <ha-list-item-base>
               <span slot="headline"
-                >${this.hass.localize(
+                >${this._i18n.localize(
                   "ui.panel.config.cloud.account.subscription"
                 )}</span
               >
@@ -303,7 +345,7 @@ export class CloudAccountOverview extends LitElement {
             target="_blank"
             rel="noreferrer"
           >
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.cloud.account.manage_account"
             )}
           </ha-button>
@@ -312,7 +354,7 @@ export class CloudAccountOverview extends LitElement {
             variant="danger"
             appearance="plain"
           >
-            ${this.hass.localize("ui.panel.config.cloud.account.sign_out")}
+            ${this._i18n.localize("ui.panel.config.cloud.account.sign_out")}
           </ha-button>
         </div>
       </ha-card>
@@ -326,7 +368,7 @@ export class CloudAccountOverview extends LitElement {
     const webhookStatus =
       this.webhooks === undefined
         ? ""
-        : this.hass.localize(
+        : this._i18n.localize(
             "ui.panel.config.cloud.account.overview.webhooks_active",
             {
               count: this.webhooks.filter(
@@ -339,25 +381,25 @@ export class CloudAccountOverview extends LitElement {
       <ha-card outlined>
         <div class="extras-header">
           <h1>
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.cloud.account.overview.features_title"
             )}
           </h1>
         </div>
         <div class="extras-content">
           <p>
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.cloud.account.overview.features_intro"
             )}
           </p>
           <ha-list-nav
-            .ariaLabel=${this.hass.localize(
+            .ariaLabel=${this._i18n.localize(
               "ui.panel.config.cloud.account.overview.features_title"
             )}
           >
             ${this._featureRow(
               mdiEarth,
-              this.hass.localize(
+              this._i18n.localize(
                 "ui.panel.config.cloud.account.overview.feature_remote"
               ),
               this._remoteStatus(),
@@ -365,7 +407,7 @@ export class CloudAccountOverview extends LitElement {
             )}
             ${this._featureRow(
               mdiBackupRestore,
-              this.hass.localize(
+              this._i18n.localize(
                 "ui.panel.config.cloud.account.overview.feature_backups"
               ),
               this._renderBackupStatus(),
@@ -373,27 +415,27 @@ export class CloudAccountOverview extends LitElement {
             )}
             ${this._featureRow(
               mdiMicrophone,
-              this.hass.localize(
+              this._i18n.localize(
                 "ui.panel.config.cloud.account.overview.feature_voice"
               ),
-              this.hass.localize(
+              this._i18n.localize(
                 "ui.panel.config.cloud.account.overview.feature_voice_sub"
               ),
               "/config/cloud/voice-assistants"
             )}
             ${this._featureRow(
               mdiCellphone,
-              this.hass.localize(
+              this._i18n.localize(
                 "ui.panel.config.cloud.account.overview.feature_companion"
               ),
-              this.hass.localize(
+              this._i18n.localize(
                 "ui.panel.config.cloud.account.overview.feature_companion_sub"
               ),
               "/config/cloud/companion"
             )}
             ${this._featureRow(
               mdiMicrophoneMessage,
-              this.hass.localize(
+              this._i18n.localize(
                 "ui.panel.config.cloud.account.overview.feature_alexa_google"
               ),
               this._alexaGoogleStatus(),
@@ -401,7 +443,7 @@ export class CloudAccountOverview extends LitElement {
             )}
             ${this._featureRow(
               mdiVideo,
-              this.hass.localize(
+              this._i18n.localize(
                 "ui.panel.config.cloud.account.overview.feature_cameras"
               ),
               this._onOffStatus(
@@ -411,7 +453,7 @@ export class CloudAccountOverview extends LitElement {
             )}
             ${this._featureRow(
               mdiWebhook,
-              this.hass.localize(
+              this._i18n.localize(
                 "ui.panel.config.cloud.account.overview.feature_webhooks"
               ),
               webhookStatus,
@@ -461,14 +503,14 @@ export class CloudAccountOverview extends LitElement {
     if (enabled && !this._subscriptionActive) {
       return this._statusLine(
         "disabled",
-        this.hass.localize("ui.panel.config.cloud.account.overview.inactive")
+        this._i18n.localize("ui.panel.config.cloud.account.overview.inactive")
       );
     }
     return this._statusLine(
       enabled ? "enabled" : "disabled",
       enabled
-        ? this.hass.localize("ui.panel.config.cloud.account.overview.on")
-        : this.hass.localize("ui.panel.config.cloud.account.overview.off")
+        ? this._i18n.localize("ui.panel.config.cloud.account.overview.on")
+        : this._i18n.localize("ui.panel.config.cloud.account.overview.off")
     );
   }
 
@@ -476,13 +518,13 @@ export class CloudAccountOverview extends LitElement {
     if (!this.cloudStatus.prefs.remote_enabled) {
       return this._statusLine(
         "disabled",
-        this.hass.localize("ui.panel.config.cloud.account.overview.off")
+        this._i18n.localize("ui.panel.config.cloud.account.overview.off")
       );
     }
     if (!this._subscriptionActive) {
       return this._statusLine(
         "disabled",
-        this.hass.localize("ui.panel.config.cloud.account.overview.inactive")
+        this._i18n.localize("ui.panel.config.cloud.account.overview.inactive")
       );
     }
     // Remote access only actually works once the certificate is ready — reflect
@@ -491,17 +533,19 @@ export class CloudAccountOverview extends LitElement {
       case "ready":
         return this._statusLine(
           "enabled",
-          this.hass.localize("ui.panel.config.cloud.account.overview.on")
+          this._i18n.localize("ui.panel.config.cloud.account.overview.on")
         );
       case "error":
         return this._statusLine(
           "disabled",
-          this.hass.localize("ui.panel.config.cloud.account.overview.error")
+          this._i18n.localize("ui.panel.config.cloud.account.overview.error")
         );
       default:
         return this._statusLine(
           "warning",
-          this.hass.localize("ui.panel.config.cloud.account.overview.preparing")
+          this._i18n.localize(
+            "ui.panel.config.cloud.account.overview.preparing"
+          )
         );
     }
   }
@@ -509,21 +553,21 @@ export class CloudAccountOverview extends LitElement {
   private _alexaGoogleStatus(): string {
     const { alexa_registered, google_registered } = this.cloudStatus;
     if (alexa_registered && google_registered) {
-      return this.hass.localize(
+      return this._i18n.localize(
         "ui.panel.config.cloud.account.overview.alexa_google_both"
       );
     }
     if (alexa_registered) {
-      return this.hass.localize(
+      return this._i18n.localize(
         "ui.panel.config.cloud.account.overview.alexa_google_alexa"
       );
     }
     if (google_registered) {
-      return this.hass.localize(
+      return this._i18n.localize(
         "ui.panel.config.cloud.account.overview.alexa_google_google"
       );
     }
-    return this.hass.localize(
+    return this._i18n.localize(
       "ui.panel.config.cloud.account.overview.alexa_google_none"
     );
   }
@@ -536,7 +580,7 @@ export class CloudAccountOverview extends LitElement {
       return "";
     }
     if (!cloudBackupEnabled(this.backupConfig)) {
-      return this.hass.localize(
+      return this._i18n.localize(
         "ui.panel.config.cloud.account.overview.no_cloud_backup"
       );
     }
@@ -545,12 +589,12 @@ export class CloudAccountOverview extends LitElement {
     if (!this._subscriptionActive) {
       return this._statusLine(
         "disabled",
-        this.hass.localize("ui.panel.config.cloud.account.overview.inactive")
+        this._i18n.localize("ui.panel.config.cloud.account.overview.inactive")
       );
     }
     const health = cloudBackupHealth(this.backupConfig);
     if (health === "none") {
-      return this.hass.localize(
+      return this._i18n.localize(
         "ui.panel.config.cloud.account.overview.no_cloud_backup"
       );
     }
@@ -562,14 +606,14 @@ export class CloudAccountOverview extends LitElement {
           : "warning";
     const last = this.backupConfig?.last_completed_automatic_backup;
     const lastBackupRelative = last
-      ? relativeTime(new Date(last), this.hass.locale, new Date(), true)
+      ? relativeTime(new Date(last), this._i18n.locale, new Date(), true)
       : undefined;
     const text =
       health === "failed"
-        ? this.hass.localize(
+        ? this._i18n.localize(
             "ui.panel.config.cloud.account.overview.backup_failed"
           )
-        : this.hass.localize(
+        : this._i18n.localize(
             "ui.panel.config.cloud.account.overview.last_backup",
             { relative: lastBackupRelative ?? "" }
           );
@@ -599,10 +643,10 @@ export class CloudAccountOverview extends LitElement {
     return this.subscription?.plan_renewal_date
       ? formatDate(
           new Date(this.subscription.plan_renewal_date * 1000),
-          this.hass.locale,
-          this.hass.config
+          this._i18n.locale,
+          this._hassConfig!
         )
-      : this.hass.localize(
+      : this._i18n.localize(
           "ui.panel.config.cloud.account.getting_renewal_date"
         );
   }

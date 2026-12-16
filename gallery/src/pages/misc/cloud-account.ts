@@ -351,7 +351,6 @@ export class DemoMiscCloudAccount
           showOnboarding
             ? html`
                 <cloud-account-onboarding
-                  .hass=${this.hass}
                   .cloudStatus=${this._cloudStatus}
                   .backupConfig=${this._backupConfig}
                 ></cloud-account-onboarding>
@@ -359,7 +358,6 @@ export class DemoMiscCloudAccount
             : nothing
         }
         <cloud-account-overview
-          .hass=${this.hass}
           .cloudStatus=${this._cloudStatus}
           .subscription=${this._subscription}
           .backupConfig=${this._backupConfig}

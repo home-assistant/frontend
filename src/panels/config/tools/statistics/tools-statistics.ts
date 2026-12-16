@@ -858,7 +858,7 @@ class HaPanelDevStatistics extends KeyboardShortcutMixin(LitElement) {
     try {
       const [statisticIds, issues] = await Promise.all([
         getStatisticIds(this._api),
-        validateStatistics(this._api),
+        validateStatistics(this._api.callWS),
       ]);
 
       updateStatisticsIssues(this._api.callWS);
@@ -911,7 +911,7 @@ class HaPanelDevStatistics extends KeyboardShortcutMixin(LitElement) {
       confirmText: this._i18n.localize("ui.common.delete"),
       destructive: true,
       confirm: async () => {
-        await clearStatistics(this._api, deletableIds);
+        await clearStatistics(this._api.callWS, deletableIds);
         this._validateStatistics();
         this._dataTable.clearSelection();
       },

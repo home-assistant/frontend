@@ -107,7 +107,6 @@ Built on the Web Awesome dialog `wa-dialog`, from the Home Assistant fork `@home
 **Integration** `[review]`
 
 - `integration.1` The dialog exposes no CSS parts.
-- `integration.2` Mismatch: styles for `.header-title` read title font custom properties, but no element has that class, so those properties have no effect.
 - `integration.3` The scrim is transparent unless the older scrim colour property is set.
 - `integration.4` The width presets and the minimum and maximum size can be set with custom properties.
 
@@ -162,14 +161,15 @@ Built on the Web Awesome dialog `wa-dialog`, from the Home Assistant fork `@home
 
 ## 5. Decision log
 
-| Date          | Decision                                                                                               | Reason                                                                                                         | By                |
-| ------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- | ----------------- |
-| before record | The dialog is named with the title text, not `aria-labelledby`                                         | The title lives in a shadow root that an IDREF on the inner dialog cannot reach                                | code comment      |
-| before record | The autofocus search also looks inside slotted elements                                                | Wrappers like `ha-adaptive-dialog` pass their content in through slots                                         | code comment      |
-| before record | Only this dialog's own hide events are handled                                                         | Pickers, popovers, bottom sheets and nested dialogs also fire hide events that bubble up                       | code comment      |
-| before record | A dismissal from the dialog itself is blocked when prevent-scrim-close is set, wherever focus is       | A picker overlay can drop focus outside the dialog, so the Escape key never reaches it                         | code comment      |
-| before record | The surface is shifted by the safe-area offsets                                                        | To keep it clear of the safe areas when space is limited                                                       | code comment      |
-| before record | On small screens the dialog fills the full screen, not the safe area, and pads by the safe-area insets | So the surface reaches the screen edges while the content stays clear                                          | code comment      |
-| before record | Migrated from the contributors site                                                                    | [Dialog](https://contributors.home-assistant.io/design/components/dialog/), contributors site commit `270b5a8` | contributors site |
-| 2026-12-05    | JSDoc corrected to match the code                                                                      | Mismatch fixed in the JSDoc: `integration.1` rewritten, `integration.4` rewritten                              | matthiasdebaat    |
-| 2026-12-08    | Invalid CSS fixed                                                                                      | Fallback `none` changed to `transparent`, which keeps today's look                                             | matthiasdebaat    |
+| Date          | Decision                                                                                               | Reason                                                                                                           | By                |
+| ------------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- | ----------------- |
+| before record | The dialog is named with the title text, not `aria-labelledby`                                         | The title lives in a shadow root that an IDREF on the inner dialog cannot reach                                  | code comment      |
+| before record | The autofocus search also looks inside slotted elements                                                | Wrappers like `ha-adaptive-dialog` pass their content in through slots                                           | code comment      |
+| before record | Only this dialog's own hide events are handled                                                         | Pickers, popovers, bottom sheets and nested dialogs also fire hide events that bubble up                         | code comment      |
+| before record | A dismissal from the dialog itself is blocked when prevent-scrim-close is set, wherever focus is       | A picker overlay can drop focus outside the dialog, so the Escape key never reaches it                           | code comment      |
+| before record | The surface is shifted by the safe-area offsets                                                        | To keep it clear of the safe areas when space is limited                                                         | code comment      |
+| before record | On small screens the dialog fills the full screen, not the safe area, and pads by the safe-area insets | So the surface reaches the screen edges while the content stays clear                                            | code comment      |
+| before record | Migrated from the contributors site                                                                    | [Dialog](https://contributors.home-assistant.io/design/components/dialog/), contributors site commit `270b5a8`   | contributors site |
+| 2026-12-05    | JSDoc corrected to match the code                                                                      | Mismatch fixed in the JSDoc: `integration.1` rewritten, `integration.4` rewritten                                | matthiasdebaat    |
+| 2026-12-08    | Invalid CSS fixed                                                                                      | Fallback `none` changed to `transparent`, which keeps today's look                                               | matthiasdebaat    |
+| 2026-12-15    | Dead style removed                                                                                     | The `.header-title` and `.header-title-container` styles matched no element. `ha-dialog-header` styles the title | matthiasdebaat    |

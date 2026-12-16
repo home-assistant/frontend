@@ -1,7 +1,11 @@
+import type { ContextType } from "@lit/context";
 import { mdiDotsVertical } from "@mdi/js";
+import type { HassConfig } from "home-assistant-js-websocket";
 import type { CSSResultGroup, TemplateResult, PropertyValues } from "lit";
 import { css, html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
+import { transform } from "../../../common/decorators/transform";
 import { isNavigationClick } from "../../../common/dom/is-navigation-click";
 import { navigate } from "../../../common/navigate";
 import "../../../components/ha-dropdown";
@@ -12,7 +16,11 @@ import "../../../components/ha-tab-group";
 import "../../../components/ha-tab-group-tab";
 import "../../../components/ha-top-app-bar-fixed";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
-import type { HomeAssistant, Route } from "../../../types";
+import {
+  configContext,
+  internationalizationContext,
+} from "../../../data/context";
+import type { HomeAssistantConfig, Route } from "../../../types";
 import "./tools-router";
 import type { HaDropdownSelectEvent } from "../../../components/ha-dropdown";
 
@@ -60,15 +68,24 @@ const TOOLS_TABS = [
 
 @customElement("ha-panel-tools")
 class PanelTools extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public route!: Route;
 
   @property({ type: Boolean, reflect: true }) public narrow = false;
 
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig>({
+    transformer: (value) => value?.config,
+  })
+  private _hassConfig!: HassConfig;
+
   protected firstUpdated(changedProps: PropertyValues<this>) {
     super.firstUpdated(changedProps);
-    this.hass.loadBackendTranslation("title");
+    this._i18n.loadBackendTranslation("title");
   }
 
   protected render(): TemplateResult {
@@ -80,23 +97,23 @@ class PanelTools extends LitElement {
           @click=${this._handleBack}
         ></ha-icon-button-arrow-prev>
         <div slot="title">
-          ${this.hass.localize("ui.panel.config.dashboard.tools.main")}
+          ${this._i18n.localize("ui.panel.config.dashboard.tools.main")}
         </div>
         <ha-dropdown slot="actionItems" @wa-select=${this._handleMenuAction}>
           <ha-icon-button
             slot="trigger"
-            .label=${this.hass.localize("ui.common.menu")}
+            .label=${this._i18n.localize("ui.common.menu")}
             .path=${mdiDotsVertical}
           ></ha-icon-button>
           <ha-dropdown-item value="debug">
-            ${this.hass.localize("ui.panel.config.tools.tabs.debug.title")}
+            ${this._i18n.localize("ui.panel.config.tools.tabs.debug.title")}
           </ha-dropdown-item>
         </ha-dropdown>
         <ha-tab-group @wa-tab-show=${this._handlePageSelected} slot="subRow">
           ${TOOLS_TABS.filter(
             (tab) =>
               !("component" in tab) ||
-              isComponentLoaded(this.hass.config, tab.component)
+              isComponentLoaded(this._hassConfig, tab.component)
           ).map(
             (tab) => html`
               <ha-tab-group-tab
@@ -107,7 +124,7 @@ class PanelTools extends LitElement {
                 <a
                   href="/config/tools/${tab.panel}"
                   @click=${this._handleTabAnchorClick}
-                  >${this.hass.localize(tab.translationKey)}</a
+                  >${this._i18n.localize(tab.translationKey)}</a
                 >
               </ha-tab-group-tab>
             `
@@ -116,7 +133,6 @@ class PanelTools extends LitElement {
         <tools-router
           .route=${this.route}
           .narrow=${this.narrow}
-          .hass=${this.hass}
         ></tools-router>
       </ha-top-app-bar-fixed>
     `;

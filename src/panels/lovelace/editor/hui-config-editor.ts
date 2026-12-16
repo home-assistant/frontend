@@ -1,28 +1,29 @@
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
-import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
-import { fireEvent } from "../../../../common/dom/fire_event";
-import type { LocalizeFunc } from "../../../../common/translations/localize";
-import { deepEqual } from "../../../../common/util/deep-equal";
-import { orderProperties } from "../../../../common/util/order-properties";
-import "../../../../components/ha-form/ha-form";
-import type { HaFormSchema } from "../../../../components/ha-form/types";
-import type { LovelaceCardConfig } from "../../../../data/lovelace/config/card";
-import type { HomeAssistant, ValueChangedEvent } from "../../../../types";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import { fireEvent } from "../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../common/translations/localize";
+import { deepEqual } from "../../../common/util/deep-equal";
+import { orderProperties } from "../../../common/util/order-properties";
+import "../../../components/ha-form/ha-form";
+import type { HaFormSchema } from "../../../components/ha-form/types";
+import type { LovelaceCardConfig } from "../../../data/lovelace/config/card";
+import type { HomeAssistant, ValueChangedEvent } from "../../../types";
 import type {
   LovelaceCardEditor,
   LovelaceConfigEditor,
   LovelaceConfigEditorActions,
+  LovelaceConfigEditorElementType,
   LovelaceConfigEditorSchema,
   LovelaceConfigEditorTab,
-} from "../../types";
-import { editorTranslations } from "../editor-translations";
+} from "../types";
+import { editorTranslations } from "./editor-translations";
 import { actionsSchema } from "./config-editor-actions";
 
 export const EXTRAS_TAB = "extras";
 
-export interface CardConfigEditorContent {
+export interface ConfigEditorContent {
   data: LovelaceCardConfig;
   tabs: readonly LovelaceConfigEditorTab[];
   actions?: LovelaceConfigEditorActions;
@@ -51,7 +52,7 @@ export const getConfigEditorContent = (
   data: LovelaceCardConfig,
   schema: LovelaceConfigEditorSchema,
   actions: LovelaceConfigEditorActions | undefined
-): CardConfigEditorContent => {
+): ConfigEditorContent => {
   const hasActions = !!actions && Object.keys(actions).length > 0;
 
   return {
@@ -72,18 +73,18 @@ export const schemaDependenciesChanged = (
   return dependencies.some((key) => !deepEqual(previousData[key], data[key]));
 };
 
-@customElement("hui-card-config-editor")
-export class HuiCardConfigEditor
-  extends LitElement
-  implements LovelaceCardEditor
-{
+@customElement("hui-config-editor")
+export class HuiConfigEditor extends LitElement implements LovelaceCardEditor {
   @property({ attribute: false }) public hass?: HomeAssistant;
 
   @property({ attribute: false }) public editor?: LovelaceConfigEditor;
 
-  @property({ attribute: false }) public content?: CardConfigEditorContent;
+  @property({ attribute: false }) public content?: ConfigEditorContent;
 
   @property() public tab?: string;
+
+  @property({ attribute: false })
+  public elementType: LovelaceConfigEditorElementType = "card";
 
   @state() private _config?: LovelaceCardConfig;
 
@@ -93,8 +94,16 @@ export class HuiCardConfigEditor
     this._config = config;
   }
 
-  private _translations = memoizeOne((localize: LocalizeFunc, type: string) =>
-    editorTranslations(localize, `ui.panel.lovelace.editor.card.${type}`)
+  private _translations = memoizeOne(
+    (
+      localize: LocalizeFunc,
+      elementType: LovelaceConfigEditorElementType,
+      type: string
+    ) =>
+      editorTranslations(
+        localize,
+        `ui.panel.lovelace.editor.${elementType}.${type}`
+      )
   );
 
   private _actionsSchema = memoizeOne(actionsSchema);
@@ -122,11 +131,15 @@ export class HuiCardConfigEditor
       return nothing;
     }
 
-    const translations = this._translations(this._localize, this._config.type);
     const editor = this.editor;
     const data = editor
       ? getConfigEditorData(editor, this._config)
       : this._config;
+    const translations = this._translations(
+      this._localize,
+      this.elementType,
+      data.type
+    );
 
     return html`
       <ha-form
@@ -162,6 +175,6 @@ export class HuiCardConfigEditor
 
 declare global {
   interface HTMLElementTagNameMap {
-    "hui-card-config-editor": HuiCardConfigEditor;
+    "hui-config-editor": HuiConfigEditor;
   }
 }
