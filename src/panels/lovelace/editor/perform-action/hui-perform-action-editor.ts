@@ -137,6 +137,7 @@ export class HuiPerformActionEditor extends LitElement {
                     .target=${target}
                     .targetRequired=${!!targetSpec}
                     .selector=${this._targetSelector(targetSpec)}
+                    interactive
                   ></ha-automation-row-targets>`
                 : nothing
             }
