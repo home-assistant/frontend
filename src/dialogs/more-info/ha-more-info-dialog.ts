@@ -914,7 +914,7 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
                           ></ha-icon-button>
 
                           ${
-                            domain === "camera" || hasLocation
+                            domain === "camera" || this._hasLocation
                               ? html`
                                   ${downloadSnapshotMenuItem}
                                   ${directionsMenuItem}
@@ -1054,7 +1054,7 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
                             : nothing
                         }
                         ${
-                          domain === "camera" || hasLocation
+                          domain === "camera" || this._hasLocation
                             ? html`
                                 <ha-dropdown
                                   slot="headerActionItems"
