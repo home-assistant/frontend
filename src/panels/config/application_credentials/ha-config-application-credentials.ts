@@ -1,4 +1,4 @@
-import { mdiDelete, mdiPlus } from "@mdi/js";
+import { mdiDelete, mdiDotsVertical, mdiPlus } from "@mdi/js";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
@@ -6,15 +6,25 @@ import memoizeOne from "memoize-one";
 import { DataTableSettingsController } from "../../../common/controllers/data-table-settings-controller";
 import { consume } from "../../../common/decorators/consume";
 import { storage } from "../../../common/decorators/storage";
-import type { HASSDomEvent } from "../../../common/dom/fire_event";
+import type {
+  HASSDomCurrentTargetEvent,
+  HASSDomEvent,
+} from "../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import type {
   DataTableColumnContainer,
   SelectionChangedEvent,
 } from "../../../components/data-table/ha-data-table";
 import "../../../components/ha-button";
+import "../../../components/ha-dropdown";
+import type {
+  HaDropdown,
+  HaDropdownSelectEvent,
+} from "../../../components/ha-dropdown";
+import "../../../components/ha-dropdown-item";
 import "../../../components/ha-help-tooltip";
-import "../../../components/ha-icon-overflow-menu";
+import "../../../components/ha-icon-button";
+import type { HaIconButton } from "../../../components/ha-icon-button";
 import "../../../components/ha-svg-icon";
 import type { ApplicationCredential } from "../../../data/application_credential";
 import {
@@ -62,6 +72,12 @@ export class HaConfigApplicationCredentials extends LitElement {
 
   @query("hass-tabs-subpage-data-table", true)
   private _dataTable!: HaTabsSubpageDataTable;
+
+  @query("#overflow-menu") private _overflowMenu?: HaDropdown;
+
+  private _overflowCredential?: ApplicationCredential;
+
+  private _openingOverflow = false;
 
   private _tableSettings = new DataTableSettingsController(this, {
     search: "application-credentials-table-search",
@@ -116,18 +132,12 @@ export class HaConfigApplicationCredentials extends LitElement {
           type: "overflow-menu",
           showNarrow: true,
           template: (credential) => html`
-            <ha-icon-overflow-menu
-              narrow
-              .items=${[
-                {
-                  path: mdiDelete,
-                  warning: true,
-                  label: localize("ui.common.delete"),
-                  action: () => this._deleteCredential(credential),
-                },
-              ]}
-            >
-            </ha-icon-overflow-menu>
+            <ha-icon-button
+              .credential=${credential}
+              .label=${localize("ui.common.overflow_menu")}
+              .path=${mdiDotsVertical}
+              @click=${this._toggleOverflowMenu}
+            ></ha-icon-button>
           `,
         },
       };
@@ -135,6 +145,39 @@ export class HaConfigApplicationCredentials extends LitElement {
       return columns;
     }
   );
+
+  private _toggleOverflowMenu = (
+    ev: HASSDomCurrentTargetEvent<
+      HaIconButton & { credential: ApplicationCredential }
+    >
+  ) => {
+    if (!this._overflowMenu) {
+      return;
+    }
+
+    if (this._overflowMenu.anchorElement === ev.currentTarget) {
+      this._overflowMenu.anchorElement = undefined;
+      return;
+    }
+    this._openingOverflow = true;
+    this._overflowMenu.anchorElement = ev.currentTarget;
+    this._overflowCredential = ev.currentTarget.credential;
+    this._overflowMenu.open = true;
+  };
+
+  private _overflowMenuOpened = () => {
+    this._openingOverflow = false;
+  };
+
+  private _overflowMenuClosed = () => {
+    // changing the anchorElement triggers a close event, ignore it
+    if (this._openingOverflow || !this._overflowMenu) {
+      return;
+    }
+
+    this._overflowMenu.anchorElement = undefined;
+    this._overflowCredential = undefined;
+  };
 
   private _getApplicationCredentials = memoizeOne(
     (applicationCredentials: ApplicationCredential[], localize: LocalizeFunc) =>
@@ -222,8 +265,31 @@ export class HaConfigApplicationCredentials extends LitElement {
           )}
         </ha-button>
       </hass-tabs-subpage-data-table>
+      <ha-dropdown
+        id="overflow-menu"
+        @wa-select=${this._handleOverflowAction}
+        @wa-after-show=${this._overflowMenuOpened}
+        @wa-after-hide=${this._overflowMenuClosed}
+      >
+        <ha-dropdown-item variant="danger" value="delete">
+          <ha-svg-icon slot="icon" .path=${mdiDelete}></ha-svg-icon>
+          ${this._i18n.localize("ui.common.delete")}
+        </ha-dropdown-item>
+      </ha-dropdown>
     `;
   }
+
+  private _handleOverflowAction = (ev: HaDropdownSelectEvent) => {
+    const action = ev.detail.item.value;
+
+    if (!action || !this._overflowCredential) {
+      return;
+    }
+
+    if (action === "delete") {
+      this._deleteCredential(this._overflowCredential);
+    }
+  };
 
   private _handleSelectionChanged(
     ev: HASSDomEvent<SelectionChangedEvent>
@@ -231,7 +297,7 @@ export class HaConfigApplicationCredentials extends LitElement {
     this._selected = ev.detail.value;
   }
 
-  private _deleteCredential = async (credential) => {
+  private _deleteCredential = async (credential: ApplicationCredential) => {
     const confirm = await showConfirmationDialog(this, {
       title: this._i18n.localize(
         `ui.panel.config.application_credentials.picker.remove.confirm_title`

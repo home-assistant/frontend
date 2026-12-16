@@ -24,6 +24,10 @@ node script/lookup/manifests.mts icon lightbulb    # MDI icons by name, alias or
 
 `hac` reads `packages/components/dist/custom-elements.json`. When it's missing or out of date, it lists the source files instead; run `pnpm --filter @home-assistant/components build` to regenerate it.
 
+## Missing Translations
+
+When a translation is missing or empty, fall back to the English string. The build fills every language with English, so in the app a translation is only missing while translations load, in the gallery, and in custom cards or panels.
+
 ## Dialogs
 
 Open dialogs through the fire-event pattern:
