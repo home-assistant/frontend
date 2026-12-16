@@ -63,6 +63,7 @@ import type { LabelRegistryEntry } from "../../../data/label/label_registry";
 import {
   TARGET_SEPARATOR,
   getTargetComboBoxItemType,
+  isExistingTarget,
   type SingleHassServiceTarget,
 } from "../../../data/target";
 import { getTriggerDomain } from "../../../data/trigger";
@@ -124,7 +125,6 @@ import {
   ADD_AUTOMATION_ELEMENT_QUERY_PARAM,
   PASTE_VALUE,
   getAddAutomationElementTargetFromQuery,
-  isExistingTarget,
 } from "./show-add-automation-element-dialog";
 import {
   RECENT_TARGETS_STORAGE_KEY,
@@ -136,8 +136,6 @@ const DOCUMENTATION_PATHS: Record<AddElementType, string> = {
   condition: "/docs/automation/condition/",
   action: "/docs/automation/action/",
 };
-
-const DASHBOARD_ACTIONS_DOCUMENTATION_PATH = "/dashboards/actions/";
 
 @customElement("add-automation-element-dialog")
 class DialogAddAutomationElement extends DialogHistoryMixin<
@@ -348,7 +346,7 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
       }
     }
 
-    // The dialog's strings live in the config fragment, which dashboards don't load
+    // Dashboards don't load the config fragment
     this._i18n
       .loadFragmentTranslation("config")
       .catch(() => undefined)
@@ -417,9 +415,6 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
     group?: string;
     collectionIndex?: number;
   } {
-    if (this.params!.servicesOnly && !isDynamic(key)) {
-      return { tab: "groups" };
-    }
     if (key in BUILDING_BLOCKS[type]) {
       return { tab: "blocks" };
     }
@@ -761,9 +756,7 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
                   slot="actionItems"
                   href=${documentationUrl(
                     this._hassConfig,
-                    this.params!.servicesOnly
-                      ? DASHBOARD_ACTIONS_DOCUMENTATION_PATH
-                      : DOCUMENTATION_PATHS[type]
+                    this.params!.documentationPath ?? DOCUMENTATION_PATHS[type]
                   )}
                   target="_blank"
                   rel="noreferrer"
