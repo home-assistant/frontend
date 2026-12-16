@@ -17,6 +17,7 @@ import { fileURLToPath } from "node:url";
 
 export interface UnifiedFileDiff {
   addedRanges: [number, number][];
+  deletedSeams: number[];
   removedLines: string[];
   addedLines: { line: number; text: string }[];
 }
@@ -185,7 +186,12 @@ export function parseUnifiedDiff(
     let entry = files.get(relPath);
 
     if (!entry) {
-      entry = { addedRanges: [], removedLines: [], addedLines: [] };
+      entry = {
+        addedRanges: [],
+        deletedSeams: [],
+        removedLines: [],
+        addedLines: [],
+      };
       files.set(relPath, entry);
     }
 
@@ -221,6 +227,8 @@ export function parseUnifiedDiff(
 
         if (count > 0) {
           ensure(newFile).addedRanges.push([start, start + count - 1]);
+        } else {
+          ensure(newFile).deletedSeams.push(start);
         }
       }
     } else if (rawLine.startsWith("-") && !rawLine.startsWith("---")) {

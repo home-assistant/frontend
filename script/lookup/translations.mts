@@ -41,6 +41,27 @@ import {
 
 const EN_JSON_REL = "src/translations/en.json";
 const CODE_ROOTS = ["src", "cast", "demo", "gallery", "landing-page"];
+const LANDING_PAGE_NS = "landing-page";
+const LANDING_PAGE_PREFIX = `${LANDING_PAGE_NS}.`;
+
+const isLandingPageFile = (relPath: string) =>
+  relPath.startsWith("landing-page/");
+
+const normalizeCallKey = (
+  relPath: string,
+  key: string,
+  parsed: ParsedEnJson
+): string =>
+  isLandingPageFile(relPath) &&
+  !parsed.leaves.has(key) &&
+  !parsed.topNamespaces.has(key.split(".")[0])
+    ? `${LANDING_PAGE_PREFIX}${key}`
+    : key;
+
+export interface LineFilter {
+  addedRanges: [number, number][];
+  deletedSeams?: number[];
+}
 
 const DOMAIN_NS = new Set([
   "state",
@@ -248,7 +269,11 @@ const snippetAt = (s: string, idx: number) => {
     .slice(0, 120);
 };
 
-export function loadTsIndex(root: string, topNamespaces: Set<string>): TsIndex {
+export function loadTsIndex(
+  root: string,
+  topNamespaces: Set<string>,
+  landingNamespaces = new Set<string>()
+): TsIndex {
   const relFiles = globSync(
     CODE_ROOTS.map((d) => `${d}/**/*.ts`),
     {
@@ -262,17 +287,28 @@ export function loadTsIndex(root: string, topNamespaces: Set<string>): TsIndex {
     }
   ).sort();
 
-  const nsAlt = [...topNamespaces].map(escapeRe).join("|");
+  const buildPatterns = (namespaces: Set<string>) => {
+    const nsAlt = [...namespaces].map(escapeRe).join("|");
 
-  const tplRe = new RegExp(
-    "`((?:" + nsAlt + ")\\.[a-zA-Z0-9_.-]*\\$\\{[^`\\n]{1,180})`",
-    "g"
-  );
+    return {
+      tplRe: new RegExp(
+        "`((?:" + nsAlt + ")\\.[a-zA-Z0-9_.-]*\\$\\{[^`\\n]{1,180})`",
+        "g"
+      ),
+      dotRe: new RegExp(
+        "[\"']((?:" +
+          nsAlt +
+          ")\\.[a-zA-Z0-9_-]+(?:\\.[a-zA-Z0-9_-]+)+\\.)[\"']",
+        "g"
+      ),
+    };
+  };
 
-  const dotRe = new RegExp(
-    "[\"']((?:" + nsAlt + ")\\.[a-zA-Z0-9_-]+(?:\\.[a-zA-Z0-9_-]+)+\\.)[\"']",
-    "g"
-  );
+  const { tplRe, dotRe } = buildPatterns(topNamespaces);
+
+  const landingPatterns = landingNamespaces.size
+    ? buildPatterns(landingNamespaces)
+    : undefined;
 
   const broad = new Set([
     "ui.panel.",
@@ -286,21 +322,19 @@ export function loadTsIndex(root: string, topNamespaces: Set<string>): TsIndex {
   const dynamicTemplates: DynamicPattern[] = [];
   const dynamicPrefixes: DynamicPattern[] = [];
 
-  for (const relPath of relFiles) {
-    const file = relPath.replaceAll("\\", "/");
-    const content = readFileSync(join(root, relPath), "utf8");
-    corpus.push({ relPath: file, content });
-
-    if (file === "src/common/translations/localize.ts") {
-      continue;
-    }
-
-    for (const m of content.matchAll(tplRe)) {
+  const collectDynamic = (
+    file: string,
+    content: string,
+    patterns: { tplRe: RegExp; dotRe: RegExp },
+    keyPrefix: string
+  ) => {
+    for (const m of content.matchAll(patterns.tplRe)) {
       if (/\$\{\s*(?:string|number|boolean)\s*\}/.test(m[1])) {
         continue;
       }
 
       const chunks = m[1].split(/\$\{[^}]+\}/);
+      chunks[0] = `${keyPrefix}${chunks[0]}`;
       dynamicTemplates.push({
         re: new RegExp(`^${chunks.map(escapeRe).join("[^\\s]+")}$`),
         prefix: chunks[0],
@@ -311,16 +345,34 @@ export function loadTsIndex(root: string, topNamespaces: Set<string>): TsIndex {
       });
     }
 
-    for (const m of content.matchAll(dotRe)) {
-      if (!broad.has(m[1])) {
+    for (const m of content.matchAll(patterns.dotRe)) {
+      const normalized = `${keyPrefix}${m[1]}`;
+
+      if (!broad.has(normalized)) {
         dynamicPrefixes.push({
-          prefix: m[1],
-          specificity: m[1].length,
+          prefix: normalized,
+          specificity: normalized.length,
           file,
           line: lineAt(content, m.index),
           snippet: snippetAt(content, m.index),
         });
       }
+    }
+  };
+
+  for (const relPath of relFiles) {
+    const file = relPath.replaceAll("\\", "/");
+    const content = readFileSync(join(root, relPath), "utf8");
+    corpus.push({ relPath: file, content });
+
+    if (file === "src/common/translations/localize.ts") {
+      continue;
+    }
+
+    collectDynamic(file, content, { tplRe, dotRe }, "");
+
+    if (landingPatterns && isLandingPageFile(file)) {
+      collectDynamic(file, content, landingPatterns, LANDING_PAGE_PREFIX);
     }
   }
 
@@ -337,20 +389,54 @@ export function findKeyReferences(
   const dynamicMatches: DynamicPattern[] = [];
   const staticRe = new RegExp(`["'\`]${escapeRe(key)}["'\`]`, "g");
 
+  const landingShort = key.startsWith(LANDING_PAGE_PREFIX)
+    ? key.slice(LANDING_PAGE_PREFIX.length)
+    : undefined;
+
+  const landingStaticRe = landingShort
+    ? new RegExp(`["'\`]${escapeRe(landingShort)}["'\`]`, "g")
+    : undefined;
+
+  const seenStatic = new Set<string>();
+
   for (const { relPath, content } of tsIndex.corpus) {
-    if (
-      relPath === "src/common/translations/localize.ts" ||
-      !content.includes(key)
-    ) {
+    if (relPath === "src/common/translations/localize.ts") {
       continue;
     }
 
-    for (const m of content.matchAll(staticRe)) {
-      staticMatches.push({
-        file: relPath,
-        line: lineAt(content, m.index),
-        snippet: snippetAt(content, m.index),
-      });
+    const checks: [string, RegExp][] = [];
+
+    if (content.includes(key)) {
+      checks.push([key, staticRe]);
+    }
+
+    if (
+      landingShort &&
+      landingStaticRe &&
+      isLandingPageFile(relPath) &&
+      content.includes(landingShort)
+    ) {
+      checks.push([landingShort, landingStaticRe]);
+    }
+
+    for (const [, re] of checks) {
+      for (const m of content.matchAll(re)) {
+        const line = lineAt(content, m.index);
+        const id = `${relPath}:${line}:${m.index}`;
+
+        if (!seenStatic.has(id)) {
+          seenStatic.add(id);
+          staticMatches.push({
+            file: relPath,
+            line,
+            snippet: snippetAt(content, m.index),
+          });
+        }
+
+        if (staticMatches.length >= maxMatches) {
+          break;
+        }
+      }
 
       if (staticMatches.length >= maxMatches) {
         break;
@@ -462,7 +548,7 @@ function parsePassedKeys(args: ts.NodeArray<ts.Expression>): string[] | null {
 export function extractLocalizeCalls(
   filePath: string,
   content: string,
-  addedRanges: [number, number][] | null
+  filter: LineFilter | null
 ): LocalizeCall[] {
   if (!content.includes("localize")) {
     return [];
@@ -477,8 +563,12 @@ export function extractLocalizeCalls(
 
   const calls: LocalizeCall[] = [];
 
-  const inRanges = (line: number) =>
-    !addedRanges || addedRanges.some(([s, e]) => line >= s && line <= e);
+  const overlaps = (startLine: number, endLine: number) =>
+    !filter ||
+    filter.addedRanges.some(([s, e]) => startLine <= e && endLine >= s) ||
+    (filter.deletedSeams ?? []).some(
+      (seam) => startLine <= seam && endLine >= seam + 1
+    );
 
   const visit = (node: ts.Node): void => {
     if (
@@ -486,9 +576,14 @@ export function extractLocalizeCalls(
       isLocalizeCallee(node.expression) &&
       node.arguments.length > 0
     ) {
-      const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
+      const startPos = node.getStart(sf);
+      const startLine = sf.getLineAndCharacterOfPosition(startPos).line + 1;
 
-      if (inRanges(line)) {
+      const endLine =
+        sf.getLineAndCharacterOfPosition(Math.max(startPos, node.getEnd() - 1))
+          .line + 1;
+
+      if (overlaps(startLine, endLine)) {
         const keyNode = unwrap(node.arguments[0]);
 
         const staticKey =
@@ -508,7 +603,7 @@ export function extractLocalizeCalls(
           : undefined;
 
         calls.push({
-          line,
+          line: startLine,
           staticKey,
           templateParts,
           rawKey: keyNode.getText(sf),
@@ -764,9 +859,13 @@ function cmdRefs(args: string[], root: string, parsed: ParsedEnJson): void {
     positionals[0] ??
     fail("Usage: translations.mts refs <dotted.key> [--limit N]");
 
+  const landingNamespaces = new Set(
+    parsed.objects.get(LANDING_PAGE_NS)?.children ?? []
+  );
+
   const refs = findKeyReferences(
     key,
-    loadTsIndex(root, parsed.topNamespaces),
+    loadTsIndex(root, parsed.topNamespaces, landingNamespaces),
     parsed.backrefs,
     limit
   );
@@ -840,6 +939,7 @@ function cmdCheckDiff(
       if (!diffFiles.has(rel)) {
         diffFiles.set(rel, {
           addedRanges: [],
+          deletedSeams: [],
           removedLines: [],
           addedLines: [],
         });
@@ -847,8 +947,13 @@ function cmdCheckDiff(
     }
   }
 
-  const tsIndex = loadTsIndex(root, parsed.topNamespaces);
+  const landingNamespaces = new Set(
+    parsed.objects.get(LANDING_PAGE_NS)?.children ?? []
+  );
+
+  const tsIndex = loadTsIndex(root, parsed.topNamespaces, landingNamespaces);
   const findings: string[] = [];
+  const reportedMissing = new Set<string>();
 
   for (const k of [...added, ...changed]) {
     const entry = parsed.leaves.get(k);
@@ -866,6 +971,43 @@ function cmdCheckDiff(
     }
   }
 
+  const findCorpusCalls = (key: string) => {
+    const shortKey = key.startsWith(LANDING_PAGE_PREFIX)
+      ? key.slice(LANDING_PAGE_PREFIX.length)
+      : undefined;
+
+    const matches: { relPath: string; call: LocalizeCall }[] = [];
+
+    for (const file of tsIndex.corpus) {
+      const hasKey =
+        file.content.includes(key) ||
+        Boolean(
+          shortKey &&
+          isLandingPageFile(file.relPath) &&
+          file.content.includes(shortKey)
+        );
+
+      if (!hasKey) {
+        continue;
+      }
+
+      for (const call of extractLocalizeCalls(
+        file.relPath,
+        file.content,
+        null
+      )) {
+        if (
+          call.staticKey !== undefined &&
+          normalizeCallKey(file.relPath, call.staticKey, parsed) === key
+        ) {
+          matches.push({ relPath: file.relPath, call });
+        }
+      }
+    }
+
+    return matches;
+  };
+
   for (const k of removed) {
     const backrefs = parsed.backrefs.get(k);
 
@@ -873,6 +1015,21 @@ function cmdCheckDiff(
       findings.push(
         `removed key ${k} is still referenced by [%key:] in: ${backrefs.join(", ")}`
       );
+    }
+
+    if (k.startsWith("component.")) {
+      continue;
+    }
+
+    for (const { relPath, call } of findCorpusCalls(k)) {
+      const siteId = `${relPath}:${call.line}:${k}`;
+
+      if (!reportedMissing.has(siteId)) {
+        reportedMissing.add(siteId);
+        findings.push(
+          `removed key ${k} is still called at ${relPath}:${call.line}`
+        );
+      }
     }
   }
 
@@ -899,16 +1056,21 @@ function cmdCheckDiff(
 
   const removedLits = new Set<string>();
   const litRe = /["'`]([a-z][a-z0-9_-]*(?:\.[a-z0-9_-]+)+)["'`]/g;
+  const landingLitRe = /["'`]([a-z][a-z0-9_-]*(?:\.[a-z0-9_-]+)*)["'`]/g;
 
   for (const [rel, diff] of diffFiles) {
     if (!rel.endsWith(".ts")) {
       continue;
     }
 
+    const landing = isLandingPageFile(rel);
+
     for (const line of diff.removedLines) {
-      for (const m of line.matchAll(litRe)) {
-        if (parsed.leaves.has(m[1])) {
-          removedLits.add(m[1]);
+      for (const m of line.matchAll(landing ? landingLitRe : litRe)) {
+        const candidate = landing ? normalizeCallKey(rel, m[1], parsed) : m[1];
+
+        if (parsed.leaves.has(candidate)) {
+          removedLits.add(candidate);
         }
       }
     }
@@ -998,51 +1160,67 @@ function cmdCheckDiff(
       continue;
     }
 
-    const ranges = diff.addedRanges.length ? diff.addedRanges : null;
-
-    if (ranges === null && diff.removedLines.length > 0) {
-      continue;
-    }
+    const filter: LineFilter | null =
+      diff.addedRanges.length || diff.deletedSeams.length
+        ? {
+            addedRanges: diff.addedRanges,
+            deletedSeams: diff.deletedSeams,
+          }
+        : null;
 
     for (const call of extractLocalizeCalls(
       rel,
       readFileSync(abs, "utf8"),
-      ranges
+      filter
     )) {
       if (call.staticKey !== undefined) {
         if (call.staticKey.startsWith("component.")) {
           continue;
         }
 
-        const leaf = parsed.leaves.get(call.staticKey);
+        const resolvedKey = normalizeCallKey(rel, call.staticKey, parsed);
+        const leaf = parsed.leaves.get(resolvedKey);
 
         if (!leaf) {
-          if (parsed.topNamespaces.has(call.staticKey.split(".")[0])) {
-            findings.push(
-              `missing translation key in ${rel}:${call.line}: ${call.staticKey}`
-            );
+          if (parsed.topNamespaces.has(resolvedKey.split(".")[0])) {
+            const siteId = `${rel}:${call.line}:${resolvedKey}`;
+
+            if (!reportedMissing.has(siteId)) {
+              reportedMissing.add(siteId);
+              findings.push(
+                `missing translation key in ${rel}:${call.line}: ${resolvedKey}`
+              );
+            }
           }
 
           continue;
         }
 
-        checkPh(rel, call, call.staticKey, leaf);
+        checkPh(rel, call, resolvedKey, leaf);
       } else if (call.templateParts) {
         const firstLit =
           "literal" in call.templateParts[0]
             ? call.templateParts[0].literal
             : "";
 
-        if (
-          !firstLit ||
-          firstLit.startsWith("component.") ||
+        if (!firstLit || firstLit.startsWith("component.")) {
+          continue;
+        }
+
+        const landingPrefix =
+          isLandingPageFile(rel) &&
           !parsed.topNamespaces.has(firstLit.split(".")[0])
-        ) {
+            ? LANDING_PAGE_PREFIX
+            : "";
+
+        const effectiveFirst = `${landingPrefix}${firstLit}`;
+
+        if (!parsed.topNamespaces.has(effectiveFirst.split(".")[0])) {
           continue;
         }
 
         const re = new RegExp(
-          `^${call.templateParts.map((p) => ("dynamic" in p ? ".+" : escapeRe(p.literal))).join("")}$`
+          `^${escapeRe(landingPrefix)}${call.templateParts.map((p) => ("dynamic" in p ? ".+" : escapeRe(p.literal))).join("")}$`
         );
 
         if (!allKeys.some((k) => re.test(k))) {
@@ -1054,7 +1232,15 @@ function cmdCheckDiff(
     }
   }
 
-  for (const k of changed) {
+  const placeholderCandidates = new Set(changed);
+
+  for (const current of placeholderCandidates) {
+    for (const ref of parsed.backrefs.get(current) ?? []) {
+      placeholderCandidates.add(ref);
+    }
+  }
+
+  for (const k of placeholderCandidates) {
     const prevEntry = baseLeaves.get(k);
     const currLeaf = parsed.leaves.get(k);
 
@@ -1074,20 +1260,8 @@ function cmdCheckDiff(
       continue;
     }
 
-    for (const file of tsIndex.corpus) {
-      if (!file.content.includes(k)) {
-        continue;
-      }
-
-      for (const call of extractLocalizeCalls(
-        file.relPath,
-        file.content,
-        null
-      )) {
-        if (call.staticKey === k) {
-          checkPh(file.relPath, call, k, currLeaf);
-        }
-      }
+    for (const { relPath, call } of findCorpusCalls(k)) {
+      checkPh(relPath, call, k, currLeaf);
     }
   }
 
