@@ -1,13 +1,21 @@
 import type { ContextType } from "@lit/context";
+import { mdiDotsVertical, mdiPlaylistEdit } from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../common/decorators/consume";
+import { listenMediaQuery } from "../../../../common/dom/media_query";
 import { computeDomain } from "../../../../common/entity/compute_domain";
 import { computeObjectId } from "../../../../common/entity/compute_object_id";
+import { renderCtrlOrCmd } from "../../../../common/keyboard/ctrl-or-cmd";
 import { isTemplate } from "../../../../common/string/has-template";
-import "../../../../components/ha-adaptive-dialog";
+import { ADAPTIVE_DIALOG_MEDIA_QUERY } from "../../../../components/ha-adaptive-dialog";
+import "../../../../components/ha-dropdown";
+import "../../../../components/ha-dropdown-item";
+import "../../../../components/ha-icon-button";
 import "../../../../components/ha-service-control";
+import "../../../../components/ha-svg-icon";
+import "../../../../components/ha-yaml-editor";
 import {
   internationalizationContext,
   manifestsContext,
@@ -18,9 +26,12 @@ import type { CallServiceActionConfig } from "../../../../data/lovelace/config/a
 import type { ServiceAction } from "../../../../data/script";
 import { describeServiceAction } from "../../../../data/script_i18n";
 import { DialogMixin } from "../../../../dialogs/dialog-mixin";
+import { KeyboardShortcutMixin } from "../../../../mixins/keyboard-shortcut-mixin";
 import type { ValueChangedEvent } from "../../../../types";
+import { overflowStyles } from "../../../config/automation/styles";
 import {
   getPerformActionService,
+  isPerformActionConfig,
   performActionToServiceAction,
   serviceActionToPerformAction,
 } from "./perform-action-config";
@@ -34,7 +45,7 @@ import type { PerformActionDialogParams } from "./show-dialog-perform-action";
  */
 @customElement("dialog-perform-action")
 export class DialogPerformAction extends DialogMixin<PerformActionDialogParams>(
-  LitElement
+  KeyboardShortcutMixin(LitElement)
 ) {
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
@@ -52,19 +63,47 @@ export class DialogPerformAction extends DialogMixin<PerformActionDialogParams>(
 
   @state() private _showPicker = false;
 
+  @state() private _yamlMode = false;
+
+  @state() private _narrow = false;
+
+  private _unsubNarrow?: () => void;
+
   private _serviceAction = memoizeOne(performActionToServiceAction);
 
   public connectedCallback() {
     super.connectedCallback();
+    this._unsubNarrow = listenMediaQuery(
+      ADAPTIVE_DIALOG_MEDIA_QUERY,
+      (matches) => {
+        this._narrow = matches;
+      }
+    );
     if (!this.params) {
       return;
     }
     this._config = this.params.config;
-    const service = getPerformActionService(this._config);
-    this._showPicker =
+    this._yamlMode = false;
+    this._showPicker = this._needsPicker(this._config);
+  }
+
+  public disconnectedCallback() {
+    super.disconnectedCallback();
+    this._unsubNarrow?.();
+    this._unsubNarrow = undefined;
+  }
+
+  protected supportedShortcutsInInput(): SupportedShortcuts {
+    return this.params ? { Y: () => this._toggleYamlMode() } : {};
+  }
+
+  private _needsPicker(config: CallServiceActionConfig): boolean {
+    const service = getPerformActionService(config);
+    return (
       !service ||
       isTemplate(service) ||
-      !this._services?.[computeDomain(service)]?.[computeObjectId(service)];
+      !this._services?.[computeDomain(service)]?.[computeObjectId(service)]
+    );
   }
 
   protected firstUpdated() {
@@ -97,32 +136,102 @@ export class DialogPerformAction extends DialogMixin<PerformActionDialogParams>(
           )
         }
       >
-        <ha-service-control
-          narrow
-          .value=${serviceAction}
-          .hidePicker=${!this._showPicker}
-          @value-changed=${this._serviceChanged}
-        ></ha-service-control>
+        <ha-dropdown
+          slot="headerActionItems"
+          placement="bottom-end"
+          @wa-select=${this._toggleYamlMode}
+        >
+          <ha-icon-button
+            slot="trigger"
+            .label=${localize("ui.common.menu")}
+            .path=${mdiDotsVertical}
+          ></ha-icon-button>
+          <ha-dropdown-item value="toggle_yaml">
+            <ha-svg-icon slot="icon" .path=${mdiPlaylistEdit}></ha-svg-icon>
+            <div class="overflow-label">
+              ${localize(
+                `ui.panel.lovelace.editor.action-editor.${this._yamlMode ? "edit_ui" : "edit_yaml"}`
+              )}
+              ${
+                !this._narrow
+                  ? html`<span class="shortcut">
+                      <span>${renderCtrlOrCmd(localize)}</span>
+                      <span>+</span>
+                      <span>Shift</span>
+                      <span>+</span>
+                      <span>Y</span>
+                    </span>`
+                  : nothing
+              }
+            </div>
+          </ha-dropdown-item>
+        </ha-dropdown>
+        ${
+          this._yamlMode
+            ? html`<ha-yaml-editor
+                .defaultValue=${this._config}
+                require-mapping
+                autofocus
+                @value-changed=${this._yamlChanged}
+              ></ha-yaml-editor>`
+            : html`<ha-service-control
+                narrow
+                .value=${serviceAction}
+                .hidePicker=${!this._showPicker}
+                @value-changed=${this._serviceChanged}
+              ></ha-service-control>`
+        }
       </ha-adaptive-dialog>
     `;
   }
 
-  private _serviceChanged(ev: ValueChangedEvent<ServiceAction>) {
-    ev.stopPropagation();
-    this._config = serviceActionToPerformAction(ev.detail.value, this._config);
-    this.params!.valueChanged(this._config);
+  private _setConfig(config: CallServiceActionConfig) {
+    this._config = config;
+    this.params!.valueChanged(config);
   }
 
-  static styles = css`
-    ha-adaptive-dialog {
-      --dialog-content-padding: 0;
-      --ha-dialog-min-height: min(620px, 80vh);
+  private _serviceChanged(ev: ValueChangedEvent<ServiceAction>) {
+    ev.stopPropagation();
+    this._setConfig(
+      serviceActionToPerformAction(ev.detail.value, this._config)
+    );
+  }
+
+  private _yamlChanged(ev: CustomEvent<{ value: unknown; isValid: boolean }>) {
+    ev.stopPropagation();
+    const { value, isValid } = ev.detail;
+    if (!isValid || !isPerformActionConfig(value)) {
+      return;
     }
-    ha-service-control {
-      display: block;
-      padding-bottom: var(--ha-space-4);
+    this._setConfig(
+      serviceActionToPerformAction(performActionToServiceAction(value), value)
+    );
+  }
+
+  private _toggleYamlMode() {
+    if (this._yamlMode) {
+      this._showPicker ||= this._needsPicker(this._config!);
     }
-  `;
+    this._yamlMode = !this._yamlMode;
+  }
+
+  static styles = [
+    overflowStyles,
+    css`
+      ha-adaptive-dialog {
+        --dialog-content-padding: 0;
+        --ha-dialog-min-height: min(620px, 80vh);
+      }
+      ha-service-control {
+        display: block;
+        padding-bottom: var(--ha-space-4);
+      }
+      ha-yaml-editor {
+        display: block;
+        padding: 0 var(--ha-space-4) var(--ha-space-4);
+      }
+    `,
+  ];
 }
 
 declare global {
