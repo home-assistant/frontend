@@ -29,16 +29,22 @@ If the PR already carries the **Needs UX** label, reviewers have already decided
 
 When you use this skill while building instead of in review, skip the review evidence from `ha-frontend-review`. Use the component records, established patterns, and task requirements instead.
 
-For **UI/UX review recommended**, the proposed change is in the record as an `[open]` statement. Tell the contributor, and add this section to the PR description so a maintainer can add **Needs UX**:
+For **UI/UX review recommended**, the proposed change is in the record as an `[open]` statement. Tell the contributor, and add this section to the PR description. Use it as is:
 
 ```markdown
 ## UX review requested
 
-- Decision: <the open question, in one sentence>
-- Record: <record file and statement IDs>
-- Options: <the options considered, including one without a visible change if there is one>
-- Built: <what the PR already builds as a proposal, or "nothing yet">
+- **Decision:** <the question, in one sentence>
+- **Record:** `<path to the record>`, `<statement ID>`. Or: none, <why>.
+- **Options:**
+  1. <option>
+  2. <option>
+- **Built:** <which option this PR builds, and why>
 ```
+
+- Use "Decision:", "Record:", "Options:" and "Built:" exactly like this, with a colon.
+- Add the **Needs UX** label. If you can't add labels, say so in the PR description, so a maintainer adds it.
+- After the decision, follow "When a UX decision is made" in `ha-frontend-component-records`.
 
 ## Routes
 
@@ -58,7 +64,7 @@ Draft the discussion for the contributor to post in the "Design system" category
 - what already exists and why it doesn't fit
 - a proposal, marked as a proposal
 
-Don't post it yourself. Link the discussion in the PR description. Put the link to the discussion under the same **UX review requested** heading.
+Don't post it yourself. Link the discussion in the PR description: put the link under the same **UX review requested** heading, below the block.
 
 ## Reporting
 
