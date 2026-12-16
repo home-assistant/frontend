@@ -156,36 +156,28 @@ class HaConfigHardwareOverview extends LitElement {
       subscribeConfigEntries(
         connection,
         (messages) => {
-          let fullUpdate = false;
-          const newEntries: ConfigEntry[] = [];
-          messages.forEach((message) => {
-            if (message.type === null || message.type === "added") {
-              newEntries.push(message.entry);
-              if (message.type === null) {
-                fullUpdate = true;
-              }
-            } else if (message.type === "removed") {
-              if (this._configEntries) {
-                delete this._configEntries[message.entry.entry_id];
-              }
-            } else if (message.type === "updated") {
-              if (this._configEntries) {
-                const newEntry = message.entry;
-                this._configEntries[message.entry.entry_id] = newEntry;
-              }
-            }
-          });
-          if (!newEntries.length && !fullUpdate) {
+          if (!messages.length) {
             return;
           }
-          const entries = [
-            ...(fullUpdate ? [] : Object.values(this._configEntries || {})),
-            ...newEntries,
-          ];
-          const configEntries: Record<string, ConfigEntry> = {};
-          for (const entry of entries) {
-            configEntries[entry.entry_id] = entry;
-          }
+          let fullUpdate = false;
+          const configEntries: Record<string, ConfigEntry> = {
+            ...this._configEntries,
+          };
+          messages.forEach((message) => {
+            if (message.type === null) {
+              if (!fullUpdate) {
+                fullUpdate = true;
+                for (const key of Object.keys(configEntries)) {
+                  delete configEntries[key];
+                }
+              }
+              configEntries[message.entry.entry_id] = message.entry;
+            } else if (message.type === "added" || message.type === "updated") {
+              configEntries[message.entry.entry_id] = message.entry;
+            } else if (message.type === "removed") {
+              delete configEntries[message.entry.entry_id];
+            }
+          });
           this._configEntries = configEntries;
         },
         { type: ["hardware"] }
