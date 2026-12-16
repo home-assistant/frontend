@@ -37,9 +37,6 @@ import type {
   TimerPresetsCardFeatureConfig,
 } from "./types";
 
-/* How long to wait for the entity's settings before showing without them */
-const ENTRY_TIMEOUT = 5000;
-
 const supportsTimerPresetsCardFeatureFromState = (
   stateObj: HassEntityState
 ) => {
@@ -90,8 +87,6 @@ class HuiTimerPresetsCardFeature
 
   @state() private _presets: number[] = [];
 
-  private _entryTimeout?: number;
-
   // The presets are read from the entity's settings
   protected readonly _skeletonLoading = new SkeletonLoadingController(
     this,
@@ -105,14 +100,6 @@ class HuiTimerPresetsCardFeature
       key: () => this.context?.entity_id,
       subscribe: (connection) => {
         const entityId = this.context!.entity_id!;
-        // The request may never be answered, so stop waiting for the entity's
-        // settings after a while. They still apply if they come later.
-        window.clearTimeout(this._entryTimeout);
-        this._entryTimeout = window.setTimeout(() => {
-          if (this._entry === undefined) {
-            this._entry = null;
-          }
-        }, ENTRY_TIMEOUT);
         return subscribeEntityRegistryEntries(
           connection,
           { entity_ids: [entityId] },
@@ -122,11 +109,6 @@ class HuiTimerPresetsCardFeature
         );
       },
     });
-  }
-
-  public disconnectedCallback() {
-    super.disconnectedCallback();
-    window.clearTimeout(this._entryTimeout);
   }
 
   protected willUpdate(changedProps: PropertyValues): void {
