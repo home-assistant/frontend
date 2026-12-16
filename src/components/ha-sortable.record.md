@@ -98,6 +98,6 @@ A `LitElement` that renders into the light DOM and loads SortableJS on demand. I
 ### Drag handles in sortable lists kept as is for now
 
 - **Why:** hiding the handle could break current flows.
-- **Considered:** hiding it from assistive technology; Move up and Move down in a menu per row; visible up and down buttons; picking an item up with the keyboard.
-- **Gave up:** keyboard and screen reader users can't reorder these lists.
+- **Considered:** hiding it from assistive technology; Move up and Move down in a menu per row; visible up and down buttons; picking an item up with the keyboard; the keyboard reordering `ha-items-display-editor` already has (Alt+Up and Alt+Down, or picking an item up with Enter or Space), as a shared pattern.
+- **Gave up:** keyboard and screen reader users can't reorder four of these lists: `ha-favorites-editor`, `ha-entities-picker`, `ha-areas-picker` and `ha-areas-floors-display-editor`. `ha-items-display-editor` already supports keyboard reordering, but its drag handle has no accessible name.
 - **Reopen when:** [ux-design#131](https://github.com/OpenHomeFoundation/ux-design/issues/131) is built.
