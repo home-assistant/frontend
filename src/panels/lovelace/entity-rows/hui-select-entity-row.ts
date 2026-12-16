@@ -1,24 +1,58 @@
+import type { HassConfig } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import type { HaSelectSelectEvent } from "../../../components/ha-select";
 import "../../../components/ha-select";
+import {
+  apiContext,
+  configContext,
+  formattersContext,
+} from "../../../data/context";
 import { UNAVAILABLE } from "../../../data/entity/entity";
 import { forwardHaptic } from "../../../data/haptics";
 import type { SelectEntity } from "../../../data/select";
 import { setSelectOption } from "../../../data/select";
-import type { HomeAssistant } from "../../../types";
+import type {
+  HomeAssistantApi,
+  HomeAssistantConfig,
+  HomeAssistantFormatters,
+} from "../../../types";
 import type { EntitiesCardEntityConfig } from "../cards/types";
-import { hasConfigOrEntityChanged } from "../common/has-changed";
 import "../components/hui-generic-entity-row";
 import { createEntityNotFoundWarning } from "../components/hui-warning";
 import type { LovelaceRow } from "./types";
 
 @customElement("hui-select-entity-row")
 class HuiSelectEntityRow extends LitElement implements LovelaceRow {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @state() private _config?: EntitiesCardEntityConfig;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["_config", "entity"] })
+  private _stateObj?: SelectEntity;
+
+  @state() @consumeLocalize() private _localize?: LocalizeFunc;
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters?: HomeAssistantFormatters;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig>({
+    transformer: ({ config }) => config,
+  })
+  private _hassConfig?: HassConfig;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api?: HomeAssistantApi;
 
   @state() private _selectedEntityRow?: string;
 
@@ -30,47 +64,39 @@ class HuiSelectEntityRow extends LitElement implements LovelaceRow {
     this._config = config;
   }
 
-  protected shouldUpdate(changedProps: PropertyValues): boolean {
-    return (
-      hasConfigOrEntityChanged(this, changedProps) ||
-      changedProps.has("_selectedEntityRow")
-    );
-  }
-
   protected willUpdate(changedProps: PropertyValues): void {
     super.willUpdate(changedProps);
-    if (
-      this.hass &&
-      this._config &&
-      changedProps.get("hass") &&
-      this.hass.states[this._config.entity] !==
-        changedProps.get("hass").states[this._config.entity]
-    ) {
+    if (changedProps.has("_stateObj")) {
       this._selectedEntityRow = undefined;
     }
   }
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (
+      !this._config ||
+      !this._localize ||
+      !this._hassConfig ||
+      !this._formatters
+    ) {
       return nothing;
     }
 
-    const stateObj = this.hass.states[this._config.entity] as
-      SelectEntity | undefined;
+    const stateObj = this._stateObj;
 
     if (!stateObj) {
       return html`
         <hui-warning>
-          ${createEntityNotFoundWarning(this.hass.localize, this.hass.config)}
+          ${createEntityNotFoundWarning(this._localize, this._hassConfig)}
         </hui-warning>
       `;
     }
 
-    const name = this.hass!.formatEntityName(stateObj, this._config.name);
+    const formatters = this._formatters;
+    const name = formatters.formatEntityName(stateObj, this._config.name);
 
     return html`
       <hui-generic-entity-row
-        .hass=${this.hass}
+        .stateObj=${stateObj}
         .config=${this._config}
         hide-name
       >
@@ -79,7 +105,7 @@ class HuiSelectEntityRow extends LitElement implements LovelaceRow {
           .value=${this._selectedEntityRow || stateObj.state}
           .options=${stateObj.attributes.options?.map((option) => ({
             value: option,
-            label: this.hass!.formatEntityState(stateObj, option),
+            label: formatters.formatEntityState(stateObj, option),
           }))}
           .disabled=${stateObj.state === UNAVAILABLE}
           @selected=${this._handleAction}
@@ -96,16 +122,18 @@ class HuiSelectEntityRow extends LitElement implements LovelaceRow {
     }
     ha-select {
       width: 100%;
-      --ha-select-min-width: 0;
+      min-width: 0;
     }
   `;
 
   private _handleAction(ev: HaSelectSelectEvent): void {
-    const stateObj = this.hass!.states[this._config!.entity] as SelectEntity;
+    const stateObj = this._stateObj;
 
     const option = ev.detail.value;
 
     if (
+      !stateObj ||
+      !this._api ||
       option === stateObj.state ||
       !stateObj.attributes.options.includes(option)
     ) {
@@ -116,14 +144,13 @@ class HuiSelectEntityRow extends LitElement implements LovelaceRow {
 
     this._selectedEntityRow = option;
 
-    setSelectOption(this.hass!.callService, stateObj.entity_id, option)
+    setSelectOption(this._api.callService, stateObj.entity_id, option)
       .catch((_err) => {
         // silently swallow exception
       })
       .finally(() =>
         setTimeout(() => {
-          const newStateObj = this.hass!.states[this._config!.entity];
-          if (newStateObj === stateObj) {
+          if (this._stateObj === stateObj) {
             this._selectedEntityRow = undefined;
           }
         }, 2000)

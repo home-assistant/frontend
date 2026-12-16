@@ -3,9 +3,13 @@ import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { join } from "lit/directives/join";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import { transform } from "../../../../../common/decorators/transform";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import { computeDomain } from "../../../../../common/entity/compute_domain";
 import { navigate } from "../../../../../common/navigate";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-icon-button";
 import "../../../../../components/ha-svg-icon";
 import "../../../../../components/ha-switch";
@@ -22,14 +26,41 @@ import {
   isNetworkMountAgent,
 } from "../../../../../data/backup";
 import type { CloudStatus } from "../../../../../data/cloud";
-import type { HomeAssistant } from "../../../../../types";
+import {
+  brandsAccessTokenContext,
+  configContext,
+  uiContext,
+} from "../../../../../data/context";
+import type {
+  HomeAssistantConfig,
+  HomeAssistantUI,
+} from "../../../../../types";
 import { brandsUrl } from "../../../../../util/brands-url";
 
 const DEFAULT_AGENTS = [];
 
 @customElement("ha-backup-config-agents")
 class HaBackupConfigAgents extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, boolean | undefined>({
+    transformer: ({ themes }) => themes?.darkMode,
+  })
+  private _darkMode?: boolean;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, string>({
+    transformer: ({ auth }) => auth.data.hassUrl,
+  })
+  private _hassUrl!: string;
+
+  @state()
+  @consume({ context: brandsAccessTokenContext, subscribe: true })
+  // @ts-ignore re-render trigger only, its value is never read
+  private _brandsAccessToken?: string;
 
   @property({ attribute: false }) public cloudStatus?: CloudStatus;
 
@@ -52,11 +83,12 @@ class HaBackupConfigAgents extends LitElement {
         this.cloudStatus?.logged_in &&
         !this.cloudStatus.active_subscription
       ) {
-        return this.hass.localize(
+        return this._localize(
           "ui.panel.config.backup.agents.cloud_agent_no_subcription"
         );
       }
-      return this.hass.localize(
+
+      return this._localize(
         "ui.panel.config.backup.agents.cloud_agent_description"
       );
     }
@@ -65,7 +97,7 @@ class HaBackupConfigAgents extends LitElement {
 
     if (isNetworkMountAgent(agentId)) {
       texts.push(
-        this.hass.localize(
+        this._localize(
           "ui.panel.config.backup.agents.network_mount_agent_description"
         )
       );
@@ -79,7 +111,7 @@ class HaBackupConfigAgents extends LitElement {
         html`<div class="unencrypted-warning">
           <span class="dot warning"></span>
           <span>
-            ${this.hass.localize(
+            ${this._localize(
               "ui.panel.config.backup.agents.encryption_turned_off"
             )}
           </span>
@@ -89,14 +121,18 @@ class HaBackupConfigAgents extends LitElement {
 
     const retention = this.agentsConfig?.[agentId]?.retention;
 
-    if (retention) {
+    if (retention && !this._value.includes(agentId)) {
+      texts.push(
+        this._localize("ui.panel.config.backup.agents.retention_inactive")
+      );
+    } else if (retention) {
       if (retention.copies === null && retention.days === null) {
         texts.push(
-          this.hass.localize("ui.panel.config.backup.agents.retention_all")
+          this._localize("ui.panel.config.backup.agents.retention_all")
         );
       } else {
         texts.push(
-          this.hass.localize(
+          this._localize(
             `ui.panel.config.backup.agents.retention_${retention.copies ? "backups" : "days"}`,
             {
               count: retention.copies || retention.days,
@@ -153,9 +189,9 @@ class HaBackupConfigAgents extends LitElement {
           {
             domain,
             type: "icon",
-            darkOptimized: this.hass.themes?.darkMode,
+            darkOptimized: this._darkMode,
           },
-          this.hass.auth.data.hassUrl
+          this._hassUrl
         )}
         crossorigin="anonymous"
         referrerpolicy="no-referrer"
@@ -186,7 +222,7 @@ class HaBackupConfigAgents extends LitElement {
                 ${availableAgents.map((agent) => {
                   const agentId = agent.agent_id;
                   const name = computeBackupAgentName(
-                    this.hass.localize,
+                    this._localize,
                     agentId,
                     allAgents
                   );
@@ -214,7 +250,7 @@ class HaBackupConfigAgents extends LitElement {
                                 id=${agentId}
                                 slot="end"
                                 path=${mdiCog}
-                                .label=${this.hass.localize(
+                                .label=${this._localize(
                                   "ui.panel.config.backup.agents.location_settings"
                                 )}
                                 @click=${this._showAgentSettings}
@@ -239,14 +275,14 @@ class HaBackupConfigAgents extends LitElement {
                   unavailableAgents.length > 0 && this.showSettings
                     ? html`
                         <p class="heading">
-                          ${this.hass.localize(
+                          ${this._localize(
                             "ui.panel.config.backup.agents.unavailable_agents"
                           )}
                         </p>
                         ${unavailableAgents.map((agent) => {
                           const agentId = agent.agent_id;
                           const name = computeBackupAgentName(
-                            this.hass.localize,
+                            this._localize,
                             agentId,
                             allAgents
                           );
@@ -259,7 +295,7 @@ class HaBackupConfigAgents extends LitElement {
                                 id=${agentId}
                                 slot="end"
                                 path=${mdiDelete}
-                                .label=${this.hass.localize("ui.common.remove")}
+                                .label=${this._localize("ui.common.remove")}
                                 @click=${this._deleteAgent}
                               ></ha-icon-button>
                             </ha-list-item-base>
@@ -272,7 +308,7 @@ class HaBackupConfigAgents extends LitElement {
             `
           : html`
               <p>
-                ${this.hass.localize("ui.panel.config.backup.agents.no_agents")}
+                ${this._localize("ui.panel.config.backup.agents.no_agents")}
               </p>
             `
       }

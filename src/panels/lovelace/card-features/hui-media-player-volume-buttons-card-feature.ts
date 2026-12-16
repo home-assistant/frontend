@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
@@ -41,7 +41,7 @@ import type {
 } from "./types";
 
 const supportsMediaPlayerVolumeButtonsCardFeatureFromState = (
-  stateObj: HassEntity
+  stateObj: HassEntityState
 ) => {
   const domain = computeDomain(stateObj.entity_id);
   return (

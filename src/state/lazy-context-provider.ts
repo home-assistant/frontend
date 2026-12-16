@@ -245,9 +245,9 @@ export class LazyContextProvider<
     }
     this._loaded = false;
     this._subscribing = false;
-    // Clear the inner provider's value so stale data isn't served.
-    // The inner provider also holds subscriptions in its map; clearing
-    // them is not needed since all consumers have already unsubscribed.
+    // Clear the inner provider's value so stale data isn't served or kept in
+    // memory. All consumers have already unsubscribed, so nobody is notified.
+    this._provider.setValue(undefined as ContextType<C>);
   }
 
   private _startSubscription(): void {

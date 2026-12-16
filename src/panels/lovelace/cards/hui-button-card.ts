@@ -1,4 +1,4 @@
-import type { HassConfig, HassEntity } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
@@ -66,7 +66,7 @@ const EMPTY_STATE_OBJ = {
   },
   last_changed: "",
   last_updated: "",
-} satisfies HassEntity;
+} satisfies HassEntityState;
 
 export const getEntityDefaultButtonAction = (entityId?: string) =>
   entityId && DOMAINS_TOGGLE.has(computeDomain(entityId))
@@ -119,7 +119,7 @@ export class HuiButtonCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState;
 
   @state()
   @consume({ context: uiContext, subscribe: true })
@@ -346,7 +346,7 @@ export class HuiButtonCard extends LitElement implements LovelaceCard {
   }
 
   private _computeColor(
-    stateObj: HassEntity | undefined,
+    stateObj: HassEntityState | undefined,
     config: ButtonCardConfig
   ): string | undefined {
     if (config.color) {

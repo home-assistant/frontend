@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { getEntityAreaId } from "../../common/entity/context/get_entity_context";
 import { computeDomain } from "../../common/entity/compute_domain";
 import {
@@ -16,7 +16,7 @@ import type { HaEntityPickerEntityFilterFunc } from "./entity";
 
 export interface EntityComboBoxItem extends PickerComboBoxItem {
   domain_name?: string;
-  stateObj?: HassEntity;
+  stateObj?: HassEntityState;
   relatedRank?: number;
 }
 

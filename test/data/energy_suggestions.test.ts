@@ -1,4 +1,4 @@
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { describe, expect, it } from "vitest";
 import type { EnergyPreferences } from "../../src/data/energy";
 import {
@@ -10,6 +10,7 @@ import {
 import type { EnergySuggestionInput } from "../../src/data/energy_suggestions";
 import {
   computeEnergySuggestions,
+  restoreDismissedSuggestion,
   updateDismissedSuggestions,
 } from "../../src/data/energy_suggestions";
 import type { StatisticsMetaData } from "../../src/data/recorder";
@@ -43,7 +44,7 @@ const buildInput = (
   preferences: EnergyPreferences = EMPTY_PREFERENCES,
   dismissed: string[] = []
 ): EnergySuggestionInput => {
-  const states: HassEntities = {};
+  const states: HassEntityStates = {};
   for (const sensor of sensors) {
     if (sensor.noState) {
       continue;
@@ -216,17 +217,25 @@ describe("computeEnergySuggestions", () => {
 });
 
 describe("updateDismissedSuggestions", () => {
-  it("adds the statistic and drops statistics that no longer exist", () => {
+  it("adds the statistics and drops statistics that no longer exist", () => {
     expect(
       updateDismissedSuggestions(
         ["sensor.removed", "sensor.kept", "sensor.new"],
-        "sensor.new",
+        ["sensor.new", "sensor.other"],
         [
           statistic("sensor.kept"),
           statistic("sensor.new"),
           statistic("sensor.other"),
         ]
       )
-    ).toEqual(["sensor.kept", "sensor.new"]);
+    ).toEqual(["sensor.kept", "sensor.new", "sensor.other"]);
+  });
+});
+
+describe("restoreDismissedSuggestion", () => {
+  it("removes only the restored statistic", () => {
+    expect(
+      restoreDismissedSuggestion(["sensor.a", "sensor.b"], "sensor.a")
+    ).toEqual(["sensor.b"]);
   });
 });

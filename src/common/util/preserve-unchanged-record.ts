@@ -37,3 +37,29 @@ export const preserveUnchangedRecord = <T>(
   }
   return changed ? next : previous;
 };
+
+/**
+ * List variant of {@link preserveUnchangedRecord}: replaces each item in `next`
+ * with the equal `previous` item that has the same key, in place.
+ */
+export const preserveUnchangedItems = <T>(
+  previous: readonly T[] | undefined,
+  next: T[],
+  getKey: (item: T) => string,
+  equal: (a: T, b: T) => boolean
+): T[] => {
+  if (!previous?.length) {
+    return next;
+  }
+  const previousByKey = new Map<string, T>();
+  for (const item of previous) {
+    previousByKey.set(getKey(item), item);
+  }
+  for (let i = 0; i < next.length; i++) {
+    const previousItem = previousByKey.get(getKey(next[i]));
+    if (previousItem !== undefined && equal(previousItem, next[i])) {
+      next[i] = previousItem;
+    }
+  }
+  return next;
+};

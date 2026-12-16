@@ -1,28 +1,36 @@
 import { mdiAlertCircle } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
 import { computeCssColor } from "../../../common/color/compute-color";
 import { hsv2rgb, rgb2hex, rgb2hsv } from "../../../common/color/convert-color";
+import { consume } from "../../../common/decorators/consume";
+import { consumeEntityState } from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
+import { fireEvent } from "../../../common/dom/fire_event";
 import { computeDomain } from "../../../common/entity/compute_domain";
+import { isEmptyEntityContent } from "../../../common/entity/entity_content";
 import { stateActive } from "../../../common/entity/state_active";
 import { stateColorCss } from "../../../common/entity/state_color";
+import "../../../components/entity/ha-entity-content";
 import "../../../components/ha-heading-badge";
 import "../../../components/ha-state-icon";
+import { formattersContext } from "../../../data/context";
 import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
-import "../../../state-display/state-display";
-import type { HomeAssistant } from "../../../types";
+import type { HomeAssistant, HomeAssistantFormatters } from "../../../types";
 import { actionHandler } from "../common/directives/action-handler-directive";
 import { findEntities } from "../common/find-entities";
-import { handleAction } from "../common/handle-action";
 import { hasAction } from "../common/has-action";
-import { DEFAULT_CONFIG } from "../editor/heading-badge-editor/hui-entity-heading-badge-editor";
 import type {
   LovelaceHeadingBadge,
   LovelaceHeadingBadgeEditor,
 } from "../types";
+import {
+  DEFAULT_CONFIG,
+  migrateEntityHeadingBadgeConfig,
+} from "./entity-heading-badge-helpers";
 import type { EntityHeadingBadgeConfig } from "./types";
 
 const DEFAULT_ACTIONS: Pick<
@@ -61,17 +69,29 @@ export class HuiEntityHeadingBadge
     };
   }
 
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @state() private _config?: EntityHeadingBadgeConfig;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["_config", "entity"] })
+  private _stateObj?: HassEntityState;
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  @transform<
+    HomeAssistantFormatters,
+    HomeAssistantFormatters["formatEntityName"]
+  >({
+    transformer: ({ formatEntityName }) => formatEntityName,
+  })
+  private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 
   @property({ type: Boolean }) public preview = false;
 
-  public setConfig(config): void {
+  public setConfig(config: EntityHeadingBadgeConfig): void {
     this._config = {
       ...DEFAULT_CONFIG,
       ...DEFAULT_ACTIONS,
-      ...config,
+      ...migrateEntityHeadingBadgeConfig(config),
     };
   }
 
@@ -84,11 +104,14 @@ export class HuiEntityHeadingBadge
   }
 
   private _handleAction(ev: ActionHandlerEvent) {
-    handleAction(this, this.hass!, this._config!, ev.detail.action!);
+    fireEvent(this, "hass-action", {
+      config: this._config!,
+      action: ev.detail.action,
+    });
   }
 
   private _computeStateColor = memoizeOne(
-    (entity: HassEntity, color?: string) => {
+    (entity: HassEntityState, color?: string) => {
       if (!color || color === "none") {
         return undefined;
       }
@@ -125,14 +148,14 @@ export class HuiEntityHeadingBadge
   );
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
     const config = this._config;
 
     const entityId = config.entity;
-    const stateObj = this.hass!.states[entityId];
+    const stateObj = this._stateObj;
 
     if (!stateObj) {
       return html`
@@ -149,7 +172,7 @@ export class HuiEntityHeadingBadge
       "--icon-color": color,
     };
 
-    const name = this.hass.formatEntityName(stateObj, this._config.name);
+    const name = this._formatEntityName(stateObj, undefined);
 
     return html`
       <ha-heading-badge
@@ -174,16 +197,16 @@ export class HuiEntityHeadingBadge
             : nothing
         }
         ${
-          config.show_state
-            ? html`
-                <state-display
+          isEmptyEntityContent(config.content)
+            ? nothing
+            : html`
+                <ha-entity-content
                   .stateObj=${stateObj}
-                  .content=${config.state_content}
-                  .name=${name}
+                  .content=${config.content}
+                  default-content="state"
                   dash-unavailable
-                ></state-display>
+                ></ha-entity-content>
               `
-            : nothing
         }
       </ha-heading-badge>
     `;

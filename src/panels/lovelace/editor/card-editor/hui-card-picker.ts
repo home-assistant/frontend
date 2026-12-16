@@ -9,6 +9,8 @@ import { createRef, ref } from "lit/directives/ref";
 import { repeat } from "lit/directives/repeat";
 import { until } from "lit/directives/until";
 import memoizeOne from "memoize-one";
+import type { ContextType } from "@lit/context";
+import { consume } from "../../../../common/decorators/consume";
 import { storage } from "../../../../common/decorators/storage";
 import { PreserveScrollPositionController } from "../../../../common/controllers/preserve-scroll-position-controller";
 import { fireEvent } from "../../../../common/dom/fire_event";
@@ -20,6 +22,12 @@ import "../../../../components/ha-ripple";
 import "../../../../components/ha-spinner";
 import "../../../../components/input/ha-input-search";
 import type { HaInputSearch } from "../../../../components/input/ha-input-search";
+import {
+  configContext,
+  connectionContext,
+  internationalizationContext,
+  statesContext,
+} from "../../../../data/context";
 import { UNAVAILABLE, UNKNOWN } from "../../../../data/entity/entity";
 import { saveFrontendUserData } from "../../../../data/frontend";
 import type { LovelaceCardConfig } from "../../../../data/lovelace/config/card";
@@ -72,6 +80,19 @@ export class HuiCardPicker extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
 
   @property({ attribute: false }) public suggestedCards?: string[];
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states?: ContextType<typeof statesContext>;
+
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig?: ContextType<typeof configContext>;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
 
   @property({ type: Boolean, attribute: "hide-clipboard" })
   public hideClipboard = false;
@@ -206,12 +227,7 @@ export class HuiCardPicker extends LitElement {
   }
 
   protected render() {
-    if (
-      !this.hass ||
-      !this.lovelace ||
-      !this._unusedEntities ||
-      !this._usedEntities
-    ) {
+    if (!this.lovelace || !this._unusedEntities || !this._usedEntities) {
       return nothing;
     }
 
@@ -228,7 +244,7 @@ export class HuiCardPicker extends LitElement {
         appearance="outlined"
         .value=${this._filter}
         @input=${this._handleSearchChange}
-        .placeholder=${this.hass.localize(
+        .placeholder=${this._i18n.localize(
           "ui.panel.lovelace.editor.edit_card.search_cards"
         )}
       ></ha-input-search>
@@ -247,7 +263,7 @@ export class HuiCardPicker extends LitElement {
                       ? html`<ha-expansion-panel expanded>
                           <div slot="header" class="cards-container-header">
                             <span class="title"
-                              >${this.hass!.localize(
+                              >${this._i18n.localize(
                                 `ui.panel.lovelace.editor.card.generic.favorite_cards`
                               )}</span
                             >
@@ -256,7 +272,7 @@ export class HuiCardPicker extends LitElement {
                                 ? html`<ha-icon-button
                                     class="reorder-favorites"
                                     .path=${mdiSort}
-                                    .label=${this.hass!.localize(
+                                    .label=${this._i18n.localize(
                                       `ui.panel.lovelace.editor.card.generic.reorder_favorites`
                                     )}
                                     @click=${this._reorderFavorites}
@@ -265,10 +281,7 @@ export class HuiCardPicker extends LitElement {
                             }
                           </div>
                           <div class="cards-container">
-                            ${this._renderClipboardCard(
-                              clipboard,
-                              this.hass!.locale
-                            )}
+                            ${this._renderClipboardCard(clipboard, this._i18n)}
                             ${repeat(
                               favoriteCards,
                               (cardElement: CardElement) =>
@@ -285,7 +298,7 @@ export class HuiCardPicker extends LitElement {
                       ? html`<ha-expansion-panel expanded>
                           <div slot="header" class="cards-container-header">
                             <span class="title"
-                              >${this.hass!.localize(
+                              >${this._i18n.localize(
                                 `ui.panel.lovelace.editor.card.generic.suggested_cards`
                               )}</span
                             >
@@ -295,7 +308,7 @@ export class HuiCardPicker extends LitElement {
                               favoriteCards.length === 0
                                 ? this._renderClipboardCard(
                                     clipboard,
-                                    this.hass!.locale
+                                    this._i18n
                                   )
                                 : nothing
                             }
@@ -310,7 +323,7 @@ export class HuiCardPicker extends LitElement {
                 <ha-expansion-panel expanded>
                   <div slot="header" class="cards-container-header">
                     <span class="title"
-                      >${this.hass!.localize(
+                      >${this._i18n.localize(
                         `ui.panel.lovelace.editor.card.generic.core_cards`
                       )}</span
                     >
@@ -318,10 +331,7 @@ export class HuiCardPicker extends LitElement {
                   <div class="cards-container">
                     ${
                       favoriteCards.length === 0 && suggestedCards.length === 0
-                        ? this._renderClipboardCard(
-                            clipboard,
-                            this.hass!.locale
-                          )
+                        ? this._renderClipboardCard(clipboard, this._i18n)
                         : nothing
                     }
                     ${othersCards.map((cardElement: CardElement) =>
@@ -332,7 +342,7 @@ export class HuiCardPicker extends LitElement {
                 <ha-expansion-panel>
                   <div slot="header" class="cards-container-header">
                     <span class="title"
-                      >${this.hass!.localize(
+                      >${this._i18n.localize(
                         `ui.panel.lovelace.editor.card.generic.energy_cards`
                       )}</span
                     >
@@ -349,7 +359,7 @@ export class HuiCardPicker extends LitElement {
                         <ha-expansion-panel expanded>
                           <div slot="header" class="cards-container-header">
                             <span class="title"
-                              >${this.hass!.localize(
+                              >${this._i18n.localize(
                                 `ui.panel.lovelace.editor.card.generic.custom_cards`
                               )}</span
                             >
@@ -372,24 +382,24 @@ export class HuiCardPicker extends LitElement {
   }
 
   protected shouldUpdate(changedProps: PropertyValues<this>): boolean {
-    if (changedProps.size > 1 || !changedProps.has("hass")) {
-      return true;
-    }
-
-    const oldHass = changedProps.get("hass") as HomeAssistant | undefined;
-    return !oldHass || oldHass.locale !== this.hass!.locale;
+    return (
+      changedProps.size > 1 ||
+      !changedProps.has("hass") ||
+      !changedProps.get("hass")
+    );
   }
 
   protected firstUpdated(): void {
-    if (!this.hass || !this.lovelace) {
+    if (!this.hass || !this.lovelace || !this._states) {
       return;
     }
 
+    const states = this._states;
     const usedEntities = computeUsedEntities(this.lovelace);
-    const unusedEntities = calcUnusedEntities(this.hass, usedEntities);
+    const unusedEntities = calcUnusedEntities(states, usedEntities);
 
     const isAvailable = (eid: string) => {
-      const stateObj = this.hass!.states[eid];
+      const stateObj = states[eid];
       return (
         stateObj && stateObj.state !== UNAVAILABLE && stateObj.state !== UNKNOWN
       );
@@ -397,7 +407,8 @@ export class HuiCardPicker extends LitElement {
     this._usedEntities = [...usedEntities].filter(isAvailable);
     this._unusedEntities = [...unusedEntities].filter(isAvailable);
 
-    this._favorites = this.hass.userData?.dashboard_favorite_card_types ?? [];
+    this._favorites =
+      this._hassConfig?.userData?.dashboard_favorite_card_types ?? [];
 
     this._loadCards();
   }
@@ -411,10 +422,10 @@ export class HuiCardPicker extends LitElement {
 
   private _loadCards() {
     let cards: Card[] = coreCards.map((card: Card) => ({
-      name: this.hass!.localize(
+      name: this._i18n.localize(
         `ui.panel.lovelace.editor.card.${card.type}.name`
       ),
-      description: this.hass!.localize(
+      description: this._i18n.localize(
         `ui.panel.lovelace.editor.card.${card.type}.description`
       ),
       isSuggested: this.suggestedCards?.includes(card.type) || false,
@@ -422,15 +433,15 @@ export class HuiCardPicker extends LitElement {
     }));
 
     cards = cards.sort((a, b) =>
-      stringCompare(a.name || a.type, b.name || b.type, this.hass?.language)
+      stringCompare(a.name || a.type, b.name || b.type, this._i18n.language)
     );
 
     cards = cards.concat(
       energyCards.map((card: Card) => ({
-        name: this.hass!.localize(
+        name: this._i18n.localize(
           `ui.panel.lovelace.editor.card.${card.type}.name`
         ),
-        description: this.hass!.localize(
+        description: this._i18n.localize(
           `ui.panel.lovelace.editor.card.${card.type}.description`
         ),
         isEnergy: true,
@@ -452,15 +463,15 @@ export class HuiCardPicker extends LitElement {
             stringCompare(
               a.name || a.type,
               b.name || b.type,
-              this.hass?.language
+              this._i18n.language
             )
           )
       );
     }
     cards = cards.concat({
       type: "manual",
-      name: this.hass!.localize("ui.panel.lovelace.editor.card.generic.manual"),
-      description: this.hass!.localize(
+      name: this._i18n.localize("ui.panel.lovelace.editor.card.generic.manual"),
+      description: this._i18n.localize(
         "ui.panel.lovelace.editor.card.generic.manual_description"
       ),
     });
@@ -471,7 +482,10 @@ export class HuiCardPicker extends LitElement {
   }
 
   private _renderClipboardCard = memoizeOne(
-    (clipboard: LovelaceCardConfig | undefined, _locale: unknown) => {
+    (
+      clipboard: LovelaceCardConfig | undefined,
+      { localize }: ContextType<typeof internationalizationContext>
+    ) => {
       if (!clipboard) {
         return nothing;
       }
@@ -483,10 +497,8 @@ export class HuiCardPicker extends LitElement {
               type: clipboard.type,
               showElement: true,
               isCustom: false,
-              name: this.hass!.localize(
-                "ui.panel.lovelace.editor.card.generic.paste"
-              ),
-              description: `${this.hass!.localize(
+              name: localize("ui.panel.lovelace.editor.card.generic.paste"),
+              description: `${localize(
                 "ui.panel.lovelace.editor.card.generic.paste_description",
                 {
                   type: clipboard.type,
@@ -512,7 +524,7 @@ export class HuiCardPicker extends LitElement {
         <ha-icon-button
           class="favorite ${classMap({ selected: favorite })}"
           .path=${favorite ? mdiStar : mdiStarOutline}
-          .label=${this.hass!.localize(
+          .label=${this._i18n.localize(
             favorite
               ? "ui.panel.lovelace.editor.card.generic.remove_favorite"
               : "ui.panel.lovelace.editor.card.generic.add_favorite"
@@ -572,15 +584,15 @@ export class HuiCardPicker extends LitElement {
   }
 
   private _persistFavorites(): Promise<void> {
-    return saveFrontendUserData(this.hass!.connection, "core", {
-      ...this.hass!.userData,
+    return saveFrontendUserData(this._connection.connection, "core", {
+      ...this._hassConfig?.userData,
       dashboard_favorite_card_types: this._favorites,
     });
   }
 
   private _showSaveError(): void {
     showToast(this, {
-      message: this.hass!.localize(
+      message: this._i18n.localize(
         "ui.panel.lovelace.editor.card.generic.favorite_save_failed"
       ),
     });
@@ -680,7 +692,7 @@ export class HuiCardPicker extends LitElement {
             ? element
             : customCard
               ? customCard.description ||
-                this.hass!.localize(
+                this._i18n.localize(
                   `ui.panel.lovelace.editor.cardpicker.no_description`
                 )
               : description

@@ -1,0 +1,95 @@
+---
+component: Sortable
+element: ha-sortable
+code:
+  - src/components/ha-sortable.ts
+figma: "[open]"
+related: []
+lifecycle: built
+status:
+  requirements: stub
+  design: stub
+  implementation: stub
+  usage: stub
+editors: []
+---
+
+# Sortable
+
+## 1. Requirements
+
+### Purpose
+
+`[open]`
+
+### Scope
+
+`[review]`
+
+A `LitElement` that adds SortableJS drag and drop to its first child. It renders no UI of its own.
+
+### Out of scope
+
+`[open]`
+
+### Anatomy
+
+`[open]`
+
+### Statements
+
+**Function** `[review]`
+
+- `function.1` Makes the children of its first child reorderable by dragging, and lets items move between lists in the same group.
+- `function.2` It only reports moves, additions and removals. The owner applies the new order.
+
+**Variants** `[review]`
+
+- `variant.1` No style: leaves out the built-in ghost and drag styles.
+- `variant.2` Rollback (default on): the dragged element is put back where it was after the drop, so the owner can render the new order.
+
+**States** `[review]`
+
+- `state.1` Disabled: the SortableJS instance is destroyed.
+
+**Behaviour** `[review]`
+
+- `behaviour.1` Auto-scrolls while dragging near an edge.
+- `behaviour.2` Items can be limited to a selector, dragged only by a handle, or excluded with a filter.
+
+**Content**
+
+`[open]`
+
+**Accessibility** `[review]`
+
+- `accessibility.1` Reordering only works with a pointer. The component has no keyboard alternative.
+
+**Integration**
+
+`[open]`
+
+### Ruled out
+
+`[open]`
+
+## 2. Design
+
+`[open]`
+
+## 3. Implementation
+
+`[review]`
+
+A `LitElement` that renders into the light DOM and loads SortableJS on demand. Its styles are a `<style>` element in the light DOM.
+
+## 4. Usage
+
+`[open]`
+
+## 5. Decision log
+
+| Date          | Decision                                             | Reason                                                                                                  | By           |
+| ------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------ |
+| before record | Destroying the sortable on disconnect waits a moment | When a sortable with sortable children is dragged, it is connected again right after being disconnected | code comment |
+| before record | The auto-scroll fallback is forced                   | It works better than the native one                                                                     | code comment |

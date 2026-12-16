@@ -1,9 +1,11 @@
 import { mdiDotsVertical, mdiPlaylistEdit } from "@mdi/js";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, query, state } from "lit/decorators";
+import { customElement, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import { deepEqual } from "../../../../common/util/deep-equal";
 import "../../../../components/ha-button";
 import "../../../../components/ha-dialog-footer";
@@ -20,7 +22,6 @@ import {
   haStyleDialog,
   haStyleDialogFixedTop,
 } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
 import "./hui-view-header-settings-editor";
 import type { EditViewHeaderDialogParams } from "./show-edit-view-header-dialog";
 import type { HaDropdownSelectEvent } from "../../../../components/ha-dropdown";
@@ -30,7 +31,7 @@ import { KeyboardShortcutMixin } from "../../../../mixins/keyboard-shortcut-mixi
 export class HuiDialogEditViewHeader extends DirtyStateProviderMixin<LovelaceViewHeaderConfig>()(
   KeyboardShortcutMixin(LitElement)
 ) {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _params?: EditViewHeaderDialogParams;
 
@@ -75,7 +76,7 @@ export class HuiDialogEditViewHeader extends DirtyStateProviderMixin<LovelaceVie
   }
 
   protected render() {
-    if (!this._params || !this.hass) {
+    if (!this._params) {
       return nothing;
     }
 
@@ -91,14 +92,13 @@ export class HuiDialogEditViewHeader extends DirtyStateProviderMixin<LovelaceVie
     } else {
       content = html`
         <hui-view-header-settings-editor
-          .hass=${this.hass}
           .config=${this._config}
           @config-changed=${this._configChanged}
         ></hui-view-header-settings-editor>
       `;
     }
 
-    const title = this.hass.localize(
+    const title = this._localize(
       "ui.panel.lovelace.editor.edit_view_header.header"
     );
 
@@ -120,11 +120,11 @@ export class HuiDialogEditViewHeader extends DirtyStateProviderMixin<LovelaceVie
         >
           <ha-icon-button
             slot="trigger"
-            .label=${this.hass!.localize("ui.common.menu")}
+            .label=${this._localize("ui.common.menu")}
             .path=${mdiDotsVertical}
           ></ha-icon-button>
           <ha-dropdown-item value="toggle-mode">
-            ${this.hass!.localize(
+            ${this._localize(
               `ui.panel.lovelace.editor.edit_view_header.edit_${!this._yamlMode ? "yaml" : "ui"}`
             )}
             <ha-svg-icon slot="icon" .path=${mdiPlaylistEdit}></ha-svg-icon>
@@ -138,7 +138,7 @@ export class HuiDialogEditViewHeader extends DirtyStateProviderMixin<LovelaceVie
             @click=${this._save}
             .loading=${this._saving}
           >
-            ${this.hass!.localize("ui.common.save")}</ha-button
+            ${this._localize("ui.common.save")}</ha-button
           >
         </ha-dialog-footer>
       </ha-dialog>
@@ -199,7 +199,7 @@ export class HuiDialogEditViewHeader extends DirtyStateProviderMixin<LovelaceVie
       this.closeDialog();
     } catch (err: any) {
       showAlertDialog(this, {
-        text: `${this.hass!.localize(
+        text: `${this._localize(
           "ui.panel.lovelace.editor.edit_view_header.saving_failed"
         )}: ${err.message}`,
       });

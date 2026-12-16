@@ -6,7 +6,9 @@ import {
   mdiRefresh,
 } from "@mdi/js";
 import type {
-  HassEntities,
+  Connection,
+  HassConfig,
+  HassEntityStates,
   UnsubscribeFunc,
 } from "home-assistant-js-websocket";
 import type { TemplateResult, PropertyValues } from "lit";
@@ -14,6 +16,10 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
+import { consume } from "../../../common/decorators/consume";
+import { preserveUnchangedEntityStatesRecord } from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
+import { computeDomain } from "../../../common/entity/compute_domain";
 import { supportsFeature } from "../../../common/entity/supports-feature";
 import { caseInsensitiveStringCompare } from "../../../common/string/compare";
 import "../../../components/animation/ha-fade-in";
@@ -26,6 +32,15 @@ import "../../../components/ha-dropdown-item";
 import "../../../components/ha-spinner";
 import type { ManagerState } from "../../../data/backup_manager";
 import { subscribeBackupEvents } from "../../../data/backup_manager";
+import {
+  apiContext,
+  configContext,
+  connectionContext,
+  entitiesContext,
+  formattersContext,
+  internationalizationContext,
+  statesContext,
+} from "../../../data/context";
 import type { EntitySources } from "../../../data/entity/entity_sources";
 import { fetchEntitySourcesWithCache } from "../../../data/entity/entity_sources";
 import { extractApiErrorMessage } from "../../../data/hassio/common";
@@ -52,8 +67,14 @@ import {
 } from "../../../data/update";
 import { showAlertDialog } from "../../../dialogs/generic/show-dialog-box";
 import "../../../layouts/hass-subpage";
-import { SubscribeMixin } from "../../../mixins/subscribe-mixin";
-import type { HomeAssistant } from "../../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantApi,
+  HomeAssistantConfig,
+  HomeAssistantConnection,
+  HomeAssistantFormatters,
+  HomeAssistantInternationalization,
+} from "../../../types";
 import { showToast } from "../../../util/toast";
 import "../dashboard/ha-config-updates";
 import { showJoinBetaDialog } from "./updates/show-dialog-join-beta";
@@ -69,9 +90,7 @@ const SYSTEM_KEY = "__system__";
 const APPS_KEY = "__apps__";
 
 @customElement("ha-config-section-updates")
-class HaConfigSectionUpdates extends SubscribeMixin(LitElement) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
+class HaConfigSectionUpdates extends LitElement {
   @property({ type: Boolean }) public narrow = false;
 
   @state() private _showSkipped = false;
@@ -84,10 +103,77 @@ class HaConfigSectionUpdates extends SubscribeMixin(LitElement) {
 
   @state() private _loadedIntegrationTitles = new Set<string>();
 
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig | undefined>({
+    transformer: (value) => value?.config,
+  })
+  private _hassConfig?: HassConfig;
+
+  private _allStates: HassEntityStates = {};
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  @transform<HassEntityStates, HassEntityStates>({
+    transformer: function (this: HaConfigSectionUpdates, states) {
+      this._allStates = states ?? {};
+      const updates: HassEntityStates = {};
+      for (const [entityId, stateObj] of Object.entries(this._allStates)) {
+        if (computeDomain(entityId) === "update") {
+          updates[entityId] = stateObj;
+        }
+      }
+      return preserveUnchangedEntityStatesRecord(this._updateStates, updates);
+    },
+  })
+  private _updateStates: HassEntityStates = {};
+
+  @state()
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities!: HomeAssistant["entities"];
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  @transform<
+    HomeAssistantFormatters,
+    HomeAssistantFormatters["formatEntityName"]
+  >({
+    transformer: (value) => value?.formatEntityName,
+  })
+  private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
+
+  @state()
+  @consume({ context: connectionContext, subscribe: true })
+  @transform<HomeAssistantConnection, Connection>({
+    transformer: (value) => value?.connection,
+  })
+  private _connection?: Connection;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
+
+  private _backupEventsUnsub?: Promise<UnsubscribeFunc>;
+
+  public connectedCallback(): void {
+    super.connectedCallback();
+    if (this.hasUpdated) {
+      this._subscribeBackupEvents();
+    }
+  }
+
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._unsubscribeBackupEvents();
+  }
+
   protected firstUpdated(changedProps: PropertyValues<this>) {
     super.firstUpdated(changedProps);
 
-    if (isComponentLoaded(this.hass.config, "hassio")) {
+    if (this._hassConfig && isComponentLoaded(this._hassConfig, "hassio")) {
       this._refreshSupervisorInfo();
     }
 
@@ -97,23 +183,27 @@ class HaConfigSectionUpdates extends SubscribeMixin(LitElement) {
   private async _loadEntitySources() {
     try {
       this._entitySources = await fetchEntitySourcesWithCache(
-        this.hass.callWS,
-        this.hass.states
+        this._api.callWS,
+        this._allStates
       );
     } catch (_err) {
       // Non-fatal: grouping falls back to entity registry platform lookup.
     }
   }
 
-  protected updated(changedProps: PropertyValues<this>) {
+  protected updated(changedProps: PropertyValues) {
     super.updated(changedProps);
-    if (changedProps.has("hass")) {
+    if (changedProps.has("_updateStates") || changedProps.has("_entities")) {
       this._loadIntegrationTitles();
     }
+    if (changedProps.has("_connection")) {
+      this._unsubscribeBackupEvents();
+    }
+    this._subscribeBackupEvents();
   }
 
   private _collectUpdateDomains = memoizeOne(
-    (states: HassEntities, entities: HomeAssistant["entities"]) => {
+    (states: HassEntityStates, entities: HomeAssistant["entities"]) => {
       const domains = new Set<string>();
       for (const entity of Object.values(states)) {
         if (!entity.entity_id.startsWith("update.")) continue;
@@ -128,8 +218,8 @@ class HaConfigSectionUpdates extends SubscribeMixin(LitElement) {
 
   private async _loadIntegrationTitles() {
     const domains = this._collectUpdateDomains(
-      this.hass.states,
-      this.hass.entities
+      this._updateStates,
+      this._entities
     );
     const toLoad: string[] = [];
     for (const domain of domains) {
@@ -139,32 +229,44 @@ class HaConfigSectionUpdates extends SubscribeMixin(LitElement) {
     }
     if (!toLoad.length) return;
     toLoad.forEach((d) => this._loadedIntegrationTitles.add(d));
-    await this.hass.loadBackendTranslation("title", toLoad);
+    await this._i18n.loadBackendTranslation("title", toLoad);
     this.requestUpdate();
   }
 
-  protected hassSubscribe(): Promise<UnsubscribeFunc>[] {
-    if (!this._watchesBackups()) {
-      return [];
+  private _subscribeBackupEvents(): void {
+    if (
+      this._backupEventsUnsub ||
+      !this._connection ||
+      !this.isConnected ||
+      !this._watchesBackups()
+    ) {
+      return;
     }
 
-    return [
-      subscribeBackupEvents(this.hass, (event) => {
+    this._backupEventsUnsub = subscribeBackupEvents(
+      this._connection,
+      (event) => {
         this._backupState = event.manager_state;
-      }).catch(() => {
-        // Show the page anyway; a blocked update reports its own error.
-        this._backupState = "idle";
+      }
+    ).catch(() => {
+      // Show the page anyway; a blocked update reports its own error.
+      this._backupState = "idle";
 
-        return () => undefined;
-      }),
-    ];
+      return () => undefined;
+    });
+  }
+
+  private _unsubscribeBackupEvents(): void {
+    this._backupEventsUnsub?.then((unsub) => unsub());
+    this._backupEventsUnsub = undefined;
   }
 
   // The Supervisor only holds back the updates it manages.
   private _watchesBackups(): boolean {
     return (
-      isComponentLoaded(this.hass.config, "backup") &&
-      isComponentLoaded(this.hass.config, "hassio")
+      !!this._hassConfig &&
+      isComponentLoaded(this._hassConfig, "backup") &&
+      isComponentLoaded(this._hassConfig, "hassio")
     );
   }
 
@@ -179,15 +281,15 @@ class HaConfigSectionUpdates extends SubscribeMixin(LitElement) {
       case "restore_backup":
         return html`<ha-alert
           alert-type="info"
-          .title=${this.hass.localize(
+          .title=${this._i18n.localize(
             `ui.panel.config.updates.backup_in_progress.title.${this._backupState}`
           )}
         >
-          ${this.hass.localize(
+          ${this._i18n.localize(
             `ui.panel.config.updates.backup_in_progress.${this._backupState}`,
             {
               backups_link: html`<a href="/config/backup"
-                >${this.hass.localize(
+                >${this._i18n.localize(
                   "ui.panel.config.updates.backup_in_progress.backups_link"
                 )}</a
               >`,
@@ -201,26 +303,26 @@ class HaConfigSectionUpdates extends SubscribeMixin(LitElement) {
 
   protected render(): TemplateResult {
     const installableUpdates = this._filterInstallableUpdateEntities(
-      this.hass.states,
-      this.hass.formatEntityName
+      this._updateStates,
+      this._formatEntityName
     );
     const notInstallableUpdates = this._filterNotInstallableUpdateEntities(
-      this.hass.states,
-      this.hass.formatEntityName,
+      this._updateStates,
+      this._formatEntityName,
       this._showSkipped
     );
     const skippedUpdates = this._filterSkippedUpdateEntities(
-      this.hass.states,
-      this.hass.formatEntityName,
+      this._updateStates,
+      this._formatEntityName,
       this._showSkipped
     );
 
     const groups = this._groupUpdates(
       installableUpdates,
       this._entitySources,
-      this.hass.localize,
-      this.hass.entities,
-      this.hass.locale.language
+      this._i18n.localize,
+      this._entities,
+      this._i18n.locale.language
     );
 
     const backupInProgressAlert = this._backupInProgressAlert();
@@ -228,13 +330,12 @@ class HaConfigSectionUpdates extends SubscribeMixin(LitElement) {
     return html`
       <hass-subpage
         back-path="/config/system"
-        .hass=${this.hass}
         .narrow=${this.narrow}
-        .header=${this.hass.localize("ui.panel.config.updates.caption")}
+        .header=${this._i18n.localize("ui.panel.config.updates.caption")}
       >
         <div slot="toolbar-icon">
           <ha-icon-button
-            .label=${this.hass.localize(
+            .label=${this._i18n.localize(
               "ui.panel.config.updates.check_updates"
             )}
             .path=${mdiRefresh}
@@ -243,7 +344,7 @@ class HaConfigSectionUpdates extends SubscribeMixin(LitElement) {
           <ha-dropdown @wa-select=${this._handleOverflowAction}>
             <ha-icon-button
               slot="trigger"
-              .label=${this.hass.localize("ui.common.menu")}
+              .label=${this._i18n.localize("ui.common.menu")}
               .path=${mdiDotsVertical}
             ></ha-icon-button>
 
@@ -252,7 +353,7 @@ class HaConfigSectionUpdates extends SubscribeMixin(LitElement) {
               .checked=${this._showSkipped}
               value="show_skipped"
             >
-              ${this.hass.localize("ui.panel.config.updates.show_skipped")}
+              ${this._i18n.localize("ui.panel.config.updates.show_skipped")}
             </ha-dropdown-item>
             ${
               this._supervisorInfo
@@ -270,7 +371,7 @@ class HaConfigSectionUpdates extends SubscribeMixin(LitElement) {
                         }
                         slot="icon"
                       ></ha-svg-icon>
-                      ${this.hass.localize(
+                      ${this._i18n.localize(
                         `ui.panel.config.updates.${this._supervisorInfo.channel === "stable" ? "join" : "leave"}_beta`
                       )}
                     </ha-dropdown-item>
@@ -321,7 +422,7 @@ class HaConfigSectionUpdates extends SubscribeMixin(LitElement) {
                                       }
                                       @click=${this._updateGroup}
                                     >
-                                      ${this.hass.localize(
+                                      ${this._i18n.localize(
                                         group.entities.length > 1
                                           ? "ui.panel.config.updates.update_all"
                                           : "ui.common.update"
@@ -351,7 +452,7 @@ class HaConfigSectionUpdates extends SubscribeMixin(LitElement) {
                                   role="heading"
                                   aria-level="2"
                                 >
-                                  ${this.hass.localize(
+                                  ${this._i18n.localize(
                                     "ui.panel.config.updates.title_skipped",
                                     {
                                       count: skippedUpdates.length,
@@ -380,7 +481,7 @@ class HaConfigSectionUpdates extends SubscribeMixin(LitElement) {
                                   role="heading"
                                   aria-level="2"
                                 >
-                                  ${this.hass.localize(
+                                  ${this._i18n.localize(
                                     "ui.panel.config.updates.title_not_installable",
                                     {
                                       count: notInstallableUpdates.length,
@@ -406,7 +507,7 @@ class HaConfigSectionUpdates extends SubscribeMixin(LitElement) {
                       : html`
                           <ha-card outlined>
                             <div class="no-updates">
-                              ${this.hass.localize(
+                              ${this._i18n.localize(
                                 "ui.panel.config.updates.no_updates"
                               )}
                             </div>
@@ -421,7 +522,7 @@ class HaConfigSectionUpdates extends SubscribeMixin(LitElement) {
   }
 
   private async _refreshSupervisorInfo() {
-    this._supervisorInfo = await fetchHassioSupervisorInfo(this.hass);
+    this._supervisorInfo = await fetchHassioSupervisorInfo(this._api.callWS);
   }
 
   private _handleOverflowAction(ev: HaDropdownSelectEvent): void {
@@ -442,10 +543,10 @@ class HaConfigSectionUpdates extends SubscribeMixin(LitElement) {
     channel: SupervisorOptions["channel"]
   ): Promise<void> {
     try {
-      await setSupervisorOption(this.hass, {
+      await setSupervisorOption(this._api.callWS, {
         channel,
       });
-      await reloadSupervisor(this.hass);
+      await reloadSupervisor(this._api.callWS);
       await this._refreshSupervisorInfo();
     } catch (err: any) {
       showAlertDialog(this, {
@@ -455,7 +556,16 @@ class HaConfigSectionUpdates extends SubscribeMixin(LitElement) {
   }
 
   private async _checkUpdates(): Promise<void> {
-    checkForEntityUpdates(this, this.hass);
+    if (!this._connection) {
+      return;
+    }
+    checkForEntityUpdates(
+      this,
+      this._updateStates,
+      this._i18n.localize,
+      this._connection,
+      this._api.callService
+    );
   }
 
   private async _updateGroup(ev: Event) {
@@ -467,17 +577,18 @@ class HaConfigSectionUpdates extends SubscribeMixin(LitElement) {
       return;
     }
     try {
-      await installUpdates(this.hass, entityIds, false);
+      await installUpdates(this._api.callService, entityIds, false);
     } catch (err: any) {
       let message = extractApiErrorMessage(err);
       // The backend error embeds the raw entity_id; swap in the update's name.
       for (const entityId of entityIds) {
-        const stateObj = this.hass.states[entityId] as UpdateEntity | undefined;
+        const stateObj = this._updateStates[entityId] as
+          UpdateEntity | undefined;
         if (stateObj && message.includes(entityId)) {
           message = message.replaceAll(
             entityId,
             stateObj.attributes.title ||
-              this.hass.formatEntityName(stateObj) ||
+              this._formatEntityName(stateObj) ||
               entityId
           );
         }
@@ -488,7 +599,7 @@ class HaConfigSectionUpdates extends SubscribeMixin(LitElement) {
 
   private _filterInstallableUpdateEntities = memoizeOne(
     (
-      entities: HassEntities,
+      entities: HassEntityStates,
       formatEntityName: HomeAssistant["formatEntityName"]
     ) =>
       filterUpdateEntitiesParameterized(
@@ -501,7 +612,7 @@ class HaConfigSectionUpdates extends SubscribeMixin(LitElement) {
 
   private _filterNotInstallableUpdateEntities = memoizeOne(
     (
-      entities: HassEntities,
+      entities: HassEntityStates,
       formatEntityName: HomeAssistant["formatEntityName"],
       showSkipped: boolean
     ) =>
@@ -515,7 +626,7 @@ class HaConfigSectionUpdates extends SubscribeMixin(LitElement) {
 
   private _filterSkippedUpdateEntities = memoizeOne(
     (
-      entities: HassEntities,
+      entities: HassEntityStates,
       formatEntityName: HomeAssistant["formatEntityName"],
       showSkipped: boolean
     ): UpdateEntity[] => {

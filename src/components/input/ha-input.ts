@@ -50,9 +50,8 @@ export type InputType =
  * @slot end - Content placed after the input (usually for icons or suffixes).
  * @slot label - Custom label content. Overrides the `label` property.
  * @slot hint - Custom hint content. Overrides the `hint` property.
- * @slot clear-icon - Custom clear icon. Defaults to a close icon button.
- * @slot show-password-icon - Custom show password icon. Defaults to an eye icon button.
- * @slot hide-password-icon - Custom hide password icon. Defaults to an eye-off icon button.
+ * @slot clear-button - Custom clear button. Defaults to a close icon button.
+ * @slot password-toggle-button - Custom password toggle button. Defaults to an eye or eye-off icon button.
  *
  * @csspart wa-base - The underlying wa-input base wrapper.
  * @csspart wa-hint - The underlying wa-input hint container.

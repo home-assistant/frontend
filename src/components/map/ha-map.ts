@@ -1,5 +1,5 @@
 import { isToday } from "date-fns";
-import type { HassConfig, HassEntities } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, ReactiveElement, unsafeCSS } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
@@ -73,6 +73,7 @@ import { UNAVAILABLE, UNKNOWN } from "../../data/entity/entity";
 import type { EntityRegistryEntry } from "../../data/entity/entity_registry";
 import { ensureMapTilesToken } from "../../data/map_tiles";
 import "../ha-tooltip";
+import { SkeletonLoadingController } from "../skeleton/skeleton-loading-controller";
 import type {
   HomeAssistantConfig,
   HomeAssistantConnection,
@@ -326,7 +327,7 @@ const takeEntityMarker = (
 export class HaMap extends ReactiveElement {
   @state()
   @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntities;
+  private _states!: HassEntityStates;
 
   @state()
   @consume({ context: configContext, subscribe: true })
@@ -523,7 +524,8 @@ export class HaMap extends ReactiveElement {
       return;
     }
     let autoFitRequired = false;
-    const oldStates = changedProps.get("_states") as HassEntities | undefined;
+    const oldStates = changedProps.get("_states") as
+      HassEntityStates | undefined;
 
     if (changedProps.has("_loaded") || changedProps.has("entities")) {
       this._drawEntities();
@@ -715,6 +717,15 @@ export class HaMap extends ReactiveElement {
 
   private _drawnFallback?: number;
 
+  /* No engine could start, so no frame will come */
+  private _mapFailed = false;
+
+  // Until the first frame, which the map fades in with
+  protected readonly _skeletonLoading = new SkeletonLoadingController(
+    this,
+    () => this.isConnected && !this._mapDrawn && !this._mapFailed
+  );
+
   private _markDrawn(attempt: number): void {
     if (attempt !== this._setupAttempt || this._mapDrawn) {
       return;
@@ -722,6 +733,7 @@ export class HaMap extends ReactiveElement {
     clearTimeout(this._drawnFallback);
     this._mapDrawn = true;
     this._updateMapAppearance();
+    this.requestUpdate();
   }
 
   private _loading = false;
@@ -760,7 +772,9 @@ export class HaMap extends ReactiveElement {
         return;
       }
       if (onFallback) {
-        // Already on the fallback; nothing left to try
+        // Already on the fallback; nothing left to try, so stop loading
+        this._mapFailed = true;
+        this.requestUpdate();
         throw err;
       }
       this._forceLeaflet = true;
@@ -780,6 +794,10 @@ export class HaMap extends ReactiveElement {
     this.shadowRoot!.append(map);
     this._loading = true;
     this._mapDrawn = false;
+    this._mapFailed = false;
+    // The skeleton controller reads loading after an update, and a map
+    // reattached with unchanged inputs would otherwise not have one
+    this.requestUpdate();
     clearTimeout(this._drawnFallback);
     const attempt = ++this._setupAttempt;
     let engine: MapEngine | undefined;
@@ -1811,6 +1829,20 @@ export class HaMap extends ReactiveElement {
     }
     #map.clickable {
       cursor: pointer;
+    }
+    /* Bubble avatars open their entity; the expanded bubble around them
+       takes no click of its own */
+    .maplibregl-marker ha-entity-marker {
+      cursor: pointer;
+    }
+    /* A drag that starts on a marker pans the map like anywhere else;
+       markers that drag themselves keep their own cursor */
+    .maplibregl-canvas-container.maplibregl-interactive:active
+      .maplibregl-marker:not(.maplibregl-marker-draggable),
+    .maplibregl-canvas-container.maplibregl-interactive:active
+      .maplibregl-marker:not(.maplibregl-marker-draggable)
+      ha-entity-marker {
+      cursor: grabbing !important;
     }
     .maplibregl-marker {
       transition:

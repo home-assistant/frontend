@@ -1,9 +1,19 @@
+import type { ContextType } from "@lit/context";
 import { mdiDownload } from "@mdi/js";
+import type {
+  Connection,
+  HassConfig,
+  UnsubscribeFunc,
+} from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
-import type { HASSDomTargetEvent } from "../../../common/dom/fire_event";
+import { customElement, state } from "lit/decorators";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
+import type { HASSDomTargetEvent } from "../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import { extractSearchParam } from "../../../common/url/search-params";
 import "../../../components/ha-analytics";
 import "../../../components/ha-button";
@@ -21,21 +31,45 @@ import {
 } from "../../../data/analytics";
 import { getSignedPath } from "../../../data/auth";
 import { getConfigEntries } from "../../../data/config_entries";
+import {
+  apiContext,
+  configContext,
+  connectionContext,
+} from "../../../data/context";
 import type { LabPreviewFeature } from "../../../data/labs";
 import { subscribeLabFeature } from "../../../data/labs";
 import {
   fetchZwaveDataCollectionStatus,
   setZwaveDataCollectionPreference,
 } from "../../../data/zwave_js";
-import { SubscribeMixin } from "../../../mixins/subscribe-mixin";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
-import { documentationUrl } from "../../../util/documentation-url";
+import type {
+  HomeAssistantConfig,
+  HomeAssistantConnection,
+} from "../../../types";
+import { documentationUrlForVersion } from "../../../util/documentation-url";
 import { fileDownload } from "../../../util/file_download";
 
 @customElement("ha-config-analytics")
-class ConfigAnalytics extends SubscribeMixin(LitElement) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+class ConfigAnalytics extends LitElement {
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig>({
+    transformer: (value) => value?.config,
+  })
+  private _hassConfig!: HassConfig;
+
+  @state()
+  @consume({ context: connectionContext, subscribe: true })
+  @transform<HomeAssistantConnection, Connection | undefined>({
+    transformer: (value) => value?.connection,
+  })
+  private _connection?: Connection;
 
   @state() private _analyticsDetails?: Analytics;
 
@@ -49,10 +83,14 @@ class ConfigAnalytics extends SubscribeMixin(LitElement) {
 
   @state() private _highlightedSection?: string;
 
+  private _labFeatureConnection?: Connection;
+
+  private _unsubLabFeature?: Promise<UnsubscribeFunc>;
+
   protected render(): TemplateResult {
     const error = this._error
       ? this._error
-      : !isComponentLoaded(this.hass.config, "analytics")
+      : !isComponentLoaded(this._hassConfig, "analytics")
         ? "Analytics integration not loaded"
         : undefined;
 
@@ -60,19 +98,22 @@ class ConfigAnalytics extends SubscribeMixin(LitElement) {
       <ha-card
         outlined
         .header=${
-          this.hass.localize("ui.panel.config.analytics.header") ||
+          this._localize("ui.panel.config.analytics.header") ||
           "Home Assistant analytics"
         }
       >
         <div class="card-content">
           ${error ? html`<div class="error">${error}</div>` : nothing}
           <p>
-            ${this.hass.localize("ui.panel.config.analytics.intro")}
+            ${this._localize("ui.panel.config.analytics.intro")}
             <a
-              href=${documentationUrl(this.hass, "/integrations/analytics/")}
+              href=${documentationUrlForVersion(
+                this._hassConfig.version,
+                "/integrations/analytics/"
+              )}
               target="_blank"
               rel="noreferrer"
-              >${this.hass.localize("ui.panel.config.analytics.learn_more")}</a
+              >${this._localize("ui.panel.config.analytics.learn_more")}</a
             >.
           </p>
           <ha-analytics
@@ -86,20 +127,20 @@ class ConfigAnalytics extends SubscribeMixin(LitElement) {
         this._snapshotsLabEnabled
           ? html`<ha-card
               outlined
-              .header=${this.hass.localize(
+              .header=${this._localize(
                 "ui.panel.config.analytics.preferences.snapshots.header"
               )}
             >
               <div class="card-content">
                 <p>
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.analytics.preferences.snapshots.info",
                     {
                       data_use_statement: html`<a
                         href="https://www.openhomefoundation.org/device-database-data-use-statement"
                         target="_blank"
                         rel="noreferrer"
-                        >${this.hass.localize(
+                        >${this._localize(
                           "ui.panel.config.analytics.preferences.snapshots.data_use_statement"
                         )}</a
                       >`,
@@ -112,12 +153,12 @@ class ConfigAnalytics extends SubscribeMixin(LitElement) {
                   .disabled=${this._analyticsDetails === undefined}
                 >
                   <span slot="headline">
-                    ${this.hass.localize(
+                    ${this._localize(
                       `ui.panel.config.analytics.preferences.snapshots.title`
                     )}
                   </span>
                   <span slot="supporting-text">
-                    ${this.hass.localize(
+                    ${this._localize(
                       `ui.panel.config.analytics.preferences.snapshots.description`
                     )}
                   </span>
@@ -130,7 +171,7 @@ class ConfigAnalytics extends SubscribeMixin(LitElement) {
                   @click=${this._downloadDeviceInfo}
                 >
                   <ha-svg-icon slot="start" .path=${mdiDownload}></ha-svg-icon>
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.analytics.download_device_info"
                   )}
                 </ha-button>
@@ -144,20 +185,20 @@ class ConfigAnalytics extends SubscribeMixin(LitElement) {
               outlined
               data-section="zwave"
               class=${this._highlightedSection === "zwave" ? "highlighted" : ""}
-              .header=${this.hass.localize(
+              .header=${this._localize(
                 "ui.panel.config.zwave_js.dashboard.data_collection.title"
               )}
             >
               <div class="card-content">
                 <p>
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.zwave_js.dashboard.data_collection.info",
                     {
                       documentation_link: html`<a
                         target="_blank"
                         href="https://zwave-js.github.io/node-zwave-js/#/data-collection/data-collection"
                         rel="noreferrer"
-                        >${this.hass.localize(
+                        >${this._localize(
                           "ui.panel.config.zwave_js.dashboard.data_collection.documentation_link"
                         )}</a
                       >`,
@@ -166,12 +207,12 @@ class ConfigAnalytics extends SubscribeMixin(LitElement) {
                 </p>
                 <ha-row-item>
                   <span slot="headline">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.zwave_js.dashboard.data_collection.toggle_title"
                     )}
                   </span>
                   <span slot="supporting-text">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.zwave_js.dashboard.data_collection.toggle_description"
                     )}
                   </span>
@@ -180,7 +221,7 @@ class ConfigAnalytics extends SubscribeMixin(LitElement) {
                       ? html`
                           <ha-switch
                             slot="end"
-                            .accessibleLabel=${this.hass.localize(
+                            .accessibleLabel=${this._localize(
                               "ui.panel.config.zwave_js.dashboard.data_collection.toggle_title"
                             )}
                             @change=${this._zwaveDataCollectionToggled}
@@ -197,17 +238,49 @@ class ConfigAnalytics extends SubscribeMixin(LitElement) {
     `;
   }
 
-  public hassSubscribe() {
-    return [
-      subscribeLabFeature(
-        this.hass.connection,
-        "analytics",
-        "snapshots",
-        (feature: LabPreviewFeature) => {
+  public connectedCallback() {
+    super.connectedCallback();
+    this._subscribeLabFeature();
+  }
+
+  public disconnectedCallback() {
+    super.disconnectedCallback();
+    this._unsubscribeLabFeature();
+  }
+
+  protected updated(changedProps: PropertyValues) {
+    super.updated(changedProps);
+    if (changedProps.has("_connection")) {
+      this._subscribeLabFeature();
+    }
+  }
+
+  private _subscribeLabFeature() {
+    if (this._connection === this._labFeatureConnection) {
+      return;
+    }
+    this._unsubscribeLabFeature();
+    if (!this._connection || !this.isConnected) {
+      return;
+    }
+    const connection = this._connection;
+    this._labFeatureConnection = connection;
+    this._unsubLabFeature = subscribeLabFeature(
+      connection,
+      "analytics",
+      "snapshots",
+      (feature: LabPreviewFeature) => {
+        if (this._labFeatureConnection === connection) {
           this._snapshotsLabEnabled = feature.enabled;
         }
-      ),
-    ];
+      }
+    );
+  }
+
+  private _unsubscribeLabFeature() {
+    this._unsubLabFeature?.then((unsub) => unsub()).catch(() => undefined);
+    this._unsubLabFeature = undefined;
+    this._labFeatureConnection = undefined;
   }
 
   protected firstUpdated(changedProps: PropertyValues<this>) {
@@ -216,7 +289,7 @@ class ConfigAnalytics extends SubscribeMixin(LitElement) {
     if (section) {
       this._highlightedSection = section;
     }
-    if (isComponentLoaded(this.hass.config, "analytics")) {
+    if (isComponentLoaded(this._hassConfig, "analytics")) {
       this._load();
     }
   }
@@ -224,7 +297,7 @@ class ConfigAnalytics extends SubscribeMixin(LitElement) {
   private async _load() {
     this._error = undefined;
     try {
-      this._analyticsDetails = await getAnalyticsDetails(this.hass);
+      this._analyticsDetails = await getAnalyticsDetails(this._api.callWS);
     } catch (err: any) {
       this._error = err.message || err;
     }
@@ -232,18 +305,18 @@ class ConfigAnalytics extends SubscribeMixin(LitElement) {
   }
 
   private async _loadZwaveDataCollection() {
-    if (!isComponentLoaded(this.hass.config, "zwave_js")) {
+    if (!isComponentLoaded(this._hassConfig, "zwave_js")) {
       return;
     }
     try {
-      const entries = await getConfigEntries(this.hass, {
+      const entries = await getConfigEntries(this._api, {
         domain: "zwave_js",
       });
       const entry = entries.find((e) => !e.disabled_by);
       if (entry) {
         this._zwaveEntryId = entry.entry_id;
         const status = await fetchZwaveDataCollectionStatus(
-          this.hass,
+          this._api.callWS,
           entry.entry_id
         );
         this._zwaveDataCollectionOptIn =
@@ -276,7 +349,7 @@ class ConfigAnalytics extends SubscribeMixin(LitElement) {
     this._error = undefined;
     try {
       await setAnalyticsPreferences(
-        this.hass,
+        this._api.callWS,
         this._analyticsDetails?.preferences || {}
       );
     } catch (err: any) {
@@ -299,7 +372,7 @@ class ConfigAnalytics extends SubscribeMixin(LitElement) {
 
   private _zwaveDataCollectionToggled(ev: Event) {
     setZwaveDataCollectionPreference(
-      this.hass,
+      this._api.callWS,
       this._zwaveEntryId!,
       (ev.target as HTMLInputElement).checked
     );
@@ -314,7 +387,10 @@ class ConfigAnalytics extends SubscribeMixin(LitElement) {
   }
 
   private async _downloadDeviceInfo(): Promise<void> {
-    const signedPath = await getSignedPath(this.hass, "/api/analytics/devices");
+    const signedPath = await getSignedPath(
+      this._api.callWS,
+      "/api/analytics/devices"
+    );
     fileDownload(signedPath.path);
   }
 

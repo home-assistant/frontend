@@ -5,6 +5,8 @@ import {
   mdiMagnify,
   mdiTextureBox,
 } from "@mdi/js";
+import type { ContextType } from "@lit/context";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
@@ -18,6 +20,7 @@ import { fireEvent } from "../../../../common/dom/fire_event";
 import { mainWindow } from "../../../../common/dom/get_main_window";
 import { computeEntityPickerDisplay } from "../../../../common/entity/compute_entity_name_display";
 import { ignoreRepeatedActivation } from "../../../../common/keyboard/ignore-repeated-activation";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import { computeRTL } from "../../../../common/util/compute_rtl";
 import { debounce } from "../../../../common/util/debounce";
 import "../../../../components/entity/state-badge";
@@ -35,10 +38,14 @@ import type { HaListBase } from "../../../../components/list/ha-list-base";
 import "../../../../components/list/ha-list-virtualized";
 import type { HaListVirtualizedItem } from "../../../../components/list/ha-list-virtualized";
 import type { ConfigEntry } from "../../../../data/config_entries";
-import { configEntriesContext } from "../../../../data/context";
+import {
+  configEntriesContext,
+  internationalizationContext,
+  registriesContext,
+  statesContext,
+} from "../../../../data/context";
 import { haStyleScrollbar } from "../../../../resources/styles";
 import { loadVirtualizer } from "../../../../resources/virtualizer";
-import type { HomeAssistant } from "../../../../types";
 import type {
   AreaNode,
   DeviceNode,
@@ -87,9 +94,18 @@ const SELECTED_SEARCH_ROW_STYLE = {
  */
 @customElement("hui-suggestion-entity-tree")
 export class HuiSuggestionEntityTree extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public selectedEntityId?: string;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states?: HassEntityStates;
+
+  @state()
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries!: ContextType<typeof registriesContext>;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state() private _filter = "";
 
@@ -105,10 +121,10 @@ export class HuiSuggestionEntityTree extends LitElement {
   })
   private _configEntryLookup?: Record<string, ConfigEntry>;
 
-  // Captured from the load promise to avoid racing parent hass propagation.
-  @state() private _domainLocalize?: HomeAssistant["localize"];
+  // Captured from the load promise to avoid racing the context update.
+  @state() private _domainLocalize?: LocalizeFunc;
 
-  // Built once; rebuilding the structure and Fuse index on each hass tick
+  // Built once; rebuilding the structure and Fuse index on each state change
   // would freeze the picker on large registries.
   @state() private _tree?: EntityTree;
 
@@ -147,8 +163,8 @@ export class HuiSuggestionEntityTree extends LitElement {
   }
 
   private async _loadDomainTranslations() {
-    if (!this.hass) return;
-    this._domainLocalize = await this.hass.loadBackendTranslation("title");
+    if (!this._i18n) return;
+    this._domainLocalize = await this._i18n.loadBackendTranslation("title");
   }
 
   public disconnectedCallback(): void {
@@ -159,7 +175,7 @@ export class HuiSuggestionEntityTree extends LitElement {
   }
 
   private _deviceDomain(deviceId: string): string | undefined {
-    const device = this.hass?.devices[deviceId];
+    const device = this._registries.devices?.[deviceId];
     if (!device?.primary_config_entry) return undefined;
     return this._configEntryLookup?.[device.primary_config_entry]?.domain;
   }
@@ -171,14 +187,22 @@ export class HuiSuggestionEntityTree extends LitElement {
     if (!this.hasUpdated) {
       loadVirtualizer();
     }
-    if (!this._tree && this.hass && this._domainLocalize) {
+    if (
+      !this._tree &&
+      this._states &&
+      this._registries.entities &&
+      this._registries.devices &&
+      this._registries.areas &&
+      this._registries.floors &&
+      this._domainLocalize
+    ) {
       this._tree = buildEntityTree({
-        states: this.hass.states,
-        entities: this.hass.entities,
-        devices: this.hass.devices,
-        areas: this.hass.areas,
-        floors: this.hass.floors,
-        language: this.hass.locale?.language,
+        states: this._states,
+        entities: this._registries.entities,
+        devices: this._registries.devices,
+        areas: this._registries.areas,
+        floors: this._registries.floors,
+        language: this._i18n.locale?.language,
         localize: this._domainLocalize,
       });
       this._fuseIndex = buildSearchIndex(this._tree.searchableEntities);
@@ -193,13 +217,11 @@ export class HuiSuggestionEntityTree extends LitElement {
   }
 
   protected render() {
-    if (!this.hass) return nothing;
-
     return html`
       <ha-input-search
         appearance="outlined"
         .value=${this._filter}
-        .placeholder=${this.hass.localize(
+        .placeholder=${this._i18n.localize(
           "ui.panel.lovelace.editor.cardpicker.search_entities"
         )}
         @input=${this._handleFilterChange}
@@ -236,7 +258,7 @@ export class HuiSuggestionEntityTree extends LitElement {
         tree.floors.length || tree.otherAreas.length
           ? html`
               <ha-section-title>
-                ${this.hass.localize("ui.panel.lovelace.editor.cardpicker.home")}
+                ${this._i18n.localize("ui.panel.lovelace.editor.cardpicker.home")}
               </ha-section-title>
               ${repeat(
                 tree.floors,
@@ -255,7 +277,7 @@ export class HuiSuggestionEntityTree extends LitElement {
                     : this._renderFloor(
                         {
                           id: OTHER_AREAS_ID,
-                          name: this.hass.localize(
+                          name: this._i18n.localize(
                             "ui.panel.lovelace.editor.cardpicker.other_areas"
                           ),
                           icon: null,
@@ -273,7 +295,7 @@ export class HuiSuggestionEntityTree extends LitElement {
         tree.unassignedSections.length
           ? html`
               <ha-section-title>
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.lovelace.editor.cardpicker.unassigned"
                 )}
               </ha-section-title>
@@ -305,12 +327,12 @@ export class HuiSuggestionEntityTree extends LitElement {
         <div class="empty">
           <ha-svg-icon .path=${mdiMagnify}></ha-svg-icon>
           <h2>
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.lovelace.editor.cardpicker.no_search_results_title"
             )}
           </h2>
           <p>
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.lovelace.editor.cardpicker.no_search_results_description"
             )}
           </p>
@@ -340,11 +362,11 @@ export class HuiSuggestionEntityTree extends LitElement {
     item: SearchableEntity,
     index: number
   ): TemplateResult => {
-    const stateObj = this.hass.states[item.id];
+    const stateObj = this._states?.[item.id];
     const selected = this.selectedEntityId === item.id;
     const rtl = computeRTL(
-      this.hass.language,
-      this.hass.translationMetadata.translations
+      this._i18n.language,
+      this._i18n.translationMetadata.translations
     );
     const separator = rtl ? " ◂ " : " ▸ ";
     const secondary = [item.area, item.parentDevice, item.device]
@@ -614,17 +636,17 @@ export class HuiSuggestionEntityTree extends LitElement {
   }
 
   private _renderEntity(entityId: string, depthClass: string): TemplateResult {
-    const stateObj = this.hass.states[entityId];
+    const stateObj = this._states?.[entityId];
     const selected = this.selectedEntityId === entityId;
     const name = stateObj
       ? computeEntityPickerDisplay(
           {
-            entities: this.hass.entities,
-            devices: this.hass.devices,
-            areas: this.hass.areas,
-            floors: this.hass.floors,
-            language: this.hass.language,
-            translationMetadata: this.hass.translationMetadata,
+            entities: this._registries.entities,
+            devices: this._registries.devices,
+            areas: this._registries.areas,
+            floors: this._registries.floors,
+            language: this._i18n.language,
+            translationMetadata: this._i18n.translationMetadata,
           },
           stateObj
         ).primary

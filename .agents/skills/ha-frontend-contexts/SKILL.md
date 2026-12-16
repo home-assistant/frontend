@@ -44,12 +44,14 @@ Lazy contexts subscribe on first consumer and tear down after the last consumer:
 
 The single-field contexts such as `localizeContext`, `themesContext`, and `userContext` are deprecated. Use grouped contexts instead.
 
+Custom cards request contexts by key with a `context-request` event, as the custom card documentation on contributors.home-assistant.io describes, so the keys in `src/data/context/index.ts` and their values are a public API. Renaming or removing a key, changing its value, or dropping a deprecated context breaks them. A change to how card, badge, or feature hosts pass data, such as no longer setting `hass` or offering a new context, changes what custom cards should do too. For both, follow "Documentation Elsewhere" in `ha-frontend-review`.
+
 ## Consumption Patterns
 
 Import `consume` from `src/common/decorators/consume`, not from `@lit/context`. The `@lit/context` version forces a host update on every context change, so every consumed field rerenders the component, even without `@state()`, and `@transform` cannot skip anything. Our `consume` leaves update scheduling to the field:
 
 - `@state()` plus `@consume`: rerenders when the context value changes.
-- `@state()` plus `@consume` plus `@transform`: rerenders only when the transformed value changes.
+- `@consume` with `transform`, with or without `@state()`: rerenders only when the transformed value changes.
 - `@consume` alone: the field stays current but never triggers a render. Use this for values only read in event handlers or callbacks, such as `apiContext`, or for data read on demand, such as picker item callbacks.
 
 In reactive controllers, extend `ContextController` and decorate fields with `consumeContext({ context, subscribe, transform })` from the same file. `transform` stores one part of the context value, and `contextUpdated()` runs only when that part changes. `@state()` and `@transform` do not work on controller fields; call `host.requestUpdate()` when the host needs to rerender. Example: `src/data/service-info-controller.ts`.
@@ -60,7 +62,7 @@ Use entity-scoped helpers when the component watches an entity ID held on the ho
 
 ```ts
 @state() @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-private _stateObj?: HassEntity;
+private _stateObj?: HassEntityState;
 
 @state() @consumeEntityRegistryEntry({ entityIdPath: ["_config", "entity"] })
 private _entity?: EntityRegistryDisplayEntry;
@@ -73,21 +75,31 @@ Use `consumeEntityStates` when the host property contains one or more entity IDs
 
 ```ts
 @state() @consumeEntityStates({ entityIdPath: ["_config", "entities"] })
-private _stateObjs?: Record<string, HassEntity>;
+private _stateObjs?: Record<string, HassEntityState>;
 ```
 
-For a single field from a grouped context, pair `@consume` with `@transform`:
+Use `consumeStates` when the component needs every entity matching a predicate, such as all entities of one domain. `when` skips the scan while it returns false, for example while a dialog is closed. List the host properties that `filter` or `when` read in `watch`.
+
+```ts
+@state() @consumeStates({
+  filter: (entityId) => computeDomain(entityId) === "configurator",
+  when: (host: MyDialog) => host._open,
+  watch: ["_open"],
+})
+private _configurators: HassEntityStates = {};
+```
+
+For a single field from a grouped context, pass `transform` to `@consume`. Its input type comes from the context:
 
 ```ts
 @state()
-@consume({ context: uiContext, subscribe: true })
-@transform<HomeAssistantUI, Themes>({ transformer: ({ themes }) => themes })
+@consume({ context: uiContext, subscribe: true, transform: ({ themes }) => themes })
 private _themes!: Themes;
 ```
 
-Use `@transform` with `watch` when the transformer depends on a host property, such as a computed entity ID. `consumeEntityState` and `consumeEntityStates` only watch the first path segment.
+Add `watch` when `transform` depends on a host property, such as a computed entity ID, and type `this` with a `function`: `transform: function (this: MyCard, states) { ... }, watch: ["_entityId"]`. `consumeEntityState` and `consumeEntityStates` only watch the first path segment.
 
-To consume a whole group untransformed, omit `@transform` and type the field as `ContextType<typeof statesContext>` or the matching context type.
+To consume a whole group untransformed, omit `transform` and type the field as `ContextType<typeof statesContext>` or the matching context type.
 
 ## Review Checklist
 

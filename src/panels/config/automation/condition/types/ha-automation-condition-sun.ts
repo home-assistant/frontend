@@ -1,22 +1,33 @@
 import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-form/ha-form";
 import type { HaSelectSelectEvent } from "../../../../../components/ha-select";
 import type { SunCondition } from "../../../../../data/automation";
-import type { HomeAssistant } from "../../../../../types";
 import type { ConditionElement } from "../ha-automation-condition-row";
+import { AutomationFieldErrorsController } from "../../automation-field-errors";
 
 type FormType = "before" | "after" | "between";
 
 const BEFORE_DEFAULT = "sunrise";
 const AFTER_DEFAULT = "sunset";
 
+const FORM_FIELDS: Record<FormType, string[]> = {
+  before: ["before", "before_offset"],
+  after: ["after", "after_offset"],
+  between: ["after", "after_offset", "before", "before_offset"],
+};
+
 @customElement("ha-automation-condition-sun")
 export class HaSunCondition extends LitElement implements ConditionElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  private readonly _fieldErrors = new AutomationFieldErrorsController(this, {
+    inlineFields: FORM_FIELDS.before,
+  });
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public condition!: SunCondition;
 
@@ -105,11 +116,15 @@ export class HaSunCondition extends LitElement implements ConditionElement {
       ] as const
   );
 
+  protected willUpdate() {
+    this._fieldErrors.inlineFields = FORM_FIELDS[this._formType];
+  }
+
   protected render() {
-    const schema = this._schema(this.hass.localize, this._formType);
+    const schema = this._schema(this._localize, this._formType);
     return html`
       <ha-select
-        .label=${this.hass.localize(
+        .label=${this._localize(
           "ui.panel.config.automation.editor.conditions.type_select"
         )}
         .value=${this._formType}
@@ -117,19 +132,19 @@ export class HaSunCondition extends LitElement implements ConditionElement {
         .options=${[
           {
             value: "before",
-            label: this.hass.localize(
+            label: this._localize(
               "ui.panel.config.automation.editor.conditions.type.sun.before"
             ),
           },
           {
             value: "after",
-            label: this.hass.localize(
+            label: this._localize(
               "ui.panel.config.automation.editor.conditions.type.sun.after"
             ),
           },
           {
             value: "between",
-            label: this.hass.localize(
+            label: this._localize(
               "ui.panel.config.automation.editor.conditions.type.sun.between"
             ),
           },
@@ -137,9 +152,10 @@ export class HaSunCondition extends LitElement implements ConditionElement {
       >
       </ha-select>
       <ha-form
+        .error=${this._fieldErrors.fields}
+        .computeError=${this._fieldErrors.formError(this._computeLabelCallback)}
         .schema=${schema}
         .data=${this.condition}
-        .hass=${this.hass}
         .disabled=${this.disabled}
         .computeLabel=${this._computeLabelCallback}
         @value-changed=${this._valueChanged}
@@ -155,7 +171,7 @@ export class HaSunCondition extends LitElement implements ConditionElement {
   private _computeLabelCallback = (schema: {
     name: "before" | "after";
   }): string =>
-    this.hass.localize(
+    this._localize(
       `ui.panel.config.automation.editor.conditions.type.sun.${schema.name}`
     );
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { HomeAssistant } from "../../src/types";
+import type { HomeAssistant, HomeAssistantFormatters } from "../../src/types";
 import type { AutomationTraceExtended } from "../../src/data/trace";
 import { buildTraceLabels } from "../../src/data/trace-labels";
 
@@ -18,9 +18,12 @@ const hassStub = () =>
     services: {},
     entities: {},
     config: {},
-    formatEntityState: () => "",
-    formatEntityAttributeValue: () => "",
   }) as unknown as HomeAssistant;
+
+const formatters = {
+  formatEntityState: () => "",
+  formatEntityAttributeValue: () => "",
+} as unknown as HomeAssistantFormatters;
 
 const createTrace = (
   config: Record<string, unknown>,
@@ -46,8 +49,20 @@ const createTrace = (
     trace,
   }) as AutomationTraceExtended;
 
-const build = (trace: AutomationTraceExtended) =>
-  buildTraceLabels(trace, hassStub(), undefined);
+const build = (trace: AutomationTraceExtended) => {
+  const hass = hassStub();
+  return buildTraceLabels(
+    trace,
+    undefined,
+    hass.localize,
+    hass.locale,
+    hass.config,
+    hass.states,
+    hass.entities,
+    hass.services,
+    formatters
+  );
+};
 
 const step = (path: string, extra: Record<string, unknown> = {}) => ({
   [path]: [{ path, timestamp, ...extra }],

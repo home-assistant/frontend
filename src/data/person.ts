@@ -1,8 +1,8 @@
 import type {
-  HassEntities,
-  HassEntity,
-  HassEntityAttributeBase,
-  HassEntityBase,
+  HassEntityStates,
+  HassEntityState,
+  HassEntityStateAttributeBase,
+  HassEntityStateBase,
 } from "home-assistant-js-websocket";
 import { computeStateDomain } from "../common/entity/compute_state_domain";
 
@@ -26,7 +26,7 @@ export interface PersonMutableParams {
   picture: string | null;
 }
 
-interface PersonEntityAttributes extends HassEntityAttributeBase {
+interface PersonEntityAttributes extends HassEntityStateAttributeBase {
   id?: string;
   user_id?: string;
   device_trackers?: string[];
@@ -36,38 +36,41 @@ interface PersonEntityAttributes extends HassEntityAttributeBase {
   longitude?: number;
 }
 
-export interface PersonEntity extends HassEntityBase {
+export interface PersonEntity extends HassEntityStateBase {
   attributes: PersonEntityAttributes;
 }
 
-export const fetchPersons = (hass: HomeAssistant) =>
-  hass.callWS<{
+export const fetchPersons = (callWS: HomeAssistant["callWS"]) =>
+  callWS<{
     storage: Person[];
     config: Person[];
   }>({ type: "person/list" });
 
 export const createPerson = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   values: PersonMutableParams
 ) =>
-  hass.callWS<Person>({
+  callWS<Person>({
     type: "person/create",
     ...values,
   });
 
 export const updatePerson = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   personId: string,
   updates: Partial<PersonMutableParams>
 ) =>
-  hass.callWS<Person>({
+  callWS<Person>({
     type: "person/update",
     person_id: personId,
     ...updates,
   });
 
-export const deletePerson = (hass: HomeAssistant, personId: string) =>
-  hass.callWS({
+export const deletePerson = (
+  callWS: HomeAssistant["callWS"],
+  personId: string
+) =>
+  callWS({
     type: "person/delete",
     person_id: personId,
   });
@@ -90,8 +93,8 @@ const cachedUserPerson: Record<string, string> = {};
 
 export const getUserPerson = (
   userId: string | undefined,
-  states: HassEntities
-): undefined | HassEntity => {
+  states: HassEntityStates
+): undefined | HassEntityState => {
   if (!userId) {
     return undefined;
   }

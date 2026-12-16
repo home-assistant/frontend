@@ -12,14 +12,20 @@ import {
   mdiTools,
   mdiTransitConnectionVariant,
 } from "@mdi/js";
+import type { ContextType } from "@lit/context";
 import { startOfYesterday } from "date-fns";
-import type { HassEntity } from "home-assistant-js-websocket/dist/types";
+import type {
+  HassConfig,
+  HassEntityState,
+  HassEntityStates,
+} from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { consume } from "../../../common/decorators/consume";
+import { preserveUnchangedEntityStatesRecord } from "../../../common/decorators/consume-context-entry";
 import { transform } from "../../../common/decorators/transform";
 import type { HASSDomCurrentTargetEvent } from "../../../common/dom/fire_event";
 import { computeDeviceNameDisplay } from "../../../common/entity/compute_device_name";
@@ -55,10 +61,19 @@ import {
 import type { AutomationEntity } from "../../../data/automation";
 import type { ConfigEntry } from "../../../data/config_entries";
 import {
+  apiContext,
+  areasContext,
   brandsAccessTokenContext,
+  configContext,
   configEntriesContext,
+  connectionContext,
+  devicesContext,
   fireRelatedContext,
+  formattersContext,
   fullEntitiesContext,
+  internationalizationContext,
+  statesContext,
+  uiContext,
 } from "../../../data/context";
 import type { DeviceRegistryEntry } from "../../../data/device/device_registry";
 import { sortDeviceRegistryByName } from "../../../data/device/device_registry";
@@ -77,7 +92,11 @@ import { showMoreInfoDialog } from "../../../dialogs/more-info/show-ha-more-info
 import "../../../layouts/hass-error-screen";
 import "../../../layouts/hass-subpage";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
+import type {
+  HomeAssistantConfig,
+  HomeAssistantFormatters,
+  HomeAssistantUI,
+} from "../../../types";
 import { brandsUrl } from "../../../util/brands-url";
 import "../../logbook/ha-logbook";
 import { isHelperDomain } from "../helpers/const";
@@ -90,7 +109,7 @@ import {
   showAreaRegistryDetailDialog,
 } from "./show-dialog-area-registry-detail";
 
-declare interface NameAndEntity<EntityType extends HassEntity> {
+declare interface NameAndEntity<EntityType extends HassEntityState> {
   name: string;
   entity: EntityType;
 }
@@ -148,8 +167,6 @@ const MAX_COLUMNS = 3;
 
 @customElement("ha-config-area-page")
 class HaConfigAreaPage extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public areaId!: string;
 
   @property({ type: Boolean, reflect: true }) public narrow = false;
@@ -159,6 +176,71 @@ class HaConfigAreaPage extends LitElement {
   @state()
   @consume({ context: fullEntitiesContext, subscribe: true })
   _entityReg: EntityRegistryEntry[] = [];
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: areasContext, subscribe: true })
+  private _areas!: ContextType<typeof areasContext>;
+
+  @state()
+  @consume({ context: devicesContext, subscribe: true })
+  private _devices!: ContextType<typeof devicesContext>;
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  @transform<HassEntityStates, HassEntityStates>({
+    transformer: function (this: HaConfigAreaPage, states) {
+      const picked: HassEntityStates = {};
+      if (states && this._devices) {
+        [
+          ...this._areaEntityIds,
+          ...(this._related?.automation ?? []),
+          ...(this._related?.scene ?? []),
+          ...(this._related?.script ?? []),
+        ].forEach((entityId) => {
+          if (states[entityId]) {
+            picked[entityId] = states[entityId];
+          }
+        });
+      }
+      return preserveUnchangedEntityStatesRecord(this._states, picked);
+    },
+    watch: ["areaId", "_devices", "_entityReg", "_related"],
+  })
+  private _states: HassEntityStates = {};
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  @transform<
+    HomeAssistantFormatters,
+    HomeAssistantFormatters["formatEntityName"]
+  >({
+    transformer: ({ formatEntityName }) => formatEntityName,
+  })
+  private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig | undefined>({
+    transformer: (value) => value?.config,
+  })
+  private _config?: HassConfig;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, boolean | undefined>({
+    transformer: (value) => value?.themes?.darkMode,
+  })
+  private _darkMode?: boolean;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   // Integration domain per config entry ID, to show the brand icon of a device
   @state()
@@ -276,24 +358,23 @@ class HaConfigAreaPage extends LitElement {
   }
 
   protected render() {
-    if (!this.hass.areas || !this.hass.devices || !this.hass.entities) {
+    if (!this._areas || !this._devices || !this._config) {
       return nothing;
     }
 
-    const area = this.hass.areas[this.areaId];
+    const area = this._areas[this.areaId];
 
     if (!area) {
       return html`
         <hass-error-screen
-          .hass=${this.hass}
-          .error=${this.hass.localize("ui.panel.config.areas.area_not_found")}
+          .error=${this._i18n.localize("ui.panel.config.areas.area_not_found")}
         ></hass-error-screen>
       `;
     }
 
     const memberships = this._memberships(
       this.areaId,
-      Object.values(this.hass.devices),
+      Object.values(this._devices),
       this._entityReg
     );
     const quickLinkCounts = this._getQuickLinkCounts(
@@ -305,15 +386,19 @@ class HaConfigAreaPage extends LitElement {
     // them without mutating the shared registry objects.
     const devices = memberships.devices.map((entry) => ({
       ...entry,
-      name: computeDeviceNameDisplay(entry, this.hass.localize),
+      name: computeDeviceNameDisplay(entry, this._i18n.localize),
     }));
-    sortDeviceRegistryByName(devices, this.hass.locale.language);
+    sortDeviceRegistryByName(devices, this._i18n.locale.language);
 
     const entities = memberships.entities.map((entry) => ({
       ...entry,
-      name: computeEntityRegistryName(this.hass, entry),
+      name: computeEntityRegistryName(
+        this._states,
+        this._formatEntityName,
+        entry
+      ),
     }));
-    sortEntityRegistryByName(entities, this.hass.locale.language);
+    sortEntityRegistryByName(entities, this._i18n.locale.language);
 
     // Group entities by domain
     const groupedEntities = groupBy(entities, (entity) =>
@@ -328,7 +413,7 @@ class HaConfigAreaPage extends LitElement {
     let relatedScenes: NameAndEntity<SceneEntity>[] = [];
     let relatedScripts: NameAndEntity<ScriptEntity>[] = [];
 
-    if (isComponentLoaded(this.hass.config, "automation")) {
+    if (isComponentLoaded(this._config, "automation")) {
       ({
         groupedEntities: groupedAutomations,
         relatedEntities: relatedAutomations,
@@ -338,7 +423,7 @@ class HaConfigAreaPage extends LitElement {
       ));
     }
 
-    if (isComponentLoaded(this.hass.config, "scene")) {
+    if (isComponentLoaded(this._config, "scene")) {
       ({ groupedEntities: groupedScenes, relatedEntities: relatedScenes } =
         this._prepareEntities<SceneEntity>(
           groupedEntities.scene,
@@ -346,7 +431,7 @@ class HaConfigAreaPage extends LitElement {
         ));
     }
 
-    if (isComponentLoaded(this.hass.config, "script")) {
+    if (isComponentLoaded(this._config, "script")) {
       ({ groupedEntities: groupedScripts, relatedEntities: relatedScripts } =
         this._prepareEntities<ScriptEntity>(
           groupedEntities.script,
@@ -370,7 +455,7 @@ class HaConfigAreaPage extends LitElement {
                 .path=${mdiPencil}
                 .entry=${area}
                 @click=${this._showSettings}
-                .label=${this.hass.localize(
+                .label=${this._i18n.localize(
                   "ui.panel.config.areas.edit_settings"
                 )}
                 class="img-edit-btn"
@@ -388,7 +473,7 @@ class HaConfigAreaPage extends LitElement {
                 @click=${this._showSettings}
               >
                 <ha-svg-icon .path=${mdiImagePlus} slot="start"></ha-svg-icon>
-                ${this.hass.localize("ui.panel.config.areas.add_picture")}
+                ${this._i18n.localize("ui.panel.config.areas.add_picture")}
               </ha-button>`
         }
         <ha-button
@@ -397,16 +482,16 @@ class HaConfigAreaPage extends LitElement {
           @click=${this._showAddToDialog}
         >
           <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
-          ${this.hass.localize("ui.dialogs.more_info_control.add_to.item")}
+          ${this._i18n.localize("ui.dialogs.more_info_control.add_to.item")}
         </ha-button>
       </div>
       <ha-card
         outlined
-        .header=${this.hass.localize("ui.panel.config.devices.caption")}
+        .header=${this._i18n.localize("ui.panel.config.devices.caption")}
         >${
           devices.length
             ? html`<ha-list-nav
-                .ariaLabel=${this.hass.localize(
+                .ariaLabel=${this._i18n.localize(
                   "ui.panel.config.devices.caption"
                 )}
               >
@@ -424,21 +509,21 @@ class HaConfigAreaPage extends LitElement {
               </ha-list-nav>`
             : html`
                 <div class="no-entries">
-                  ${this.hass.localize("ui.panel.config.devices.no_devices")}
+                  ${this._i18n.localize("ui.panel.config.devices.no_devices")}
                 </div>
               `
         }
       </ha-card>
       <ha-card
         outlined
-        .header=${this.hass.localize(
+        .header=${this._i18n.localize(
           "ui.panel.config.areas.editor.linked_entities_caption"
         )}
       >
         ${
           nonAutomatedEntities.length
             ? html`<ha-list-base
-                aria-label=${this.hass.localize(
+                aria-label=${this._i18n.localize(
                   "ui.panel.config.areas.editor.linked_entities_caption"
                 )}
               >
@@ -457,7 +542,7 @@ class HaConfigAreaPage extends LitElement {
               </ha-list-base>`
             : html`
                 <div class="no-entries">
-                  ${this.hass.localize(
+                  ${this._i18n.localize(
                     "ui.panel.config.areas.editor.no_linked_entities"
                   )}
                 </div>
@@ -468,23 +553,23 @@ class HaConfigAreaPage extends LitElement {
 
     const relatedColumn = html`
       ${
-        isComponentLoaded(this.hass.config, "automation")
+        isComponentLoaded(this._config, "automation")
           ? html`
               <ha-card
                 outlined
-                .header=${this.hass.localize(
+                .header=${this._i18n.localize(
                   "ui.panel.config.devices.automation.automations_heading"
                 )}
               >
                 ${
                   groupedAutomations?.length
                     ? html`<h3>
-                          ${this.hass.localize(
+                          ${this._i18n.localize(
                             "ui.panel.config.areas.assigned_to_area"
                           )}:
                         </h3>
                         <ha-list-nav
-                          .ariaLabel=${this.hass.localize(
+                          .ariaLabel=${this._i18n.localize(
                             "ui.panel.config.areas.related_lists.automations_assigned",
                             { area: area.name }
                           )}
@@ -501,12 +586,12 @@ class HaConfigAreaPage extends LitElement {
                 ${
                   relatedAutomations?.length
                     ? html`<h3>
-                          ${this.hass.localize(
+                          ${this._i18n.localize(
                             "ui.panel.config.areas.targeting_area"
                           )}:
                         </h3>
                         <ha-list-nav
-                          .ariaLabel=${this.hass.localize(
+                          .ariaLabel=${this._i18n.localize(
                             "ui.panel.config.areas.related_lists.automations_targeting",
                             { area: area.name }
                           )}
@@ -524,7 +609,7 @@ class HaConfigAreaPage extends LitElement {
                   !groupedAutomations?.length && !relatedAutomations?.length
                     ? html`
                         <div class="no-entries">
-                          ${this.hass.localize(
+                          ${this._i18n.localize(
                             "ui.panel.config.devices.automation.no_automations"
                           )}
                         </div>
@@ -536,23 +621,23 @@ class HaConfigAreaPage extends LitElement {
           : ""
       }
       ${
-        isComponentLoaded(this.hass.config, "scene")
+        isComponentLoaded(this._config, "scene")
           ? html`
               <ha-card
                 outlined
-                .header=${this.hass.localize(
+                .header=${this._i18n.localize(
                   "ui.panel.config.devices.scene.scenes_heading"
                 )}
               >
                 ${
                   groupedScenes?.length
                     ? html`<h3>
-                          ${this.hass.localize(
+                          ${this._i18n.localize(
                             "ui.panel.config.areas.assigned_to_area"
                           )}:
                         </h3>
                         <ha-list-nav
-                          .ariaLabel=${this.hass.localize(
+                          .ariaLabel=${this._i18n.localize(
                             "ui.panel.config.areas.related_lists.scenes_assigned",
                             { area: area.name }
                           )}
@@ -566,12 +651,12 @@ class HaConfigAreaPage extends LitElement {
                 ${
                   relatedScenes?.length
                     ? html`<h3>
-                          ${this.hass.localize(
+                          ${this._i18n.localize(
                             "ui.panel.config.areas.targeting_area"
                           )}:
                         </h3>
                         <ha-list-nav
-                          .ariaLabel=${this.hass.localize(
+                          .ariaLabel=${this._i18n.localize(
                             "ui.panel.config.areas.related_lists.scenes_targeting",
                             { area: area.name }
                           )}
@@ -586,7 +671,7 @@ class HaConfigAreaPage extends LitElement {
                   !groupedScenes?.length && !relatedScenes?.length
                     ? html`
                         <div class="no-entries">
-                          ${this.hass.localize(
+                          ${this._i18n.localize(
                             "ui.panel.config.devices.scene.no_scenes"
                           )}
                         </div>
@@ -598,23 +683,23 @@ class HaConfigAreaPage extends LitElement {
           : ""
       }
       ${
-        isComponentLoaded(this.hass.config, "script")
+        isComponentLoaded(this._config, "script")
           ? html`
               <ha-card
                 outlined
-                .header=${this.hass.localize(
+                .header=${this._i18n.localize(
                   "ui.panel.config.devices.script.scripts_heading"
                 )}
               >
                 ${
                   groupedScripts?.length
                     ? html`<h3>
-                          ${this.hass.localize(
+                          ${this._i18n.localize(
                             "ui.panel.config.areas.assigned_to_area"
                           )}:
                         </h3>
                         <ha-list-nav
-                          .ariaLabel=${this.hass.localize(
+                          .ariaLabel=${this._i18n.localize(
                             "ui.panel.config.areas.related_lists.scripts_assigned",
                             { area: area.name }
                           )}
@@ -628,12 +713,12 @@ class HaConfigAreaPage extends LitElement {
                 ${
                   relatedScripts?.length
                     ? html`<h3>
-                          ${this.hass.localize(
+                          ${this._i18n.localize(
                             "ui.panel.config.areas.targeting_area"
                           )}:
                         </h3>
                         <ha-list-nav
-                          .ariaLabel=${this.hass.localize(
+                          .ariaLabel=${this._i18n.localize(
                             "ui.panel.config.areas.related_lists.scripts_targeting",
                             { area: area.name }
                           )}
@@ -648,7 +733,7 @@ class HaConfigAreaPage extends LitElement {
                   !groupedScripts?.length && !relatedScripts?.length
                     ? html`
                         <div class="no-entries">
-                          ${this.hass.localize(
+                          ${this._i18n.localize(
                             "ui.panel.config.devices.script.no_scripts"
                           )}
                         </div>
@@ -663,11 +748,11 @@ class HaConfigAreaPage extends LitElement {
 
     const logbookColumn = html`
       ${
-        isComponentLoaded(this.hass.config, "logbook")
+        isComponentLoaded(this._config, "logbook")
           ? html`
               <ha-card outlined>
                 <div class="card-header logbook-header">
-                  <span>${this.hass.localize("panel.logbook")}</span>
+                  <span>${this._i18n.localize("panel.logbook")}</span>
                   <a
                     href="/logbook?${createSearchParam({
                       area_id: this.areaId,
@@ -676,14 +761,13 @@ class HaConfigAreaPage extends LitElement {
                     })}"
                   >
                     <ha-icon-button-next
-                      .label=${this.hass.localize(
+                      .label=${this._i18n.localize(
                         "ui.dialogs.more_info_control.show_more"
                       )}
                     ></ha-icon-button-next>
                   </a>
                 </div>
                 <ha-logbook
-                  .hass=${this.hass}
                   .time=${this._logbookTime}
                   .entityIds=${this._allEntities(memberships)}
                   .deviceIds=${this._allDeviceIds(memberships.devices)}
@@ -712,7 +796,6 @@ class HaConfigAreaPage extends LitElement {
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config/areas/dashboard"
         .header=${html`${
@@ -727,7 +810,7 @@ class HaConfigAreaPage extends LitElement {
         <ha-dropdown slot="toolbar-icon" @wa-select=${this._handleMenuAction}>
           <ha-icon-button
             slot="trigger"
-            .label=${this.hass.localize("ui.common.menu")}
+            .label=${this._i18n.localize("ui.common.menu")}
             .path=${mdiDotsVertical}
           ></ha-icon-button>
 
@@ -737,7 +820,7 @@ class HaConfigAreaPage extends LitElement {
             (action) => html`
               <ha-dropdown-item value=${action.value}>
                 <ha-svg-icon slot="icon" .path=${action.icon}></ha-svg-icon>
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   `ui.panel.config.areas.quick_links.${action.countKey}`,
                   { count: quickLinkCounts[action.countKey] }
                 )}
@@ -755,12 +838,12 @@ class HaConfigAreaPage extends LitElement {
 
           <ha-dropdown-item value="edit" .data=${area}>
             <ha-svg-icon slot="icon" .path=${mdiPencil}> </ha-svg-icon>
-            ${this.hass.localize("ui.panel.config.areas.edit_settings")}
+            ${this._i18n.localize("ui.panel.config.areas.edit_settings")}
           </ha-dropdown-item>
 
           <ha-dropdown-item value="delete" variant="danger">
             <ha-svg-icon slot="icon" .path=${mdiDelete}> </ha-svg-icon>
-            ${this.hass.localize("ui.panel.config.areas.editor.delete")}
+            ${this._i18n.localize("ui.panel.config.areas.editor.delete")}
           </ha-dropdown-item>
         </ha-dropdown>
 
@@ -773,7 +856,7 @@ class HaConfigAreaPage extends LitElement {
     `;
   }
 
-  private _prepareEntities<EntityType extends HassEntity>(
+  private _prepareEntities<EntityType extends HassEntityState>(
     entries?: EntityRegistryEntry[],
     relatedEntityIds?: string[]
   ): {
@@ -785,12 +868,12 @@ class HaConfigAreaPage extends LitElement {
 
     if (entries?.length) {
       entries.forEach((entity) => {
-        const entityState = this.hass.states[
+        const entityState = this._states[
           entity.entity_id
         ] as unknown as EntityType;
         if (entityState) {
           groupedEntities.push({
-            name: this.hass.formatEntityName(entityState),
+            name: this._formatEntityName(entityState),
             entity: entityState,
           });
         }
@@ -799,16 +882,16 @@ class HaConfigAreaPage extends LitElement {
         caseInsensitiveStringCompare(
           entry1.name!,
           entry2.name!,
-          this.hass.locale.language
+          this._i18n.locale.language
         )
       );
     }
     if (relatedEntityIds?.length) {
       relatedEntityIds.forEach((entity) => {
-        const entityState = this.hass.states[entity] as EntityType;
+        const entityState = this._states[entity] as EntityType;
         if (entityState) {
           relatedEntities.push({
-            name: this.hass.formatEntityName(entityState),
+            name: this._formatEntityName(entityState),
             entity: entityState,
           });
         }
@@ -817,7 +900,7 @@ class HaConfigAreaPage extends LitElement {
         caseInsensitiveStringCompare(
           entry1.name!,
           entry2.name!,
-          this.hass.locale.language
+          this._i18n.locale.language
         )
       );
     }
@@ -853,9 +936,9 @@ class HaConfigAreaPage extends LitElement {
         {
           domain,
           type: "icon",
-          darkOptimized: this.hass.themes?.darkMode,
+          darkOptimized: this._darkMode,
         },
-        this.hass.auth.data.hassUrl
+        this._connection.hassUrl()
       )}
       width="24"
       height="24"
@@ -865,7 +948,7 @@ class HaConfigAreaPage extends LitElement {
   }
 
   private _renderEntityIcon(entity: EntityRegistryEntry) {
-    const stateObj = this.hass.states[entity.entity_id];
+    const stateObj = this._states[entity.entity_id];
     return stateObj
       ? html`<ha-state-icon slot="start" .stateObj=${stateObj}></ha-state-icon>`
       : html`<ha-domain-icon
@@ -912,7 +995,11 @@ class HaConfigAreaPage extends LitElement {
         );
   }
 
-  private _renderLink(name: string, entityState: HassEntity, href: string) {
+  private _renderLink(
+    name: string,
+    entityState: HassEntityState,
+    href: string
+  ) {
     return html`<ha-list-item-button .href=${href} .headline=${name}>
       <ha-state-icon slot="start" .stateObj=${entityState}></ha-state-icon>
       <ha-icon-next slot="end"></ha-icon-next>
@@ -921,7 +1008,7 @@ class HaConfigAreaPage extends LitElement {
 
   private _renderNotEditable(
     name: string,
-    entityState: HassEntity,
+    entityState: HassEntityState,
     id: string
   ) {
     return html`<ha-list-item-base id=${id} .headline=${name}>
@@ -929,7 +1016,7 @@ class HaConfigAreaPage extends LitElement {
         <ha-icon-next slot="end"></ha-icon-next>
       </ha-list-item-base>
       <ha-tooltip .for=${id} .distance=${-4}>
-        ${this.hass.localize("ui.panel.config.devices.cant_edit")}
+        ${this._i18n.localize("ui.panel.config.devices.cant_edit")}
       </ha-tooltip>`;
   }
 
@@ -945,32 +1032,31 @@ class HaConfigAreaPage extends LitElement {
   }
 
   private async _findRelated() {
-    this._related = await findRelated(this.hass, "area", this.areaId);
+    this._related = await findRelated(this._api, "area", this.areaId);
   }
 
   private _showAddToDialog() {
-    const area = this.hass.areas[this.areaId];
-    if (!area) {
+    const area = this._areas[this.areaId];
+    if (!area || !this._config) {
       return;
     }
     const sceneEntityIds = filterAddToSceneEntityIds(
       this._areaEntityIds,
       this._entityReg,
-      this.hass.states
+      this._states
     );
     showAreaAddToDialog(this, {
       areaId: area.area_id,
       entityIds: sceneEntityIds,
       canCreateScene:
-        isComponentLoaded(this.hass.config, "scene") &&
-        sceneEntityIds.length > 0,
+        isComponentLoaded(this._config, "scene") && sceneEntityIds.length > 0,
     });
   }
 
   private get _areaEntityIds(): string[] {
     const memberships = this._memberships(
       this.areaId,
-      Object.values(this.hass.devices),
+      Object.values(this._devices),
       this._entityReg
     );
 
@@ -1021,25 +1107,25 @@ class HaConfigAreaPage extends LitElement {
     showAreaRegistryDetailDialog(this, {
       entry,
       updateEntry: async (values) =>
-        updateAreaRegistryEntry(this.hass!.callWS, entry!.area_id, values),
+        updateAreaRegistryEntry(this._api.callWS, entry!.area_id, values),
     });
   }
 
   private async _deleteConfirm() {
-    const area = this.hass.areas[this.areaId];
+    const area = this._areas[this.areaId];
     showConfirmationDialog(this, {
-      title: this.hass.localize(
+      title: this._i18n.localize(
         "ui.panel.config.areas.delete.confirmation_title",
         { name: area!.name }
       ),
-      text: this.hass.localize(
+      text: this._i18n.localize(
         "ui.panel.config.areas.delete.confirmation_text"
       ),
-      dismissText: this.hass.localize("ui.common.cancel"),
-      confirmText: this.hass.localize("ui.common.delete"),
+      dismissText: this._i18n.localize("ui.common.cancel"),
+      confirmText: this._i18n.localize("ui.common.delete"),
       destructive: true,
       confirm: async () => {
-        await deleteAreaRegistryEntry(this.hass!, area!.area_id);
+        await deleteAreaRegistryEntry(this._api.callWS, area!.area_id);
         afterNextRender(() => goBack("/config/areas/dashboard"));
       },
     });

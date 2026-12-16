@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { LitElement, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -38,7 +38,7 @@ export class HaWaterHeaterState extends LitElement {
   @consume({ context: configContext, subscribe: true })
   private _hassConfig?: HomeAssistantConfig;
 
-  @property({ attribute: false }) public stateObj!: HassEntity;
+  @property({ attribute: false }) public stateObj!: HassEntityState;
 
   protected render(): TemplateResult {
     return html`

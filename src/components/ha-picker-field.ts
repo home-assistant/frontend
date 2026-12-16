@@ -211,9 +211,9 @@ export class HaPickerField extends PickerMixin(LitElement) {
           height: 1px;
           width: 100%;
           background-color: var(--ha-color-border-neutral-loud);
-          transform:
-            height 180ms ease-in-out,
-            background-color 180ms ease-in-out;
+          transition:
+            height var(--wa-transition-normal) ease-in-out,
+            background-color var(--wa-transition-normal) ease-in-out;
         }
 
         .field:focus-within:after {
@@ -241,6 +241,20 @@ export class HaPickerField extends PickerMixin(LitElement) {
           width: 32px;
           flex: none;
           color: var(--secondary-text-color);
+        }
+
+        .value-with-icon {
+          display: flex;
+          align-items: center;
+          gap: var(--ha-space-2);
+        }
+        .value-with-icon ha-svg-icon {
+          flex: none;
+          --mdc-icon-size: 20px;
+        }
+        .value-with-icon span {
+          overflow: hidden;
+          text-overflow: ellipsis;
         }
 
         .placeholder {

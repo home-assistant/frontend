@@ -14,7 +14,7 @@
   "minimumReleaseAge": "3 days",
   "postUpdateOptions": ["pnpmDedupe"],
   "constraints": {
-    "ghActionsLock": "v0.4.1"
+    "ghActionsLock": "v0.5.1"
   },
   "lockFileMaintenance": {
     "description": ["Run after patch releases but before next beta"],
@@ -63,6 +63,15 @@
       "extractVersionTemplate": "^v(?<version>.+)$"
     },
     {
+      "description": "Keep zizmor used in CI up to date",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/actionlint\\.yaml$/"],
+      "matchStrings": ["ZIZMOR_VERSION: (?<currentValue>\\S+)"],
+      "depNameTemplate": "zizmorcore/zizmor",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
       "description": "Keep gh-actions-lock in CI and Renovate's lockfile generator on the same version",
       "customType": "regex",
       "managerFilePatterns": [
@@ -93,6 +102,12 @@
       "description": "Keep semver ranges for peer dependencies of published packages, pinning them would force consumers onto one exact version",
       "matchDepTypes": ["peerDependencies"],
       "rangeStrategy": "widen"
+    },
+    {
+      "description": "Keep semver ranges for dependencies of the published components package, so consumers can share one copy with other libraries",
+      "matchFileNames": ["packages/components/package.json"],
+      "matchDepTypes": ["dependencies"],
+      "rangeStrategy": "bump"
     },
     {
       "description": "Group all Python version updates from home-assistant/core",
@@ -126,9 +141,9 @@
       "matchPackageNames": ["echarts", "zrender"]
     },
     {
-      "description": "Group formatjs monorepo package",
+      "description": "Group formatjs monorepo packages",
       "groupName": "formatjs",
-      "matchPackageNames": ["@formatjs/**"]
+      "matchPackageNames": ["@formatjs/**", "intl-messageformat"]
     },
     {
       "description": "Group Playwright package and CI container updates",

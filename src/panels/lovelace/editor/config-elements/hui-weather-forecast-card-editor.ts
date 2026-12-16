@@ -1,6 +1,7 @@
 import { mdiGestureTap } from "@mdi/js";
+import type { PropertyValues } from "lit";
 import { html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import {
   assert,
@@ -11,17 +12,21 @@ import {
   optional,
   string,
 } from "superstruct";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { supportsFeature } from "../../../../common/entity/supports-feature";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
-import type { SchemaUnion } from "../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import { UNAVAILABLE } from "../../../../data/entity/entity";
 import type { ForecastType, WeatherEntity } from "../../../../data/weather";
 import { WeatherEntityFeature } from "../../../../data/weather";
-import type { HomeAssistant } from "../../../../types";
 import type { WeatherForecastCardConfig } from "../../cards/types";
 import type { LovelaceCardEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import { ACTION_RELATED_CONTEXT } from "../../components/hui-action-editor";
 import { actionConfigStruct } from "../structs/action-struct";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
@@ -50,14 +55,30 @@ export class HuiWeatherForecastCardEditor
   extends LitElement
   implements LovelaceCardEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["_config", "entity"] })
+  private _stateObj?: WeatherEntity;
 
   @state() private _config?: WeatherForecastCardConfig;
 
   public setConfig(config: WeatherForecastCardConfig): void {
     assert(config, cardConfigStruct);
     this._config = config;
+  }
 
+  protected updated(changedProps: PropertyValues): void {
+    if (
+      this._config &&
+      (changedProps.has("_config") ||
+        (changedProps.has("_stateObj") && !changedProps.get("_stateObj")))
+    ) {
+      this._resetUnsupportedForecast(this._config);
+    }
+  }
+
+  private _resetUnsupportedForecast(config: WeatherForecastCardConfig): void {
     if (
       /* cannot show forecast in case it is unavailable on the entity */
       (config.show_forecast !== false && this._hasForecast === false) ||
@@ -68,6 +89,9 @@ export class HuiWeatherForecastCardEditor
       fireEvent(this, "config-changed", {
         config: { ...config, show_current: true, show_forecast: false },
       });
+      return;
+    }
+    if (!this._stateObj) {
       return;
     }
     if (
@@ -91,15 +115,8 @@ export class HuiWeatherForecastCardEditor
     }
   }
 
-  private get _stateObj(): WeatherEntity | undefined {
-    if (this.hass && this._config) {
-      return this.hass.states[this._config.entity] as WeatherEntity;
-    }
-    return undefined;
-  }
-
   private get _hasForecast(): boolean | undefined {
-    const stateObj = this._stateObj as WeatherEntity;
+    const stateObj = this._stateObj;
     if (stateObj && stateObj.state !== UNAVAILABLE) {
       return !!(
         stateObj.attributes.forecast?.length ||
@@ -110,7 +127,10 @@ export class HuiWeatherForecastCardEditor
   }
 
   private _forecastSupported(forecastType: ForecastType): boolean {
-    const stateObj = this._stateObj as WeatherEntity;
+    const stateObj = this._stateObj;
+    if (!stateObj) {
+      return false;
+    }
     if (forecastType === "legacy") {
       return !!stateObj.attributes.forecast?.length;
     }
@@ -139,7 +159,6 @@ export class HuiWeatherForecastCardEditor
 
   private _schema = memoizeOne(
     (
-      localize: LocalizeFunc,
       hasForecastLegacy?: boolean,
       hasForecastDaily?: boolean,
       hasForecastHourly?: boolean,
@@ -180,37 +199,11 @@ export class HuiWeatherForecastCardEditor
                 name: "forecast_type",
                 selector: {
                   select: {
+                    translation_key: "forecast_type",
                     options: [
-                      ...(hasForecastDaily
-                        ? ([
-                            {
-                              value: "daily",
-                              label: localize(
-                                "ui.panel.lovelace.editor.card.weather-forecast.daily"
-                              ),
-                            },
-                          ] as const)
-                        : []),
-                      ...(hasForecastHourly
-                        ? ([
-                            {
-                              value: "hourly",
-                              label: localize(
-                                "ui.panel.lovelace.editor.card.weather-forecast.hourly"
-                              ),
-                            },
-                          ] as const)
-                        : []),
-                      ...(hasForecastTwiceDaily
-                        ? ([
-                            {
-                              value: "twice_daily",
-                              label: localize(
-                                "ui.panel.lovelace.editor.card.weather-forecast.twice_daily"
-                              ),
-                            },
-                          ] as const)
-                        : []),
+                      ...(hasForecastDaily ? ["daily"] : []),
+                      ...(hasForecastHourly ? ["hourly"] : []),
+                      ...(hasForecastTwiceDaily ? ["twice_daily"] : []),
                     ],
                   },
                 },
@@ -227,26 +220,8 @@ export class HuiWeatherForecastCardEditor
                 default: "show_both",
                 selector: {
                   select: {
-                    options: [
-                      {
-                        value: "show_both",
-                        label: localize(
-                          "ui.panel.lovelace.editor.card.weather-forecast.show_both"
-                        ),
-                      },
-                      {
-                        value: "show_current",
-                        label: localize(
-                          "ui.panel.lovelace.editor.card.weather-forecast.show_only_current"
-                        ),
-                      },
-                      {
-                        value: "show_forecast",
-                        label: localize(
-                          "ui.panel.lovelace.editor.card.weather-forecast.show_only_forecast"
-                        ),
-                      },
-                    ],
+                    translation_key: "forecast",
+                    options: ["show_both", "show_current", "show_forecast"],
                   },
                 },
               },
@@ -290,16 +265,22 @@ export class HuiWeatherForecastCardEditor
               },
             ] as const)
           : []),
-      ] as const
+      ] as const satisfies readonly HaFormSchema[]
+  );
+
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(
+      localize,
+      "ui.panel.lovelace.editor.card.weather-forecast"
+    )
   );
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
     const schema = this._schema(
-      this.hass.localize,
       this._forecastSupported("legacy"),
       this._forecastSupported("daily"),
       this._forecastSupported("hourly"),
@@ -319,12 +300,15 @@ export class HuiWeatherForecastCardEditor
           ? "show_current"
           : "show_forecast";
 
+    const translations = this._translations(this._localize);
+
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
         .schema=${schema}
-        .computeLabel=${this._computeLabelCallback}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -346,41 +330,6 @@ export class HuiWeatherForecastCardEditor
     delete config.forecast;
     fireEvent(this, "config-changed", { config });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    switch (schema.name) {
-      case "entity":
-        return `${this.hass!.localize(
-          "ui.panel.lovelace.editor.card.generic.entity"
-        )} (${this.hass!.localize(
-          "ui.panel.lovelace.editor.card.config.required"
-        )})`;
-      case "theme":
-        return `${this.hass!.localize(
-          "ui.panel.lovelace.editor.card.generic.theme"
-        )} (${this.hass!.localize(
-          "ui.panel.lovelace.editor.card.config.optional"
-        )})`;
-      case "forecast_type":
-        return this.hass!.localize(
-          "ui.panel.lovelace.editor.card.weather-forecast.forecast_type"
-        );
-      case "forecast_slots":
-        return this.hass!.localize(
-          "ui.panel.lovelace.editor.card.weather-forecast.forecast_slots"
-        );
-      case "forecast":
-        return this.hass!.localize(
-          "ui.panel.lovelace.editor.card.weather-forecast.weather_to_show"
-        );
-      default:
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.generic.${schema.name}`
-        );
-    }
-  };
 }
 
 declare global {

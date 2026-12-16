@@ -1,5 +1,5 @@
-import type { HassEntity } from "home-assistant-js-websocket";
-import type { HomeAssistant, HomeAssistantApi } from "../types";
+import type { HassEntityState } from "home-assistant-js-websocket";
+import type { HomeAssistantApi } from "../types";
 
 export interface InputDateTime {
   id: string;
@@ -18,7 +18,7 @@ export interface InputDateTimeMutableParams {
   has_date: boolean;
 }
 
-export const stateToIsoDateString = (entityState: HassEntity) =>
+export const stateToIsoDateString = (entityState: HassEntityState) =>
   `${entityState.attributes.year || "1970"}-${String(
     entityState.attributes.month || "01"
   ).padStart(2, "0")}-${String(entityState.attributes.day || "01").padStart(
@@ -38,11 +38,12 @@ export const setInputDateTimeValue = (
   date: string | undefined = undefined
 ) => {
   const param = { entity_id: entityId, time, date };
-  callService("input_datetime", "set_datetime", param);
+
+  return callService("input_datetime", "set_datetime", param);
 };
 
-export const fetchInputDateTime = (hass: HomeAssistant) =>
-  hass.callWS<InputDateTime[]>({ type: "input_datetime/list" });
+export const fetchInputDateTime = (callWS: HomeAssistantApi["callWS"]) =>
+  callWS<InputDateTime[]>({ type: "input_datetime/list" });
 
 export const createInputDateTime = (
   callWS: HomeAssistantApi["callWS"],
@@ -54,18 +55,21 @@ export const createInputDateTime = (
   });
 
 export const updateInputDateTime = (
-  hass: HomeAssistant,
+  callWS: HomeAssistantApi["callWS"],
   id: string,
   updates: Partial<InputDateTimeMutableParams>
 ) =>
-  hass.callWS<InputDateTime>({
+  callWS<InputDateTime>({
     type: "input_datetime/update",
     input_datetime_id: id,
     ...updates,
   });
 
-export const deleteInputDateTime = (hass: HomeAssistant, id: string) =>
-  hass.callWS({
+export const deleteInputDateTime = (
+  callWS: HomeAssistantApi["callWS"],
+  id: string
+) =>
+  callWS({
     type: "input_datetime/delete",
     input_datetime_id: id,
   });

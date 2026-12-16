@@ -3,7 +3,7 @@ import type {
   LineSeriesOption,
   ZRColor,
 } from "echarts/types/dist/shared";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { getGraphColorByIndex } from "../../common/color/colors";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import type {
@@ -30,7 +30,7 @@ export interface StatisticsChartLegendItem {
 }
 
 export interface StatisticsChartDataParams {
-  states: HassEntities;
+  states: HassEntityStates;
   formatEntityName: HomeAssistantFormatters["formatEntityName"];
   localize: LocalizeFunc;
   statisticsData: Statistics;
@@ -328,6 +328,11 @@ export function generateStatisticsChartData(
               : undefined,
           color: chartType === "bar" ? backgroundColor : borderColor,
         };
+        if (chartType === "bar") {
+          // echarts sizes bars from the smallest gap between points, so sparse
+          // data (one point, or points far apart) gets huge bars without a cap
+          (series as BarSeriesOption).barMaxWidth = 50;
+        }
         if (chartStacked) {
           series.stack = `band-stacked`;
           series.stackStrategy = "samesign";

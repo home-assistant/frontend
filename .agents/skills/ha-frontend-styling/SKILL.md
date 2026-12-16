@@ -17,6 +17,7 @@ Use this skill when editing CSS, layout, visual hierarchy, theme integration, re
 - Prefer `ha-*` components and current Web Awesome wrappers.
 - Avoid adding new legacy Material Web Components (`mwc-*`).
 - Scope styles to the component. Do not rely on global styles for component internals.
+- Themes set theme variables and design tokens by name, so renaming or removing one breaks them. The theme variables reference on contributors.home-assistant.io is generated from the frontend, but its theme guides may need a change too: follow "Documentation Elsewhere" in `ha-frontend-review`.
 
 Spacing tokens are defined in `src/resources/theme/core.globals.ts`. The scale runs from `--ha-space-1` at 4px through `--ha-space-20` at 80px in 4px increments. Common values are `--ha-space-2` at 8px, `--ha-space-4` at 16px, and `--ha-space-8` at 32px.
 

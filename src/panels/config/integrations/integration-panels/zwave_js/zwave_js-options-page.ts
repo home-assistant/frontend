@@ -1,10 +1,16 @@
+import type { Connection } from "home-assistant-js-websocket";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import { transform } from "../../../../../common/decorators/transform";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-button";
 import "../../../../../components/ha-card";
 import "../../../../../components/item/ha-list-item-base";
 import "../../../../../components/list/ha-list-base";
+import { connectionContext } from "../../../../../data/context";
 import type {
   ZWaveJSClient,
   ZWaveJSNetwork,
@@ -15,13 +21,19 @@ import {
 } from "../../../../../data/zwave_js";
 import "../../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant, Route } from "../../../../../types";
+import type { HomeAssistantConnection, Route } from "../../../../../types";
 import { showZWaveJSRebuildNetworkRoutesDialog } from "./dialog-zwave_js-rebuild-network-routes/show-dialog-zwave_js-rebuild-network-routes";
 import { showZWaveJSRemoveNodeDialog } from "./show-dialog-zwave_js-remove-node";
 
 @customElement("zwave_js-options-page")
 class ZWaveJSOptionsPage extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: connectionContext, subscribe: true })
+  @transform<HomeAssistantConnection, Connection>({
+    transformer: (value) => value?.connection,
+  })
+  private _connection?: Connection;
 
   @property({ attribute: false }) public route!: Route;
 
@@ -36,8 +48,8 @@ class ZWaveJSOptionsPage extends LitElement {
   @state() private _status?: ZWaveJSClient["state"];
 
   protected async firstUpdated() {
-    if (this.hass && this.configEntryId) {
-      const network = await fetchZwaveNetworkStatus(this.hass.connection, {
+    if (this._connection && this.configEntryId) {
+      const network = await fetchZwaveNetworkStatus(this._connection, {
         entry_id: this.configEntryId,
       });
       this._network = network;
@@ -48,9 +60,8 @@ class ZWaveJSOptionsPage extends LitElement {
   protected render() {
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
-        .header=${this.hass.localize(
+        .header=${this._localize(
           "ui.panel.config.zwave_js.dashboard.options_title"
         )}
         back-path="/config/zwave_js/dashboard?config_entry=${
@@ -64,12 +75,12 @@ class ZWaveJSOptionsPage extends LitElement {
                 ? html`<ha-list-base>
                     <ha-list-item-base wrap-headline wrap-supporting-text>
                       <span slot="headline">
-                        ${this.hass.localize(
+                        ${this._localize(
                           "ui.panel.config.zwave_js.common.rebuild_network_routes"
                         )}
                       </span>
                       <span slot="supporting-text">
-                        ${this.hass.localize(
+                        ${this._localize(
                           "ui.panel.config.zwave_js.dashboard.rebuild_routes_description"
                         )}
                       </span>
@@ -80,19 +91,19 @@ class ZWaveJSOptionsPage extends LitElement {
                         @click=${this._rebuildNetworkRoutesClicked}
                         .disabled=${this._status === "disconnected"}
                       >
-                        ${this.hass.localize(
+                        ${this._localize(
                           "ui.panel.config.zwave_js.dashboard.rebuild_routes_action"
                         )}
                       </ha-button>
                     </ha-list-item-base>
                     <ha-list-item-base wrap-headline wrap-supporting-text>
                       <span slot="headline">
-                        ${this.hass.localize(
+                        ${this._localize(
                           "ui.panel.config.zwave_js.common.remove_node"
                         )}
                       </span>
                       <span slot="supporting-text">
-                        ${this.hass.localize(
+                        ${this._localize(
                           "ui.panel.config.zwave_js.dashboard.remove_node_description"
                         )}
                       </span>
@@ -109,7 +120,7 @@ class ZWaveJSOptionsPage extends LitElement {
                               InclusionState.SmartStart)
                         }
                       >
-                        ${this.hass.localize(
+                        ${this._localize(
                           "ui.panel.config.zwave_js.dashboard.remove_node_action"
                         )}
                       </ha-button>

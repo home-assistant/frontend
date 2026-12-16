@@ -72,6 +72,7 @@ export async function getUserLocale(
   const number_format = data?.number_format;
   const time_format = data?.time_format;
   const date_format = data?.date_format;
+  const date_format_custom = data?.date_format_custom;
   const time_zone = data?.time_zone;
   const first_weekday = data?.first_weekday;
   if (language) {
@@ -82,6 +83,7 @@ export async function getUserLocale(
         number_format,
         time_format,
         date_format,
+        date_format_custom,
         time_zone,
         first_weekday,
       };
@@ -91,6 +93,7 @@ export async function getUserLocale(
     number_format,
     time_format,
     date_format,
+    date_format_custom,
     time_zone,
     first_weekday,
   };

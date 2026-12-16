@@ -11,16 +11,19 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../../../common/config/is_component_loaded";
+import { consume } from "../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { capitalizeFirstLetter } from "../../../../common/string/capitalize-first-letter";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-checkbox";
 import type { HaCheckbox } from "../../../../components/ha-checkbox";
 import type { BackupData } from "../../../../data/backup";
+import { apiContext, configContext } from "../../../../data/context";
 import { fetchHassioAddonsInfo } from "../../../../data/hassio/addon";
 import { mdiHomeAssistant } from "../../../../resources/home-assistant-logo-svg";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistantApi, HomeAssistantConfig } from "../../../../types";
 import "./ha-backup-addons-picker";
 import type { BackupAddonItem } from "./ha-backup-addons-picker";
 import "./ha-backup-formfield-label";
@@ -46,8 +49,6 @@ interface SelectedItems {
 
 @customElement("ha-backup-data-picker")
 export class HaBackupDataPicker extends LitElement {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property({ attribute: false }) public data!: BackupData;
 
   @property({ attribute: false }) public value?: BackupData;
@@ -64,17 +65,28 @@ export class HaBackupDataPicker extends LitElement {
   @consumeLocalize()
   private _localize!: LocalizeFunc;
 
+  // Not provided during onboarding
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig | undefined, boolean>({
+    transformer: (value) =>
+      !!value?.config && isComponentLoaded(value.config, "hassio"),
+  })
+  private _isHassio?: boolean;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api?: HomeAssistantApi;
+
   @state() public _addonIcons: Record<string, boolean> = {};
 
   protected firstUpdated(changedProps: PropertyValues<this>): void {
     super.firstUpdated(changedProps);
-    if (this.hass && isComponentLoaded(this.hass.config, "hassio")) {
-      this._fetchAddonInfo();
+    if (this._isHassio && this._api) {
+      this._fetchAddonInfo(this._api.callWS);
     }
   }
 
-  private async _fetchAddonInfo() {
-    const { addons } = await fetchHassioAddonsInfo(this.hass!);
+  private async _fetchAddonInfo(callWS: HomeAssistantApi["callWS"]) {
+    const { addons } = await fetchHassioAddonsInfo(callWS);
     this._addonIcons = addons.reduce<Record<string, boolean>>(
       (acc, addon) => ({
         ...acc,
@@ -312,7 +324,6 @@ export class HaBackupDataPicker extends LitElement {
                   </ha-backup-formfield-label>
                 </ha-checkbox>
                 <ha-backup-addons-picker
-                  .hass=${this.hass}
                   .value=${selectedItems.addons}
                   @value-changed=${this._addonsChanged}
                   .addons=${addonsItems}

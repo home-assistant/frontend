@@ -6,8 +6,11 @@ export interface DemoArea {
   name: string;
   floor_id?: string;
   icon?: string;
+  // An image URL, such as for an area card with `display_type: picture`
+  picture?: string;
   temperature_entity_id?: string;
   humidity_entity_id?: string;
+  occupancy_entity_id?: string;
 }
 
 let areas: AreaRegistryEntry[] = [];
@@ -19,9 +22,10 @@ export const toAreaRegistryEntry = (area: DemoArea): AreaRegistryEntry => ({
   icon: area.icon ?? null,
   temperature_entity_id: area.temperature_entity_id ?? null,
   humidity_entity_id: area.humidity_entity_id ?? null,
+  occupancy_entity_id: area.occupancy_entity_id ?? null,
   aliases: [],
   labels: [],
-  picture: null,
+  picture: area.picture ?? null,
   created_at: 0,
   modified_at: 0,
 });

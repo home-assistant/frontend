@@ -5,7 +5,10 @@ import {
   mdiTransitConnectionVariant,
 } from "@mdi/js";
 import type { ContextType } from "@lit/context";
-import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
+import type {
+  HassEntityStates,
+  HassEntityState,
+} from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -74,9 +77,9 @@ export class HaRelatedItems extends LitElement {
 
   @state()
   @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntities, HassEntities>({
+  @transform<HassEntityStates, HassEntityStates>({
     transformer: function (this: HaRelatedItems, states) {
-      const related: HassEntities = {};
+      const related: HassEntityStates = {};
       ENTITY_SECTIONS.forEach((section) => {
         this._related?.[section]?.forEach((entityId) => {
           if (states?.[entityId]) {
@@ -88,7 +91,7 @@ export class HaRelatedItems extends LitElement {
     },
     watch: ["_related"],
   })
-  private _states: HassEntities = {};
+  private _states: HassEntityStates = {};
 
   @state()
   @consume({ context: devicesContext, subscribe: true })
@@ -180,14 +183,14 @@ export class HaRelatedItems extends LitElement {
   private _relatedEntities = memoizeOne(
     (
       related: RelatedResult,
-      states: HassEntities,
+      states: HassEntityStates,
       formatEntityName: HomeAssistantFormatters["formatEntityName"],
       language: string
     ) => {
       const toEntities = (entityIds: string[] = []) =>
         entityIds
           .map((entityId) => states[entityId])
-          .filter((entity): entity is HassEntity => entity !== undefined)
+          .filter((entity): entity is HassEntityState => entity !== undefined)
           .sort((a, b) =>
             caseInsensitiveStringCompare(
               formatEntityName(a),
@@ -477,7 +480,7 @@ export class HaRelatedItems extends LitElement {
     `;
   }
 
-  private _renderEntityRow(entity: HassEntity) {
+  private _renderEntityRow(entity: HassEntityState) {
     return html`
       <ha-list-item-button
         .headline=${this._formatEntityName(entity)}

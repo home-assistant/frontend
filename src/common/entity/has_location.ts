@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 
-export const hasLocation = (stateObj: HassEntity) =>
+export const hasLocation = (stateObj: HassEntityState) =>
   "latitude" in stateObj.attributes && "longitude" in stateObj.attributes;

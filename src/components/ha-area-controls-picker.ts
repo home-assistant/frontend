@@ -1,5 +1,5 @@
 import type { ContextType } from "@lit/context";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import Fuse from "fuse.js";
@@ -29,7 +29,7 @@ import "./ha-state-icon";
 
 export interface AreaControlPickerItem extends PickerComboBoxItem {
   type?: "domain" | "entity";
-  stateObj?: HassEntity;
+  stateObj?: HassEntityState;
   domain?: string;
   deviceClass?: string;
 }

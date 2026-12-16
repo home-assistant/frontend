@@ -1,9 +1,15 @@
+import type { ContextType } from "@lit/context";
+import type { HassConfig } from "home-assistant-js-websocket";
 import type { TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { UNIT_C } from "../../../common/const";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
 import { stopPropagation } from "../../../common/dom/stop_propagation";
 import { navigate } from "../../../common/navigate";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/buttons/ha-progress-button";
 import type { HaProgressButton } from "../../../components/buttons/ha-progress-button";
 import "../../../components/ha-alert";
@@ -19,18 +25,44 @@ import "../../../components/ha-timezone-picker";
 import "../../../components/input/ha-input";
 import type { HaInput } from "../../../components/input/ha-input";
 import "../../../components/map/ha-map";
+import {
+  apiContext,
+  configContext,
+  statesContext,
+} from "../../../data/context";
 import type { ConfigUpdateValues } from "../../../data/core";
 import { saveCoreConfig } from "../../../data/core";
 import { showConfirmationDialog } from "../../../dialogs/generic/show-dialog-box";
 import "../../../layouts/hass-subpage";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistant, ValueChangedEvent } from "../../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantConfig,
+  ValueChangedEvent,
+} from "../../../types";
 
 @customElement("ha-config-section-general")
 class HaConfigSectionGeneral extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean }) public narrow = false;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig>({
+    transformer: (value) => value?.config,
+  })
+  private _hassConfig!: HassConfig;
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  @transform<HomeAssistant["states"], boolean>({
+    transformer: (states) => !!states && "zone.home" in states,
+  })
+  private _hasHomeZone = false;
 
   @state() private _submittingName = false;
 
@@ -58,14 +90,13 @@ class HaConfigSectionGeneral extends LitElement {
 
   protected render(): TemplateResult {
     const canEdit = ["storage", "default"].includes(
-      this.hass.config.config_source
+      this._hassConfig.config_source
     );
     return html`
       <hass-subpage
         back-path="/config/system"
-        .hass=${this.hass}
         .narrow=${this.narrow}
-        .header=${this.hass.localize("ui.panel.config.core.caption")}
+        .header=${this._localize("ui.panel.config.core.caption")}
       >
         <div class="content">
           ${
@@ -77,7 +108,7 @@ class HaConfigSectionGeneral extends LitElement {
             !canEdit
               ? html`
                   <ha-alert>
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.core.section.core.core_config.edit_requires_storage"
                     )}
                   </ha-alert>
@@ -98,14 +129,14 @@ class HaConfigSectionGeneral extends LitElement {
     return html`
       <ha-card
         outlined
-        .header=${this.hass.localize(
+        .header=${this._localize(
           "ui.panel.config.core.section.core.home_name_card.header"
         )}
       >
         <div class="card-content">
           <ha-input
             name="name"
-            .label=${this.hass.localize(
+            .label=${this._localize(
               "ui.panel.config.core.section.core.core_config.location_name"
             )}
             .disabled=${disabled}
@@ -119,7 +150,7 @@ class HaConfigSectionGeneral extends LitElement {
             @click=${this._updateHomeName}
             .disabled=${disabled}
           >
-            ${this.hass.localize("ui.common.save")}
+            ${this._localize("ui.common.save")}
           </ha-progress-button>
         </div>
       </ha-card>
@@ -127,17 +158,15 @@ class HaConfigSectionGeneral extends LitElement {
   }
 
   private _renderLocationCard(canEdit: boolean): TemplateResult {
-    const hasHomeZone = "zone.home" in this.hass.states;
-
     return html`
       <ha-card
         outlined
-        .header=${this.hass.localize(
+        .header=${this._localize(
           "ui.panel.config.core.section.core.location_card.header"
         )}
       >
         ${
-          hasHomeZone
+          this._hasHomeZone
             ? html`
                 <div class="card-content">
                   <ha-map
@@ -160,7 +189,7 @@ class HaConfigSectionGeneral extends LitElement {
             @click=${this._editLocation}
             .disabled=${!canEdit}
           >
-            ${this.hass.localize("ui.common.edit")}
+            ${this._localize("ui.common.edit")}
           </ha-button>
         </div>
       </ha-card>
@@ -173,13 +202,13 @@ class HaConfigSectionGeneral extends LitElement {
     return html`
       <ha-card
         outlined
-        .header=${this.hass.localize(
+        .header=${this._localize(
           "ui.panel.config.core.section.core.regional_settings_card.header"
         )}
       >
         <div class="card-content">
           <ha-timezone-picker
-            .label=${this.hass.localize(
+            .label=${this._localize(
               "ui.panel.config.core.section.core.core_config.time_zone"
             )}
             name="timeZone"
@@ -189,7 +218,7 @@ class HaConfigSectionGeneral extends LitElement {
             hide-clear-icon
           ></ha-timezone-picker>
           <ha-input
-            .label=${this.hass.localize(
+            .label=${this._localize(
               "ui.panel.config.core.section.core.core_config.elevation"
             )}
             name="elevation"
@@ -201,14 +230,14 @@ class HaConfigSectionGeneral extends LitElement {
             @change=${this._handleChange}
           >
             <span slot="end"
-              >${this.hass.localize(
+              >${this._localize(
                 "ui.panel.config.core.section.core.core_config.elevation_meters"
               )}</span
             >
           </ha-input>
           <div>
             <div>
-              ${this.hass.localize(
+              ${this._localize(
                 "ui.panel.config.core.section.core.core_config.unit_system"
               )}
             </div>
@@ -221,19 +250,19 @@ class HaConfigSectionGeneral extends LitElement {
                 .options=${[
                   {
                     value: "metric",
-                    label: this.hass.localize(
+                    label: this._localize(
                       "ui.panel.config.core.section.core.core_config.metric_example"
                     ),
-                    description: this.hass.localize(
+                    description: this._localize(
                       "ui.panel.config.core.section.core.core_config.unit_system_metric"
                     ),
                   },
                   {
                     value: "us_customary",
-                    label: this.hass.localize(
+                    label: this._localize(
                       "ui.panel.config.core.section.core.core_config.us_customary_example"
                     ),
-                    description: this.hass.localize(
+                    description: this._localize(
                       "ui.panel.config.core.section.core.core_config.unit_system_us_customary"
                     ),
                   },
@@ -248,18 +277,18 @@ class HaConfigSectionGeneral extends LitElement {
                         .disabled=${this._submittingRegional}
                         @change=${this._updateUnitsChanged}
                       >
-                        ${this.hass.localize(
+                        ${this._localize(
                           "ui.panel.config.core.section.core.core_config.update_units_label"
                         )}
                         <div slot="hint">
-                          ${this.hass.localize(
+                          ${this._localize(
                             "ui.panel.config.core.section.core.core_config.update_units_text_1"
                           )}
-                          ${this.hass.localize(
+                          ${this._localize(
                             "ui.panel.config.core.section.core.core_config.update_units_text_2"
                           )}
                           <br /><br />
-                          ${this.hass.localize(
+                          ${this._localize(
                             "ui.panel.config.core.section.core.core_config.update_units_text_3"
                           )}
                         </div>
@@ -271,7 +300,7 @@ class HaConfigSectionGeneral extends LitElement {
           </div>
           <div>
             <ha-currency-picker
-              .label=${this.hass.localize(
+              .label=${this._localize(
                 "ui.panel.config.core.section.core.core_config.currency"
               )}
               name="currency"
@@ -284,13 +313,13 @@ class HaConfigSectionGeneral extends LitElement {
               target="_blank"
               rel="noopener noreferrer"
               class="find-value"
-              >${this.hass.localize(
+              >${this._localize(
                 "ui.panel.config.core.section.core.core_config.find_currency_value"
               )}</a
             >
           </div>
           <ha-country-picker
-            .label=${this.hass.localize(
+            .label=${this._localize(
               "ui.panel.config.core.section.core.core_config.country"
             )}
             name="country"
@@ -300,7 +329,7 @@ class HaConfigSectionGeneral extends LitElement {
           ></ha-country-picker>
           <ha-language-picker
             native-name
-            .label=${this.hass.localize(
+            .label=${this._localize(
               "ui.panel.config.core.section.core.core_config.language"
             )}
             name="language"
@@ -317,7 +346,7 @@ class HaConfigSectionGeneral extends LitElement {
             @click=${this._updateRegionalSettings}
             .disabled=${disabled}
           >
-            ${this.hass.localize("ui.common.save")}
+            ${this._localize("ui.common.save")}
           </ha-progress-button>
         </div>
       </ha-card>
@@ -325,19 +354,19 @@ class HaConfigSectionGeneral extends LitElement {
   }
 
   private _configuredUnitSystem() {
-    return this.hass.config.unit_system.temperature === UNIT_C
+    return this._hassConfig.unit_system.temperature === UNIT_C
       ? "metric"
       : "us_customary";
   }
 
   protected firstUpdated(): void {
     this._unitSystem = this._configuredUnitSystem();
-    this._currency = this.hass.config.currency;
-    this._country = this.hass.config.country;
-    this._language = this.hass.config.language;
-    this._elevation = this.hass.config.elevation;
-    this._timeZone = this.hass.config.time_zone || "Etc/GMT";
-    this._name = this.hass.config.location_name;
+    this._currency = this._hassConfig.currency;
+    this._country = this._hassConfig.country;
+    this._language = this._hassConfig.language;
+    this._elevation = this._hassConfig.elevation;
+    this._timeZone = this._hassConfig.time_zone || "Etc/GMT";
+    this._name = this._hassConfig.location_name;
     this._updateUnits = true;
   }
 
@@ -370,7 +399,7 @@ class HaConfigSectionGeneral extends LitElement {
     this._error = undefined;
 
     try {
-      await saveCoreConfig(this.hass, {
+      await saveCoreConfig(this._api.callWS, {
         location_name: this._name,
       });
       button.actionSuccess();
@@ -392,16 +421,16 @@ class HaConfigSectionGeneral extends LitElement {
     if (unitSystemChanged && this._updateUnits) {
       if (
         !(await showConfirmationDialog(this, {
-          title: this.hass.localize(
+          title: this._localize(
             "ui.panel.config.core.section.core.core_config.update_units_confirm_title"
           ),
-          text: this.hass.localize(
+          text: this._localize(
             "ui.panel.config.core.section.core.core_config.update_units_confirm_text"
           ),
-          confirmText: this.hass!.localize(
+          confirmText: this._localize(
             "ui.panel.config.core.section.core.core_config.update_units_confirm_update"
           ),
-          dismissText: this.hass!.localize("ui.common.cancel"),
+          dismissText: this._localize("ui.common.cancel"),
         }))
       ) {
         return;
@@ -423,7 +452,7 @@ class HaConfigSectionGeneral extends LitElement {
     this._error = undefined;
 
     try {
-      await saveCoreConfig(this.hass, {
+      await saveCoreConfig(this._api.callWS, {
         time_zone: this._timeZone,
         elevation: Number(this._elevation),
         unit_system: this._unitSystem,

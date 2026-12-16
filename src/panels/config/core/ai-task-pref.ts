@@ -1,12 +1,17 @@
+import type { ContextType } from "@lit/context";
 import { mdiCog, mdiHelpCircleOutline, mdiStarFourPoints } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
 import type { HASSDomCurrentTargetEvent } from "../../../common/dom/fire_event";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import { supportsFeature } from "../../../common/entity/supports-feature";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import type { HaProgressButton } from "../../../components/buttons/ha-progress-button";
 import "../../../components/entity/ha-entity-picker";
 import type { HaEntityPicker } from "../../../components/entity/ha-entity-picker";
@@ -19,28 +24,41 @@ import {
   saveAITaskPreferences,
   type AITaskPreferences,
 } from "../../../data/ai_task";
+import {
+  apiContext,
+  brandsAccessTokenContext,
+  configContext,
+  connectionContext,
+  entitiesContext,
+  uiContext,
+} from "../../../data/context";
 import type { EntityConfigFlow } from "../../../dialogs/config-flow/entity-config-flow";
 import {
   fetchEntityConfigFlow,
   showEntityConfigFlow,
 } from "../../../dialogs/config-flow/entity-config-flow";
-import type { HomeAssistant, ValueChangedEvent } from "../../../types";
+import type {
+  HomeAssistantConfig,
+  HomeAssistantConnection,
+  HomeAssistantUI,
+  ValueChangedEvent,
+} from "../../../types";
 import { brandsUrl } from "../../../util/brands-url";
-import { documentationUrl } from "../../../util/documentation-url";
+import { documentationUrlForVersion } from "../../../util/documentation-url";
 
 type EntityPreferenceKey = Exclude<
   keyof AITaskPreferences,
   "allow_automatic_evaluation"
 >;
 
-const filterGenData = (entity: HassEntity) =>
+const filterGenData = (entity: HassEntityState) =>
   computeDomain(entity.entity_id) === "ai_task" &&
   supportsFeature(entity, AITaskEntityFeature.GENERATE_DATA);
-const filterGenImage = (entity: HassEntity) =>
+const filterGenImage = (entity: HassEntityState) =>
   computeDomain(entity.entity_id) === "ai_task" &&
   supportsFeature(entity, AITaskEntityFeature.GENERATE_IMAGE);
 
-const filterEvaluate = (entity: HassEntity) =>
+const filterEvaluate = (entity: HassEntityState) =>
   computeDomain(entity.entity_id) === "ai_task" &&
   supportsFeature(entity, AITaskEntityFeature.EVALUATE);
 
@@ -48,7 +66,39 @@ const filterEvaluate = (entity: HassEntity) =>
 export class AITaskPref extends LitElement {
   @property({ type: Boolean, reflect: true }) public narrow = false;
 
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities!: ContextType<typeof entitiesContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig>({
+    transformer: (value) => value?.config,
+  })
+  private _hassConfig!: HassConfig;
+
+  @state()
+  @consume({ context: connectionContext, subscribe: true })
+  @transform<HomeAssistantConnection, string | undefined>({
+    transformer: (value) => value?.hassUrl(),
+  })
+  private _hassUrl?: string;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, boolean | undefined>({
+    transformer: (value) => value?.themes?.darkMode,
+  })
+  private _darkMode?: boolean;
+
+  @state()
+  @consume({ context: brandsAccessTokenContext, subscribe: true })
+  // @ts-ignore re-render trigger only, its value is never read
+  private _brandsAccessToken?: string;
 
   @state() private _prefs?: AITaskPreferences;
 
@@ -62,10 +112,10 @@ export class AITaskPref extends LitElement {
 
   protected firstUpdated(changedProps: PropertyValues<this>) {
     super.firstUpdated(changedProps);
-    if (!this.hass || !isComponentLoaded(this.hass.config, "ai_task")) {
+    if (!isComponentLoaded(this._hassConfig, "ai_task")) {
       return;
     }
-    fetchAITaskPreferences(this.hass.callWS).then((prefs) => {
+    fetchAITaskPreferences(this._api.callWS).then((prefs) => {
       this._prefs = prefs;
       this._updateConfigFlow("gen_data_entity_id");
       this._updateConfigFlow("gen_image_entity_id");
@@ -77,7 +127,7 @@ export class AITaskPref extends LitElement {
     const disabled =
       this._saving ||
       (this._prefs === undefined &&
-        isComponentLoaded(this.hass.config, "ai_task"));
+        isComponentLoaded(this._hassConfig, "ai_task"));
     return html`
       <ha-card outlined>
         <h1 class="card-header">
@@ -87,21 +137,24 @@ export class AITaskPref extends LitElement {
               {
                 domain: "ai_task",
                 type: "icon",
-                darkOptimized: this.hass.themes?.darkMode,
+                darkOptimized: this._darkMode,
               },
-              this.hass.auth.data.hassUrl
+              this._hassUrl
             )}
             crossorigin="anonymous"
             referrerpolicy="no-referrer"
-          />${this.hass.localize("ui.panel.config.ai_task.header")}
+          />${this._localize("ui.panel.config.ai_task.header")}
         </h1>
         <div class="header-actions">
           <ha-icon-button
-            .label=${this.hass.localize(
+            .label=${this._localize(
               "ui.panel.config.cloud.account.alexa.link_learn_how_it_works"
             )}
             .path=${mdiHelpCircleOutline}
-            href=${documentationUrl(this.hass, "/integrations/ai_task/")}
+            href=${documentationUrlForVersion(
+              this._hassConfig.version,
+              "/integrations/ai_task/"
+            )}
             target="_blank"
             rel="noreferrer"
             class="icon-link"
@@ -109,7 +162,7 @@ export class AITaskPref extends LitElement {
         </div>
         <div class="card-content">
           <p>
-            ${this.hass!.localize("ui.panel.config.ai_task.description", {
+            ${this._localize("ui.panel.config.ai_task.description", {
               button: html`<ha-svg-icon
                 .path=${mdiStarFourPoints}
               ></ha-svg-icon>`,
@@ -117,54 +170,50 @@ export class AITaskPref extends LitElement {
           </p>
           <ha-settings-row .narrow=${this.narrow}>
             <span slot="heading">
-              ${this.hass!.localize("ui.panel.config.ai_task.gen_data_header")}
+              ${this._localize("ui.panel.config.ai_task.gen_data_header")}
             </span>
             <span slot="description">
-              ${this.hass!.localize(
-                "ui.panel.config.ai_task.gen_data_description"
-              )}
+              ${this._localize("ui.panel.config.ai_task.gen_data_description")}
             </span>
             ${this._renderPicker(
               "gen_data_entity_id",
               filterGenData,
-              this.hass.localize("ui.panel.config.ai_task.gen_data_header"),
-              this.hass.localize("ui.panel.config.ai_task.gen_data_settings")
+              this._localize("ui.panel.config.ai_task.gen_data_header"),
+              this._localize("ui.panel.config.ai_task.gen_data_settings")
             )}
           </ha-settings-row>
           <ha-settings-row .narrow=${this.narrow}>
             <span slot="heading">
-              ${this.hass!.localize("ui.panel.config.ai_task.gen_image_header")}
+              ${this._localize("ui.panel.config.ai_task.gen_image_header")}
             </span>
             <span slot="description">
-              ${this.hass!.localize(
-                "ui.panel.config.ai_task.gen_image_description"
-              )}
+              ${this._localize("ui.panel.config.ai_task.gen_image_description")}
             </span>
             ${this._renderPicker(
               "gen_image_entity_id",
               filterGenImage,
-              this.hass.localize("ui.panel.config.ai_task.gen_image_header"),
-              this.hass.localize("ui.panel.config.ai_task.gen_image_settings")
+              this._localize("ui.panel.config.ai_task.gen_image_header"),
+              this._localize("ui.panel.config.ai_task.gen_image_settings")
             )}
           </ha-settings-row>
           <ha-settings-row .narrow=${this.narrow}>
             <span slot="heading">
-              ${this.hass.localize("ui.panel.config.ai_task.evaluate_header")}
+              ${this._localize("ui.panel.config.ai_task.evaluate_header")}
             </span>
             <span slot="description">
-              ${this.hass.localize("ui.panel.config.ai_task.evaluate_description")}
+              ${this._localize("ui.panel.config.ai_task.evaluate_description")}
             </span>
             ${this._renderPicker(
               "evaluate_entity_id",
               filterEvaluate,
-              this.hass.localize("ui.panel.config.ai_task.evaluate_header"),
-              this.hass.localize("ui.panel.config.ai_task.evaluate_settings")
+              this._localize("ui.panel.config.ai_task.evaluate_header"),
+              this._localize("ui.panel.config.ai_task.evaluate_settings")
             )}
           </ha-settings-row>
         </div>
         <div class="card-actions">
           <ha-progress-button .disabled=${disabled} @click=${this._update}>
-            ${this.hass!.localize("ui.common.save")}
+            ${this._localize("ui.common.save")}
           </ha-progress-button>
         </div>
       </ha-card>
@@ -173,7 +222,7 @@ export class AITaskPref extends LitElement {
 
   private _renderPicker(
     key: EntityPreferenceKey,
-    entityFilter: (entity: HassEntity) => boolean,
+    entityFilter: (entity: HassEntityState) => boolean,
     label: string,
     settingsLabel: string
   ) {
@@ -186,7 +235,7 @@ export class AITaskPref extends LitElement {
           .disabled=${
             this._saving ||
             (this._prefs === undefined &&
-              isComponentLoaded(this.hass.config, "ai_task"))
+              isComponentLoaded(this._hassConfig, "ai_task"))
           }
           .value=${this._entityId(key) ?? undefined}
           .entityFilter=${entityFilter}
@@ -218,7 +267,11 @@ export class AITaskPref extends LitElement {
     let configFlow: EntityConfigFlow | undefined;
     try {
       configFlow = entityId
-        ? await fetchEntityConfigFlow(this.hass, this.hass.entities, entityId)
+        ? await fetchEntityConfigFlow(
+            this._api.callWS,
+            this._entities,
+            entityId
+          )
         : undefined;
     } catch (_err) {
       configFlow = undefined;
@@ -245,7 +298,7 @@ export class AITaskPref extends LitElement {
     const key = ev.currentTarget.dataset.name as EntityPreferenceKey;
     const configFlow = this._configFlows[key];
     if (configFlow) {
-      showEntityConfigFlow(this, this.hass, configFlow);
+      showEntityConfigFlow(this, this._api, configFlow);
     }
   }
 
@@ -258,7 +311,10 @@ export class AITaskPref extends LitElement {
     this._saving = true;
 
     try {
-      this._prefs = await saveAITaskPreferences(this.hass, this._pendingPrefs);
+      this._prefs = await saveAITaskPreferences(
+        this._api.callWS,
+        this._pendingPrefs
+      );
       this._pendingPrefs = {};
       button.actionSuccess();
     } catch {

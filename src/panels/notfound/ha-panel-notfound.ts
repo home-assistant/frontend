@@ -1,9 +1,16 @@
 import type { PropertyValues } from "lit";
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../common/decorators/consume";
+import { internationalizationContext } from "../../data/context";
 import type { LovelaceConfig } from "../../data/lovelace/config/types";
 import { NOT_FOUND_PANEL } from "../../data/panel";
-import type { HomeAssistant, PanelInfo, Route } from "../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantInternationalization,
+  PanelInfo,
+  Route,
+} from "../../types";
 import type { EmptyStateCardConfig } from "../lovelace/cards/types";
 import "../lovelace/hui-root";
 import type { Lovelace } from "../lovelace/types";
@@ -18,24 +25,29 @@ class HaPanelNotFound extends LitElement {
 
   @property({ attribute: false }) public panel?: PanelInfo;
 
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
   @state() private _lovelace?: Lovelace;
 
-  public willUpdate(changedProps: PropertyValues<this>) {
+  public willUpdate(changedProps: PropertyValues) {
     if (!this.hasUpdated) {
       this._setup();
       return;
     }
 
-    if (changedProps.has("hass")) {
-      const oldHass = changedProps.get("hass") as this["hass"];
-      if (oldHass && oldHass.localize !== this.hass.localize) {
+    if (changedProps.has("_i18n")) {
+      const oldI18n = changedProps.get("_i18n") as
+        HomeAssistantInternationalization | undefined;
+      if (oldI18n && oldI18n.localize !== this._i18n.localize) {
         this._setLovelace();
       }
     }
   }
 
   private async _setup() {
-    await this.hass.loadFragmentTranslation("lovelace");
+    await this._i18n.loadFragmentTranslation("lovelace");
     this._setLovelace();
   }
 
@@ -66,13 +78,13 @@ class HaPanelNotFound extends LitElement {
               type: "empty-state",
               content_only: true,
               icon: "mdi:lock",
-              title: this.hass.localize("ui.panel.notfound.no_access_title"),
-              content: this.hass.localize(
+              title: this._i18n.localize("ui.panel.notfound.no_access_title"),
+              content: this._i18n.localize(
                 "ui.panel.notfound.no_access_content"
               ),
               buttons: [
                 {
-                  text: this.hass.localize(
+                  text: this._i18n.localize(
                     "ui.panel.notfound.no_access_go_to_profile"
                   ),
                   tap_action: {
@@ -93,7 +105,7 @@ class HaPanelNotFound extends LitElement {
       editMode: false,
       urlPath: NOT_FOUND_PANEL,
       mode: "generated",
-      locale: this.hass.locale,
+      locale: this._i18n.locale,
       enableFullEditMode: () => undefined,
       saveConfig: async () => undefined,
       deleteConfig: async () => undefined,

@@ -1,7 +1,7 @@
 import type { ContextType } from "@lit/context";
 import type { RenderItemFunction } from "@lit-labs/virtualizer/virtualize";
 import { mdiPlus } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { LitElement, html, nothing } from "lit";
 import type { TemplateResult, PropertyValues } from "lit";
 import {
@@ -98,7 +98,7 @@ export class HaLabelPicker extends LitElement {
   /**
    * List of labels to be excluded.
    * @type {Array}
-   * @attr exclude-labels
+   * @attr exclude-label
    */
   @property({ type: Array, attribute: "exclude-label" })
   public excludeLabels?: string[];
@@ -107,7 +107,7 @@ export class HaLabelPicker extends LitElement {
   public deviceFilter?: HaDevicePickerDeviceFilterFunc;
 
   @property({ attribute: false })
-  public entityFilter?: (entity: HassEntity) => boolean;
+  public entityFilter?: (entity: HassEntityState) => boolean;
 
   @property({ type: Boolean }) public disabled = false;
 

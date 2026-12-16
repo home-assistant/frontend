@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { describe, expect, it } from "vitest";
 
 import type { HomeAssistant } from "../../../src/types";
@@ -9,13 +9,13 @@ import {
   usedEntityTypes,
 } from "../../../src/data/entity/entity_type";
 
-const state = (entityId: string, deviceClass?: string): HassEntity =>
+const state = (entityId: string, deviceClass?: string): HassEntityState =>
   ({
     entity_id: entityId,
     attributes: deviceClass ? { device_class: deviceClass } : {},
-  }) as unknown as HassEntity;
+  }) as unknown as HassEntityState;
 
-const makeStates = (...entities: HassEntity[]): HomeAssistant["states"] =>
+const makeStates = (...entities: HassEntityState[]): HomeAssistant["states"] =>
   Object.fromEntries(entities.map((entity) => [entity.entity_id, entity]));
 
 describe("parseEntityType", () => {

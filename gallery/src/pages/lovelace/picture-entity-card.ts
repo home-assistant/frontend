@@ -23,6 +23,13 @@ const ENTITIES = [
     },
   },
   {
+    entity_id: "light.living_room_ceiling_accent_lights",
+    state: "on",
+    attributes: {
+      friendly_name: "Living Room Ceiling Accent Lights",
+    },
+  },
+  {
     entity_id: "person.paulus",
     state: "home",
     attributes: {
@@ -71,6 +78,14 @@ const CONFIGS = [
     config: {
       type: "picture-entity",
       entity: "person.paulus",
+    },
+  },
+  {
+    heading: "Long name",
+    config: {
+      type: "picture-entity",
+      image: "/images/living_room.png",
+      entity: "light.living_room_ceiling_accent_lights",
     },
   },
   {

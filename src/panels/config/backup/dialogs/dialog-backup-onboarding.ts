@@ -1,8 +1,10 @@
 import { mdiClose, mdiContentCopy, mdiDownload } from "@mdi/js";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, query, state } from "lit/decorators";
+import type { ContextType } from "@lit/context";
+import { customElement, query, state } from "lit/decorators";
 import { isComponentLoaded } from "../../../../common/config/is_component_loaded";
+import { consume } from "../../../../common/decorators/consume";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { copyToClipboard } from "../../../../common/util/copy-clipboard";
 import "../../../../components/ha-button";
@@ -29,9 +31,14 @@ import {
   HASSIO_LOCAL_AGENT,
   updateBackupConfig,
 } from "../../../../data/backup";
+import {
+  apiContext,
+  configContext,
+  internationalizationContext,
+} from "../../../../data/context";
 import type { HassDialog } from "../../../../dialogs/make-dialog-manager";
 import { haStyle, haStyleDialog } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistantApi, HomeAssistantConfig } from "../../../../types";
 import { showToast } from "../../../../util/toast";
 import "../components/config/ha-backup-config-agents";
 import "../components/config/ha-backup-config-data";
@@ -87,7 +94,16 @@ class DialogBackupOnboarding
   extends DirtyStateProviderMixin<BackupConfig>()(LitElement)
   implements HassDialog
 {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: HomeAssistantConfig;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @state() private _open = false;
 
@@ -101,10 +117,20 @@ class DialogBackupOnboarding
 
   public showDialog(params: BackupOnboardingDialogParams): void {
     this._params = params;
+    this._open = true;
+  }
 
-    if (this._params.config?.create_backup.password) {
+  protected willUpdate(changedProps: PropertyValues) {
+    super.willUpdate(changedProps);
+    if (changedProps.has("_params") && this._params) {
+      this._initConfig(this._params);
+    }
+  }
+
+  private _initConfig(params: BackupOnboardingDialogParams) {
+    if (params.config?.create_backup.password) {
       // onboarding wizard was started before, but not finished.
-      this._config = this._params.config;
+      this._config = params.config;
       this._step = "setup";
     } else {
       this._step = this._firstStep;
@@ -118,7 +144,6 @@ class DialogBackupOnboarding
       };
     }
 
-    this._open = true;
     this._initDirtyTracking({ type: "deep" }, this._config!);
   }
 
@@ -158,7 +183,7 @@ class DialogBackupOnboarding
       automatic_backups_configured: done,
     };
 
-    if (isComponentLoaded(this.hass.config, "hassio")) {
+    if (isComponentLoaded(this._hassConfig.config, "hassio")) {
       params.create_backup!.include_folders =
         this._config.create_backup.include_folders || [];
       params.create_backup!.include_all_addons =
@@ -167,7 +192,7 @@ class DialogBackupOnboarding
         this._config.create_backup.include_addons || [];
     }
 
-    await updateBackupConfig(this.hass, params);
+    await updateBackupConfig(this._api.callWS, params);
   }
 
   private async _done() {
@@ -230,7 +255,7 @@ class DialogBackupOnboarding
                 <ha-icon-button
                   slot="headerNavigationIcon"
                   data-dialog="close"
-                  .label=${this.hass.localize("ui.common.close")}
+                  .label=${this._i18n.localize("ui.common.close")}
                   .path=${mdiClose}
                 ></ha-icon-button>
               `
@@ -254,7 +279,7 @@ class DialogBackupOnboarding
                             @click=${this._done}
                             .disabled=${!this._isStepValid()}
                           >
-                            ${this.hass.localize(
+                            ${this._i18n.localize(
                               "ui.panel.config.backup.dialogs.onboarding.save_and_create"
                             )}
                           </ha-button>
@@ -265,7 +290,7 @@ class DialogBackupOnboarding
                             @click=${this._nextStep}
                             .disabled=${!this._isStepValid()}
                           >
-                            ${this.hass.localize("ui.common.next")}
+                            ${this._i18n.localize("ui.common.next")}
                           </ha-button>
                         `
                   }
@@ -280,7 +305,7 @@ class DialogBackupOnboarding
   private get _defaultAgents(): string[] {
     const agents: string[] = [];
     // Enable local location by default
-    if (isComponentLoaded(this.hass.config, "hassio")) {
+    if (isComponentLoaded(this._hassConfig.config, "hassio")) {
       agents.push(HASSIO_LOCAL_AGENT);
     } else {
       agents.push(CORE_LOCAL_AGENT);
@@ -295,7 +320,7 @@ class DialogBackupOnboarding
   private _useRecommended() {
     if (!this._config?.create_backup.password) {
       // this should not happen, if there is no password set, restart the wizard
-      this.showDialog(this._params!);
+      this._initConfig(this._params!);
       return;
     }
     this._config = {
@@ -317,7 +342,7 @@ class DialogBackupOnboarding
       case "schedule":
       case "data":
       case "locations":
-        return this.hass.localize(
+        return this._i18n.localize(
           `ui.panel.config.backup.dialogs.onboarding.${this._step}.title`
         );
       default:
@@ -356,12 +381,12 @@ class DialogBackupOnboarding
               alt="Casita Home Assistant logo"
             />
             <h1>
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.backup.dialogs.onboarding.welcome.title"
               )}
             </h1>
             <p class="secondary">
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.backup.dialogs.onboarding.welcome.description"
               )}
             </p>
@@ -370,7 +395,7 @@ class DialogBackupOnboarding
       case "key":
         return html`
           <p>
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.backup.dialogs.onboarding.key.description"
             )}
           </p>
@@ -378,18 +403,18 @@ class DialogBackupOnboarding
             <p>${this._config.create_backup.password}</p>
             <ha-icon-button
               .path=${mdiContentCopy}
-              .label=${this.hass.localize("ui.common.copy")}
+              .label=${this._i18n.localize("ui.common.copy")}
               @click=${this._copyKeyToClipboard}
             ></ha-icon-button>
           </div>
-          <ha-row-item>
+          <ha-row-item wrap-supporting-text>
             <span slot="headline">
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.backup.encryption_key.download_emergency_kit"
               )}
             </span>
             <span slot="supporting-text">
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.backup.encryption_key.download_emergency_kit_description"
               )}
             </span>
@@ -400,7 +425,7 @@ class DialogBackupOnboarding
               @click=${this._downloadKey}
             >
               <ha-svg-icon .path=${mdiDownload} slot="start"></ha-svg-icon>
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.backup.encryption_key.download_emergency_kit_action"
               )}
             </ha-button>
@@ -411,12 +436,12 @@ class DialogBackupOnboarding
           <ha-list-base class="full">
             <ha-list-item-button @click=${this._useRecommended}>
               <span slot="headline">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.backup.dialogs.onboarding.setup.recommended_heading"
                 )}
               </span>
               <span slot="supporting-text">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.backup.dialogs.onboarding.setup.recommended_description"
                 )}
               </span>
@@ -424,12 +449,12 @@ class DialogBackupOnboarding
             </ha-list-item-button>
             <ha-list-item-button @click=${this._nextStep}>
               <span slot="headline">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.backup.dialogs.onboarding.setup.custom_heading"
                 )}
               </span>
               <span slot="supporting-text">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.backup.dialogs.onboarding.setup.custom_description"
                 )}
               </span>
@@ -440,12 +465,11 @@ class DialogBackupOnboarding
       case "schedule":
         return html`
           <p>
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.backup.dialogs.onboarding.schedule.description"
             )}
           </p>
           <ha-backup-config-schedule
-            .hass=${this.hass}
             .value=${this._config}
             @value-changed=${this._scheduleChanged}
           ></ha-backup-config-schedule>
@@ -453,12 +477,11 @@ class DialogBackupOnboarding
       case "data":
         return html`
           <p>
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.backup.dialogs.onboarding.data.description"
             )}
           </p>
           <ha-backup-config-data
-            .hass=${this.hass}
             .value=${this._dataConfig(this._config)}
             @value-changed=${this._dataChanged}
             force-home-assistant
@@ -468,12 +491,11 @@ class DialogBackupOnboarding
       case "locations":
         return html`
           <p>
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.backup.dialogs.onboarding.locations.description"
             )}
           </p>
           <ha-backup-config-agents
-            .hass=${this.hass}
             .value=${this._config.create_backup.agent_ids}
             .cloudStatus=${this._params!.cloudStatus}
             @value-changed=${this._agentsConfigChanged}
@@ -488,7 +510,13 @@ class DialogBackupOnboarding
     if (!key) {
       return;
     }
-    downloadEmergencyKit(this.hass, key);
+    downloadEmergencyKit(
+      this._i18n.localize,
+      this._i18n.locale,
+      this._hassConfig.config,
+      this._hassConfig.auth.data.hassUrl,
+      key
+    );
   }
 
   private async _copyKeyToClipboard() {
@@ -497,7 +525,7 @@ class DialogBackupOnboarding
       this._copyContainer!
     );
     showToast(this, {
-      message: this.hass.localize("ui.common.copied_clipboard"),
+      message: this._i18n.localize("ui.common.copied_clipboard"),
     });
   }
 

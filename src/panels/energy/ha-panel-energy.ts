@@ -1,16 +1,28 @@
+import type { Connection } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../common/decorators/consume";
+import { transform } from "../../common/decorators/transform";
 import { navigate } from "../../common/navigate";
 import { sanitizeNavigationPath } from "../../common/url/sanitize-navigation-path";
 import "../../components/ha-alert";
 import "../../components/ha-icon-button-arrow-prev";
 import "../../components/ha-menu-button";
+import {
+  connectionContext,
+  internationalizationContext,
+} from "../../data/context";
 import type { EnergyFrontendSystemData } from "../../data/frontend";
 import { fetchFrontendSystemData } from "../../data/frontend";
 import type { LovelaceConfig } from "../../data/lovelace/config/types";
 import { haStyle } from "../../resources/styles";
-import type { HomeAssistant, PanelInfo } from "../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantConnection,
+  HomeAssistantInternationalization,
+  PanelInfo,
+} from "../../types";
 import { generateLovelaceDashboardStrategy } from "../lovelace/strategies/get-strategy";
 import "../lovelace/hui-root";
 import type { Lovelace } from "../lovelace/types";
@@ -23,6 +35,16 @@ class PanelEnergy extends LitElement {
   @property({ type: Boolean, reflect: true }) public narrow = false;
 
   @property({ attribute: false }) public panel?: PanelInfo;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @consume({ context: connectionContext, subscribe: true })
+  @transform<HomeAssistantConnection, Connection>({
+    transformer: ({ connection }) => connection,
+  })
+  private _connection!: Connection;
 
   @state() private _lovelace?: Lovelace;
 
@@ -58,8 +80,8 @@ class PanelEnergy extends LitElement {
 
   private async _setup() {
     await Promise.all([
-      this.hass.loadFragmentTranslation("lovelace"),
-      this.hass.loadFragmentTranslation("energy"),
+      this._i18n.loadFragmentTranslation("lovelace"),
+      this._i18n.loadFragmentTranslation("energy"),
       this._loadSystemData(),
     ]);
     this._loadConfig();
@@ -67,10 +89,7 @@ class PanelEnergy extends LitElement {
 
   private async _loadSystemData() {
     try {
-      const data = await fetchFrontendSystemData(
-        this.hass.connection,
-        "energy"
-      );
+      const data = await fetchFrontendSystemData(this._connection, "energy");
       this._config = data || {};
     } catch (_err) {
       this._config = {};
@@ -124,7 +143,7 @@ class PanelEnergy extends LitElement {
       editMode: false,
       urlPath: "energy",
       mode: "generated",
-      locale: this.hass.locale,
+      locale: this._i18n.locale,
       enableFullEditMode: () => undefined,
       saveConfig: async () => undefined,
       deleteConfig: async () => undefined,
@@ -138,7 +157,7 @@ class PanelEnergy extends LitElement {
       return html`
         <div class="centered">
           <ha-alert alert-type="error">
-            ${this.hass.localize("ui.panel.energy.error_loading_preferences", {
+            ${this._i18n.localize("ui.panel.energy.error_loading_preferences", {
               error: this._error,
             })}
           </ha-alert>
@@ -178,6 +197,7 @@ class PanelEnergy extends LitElement {
       overview: "electricity",
       electricity: "electricity",
       gas: "gas",
+      heat: "heat",
       water: "water",
       now: "electricity",
     };

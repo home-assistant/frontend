@@ -3,13 +3,9 @@ import "../../../../../src/components/ha-form/ha-form";
 import type { HaForm } from "../../../../../src/components/ha-form/ha-form";
 import type { StateTrigger } from "../../../../../src/data/automation";
 import { HaStateTrigger } from "../../../../../src/panels/config/automation/trigger/types/ha-automation-trigger-state";
-import type { HomeAssistant } from "../../../../../src/types";
-
-const HASS = { localize: (key: string) => key } as unknown as HomeAssistant;
 
 const createEditor = (trigger: StateTrigger) => {
   const editor = new HaStateTrigger();
-  editor.hass = HASS;
   editor.trigger = trigger;
   return editor;
 };

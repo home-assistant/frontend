@@ -5,24 +5,27 @@ import {
   addMinutes,
   differenceInMilliseconds,
 } from "date-fns";
-import type { HomeAssistant } from "../../types";
+import type { HassConfig } from "home-assistant-js-websocket";
+import type { FrontendLocaleData } from "../../data/translation";
 import { TimeZone } from "../../data/translation";
 import { parseTimeString } from "../datetime/check_time";
 import type { TimeCondition } from "../../panels/lovelace/common/validate-condition";
 
 /**
  * Calculate milliseconds until next time boundary for a time condition
- * @param hass Home Assistant object
+ * @param locale User locale (time zone preference)
+ * @param config Core config (server time zone)
  * @param timeCondition Time condition to calculate next update for
  * @returns Milliseconds until next boundary, or undefined if no boundaries
  */
 export function calculateNextTimeUpdate(
-  hass: HomeAssistant,
+  locale: FrontendLocaleData,
+  config: HassConfig,
   { after, before, weekdays }: Omit<TimeCondition, "condition">
 ): number | undefined {
   const timezone =
-    hass.locale.time_zone === TimeZone.server
-      ? hass.config.time_zone
+    locale.time_zone === TimeZone.server
+      ? config.time_zone
       : Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   const now = new TZDate(new Date(), timezone);

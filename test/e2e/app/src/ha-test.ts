@@ -214,7 +214,10 @@ export class HaTest extends HomeAssistantAppEl {
         (entry) => !msg.domain || entry.domain === msg.domain
       );
     });
-    hass.mockWS("radio_frequency/list", () => ({ transmitters: [] }));
+    hass.mockWS("radio_frequency/list", () => ({
+      transmitters: [],
+      receivers: [],
+    }));
     hass.mockWS("calendar/event/subscribe", (_msg, _currentHass, onChange) => {
       onChange?.({ events: [] });
       return () => undefined;

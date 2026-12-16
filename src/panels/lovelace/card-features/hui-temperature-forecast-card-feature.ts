@@ -2,7 +2,7 @@ import { ResizeController } from "@lit-labs/observers/resize-controller";
 import type {
   Connection,
   HassConfig,
-  HassEntity,
+  HassEntityState,
   UnsubscribeFunc,
 } from "home-assistant-js-websocket";
 import type { PropertyValues, TemplateResult } from "lit";
@@ -18,6 +18,7 @@ import { transform } from "../../../common/decorators/transform";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import type { FrontendLocaleData } from "../../../data/translation";
 import "../../../components/ha-spinner";
+import { SkeletonLoadingController } from "../../../components/skeleton/skeleton-loading-controller";
 import {
   configContext,
   connectionContext,
@@ -82,7 +83,7 @@ class HuiTemperatureForecastCardFeature
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState;
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
@@ -117,6 +118,16 @@ class HuiTemperatureForecastCardFeature
   @state() private _forecast?: ForecastAttribute[];
 
   @state() private _error?: string;
+
+  // Only while there's a forecast to wait for
+  protected readonly _skeletonLoading = new SkeletonLoadingController(
+    this,
+    () =>
+      !this._forecast &&
+      !this._error &&
+      supportsForecast(this._stateObj) &&
+      this._resolvedForecastType() !== undefined
+  );
 
   private _subscribed?: Promise<UnsubscribeFunc | undefined>;
 
@@ -182,6 +193,16 @@ class HuiTemperatureForecastCardFeature
     if (changedProps.has("_config")) {
       if (this._resolvedForecastType() !== this._subscribedType) return true;
     }
+
+    // Forecast support or the connection can arrive after the first update,
+    // when there was nothing to subscribe to yet
+    if (
+      !this._subscribed &&
+      !this._error &&
+      (changedProps.has("_stateObj") || changedProps.has("_connection"))
+    ) {
+      return true;
+    }
     return false;
   }
 
@@ -226,7 +247,7 @@ class HuiTemperatureForecastCardFeature
     }
     if (!this._forecast) {
       return html`
-        <div class="container loading">
+        <div class="container loading" data-skeleton="block">
           <ha-spinner size="small"></ha-spinner>
         </div>
       `;

@@ -1,7 +1,9 @@
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { LitElement, css, html } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-ripple";
 import {
   getCustomBadgeEntry,
@@ -16,6 +18,8 @@ import "../../badges/hui-badge";
 export class HuiSuggestionBadge extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
   @property({ attribute: false }) public suggestion!: BadgeSuggestion;
 
   protected render(): TemplateResult {
@@ -27,9 +31,8 @@ export class HuiSuggestionBadge extends LitElement {
       badgeName = getCustomBadgeEntry(customType)?.name ?? customType;
     } else {
       badgeName =
-        this.hass.localize(
-          `ui.panel.lovelace.editor.badge.${type}.name` as any
-        ) || type;
+        this._localize(`ui.panel.lovelace.editor.badge.${type}.name` as any) ||
+        type;
     }
     const label = suggestion.label
       ? `${badgeName} - ${suggestion.label}`

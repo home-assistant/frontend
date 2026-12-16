@@ -1,20 +1,44 @@
+import { ContextProvider } from "@lit/context";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  configContext,
+  formattersContext,
+  internationalizationContext,
+} from "../../../../src/data/context";
 import "../../../../src/panels/lovelace/components/hui-generic-entity-row";
+import type {
+  HomeAssistantConfig,
+  HomeAssistantFormatters,
+  HomeAssistantInternationalization,
+} from "../../../../src/types";
 import { createMockEntityState, createMockHass } from "../../../fixtures/hass";
 
 const mountRow = async (catchInteraction = false) => {
-  const row = document.createElement("hui-generic-entity-row");
-  row.hass = createMockHass({
-    "input_boolean.porch": createMockEntityState("input_boolean.porch", "off"),
+  const hass = createMockHass();
+  const host = document.createElement("div");
+  new ContextProvider(host, {
+    context: internationalizationContext,
+    initialValue: hass as HomeAssistantInternationalization,
   });
+  new ContextProvider(host, {
+    context: configContext,
+    initialValue: hass as HomeAssistantConfig,
+  });
+  new ContextProvider(host, {
+    context: formattersContext,
+    initialValue: hass as HomeAssistantFormatters,
+  });
+  const row = document.createElement("hui-generic-entity-row");
+  row.stateObj = createMockEntityState("input_boolean.porch", "off");
   row.config = { entity: "input_boolean.porch" };
   row.catchInteraction = catchInteraction;
   const control = document.createElement("button");
   row.append(control);
-  document.body.append(row);
+  host.append(row);
+  document.body.append(host);
   await row.updateComplete;
   const moreInfo = vi.fn();
-  row.addEventListener("hass-more-info", moreInfo);
+  row.addEventListener("hass-action", moreInfo);
   return {
     control,
     moreInfo,

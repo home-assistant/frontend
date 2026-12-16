@@ -5,15 +5,18 @@ import {
   mdiPowerCycle,
   mdiRefresh,
 } from "@mdi/js";
-import type { CSSResultGroup } from "lit";
+import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
+import { consume } from "../../common/decorators/consume";
+import { consumeLocalize } from "../../common/decorators/consume-context-entry";
+import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import type { HASSDomCurrentTargetEvent } from "../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../common/translations/localize";
 import "../../components/animation/ha-fade-in";
 import "../../components/ha-adaptive-dialog";
-import "../../components/ha-alert";
 import "../../components/ha-expansion-panel";
 import "../../components/ha-icon-next";
 import "../../components/ha-spinner";
@@ -22,32 +25,42 @@ import type { HaListItemButton } from "../../components/item/ha-list-item-button
 import "../../components/list/ha-list-base";
 import "../../components/progress/ha-progress-bar";
 import {
-  getBackupState,
-  type BackupManagerState,
-} from "../../data/backup_manager";
-import {
-  extractApiErrorMessage,
-  ignoreSupervisorError,
-} from "../../data/hassio/common";
+  apiContext,
+  configContext,
+  connectionContext,
+} from "../../data/context";
 import type { HassioHostInfo } from "../../data/hassio/host";
-import {
-  fetchHassioHostInfo,
-  rebootHost,
-  shutdownHost,
-} from "../../data/hassio/host";
+import { fetchHassioHostInfo } from "../../data/hassio/host";
 import { haStyle, haStyleDialog } from "../../resources/styles";
-import type { HomeAssistant, ServiceCallRequest } from "../../types";
-import { HOST_ACTION_TOAST_ID, showToast } from "../../util/toast";
+import type {
+  HomeAssistantApi,
+  HomeAssistantConfig,
+  HomeAssistantConnection,
+} from "../../types";
+import { showToast } from "../../util/toast";
+import { showAlertDialog } from "../generic/show-dialog-box";
 import {
-  showAlertDialog,
-  showConfirmationDialog,
-} from "../generic/show-dialog-box";
-import { showRestartWaitDialog } from "./show-dialog-restart";
-import "./automation-restart-status";
+  showHostActionConfirmation,
+  showRestartConfirmation,
+  type RestartAction,
+} from "./show-restart-confirmation";
 
 @customElement("dialog-restart")
 class DialogRestart extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, boolean>({
+    transformer: (hassConfig) =>
+      !!hassConfig && isComponentLoaded(hassConfig.config, "hassio"),
+  })
+  private _isHassioLoaded = false;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: HomeAssistantConnection;
 
   @state() private _open = false;
 
@@ -64,29 +77,26 @@ class DialogRestart extends LitElement {
   private _dialogOpen = false;
 
   public async showDialog(): Promise<void> {
-    const isHassioLoaded = isComponentLoaded(this.hass.config, "hassio");
-
     this._open = true;
     this._dialogOpen = true;
-
-    if (isHassioLoaded && !this._hostInfo) {
-      this._loadHostInfo();
-    }
   }
 
-  private async _loadBackupState() {
-    try {
-      return await getBackupState(this.hass);
-    } catch (_err) {
-      // Do nothing
-      return "idle";
+  protected willUpdate(changedProps: PropertyValues): void {
+    super.willUpdate(changedProps);
+    if (
+      changedProps.has("_open") &&
+      this._open &&
+      this._isHassioLoaded &&
+      !this._hostInfo
+    ) {
+      this._loadHostInfo();
     }
   }
 
   private async _loadHostInfo() {
     this._loadingHostInfo = true;
     try {
-      this._hostInfo = await fetchHassioHostInfo(this.hass);
+      this._hostInfo = await fetchHassioHostInfo(this._api.callWS);
     } catch (_err) {
       // Do nothing
     } finally {
@@ -109,7 +119,7 @@ class DialogRestart extends LitElement {
 
     const showRebootShutdown = !!this._hostInfo;
 
-    const dialogTitle = this.hass.localize("ui.dialogs.restart.heading");
+    const dialogTitle = this._localize("ui.dialogs.restart.heading");
 
     return html`
       <ha-adaptive-dialog
@@ -143,10 +153,10 @@ class DialogRestart extends LitElement {
                       .disabled=${this._loadingBackupInfo}
                     >
                       <div slot="headline">
-                        ${this.hass.localize("ui.dialogs.restart.reload.title")}
+                        ${this._localize("ui.dialogs.restart.reload.title")}
                       </div>
                       <div slot="supporting-text">
-                        ${this.hass.localize(
+                        ${this._localize(
                           "ui.dialogs.restart.reload.description"
                         )}
                       </div>
@@ -168,10 +178,10 @@ class DialogRestart extends LitElement {
                         .path=${mdiRefresh}
                       ></ha-svg-icon>
                       <div slot="headline">
-                        ${this.hass.localize("ui.dialogs.restart.restart.title")}
+                        ${this._localize("ui.dialogs.restart.restart.title")}
                       </div>
                       <div slot="supporting-text">
-                        ${this.hass.localize(
+                        ${this._localize(
                           "ui.dialogs.restart.restart.description"
                         )}
                       </div>
@@ -179,9 +189,7 @@ class DialogRestart extends LitElement {
                     </ha-list-item-button>
                   </ha-list-base>
                   <ha-expansion-panel
-                    .header=${this.hass.localize(
-                      "ui.dialogs.restart.more_options"
-                    )}
+                    .header=${this._localize("ui.dialogs.restart.more_options")}
                   >
                     <ha-list-base>
                       ${
@@ -198,12 +206,12 @@ class DialogRestart extends LitElement {
                                   .path=${mdiPowerCycle}
                                 ></ha-svg-icon>
                                 <div slot="headline">
-                                  ${this.hass.localize(
+                                  ${this._localize(
                                     "ui.dialogs.restart.reboot.title"
                                   )}
                                 </div>
                                 <div slot="supporting-text">
-                                  ${this.hass.localize(
+                                  ${this._localize(
                                     "ui.dialogs.restart.reboot.description"
                                   )}
                                 </div>
@@ -220,12 +228,12 @@ class DialogRestart extends LitElement {
                                   .path=${mdiPower}
                                 ></ha-svg-icon>
                                 <div slot="headline">
-                                  ${this.hass.localize(
+                                  ${this._localize(
                                     "ui.dialogs.restart.shutdown.title"
                                   )}
                                 </div>
                                 <div slot="supporting-text">
-                                  ${this.hass.localize(
+                                  ${this._localize(
                                     "ui.dialogs.restart.shutdown.description"
                                   )}
                                 </div>
@@ -245,12 +253,12 @@ class DialogRestart extends LitElement {
                           .path=${mdiLifebuoy}
                         ></ha-svg-icon>
                         <div slot="headline">
-                          ${this.hass.localize(
+                          ${this._localize(
                             "ui.dialogs.restart.restart-safe-mode.title"
                           )}
                         </div>
                         <div slot="supporting-text">
-                          ${this.hass.localize(
+                          ${this._localize(
                             "ui.dialogs.restart.restart-safe-mode.description"
                           )}
                         </div>
@@ -269,149 +277,51 @@ class DialogRestart extends LitElement {
     this._dialogOpen = false;
 
     showToast(this, {
-      message: this.hass.localize("ui.dialogs.restart.reload.reloading"),
+      message: this._localize("ui.dialogs.restart.reload.reloading"),
       duration: 1000,
     });
 
-    this._restartAction(
-      "homeassistant",
-      "reload_all",
-      this.hass.localize("ui.dialogs.restart.reload.failed")
-    )();
-  }
-
-  private _getBackupProgressMessage(backupState: BackupManagerState) {
-    switch (backupState) {
-      case "create_backup":
-        return this.hass.localize("ui.dialogs.restart.backup_in_progress");
-      case "receive_backup":
-        return this.hass.localize("ui.dialogs.restart.upload_in_progress");
-      case "restore_backup":
-        return this.hass.localize("ui.dialogs.restart.restore_in_progress");
-      default:
-        return "";
+    try {
+      await this._api.callService("homeassistant", "reload_all");
+    } catch (err: any) {
+      showAlertDialog(this, {
+        title: this._localize("ui.dialogs.restart.reload.failed"),
+        text: err.message,
+      });
     }
   }
 
-  private _restartAction =
-    (
-      domain: ServiceCallRequest["domain"],
-      service: ServiceCallRequest["service"],
-      errorTitle: string,
-
-      serviceData?: ServiceCallRequest["serviceData"]
-    ) =>
-    async () => {
-      try {
-        await this.hass.callService(domain, service, serviceData);
-      } catch (err: any) {
-        showAlertDialog(this, {
-          title: errorTitle,
-          text: err.message,
-        });
-      }
-    };
-
-  private _hostAction =
-    (toastMessage: string, action: "reboot" | "shutdown") => async () => {
-      showToast(this, {
-        id: HOST_ACTION_TOAST_ID,
-        message: toastMessage,
-        duration: -1,
-      });
-
-      try {
-        if (action === "reboot") {
-          await rebootHost(this.hass);
-        } else {
-          await shutdownHost(this.hass);
-        }
-      } catch (err: any) {
-        // Ignore connection errors, these are all expected
-        if (this.hass.connection.connected && !ignoreSupervisorError(err)) {
-          showToast(this, {
-            id: HOST_ACTION_TOAST_ID,
-            message: "",
-            duration: 0,
-          });
-          showAlertDialog(this, {
-            title: this.hass.localize(`ui.dialogs.restart.${action}.failed`),
-            text: extractApiErrorMessage(err),
-          });
-        }
-      }
-    };
-
   private async _handleAction(
-    ev: HASSDomCurrentTargetEvent<
-      HaListItemButton & {
-        action: "restart" | "reboot" | "shutdown" | "restart-safe-mode";
-      }
-    >
+    ev: HASSDomCurrentTargetEvent<HaListItemButton & { action: RestartAction }>
   ) {
     if (this._loadingBackupInfo) {
       return;
     }
     this._loadingBackupInfo = true;
     const action = ev.currentTarget.action;
-
-    const backupState = await this._loadBackupState();
-
-    const backupProgressMessage = this._getBackupProgressMessage(backupState);
-
-    this._loadingBackupInfo = false;
-
-    const confirmed = await showConfirmationDialog(this, {
-      title: this.hass.localize(`ui.dialogs.restart.${action}.confirm_title`),
-      text: html`${this.hass.localize(
-          `ui.dialogs.restart.${action}.confirm_description`
-        )}${
-          backupProgressMessage
-            ? html`<br /><br /><ha-alert>${backupProgressMessage}</ha-alert>`
-            : nothing
-        } <br /><br /><automation-restart-status></automation-restart-status>`,
-      confirmText: this.hass.localize(
-        `ui.dialogs.restart.${action}.confirm_action${backupState === "idle" ? "" : "_backup"}`
-      ),
-      destructive: true,
-    });
-
-    if (!confirmed) {
-      return;
+    try {
+      const confirmed =
+        action === "restart" || action === "restart-safe-mode"
+          ? await showRestartConfirmation(
+              this,
+              this._localize,
+              this._connection.connection,
+              this._api.callService,
+              action
+            )
+          : await showHostActionConfirmation(
+              this,
+              this._localize,
+              this._connection.connection,
+              this._api.callWS,
+              action
+            );
+      if (confirmed) {
+        this._dialogOpen = false;
+      }
+    } finally {
+      this._loadingBackupInfo = false;
     }
-
-    this._dialogOpen = false;
-
-    let actionFunc: () => Promise<void>;
-
-    if (["restart", "restart-safe-mode"].includes(action)) {
-      const serviceData =
-        action === "restart-safe-mode" ? { safe_mode: true } : undefined;
-      actionFunc = this._restartAction(
-        "homeassistant",
-        "restart",
-        this.hass.localize(`ui.dialogs.restart.${action}.failed`),
-        serviceData
-      );
-    } else {
-      actionFunc = this._hostAction(
-        this.hass.localize(
-          `ui.dialogs.restart.${action as "reboot" | "shutdown"}.action_toast`
-        ),
-        action as "reboot" | "shutdown"
-      );
-    }
-
-    if (backupState !== "idle") {
-      showRestartWaitDialog(this, {
-        title: this.hass.localize(`ui.dialogs.restart.${action}.title`),
-        initialBackupState: backupState,
-        action: actionFunc,
-      });
-      return;
-    }
-
-    actionFunc();
   }
 
   static get styles(): CSSResultGroup {

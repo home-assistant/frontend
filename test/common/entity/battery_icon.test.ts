@@ -6,7 +6,7 @@ import {
   mdiBatteryAlertVariantOutline,
   mdiBatteryUnknown,
 } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { describe, expect, it } from "vitest";
 import {
   batteryIcon,
@@ -16,12 +16,12 @@ import {
 
 describe("batteryIcon", () => {
   it("should return correct icon for battery level", () => {
-    const stateObj: HassEntity = { state: "50" } as HassEntity;
+    const stateObj: HassEntityState = { state: "50" } as HassEntityState;
     expect(batteryIcon(stateObj)).toBe("mdi:battery-50");
   });
 
   it("should return correct icon for battery level with state", () => {
-    const stateObj: HassEntity = { state: "50" } as HassEntity;
+    const stateObj: HassEntityState = { state: "50" } as HassEntityState;
     expect(batteryIcon(stateObj, "20")).toBe("mdi:battery-20");
   });
 });

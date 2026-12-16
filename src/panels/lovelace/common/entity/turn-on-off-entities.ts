@@ -1,17 +1,18 @@
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { STATES_OFF } from "../../../../common/const";
-import { computeDomain } from "../../../../common/entity/compute_domain";
+import { computeStateDomain } from "../../../../common/entity/compute_state_domain";
 import { getToggleAction } from "../../../../common/entity/get_toggle_action";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistantApi } from "../../../../types";
 
 export const turnOnOffEntities = (
-  hass: HomeAssistant,
-  entityIds: string[],
+  callService: HomeAssistantApi["callService"],
+  stateObjs: HassEntityState[],
   turnOn = true
 ): void => {
   const domainsToCall = {};
-  entityIds.forEach((entityId) => {
-    if (STATES_OFF.includes(hass.states[entityId].state) === turnOn) {
-      const stateDomain = computeDomain(entityId);
+  stateObjs.forEach((stateObj) => {
+    if (STATES_OFF.includes(stateObj.state) === turnOn) {
+      const stateDomain = computeStateDomain(stateObj);
       // Entities with non-standard toggle action need separate calls
       const serviceDomain =
         getToggleAction(stateDomain, true) !== "turn_on"
@@ -21,7 +22,7 @@ export const turnOnOffEntities = (
       if (!(serviceDomain in domainsToCall)) {
         domainsToCall[serviceDomain] = [];
       }
-      domainsToCall[serviceDomain].push(entityId);
+      domainsToCall[serviceDomain].push(stateObj.entity_id);
     }
   });
 
@@ -29,6 +30,6 @@ export const turnOnOffEntities = (
     const service = getToggleAction(domain, turnOn);
 
     const entities = domainsToCall[domain];
-    hass.callService(domain, service, { entity_id: entities });
+    callService(domain, service, { entity_id: entities });
   });
 };

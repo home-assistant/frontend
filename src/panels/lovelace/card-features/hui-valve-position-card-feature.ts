@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
@@ -38,7 +38,9 @@ import type {
   ValvePositionCardFeatureConfig,
 } from "./types";
 
-const supportsValvePositionCardFeatureFromState = (stateObj: HassEntity) => {
+const supportsValvePositionCardFeatureFromState = (
+  stateObj: HassEntityState
+) => {
   const domain = computeDomain(stateObj.entity_id);
   return (
     domain === "valve" &&

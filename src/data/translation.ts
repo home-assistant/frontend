@@ -29,6 +29,7 @@ export enum DateFormat {
   DMY = "DMY",
   MDY = "MDY",
   YMD = "YMD",
+  custom = "custom",
 }
 
 export enum FirstWeekday {
@@ -47,6 +48,8 @@ export interface FrontendLocaleData {
   number_format: NumberFormat;
   time_format: TimeFormat;
   date_format: DateFormat;
+  // Pattern used when date_format is custom, like "YYYY-MM-DD"
+  date_format_custom?: string;
   first_weekday: FirstWeekday;
   time_zone: TimeZone;
 }
@@ -76,7 +79,9 @@ export type TranslationCategory =
   | "selector"
   | "services"
   | "triggers"
-  | "conditions";
+  | "conditions"
+  | "integration_category"
+  | "integration_connectivity";
 
 export const subscribeTranslationPreferences = (
   hass: HomeAssistant,

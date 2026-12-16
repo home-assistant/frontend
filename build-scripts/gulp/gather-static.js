@@ -53,7 +53,8 @@ function copyFonts(staticDir) {
     npmPath("roboto-fontface/fonts/roboto/"),
     staticPath("fonts/roboto/"),
     {
-      filter: (src) => !src.includes(".") || src.endsWith(".woff2"),
+      filter: (src) =>
+        !path.basename(src).includes(".") || src.endsWith(".woff2"),
     }
   );
 }
@@ -67,10 +68,6 @@ async function copyMapPanel(staticDir) {
   const staticPath = genStaticPath(staticDir);
   copyFileDir(
     npmPath("leaflet/dist/leaflet.css"),
-    staticPath("images/leaflet/")
-  );
-  copyFileDir(
-    npmPath("leaflet.markercluster/dist/MarkerCluster.css"),
     staticPath("images/leaflet/")
   );
   fs.copySync(

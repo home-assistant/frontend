@@ -3,6 +3,7 @@ import "../../../../components/skeleton/ha-skeleton-text";
 import type { HassConfig } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { skeletonOr } from "../../../../components/skeleton/skeleton-arrival";
 import { consume } from "../../../../common/decorators/consume";
 import { isComponentLoaded } from "../../../../common/config/is_component_loaded";
 import { relativeTime } from "../../../../common/datetime/relative_time";
@@ -106,32 +107,36 @@ export class HaMoreInfoUpdateBackup extends LitElement {
     }
 
     return html`
-      <ha-row-item
-        .headline=${createBackupTexts ? createBackupTexts.title : undefined}
-        .supportingText=${
-          createBackupTexts ? createBackupTexts.description : undefined
-        }
-      >
-        ${
-          !createBackupTexts
-            ? html`<ha-fade-in slot="headline" .delay=${500}
-                ><ha-skeleton-text></ha-skeleton-text
-              ></ha-fade-in>`
-            : nothing
-        }
-        ${
-          this._createBackupLoading
-            ? html`<ha-fade-in class="skeleton-end" slot="end" .delay=${500}
-                ><ha-skeleton></ha-skeleton
-              ></ha-fade-in>`
-            : html`<ha-switch
-                slot="end"
-                .accessibleLabel=${createBackupTexts?.title ?? ""}
-                .checked=${this._createBackup}
-                @change=${this._createBackupChanged}
-                .disabled=${this.disabled || updateIsInstalling(this.stateObj)}
-              ></ha-switch>`
-        }
+      <ha-row-item>
+        ${skeletonOr(
+          !createBackupTexts,
+          html`<ha-fade-in slot="headline" .delay=${500}
+            ><ha-skeleton-text></ha-skeleton-text
+          ></ha-fade-in>`,
+          // Only text that took the skeleton's place fades in
+          () =>
+            html`<span slot="headline">${createBackupTexts?.title}</span>${
+                createBackupTexts?.description
+                  ? html`<span slot="supporting-text"
+                      >${createBackupTexts.description}</span
+                    >`
+                  : nothing
+              }`
+        )}
+        ${skeletonOr(
+          this._createBackupLoading,
+          html`<ha-fade-in class="skeleton-end" slot="end" .delay=${500}
+            ><ha-skeleton></ha-skeleton
+          ></ha-fade-in>`,
+          () =>
+            html`<ha-switch
+              slot="end"
+              .accessibleLabel=${createBackupTexts?.title ?? ""}
+              .checked=${this._createBackup}
+              @change=${this._createBackupChanged}
+              .disabled=${this.disabled || updateIsInstalling(this.stateObj!)}
+            ></ha-switch>`
+        )}
       </ha-row-item>
     `;
   }
@@ -173,7 +178,7 @@ export class HaMoreInfoUpdateBackup extends LitElement {
         isComponentLoaded(this._config, "hassio") &&
         ["addon", "home_assistant", "home_assistant_os"].includes(type)
       ) {
-        const config = await getSupervisorUpdateConfig(this._api);
+        const config = await getSupervisorUpdateConfig(this._api.callWS);
 
         // for home assistant and OS updates
         if (this._isHaOrOsUpdate(type)) {
@@ -198,7 +203,7 @@ export class HaMoreInfoUpdateBackup extends LitElement {
   private async _fetchBackupConfig(type: UpdateType): Promise<void> {
     try {
       if (this._isHaOrOsUpdate(type)) {
-        const { config } = await fetchBackupConfig(this._api);
+        const { config } = await fetchBackupConfig(this._api.callWS);
         this._backupConfig = config;
       }
     } catch (err) {

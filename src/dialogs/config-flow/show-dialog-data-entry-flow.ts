@@ -12,140 +12,166 @@ import type {
   FlowType,
 } from "../../data/data_entry_flow";
 import type { IntegrationManifest } from "../../data/integration";
-import type { HomeAssistant } from "../../types";
+import type { LocalizeFunc } from "../../common/translations/localize";
+import type {
+  HomeAssistantApi,
+  HomeAssistantInternationalization,
+} from "../../types";
+
+type CallApi = HomeAssistantApi["callApi"];
+
+type LoadBackendTranslation =
+  HomeAssistantInternationalization["loadBackendTranslation"];
+
+type LoadFragmentTranslation =
+  HomeAssistantInternationalization["loadFragmentTranslation"];
 
 export interface FlowConfig {
   flowType: FlowType;
 
   showDevices: boolean;
 
-  createFlow(hass: HomeAssistant, handler: string): Promise<DataEntryFlowStep>;
+  createFlow(
+    callApi: CallApi,
+    loadBackendTranslation: LoadBackendTranslation,
+    loadFragmentTranslation: LoadFragmentTranslation,
+    handler: string
+  ): Promise<DataEntryFlowStep>;
 
-  fetchFlow(hass: HomeAssistant, flowId: string): Promise<DataEntryFlowStep>;
+  fetchFlow(
+    callApi: CallApi,
+    loadBackendTranslation: LoadBackendTranslation,
+    loadFragmentTranslation: LoadFragmentTranslation,
+    flowId: string
+  ): Promise<DataEntryFlowStep>;
 
   handleFlowStep(
-    hass: HomeAssistant,
+    callApi: CallApi,
+    loadBackendTranslation: LoadBackendTranslation,
     flowId: string,
     data: Record<string, any>
   ): Promise<DataEntryFlowStep>;
 
-  deleteFlow(hass: HomeAssistant, flowId: string): Promise<unknown>;
+  deleteFlow(callApi: CallApi, flowId: string): Promise<unknown>;
 
-  renderAbortHeader?(hass: HomeAssistant, step: DataEntryFlowStepAbort): string;
+  renderAbortHeader?(
+    localize: LocalizeFunc,
+    step: DataEntryFlowStepAbort
+  ): string;
 
   renderAbortSubheader?(
-    hass: HomeAssistant,
+    localize: LocalizeFunc,
     step: DataEntryFlowStepAbort
   ): string | TemplateResult;
 
   renderAbortDescription(
-    hass: HomeAssistant,
+    localize: LocalizeFunc,
     step: DataEntryFlowStepAbort
   ): TemplateResult | string;
 
   renderShowFormStepHeader(
-    hass: HomeAssistant,
+    localize: LocalizeFunc,
     step: DataEntryFlowStepForm
   ): string;
 
   renderShowFormStepSubheader?(
-    hass: HomeAssistant,
+    localize: LocalizeFunc,
     step: DataEntryFlowStepForm
   ): string | TemplateResult;
 
   renderShowFormStepDescription(
-    hass: HomeAssistant,
+    localize: LocalizeFunc,
     step: DataEntryFlowStepForm
   ): TemplateResult | "";
 
   renderShowFormStepFieldLabel(
-    hass: HomeAssistant,
+    localize: LocalizeFunc,
     step: DataEntryFlowStepForm,
     field: HaFormSchema,
     options: { path?: string[]; [key: string]: any }
   ): string;
 
   renderShowFormStepFieldHelper(
-    hass: HomeAssistant,
+    localize: LocalizeFunc,
     step: DataEntryFlowStepForm,
     field: HaFormSchema,
     options: { path?: string[]; [key: string]: any }
   ): TemplateResult | string;
 
   renderShowFormStepFieldError(
-    hass: HomeAssistant,
+    localize: LocalizeFunc,
     step: DataEntryFlowStepForm,
     error: string
   ): string;
 
   renderShowFormStepFieldLocalizeValue(
-    hass: HomeAssistant,
+    localize: LocalizeFunc,
     step: DataEntryFlowStepForm,
     key: string,
     values?: Record<string, string>
   ): string;
 
   renderShowFormStepSubmitButton(
-    hass: HomeAssistant,
+    localize: LocalizeFunc,
     step: DataEntryFlowStepForm
   ): string;
 
   renderExternalStepHeader(
-    hass: HomeAssistant,
+    localize: LocalizeFunc,
     step: DataEntryFlowStepExternal
   ): string;
 
   renderExternalStepDescription(
-    hass: HomeAssistant,
+    localize: LocalizeFunc,
     step: DataEntryFlowStepExternal
   ): TemplateResult | "";
 
   renderCreateEntryDescription(
-    hass: HomeAssistant,
+    localize: LocalizeFunc,
     step: DataEntryFlowStepCreateEntry
   ): TemplateResult | "";
 
   renderShowFormProgressHeader(
-    hass: HomeAssistant,
+    localize: LocalizeFunc,
     step: DataEntryFlowStepProgress
   ): string;
 
   renderShowFormProgressSubheader?(
-    hass: HomeAssistant,
+    localize: LocalizeFunc,
     step: DataEntryFlowStepProgress
   ): string | TemplateResult;
 
   renderShowFormProgressDescription(
-    hass: HomeAssistant,
+    localize: LocalizeFunc,
     step: DataEntryFlowStepProgress
   ): TemplateResult | "";
 
-  renderMenuHeader(hass: HomeAssistant, step: DataEntryFlowStepMenu): string;
+  renderMenuHeader(localize: LocalizeFunc, step: DataEntryFlowStepMenu): string;
 
   renderMenuSubheader?(
-    hass: HomeAssistant,
+    localize: LocalizeFunc,
     step: DataEntryFlowStepMenu
   ): string | TemplateResult;
 
   renderMenuDescription(
-    hass: HomeAssistant,
+    localize: LocalizeFunc,
     step: DataEntryFlowStepMenu
   ): TemplateResult | "";
 
   renderMenuOption(
-    hass: HomeAssistant,
+    localize: LocalizeFunc,
     step: DataEntryFlowStepMenu,
     option: string
   ): string;
 
   renderMenuOptionDescription(
-    hass: HomeAssistant,
+    localize: LocalizeFunc,
     step: DataEntryFlowStepMenu,
     option: string
   ): string;
 
   renderLoadingDescription(
-    hass: HomeAssistant,
+    localize: LocalizeFunc,
     loadingReason: LoadingReason,
     handler?: string,
     step?: DataEntryFlowStep | null
@@ -160,11 +186,11 @@ export type LoadingReason =
  * integration, which owns strings shared between integrations.
  */
 export const loadFlowStepTranslations = async (
-  hass: HomeAssistant,
+  loadBackendTranslation: LoadBackendTranslation,
   step: DataEntryFlowStep
 ): Promise<void> => {
   if ("translation_domain" in step && step.translation_domain) {
-    await hass.loadBackendTranslation("config", step.translation_domain);
+    await loadBackendTranslation("config", step.translation_domain);
   }
 };
 

@@ -18,11 +18,11 @@ export const coverDrawingStyles = css`
     --cover-drawing-lift: #f5f5f5;
     --cover-drawing-stripe: #ffffff;
     --cover-drawing-slot: #cfe8fb;
-    --cover-drawing-ghost: #e1e1e1;
     --cover-drawing-metal: #6f7a84;
     --cover-drawing-grass-top: #a8d49a;
     --cover-drawing-grass-bottom: #7fb071;
     --cover-drawing-handle: #ffffff;
+    --cover-drawing-handle-icon: #5f6a74;
     --cover-drawing-gauge: rgba(0, 0, 0, 0.12);
     --cover-drawing-handle-shadow: rgba(0, 0, 0, 0.28);
   }
@@ -38,11 +38,11 @@ export const coverDrawingStyles = css`
     --cover-drawing-lift: #6e757e;
     --cover-drawing-stripe: #676e78;
     --cover-drawing-slot: #3b5f96;
-    --cover-drawing-ghost: #9aa3ad;
     --cover-drawing-metal: #9aa5b0;
     --cover-drawing-grass-top: #3f6b45;
     --cover-drawing-grass-bottom: #2b4a31;
     --cover-drawing-handle: #f2f4f6;
+    --cover-drawing-handle-icon: #3a4149;
     --cover-drawing-gauge: rgba(0, 0, 0, 0.28);
     --cover-drawing-handle-shadow: rgba(0, 0, 0, 0.6);
   }
@@ -104,9 +104,6 @@ export const coverDrawingStyles = css`
   .panel-shadow {
     fill: #000;
   }
-  .ghost {
-    fill: var(--cover-drawing-ghost);
-  }
   .target-line {
     fill: none;
     stroke: var(--cover-drawing-handle);
@@ -124,8 +121,15 @@ export const coverDrawingStyles = css`
     fill: var(--cover-drawing-handle);
     filter: drop-shadow(0 0.5px 1.5px var(--cover-drawing-handle-shadow));
   }
-  .pill-handle {
+  .knob-handle {
     fill: var(--cover-drawing-handle);
     filter: drop-shadow(0 1px 2px var(--cover-drawing-handle-shadow));
+  }
+  .knob-chevron {
+    fill: none;
+    stroke: var(--cover-drawing-handle-icon);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 `;

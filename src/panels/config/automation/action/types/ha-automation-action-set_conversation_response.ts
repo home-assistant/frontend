@@ -1,9 +1,11 @@
 import { html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-form/ha-form";
 import type { SetConversationResponseAction } from "../../../../../data/script";
-import type { HomeAssistant } from "../../../../../types";
 import type { ActionElement } from "../ha-automation-action-row";
+import { AutomationFieldErrorsController } from "../../automation-field-errors";
 
 const SCHEMA = [
   {
@@ -19,7 +21,11 @@ export class HaSetConversationResponseAction
   extends LitElement
   implements ActionElement
 {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  private readonly _fieldErrors = new AutomationFieldErrorsController(this, {
+    inlineFields: ["set_conversation_response"],
+  });
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public action!: SetConversationResponseAction;
 
@@ -32,7 +38,8 @@ export class HaSetConversationResponseAction
   protected render() {
     return html`
       <ha-form
-        .hass=${this.hass}
+        .error=${this._fieldErrors.fields}
+        .computeError=${this._fieldErrors.formError(this._computeLabelCallback)}
         .data=${this.action}
         .schema=${SCHEMA}
         .disabled=${this.disabled}
@@ -42,7 +49,7 @@ export class HaSetConversationResponseAction
   }
 
   private _computeLabelCallback = (): string =>
-    this.hass.localize(
+    this._localize(
       "ui.panel.config.automation.editor.actions.type.set_conversation_response.label"
     );
 }

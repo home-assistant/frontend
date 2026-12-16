@@ -1,14 +1,14 @@
 import type {
-  HassEntityAttributeBase,
-  HassEntityBase,
+  HassEntityStateAttributeBase,
+  HassEntityStateBase,
 } from "home-assistant-js-websocket";
 import type { HomeAssistant, HomeAssistantApi } from "../types";
 
-interface InputSelectEntityAttributes extends HassEntityAttributeBase {
+interface InputSelectEntityAttributes extends HassEntityStateAttributeBase {
   options: string[];
 }
 
-export interface InputSelectEntity extends HassEntityBase {
+export interface InputSelectEntity extends HassEntityStateBase {
   attributes: InputSelectEntityAttributes;
 }
 
@@ -37,8 +37,8 @@ export const setInputSelectOption = (
     entity_id: entity,
   });
 
-export const fetchInputSelect = (hass: HomeAssistant) =>
-  hass.callWS<InputSelect[]>({ type: "input_select/list" });
+export const fetchInputSelect = (callWS: HomeAssistantApi["callWS"]) =>
+  callWS<InputSelect[]>({ type: "input_select/list" });
 
 export const createInputSelect = (
   callWS: HomeAssistantApi["callWS"],
@@ -50,18 +50,21 @@ export const createInputSelect = (
   });
 
 export const updateInputSelect = (
-  hass: HomeAssistant,
+  callWS: HomeAssistantApi["callWS"],
   id: string,
   updates: Partial<InputSelectMutableParams>
 ) =>
-  hass.callWS<InputSelect>({
+  callWS<InputSelect>({
     type: "input_select/update",
     input_select_id: id,
     ...updates,
   });
 
-export const deleteInputSelect = (hass: HomeAssistant, id: string) =>
-  hass.callWS({
+export const deleteInputSelect = (
+  callWS: HomeAssistantApi["callWS"],
+  id: string
+) =>
+  callWS({
     type: "input_select/delete",
     input_select_id: id,
   });

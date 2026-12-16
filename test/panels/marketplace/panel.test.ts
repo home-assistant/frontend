@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ConfigEntryUpdate } from "../../../src/data/config_entries";
 import { MarketplaceDispatchEvent } from "../../../src/data/marketplace/common";
+import type { MockHomeAssistant } from "../../../src/fake_data/provide_hass";
+import { provideHass } from "../../../src/fake_data/provide_hass";
 import "../../../src/panels/marketplace/ha-panel-marketplace";
 import type { HomeAssistant, Route } from "../../../src/types";
 
@@ -51,8 +53,11 @@ let configEntriesCallback!: (updates: ConfigEntryUpdate[]) => void;
 const connectionListeners: Record<string, () => void> = {};
 const marketplaceSignals: Record<string, () => void> = {};
 
+let hass: MockHomeAssistant;
+
 const openPanel = async (answers: Answers) => {
-  const hass = {
+  const host = document.createElement("div");
+  hass = provideHass(host, {
     localize: (key: string, values?: Record<string, string>) =>
       values ? `${key} ${JSON.stringify(values)}` : key,
     config: { components: ["marketplace"] },
@@ -79,12 +84,12 @@ const openPanel = async (answers: Answers) => {
     },
     callWS: (message: { type: string }) => answers[message.type](),
     loadBackendTranslation: vi.fn(async () => (key: string) => key),
-  } as unknown as HomeAssistant;
+  } as unknown as Partial<HomeAssistant>);
+  document.body.appendChild(host);
 
   const panel = document.createElement("ha-panel-marketplace");
-  panel.hass = hass;
   panel.route = { prefix: "/marketplace", path: "/dashboard" };
-  document.body.appendChild(panel);
+  host.appendChild(panel);
   await panel.updateComplete;
   await panel.updateComplete;
 
@@ -217,12 +222,12 @@ describe("ha-panel-marketplace", () => {
   });
 
   it("loads the translations of the errors of the backend", async () => {
-    const panel = await openPanel({
+    await openPanel({
       "marketplace/info": async () => INFO,
       "marketplace/repositories/list": async () => [],
     });
 
-    expect(panel.hass.loadBackendTranslation).toHaveBeenCalledWith(
+    expect(hass.loadBackendTranslation).toHaveBeenCalledWith(
       "exceptions",
       "marketplace"
     );

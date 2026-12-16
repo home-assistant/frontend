@@ -1,9 +1,9 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { describe, expect, it } from "vitest";
 import { supportsTimerPresetsCardFeature } from "../../../../src/panels/lovelace/card-features/hui-timer-presets-card-feature";
 import type { HomeAssistant } from "../../../../src/types";
 
-const entity = (entityId: string): HassEntity =>
+const entity = (entityId: string): HassEntityState =>
   ({
     entity_id: entityId,
     state: "idle",
@@ -11,9 +11,9 @@ const entity = (entityId: string): HassEntity =>
     last_changed: "",
     last_updated: "",
     context: { id: "", parent_id: null, user_id: null },
-  }) as HassEntity;
+  }) as HassEntityState;
 
-const hassWith = (...entities: HassEntity[]): HomeAssistant =>
+const hassWith = (...entities: HassEntityState[]): HomeAssistant =>
   ({
     states: Object.fromEntries(entities.map((e) => [e.entity_id, e])),
   }) as unknown as HomeAssistant;

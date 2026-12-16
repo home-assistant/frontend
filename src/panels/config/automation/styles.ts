@@ -68,7 +68,6 @@ export const rowStyles = css`
   .trigger-leading {
     display: inline-flex;
     align-items: center;
-    gap: var(--ha-space-2);
   }
 
   .trigger-leading {
@@ -77,7 +76,6 @@ export const rowStyles = css`
 
   .trigger-leading ha-trigger-icon,
   .trigger-leading ha-svg-icon {
-    --mdc-icon-size: 20px;
     flex-shrink: 0;
   }
 
@@ -87,6 +85,7 @@ export const rowStyles = css`
     align-items: center;
     width: 22px;
     height: 22px;
+    margin-inline-end: var(--ha-space-2);
     border: 2px dotted var(--ha-color-border-neutral-normal);
     border-radius: var(--ha-border-radius-circle);
     box-sizing: border-box;
@@ -116,13 +115,19 @@ export const rowStyles = css`
   .note-indicator {
     color: var(--ha-color-on-neutral-normal);
   }
-  .note-indicator + ha-tooltip::part(body) {
+  .note-indicator + ha-tooltip::part(body),
+  .error-indicator + ha-tooltip::part(body) {
     cursor: default;
     max-width: 300px;
   }
   .note-indicator + ha-tooltip p {
     white-space: pre-wrap;
     margin: 0;
+  }
+
+  .error-indicator {
+    color: var(--ha-color-on-danger-quiet);
+    padding: var(--ha-space-3);
   }
 `;
 
@@ -279,6 +284,11 @@ export const manualEditorStyles = css`
   }
   .header a {
     color: var(--secondary-text-color);
+  }
+
+  .errors-alert {
+    display: block;
+    margin-bottom: var(--ha-space-2);
   }
 `;
 

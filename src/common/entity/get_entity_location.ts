@@ -1,4 +1,7 @@
-import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
+import type {
+  HassEntityStates,
+  HassEntityState,
+} from "home-assistant-js-websocket";
 import { computeStateDomain } from "./compute_state_domain";
 
 export interface EntityLocation {
@@ -9,8 +12,8 @@ export interface EntityLocation {
 
 export const findFirstActiveZone = (
   inZones: readonly string[],
-  states: HassEntities
-): HassEntity | undefined => {
+  states: HassEntityStates
+): HassEntityState | undefined => {
   for (const zoneId of inZones) {
     const zone = states[zoneId];
     if (
@@ -26,8 +29,8 @@ export const findFirstActiveZone = (
 };
 
 export const getEntityLocation = (
-  stateObj: HassEntity,
-  states: HassEntities
+  stateObj: HassEntityState,
+  states: HassEntityStates
 ): EntityLocation | undefined => {
   const {
     latitude,

@@ -1,3 +1,4 @@
+import type { ContextType } from "@lit/context";
 import { mdiDotsVertical, mdiDownload, mdiRefresh, mdiText } from "@mdi/js";
 import type { HassConfig } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
@@ -5,6 +6,8 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../common/decorators/consume";
+import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
 import type { HASSDomCurrentTargetEvent } from "../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../common/translations/localize";
@@ -18,7 +21,13 @@ import "../../../components/ha-icon-button";
 import "../../../components/item/ha-list-item-button";
 import "../../../components/list/ha-list-base";
 import "../../../components/skeleton/ha-skeleton-text";
+import { skeletonOr } from "../../../components/skeleton/skeleton-arrival";
 import { getSignedPath } from "../../../data/auth";
+import {
+  apiContext,
+  configContext,
+  internationalizationContext,
+} from "../../../data/context";
 import {
   getCoreLogFileDownloadUnavailableReason,
   getErrorLogDownloadUrl,
@@ -32,7 +41,7 @@ import {
   isCustomIntegrationError,
 } from "../../../data/system_log";
 import type { FrontendLocaleData } from "../../../data/translation";
-import type { HomeAssistant } from "../../../types";
+import type { HomeAssistantConfig } from "../../../types";
 import { fileDownload } from "../../../util/file_download";
 import { showSystemLogDetailDialog } from "./show-dialog-system-log-detail";
 import {
@@ -52,8 +61,6 @@ const SKELETON_ROW_WIDTHS = [
 
 @customElement("system-log-card")
 export class SystemLogCard extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property() public filter = "";
 
   @property() public header?: string;
@@ -68,25 +75,39 @@ export class SystemLogCard extends LitElement {
 
   @state() private _items?: LoggedError[];
 
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HomeAssistantConfig["config"] | undefined>({
+    transformer: (value) => value?.config,
+  })
+  private _hassConfig!: HomeAssistantConfig["config"];
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
   public async fetchData(): Promise<void> {
     this._items = undefined;
-    this._items = await fetchSystemLog(this.hass!.callWS);
+    this._items = await fetchSystemLog(this._api.callWS);
   }
 
   private _timestamp(item: LoggedError): string {
     return formatSystemLogTime(
       item.timestamp,
-      this.hass.locale,
-      this.hass.config
+      this._i18n.locale,
+      this._hassConfig
     );
   }
 
   private _multipleMessages(item: LoggedError): string {
     return formatSystemLogMultipleMessages(
       item,
-      this.hass.localize,
-      this.hass.locale,
-      this.hass.config
+      this._i18n.localize,
+      this._i18n.locale,
+      this._hassConfig
     );
   }
 
@@ -111,12 +132,12 @@ export class SystemLogCard extends LitElement {
 
   protected render() {
     const logFileDownloadUnavailableReason =
-      getCoreLogFileDownloadUnavailableReason(this.hass);
+      getCoreLogFileDownloadUnavailableReason(this._hassConfig);
     const filteredItems = this._items
       ? this._getFilteredItems(
-          this.hass.localize,
-          this.hass.locale,
-          this.hass.config,
+          this._i18n.localize,
+          this._i18n.locale,
+          this._hassConfig,
           this._items,
           this.filter,
           this.integrations?.length ? this.integrationLoggers : undefined,
@@ -133,7 +154,7 @@ export class SystemLogCard extends LitElement {
             <h1 class="card-header">
               ${
                 this.header ||
-                this.hass.localize("ui.panel.config.logs.caption")
+                this._i18n.localize("ui.panel.config.logs.caption")
               }
             </h1>
             <div class="header-buttons">
@@ -143,7 +164,7 @@ export class SystemLogCard extends LitElement {
                   : html`<ha-icon-button
                       .path=${mdiDownload}
                       @click=${this._downloadLogs}
-                      .label=${this.hass.localize(
+                      .label=${this._i18n.localize(
                         "ui.panel.config.logs.download_logs"
                       )}
                     ></ha-icon-button>`
@@ -151,7 +172,7 @@ export class SystemLogCard extends LitElement {
               <ha-icon-button
                 .path=${mdiRefresh}
                 @click=${this.fetchData}
-                .label=${this.hass.localize("ui.common.refresh")}
+                .label=${this._i18n.localize("ui.common.refresh")}
               ></ha-icon-button>
 
               ${
@@ -161,11 +182,11 @@ export class SystemLogCard extends LitElement {
                       <ha-icon-button
                         slot="trigger"
                         .path=${mdiDotsVertical}
-                        .label=${this.hass.localize("ui.common.menu")}
+                        .label=${this._i18n.localize("ui.common.menu")}
                       ></ha-icon-button>
                       <ha-dropdown-item value="show-full-logs">
                         <ha-svg-icon slot="icon" .path=${mdiText}></ha-svg-icon>
-                        ${this.hass.localize(
+                        ${this._i18n.localize(
                           "ui.panel.config.logs.show_full_logs"
                         )}
                       </ha-dropdown-item>
@@ -176,46 +197,47 @@ export class SystemLogCard extends LitElement {
           ${
             logFileDownloadUnavailableReason
               ? html`<ha-alert alert-type="warning">
-                  ${this.hass.localize(
+                  ${this._i18n.localize(
                     `ui.panel.config.logs.log_file_disabled.${logFileDownloadUnavailableReason}`
                   )}
                 </ha-alert>`
               : nothing
           }
-          ${
-            this._items === undefined
-              ? html`<ha-fade-in .duration=${300} easing="ease-in">
-                  <div
-                    class="skeleton"
-                    role="progressbar"
-                    aria-label=${this.hass.localize(
-                      "ui.panel.config.logs.loading_log"
-                    )}
-                  >
-                    ${SKELETON_ROW_WIDTHS.map(
-                      ([primary, secondary]) => html`
-                        <div class="skeleton-row">
-                          <ha-skeleton-text
-                            class="primary"
-                            style=${styleMap({
-                              "--ha-skeleton-text-width": `${primary}%`,
-                            })}
-                          ></ha-skeleton-text>
-                          <ha-skeleton-text
-                            class="secondary"
-                            style=${styleMap({
-                              "--ha-skeleton-text-width": `${secondary}%`,
-                            })}
-                          ></ha-skeleton-text>
-                        </div>
-                      `
-                    )}
-                  </div>
-                </ha-fade-in>`
-              : this._items.length === 0
+          ${skeletonOr(
+            this._items === undefined,
+            html`<ha-fade-in .duration=${300} easing="ease-in">
+              <div
+                class="skeleton"
+                role="progressbar"
+                aria-label=${this._i18n.localize(
+                  "ui.panel.config.logs.loading_log"
+                )}
+              >
+                ${SKELETON_ROW_WIDTHS.map(
+                  ([primary, secondary]) => html`
+                    <div class="skeleton-row">
+                      <ha-skeleton-text
+                        class="primary"
+                        style=${styleMap({
+                          "--ha-skeleton-text-width": `${primary}%`,
+                        })}
+                      ></ha-skeleton-text>
+                      <ha-skeleton-text
+                        class="secondary"
+                        style=${styleMap({
+                          "--ha-skeleton-text-width": `${secondary}%`,
+                        })}
+                      ></ha-skeleton-text>
+                    </div>
+                  `
+                )}
+              </div>
+            </ha-fade-in>`,
+            () =>
+              this._items!.length === 0
                 ? html`
                     <div class="card-content empty-content">
-                      ${this.hass.localize("ui.panel.config.logs.no_issues")}
+                      ${this._i18n.localize("ui.panel.config.logs.no_issues")}
                     </div>
                   `
                 : filteredItems.length === 0 &&
@@ -225,21 +247,21 @@ export class SystemLogCard extends LitElement {
                   ? html`<div class="card-content">
                       ${
                         this.filter
-                          ? this.hass.localize(
+                          ? this._i18n.localize(
                               "ui.panel.config.logs.no_issues_search",
                               { term: this.filter }
                             )
                           : this.levels?.length
-                            ? this.hass.localize(
+                            ? this._i18n.localize(
                                 "ui.panel.config.logs.no_issues_filters"
                               )
-                            : this.hass.localize(
+                            : this._i18n.localize(
                                 "ui.panel.config.logs.no_issues_integration",
                                 {
                                   integration: formatListWithAnds(
-                                    this.hass.locale,
+                                    this._i18n.locale,
                                     this.integrations!.map((domain) =>
-                                      domainToName(this.hass.localize, domain)
+                                      domainToName(this._i18n.localize, domain)
                                     )
                                   ),
                                 }
@@ -249,7 +271,7 @@ export class SystemLogCard extends LitElement {
                   : html`<ha-list-base
                       aria-label=${
                         this.header ||
-                        this.hass.localize("ui.panel.config.logs.caption")
+                        this._i18n.localize("ui.panel.config.logs.caption")
                       }
                       >${filteredItems.map(
                         (item, idx) => html`
@@ -261,18 +283,18 @@ export class SystemLogCard extends LitElement {
                             <span slot="supporting-text" class="secondary">
                               ${this._timestamp(item)} –
                               ${html`(<span class=${item.level}
-                                  >${this.hass.localize(
+                                  >${this._i18n.localize(
                                     `ui.panel.config.logs.level.${item.level}`
                                   )}</span
                                 >) `}
                               ${
                                 integrations[idx]
                                   ? `${domainToName(
-                                      this.hass!.localize,
+                                      this._i18n.localize,
                                       integrations[idx]!
                                     )}${
                                       isCustomIntegrationError(item)
-                                        ? ` (${this.hass.localize(
+                                        ? ` (${this._i18n.localize(
                                             "ui.panel.config.logs.custom_integration"
                                           )})`
                                         : ""
@@ -289,18 +311,19 @@ export class SystemLogCard extends LitElement {
                         `
                       )}</ha-list-base
                     >`
-          }
-          ${
-            this._items === undefined
-              ? nothing
-              : html`<div class="card-actions">
-                  <ha-call-service-button domain="system_log" service="clear"
-                    >${this.hass.localize(
-                      "ui.panel.config.logs.clear"
-                    )}</ha-call-service-button
-                  >
-                </div>`
-          }
+          )}
+          ${skeletonOr(
+            this._items === undefined,
+            nothing,
+            () =>
+              html`<div class="card-actions">
+                <ha-call-service-button domain="system_log" service="clear"
+                  >${this._i18n.localize(
+                    "ui.panel.config.logs.clear"
+                  )}</ha-call-service-button
+                >
+              </div>`
+          )}
         </ha-card>
       </div>
     `;
@@ -341,14 +364,14 @@ export class SystemLogCard extends LitElement {
   }
 
   private async _downloadLogs() {
-    if (getCoreLogFileDownloadUnavailableReason(this.hass)) {
+    if (getCoreLogFileDownloadUnavailableReason(this._hassConfig)) {
       return;
     }
 
     const timeString = new Date().toISOString().replace(/:/g, "-");
-    const downloadUrl = getErrorLogDownloadUrl(this.hass);
+    const downloadUrl = getErrorLogDownloadUrl(this._hassConfig);
     const logFileName = `home-assistant_${timeString}.log`;
-    const signedUrl = await getSignedPath(this.hass, downloadUrl);
+    const signedUrl = await getSignedPath(this._api.callWS, downloadUrl);
     fileDownload(signedUrl.path, logFileName);
   }
 

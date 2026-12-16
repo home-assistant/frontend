@@ -1,17 +1,30 @@
-import type { UnsubscribeFunc } from "home-assistant-js-websocket";
+import type { ContextType } from "@lit/context";
+import type { Connection, UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { keyed } from "lit/directives/keyed";
 import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
+import { consume } from "../../common/decorators/consume";
+import { transform } from "../../common/decorators/transform";
 import "../../components/ha-button";
 import type { ConfigEntry, ConfigEntryUpdate } from "../../data/config_entries";
 import { subscribeConfigEntries } from "../../data/config_entries";
+import {
+  apiContext,
+  configContext,
+  connectionContext,
+  internationalizationContext,
+} from "../../data/context";
 import "../../layouts/hass-error-screen";
 import "../../layouts/hass-loading-screen";
-import { SubscribeMixin } from "../../mixins/subscribe-mixin";
-import type { HomeAssistant, Route } from "../../types";
+import type {
+  HomeAssistantConfig,
+  HomeAssistantConnection,
+  HomeAssistantInternationalization,
+  Route,
+} from "../../types";
 import { MarketplaceDispatchEvent } from "../../data/marketplace/common";
 import type {
   MarketplaceData,
@@ -38,9 +51,7 @@ const ENTRY_FAILED_STATES: ConfigEntry["state"][] = [
 ];
 
 @customElement("ha-panel-marketplace")
-class HaPanelMarketplace extends SubscribeMixin(LitElement) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
+class HaPanelMarketplace extends LitElement {
   @property({ type: Boolean, reflect: true }) public narrow = false;
 
   @property({ attribute: false }) public route!: Route;
@@ -52,9 +63,33 @@ class HaPanelMarketplace extends SubscribeMixin(LitElement) {
   // Only shown while the first fetch has nothing to show yet.
   @state() private _loadError?: string;
 
-  // The panel is registered on every install, the integration is not. Gate
-  // the subscriptions on this so SubscribeMixin retries once it shows up.
-  @state() private _integrationLoaded?: true;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  // The panel is registered on every install, the integration is not. The
+  // subscriptions wait for it to show up.
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, boolean>({
+    transformer: (hassConfig) =>
+      isComponentLoaded(hassConfig?.config, "marketplace"),
+  })
+  private _isLoaded?: boolean;
+
+  @state()
+  @consume({ context: connectionContext, subscribe: true })
+  @transform<HomeAssistantConnection, Connection>({
+    transformer: (connection) => connection?.connection,
+  })
+  private _connection?: Connection;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  private _subscribedConnection?: Connection;
+
+  private _unsubs: (UnsubscribeFunc | Promise<UnsubscribeFunc>)[] = [];
 
   // The Marketplace commands answer with `not_loaded` until its config entry
   // is loaded, which happens a moment after Home Assistant started and again
@@ -70,8 +105,6 @@ class HaPanelMarketplace extends SubscribeMixin(LitElement) {
   private _repositoriesRequest?: Promise<void>;
 
   private _repositoriesOutdated = false;
-
-  protected hassSubscribeRequiredHostProps = ["_integrationLoaded"];
 
   // The catalog, whatever the route is
   private _behindWarning = memoizeOne((route: Route): Route => ({
@@ -93,31 +126,65 @@ class HaPanelMarketplace extends SubscribeMixin(LitElement) {
     super.connectedCallback();
     // Changes arrive as signals from the backend, pages that need more ask here
     this.addEventListener("marketplace-refresh", this._handleRefresh);
+    this._subscribe();
   }
 
   public disconnectedCallback(): void {
     super.disconnectedCallback();
     this.removeEventListener("marketplace-refresh", this._handleRefresh);
-    this._unsubscribeMarketplace();
-    this._entryLoaded = false;
+    this._unsubscribe();
     this._entry = undefined;
   }
 
-  public hassSubscribe() {
-    return [
-      subscribeConfigEntries(this.hass, this._handleConfigEntryUpdates),
-      this.hass.connection.subscribeEvents(
-        this._refreshInfo,
-        "lovelace_updated"
-      ),
-      this._subscribeReconnect(),
+  protected updated(changedProperties: PropertyValues): void {
+    super.updated(changedProperties);
+    if (
+      changedProperties.has("_connection") ||
+      changedProperties.has("_isLoaded")
+    ) {
+      this._subscribe();
+    }
+  }
+
+  private _subscribe(): void {
+    if (
+      this._subscribedConnection &&
+      this._subscribedConnection !== this._connection
+    ) {
+      this._unsubscribe();
+    }
+    if (
+      this._subscribedConnection ||
+      !this.isConnected ||
+      !this._connection ||
+      !this._isLoaded
+    ) {
+      return;
+    }
+    const connection = this._connection;
+    this._subscribedConnection = connection;
+    this._unsubs = [
+      subscribeConfigEntries(connection, this._handleConfigEntryUpdates),
+      connection.subscribeEvents(this._refreshInfo, "lovelace_updated"),
+      this._subscribeReconnect(connection),
     ];
+  }
+
+  private _unsubscribe(): void {
+    this._unsubs.forEach((unsub) =>
+      unsub instanceof Promise
+        ? unsub.then((unsubFunc) => unsubFunc())
+        : unsub()
+    );
+    this._unsubs = [];
+    this._subscribedConnection = undefined;
+    this._unsubscribeMarketplace();
+    this._entryLoaded = false;
   }
 
   // What the signals said while the connection was down is lost, the
   // entry is still loaded, so nothing else asks again
-  private _subscribeReconnect(): UnsubscribeFunc {
-    const connection = this.hass.connection;
+  private _subscribeReconnect(connection: Connection): UnsubscribeFunc {
     const handleReady = () => {
       if (this._entryLoaded) {
         this._handleRefresh();
@@ -128,38 +195,33 @@ class HaPanelMarketplace extends SubscribeMixin(LitElement) {
     return () => connection.removeEventListener("ready", handleReady);
   }
 
-  protected willUpdate(changedProperties: PropertyValues<this>): void {
+  protected willUpdate(changedProperties: PropertyValues): void {
     super.willUpdate(changedProperties);
 
-    if (this._integrationLoaded || !this.hass) {
-      return;
+    const previousI18n = changedProperties.get("_i18n") as
+      HomeAssistantInternationalization | undefined;
+
+    // Another language drops the translations of integrations, they don't
+    // come back by themselves
+    if (
+      this._entryLoaded &&
+      previousI18n &&
+      previousI18n.language !== this._i18n.language
+    ) {
+      this._loadBackendTranslations();
     }
-
-    const previousHass = changedProperties.get("hass");
-    const componentsChanged =
-      previousHass?.config.components !== this.hass.config.components;
-
-    if ((this.hasUpdated && !componentsChanged) || !this._isLoaded) {
-      return;
-    }
-
-    this._integrationLoaded = true;
   }
 
   // Only the user can fix the entry, the integration page is where they do it
   private _renderEntryProblem(error: string) {
     return html`
-      <hass-error-screen
-        .hass=${this.hass}
-        .narrow=${this.narrow}
-        .error=${error}
-      >
+      <hass-error-screen .narrow=${this.narrow} .error=${error}>
         <ha-button
           appearance="filled"
           size="s"
           href="/config/integrations/integration/marketplace"
         >
-          ${this.hass.localize("ui.panel.marketplace.entry.open_integration")}
+          ${this._i18n.localize("ui.panel.marketplace.entry.open_integration")}
         </ha-button>
       </hass-error-screen>
     `;
@@ -169,40 +231,38 @@ class HaPanelMarketplace extends SubscribeMixin(LitElement) {
     if (!this._isLoaded || this._entryRemoved) {
       return html`
         <hass-error-screen
-          .hass=${this.hass}
           .narrow=${this.narrow}
-          .error=${this.hass.localize("ui.panel.marketplace.not_loaded")}
+          .error=${this._i18n.localize("ui.panel.marketplace.not_loaded")}
         ></hass-error-screen>
       `;
     }
 
     if (this._entry?.disabled_by) {
       return this._renderEntryProblem(
-        this.hass.localize("ui.panel.marketplace.entry.disabled")
+        this._i18n.localize("ui.panel.marketplace.entry.disabled")
       );
     }
 
     if (this._entry && ENTRY_FAILED_STATES.includes(this._entry.state)) {
       return this._renderEntryProblem(
         this._entry.reason
-          ? this.hass.localize("ui.panel.marketplace.entry.failed_reason", {
+          ? this._i18n.localize("ui.panel.marketplace.entry.failed_reason", {
               reason: this._entry.reason,
             })
-          : this.hass.localize("ui.panel.marketplace.entry.failed")
+          : this._i18n.localize("ui.panel.marketplace.entry.failed")
       );
     }
 
     if ((!this._repositories || !this._info) && this._loadError) {
       return html`
         <hass-error-screen
-          .hass=${this.hass}
           .narrow=${this.narrow}
-          .error=${this.hass.localize("ui.panel.marketplace.load_failed", {
+          .error=${this._i18n.localize("ui.panel.marketplace.load_failed", {
             error: this._loadError,
           })}
         >
           <ha-button appearance="filled" size="s" @click=${this._handleRetry}>
-            ${this.hass.localize("ui.panel.marketplace.common.retry")}
+            ${this._i18n.localize("ui.panel.marketplace.common.retry")}
           </ha-button>
         </hass-error-screen>
       `;
@@ -211,11 +271,10 @@ class HaPanelMarketplace extends SubscribeMixin(LitElement) {
     if (!this._repositories || !this._info) {
       return html`
         <hass-loading-screen
-          .hass=${this.hass}
           .narrow=${this.narrow}
           .message=${
             this._entry?.state === "setup_retry"
-              ? this.hass.localize("ui.panel.marketplace.entry.retrying")
+              ? this._i18n.localize("ui.panel.marketplace.entry.retrying")
               : undefined
           }
         ></hass-loading-screen>
@@ -232,7 +291,6 @@ class HaPanelMarketplace extends SubscribeMixin(LitElement) {
       ${keyed(
         accepted,
         html`<ha-marketplace-router
-          .hass=${this.hass}
           .marketplace=${this._marketplace(this._repositories, this._info)}
           .route=${accepted ? this.route : this._behindWarning(this.route)}
           .narrow=${this.narrow}
@@ -245,10 +303,6 @@ class HaPanelMarketplace extends SubscribeMixin(LitElement) {
           : html`<ha-marketplace-warning></ha-marketplace-warning>`
       }
     `;
-  }
-
-  private get _isLoaded(): boolean {
-    return isComponentLoaded(this.hass.config, "marketplace");
   }
 
   private _handleConfigEntryUpdates = (updates: ConfigEntryUpdate[]): void => {
@@ -281,12 +335,23 @@ class HaPanelMarketplace extends SubscribeMixin(LitElement) {
     }
 
     this._loadError = undefined;
-    // The panel translates the errors of the backend itself
-    this.hass.loadBackendTranslation("exceptions", "marketplace");
+    this._loadBackendTranslations();
     this._subscribeMarketplace();
     this._refreshInfo();
     this._refreshRepositories();
   };
+
+  private _loadBackendTranslations() {
+    // The panel translates the errors of the backend itself
+    this._i18n.loadBackendTranslation("exceptions", "marketplace");
+    // The categories and connectivity of custom integrations, the names come
+    // with Home Assistant
+    this._i18n.loadBackendTranslation("integration_category", "homeassistant");
+    this._i18n.loadBackendTranslation(
+      "integration_connectivity",
+      "homeassistant"
+    );
+  }
 
   private _subscribeMarketplace(): void {
     const signals: [MarketplaceDispatchEvent, () => void][] = [
@@ -297,7 +362,11 @@ class HaPanelMarketplace extends SubscribeMixin(LitElement) {
     ];
 
     this._marketplaceUnsubs = signals.map(([signal, callback]) => {
-      const unsub = subscribeMarketplaceChanges(this.hass, signal, callback);
+      const unsub = subscribeMarketplaceChanges(
+        this._connection!,
+        signal,
+        callback
+      );
       // Not loaded yet, the entry loading again subscribes again
       unsub.catch(() => undefined);
       return unsub;
@@ -323,7 +392,7 @@ class HaPanelMarketplace extends SubscribeMixin(LitElement) {
 
   private _refreshInfo = async (): Promise<void> => {
     try {
-      this._info = await fetchMarketplaceInfo(this.hass);
+      this._info = await fetchMarketplaceInfo(this._api.callWS);
     } catch (err) {
       this._handleFetchError(err, this._info);
       return;
@@ -352,7 +421,7 @@ class HaPanelMarketplace extends SubscribeMixin(LitElement) {
 
   private async _fetchRepositories(): Promise<void> {
     try {
-      this._repositories = await fetchMarketplaceRepositories(this.hass);
+      this._repositories = await fetchMarketplaceRepositories(this._api);
     } catch (err) {
       this._handleFetchError(err, this._repositories);
       return;
@@ -367,7 +436,7 @@ class HaPanelMarketplace extends SubscribeMixin(LitElement) {
       return;
     }
 
-    this._loadError = marketplaceErrorMessage(err, this.hass.localize);
+    this._loadError = marketplaceErrorMessage(err, this._i18n.localize);
   }
 
   // Either fetch failing keeps the error up until both have data.

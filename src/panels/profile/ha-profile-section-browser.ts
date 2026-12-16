@@ -1,12 +1,17 @@
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
+import { consume } from "../../common/decorators/consume";
+import { consumeLocalize } from "../../common/decorators/consume-context-entry";
+import { transform } from "../../common/decorators/transform";
+import type { LocalizeFunc } from "../../common/translations/localize";
 import "../../components/ha-card";
+import { configContext, uiContext } from "../../data/context";
 import { isExternal } from "../../data/external";
 import "../../layouts/hass-subpage";
 import { haStyle } from "../../resources/styles";
-import type { HomeAssistant, Route } from "../../types";
+import type { HomeAssistantConfig, HomeAssistantUI, Route } from "../../types";
 import { isMobileClient } from "../../util/is_mobile";
 import "./ha-enable-shortcuts-row";
 import "./ha-force-narrow-row";
@@ -16,19 +21,32 @@ import "./ha-set-vibrate-row";
 
 @customElement("ha-profile-section-browser")
 class HaProfileSectionBrowser extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean }) public narrow = false;
 
   @property({ attribute: false }) public route!: Route;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, HomeAssistantUI["dockedSidebar"]>({
+    transformer: ({ dockedSidebar }) => dockedSidebar,
+  })
+  private _dockedSidebar!: HomeAssistantUI["dockedSidebar"];
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HomeAssistantConfig["config"]>({
+    transformer: ({ config }) => config,
+  })
+  private _config!: HomeAssistantConfig["config"];
+
   protected render(): TemplateResult {
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/profile"
-        .header=${this.hass.localize(
+        .header=${this._localize(
           isExternal
             ? "ui.panel.profile.mobile_app_settings"
             : "ui.panel.profile.browser_settings"
@@ -36,47 +54,36 @@ class HaProfileSectionBrowser extends LitElement {
       >
         <div class="container">
           <ha-card
-            .header=${this.hass.localize(
+            .header=${this._localize(
               isExternal
                 ? "ui.panel.profile.mobile_app_settings"
                 : "ui.panel.profile.browser_settings"
             )}
           >
             <div class="card-content">
-              ${this.hass.localize("ui.panel.profile.client_settings_detail")}
+              ${this._localize("ui.panel.profile.client_settings_detail")}
             </div>
             ${
-              this.hass.dockedSidebar !== "auto" || !this.narrow
-                ? html`
-                    <ha-force-narrow-row
-                      .hass=${this.hass}
-                    ></ha-force-narrow-row>
-                  `
+              this._dockedSidebar !== "auto" || !this.narrow
+                ? html`<ha-force-narrow-row></ha-force-narrow-row>`
                 : ""
             }
             ${
               "vibrate" in navigator
-                ? html`
-                    <ha-set-vibrate-row .hass=${this.hass}></ha-set-vibrate-row>
-                  `
+                ? html`<ha-set-vibrate-row></ha-set-vibrate-row>`
                 : ""
             }
             ${
-              !isExternal && isComponentLoaded(this.hass.config, "html5.notify")
-                ? html`
-                    <ha-push-notifications-row
-                      .hass=${this.hass}
-                    ></ha-push-notifications-row>
-                  `
+              !isExternal && isComponentLoaded(this._config, "html5.notify")
+                ? html`<ha-push-notifications-row></ha-push-notifications-row>`
                 : ""
             }
-            <ha-set-suspend-row .hass=${this.hass}></ha-set-suspend-row>
+            <ha-set-suspend-row></ha-set-suspend-row>
             ${
               !isMobileClient
                 ? html`
                     <ha-enable-shortcuts-row
                       id="shortcuts"
-                      .hass=${this.hass}
                     ></ha-enable-shortcuts-row>
                   `
                 : ""

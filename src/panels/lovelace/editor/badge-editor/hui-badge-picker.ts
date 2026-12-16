@@ -7,11 +7,17 @@ import { classMap } from "lit/directives/class-map";
 import { styleMap } from "lit/directives/style-map";
 import { until } from "lit/directives/until";
 import memoizeOne from "memoize-one";
+import type { ContextType } from "@lit/context";
+import { consume } from "../../../../common/decorators/consume";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { stringCompare } from "../../../../common/string/compare";
 import "../../../../components/ha-spinner";
 import "../../../../components/input/ha-input-search";
 import type { HaInputSearch } from "../../../../components/input/ha-input-search";
+import {
+  internationalizationContext,
+  statesContext,
+} from "../../../../data/context";
 import { UNAVAILABLE, UNKNOWN } from "../../../../data/entity/entity";
 import type { LovelaceBadgeConfig } from "../../../../data/lovelace/config/badge";
 import type { LovelaceConfig } from "../../../../data/lovelace/config/types";
@@ -54,6 +60,13 @@ export class HuiBadgePicker extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
 
   @property({ attribute: false }) public suggestedBadges?: string[];
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states?: ContextType<typeof statesContext>;
 
   @state() private _badges: BadgeElement[] = [];
 
@@ -128,12 +141,7 @@ export class HuiBadgePicker extends LitElement {
   );
 
   protected render() {
-    if (
-      !this.hass ||
-      !this.lovelace ||
-      !this._unusedEntities ||
-      !this._usedEntities
-    ) {
+    if (!this.lovelace || !this._unusedEntities || !this._usedEntities) {
       return nothing;
     }
 
@@ -166,7 +174,7 @@ export class HuiBadgePicker extends LitElement {
                     suggestedBadges.length > 0
                       ? html`
                           <div class="badges-container-header">
-                            ${this.hass!.localize(
+                            ${this._i18n.localize(
                               `ui.panel.lovelace.editor.badge.generic.suggested_badges`
                             )}
                           </div>
@@ -180,7 +188,7 @@ export class HuiBadgePicker extends LitElement {
                     suggestedBadges.length > 0
                       ? html`
                           <div class="badges-container-header">
-                            ${this.hass!.localize(
+                            ${this._i18n.localize(
                               `ui.panel.lovelace.editor.badge.generic.other_badges`
                             )}
                           </div>
@@ -194,7 +202,7 @@ export class HuiBadgePicker extends LitElement {
                     customBadgesItems.length > 0
                       ? html`
                           <div class="badges-container-header">
-                            ${this.hass!.localize(
+                            ${this._i18n.localize(
                               `ui.panel.lovelace.editor.badge.generic.custom_badges`
                             )}
                           </div>
@@ -214,12 +222,12 @@ export class HuiBadgePicker extends LitElement {
             .config=${{ type: "" }}
           >
             <div class="badge-header">
-              ${this.hass!.localize(
+              ${this._i18n.localize(
                 `ui.panel.lovelace.editor.badge.generic.manual`
               )}
             </div>
             <div class="preview description">
-              ${this.hass!.localize(
+              ${this._i18n.localize(
                 `ui.panel.lovelace.editor.badge.generic.manual_description`
               )}
             </div>
@@ -231,28 +239,24 @@ export class HuiBadgePicker extends LitElement {
   }
 
   protected shouldUpdate(changedProps: PropertyValues<this>): boolean {
-    const oldHass = changedProps.get("hass") as HomeAssistant | undefined;
-    if (!oldHass) {
-      return true;
-    }
-
-    if (oldHass.locale !== this.hass!.locale) {
-      return true;
-    }
-
-    return false;
+    return (
+      changedProps.size > 1 ||
+      !changedProps.has("hass") ||
+      !changedProps.get("hass")
+    );
   }
 
   protected firstUpdated(): void {
-    if (!this.hass || !this.lovelace) {
+    if (!this.hass || !this.lovelace || !this._states) {
       return;
     }
 
+    const states = this._states;
     const usedEntities = computeUsedEntities(this.lovelace);
-    const unusedEntities = calcUnusedEntities(this.hass, usedEntities);
+    const unusedEntities = calcUnusedEntities(states, usedEntities);
 
     const isAvailable = (eid: string) => {
-      const stateObj = this.hass!.states[eid];
+      const stateObj = states[eid];
       return (
         stateObj && stateObj.state !== UNAVAILABLE && stateObj.state !== UNKNOWN
       );
@@ -265,10 +269,10 @@ export class HuiBadgePicker extends LitElement {
 
   private _loadBages() {
     let badges = coreBadges.map<Badge>((badge) => ({
-      name: this.hass!.localize(
+      name: this._i18n.localize(
         `ui.panel.lovelace.editor.badge.${badge.type}.name`
       ),
-      description: this.hass!.localize(
+      description: this._i18n.localize(
         `ui.panel.lovelace.editor.badge.${badge.type}.description`
       ),
       isSuggested: this.suggestedBadges?.includes(badge.type) || false,
@@ -285,7 +289,7 @@ export class HuiBadgePicker extends LitElement {
       return stringCompare(
         a.name || a.type,
         b.name || b.type,
-        this.hass?.language
+        this._i18n.language
       );
     });
 
@@ -303,7 +307,7 @@ export class HuiBadgePicker extends LitElement {
             stringCompare(
               a.name || a.type,
               b.name || b.type,
-              this.hass?.language
+              this._i18n.language
             )
           )
       );
@@ -440,7 +444,7 @@ export class HuiBadgePicker extends LitElement {
               ? element
               : customBadge
                 ? customBadge.description ||
-                  this.hass!.localize(
+                  this._i18n.localize(
                     `ui.panel.lovelace.editor.badge_picker.no_description`
                   )
                 : description

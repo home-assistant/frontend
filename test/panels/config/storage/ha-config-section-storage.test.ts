@@ -1,5 +1,15 @@
+import { ContextProvider } from "@lit/context";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { HomeAssistant } from "../../../../src/types";
+import {
+  apiContext,
+  configContext,
+  internationalizationContext,
+} from "../../../../src/data/context";
+import type {
+  HomeAssistantApi,
+  HomeAssistantConfig,
+  HomeAssistantInternationalization,
+} from "../../../../src/types";
 import type * as HostModule from "../../../../src/data/hassio/host";
 import type * as MountsModule from "../../../../src/data/supervisor/mounts";
 import {
@@ -41,6 +51,10 @@ vi.mock("../../../../src/components/ha-alert", () => {
 });
 vi.mock("../../../../src/components/ha-button", () => {
   customElements.define("ha-button", class extends HTMLElement {});
+  return {};
+});
+vi.mock("../../../../src/components/chips/ha-assist-chip", () => {
+  customElements.define("ha-assist-chip", class extends HTMLElement {});
   return {};
 });
 vi.mock("../../../../src/components/ha-icon-button", () => {
@@ -102,15 +116,14 @@ const mount = (name: string, state: SupervisorMountState) => ({
   state,
 });
 
-const hass = {
+const i18n = {
   localize: (key: string, params?: Record<string, unknown>) =>
     key === "ui.panel.config.storage.detailed_description"
       ? `${params!.used} of ${params!.total} used`
       : key,
-  config: { components: ["hassio"] },
   // _renderDiskLifeTime formats a percentage, which needs the locale.
   locale: { language: "en" },
-} as unknown as HomeAssistant;
+} as unknown as HomeAssistantInternationalization;
 
 const nextTask = () =>
   new Promise<void>((resolve) => {
@@ -135,7 +148,7 @@ describe("ha-config-section-storage per-mount usage", () => {
       ],
     } as any);
     vi.mocked(fetchHostDisksUsage).mockImplementation(
-      (_hass, disk = "default") => {
+      (_callWS, disk = "default") => {
         // The panel's own disk-metrics call must not interfere with the row calls.
         if (disk === "default") {
           return new Promise(() => {
@@ -154,9 +167,24 @@ describe("ha-config-section-storage per-mount usage", () => {
   });
 
   const render = async () => {
+    const host = document.createElement("div");
+    new ContextProvider(host, {
+      context: internationalizationContext,
+      initialValue: i18n,
+    });
+    new ContextProvider(host, {
+      context: configContext,
+      initialValue: {
+        config: { components: ["hassio"] },
+      } as unknown as HomeAssistantConfig,
+    });
+    new ContextProvider(host, {
+      context: apiContext,
+      initialValue: { callWS: vi.fn() } as unknown as HomeAssistantApi,
+    });
     const el = document.createElement("ha-config-section-storage");
-    (el as any).hass = hass;
-    document.body.append(el);
+    host.append(el);
+    document.body.append(host);
     await nextTask();
     await (el as any).updateComplete;
     return el as HTMLElement;

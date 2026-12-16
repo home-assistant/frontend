@@ -95,6 +95,23 @@ class DialogStartupProgress extends DialogMixin(LitElement) {
           .slice(0, MAX_SLOWEST);
       });
     }
+    if (changedProps.has("_progress") || changedProps.has("_setups")) {
+      this._loadTitles();
+    }
+  }
+
+  private _loadTitles() {
+    const progress = this._progress
+      ? this._computeProgress(this._progress, this._config.config.state)
+      : undefined;
+    const domains = [
+      ...(progress?.active.map(([domain]) => domain) ?? []),
+      ...(progress?.failed ?? []),
+      ...(this._setups?.map((setup) => setup.domain) ?? []),
+    ];
+    if (domains.length) {
+      this._i18n.loadBackendTranslation("title", domains);
+    }
   }
 
   protected render() {
@@ -264,6 +281,13 @@ class DialogStartupProgress extends DialogMixin(LitElement) {
   static styles = [
     haStyleDialog,
     css`
+      @media (min-width: 451px) and (min-height: 501px) {
+        ha-dialog {
+          /* Fixed height so the dialog keeps its size as setups change. */
+          --ha-dialog-min-height: calc(var(--safe-height) / 2);
+          --ha-dialog-max-height: var(--ha-dialog-min-height);
+        }
+      }
       ha-spinner {
         display: block;
         margin: var(--ha-space-6) auto;
@@ -272,6 +296,15 @@ class DialogStartupProgress extends DialogMixin(LitElement) {
         display: flex;
         flex-direction: column;
         gap: var(--ha-space-1);
+        /* Keeps the progress in view while the active list scrolls. */
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        padding-bottom: var(--ha-space-4);
+        background: var(
+          --ha-dialog-surface-background,
+          var(--card-background-color, var(--ha-color-surface-default))
+        );
       }
       .phase {
         font-weight: var(--ha-font-weight-medium);
@@ -287,6 +320,9 @@ class DialogStartupProgress extends DialogMixin(LitElement) {
         margin: var(--ha-space-4) 0 0;
         font-size: var(--ha-font-size-m);
         font-weight: var(--ha-font-weight-medium);
+      }
+      .status + h3 {
+        margin-top: 0;
       }
       ha-svg-icon {
         flex-shrink: 0;

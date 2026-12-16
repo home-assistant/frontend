@@ -1,26 +1,31 @@
-import { mdiClose, mdiOpenInNew } from "@mdi/js";
+import "@home-assistant/components/card";
+import type { ContextType } from "@lit/context";
+import { mdiClose, mdiCodeBraces, mdiOpenInNew } from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, query, state } from "lit/decorators";
+import { customElement, query, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
 import type { HASSDomTargetEvent } from "../../../common/dom/fire_event";
-import { withViewTransition } from "../../../common/util/view-transition";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-alert";
 import "../../../components/ha-button";
-import "../../../components/ha-code-editor";
 import "../../../components/ha-dialog";
 import "../../../components/ha-dialog-footer";
 import "../../../components/ha-dialog-header";
-import "../../../components/ha-expansion-panel";
 import "../../../components/ha-markdown";
 import "../../../components/ha-spinner";
 import "../../../components/input/ha-input";
 import type { HaInput } from "../../../components/input/ha-input";
 import type { BlueprintImportResult } from "../../../data/blueprint";
 import { importBlueprint, saveBlueprint } from "../../../data/blueprint";
+import { apiContext, configContext } from "../../../data/context";
 import { DirtyStateProviderMixin } from "../../../mixins/dirty-state-provider-mixin";
 import { haStyleDialog } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
-import { documentationUrl } from "../../../util/documentation-url";
+import type { HomeAssistantConfig } from "../../../types";
+import { documentationUrlForVersion } from "../../../util/documentation-url";
+import { showBlueprintContentDialog } from "./show-dialog-blueprint-content";
 
 interface BlueprintImportState {
   value: string;
@@ -31,9 +36,17 @@ interface BlueprintImportState {
 class DialogImportBlueprint extends DirtyStateProviderMixin<BlueprintImportState>()(
   LitElement
 ) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
-  @property({ type: Boolean, reflect: true }) public large = false;
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, string | undefined>({
+    transformer: (value) => value?.config?.version,
+  })
+  private _haVersion?: string;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _params?;
 
@@ -58,7 +71,6 @@ class DialogImportBlueprint extends DirtyStateProviderMixin<BlueprintImportState
     this._error = undefined;
     this._url = this._params.url;
     this._sourceUrlWarning = !this._isTrustedBlueprintUrl(this._url);
-    this.large = false;
     this._open = true;
     this._initDirtyTracking(
       { type: "shallow" },
@@ -83,12 +95,11 @@ class DialogImportBlueprint extends DirtyStateProviderMixin<BlueprintImportState
     if (!this._params) {
       return nothing;
     }
-    const heading = this.hass.localize("ui.panel.config.blueprint.add.header");
+    const heading = this._localize("ui.panel.config.blueprint.add.header");
     return html`
       <ha-dialog
         .open=${this._open}
         .accessibleLabel=${heading}
-        width=${this.large ? "full" : "medium"}
         .preventScrimClose=${this.isDirtyState}
         @closed=${this._dialogClosed}
       >
@@ -96,12 +107,10 @@ class DialogImportBlueprint extends DirtyStateProviderMixin<BlueprintImportState
           <ha-icon-button
             slot="navigationIcon"
             @click=${this.closeDialog}
-            .label=${this.hass.localize("ui.common.close")}
+            .label=${this._localize("ui.common.close")}
             .path=${mdiClose}
           ></ha-icon-button>
-          <span slot="title" class="title-enlargeable" @click=${this._enlarge}>
-            ${heading}
-          </span>
+          <span slot="title">${heading}</span>
         </ha-dialog-header>
         <div>
           ${
@@ -111,11 +120,11 @@ class DialogImportBlueprint extends DirtyStateProviderMixin<BlueprintImportState
                 ? html`
                     <ha-alert
                       alert-type="warning"
-                      .title=${this.hass.localize(
+                      .title=${this._localize(
                         "ui.panel.config.blueprint.add.source_warning_title"
                       )}
                     >
-                      ${this.hass.localize(
+                      ${this._localize(
                         "ui.panel.config.blueprint.add.source_warning_description"
                       )}
                     </ha-alert>
@@ -124,7 +133,7 @@ class DialogImportBlueprint extends DirtyStateProviderMixin<BlueprintImportState
           }
           ${
             this._result
-              ? html`${this.hass.localize(
+              ? html`${this._localize(
                     "ui.panel.config.blueprint.add.import_header",
                     {
                       name: html`<b
@@ -142,7 +151,7 @@ class DialogImportBlueprint extends DirtyStateProviderMixin<BlueprintImportState
                     this._result.validation_errors
                       ? html`
                           <p class="error">
-                            ${this.hass.localize(
+                            ${this._localize(
                               "ui.panel.config.blueprint.add.unsupported_blueprint"
                             )}
                           </p>
@@ -156,7 +165,7 @@ class DialogImportBlueprint extends DirtyStateProviderMixin<BlueprintImportState
                           <ha-input
                             id="input"
                             .value=${this._result.suggested_filename || ""}
-                            .label=${this.hass.localize(
+                            .label=${this._localize(
                               "ui.panel.config.blueprint.add.file_name"
                             )}
                             @input=${this._inputChanged}
@@ -164,28 +173,47 @@ class DialogImportBlueprint extends DirtyStateProviderMixin<BlueprintImportState
                           ></ha-input>
                         `
                   }
-                  <ha-expansion-panel
-                    .header=${this.hass.localize(
-                      "ui.panel.config.blueprint.add.raw_blueprint"
-                    )}
-                  >
-                    <ha-code-editor
-                      mode="yaml"
-                      .value=${this._result.raw_data}
-                      read-only
-                      dir="ltr"
-                    ></ha-code-editor>
-                  </ha-expansion-panel>
+                  <hac-card class="content-card">
+                    <div class="content-row">
+                      <div class="content-text">
+                        <span>
+                          ${this._localize(
+                            "ui.panel.config.blueprint.add.raw_blueprint"
+                          )}
+                        </span>
+                        <span class="content-description">
+                          ${this._localize(
+                            "ui.panel.config.blueprint.add.raw_blueprint_description"
+                          )}
+                        </span>
+                      </div>
+                      <ha-button
+                        appearance="filled"
+                        .accessibleLabel=${this._localize(
+                          "ui.panel.config.blueprint.add.view_raw_blueprint_label"
+                        )}
+                        @click=${this._showContent}
+                      >
+                        <ha-svg-icon
+                          slot="start"
+                          .path=${mdiCodeBraces}
+                        ></ha-svg-icon>
+                        ${this._localize(
+                          "ui.panel.config.blueprint.add.view_raw_blueprint"
+                        )}
+                      </ha-button>
+                    </div>
+                  </hac-card>
                   ${
                     this._result?.exists
                       ? html`
                           <ha-alert
                             alert-type="warning"
-                            .title=${this.hass.localize(
+                            .title=${this._localize(
                               "ui.panel.config.blueprint.add.override_title"
                             )}
                           >
-                            ${this.hass.localize(
+                            ${this._localize(
                               "ui.panel.config.blueprint.add.override_description"
                             )}
                           </ha-alert>
@@ -194,25 +222,28 @@ class DialogImportBlueprint extends DirtyStateProviderMixin<BlueprintImportState
                   } `
               : html`
                   <p>
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.blueprint.add.import_introduction"
                     )}
                   </p>
                   <ha-button
                     size="s"
                     appearance="plain"
-                    href=${documentationUrl(this.hass, "/get-blueprints")}
+                    href=${documentationUrlForVersion(
+                      this._haVersion ?? "",
+                      "/get-blueprints"
+                    )}
                     target="_blank"
                     rel="noreferrer noopener"
                   >
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.blueprint.add.community_forums"
                     )}
                     <ha-svg-icon slot="end" .path=${mdiOpenInNew}></ha-svg-icon>
                   </ha-button>
                   <ha-input
                     id="input"
-                    .label=${this.hass.localize(
+                    .label=${this._localize(
                       "ui.panel.config.blueprint.add.url"
                     )}
                     .value=${this._url || ""}
@@ -229,7 +260,7 @@ class DialogImportBlueprint extends DirtyStateProviderMixin<BlueprintImportState
             @click=${this.closeDialog}
             .disabled=${this._saving}
           >
-            ${this.hass.localize("ui.common.cancel")}
+            ${this._localize("ui.common.cancel")}
           </ha-button>
           ${
             !this._result
@@ -239,11 +270,11 @@ class DialogImportBlueprint extends DirtyStateProviderMixin<BlueprintImportState
                     @click=${this._import}
                     .disabled=${this._importing}
                     .loading=${this._importing}
-                    .accessibleLabel=${this.hass.localize(
+                    .accessibleLabel=${this._localize(
                       `ui.panel.config.blueprint.add.${this._importing ? "importing" : "import_btn"}`
                     )}
                   >
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.blueprint.add.import_btn"
                     )}
                   </ha-button>
@@ -254,16 +285,16 @@ class DialogImportBlueprint extends DirtyStateProviderMixin<BlueprintImportState
                     @click=${this._save}
                     .disabled=${this._saving || !!this._result.validation_errors}
                     .loading=${this._saving}
-                    .accessibleLabel=${this.hass.localize(
+                    .accessibleLabel=${this._localize(
                       `ui.panel.config.blueprint.add.${this._saving ? "saving" : this._result.exists ? "save_btn_override" : "save_btn"}`
                     )}
                   >
                     ${
                       this._result.exists
-                        ? this.hass.localize(
+                        ? this._localize(
                             "ui.panel.config.blueprint.add.save_btn_override"
                           )
-                        : this.hass.localize(
+                        : this._localize(
                             "ui.panel.config.blueprint.add.save_btn"
                           )
                     }
@@ -275,9 +306,10 @@ class DialogImportBlueprint extends DirtyStateProviderMixin<BlueprintImportState
     `;
   }
 
-  private _enlarge() {
-    withViewTransition(() => {
-      this.large = !this.large;
+  private _showContent() {
+    showBlueprintContentDialog(this, {
+      name: this._result!.blueprint.metadata.name,
+      content: this._result!.raw_data,
     });
   }
 
@@ -295,13 +327,13 @@ class DialogImportBlueprint extends DirtyStateProviderMixin<BlueprintImportState
     try {
       const url = this._input?.value;
       if (!url) {
-        this._error = this.hass.localize(
+        this._error = this._localize(
           "ui.panel.config.blueprint.add.error_no_url"
         );
         return;
       }
       this._sourceUrlWarning = !this._isTrustedBlueprintUrl(url);
-      this._result = await importBlueprint(this.hass, url);
+      this._result = await importBlueprint(this._api.callWS, url);
       this._sourceUrlWarning =
         this._sourceUrlWarning ||
         !this._isTrustedBlueprintUrl(
@@ -347,7 +379,7 @@ class DialogImportBlueprint extends DirtyStateProviderMixin<BlueprintImportState
         return;
       }
       await saveBlueprint(
-        this.hass,
+        this._api.callWS,
         this._result!.blueprint.metadata.domain,
         filename,
         this._result!.raw_data,
@@ -384,11 +416,23 @@ class DialogImportBlueprint extends DirtyStateProviderMixin<BlueprintImportState
       a ha-svg-icon {
         --mdc-icon-size: 16px;
       }
-      ha-expansion-panel {
-        --expansion-panel-content-padding: 0px;
+      .content-card {
+        margin: var(--ha-space-6) 0 var(--ha-space-2);
       }
-      .title-enlargeable {
-        display: block;
+      .content-row {
+        display: flex;
+        align-items: center;
+        gap: var(--ha-space-4);
+      }
+      .content-text {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-width: 0;
+      }
+      .content-description {
+        font-size: var(--ha-font-size-s);
+        color: var(--secondary-text-color);
       }
     `,
   ];

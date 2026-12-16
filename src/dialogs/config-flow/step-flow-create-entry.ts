@@ -1,7 +1,12 @@
+import type { ContextType } from "@lit/context";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../common/decorators/consume";
+import { consumeLocalize } from "../../common/decorators/consume-context-entry";
+import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import {
   computeDeviceName,
@@ -9,6 +14,7 @@ import {
 } from "../../common/entity/compute_device_name";
 import { computeDomain } from "../../common/entity/compute_domain";
 import { navigate } from "../../common/navigate";
+import type { LocalizeFunc } from "../../common/translations/localize";
 import "../../components/ha-area-picker";
 import "../../components/input/ha-input";
 import type { HaInput } from "../../components/input/ha-input";
@@ -16,6 +22,14 @@ import { assistSatelliteSupportsSetupFlow } from "../../data/assist_satellite";
 import { getConfigEntries } from "../../data/config_entries";
 import type { DataEntryFlowStepCreateEntry } from "../../data/data_entry_flow";
 import type { ConfigEntry } from "../../data/config_entries";
+import {
+  apiContext,
+  brandsAccessTokenContext,
+  configContext,
+  entitiesContext,
+  statesContext,
+  uiContext,
+} from "../../data/context";
 import type { DeviceRegistryEntry } from "../../data/device/device_registry";
 import { updateDeviceRegistryEntry } from "../../data/device/device_registry";
 import {
@@ -28,7 +42,11 @@ import {
 } from "../../data/entity/entity_registry";
 import { domainToName, type IntegrationManifest } from "../../data/integration";
 import { findRelated } from "../../data/search";
-import type { HomeAssistant, ValueChangedEvent } from "../../types";
+import type {
+  HomeAssistantConfig,
+  HomeAssistantUI,
+  ValueChangedEvent,
+} from "../../types";
 import { brandsUrl } from "../../util/brands-url";
 import { showAlertDialog } from "../generic/show-dialog-box";
 import { showMoreInfoDialog } from "../more-info/show-ha-more-info-dialog";
@@ -66,8 +84,6 @@ const computeHelperResult = (
 class StepFlowCreateEntry extends LitElement {
   @property({ attribute: false }) public flowConfig!: FlowConfig;
 
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false })
   public step!: DataEntryFlowStepCreateEntry<ConfigEntry>;
 
@@ -75,7 +91,45 @@ class StepFlowCreateEntry extends LitElement {
 
   @property({ attribute: false }) public manifest?: IntegrationManifest | null;
 
-  private _domains: Record<string, string> = {};
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @state()
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities!: ContextType<typeof entitiesContext>;
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  @transform<HassEntityStates | null, boolean>({
+    transformer: function (this: StepFlowCreateEntry, states) {
+      return this._supportsSatelliteSetup(states);
+    },
+    watch: ["devices", "_entities"],
+  })
+  private _satelliteSetup?: boolean;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  @transform<HomeAssistantUI, boolean | undefined>({
+    transformer: (ui) => ui?.themes?.darkMode,
+  })
+  private _darkMode?: boolean;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, string | undefined>({
+    transformer: (config) => config?.auth?.data.hassUrl,
+  })
+  private _hassUrl?: string;
+
+  @state()
+  @consume({ context: brandsAccessTokenContext, subscribe: true })
+  // @ts-ignore re-render trigger only, its value is never read
+  private _brandsAccessToken?: string;
+
+  @state() private _domains: Record<string, string> = {};
 
   public navigateToResult = false;
 
@@ -122,40 +176,27 @@ class StepFlowCreateEntry extends LitElement {
     }
   }
 
-  protected willUpdate(changedProps: PropertyValues<this>) {
-    if (!changedProps.has("devices") && !changedProps.has("hass")) {
-      return;
-    }
-
+  private _supportsSatelliteSetup(states: HassEntityStates | null): boolean {
     if (
-      this.devices.length !== 1 ||
-      this.devices[0].primary_config_entry !== this.step.result?.entry_id ||
+      !states ||
+      !this._entities ||
+      this.devices?.length !== 1 ||
+      this.devices[0].primary_config_entry !== this.step?.result?.entry_id ||
       this.step.result?.domain === "voip"
     ) {
-      return;
+      return false;
     }
-
-    const assistSatellites = this._deviceEntities(
+    return this._deviceEntities(
       this.devices[0].id,
-      Object.values(this.hass.entities),
+      Object.values(this._entities),
       "assist_satellite"
+    ).some((satellite) =>
+      assistSatelliteSupportsSetupFlow(states[satellite.entity_id])
     );
-    if (
-      assistSatellites.length &&
-      assistSatellites.some((satellite) =>
-        assistSatelliteSupportsSetupFlow(this.hass.states[satellite.entity_id])
-      )
-    ) {
-      this.navigateToResult = false;
-      this._flowDone();
-      showVoiceAssistantSetupDialog(this, {
-        deviceId: this.devices[0].id,
-      });
-    }
   }
 
   protected render(): TemplateResult {
-    const localize = this.hass.localize;
+    const localize = this._localize;
     const domains = this.step.result
       ? {
           ...this._domains,
@@ -164,7 +205,7 @@ class StepFlowCreateEntry extends LitElement {
       : this._domains;
     return html`
       <div class="content">
-        ${this.flowConfig.renderCreateEntryDescription(this.hass, this.step)}
+        ${this.flowConfig.renderCreateEntryDescription(localize, this.step)}
         ${
           this.step.result?.state === "not_loaded"
             ? html`<span class="error"
@@ -209,7 +250,7 @@ class StepFlowCreateEntry extends LitElement {
                                 ? html`<img
                                     slot="graphic"
                                     alt=${domainToName(
-                                      this.hass.localize,
+                                      localize,
                                       domains[device.primary_config_entry]
                                     )}
                                     src=${brandsUrl(
@@ -217,10 +258,9 @@ class StepFlowCreateEntry extends LitElement {
                                         domain:
                                           domains[device.primary_config_entry],
                                         type: "icon",
-                                        darkOptimized:
-                                          this.hass.themes?.darkMode,
+                                        darkOptimized: this._darkMode,
                                       },
-                                      this.hass.auth.data.hassUrl
+                                      this._hassUrl
                                     )}
                                     crossorigin="anonymous"
                                     referrerpolicy="no-referrer"
@@ -244,7 +284,7 @@ class StepFlowCreateEntry extends LitElement {
                             .label=${localize(
                               "ui.panel.config.integrations.config_flow.device_name"
                             )}
-                            .placeholder=${computeDeviceNameDisplay(device, this.hass.localize)}
+                            .placeholder=${computeDeviceNameDisplay(device, localize)}
                             .value=${
                               this._deviceUpdate[device.id]?.name ??
                               computeDeviceName(device)
@@ -273,6 +313,13 @@ class StepFlowCreateEntry extends LitElement {
 
   protected updated(changedProps: PropertyValues): void {
     super.updated(changedProps);
+    if (changedProps.has("_satelliteSetup") && this._satelliteSetup) {
+      this.navigateToResult = false;
+      this._flowDone();
+      showVoiceAssistantSetupDialog(this, {
+        deviceId: this.devices[0].id,
+      });
+    }
     if (changedProps.has("_deviceUpdate") || changedProps.has("_helperArea")) {
       fireEvent(this, "flow-step-footer-state-changed", {
         hasPendingUpdates:
@@ -293,7 +340,7 @@ class StepFlowCreateEntry extends LitElement {
   );
 
   private async _loadDomains() {
-    const entries = await getConfigEntries(this.hass);
+    const entries = await getConfigEntries(this._api);
     this._domains = Object.fromEntries(
       entries.map((entry) => [entry.entry_id, entry.domain])
     );
@@ -303,14 +350,14 @@ class StepFlowCreateEntry extends LitElement {
     if (Object.keys(this._deviceUpdate).length) {
       const deviceUpdates = Object.entries(this._deviceUpdate).map(
         ([deviceId, update]) =>
-          updateDeviceRegistryEntry(this.hass.callWS, deviceId, {
+          updateDeviceRegistryEntry(this._api.callWS, deviceId, {
             name_by_user: update.name,
             area_id: update.area,
           }).catch((err: unknown) => {
             const message =
               err instanceof Error ? err.message : "Unknown error";
             showAlertDialog(this, {
-              text: this.hass.localize(
+              text: this._localize(
                 "ui.panel.config.integrations.config_flow.error_saving_device",
                 { error: message }
               ),
@@ -327,24 +374,24 @@ class StepFlowCreateEntry extends LitElement {
       Object.keys(this._deviceUpdate).forEach((deviceId) => {
         const entities = this._deviceEntities(
           deviceId,
-          Object.values(this.hass.entities)
+          Object.values(this._entities ?? {})
         );
         entityIds.push(...entities.map((entity) => entity.entity_id));
       });
 
       const entityIdsMapping = await getAutomaticEntityIds(
-        this.hass.callWS,
+        this._api.callWS,
         entityIds
       );
 
       Object.entries(entityIdsMapping).forEach(([oldEntityId, newEntityId]) => {
         if (newEntityId) {
           entityUpdates.push(
-            updateEntityRegistryEntry(this.hass.callWS, oldEntityId, {
+            updateEntityRegistryEntry(this._api.callWS, oldEntityId, {
               new_entity_id: newEntityId,
             }).catch((err) =>
               showAlertDialog(this, {
-                text: this.hass.localize(
+                text: this._localize(
                   "ui.panel.config.integrations.config_flow.error_saving_entity",
                   { error: err.message }
                 ),
@@ -399,7 +446,7 @@ class StepFlowCreateEntry extends LitElement {
   ): Promise<ExtEntityRegistryEntry[]> {
     try {
       const { entity: entityIds = [] } = await findRelated(
-        this.hass,
+        this._api,
         "config_entry",
         entryId
       );
@@ -407,7 +454,7 @@ class StepFlowCreateEntry extends LitElement {
         return [];
       }
       return Object.values(
-        await getExtendedEntityRegistryEntries(this.hass, entityIds)
+        await getExtendedEntityRegistryEntries(this._api.callWS, entityIds)
       ).filter(
         (entity): entity is ExtEntityRegistryEntry =>
           entity?.config_entry_id === entryId
@@ -423,7 +470,7 @@ class StepFlowCreateEntry extends LitElement {
   ): Promise<ExtEntityRegistryEntry[]> {
     try {
       const newEntityIds = await updateEntitiesArea(
-        this.hass.callWS,
+        this._api.callWS,
         this._entitiesWithoutDevice(entities).map((entity) => entity.entity_id),
         areaId
       );
@@ -434,7 +481,7 @@ class StepFlowCreateEntry extends LitElement {
       );
     } catch (err: unknown) {
       showAlertDialog(this, {
-        text: this.hass.localize(
+        text: this._localize(
           "ui.panel.config.integrations.config_flow.error_saving_entity",
           { error: (err as { message?: string })?.message ?? "Unknown error" }
         ),

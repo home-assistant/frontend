@@ -1,5 +1,5 @@
 import { mdiTuneVariant } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { customElement } from "lit/decorators";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import { supportsFeature } from "../../../common/entity/supports-feature";
@@ -13,7 +13,9 @@ import type {
   LovelaceCardFeatureContext,
 } from "./types";
 
-const supportsFanPresetModesCardFeatureFromState = (stateObj: HassEntity) => {
+const supportsFanPresetModesCardFeatureFromState = (
+  stateObj: HassEntityState
+) => {
   const domain = computeDomain(stateObj.entity_id);
   return (
     domain === "fan" && supportsFeature(stateObj, FanEntityFeature.PRESET_MODE)

@@ -12,7 +12,7 @@ export interface EnergyViewStrategyConfig extends LovelaceStrategyConfig {
 }
 
 export type EnergyViewPath =
-  "overview" | "electricity" | "gas" | "water" | "now";
+  "overview" | "electricity" | "gas" | "water" | "heat" | "now";
 
 // --- Applicability helpers -------------------------------------------------
 // Source-shape predicates shared by the catalog entries below, the view
@@ -52,6 +52,9 @@ export const hasEnergySource = (prefs: EnergyPreferences): boolean =>
 export const hasGasSource = (prefs: EnergyPreferences): boolean =>
   prefs.energy_sources.some((source) => source.type === "gas");
 
+export const hasHeatSource = (prefs: EnergyPreferences): boolean =>
+  prefs.energy_sources.some((source) => source.type === "heat");
+
 export const hasWaterSource = (prefs: EnergyPreferences): boolean =>
   prefs.energy_sources.some((source) => source.type === "water");
 
@@ -60,6 +63,9 @@ export const hasWaterDevices = (prefs: EnergyPreferences): boolean =>
 
 export const hasGasDevices = (prefs: EnergyPreferences): boolean =>
   (prefs.device_consumption_gas?.length ?? 0) > 0;
+
+export const hasHeatDevices = (prefs: EnergyPreferences): boolean =>
+  prefs.device_consumption_heat.length > 0;
 
 export const hasDeviceConsumption = (prefs: EnergyPreferences): boolean =>
   prefs.device_consumption.length > 0;
@@ -164,6 +170,12 @@ export const ENERGY_CARD_CATALOG: readonly EnergyCardCatalogEntry[] = [
     "ui.panel.energy.cards.energy_gas_graph_title",
     (p) => hasGasSource(p) || hasGasDevices(p)
   ),
+  entry(
+    "overview",
+    "energy-heat-graph",
+    "ui.panel.energy.cards.energy_heat_graph_title",
+    hasHeatSource
+  ),
   // One toggle gates the water row, which renders energy-water-graph (sources)
   // or, with only water devices, water-sankey.
   entry(
@@ -260,8 +272,52 @@ export const ENERGY_CARD_CATALOG: readonly EnergyCardCatalogEntry[] = [
     "ui.panel.energy.cards.energy_sources_table_title",
     (p) => hasGasSource(p)
   ),
+  entry(
+    "gas",
+    "gas-devices-detail-graph",
+    "ui.panel.energy.cards.energy_devices_detail_graph_title",
+    (p) => hasGasDevices(p)
+  ),
+  entry(
+    "gas",
+    "gas-devices-graph",
+    "ui.panel.energy.cards.energy_devices_graph_title",
+    (p) => hasGasDevices(p)
+  ),
   entry("gas", "gas-sankey", "ui.panel.energy.cards.gas_sankey_title", (p) =>
     hasGasDevices(p)
+  ),
+
+  // --- Heat ---
+  entry(
+    "heat",
+    "energy-heat-graph",
+    "ui.panel.energy.cards.energy_heat_graph_title",
+    hasHeatSource
+  ),
+  entry(
+    "heat",
+    "energy-sources-table",
+    "ui.panel.energy.cards.energy_sources_table_title",
+    hasHeatSource
+  ),
+  entry(
+    "heat",
+    "heat-devices-detail-graph",
+    "ui.panel.energy.cards.energy_devices_detail_graph_title",
+    hasHeatDevices
+  ),
+  entry(
+    "heat",
+    "heat-devices-graph",
+    "ui.panel.energy.cards.energy_devices_graph_title",
+    hasHeatDevices
+  ),
+  entry(
+    "heat",
+    "heat-sankey",
+    "ui.panel.energy.cards.heat_sankey_title",
+    hasHeatDevices
   ),
 
   // --- Water ---
@@ -276,6 +332,18 @@ export const ENERGY_CARD_CATALOG: readonly EnergyCardCatalogEntry[] = [
     "energy-sources-table",
     "ui.panel.energy.cards.energy_sources_table_title",
     (p) => hasWaterSource(p)
+  ),
+  entry(
+    "water",
+    "water-devices-detail-graph",
+    "ui.panel.energy.cards.energy_devices_detail_graph_title",
+    (p) => hasWaterDevices(p)
+  ),
+  entry(
+    "water",
+    "water-devices-graph",
+    "ui.panel.energy.cards.energy_devices_graph_title",
+    (p) => hasWaterDevices(p)
   ),
   entry(
     "water",

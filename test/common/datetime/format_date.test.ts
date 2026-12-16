@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   formatCallyMonthYear,
   formatDate,
@@ -11,6 +11,8 @@ import {
   formatDateYear,
   formatDateWeekday,
   formatDateWeekdayShort,
+  formatISODateOnly,
+  parseCustomDateFormat,
 } from "../../../src/common/datetime/format_date";
 import {
   NumberFormat,
@@ -23,6 +25,59 @@ import { demoConfig } from "../../../src/fake_data/demo_config";
 
 describe("formatDate", () => {
   const dateObj = new Date(2017, 10, 18, 11, 12, 13, 1400);
+
+  describe("formatISODateOnly", () => {
+    it("Formats date parts as ISO regardless of locale output order", () => {
+      expect(
+        formatISODateOnly(
+          new Date("2026-11-15T00:00:00Z"),
+          {
+            language: "en",
+            number_format: NumberFormat.language,
+            time_format: TimeFormat.language,
+            date_format: DateFormat.language,
+            time_zone: TimeZone.server,
+            first_weekday: FirstWeekday.language,
+          },
+          demoConfig
+        )
+      ).toBe("2026-11-14");
+    });
+
+    // The polyfilled Intl.DateTimeFormat falls back to the user's language
+    // when it has no data for the requested locale. A date in that
+    // language's order or digits is not ISO, and breaks everything that
+    // parses it.
+    it("Does not depend on the date order and digits of the resolved locale", () => {
+      const NATIVE_DATE_TIME_FORMAT = Intl.DateTimeFormat;
+      const spy = vi.spyOn(Intl, "DateTimeFormat").mockImplementation(function (
+        _locales?: Intl.LocalesArgument,
+        options?: Intl.DateTimeFormatOptions
+      ) {
+        return new NATIVE_DATE_TIME_FORMAT("bn", options);
+      } as typeof Intl.DateTimeFormat);
+      try {
+        expect(
+          formatISODateOnly(
+            new Date("2026-11-15T12:00:00Z"),
+            {
+              language: "bn",
+              number_format: NumberFormat.language,
+              time_format: TimeFormat.language,
+              date_format: DateFormat.language,
+              time_zone: TimeZone.server,
+              first_weekday: FirstWeekday.language,
+            },
+            // The formatter is cached per time zone, so use one of its own
+            { ...demoConfig, time_zone: "Asia/Dhaka" }
+          )
+        ).toBe("2026-11-15");
+        expect(spy).toHaveBeenCalledOnce();
+      } finally {
+        spy.mockRestore();
+      }
+    });
+  });
 
   describe("formatDate", () => {
     it("Formats English dates", () => {
@@ -148,6 +203,76 @@ describe("formatDate", () => {
           demoConfig
         )
       ).toBe("2017/11/18");
+    });
+
+    describe("custom format", () => {
+      const customLocale = (date_format_custom?: string) => ({
+        language: "en",
+        number_format: NumberFormat.language,
+        time_format: TimeFormat.language,
+        date_format: DateFormat.custom,
+        date_format_custom,
+        time_zone: TimeZone.local,
+        first_weekday: FirstWeekday.language,
+      });
+      const earlyDate = new Date(2017, 0, 5, 11, 12, 13);
+
+      it.each([
+        ["YYYY-MM-DD", "2017-01-05"],
+        ["D.M.YY", "5.1.17"],
+        ["DD/MM/YYYY", "05/01/2017"],
+        ["YYYY MM DD", "2017 01 05"],
+      ])("Formats %s", (format, expected) => {
+        expect(
+          formatDateNumeric(earlyDate, customLocale(format), demoConfig)
+        ).toBe(expected);
+      });
+
+      // en-GB pads day and month when they are formatted together
+      it("Keeps the token widths in English (GB)", () => {
+        expect(
+          formatDateNumeric(
+            earlyDate,
+            { ...customLocale("D.M.YY"), language: "en-GB" },
+            demoConfig
+          )
+        ).toBe("5.1.17");
+      });
+
+      it.each([undefined, "", "YYYY-MM", "YYYY-MM-DD-DD", "YYY-MM-DD"])(
+        "Falls back to the language format for %j",
+        (format) => {
+          expect(
+            formatDateNumeric(earlyDate, customLocale(format), demoConfig)
+          ).toBe("1/5/2017");
+        }
+      );
+    });
+  });
+
+  describe("parseCustomDateFormat", () => {
+    it("Splits a valid format into tokens and separators", () => {
+      expect(parseCustomDateFormat("DD. MM. YYYY")).toEqual([
+        "DD",
+        ".",
+        " ",
+        "MM",
+        ".",
+        " ",
+        "YYYY",
+      ]);
+    });
+
+    it.each([
+      "",
+      "YYYY-MM",
+      "YYYY-YY-MM-DD",
+      "YYYY-MMM-DD",
+      "YYYY_MM_DD",
+      "yyyy-mm-dd",
+      "YYYY-MM-DD hh",
+    ])("Rejects %j", (format) => {
+      expect(parseCustomDateFormat(format)).toBeUndefined();
     });
   });
 

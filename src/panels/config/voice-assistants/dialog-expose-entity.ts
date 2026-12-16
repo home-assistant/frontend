@@ -1,5 +1,5 @@
 import type { ContextType } from "@lit/context";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
@@ -35,7 +35,7 @@ import { haStyle } from "../../../resources/styles";
 import type { ExposeEntityDialogParams } from "./show-dialog-expose-entity";
 
 interface ExposeEntityRow extends HaListVirtualizedItem {
-  stateObj: HassEntity;
+  stateObj: HassEntityState;
 }
 
 @customElement("dialog-expose-entity")

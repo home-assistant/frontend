@@ -1,6 +1,6 @@
 import type { ContextType } from "@lit/context";
 import { mdiAlert } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -57,7 +57,7 @@ export class HaStateLabelBadge extends LitElement {
   @consumeEntityRegistryEntry({ entityIdPath: ["state", "entity_id"] })
   private _entry?: EntityRegistryDisplayEntry;
 
-  @property({ attribute: false }) public state?: HassEntity;
+  @property({ attribute: false }) public state?: HassEntityState;
 
   @property() public name?: string;
 
@@ -170,7 +170,7 @@ export class HaStateLabelBadge extends LitElement {
 
   private _computeValue(
     domain: string,
-    entityState: HassEntity,
+    entityState: HassEntityState,
     entry?: EntityRegistryDisplayEntry
   ) {
     switch (domain) {
@@ -203,7 +203,7 @@ export class HaStateLabelBadge extends LitElement {
 
   private _computeShowIcon(
     domain: string,
-    entityState: HassEntity,
+    entityState: HassEntityState,
     entry?: EntityRegistryDisplayEntry
   ): boolean {
     if (entityState.state === UNAVAILABLE) {
@@ -228,7 +228,7 @@ export class HaStateLabelBadge extends LitElement {
 
   private _computeLabel(
     domain: string,
-    entityState: HassEntity,
+    entityState: HassEntityState,
     _timerTimeRemaining = 0
   ) {
     // For unavailable states or certain domains, use a special translation that is truncated to fit within the badge label

@@ -35,6 +35,8 @@ export class HaFormGrid extends LitElement implements HaFormElement {
     key: string
   ) => string;
 
+  @property({ attribute: false }) public context?: Record<string, any>;
+
   @queryAll("ha-form", true) private _forms?: HaForm[];
 
   static shadowRootOptions = {
@@ -83,6 +85,7 @@ export class HaFormGrid extends LitElement implements HaFormElement {
               .computeLabel=${this.computeLabel}
               .computeHelper=${this.computeHelper}
               .localizeValue=${this.localizeValue}
+              .context=${this.context}
             ></ha-form>
           `
         )}

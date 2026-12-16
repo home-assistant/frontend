@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import "../components/entity/state-info";
 import "../components/ha-button";
 import { customElement, property, state } from "lit/decorators";
@@ -22,7 +22,7 @@ class StateCardConfigurator extends LitElement {
   })
   private _formatEntityState?: HomeAssistantFormatters["formatEntityState"];
 
-  @property({ attribute: false }) public stateObj!: HassEntity;
+  @property({ attribute: false }) public stateObj!: HassEntityState;
 
   @property({ attribute: "in-dialog", type: Boolean }) public inDialog = false;
 

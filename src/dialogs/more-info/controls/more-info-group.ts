@@ -1,12 +1,18 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type {
+  HassEntityState,
+  HassEntityStates,
+} from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
+import { preserveUnchangedEntityStatesRecord } from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
 import { dynamicElement } from "../../../common/dom/dynamic-element-directive";
+import { statesContext } from "../../../data/context";
 import type { GroupEntity } from "../../../data/group";
 import { computeGroupDomain } from "../../../data/group";
 import "../../../state-summary/state-card-content";
-import type { HomeAssistant } from "../../../types";
 import { moreInfoControlStyle } from "../components/more-info-control-style";
 import {
   domainMoreInfoType,
@@ -15,26 +21,41 @@ import {
 
 @customElement("more-info-group")
 class MoreInfoGroup extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public stateObj?: GroupEntity;
 
-  @state() private _groupDomainStateObj?: HassEntity;
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  @transform<HassEntityStates, HassEntityStates>({
+    transformer: function (this: MoreInfoGroup, states) {
+      const picked: HassEntityStates = {};
+      for (const entityId of this.stateObj?.attributes.entity_id ?? []) {
+        const entityState = states?.[entityId];
+        if (entityState) {
+          picked[entityId] = entityState;
+        }
+      }
+      return preserveUnchangedEntityStatesRecord(this._memberStates, picked);
+    },
+    watch: ["stateObj"],
+  })
+  private _memberStates?: HassEntityStates;
+
+  @state() private _groupDomainStateObj?: HassEntityState;
 
   @state() private _moreInfoType?: string;
 
-  protected updated(changedProperties: PropertyValues<this>) {
+  protected updated(changedProperties: PropertyValues) {
     if (
-      !this.hass ||
       !this.stateObj ||
-      (!changedProperties.has("hass") && !changedProperties.has("stateObj"))
+      (!changedProperties.has("_memberStates") &&
+        !changedProperties.has("stateObj"))
     ) {
       return;
     }
 
     const states = this.stateObj.attributes.entity_id
-      .map((entity_id) => this.hass.states[entity_id])
-      .filter((entityState) => entityState);
+      .map((entity_id) => this._memberStates?.[entity_id])
+      .filter((entityState): entityState is HassEntityState => !!entityState);
 
     if (!states.length) {
       this._groupDomainStateObj = undefined;
@@ -71,19 +92,18 @@ class MoreInfoGroup extends LitElement {
   }
 
   protected render() {
-    if (!this.hass || !this.stateObj) {
+    if (!this.stateObj) {
       return nothing;
     }
     return html`${
       this._moreInfoType
         ? dynamicElement(this._moreInfoType, {
-            hass: this.hass,
             stateObj: this._groupDomainStateObj,
           })
         : ""
     }
     ${this.stateObj.attributes.entity_id.map((entity_id) => {
-      const entityState = this.hass!.states[entity_id];
+      const entityState = this._memberStates?.[entity_id];
       if (!entityState) {
         return "";
       }

@@ -1,5 +1,5 @@
 import type { ContextType } from "@lit/context";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -60,9 +60,9 @@ export class HaSTTPicker extends LitElement {
 
   @state()
   @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntities, HassEntities>({
+  @transform<HassEntityStates, HassEntityStates>({
     transformer: function (this: HaSTTPicker, states) {
-      const engineStates: HassEntities = {};
+      const engineStates: HassEntityStates = {};
       this._engines?.forEach(({ engine_id }) => {
         if (states?.[engine_id]) {
           engineStates[engine_id] = states[engine_id];
@@ -72,7 +72,7 @@ export class HaSTTPicker extends LitElement {
     },
     watch: ["_engines"],
   })
-  private _states: HassEntities = {};
+  private _states: HassEntityStates = {};
 
   @state()
   @consume({ context: formattersContext, subscribe: true })

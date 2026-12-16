@@ -1,16 +1,27 @@
+import type { ContextType } from "@lit/context";
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
+import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { dynamicElement } from "../../../../../common/dom/dynamic-element-directive";
 import type { HASSDomEvent } from "../../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import { computeDomain } from "../../../../../common/entity/compute_domain";
 import { computeDeviceName } from "../../../../../common/entity/compute_device_name";
 import { navigate, setRefreshUrl } from "../../../../../common/navigate";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-dialog-footer";
 import "../../../../../components/ha-icon-button-arrow-prev";
 import "../../../../../components/ha-button";
 import "../../../../../components/ha-dialog";
+import {
+  apiContext,
+  configContext,
+  connectionContext,
+  entitiesContext,
+} from "../../../../../data/context";
 import type { MatterCommissionFinish } from "../../../../../external_app/external_messaging";
 import {
   commissionMatterDevice,
@@ -72,7 +83,22 @@ const BACK_STEP: Record<MatterAddDeviceStep, MatterAddDeviceStep | undefined> =
 
 @customElement("dialog-matter-add-device")
 class DialogMatterAddDevice extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities?: HomeAssistant["entities"];
+
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: ContextType<typeof configContext>;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @state() private _dialogOpen = false;
 
   @state() private _open = false;
 
@@ -102,23 +128,55 @@ class DialogMatterAddDevice extends LitElement {
 
   private _mainEntityFetched = false;
 
+  // A recommissioned node joins its existing device, next to the entities of
+  // its earlier nodes, so only what is new since opening belongs to it.
+  private _deviceExisted = false;
+
+  private _entityIdsAtOpen = new Set<string>();
+
   private _unsub?: UnsubscribeFunc;
 
   public showDialog(): void {
+    this._dialogOpen = true;
     this._open = true;
-    this._unsub = watchForNewMatterDevice(this.hass, (device) => {
-      // make sure a refresh of the page will navigate to the device page, old iOS apps will refresh the webview when commissioning is done
-      setRefreshUrl(`/config/devices/device/${device.id}`);
-      this._newDevice = device;
-      this._fetchMainEntity();
-      this._maybeShowDeviceAdded();
-    });
+  }
+
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._stopWatching();
+  }
+
+  private _startWatching(): void {
+    if (this._unsub) {
+      return;
+    }
+    this._entityIdsAtOpen = new Set(Object.keys(this._entities ?? {}));
+    this._unsub = watchForNewMatterDevice(
+      this._connection.connection,
+      (device, existing) => {
+        // make sure a refresh of the page will navigate to the device page, old iOS apps will refresh the webview when commissioning is done
+        setRefreshUrl(`/config/devices/device/${device.id}`);
+        this._deviceExisted = existing;
+        this._newDevice = device;
+        this._fetchMainEntity();
+        this._maybeShowDeviceAdded();
+      }
+    );
     if (this._waitForCommissioningFinish) {
       window.addEventListener(
         "matter-commission-finish",
         this._handleCommissionFinish
       );
     }
+  }
+
+  private _stopWatching(): void {
+    this._unsub?.();
+    this._unsub = undefined;
+    window.removeEventListener(
+      "matter-commission-finish",
+      this._handleCommissionFinish
+    );
   }
 
   public closeDialog(): void {
@@ -129,7 +187,7 @@ class DialogMatterAddDevice extends LitElement {
     // When the app supports reporting Matter commissioning status, defer
     // advancing past the spinner of its own flow until we receive
     // matter/commission/finish.
-    return !!this.hass.auth.external?.config.hasMatterStatusReport;
+    return !!this._hassConfig.auth.external?.config.hasMatterStatusReport;
   }
 
   private _maybeShowDeviceAdded(): void {
@@ -161,7 +219,7 @@ class DialogMatterAddDevice extends LitElement {
         return;
       }
       showToast(this, {
-        message: this.hass.localize(
+        message: this._localize(
           "ui.dialogs.matter-add-device.add_device_failed"
         ),
         duration: 2000,
@@ -176,10 +234,14 @@ class DialogMatterAddDevice extends LitElement {
     this._maybeShowDeviceAdded();
   };
 
-  protected updated(changedProps: Map<string, unknown>): void {
-    // Retry fetching main entity when hass updates (entities may not be available immediately)
+  protected updated(changedProps: PropertyValues): void {
+    super.updated(changedProps);
+    if (changedProps.has("_dialogOpen") && this._dialogOpen) {
+      this._startWatching();
+    }
+    // Retry fetching main entity when entities update (they may not be available immediately)
     if (
-      changedProps.has("hass") &&
+      changedProps.has("_entities") &&
       this._newDevice &&
       !this._mainEntityFetched
     ) {
@@ -187,19 +249,26 @@ class DialogMatterAddDevice extends LitElement {
     }
   }
 
+  private _entityIdsAddedTo(device: DeviceRegistryEntry): string[] {
+    return Object.values(this._entities ?? {})
+      .filter(
+        (e) =>
+          e.device_id === device.id && !this._entityIdsAtOpen.has(e.entity_id)
+      )
+      .map((e) => e.entity_id);
+  }
+
   private async _fetchMainEntity(): Promise<void> {
     if (!this._newDevice || this._mainEntityFetched) return;
 
-    const entityIds = Object.values(this.hass.entities)
-      .filter((e) => e.device_id === this._newDevice!.id)
-      .map((e) => e.entity_id);
+    const entityIds = this._entityIdsAddedTo(this._newDevice);
 
     if (!entityIds.length) return;
 
     this._mainEntityFetched = true;
 
     const entries = await getExtendedEntityRegistryEntries(
-      this.hass,
+      this._api.callWS,
       entityIds
     );
 
@@ -219,10 +288,12 @@ class DialogMatterAddDevice extends LitElement {
   }
 
   private _dialogClosed(): void {
+    this._dialogOpen = false;
     this._open = false;
     this._step = "main";
     this._pairingCode = "";
     this._newDevice = undefined;
+    this._deviceExisted = false;
     this._mainEntity = undefined;
     this._mainEntityFetched = false;
     this._proposedDeviceName = undefined;
@@ -233,12 +304,7 @@ class DialogMatterAddDevice extends LitElement {
       deviceClass: undefined,
       hasPendingUpdates: false,
     };
-    this._unsub?.();
-    this._unsub = undefined;
-    window.removeEventListener(
-      "matter-commission-finish",
-      this._handleCommissionFinish
-    );
+    this._stopWatching();
     fireEvent(this, "dialog-closed", { dialog: this.localName });
   }
 
@@ -278,10 +344,12 @@ class DialogMatterAddDevice extends LitElement {
         ${dynamicElement(
           `matter-add-device-${this._step.replaceAll("_", "-")}`,
           {
-            hass: this.hass,
             device: this._newDevice,
             mainEntity: this._mainEntity,
-            proposedName: this._proposedDeviceName,
+            // The name typed in the app would rename an existing device.
+            proposedName: this._deviceExisted
+              ? undefined
+              : this._proposedDeviceName,
           }
         )}
       </div>
@@ -293,10 +361,10 @@ class DialogMatterAddDevice extends LitElement {
     const savedStep = this._step;
     try {
       this._step = "commissioning";
-      await commissionMatterDevice(this.hass, code, true);
+      await commissionMatterDevice(this._api.callWS, code, true);
     } catch (_err) {
       showToast(this, {
-        message: this.hass.localize(
+        message: this._localize(
           "ui.dialogs.matter-add-device.add_device_failed"
         ),
         duration: 2000,
@@ -318,12 +386,12 @@ class DialogMatterAddDevice extends LitElement {
       const areaChanged = area !== origArea;
 
       if (nameChanged || areaChanged) {
-        await updateDeviceRegistryEntry(this.hass.callWS, device.id, {
+        await updateDeviceRegistryEntry(this._api.callWS, device.id, {
           ...(nameChanged && { name_by_user: name || null }),
           ...(areaChanged && { area_id: area || null }),
         }).catch((err: Error) =>
           showAlertDialog(this, {
-            text: this.hass.localize(
+            text: this._localize(
               "ui.panel.config.integrations.config_flow.error_saving_device",
               { error: err.message }
             ),
@@ -331,35 +399,7 @@ class DialogMatterAddDevice extends LitElement {
         );
       }
 
-      if (nameChanged && name) {
-        const entityIds = Object.values(this.hass.entities)
-          .filter((e) => e.device_id === device.id)
-          .map((e) => e.entity_id);
-
-        if (entityIds.length) {
-          const mapping = await getAutomaticEntityIds(
-            this.hass.callWS,
-            entityIds
-          );
-          await Promise.allSettled(
-            Object.entries(mapping)
-              .filter((entry): entry is [string, string] => !!entry[1])
-              .map(([oldId, newId]) =>
-                updateEntityRegistryEntry(this.hass.callWS, oldId, {
-                  new_entity_id: newId,
-                }).catch((err: Error) =>
-                  showAlertDialog(this, {
-                    text: this.hass.localize(
-                      "ui.panel.config.integrations.config_flow.error_saving_entity",
-                      { error: err.message }
-                    ),
-                  })
-                )
-              )
-          );
-        }
-      }
-
+      // Before the renames below, while the entity still has this ID.
       if (this._mainEntity) {
         const origClass =
           this._mainEntity.device_class ??
@@ -367,16 +407,44 @@ class DialogMatterAddDevice extends LitElement {
           undefined;
         if (deviceClass !== origClass) {
           await updateEntityRegistryEntry(
-            this.hass.callWS,
+            this._api.callWS,
             this._mainEntity.entity_id,
             { device_class: deviceClass || null }
           ).catch((err: Error) =>
             showAlertDialog(this, {
-              text: this.hass.localize(
+              text: this._localize(
                 "ui.panel.config.integrations.config_flow.error_saving_entity",
                 { error: err.message }
               ),
             })
+          );
+        }
+      }
+
+      // Earlier nodes' entities keep their IDs, which automations may use.
+      if (nameChanged && name) {
+        const entityIds = this._entityIdsAddedTo(device);
+
+        if (entityIds.length) {
+          const mapping = await getAutomaticEntityIds(
+            this._api.callWS,
+            entityIds
+          );
+          await Promise.allSettled(
+            Object.entries(mapping)
+              .filter((entry): entry is [string, string] => !!entry[1])
+              .map(([oldId, newId]) =>
+                updateEntityRegistryEntry(this._api.callWS, oldId, {
+                  new_entity_id: newId,
+                }).catch((err: Error) =>
+                  showAlertDialog(this, {
+                    text: this._localize(
+                      "ui.panel.config.integrations.config_flow.error_saving_entity",
+                      { error: err.message }
+                    ),
+                  })
+                )
+              )
           );
         }
       }
@@ -398,14 +466,14 @@ class DialogMatterAddDevice extends LitElement {
           @click=${this._addDevice}
           .disabled=${!this._pairingCode}
         >
-          ${this.hass.localize("ui.dialogs.matter-add-device.add_device")}
+          ${this._localize("ui.dialogs.matter-add-device.add_device")}
         </ha-button>
       `;
     }
     if (this._step === "new") {
       return html`
         <ha-button slot="primaryAction" @click=${this.closeDialog}>
-          ${this.hass.localize("ui.common.ok")}
+          ${this._localize("ui.common.ok")}
         </ha-button>
       `;
     }
@@ -414,12 +482,10 @@ class DialogMatterAddDevice extends LitElement {
         <ha-button slot="primaryAction" @click=${this._finishDeviceAdded}>
           ${
             this._deviceAddedState.hasPendingUpdates
-              ? this.hass.localize(
+              ? this._localize(
                   "ui.dialogs.matter-add-device.device_added.finish"
                 )
-              : this.hass.localize(
-                  "ui.dialogs.matter-add-device.device_added.skip"
-                )
+              : this._localize("ui.dialogs.matter-add-device.device_added.skip")
           }
         </ha-button>
       `;
@@ -428,11 +494,11 @@ class DialogMatterAddDevice extends LitElement {
   }
 
   protected render() {
-    if (!this._open) {
+    if (!this._dialogOpen) {
       return nothing;
     }
 
-    const title = this.hass.localize(
+    const title = this._localize(
       `ui.dialogs.matter-add-device.${this._step}.header`
     );
 

@@ -12,7 +12,7 @@ import {
 } from "@mdi/js";
 
 import "@home-assistant/webawesome/dist/components/divider/divider";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { ContextType } from "@lit/context";
 import {
   css,
@@ -110,7 +110,7 @@ const FIXABLE_ISSUES: StatisticsValidationResult["type"][] = [
 
 type StatisticData = StatisticsMetaData & {
   issues?: StatisticsValidationResult[];
-  state?: HassEntity;
+  state?: HassEntityState;
   selectable?: boolean;
 };
 
@@ -858,10 +858,10 @@ class HaPanelDevStatistics extends KeyboardShortcutMixin(LitElement) {
     try {
       const [statisticIds, issues] = await Promise.all([
         getStatisticIds(this._api),
-        validateStatistics(this._api),
+        validateStatistics(this._api.callWS),
       ]);
 
-      updateStatisticsIssues(this._api);
+      updateStatisticsIssues(this._api.callWS);
 
       const statsIds = new Set();
 
@@ -911,7 +911,7 @@ class HaPanelDevStatistics extends KeyboardShortcutMixin(LitElement) {
       confirmText: this._i18n.localize("ui.common.delete"),
       destructive: true,
       confirm: async () => {
-        await clearStatistics(this._api, deletableIds);
+        await clearStatistics(this._api.callWS, deletableIds);
         this._validateStatistics();
         this._dataTable.clearSelection();
       },

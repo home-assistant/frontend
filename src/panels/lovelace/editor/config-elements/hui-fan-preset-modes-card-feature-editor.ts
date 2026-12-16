@@ -8,12 +8,9 @@ const DESCRIPTOR: EntityModesCardFeatureEditorDescriptor<FanPresetModesCardFeatu
     featureType: "fan-preset-modes",
     i18nFeatureId: "fan-preset-modes",
     modeField: "preset_modes",
+    stateAttribute: "preset_mode",
     defaultStyle: "dropdown",
     getAvailableModesOrdered: (s) => s?.attributes.preset_modes ?? [],
-    getModeLabel: (hass, stateObj, mode) =>
-      stateObj
-        ? hass.formatEntityAttributeValue(stateObj, "preset_mode", mode)
-        : mode,
   };
 
 @customElement("hui-fan-preset-modes-card-feature-editor")

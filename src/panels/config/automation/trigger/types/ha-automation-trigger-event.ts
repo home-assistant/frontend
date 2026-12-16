@@ -1,17 +1,18 @@
 import { html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import "../../../../../components/ha-yaml-editor";
 import "../../../../../components/input/ha-input";
 import "../../../../../components/user/ha-users-picker";
 import type { EventTrigger } from "../../../../../data/automation";
-import type { HomeAssistant } from "../../../../../types";
 import type { TriggerElement } from "../ha-automation-trigger-row";
 import { handleChangeEvent } from "../ha-automation-trigger-row";
 
 @customElement("ha-automation-trigger-event")
 export class HaEventTrigger extends LitElement implements TriggerElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public trigger!: EventTrigger;
 
@@ -25,7 +26,7 @@ export class HaEventTrigger extends LitElement implements TriggerElement {
     const { event_type, event_data, context } = this.trigger;
     return html`
       <ha-input
-        .label=${this.hass.localize(
+        .label=${this._localize(
           "ui.panel.config.automation.editor.triggers.type.event.event_type"
         )}
         name="event_type"
@@ -34,7 +35,7 @@ export class HaEventTrigger extends LitElement implements TriggerElement {
         @change=${this._valueChanged}
       ></ha-input>
       <ha-yaml-editor
-        .label=${this.hass.localize(
+        .label=${this._localize(
           "ui.panel.config.automation.editor.triggers.type.event.event_data"
         )}
         .name=${"event_data"}
@@ -43,7 +44,7 @@ export class HaEventTrigger extends LitElement implements TriggerElement {
         @value-changed=${this._dataChanged}
       ></ha-yaml-editor>
       <br />
-      ${this.hass.localize(
+      ${this._localize(
         "ui.panel.config.automation.editor.triggers.type.event.context_users"
       )}
       <ha-users-picker

@@ -5,6 +5,8 @@ import "../components/entity/state-info";
 import type { UpdateEntity } from "../data/update";
 import { computeUpdateStateDisplay } from "../data/update";
 import { haStyle } from "../resources/styles";
+import { consumeEntityRegistryEntry } from "../common/decorators/consume-context-entry";
+import type { EntityRegistryDisplayEntry } from "../data/entity/entity_registry";
 import { consume } from "../common/decorators/consume";
 import { transform } from "../common/decorators/transform";
 import {
@@ -36,10 +38,18 @@ export class StateCardUpdate extends LitElement {
 
   @property({ attribute: "in-dialog", type: Boolean }) public inDialog = false;
 
+  @state()
+  @consumeEntityRegistryEntry({ entityIdPath: ["stateObj", "entity_id"] })
+  private _entry?: EntityRegistryDisplayEntry;
+
   protected render(): TemplateResult {
     return html`
       <div class="horizontal justified layout">
-        <state-info .stateObj=${this.stateObj} .inDialog=${this.inDialog}>
+        <state-info
+          .stateObj=${this.stateObj}
+          .inDialog=${this.inDialog}
+          .overrideIcon=${this.inDialog ? this._entry?.icon : undefined}
+        >
         </state-info>
         <div class="state">
           ${

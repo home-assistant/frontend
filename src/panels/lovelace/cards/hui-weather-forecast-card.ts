@@ -19,6 +19,7 @@ import { formatNumber } from "../../../common/number/format_number";
 import { round } from "../../../common/number/round";
 import "../../../components/ha-card";
 import "../../../components/ha-svg-icon";
+import { SkeletonLoadingController } from "../../../components/skeleton/skeleton-loading-controller";
 import {
   configContext,
   connectionContext,
@@ -31,6 +32,7 @@ import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
 import type {
   ForecastAttribute,
   ForecastEvent,
+  ForecastType,
   WeatherEntity,
 } from "../../../data/weather";
 import {
@@ -125,7 +127,17 @@ class HuiWeatherForecastCard extends LitElement implements LovelaceCard {
 
   @state() private _forecastEvent?: ForecastEvent;
 
+  @state() private _forecastFailed = false;
+
+  /* The entity and forecast type the forecast was asked for */
+  private _forecastKey?: string;
+
   @state() private _subscribed?: Promise<() => void>;
+
+  protected readonly _skeletonLoading = new SkeletonLoadingController(
+    this,
+    () => this._isForecastLoading()
+  );
 
   private _dragScrollController = new DragScrollController(this, {
     selector: ".forecast",
@@ -162,6 +174,50 @@ class HuiWeatherForecastCard extends LitElement implements LovelaceCard {
     );
   }
 
+  /* Waiting for the first forecast of the type the card shows, from a
+     request that can be made: the same checks as _subscribeForecastEvents,
+     so nothing waits on a request that never starts */
+  private _isForecastLoading(): boolean {
+    const stateObj = this._stateObj;
+
+    return Boolean(
+      this._config &&
+      this._config.show_forecast !== false &&
+      this._needForecastSubscription() &&
+      this._connection &&
+      this._hassConfig &&
+      isComponentLoaded(this._hassConfig, "weather") &&
+      stateObj &&
+      stateObj.state !== UNAVAILABLE &&
+      this._forecastEvent?.type !== this._config.forecast_type &&
+      !this._forecastFailed
+    );
+  }
+
+  /* Stand-ins for the forecast while it loads, drawn hidden so a skeleton
+     over the card takes the space the forecast will */
+  private _placeholderForecast(
+    type: ForecastType | undefined,
+    condition: string,
+    count: number
+  ): ForecastAttribute[] {
+    const step =
+      type === "hourly"
+        ? 60 * 60 * 1000
+        : type === "twice_daily"
+          ? 12 * 60 * 60 * 1000
+          : 24 * 60 * 60 * 1000;
+
+    const now = Date.now();
+
+    return Array.from({ length: Math.min(count, 72) }, (_, index) => ({
+      datetime: new Date(now + index * step).toISOString(),
+      condition,
+      temperature: 0,
+      is_daytime: type === "twice_daily" ? index % 2 === 0 : undefined,
+    }));
+  }
+
   private _unsubscribeForecastEvents() {
     if (this._subscribed) {
       this._subscribed.then((unsub) => unsub());
@@ -183,21 +239,51 @@ class HuiWeatherForecastCard extends LitElement implements LovelaceCard {
       return;
     }
 
-    this._subscribed = subscribeForecast(
+    // A new request, so its skeleton shows until it answers
+    this._forecastFailed = false;
+
+    // Another entity's forecast mustn't show under this one while it loads
+    const forecastKey = `${this._config.entity}:${this._config.forecast_type}`;
+
+    if (this._forecastKey !== forecastKey) {
+      this._forecastEvent = undefined;
+      this._forecastKey = forecastKey;
+    }
+
+    const subscription = subscribeForecast(
       this._connection,
       this._config!.entity,
       this._config!.forecast_type as "daily" | "hourly" | "twice_daily",
       (event) => {
-        this._forecastEvent = event;
+        // After this call returns, as a mock such as the demo's can answer
+        // before it does, while `subscription` isn't set yet
+        queueMicrotask(() => {
+          // A request this one replaced may still answer
+          if (this._subscribed !== subscription) {
+            return;
+          }
+
+          this._forecastEvent = event;
+          this._forecastFailed = false;
+        });
       }
     ).catch((e) => {
+      // Only the current request decides, not one it replaced
+      if (this._subscribed === subscription) {
+        this._forecastFailed = true;
+      }
       if (e.code === "invalid_entity_id") {
         setTimeout(() => {
-          this._subscribed = undefined;
+          // Unless a newer request has taken its place meanwhile
+          if (this._subscribed === subscription) {
+            this._subscribed = undefined;
+          }
         }, 2000);
       }
       throw e;
     });
+
+    this._subscribed = subscription;
   }
 
   public connectedCallback(): void {
@@ -312,19 +398,39 @@ class HuiWeatherForecastCard extends LitElement implements LovelaceCard {
 
     const itemsToShow = this._config?.forecast_slots ?? 5;
 
+    const forecastLoading = this._isForecastLoading();
+
     const forecast =
       this._config?.show_forecast !== false && forecastData?.forecast?.length
         ? forecastData.forecast.slice(0, itemsToShow)
-        : undefined;
+        : forecastLoading
+          ? this._placeholderForecast(
+              this._config.forecast_type,
+              stateObj.state,
+              itemsToShow
+            )
+          : undefined;
     const weather = !forecast || this._config?.show_current !== false;
 
-    const hourly = forecastData?.type === "hourly";
-    const dayNight = forecastData?.type === "twice_daily";
+    const forecastType = forecastLoading
+      ? this._config.forecast_type
+      : forecastData?.type;
+
+    const hourly = forecastType === "hourly";
+    const dayNight = forecastType === "twice_daily";
     const compactForecast = this._sizeController.value?.height === "short";
     // Hourly forecasts skip day names, because 0:00 already marks a new day.
     const showInlineDayLabel = compactForecast && dayNight;
     const showDayHeader = !compactForecast && dayNight;
     const todayKey = this._dayKeyFromDate(new Date());
+    // A daily forecast that starts today with a temperature already shows
+    // today's high and low in its first slot, so the header only shows them
+    // otherwise.
+    const firstForecast = forecast?.[0];
+    const showDefaultSecondaryInfo =
+      forecastData?.type !== "daily" ||
+      firstForecast?.temperature == null ||
+      this._dayKeyFromDate(new Date(firstForecast.datetime)) !== todayKey;
 
     const weatherStateIcon = getWeatherStateIcon(stateObj.state, this);
     const name = this._formatters.formatEntityName(stateObj, this._config.name);
@@ -461,13 +567,15 @@ class HuiWeatherForecastCard extends LitElement implements LovelaceCard {
                                       `
                                 }
                               `
-                            : getSecondaryWeatherAttribute(
-                                this._formatters.formatEntityAttributeValue,
-                                this._i18n.localize,
-                                stateObj,
-                                forecast!,
-                                temperatureFractionDigits
-                              )
+                            : showDefaultSecondaryInfo
+                              ? getSecondaryWeatherAttribute(
+                                  this._formatters.formatEntityAttributeValue,
+                                  this._i18n.localize,
+                                  stateObj,
+                                  forecast!,
+                                  temperatureFractionDigits
+                                )
+                              : nothing
                         }
                       </div>
                     </div>
@@ -485,6 +593,8 @@ class HuiWeatherForecastCard extends LitElement implements LovelaceCard {
                     compact: compactForecast,
                     dragging: this._dragScrollController.scrolling,
                   })}
+                  style=${ifDefined(forecastLoading ? "opacity: 0" : undefined)}
+                  aria-hidden=${ifDefined(forecastLoading ? "true" : undefined)}
                 >
                   ${
                     showDayHeader
@@ -820,15 +930,14 @@ class HuiWeatherForecastCard extends LitElement implements LovelaceCard {
         }
 
         .temp-attribute .temp {
-          position: relative;
-          margin-right: 24px;
           direction: ltr;
         }
 
         .temp-attribute .temp span {
-          position: absolute;
+          position: relative;
           font-size: var(--ha-font-size-2xl);
           top: 1px;
+          vertical-align: top;
         }
 
         .state,
@@ -996,7 +1105,7 @@ class HuiWeatherForecastCard extends LitElement implements LovelaceCard {
         }
 
         .unavailable {
-          height: 100px;
+          min-height: 100px;
           display: flex;
           justify-content: center;
           align-items: center;
@@ -1023,12 +1132,6 @@ class HuiWeatherForecastCard extends LitElement implements LovelaceCard {
         [class*="narrow"] .state,
         [class*="narrow"] .temp-attribute .temp {
           font-size: var(--ha-font-size-xl);
-        }
-
-        [class*="narrow"] .temp-attribute .temp {
-          margin-right: 16px;
-          margin-inline-end: 16px;
-          margin-inline-start: initial;
         }
 
         [class*="narrow"] .temp span {

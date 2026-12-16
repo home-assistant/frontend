@@ -1,17 +1,18 @@
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
 import { computeCssColor } from "../../../common/color/compute-color";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import { fireEvent } from "../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-badge";
 import "../../../components/ha-icon";
 import "../../../components/ha-svg-icon";
 import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
 import { NavigationPathInfoController } from "../../../data/navigation-path-controller";
 import { ServiceInfoController } from "../../../data/service-info-controller";
-import type { HomeAssistant } from "../../../types";
 import { getShortcutCardDefaults } from "../cards/hui-shortcut-card-defaults";
 import { actionHandler } from "../common/directives/action-handler-directive";
-import { handleAction } from "../common/handle-action";
 import { hasAction } from "../common/has-action";
 import type { LovelaceBadge, LovelaceBadgeEditor } from "../types";
 import type { ShortcutBadgeConfig } from "./types";
@@ -33,9 +34,11 @@ export class HuiShortcutBadge extends LitElement implements LovelaceBadge {
     };
   }
 
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @state() private _config?: ShortcutBadgeConfig;
+
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
 
   private _navInfo = new NavigationPathInfoController(this);
 
@@ -65,7 +68,10 @@ export class HuiShortcutBadge extends LitElement implements LovelaceBadge {
   }
 
   private _handleAction(ev: ActionHandlerEvent) {
-    handleAction(this, this.hass!, this._config!, ev.detail.action!);
+    fireEvent(this, "hass-action", {
+      config: this._config!,
+      action: ev.detail.action,
+    });
   }
 
   private get _hasAction() {
@@ -77,12 +83,12 @@ export class HuiShortcutBadge extends LitElement implements LovelaceBadge {
   }
 
   protected render() {
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return nothing;
     }
 
     const defaults = getShortcutCardDefaults(
-      this.hass.localize,
+      this._localize,
       this._config.tap_action,
       this._navInfo.info,
       this._serviceInfo.info
@@ -103,7 +109,7 @@ export class HuiShortcutBadge extends LitElement implements LovelaceBadge {
         .iconOnly=${!text}
         .accessibleLabel=${
           defaults.label ||
-          this.hass.localize("ui.panel.lovelace.editor.badge.shortcut.name")
+          this._localize("ui.panel.lovelace.editor.badge.shortcut.name")
         }
         style=${styleMap(style)}
         @action=${this._handleAction}

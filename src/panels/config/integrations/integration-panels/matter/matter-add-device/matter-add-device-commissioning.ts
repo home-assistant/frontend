@@ -1,21 +1,20 @@
 import { LitElement, css, html } from "lit";
-import { customElement, property } from "lit/decorators";
-import type { HomeAssistant } from "../../../../../../types";
+import { customElement, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../../common/translations/localize";
 import { sharedStyles } from "./matter-add-device-shared-styles";
 import "../../../../../../components/ha-spinner";
 
 @customElement("matter-add-device-commissioning")
 class MatterAddDeviceCommissioning extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   render() {
     return html`
       <div class="content">
         <ha-spinner size="medium"></ha-spinner>
         <p>
-          ${this.hass.localize(
-            "ui.dialogs.matter-add-device.commissioning.note"
-          )}
+          ${this._localize("ui.dialogs.matter-add-device.commissioning.note")}
         </p>
       </div>
     `;

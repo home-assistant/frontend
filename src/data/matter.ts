@@ -1,6 +1,7 @@
-import type { UnsubscribeFunc } from "home-assistant-js-websocket";
+import type { Connection, UnsubscribeFunc } from "home-assistant-js-websocket";
 import { isComponentLoaded } from "../common/config/is_component_loaded";
 import { navigate } from "../common/navigate";
+import type { ExternalMessaging } from "../external_app/external_messaging";
 import type { HomeAssistant } from "../types";
 import {
   subscribeDeviceRegistry,
@@ -93,19 +94,19 @@ export interface MatterNetworkTopology {
 }
 
 export const fetchMatterNetworkTopology = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   refresh = false
 ): Promise<MatterNetworkTopology> =>
-  hass.callWS({
+  callWS({
     type: "matter/network_topology",
     refresh,
   });
 
 export const subscribeMatterNetworkTopology = (
-  hass: HomeAssistant,
+  connection: Connection,
   callback: (topology: MatterNetworkTopology) => void
 ): Promise<UnsubscribeFunc> =>
-  hass.connection.subscribeMessage<MatterNetworkTopology>(callback, {
+  connection.subscribeMessage<MatterNetworkTopology>(callback, {
     type: "matter/subscribe_network_topology",
   });
 
@@ -120,8 +121,8 @@ export interface MatterCommissioningParameters {
   commissioning_timeout?: number | null;
 }
 
-export const canCommissionMatterExternal = (hass: HomeAssistant) =>
-  hass.auth.external?.config.canCommissionMatter;
+export const canCommissionMatterExternal = (external?: ExternalMessaging) =>
+  external?.config.canCommissionMatter;
 
 export type MatterShareTarget = "apple_home" | "app_chooser";
 
@@ -138,10 +139,10 @@ export interface MatterShareDeviceParams {
 
 /** The app chooser opens a window of its own, so unlike Apple Home it needs the discriminator and timeout. */
 export const matterShareTargetExternal = (
-  hass: HomeAssistant,
+  external: ExternalMessaging | undefined,
   params: MatterCommissioningParameters | undefined
 ): MatterShareTarget | undefined => {
-  const config = hass.auth.external?.config;
+  const config = external?.config;
   if (!config || !params) {
     return undefined;
   }
@@ -170,26 +171,30 @@ export const matterShareRemainingSeconds = (
 
 /** Rejects with `{code, message}`; `code` is `canceled` when the user backed out. */
 export const shareMatterDeviceExternal = (
-  hass: HomeAssistant,
+  external: ExternalMessaging,
   params: MatterShareDeviceParams
 ) =>
-  hass.auth.external!.sendMessage<"matter/share_device">({
+  external.sendMessage<"matter/share_device">({
     type: "matter/share_device",
     payload: params,
   });
 
-export const startExternalCommissioning = async (hass: HomeAssistant) => {
-  if (isComponentLoaded(hass.config, "thread")) {
-    const datasets = await listThreadDataSets(hass);
+export const startExternalCommissioning = async (
+  callWS: HomeAssistant["callWS"],
+  config: HomeAssistant["config"],
+  external: ExternalMessaging
+) => {
+  if (isComponentLoaded(config, "thread")) {
+    const datasets = await listThreadDataSets(callWS);
     const preferredDataset = datasets.datasets.find(
       (dataset) => dataset.preferred
     );
     if (preferredDataset) {
-      return hass.auth.external!.fireMessage({
+      return external.fireMessage({
         type: "matter/commission",
         payload: {
           active_operational_dataset: (
-            await getThreadDataSetTLV(hass, preferredDataset.dataset_id)
+            await getThreadDataSetTLV(callWS, preferredDataset.dataset_id)
           ).tlv,
           border_agent_id: preferredDataset.preferred_border_agent_id,
           mac_extended_address: preferredDataset.preferred_extended_address,
@@ -199,144 +204,150 @@ export const startExternalCommissioning = async (hass: HomeAssistant) => {
     }
   }
 
-  return hass.auth.external!.fireMessage({
+  return external.fireMessage({
     type: "matter/commission",
   });
 };
 
+// Core's ID_TYPE_DEVICE_ID: each Matter node adds a `deviceid_` identifier
+// to its device, next to an optional `serial_` one.
+const MATTER_NODE_IDENTIFIER_PREFIX = "deviceid_";
+
+const matterNodeIdentifiers = (device: DeviceRegistryEntry) =>
+  device.identifiers
+    .filter(
+      ([domain, id]) =>
+        domain === "matter" && id.startsWith(MATTER_NODE_IDENTIFIER_PREFIX)
+    )
+    .map(([, id]) => id);
+
 export const watchForNewMatterDevice = (
-  hass: HomeAssistant,
-  callback: (device: DeviceRegistryEntry) => void
+  connection: Connection,
+  callback: (device: DeviceRegistryEntry, existing: boolean) => void
 ): UnsubscribeFunc => {
-  let curMatterDevices: Set<string> | undefined;
+  let knownNodes: Set<string> | undefined;
+  let knownDevices: Set<string> | undefined;
   let unsubDeviceReg: UnsubscribeFunc | undefined;
   // Callers also unsubscribe after a find. The registry collection counts its
   // subscribers, so a second unsubscribe would stop its updates for everyone.
   const unsubscribe = () => {
     unsubDeviceReg?.();
     unsubDeviceReg = undefined;
-    curMatterDevices = undefined;
+    knownNodes = undefined;
+    knownDevices = undefined;
   };
-  unsubDeviceReg = subscribeDeviceRegistry(hass.connection, (entries) => {
-    if (!curMatterDevices) {
-      curMatterDevices = new Set(
-        Object.values(entries)
-          .filter((device) =>
-            device.identifiers.find((identifier) => identifier[0] === "matter")
-          )
-          .map((device) => device.id)
-      );
+  // Watch for a new node rather than a new device: core merges a
+  // recommissioned node into the existing device that shares its serial number.
+  unsubDeviceReg = subscribeDeviceRegistry(connection, (entries) => {
+    if (!knownNodes) {
+      knownNodes = new Set(entries.flatMap(matterNodeIdentifiers));
+      knownDevices = new Set(entries.map((entry) => entry.id));
       return;
     }
-    const newMatterDevices = Object.values(entries).filter(
-      (device) =>
-        device.identifiers.find((identifier) => identifier[0] === "matter") &&
-        !curMatterDevices!.has(device.id)
+    const device = entries.find((entry) =>
+      matterNodeIdentifiers(entry).some((id) => !knownNodes!.has(id))
     );
-    if (newMatterDevices.length) {
+    if (device) {
+      const existing = knownDevices!.has(device.id);
       unsubscribe();
-      callback(newMatterDevices[0]);
+      callback(device, existing);
     }
   });
   return unsubscribe;
 };
 
 export const redirectOnNewMatterDevice = (
-  hass: HomeAssistant,
+  connection: Connection,
   callback?: () => void
 ): UnsubscribeFunc =>
-  watchForNewMatterDevice(hass, (device) => {
+  watchForNewMatterDevice(connection, (device) => {
     callback?.();
     navigate(`/config/devices/device/${device.id}`);
   });
 
-export const addMatterDevice = (hass: HomeAssistant) => {
-  startExternalCommissioning(hass);
-};
-
 export const commissionMatterDevice = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   code: string,
   networkOnly: boolean
 ): Promise<void> =>
-  hass.callWS({
+  callWS({
     type: "matter/commission",
     code,
     network_only: networkOnly,
   });
 
 export const acceptSharedMatterDevice = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   pin: number
 ): Promise<void> =>
-  hass.callWS({
+  callWS({
     type: "matter/commission_on_network",
     pin,
   });
 
 export const matterSetWifi = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   network_name: string,
   password: string
 ): Promise<void> =>
-  hass.callWS({
+  callWS({
     type: "matter/set_wifi_credentials",
     network_name,
     password,
   });
 
 export const matterSetThread = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   thread_operation_dataset: string
 ): Promise<void> =>
-  hass.callWS({
+  callWS({
     type: "matter/set_thread",
     thread_operation_dataset,
   });
 
 export const getMatterNodeDiagnostics = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   device_id: string
 ): Promise<MatterNodeDiagnostics> =>
-  hass.callWS({
+  callWS({
     type: "matter/node_diagnostics",
     device_id,
   });
 
 export const pingMatterNode = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   device_id: string
 ): Promise<MatterPingResult> =>
-  hass.callWS({
+  callWS({
     type: "matter/ping_node",
     device_id,
   });
 
 export const openMatterCommissioningWindow = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   device_id: string
 ): Promise<MatterCommissioningParameters> =>
-  hass.callWS({
+  callWS({
     type: "matter/open_commissioning_window",
     device_id,
   });
 
 export const removeMatterFabric = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   device_id: string,
   fabric_index: number
 ): Promise<void> =>
-  hass.callWS({
+  callWS({
     type: "matter/remove_matter_fabric",
     device_id,
     fabric_index,
   });
 
 export const interviewMatterNode = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   device_id: string
 ): Promise<void> =>
-  hass.callWS({
+  callWS({
     type: "matter/interview_node",
     device_id,
   });

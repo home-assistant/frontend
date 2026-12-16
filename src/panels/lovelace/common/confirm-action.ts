@@ -1,24 +1,22 @@
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import type { ConfirmationRestrictionConfig } from "../../../data/lovelace/config/action";
 import { showConfirmationDialog } from "../../../dialogs/generic/show-dialog-box";
-import type { HomeAssistant } from "../../../types";
 
 export const confirmAction = async (
   node: HTMLElement,
-  hass: HomeAssistant,
+  userId: string | undefined,
+  localize: LocalizeFunc,
   config: ConfirmationRestrictionConfig,
   action: string
 ): Promise<boolean> => {
-  if (
-    config.exemptions &&
-    config.exemptions.some((e) => e.user === hass!.user?.id)
-  ) {
+  if (config.exemptions && config.exemptions.some((e) => e.user === userId)) {
     return true;
   }
 
   return showConfirmationDialog(node, {
     text:
       config.text ||
-      hass.localize("ui.panel.lovelace.cards.actions.action_confirmation", {
+      localize("ui.panel.lovelace.cards.actions.action_confirmation", {
         action,
       }),
     title: config.title,

@@ -20,6 +20,10 @@ import "./ha-media-browser-thumbnail";
  *
  * @csspart start - The graphic container.
  *
+ * @cssprop --ha-media-browser-list-item-background - Background of the row.
+ * Lets a theme keep rows readable over an image panel background, like the
+ * cards of the grid view. Defaults to `transparent`.
+ *
  * @attr {string} thumbnail - URL of the thumbnail. Shown inside the graphic.
  */
 @customElement("ha-media-player-browse-list-item")
@@ -55,6 +59,7 @@ export class HaMediaPlayerBrowseListItem extends HaListItemButton {
     css`
       :host {
         direction: var(--direction);
+        background: var(--ha-media-browser-list-item-background, transparent);
         --ha-row-item-padding-block: 0;
         --ha-row-item-min-height: 48px;
       }

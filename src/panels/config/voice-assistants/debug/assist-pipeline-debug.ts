@@ -6,9 +6,15 @@ import {
 import type { PropertyValues } from "lit";
 import { LitElement, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators";
-import { repeat } from "lit/directives/repeat";
-import type { UnsubscribeFunc } from "home-assistant-js-websocket";
+import type { HassConfig, UnsubscribeFunc } from "home-assistant-js-websocket";
+import memoizeOne from "memoize-one";
+import { consume } from "../../../../common/decorators/consume";
+import { transform } from "../../../../common/decorators/transform";
 import { formatDateTimeWithSeconds } from "../../../../common/datetime/format_date_time";
+import "../../../../components/ha-control-select-menu";
+import type { SelectOption } from "../../../../components/ha-control-select-menu";
+import type { HaDropdownSelectEvent } from "../../../../components/ha-dropdown";
+import type { FrontendLocaleData } from "../../../../data/translation";
 import type {
   PipelineRunEvent,
   AssistRunListing,
@@ -17,18 +23,28 @@ import {
   getAssistPipelineRun,
   listAssistPipelineRuns,
 } from "../../../../data/assist_pipeline";
+import {
+  apiContext,
+  configContext,
+  connectionContext,
+  internationalizationContext,
+} from "../../../../data/context";
 import { showAlertDialog } from "../../../../dialogs/generic/show-dialog-box";
 import "../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant, Route } from "../../../../types";
+import type {
+  HomeAssistantApi,
+  HomeAssistantConfig,
+  HomeAssistantConnection,
+  HomeAssistantInternationalization,
+  Route,
+} from "../../../../types";
 import "./assist-render-pipeline-events";
 import type { ChatLog } from "../../../../data/chat_log";
 import { subscribeChatLog } from "../../../../data/chat_log";
 
 @customElement("assist-pipeline-debug")
 export class AssistPipelineDebug extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean }) public narrow = false;
 
   @property({ attribute: false }) public route!: Route;
@@ -43,6 +59,23 @@ export class AssistPipelineDebug extends LitElement {
 
   @state() private _chatLog?: ChatLog;
 
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, HassConfig>({
+    transformer: (value) => value?.config,
+  })
+  private _config!: HassConfig;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: HomeAssistantConnection;
+
   private _unsubRefreshEventsID?: number;
 
   private _unsubChatLogUpdates?: Promise<UnsubscribeFunc>;
@@ -50,15 +83,14 @@ export class AssistPipelineDebug extends LitElement {
   protected render() {
     return html`<hass-subpage
       .narrow=${this.narrow}
-      .hass=${this.hass}
       back-path="/config/voice-assistants/debug"
-      .header=${this.hass.localize(
+      .header=${this._i18n.localize(
         "ui.panel.config.voice_assistants.debug.header"
       )}
     >
       <ha-icon-button
         .path=${mdiMicrophoneMessage}
-        .label=${this.hass.localize(
+        .label=${this._i18n.localize(
           "ui.panel.config.voice_assistants.debug.start_debug_run"
         )}
         href="/config/voice-assistants/debug?pipeline=${this.pipelineId}"
@@ -73,29 +105,29 @@ export class AssistPipelineDebug extends LitElement {
                     this._runs[this._runs.length - 1].pipeline_run_id ===
                     this._runId
                   }
-                  .label=${this.hass.localize(
+                  .label=${this._i18n.localize(
                     "ui.panel.config.voice_assistants.debug.older_run"
                   )}
                   @click=${this._pickOlderRun}
                   .path=${mdiRayEndArrow}
                 ></ha-icon-button>
-                <select .value=${this._runId} @change=${this._pickRun}>
-                  ${repeat(
-                    this._runs,
-                    (run) => run.pipeline_run_id,
-                    (run) =>
-                      html`<option value=${run.pipeline_run_id}>
-                        ${formatDateTimeWithSeconds(
-                          new Date(run.timestamp),
-                          this.hass.locale,
-                          this.hass.config
-                        )}
-                      </option>`
+                <ha-control-select-menu
+                  .label=${this._i18n.localize(
+                    "ui.panel.config.voice_assistants.debug.run"
                   )}
-                </select>
+                  hide-label
+                  show-arrow
+                  .value=${this._runId}
+                  .options=${this._runOptions(
+                    this._runs,
+                    this._i18n.locale,
+                    this._config
+                  )}
+                  @wa-select=${this._pickRun}
+                ></ha-control-select-menu>
                 <ha-icon-button
                   .disabled=${this._runs[0].pipeline_run_id === this._runId}
-                  .label=${this.hass.localize(
+                  .label=${this._i18n.localize(
                     "ui.panel.config.voice_assistants.debug.newer_run"
                   )}
                   @click=${this._pickNewerRun}
@@ -108,7 +140,7 @@ export class AssistPipelineDebug extends LitElement {
       ${
         this._runs?.length === 0
           ? html`<div class="container">
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.voice_assistants.debug.no_runs_found"
               )}
             </div>`
@@ -118,7 +150,6 @@ export class AssistPipelineDebug extends LitElement {
         ${
           this._events
             ? html`<assist-render-pipeline-events
-                .hass=${this.hass}
                 .events=${this._events}
                 .chatLog=${this._chatLog}
               ></assist-render-pipeline-events>`
@@ -168,11 +199,11 @@ export class AssistPipelineDebug extends LitElement {
     }
     try {
       this._runs = (
-        await listAssistPipelineRuns(this.hass, this.pipelineId)
+        await listAssistPipelineRuns(this._api.callWS, this.pipelineId)
       ).pipeline_runs.reverse();
     } catch (e: any) {
       showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._i18n.localize(
           "ui.panel.config.voice_assistants.debug.error.fetch_runs"
         ),
         text: e.message,
@@ -198,11 +229,15 @@ export class AssistPipelineDebug extends LitElement {
     }
     try {
       this._events = (
-        await getAssistPipelineRun(this.hass, this.pipelineId, this._runId)
+        await getAssistPipelineRun(
+          this._api.callWS,
+          this.pipelineId,
+          this._runId
+        )
       ).events;
     } catch (e: any) {
       showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._i18n.localize(
           "ui.panel.config.voice_assistants.debug.error.fetch_events"
         ),
         text: e.message,
@@ -214,7 +249,7 @@ export class AssistPipelineDebug extends LitElement {
     }
     if (!this._unsubChatLogUpdates && this._events[0].type === "run-start") {
       this._unsubChatLogUpdates = subscribeChatLog(
-        this.hass,
+        this._connection.connection,
         this._events[0].data.conversation_id,
         (chatLog) => {
           if (chatLog) {
@@ -254,8 +289,27 @@ export class AssistPipelineDebug extends LitElement {
     this._runId = this._runs![curIndex - 1].pipeline_run_id;
   }
 
-  private _pickRun(ev) {
-    this._runId = ev.target.value;
+  private _runOptions = memoizeOne(
+    (
+      runs: AssistRunListing[],
+      locale: FrontendLocaleData,
+      config: HassConfig
+    ): SelectOption[] =>
+      runs.map((run) => ({
+        value: run.pipeline_run_id,
+        label: formatDateTimeWithSeconds(
+          new Date(run.timestamp),
+          locale,
+          config
+        ),
+      }))
+  );
+
+  private _pickRun(ev: HaDropdownSelectEvent) {
+    const runId = ev.detail.item?.value;
+    if (runId) {
+      this._runId = runId;
+    }
   }
 
   static styles = [
@@ -269,6 +323,13 @@ export class AssistPipelineDebug extends LitElement {
         color: var(--app-header-text-color, white);
         border-bottom: var(--app-header-border-bottom, none);
         box-sizing: border-box;
+      }
+      .toolbar ha-control-select-menu {
+        min-width: min(
+          240px,
+          calc(100% - 2 * var(--ha-icon-button-size, 48px))
+        );
+        --control-select-menu-height: 40px;
       }
       .content {
         padding: 24px 0 32px;

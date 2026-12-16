@@ -20,6 +20,7 @@ jobs:
   check:
     name: Check pull request follows contribution standards
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       pull-requests: write # To label and comment on pull requests
     steps:

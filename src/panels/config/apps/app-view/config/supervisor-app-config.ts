@@ -4,6 +4,7 @@ import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../../../common/decorators/consume";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import "../../../../../components/buttons/ha-progress-button";
 import "../../../../../components/ha-alert";
@@ -28,12 +29,19 @@ import {
   setHassioAddonOption,
   validateHassioAddonOption,
 } from "../../../../../data/hassio/addon";
+import {
+  apiContext,
+  internationalizationContext,
+} from "../../../../../data/context";
 import { extractApiErrorMessage } from "../../../../../data/hassio/common";
 import type { ObjectSelector, Selector } from "../../../../../data/selector";
 import { showConfirmationDialog } from "../../../../../dialogs/generic/show-dialog-box";
 import { DirtyStateProviderMixin } from "../../../../../mixins/dirty-state-provider-mixin";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant } from "../../../../../types";
+import type {
+  HomeAssistantApi,
+  HomeAssistantInternationalization,
+} from "../../../../../types";
 import { supervisorAppsStyle } from "../../resources/supervisor-apps-style";
 import { suggestSupervisorAppRestart } from "../dialogs/suggestSupervisorAppRestart";
 import { KeyboardShortcutMixin } from "../../../../../mixins/keyboard-shortcut-mixin";
@@ -62,7 +70,12 @@ class SupervisorAppConfig extends DirtyStateProviderMixin<
 >()(KeyboardShortcutMixin(LitElement)) {
   @property({ attribute: false }) public addon!: HassioAddonDetails;
 
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @property({ type: Boolean }) public disabled = false;
 
@@ -101,7 +114,7 @@ class SupervisorAppConfig extends DirtyStateProviderMixin<
     _data: HaFormDataContainer,
     options?: { path?: string[] }
   ): string =>
-    this._getTranslationEntry(this.hass.language, entry, options)?.name ||
+    this._getTranslationEntry(this._i18n.language, entry, options)?.name ||
     this._getTranslationEntry("en", entry, options)?.name ||
     entry.name;
 
@@ -109,7 +122,7 @@ class SupervisorAppConfig extends DirtyStateProviderMixin<
     entry: HaFormSchema,
     options?: { path?: string[] }
   ): string =>
-    this._getTranslationEntry(this.hass.language, entry, options)
+    this._getTranslationEntry(this._i18n.language, entry, options)
       ?.description ||
     this._getTranslationEntry("en", entry, options)?.description ||
     "";
@@ -260,14 +273,14 @@ class SupervisorAppConfig extends DirtyStateProviderMixin<
       <ha-card outlined>
         <div class="header">
           <h3>
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.apps.configuration.options.header"
             )}
           </h3>
           <div class="card-menu">
             <ha-dropdown @wa-select=${this._handleAction}>
               <ha-icon-button
-                .label=${this.hass.localize("ui.common.menu")}
+                .label=${this._i18n.localize("ui.common.menu")}
                 .path=${mdiDotsVertical}
                 slot="trigger"
               ></ha-icon-button>
@@ -277,10 +290,10 @@ class SupervisorAppConfig extends DirtyStateProviderMixin<
               >
                 ${
                   this._yamlMode
-                    ? this.hass.localize(
+                    ? this._i18n.localize(
                         "ui.panel.config.apps.configuration.options.edit_in_ui"
                       )
-                    : this.hass.localize(
+                    : this._i18n.localize(
                         "ui.panel.config.apps.configuration.options.edit_in_yaml"
                       )
                 }
@@ -290,7 +303,7 @@ class SupervisorAppConfig extends DirtyStateProviderMixin<
                 .variant=${!this.disabled ? "danger" : "default"}
                 .disabled=${this.disabled}
               >
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.apps.configuration.reset_defaults"
                 )}
               </ha-dropdown-item>
@@ -302,7 +315,6 @@ class SupervisorAppConfig extends DirtyStateProviderMixin<
           ${
             showForm
               ? html`<ha-form
-                  .hass=${this.hass}
                   .disabled=${this.disabled}
                   .data=${this._options!}
                   @value-changed=${this._configChanged}
@@ -315,7 +327,7 @@ class SupervisorAppConfig extends DirtyStateProviderMixin<
                           this.addon.options,
                           this.addon.schema!
                         ),
-                    this.hass.language,
+                    this._i18n.language,
                     this.addon.translations
                   )}
                 ></ha-form>`
@@ -336,7 +348,7 @@ class SupervisorAppConfig extends DirtyStateProviderMixin<
               ? ""
               : html`
                   <ha-alert alert-type="error">
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       "ui.panel.config.apps.configuration.options.invalid_yaml"
                     )}
                   </ha-alert>
@@ -349,7 +361,7 @@ class SupervisorAppConfig extends DirtyStateProviderMixin<
                 @change=${this._toggleOptional}
                 .checked=${this._showOptional}
                 class="show-additional"
-                >${this.hass.localize(
+                >${this._i18n.localize(
                   "ui.panel.config.apps.configuration.options.show_unused_optional"
                 )}</ha-switch
               >`
@@ -360,7 +372,7 @@ class SupervisorAppConfig extends DirtyStateProviderMixin<
             @click=${this._saveTapped}
             .disabled=${this.disabled || !this.isDirtyState || !this._valid}
           >
-            ${this.hass.localize("ui.common.save")}
+            ${this._i18n.localize("ui.common.save")}
           </ha-progress-button>
         </div>
       </ha-card>
@@ -450,14 +462,14 @@ class SupervisorAppConfig extends DirtyStateProviderMixin<
     button.progress = true;
 
     const confirmed = await showConfirmationDialog(this, {
-      title: this.hass.localize(
+      title: this._i18n.localize(
         "ui.panel.config.apps.configuration.confirm.reset_options.title"
       ),
-      text: this.hass.localize(
+      text: this._i18n.localize(
         "ui.panel.config.apps.configuration.confirm.reset_options.text"
       ),
-      confirmText: this.hass.localize("ui.common.reset"),
-      dismissText: this.hass.localize("ui.common.cancel"),
+      confirmText: this._i18n.localize("ui.common.reset"),
+      dismissText: this._i18n.localize("ui.common.cancel"),
       destructive: true,
     });
 
@@ -471,7 +483,7 @@ class SupervisorAppConfig extends DirtyStateProviderMixin<
       options: null,
     };
     try {
-      await setHassioAddonOption(this.hass.callWS, this.addon.slug, data);
+      await setHassioAddonOption(this._api.callWS, this.addon.slug, data);
       this._markDirtyStateClean();
       const eventdata = {
         success: true,
@@ -480,7 +492,7 @@ class SupervisorAppConfig extends DirtyStateProviderMixin<
       };
       fireEvent(this, "hass-api-called", eventdata);
     } catch (err: any) {
-      this._error = this.hass.localize(
+      this._error = this._i18n.localize(
         "ui.panel.config.apps.dashboard.failed_to_reset",
         {
           error: extractApiErrorMessage(err),
@@ -510,23 +522,28 @@ class SupervisorAppConfig extends DirtyStateProviderMixin<
 
     try {
       const validation = await validateHassioAddonOption(
-        this.hass.callWS,
+        this._api.callWS,
         this.addon.slug,
         options
       );
       if (!validation.valid) {
         throw Error(validation.message);
       }
-      await setHassioAddonOption(this.hass.callWS, this.addon.slug, {
+      await setHassioAddonOption(this._api.callWS, this.addon.slug, {
         options,
       });
 
       this._markDirtyStateClean();
       if (this.addon?.state === "started") {
-        await suggestSupervisorAppRestart(this, this.hass, this.addon);
+        await suggestSupervisorAppRestart(
+          this,
+          this._i18n.localize,
+          this._api.callWS,
+          this.addon
+        );
       }
     } catch (err: any) {
-      this._error = this.hass.localize(
+      this._error = this._i18n.localize(
         "ui.panel.config.apps.dashboard.failed_to_save",
         {
           error: extractApiErrorMessage(err),
