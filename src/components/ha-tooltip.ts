@@ -116,7 +116,6 @@ export class HaTooltip extends Tooltip {
 
         .body {
           box-shadow: var(--ha-tooltip-box-shadow, var(--ha-box-shadow-m));
-          text-align: center;
           text-wrap: balance;
         }
       `,

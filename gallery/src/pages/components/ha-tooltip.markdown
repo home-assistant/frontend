@@ -18,7 +18,7 @@ This is a tooltip
 </ha-tooltip>
 ```
 
-Text is centered. A tooltip with wrapped text is only as wide as its longest line.
+A tooltip with wrapped text is only as wide as its longest line.
 
 <ha-button id="hover-long">Hover Me</ha-button>
 <ha-tooltip for="hover-long">

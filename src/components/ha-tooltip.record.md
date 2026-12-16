@@ -70,7 +70,7 @@ Built on the Web Awesome tooltip, from the Home Assistant fork `@home-assistant/
 **Content** `[review]`
 
 - `content.1` Long text wraps at a narrow maximum width.
-- `content.2` Text is centered. Wrapped lines are balanced to a similar length.
+- `content.2` Text is aligned to the start. Wrapped lines are balanced to a similar length.
 - `content.3` A tooltip with wrapped text is only as wide as its longest line. The width is fitted when the tooltip opens, not when its content changes while it is open.
 
 **Accessibility** `[review]`
