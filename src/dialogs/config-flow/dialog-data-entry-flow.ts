@@ -1,10 +1,13 @@
+import type { ContextType } from "@lit/context";
 import { mdiClose, mdiHelpCircleOutline } from "@mdi/js";
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import { createRef, ref } from "lit/directives/ref";
 import memoizeOne from "memoize-one";
+import { consume } from "../../common/decorators/consume";
+import { transform } from "../../common/decorators/transform";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
 import { fireEvent } from "../../common/dom/fire_event";
 import { sanitizeHttpUrl } from "../../common/url/sanitize-http-url";
@@ -13,6 +16,13 @@ import "../../components/ha-dialog";
 import "../../components/ha-dialog-footer";
 import "../../components/ha-icon-button";
 import type { ConfigEntry } from "../../data/config_entries";
+import {
+  apiContext,
+  configContext,
+  connectionContext,
+  devicesContext,
+  internationalizationContext,
+} from "../../data/context";
 import type { DataEntryFlowStep } from "../../data/data_entry_flow";
 import {
   subscribeDataEntryFlowProgress,
@@ -22,8 +32,12 @@ import type { DeviceRegistryEntry } from "../../data/device/device_registry";
 import type { RepairsIssue } from "../../data/repairs";
 import { DirtyStateProviderMixin } from "../../mixins/dirty-state-provider-mixin";
 import { haStyleDialog } from "../../resources/styles";
-import type { HomeAssistant } from "../../types";
-import { documentationUrl } from "../../util/documentation-url";
+import type {
+  HomeAssistant,
+  HomeAssistantConfig,
+  HomeAssistantInternationalization,
+} from "../../types";
+import { documentationUrlForVersion } from "../../util/documentation-url";
 import { showAlertDialog } from "../generic/show-dialog-box";
 import { showConfigFlowDialog } from "./show-dialog-config-flow";
 import type {
@@ -85,7 +99,26 @@ class DataEntryFlowDialog extends DirtyStateProviderMixin<
   Record<string, unknown>,
   "form"
 >()(LitElement) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
+
+  @state()
+  @consume({ context: devicesContext, subscribe: true })
+  private _deviceRegistry?: HomeAssistant["devices"] | null;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  @transform<HomeAssistantConfig, string | undefined>({
+    transformer: (value) => value?.config?.version,
+  })
+  private _haVersion?: string;
 
   @state() private _params?: DataEntryFlowDialogParams;
 
@@ -119,68 +152,60 @@ class DataEntryFlowDialog extends DirtyStateProviderMixin<
 
   private _unsubDataEntryFlowProgress?: UnsubscribeFunc;
 
-  public async showDialog(params: DataEntryFlowDialogParams): Promise<void> {
+  public showDialog(params: DataEntryFlowDialogParams): void {
     this._initDirtyTracking({ type: "deep" });
     this._flowHasProgressed = Boolean(params.continueFlowId);
     this._params = params;
     this._instance = instance++;
     this._open = true;
 
-    const curInstance = this._instance;
-    let step: DataEntryFlowStep;
-
     if (params.startFlowHandler) {
       this._loading = "loading_flow";
       this._handler = params.startFlowHandler;
-      try {
-        step = await this._params!.flowConfig.createFlow(
-          this.hass,
-          params.startFlowHandler
-        );
-      } catch (err: any) {
-        this.closeDialog();
-        let message = err.message || err.body || "Unknown error";
-        if (typeof message !== "string") {
-          message = JSON.stringify(message);
-        }
-        showAlertDialog(this, {
-          title: this.hass.localize(
-            "ui.panel.config.integrations.config_flow.error"
-          ),
-          text: `${this.hass.localize(
-            "ui.panel.config.integrations.config_flow.could_not_load"
-          )}: ${message}`,
-        });
-        return;
-      }
-      // Happens if second showDialog called
-      if (curInstance !== this._instance) {
-        return;
-      }
     } else if (params.continueFlowId) {
       this._loading = "loading_flow";
-      try {
+    }
+  }
+
+  // Contexts are not there yet when showDialog() runs on the first open
+  private async _loadFlow(params: DataEntryFlowDialogParams): Promise<void> {
+    const curInstance = this._instance;
+    const { callApi } = this._api;
+    const { loadBackendTranslation, loadFragmentTranslation } = this._i18n;
+    let step: DataEntryFlowStep;
+
+    try {
+      if (params.startFlowHandler) {
+        step = await params.flowConfig.createFlow(
+          callApi,
+          loadBackendTranslation,
+          loadFragmentTranslation,
+          params.startFlowHandler
+        );
+      } else if (params.continueFlowId) {
         step = await params.flowConfig.fetchFlow(
-          this.hass,
+          callApi,
+          loadBackendTranslation,
+          loadFragmentTranslation,
           params.continueFlowId
         );
-      } catch (err: any) {
-        this.closeDialog();
-        let message = err.message || err.body || "Unknown error";
-        if (typeof message !== "string") {
-          message = JSON.stringify(message);
-        }
-        showAlertDialog(this, {
-          title: this.hass.localize(
-            "ui.panel.config.integrations.config_flow.error"
-          ),
-          text: `${this.hass.localize(
-            "ui.panel.config.integrations.config_flow.could_not_load"
-          )}: ${message}`,
-        });
+      } else {
         return;
       }
-    } else {
+    } catch (err: any) {
+      this.closeDialog();
+      let message = err.message || err.body || "Unknown error";
+      if (typeof message !== "string") {
+        message = JSON.stringify(message);
+      }
+      showAlertDialog(this, {
+        title: this._i18n.localize(
+          "ui.panel.config.integrations.config_flow.error"
+        ),
+        text: `${this._i18n.localize(
+          "ui.panel.config.integrations.config_flow.could_not_load"
+        )}: ${message}`,
+      });
       return;
     }
 
@@ -191,6 +216,12 @@ class DataEntryFlowDialog extends DirtyStateProviderMixin<
 
     this._processStep(step, this._flowHasProgressed);
     this._loading = undefined;
+  }
+
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._unsubDataEntryFlowProgress?.();
+    this._unsubDataEntryFlowProgress = undefined;
   }
 
   public closeDialog() {
@@ -214,7 +245,7 @@ class DataEntryFlowDialog extends DirtyStateProviderMixin<
 
     // If we created this flow, delete it now.
     if (this._step && !flowFinished && !this._params.continueFlowId) {
-      this._params.flowConfig.deleteFlow(this.hass, this._step.flow_id);
+      this._params.flowConfig.deleteFlow(this._api.callApi, this._step.flow_id);
     }
 
     if (this._step && this._params.dialogClosedCallback) {
@@ -243,12 +274,12 @@ class DataEntryFlowDialog extends DirtyStateProviderMixin<
   private _devices = memoizeOne(
     (
       showDevices: boolean,
-      devices: DeviceRegistryEntry[],
+      devices: HomeAssistant["devices"] | null | undefined,
       entry_id?: string,
       carryOverDevices?: string[]
-    ) =>
-      showDevices && entry_id
-        ? devices.filter(
+    ): DeviceRegistryEntry[] =>
+      showDevices && entry_id && devices
+        ? Object.values(devices).filter(
             (device) =>
               device.config_entries.includes(entry_id) ||
               carryOverDevices?.includes(device.id)
@@ -264,30 +295,36 @@ class DataEntryFlowDialog extends DirtyStateProviderMixin<
     switch (this._step.type) {
       case "form":
         return this._params.flowConfig.renderShowFormStepHeader(
-          this.hass,
+          this._i18n.localize,
           this._step
         );
       case "abort":
         return this._params.flowConfig.renderAbortHeader
-          ? this._params.flowConfig.renderAbortHeader(this.hass, this._step)
-          : this.hass.localize(
+          ? this._params.flowConfig.renderAbortHeader(
+              this._i18n.localize,
+              this._step
+            )
+          : this._i18n.localize(
               `component.${this._params.domain ?? this._step.handler}.title`
             );
       case "progress":
         return this._params.flowConfig.renderShowFormProgressHeader(
-          this.hass,
+          this._i18n.localize,
           this._step
         );
       case "menu":
-        return this._params.flowConfig.renderMenuHeader(this.hass, this._step);
+        return this._params.flowConfig.renderMenuHeader(
+          this._i18n.localize,
+          this._step
+        );
       case "create_entry": {
         const devicesLength = this._devices(
           this._params.flowConfig.showDevices,
-          Object.values(this.hass.devices),
+          this._deviceRegistry,
           (this._step.result as ConfigEntry)?.entry_id,
           this._params.carryOverDevices
         ).length;
-        return this.hass.localize(
+        return this._i18n.localize(
           `ui.panel.config.integrations.config_flow.${
             devicesLength ? "device_created" : "success"
           }`
@@ -306,22 +343,22 @@ class DataEntryFlowDialog extends DirtyStateProviderMixin<
     switch (this._step.type) {
       case "form":
         return this._params.flowConfig.renderShowFormStepSubheader?.(
-          this.hass,
+          this._i18n.localize,
           this._step
         );
       case "abort":
         return this._params.flowConfig.renderAbortSubheader?.(
-          this.hass,
+          this._i18n.localize,
           this._step
         );
       case "progress":
         return this._params.flowConfig.renderShowFormProgressSubheader?.(
-          this.hass,
+          this._i18n.localize,
           this._step
         );
       case "menu":
         return this._params.flowConfig.renderMenuSubheader?.(
-          this.hass,
+          this._i18n.localize,
           this._step
         );
       default:
@@ -346,8 +383,8 @@ class DataEntryFlowDialog extends DirtyStateProviderMixin<
       !!this._params.manifest?.documentation;
 
     const documentationLink = this._params.manifest?.is_built_in
-      ? documentationUrl(
-          this.hass,
+      ? documentationUrlForVersion(
+          this._haVersion ?? "",
           `/integrations/${this._params.manifest.domain}`
         )
       : this._params.manifest?.documentation;
@@ -365,7 +402,7 @@ class DataEntryFlowDialog extends DirtyStateProviderMixin<
       >
         <ha-icon-button
           slot="headerNavigationIcon"
-          .label=${this.hass.localize("ui.common.close")}
+          .label=${this._i18n.localize("ui.common.close")}
           .path=${mdiClose}
           data-dialog="close"
         ></ha-icon-button>
@@ -397,7 +434,7 @@ class DataEntryFlowDialog extends DirtyStateProviderMixin<
                   rel="noreferrer noopener"
                 >
                   <ha-icon-button
-                    .label=${this.hass.localize("ui.common.help")}
+                    .label=${this._i18n.localize("ui.common.help")}
                     .path=${mdiHelpCircleOutline}
                   >
                   </ha-icon-button
@@ -411,7 +448,6 @@ class DataEntryFlowDialog extends DirtyStateProviderMixin<
               ? html`
                   <step-flow-loading
                     .flowConfig=${this._params.flowConfig}
-                    .hass=${this.hass}
                     .loadingReason=${this._loading!}
                     .handler=${this._handler}
                     .step=${this._step}
@@ -431,7 +467,6 @@ class DataEntryFlowDialog extends DirtyStateProviderMixin<
                               narrow
                               .flowConfig=${this._params.flowConfig}
                               .step=${this._step}
-                              .hass=${this.hass}
                               .domain=${this._params.domain ?? this._step.handler}
                               @flow-step-footer-state-changed=${
                                 this._handleFooterStateChanged
@@ -443,7 +478,6 @@ class DataEntryFlowDialog extends DirtyStateProviderMixin<
                               <step-flow-external
                                 .flowConfig=${this._params.flowConfig}
                                 .step=${this._step}
-                                .hass=${this.hass}
                               ></step-flow-external>
                             `
                           : this._step.type === "abort"
@@ -452,7 +486,6 @@ class DataEntryFlowDialog extends DirtyStateProviderMixin<
                                   ${ref(this._abortStepRef)}
                                   .params=${this._params}
                                   .step=${this._step}
-                                  .hass=${this.hass}
                                   .handler=${this._step.handler}
                                   .domain=${
                                     this._params.domain ?? this._step.handler
@@ -464,7 +497,6 @@ class DataEntryFlowDialog extends DirtyStateProviderMixin<
                                   <step-flow-progress
                                     .flowConfig=${this._params.flowConfig}
                                     .step=${this._step}
-                                    .hass=${this.hass}
                                     .progress=${this._progress}
                                   ></step-flow-progress>
                                 `
@@ -473,7 +505,6 @@ class DataEntryFlowDialog extends DirtyStateProviderMixin<
                                     <step-flow-menu
                                       .flowConfig=${this._params.flowConfig}
                                       .step=${this._step}
-                                      .hass=${this.hass}
                                     ></step-flow-menu>
                                   `
                                 : html`
@@ -481,7 +512,6 @@ class DataEntryFlowDialog extends DirtyStateProviderMixin<
                                       ${ref(this._createEntryStepRef)}
                                       .flowConfig=${this._params.flowConfig}
                                       .step=${this._step}
-                                      .hass=${this.hass}
                                       .manifest=${this._params.manifest}
                                       .navigateToResult=${
                                         this._params.navigateToResult ?? false
@@ -491,7 +521,7 @@ class DataEntryFlowDialog extends DirtyStateProviderMixin<
                                       }
                                       .devices=${this._devices(
                                         this._params.flowConfig.showDevices,
-                                        Object.values(this.hass.devices),
+                                        this._deviceRegistry,
                                         (this._step.result as ConfigEntry)
                                           ?.entry_id,
                                         this._params.carryOverDevices
@@ -540,7 +570,7 @@ class DataEntryFlowDialog extends DirtyStateProviderMixin<
               @click=${this._submitFormStep}
             >
               ${this._params!.flowConfig.renderShowFormStepSubmitButton(
-                this.hass,
+                this._i18n.localize,
                 this._step
               )}
             </ha-button>
@@ -556,7 +586,7 @@ class DataEntryFlowDialog extends DirtyStateProviderMixin<
                   appearance="plain"
                   @click=${this._closeAbortStep}
                 >
-                  ${this.hass.localize(
+                  ${this._i18n.localize(
                     "ui.panel.config.integrations.config_flow.close"
                   )}
                 </ha-button>
@@ -575,7 +605,7 @@ class DataEntryFlowDialog extends DirtyStateProviderMixin<
                       target="_blank"
                       rel="noreferrer"
                     >
-                      ${this.hass.localize(
+                      ${this._i18n.localize(
                         "ui.panel.config.integrations.config_flow.external_step.open_site"
                       )}
                     </ha-button>
@@ -588,7 +618,7 @@ class DataEntryFlowDialog extends DirtyStateProviderMixin<
       case "create_entry": {
         const devices = this._devices(
           this._params!.flowConfig.showDevices,
-          Object.values(this.hass.devices),
+          this._deviceRegistry,
           (this._step.result as ConfigEntry)?.entry_id,
           this._params!.carryOverDevices
         );
@@ -600,7 +630,7 @@ class DataEntryFlowDialog extends DirtyStateProviderMixin<
               .loading=${this._formStepLoading}
               @click=${this._finishCreateEntryStep}
             >
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 `ui.panel.config.integrations.config_flow.${
                   !devices.length ||
                   this._createEntryHasPendingUpdates ||
@@ -628,6 +658,9 @@ class DataEntryFlowDialog extends DirtyStateProviderMixin<
 
   public willUpdate(changedProps: PropertyValues) {
     super.willUpdate(changedProps);
+    if (changedProps.has("_params") && this._params) {
+      this._loadFlow(this._params);
+    }
     if (!changedProps.has("_step") || !this._step) {
       return;
     }
@@ -657,7 +690,7 @@ class DataEntryFlowDialog extends DirtyStateProviderMixin<
     } catch (err: any) {
       this.closeDialog();
       showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._i18n.localize(
           "ui.panel.config.integrations.config_flow.error"
         ),
         text: err?.body?.message,
@@ -689,7 +722,7 @@ class DataEntryFlowDialog extends DirtyStateProviderMixin<
           continueFlowId: _step.next_flow[1],
           carryOverDevices: this._devices(
             this._params!.flowConfig.showDevices,
-            Object.values(this.hass.devices),
+            this._deviceRegistry,
             _step.type === "create_entry" ? _step.result?.entry_id : undefined,
             this._params!.carryOverDevices
           ).map((device) => device.id),
@@ -716,7 +749,7 @@ class DataEntryFlowDialog extends DirtyStateProviderMixin<
       } else {
         this.closeDialog();
         showAlertDialog(this, {
-          text: this.hass.localize(
+          text: this._i18n.localize(
             "ui.panel.config.integrations.config_flow.error",
             { error: `Unsupported next flow type: ${_step.next_flow[0]}` }
           ),
@@ -735,7 +768,7 @@ class DataEntryFlowDialog extends DirtyStateProviderMixin<
     // and only progress tasks can finish before the subscription is in place
     let fetchPending = this._step?.type === "progress";
     const unsubs = [
-      subscribeDataEntryFlowProgressed(this.hass.connection, (ev) => {
+      subscribeDataEntryFlowProgressed(this._connection.connection, (ev) => {
         if (ev.data.flow_id !== this._step?.flow_id) {
           return;
         }
@@ -745,11 +778,16 @@ class DataEntryFlowDialog extends DirtyStateProviderMixin<
           return;
         }
         this._processStep(
-          this._params!.flowConfig.fetchFlow(this.hass, this._step.flow_id)
+          this._params!.flowConfig.fetchFlow(
+            this._api.callApi,
+            this._i18n.loadBackendTranslation,
+            this._i18n.loadFragmentTranslation,
+            this._step.flow_id
+          )
         );
         this._progress = undefined;
       }),
-      subscribeDataEntryFlowProgress(this.hass.connection, (ev) => {
+      subscribeDataEntryFlowProgress(this._connection.connection, (ev) => {
         // ha-progress-ring has an issue with 0 so we round up
         this._progress = Math.ceil(ev.data.progress * 100);
       }),
@@ -776,7 +814,9 @@ class DataEntryFlowDialog extends DirtyStateProviderMixin<
         // A failed fetch only ends the loop if no progressed event arrived while it was in flight
         // eslint-disable-next-line no-await-in-loop
         const current = await this._params!.flowConfig.fetchFlow(
-          this.hass,
+          this._api.callApi,
+          this._i18n.loadBackendTranslation,
+          this._i18n.loadFragmentTranslation,
           step.flow_id
         ).catch(() => undefined);
         if (
