@@ -535,13 +535,19 @@ export class HaControlCircularSlider extends LitElement {
     return [strokeDasharray, strokeDashOffset];
   }
 
+  private _sliderLabel(id: string): string | undefined {
+    return id === "low"
+      ? (this.lowLabel ?? this.label)
+      : id === "high"
+        ? (this.highLabel ?? this.label)
+        : this.label;
+  }
+
   protected renderArc(
     id: string,
     value: number | undefined,
     mode: ControlCircularSliderMode
   ) {
-    if (this.disabled) return nothing;
-
     const path = svgArc({
       x: 0,
       y: 0,
@@ -549,6 +555,30 @@ export class HaControlCircularSlider extends LitElement {
       end: MAX_ANGLE,
       r: RADIUS,
     });
+
+    if (this.disabled) {
+      // Nothing is drawn, but assistive technology still gets a disabled
+      // slider with its value, out of the tab order.
+      if (value == null) return nothing;
+      return svg`
+        <path
+          class="arc-disabled"
+          d=${path}
+          role="slider"
+          tabindex="-1"
+          aria-valuemin=${this.min}
+          aria-valuemax=${this.max}
+          aria-valuenow=${this._steppedValue(value)}
+          aria-valuetext=${ifDefined(
+            this.formatValue
+              ? this.formatValue(this._steppedValue(value))
+              : undefined
+          )}
+          aria-disabled="true"
+          aria-label=${ifDefined(this._sliderLabel(id))}
+        />
+      `;
+    }
 
     const angle =
       value != null ? this._valueToPercentage(value) * MAX_ANGLE : undefined;
@@ -634,13 +664,7 @@ export class HaControlCircularSlider extends LitElement {
                 )}
                 aria-disabled=${this.disabled}
                 aria-readonly=${this.readonly}
-                aria-label=${ifDefined(
-                  id === "low"
-                    ? (this.lowLabel ?? this.label)
-                    : id === "high"
-                      ? (this.highLabel ?? this.label)
-                      : this.label
-                )}
+                aria-label=${ifDefined(this._sliderLabel(id))}
                 @keydown=${this._handleKeyDown}
                 @keyup=${this._handleKeyUp}
                 @blur=${this._endKeyboardChange}
@@ -882,6 +906,11 @@ export class HaControlCircularSlider extends LitElement {
       opacity: 0.5;
     }
     .arc-active {
+      outline: none;
+    }
+    .arc-disabled {
+      fill: none;
+      stroke: none;
       outline: none;
     }
     .arc-active:focus-visible {
